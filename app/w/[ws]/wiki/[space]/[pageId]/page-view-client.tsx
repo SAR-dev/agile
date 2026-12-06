@@ -20,7 +20,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/input";
-import { IssueKey } from "@/components/ui/issue-meta";
 import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { IssueChip } from "@/components/wiki/editor-nodes";
 import type { CommentThreadData } from "@/components/wiki/inline-comment";
@@ -181,7 +180,7 @@ export function PageViewClient(props: PageViewClientProps) {
           />
         ) : null}
 
-        <ReadingColumn className="flex flex-col gap-6">
+        <ReadingColumn className="flex flex-col gap-6 px-0">
           <section id="overview" className="flex flex-col gap-3">
             <p className="text-sm leading-6">
               {firstSentence} <InlineCommentPopover thread={THREAD} />
@@ -196,9 +195,8 @@ export function PageViewClient(props: PageViewClientProps) {
                 {relatedIssues.map((issue) => (
                   <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
                     <IssueChip issueKey={issue.key} />
-                    <StatusLozenge status={issue.status} />
-                    <IssueKey projectKey={issue.projectKey} number={issue.number} />
                     <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
+                    <StatusLozenge status={issue.status} />
                   </li>
                 ))}
               </ul>

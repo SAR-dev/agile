@@ -98,7 +98,7 @@ export default async function SprintReportPage({ params }: Props) {
           <h2 className="text-base font-semibold">Burndown</h2>
           <BurndownChart />
         </section>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">Completed</h2>
             <IssueList issues={completed} ws={ws} empty="No issues completed in this sprint." />

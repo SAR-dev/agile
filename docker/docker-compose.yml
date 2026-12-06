@@ -1,0 +1,105 @@
+name: jira-wiki
+
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  app:
+    image: ${APP_IMAGE:-jira-wiki:dev}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    env_file:
+      - path: ../.env.production
+        required: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    logging: *logging
+
+  worker:
+    image: ${APP_IMAGE:-jira-wiki:dev}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: ["node", "worker.js"]
+    env_file:
+      - path: ../.env.production
+        required: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets:
+      - pg_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER:-postgres}" -d "$${POSTGRES_DB:-app}"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+  minio:
+    image: minio/minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-dev}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-dev-secret-change-me}
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+    logging: *logging
+
+  mailpit:
+    image: axllent/mailpit
+    profiles: [dev]
+    ports:
+      - "127.0.0.1:11025:1025"
+      - "127.0.0.1:11125:8025"
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}
+  pg_data: {}
+  minio_data: {}
+
+secrets:
+  pg_password:
+    file: ../secrets/pg_password

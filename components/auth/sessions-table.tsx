@@ -23,7 +23,9 @@ function SessionRow({ session, onRevoke, pending }: { session: SessionInfo; onRe
         <span className="flex items-center gap-2 py-1">
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="flex flex-col sm:block">
-            <span className="font-medium">{session.device}</span>
+            <span className="block max-w-64 truncate font-medium" title={session.device}>
+              {session.device}
+            </span>
             {/* On phones the Last active column is hidden, so the time moves under the device name. */}
             <span className="text-xs text-muted-foreground sm:hidden">{session.lastActive}</span>
           </span>

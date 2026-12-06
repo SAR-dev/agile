@@ -3,6 +3,7 @@
 import { Link2 } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
+import { inviteMembersAction, resendInviteAction, revokeInviteAction } from "@/app/actions/invites";
 import { InviteDialog } from "@/components/settings/invite-dialog";
 import { type PendingInvite, PendingInvitesTable } from "@/components/settings/pending-invites-table";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export function InvitesClient({
   dailyLimit,
   demoLink,
   readOnly,
+  slug,
 }: {
   pending: readonly PendingInvite[];
   history: readonly HistoryInvite[];
@@ -41,6 +43,7 @@ export function InvitesClient({
   dailyLimit: number;
   demoLink: string;
   readOnly: boolean;
+  slug: string;
 }) {
   const [rows, setRows] = React.useState<readonly PendingInvite[]>(pending);
 
@@ -51,6 +54,40 @@ export function InvitesClient({
     } catch {
       toast.error("Could not copy the invite link");
     }
+  };
+
+  const sendInvites = async (emails: string[], role: "owner" | "member") => {
+    const result = await inviteMembersAction({ slug, emails, role });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setRows((current) => [
+      ...result.data.map((invite) => ({
+        id: invite.id,
+        email: invite.email,
+        role: invite.role,
+        invitedAt: "Just now",
+      })),
+      ...current,
+    ]);
+    toast.success(`Sent ${result.data.length} invitation${result.data.length === 1 ? "" : "s"}`);
+  };
+
+  const resend = async (id: string) => {
+    const result = await resendInviteAction({ id });
+    if (!result.ok) toast.error(result.error.message);
+    else toast.success("Invitation resent");
+  };
+
+  const revoke = async (id: string) => {
+    const result = await revokeInviteAction({ id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setRows((current) => current.filter((row) => row.id !== id));
+    toast.success("Invitation revoked");
   };
 
   return (
@@ -65,19 +102,7 @@ export function InvitesClient({
               <Link2 className="size-4" />
               Copy invite link
             </Button>
-            <InviteDialog
-              onInvite={(emails, role) =>
-                setRows((current) => [
-                  ...emails.map((email) => ({
-                    id: `local-${email}`,
-                    email,
-                    role,
-                    invitedAt: "Just now",
-                  })),
-                  ...current,
-                ])
-              }
-            />
+            <InviteDialog onInvite={sendInvites} />
           </div>
         ) : null}
       </div>
@@ -94,7 +119,7 @@ export function InvitesClient({
               action={!readOnly ? <span className="text-xs text-muted-foreground">Use “Invite people” to send one.</span> : undefined}
             />
           ) : (
-            <PendingInvitesTable key={rows.length} invites={rows} />
+            <PendingInvitesTable key={rows.length} invites={rows} onResend={resend} onRevoke={revoke} />
           )}
         </TabsContent>
         <TabsContent value="history" className="pt-3">

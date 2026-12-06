@@ -1,40 +1,45 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/shell/app-frame";
-import { formatDate, mockApi } from "@/lib/mock/api";
+import { formatDate } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as projectService from "@/lib/projects/service";
+import * as workspaceService from "@/lib/workspaces/service";
 import { ProjectsClient } from "./projects-client";
 
 export const instant = false;
 
 export default async function ProjectsPage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
 
-  const [projects, people] = await Promise.all([mockApi.projects(workspace.id), mockApi.people()]);
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const rows = projects.map((project) => {
-    const sprint = project.sprints.find((item) => item.state === "active");
-    return {
-      id: project.id,
-      key: project.key,
-      name: project.name,
-      archived: project.archived,
-      starred: project.starred,
-      lead: { id: project.lead.id, name: project.lead.name },
-      sprint: sprint ? { name: sprint.name, pointsCompleted: sprint.pointsCompleted, pointsCommitted: sprint.pointsCommitted } : null,
-      openIssues: project.openIssues,
-      lastUpdated: formatDate(project.lastUpdated),
-    };
-  });
-  const leads = people.map((person) => ({ id: person.id, name: person.name }));
+  const [projects, members] = await Promise.all([
+    projectService.listForWorkspace(ctx, workspace.id),
+    workspaceService.listMembers(ctx, ws),
+  ]);
+
+  const rows = projects.map((project) => ({
+    id: project.id,
+    key: project.key,
+    name: project.name,
+    archived: Boolean(project.archivedAt),
+    starred: false,
+    lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? "Unassigned" },
+    sprint: null,
+    openIssues: 0,
+    lastUpdated: formatDate(project.createdAt.toISOString()),
+  }));
+  const leads = members.map((member) => ({ id: member.id, name: member.name }));
 
   return (
     <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.initials, role: workspace.role }}
+      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
       section="projects"
       breadcrumb={[workspace.name, "Projects"]}
     >
-      <ProjectsClient rows={rows} leads={leads} role={workspace.role} base={`/w/${workspace.slug}`} />
+      <ProjectsClient rows={rows} leads={leads} role={workspace.role} base={`/w/${workspace.slug}`} workspaceId={workspace.id} />
     </AppFrame>
   );
 }

@@ -1,0 +1,127 @@
+import { sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  bigint,
+  date,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { issueEventType, issuePriority, issueStatus, issueType, linkType } from "./enums";
+import { users } from "./identity";
+import { labels, projects } from "./projects";
+import { rankText } from "./rank";
+import { sprints } from "./sprints";
+
+export const issues = pgTable(
+  "issues",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    type: issueType("type").notNull().default("task"),
+    parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "restrict" }),
+    title: varchar("title", { length: 255 }).notNull(),
+    descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
+    descriptionText: text("description_text"),
+    status: issueStatus("status").notNull().default("todo"),
+    priority: issuePriority("priority").notNull().default("medium"),
+    assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    sprintId: uuid("sprint_id").references(() => sprints.id, { onDelete: "set null" }),
+    estimate: numeric("estimate", { precision: 5, scale: 1 }),
+    dueDate: date("due_date"),
+    rank: rankText("rank"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("issues_project_number_uq").on(t.projectId, t.number),
+    index("issues_project_sprint_rank_idx").on(t.projectId, t.sprintId, t.rank),
+    index("issues_project_status_idx").on(t.projectId, t.status).where(sql`${t.deletedAt} is null`),
+    index("issues_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),
+    index("issues_parent_idx").on(t.parentId),
+    index("issues_sprint_idx").on(t.sprintId),
+  ],
+);
+
+export const issueLabels = pgTable(
+  "issue_labels",
+  {
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    labelId: uuid("label_id")
+      .notNull()
+      .references(() => labels.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.labelId] }), index("issue_labels_label_idx").on(t.labelId)],
+);
+
+export const issueLinks = pgTable(
+  "issue_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sourceIssueId: uuid("source_issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    targetIssueId: uuid("target_issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    type: linkType("type").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("issue_links_pair_type_uq").on(t.sourceIssueId, t.targetIssueId, t.type),
+    index("issue_links_target_idx").on(t.targetIssueId),
+  ],
+);
+
+export const issueWatchers = pgTable(
+  "issue_watchers",
+  {
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.userId] }), index("issue_watchers_user_idx").on(t.userId)],
+);
+
+export const issueEvents = pgTable(
+  "issue_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    type: issueEventType("type").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("issue_events_issue_id_idx").on(t.issueId, t.id.desc())],
+);

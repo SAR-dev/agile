@@ -16,7 +16,7 @@ export function PageHeader({ title, meta, actions, className }: PageHeaderProps)
         <h1 className="text-2xl font-semibold">{title}</h1>
         {meta ? <div className="text-sm text-muted-foreground">{meta}</div> : null}
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }

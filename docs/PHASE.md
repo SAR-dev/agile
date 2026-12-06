@@ -1,35 +1,42 @@
 # Current phase
 
-**Phase 0: Foundation and Infrastructure** (see project-plan.md, section 6)
-Branch: `phase-0-foundation`
-Skills to use: `project-conventions`, `testing`, `deploy-selfhost`
+**Phase 3: Issues Core** (see `docs/project-plan.md`, section 6)
+Branch: `project-plan`
+Skills to use: `db-schema-drizzle`, `permissions`, `design-system`, `testing`
 
 ## Goal
 
-A running skeleton that deploys from day one.
+Full issue lifecycle without boards yet.
 
 ## Tasks
 
-- [ ] Init Next.js + TypeScript, Biome (`next` and `react` domains), Tailwind, path aliases
-- [ ] Optional pre-commit hook (lefthook) running `biome check --staged`
-- [ ] Docker Compose: Postgres (pgvector image), MinIO, Mailpit, app, worker, Caddy; `.env` handling
-- [ ] Drizzle setup, first migration, seed script
-- [ ] pg-boss worker process and a test job
-- [ ] SMTP email sending with a template system; Mailpit for development
-- [ ] CI: `biome ci`, `tsc --noEmit`, unit tests, Docker build
-- [ ] Deploy the empty app to the server over HTTPS
-- [ ] `CLAUDE.md` and first skills committed
+- [ ] Create issue (quick-create dialog, `C` shortcut), edit inline, delete/archive
+- [ ] Types, priority, status, assignee, labels, estimate, due date
+- [ ] Parent and child: epics → issues → subtasks, with server-side validation (no cycles, no cross-project parents, subtasks cannot have children)
+- [ ] Child list with progress bar and "Add child"; breadcrumb on children
+- [ ] TipTap description editor
+- [ ] Issue detail as right-side panel plus full-page route
+- [ ] `issue_events` activity log and activity tab
+- [ ] Watchers; auto-watch on create, assign, comment
+- [ ] Basic issue list page
+- [ ] Wire the mock-backed issue/board pages to the real schema and scoped queries
 
 ## Done when
 
-Pushing to main builds an image and a "hello" page is live over TLS; a test email arrives in Mailpit;
-a fresh AI session can run lint, typecheck and tests using only `CLAUDE.md` and the skills.
+Issues can be created, nested, edited and tracked; invalid hierarchy is rejected; activity history is accurate.
 
 ## Notes / decisions made during this phase
 
-(none yet)
+Phases 0–2 were implemented on this branch:
+
+- Real Postgres/Drizzle schema and migrations, Docker Compose/Caddy, bootstrap CLI, worker, SMTP templates, health check, backup/restore scripts.
+- Invitation-only auth: login codes, sessions, TOTP/recovery codes, invites, rate limits, route handlers; 38 auth tests pass against the real test database.
+- Permissions, scoped workspace/project/invite services, server actions; 31 permission tests pass.
+- UI flows for login, magic link, invite acceptance, 2FA, sessions, workspace picker, projects, members, invites and project settings now call the real API/actions. Issue, board, wiki and later screens still use the in-memory mock API and are phased in later.
+
+**Manual security review required** before any deployment: auth hashing and timing-safe comparisons, invite transaction, TOTP replay window, cookie attributes (including `__Host-` + `Secure` on localhost), and rate-limit behaviour.
 
 ---
 
-How to use this file: when a phase starts, copy its tasks and "done when" from project-plan.md section 6.
+How to use this file: when a phase starts, copy its tasks and "done when" from `docs/project-plan.md` section 6.
 Tick tasks as they are finished. When the phase ends, reset the file for the next phase.

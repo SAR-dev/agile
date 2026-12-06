@@ -6,27 +6,32 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { OtpInput } from "@/components/ui/otp-input";
 import { ResendButton } from "@/components/ui/resend-button";
-
-/** Prototype only. The real code is checked on the server; every failure looks the same. */
-const DEMO_CODE = "123456";
+import { postJson } from "@/lib/client/api";
 
 function CodeForm({ email }: { email: string }) {
   const router = useRouter();
   const [code, setCode] = React.useState("");
   const [invalid, setInvalid] = React.useState(false);
   const [locked, setLocked] = React.useState(false);
-  const attempts = React.useRef(0);
+  const [pending, setPending] = React.useState(false);
 
-  const complete = (value: string) => {
-    if (locked) return;
-    attempts.current += 1;
-    if (value === DEMO_CODE) {
-      setInvalid(false);
-      router.push("/login/2fa");
+  const complete = async (value: string) => {
+    if (locked || pending) return;
+    setPending(true);
+    const result = await postJson<{ mfaRequired: boolean }>("/api/auth/verify-code", { email, code: value });
+    setPending(false);
+    if (!result.ok) {
+      setInvalid(true);
+      setLocked(result.error.code === "rate_limited");
       return;
     }
-    setInvalid(true);
-    if (attempts.current >= 5) setLocked(true);
+    setInvalid(false);
+    router.push(result.data.mfaRequired ? "/login/2fa" : "/w");
+  };
+
+  const resend = async () => {
+    const result = await postJson<{ message: string }>("/api/auth/resend", { email });
+    toast[result.ok ? "success" : "error"](result.ok ? result.data.message : "We couldn't resend the code. Try again.");
   };
 
   return (
@@ -36,7 +41,7 @@ function CodeForm({ email }: { email: string }) {
           aria-label={`Sign-in code for ${email}`}
           aria-describedby="login-code-error"
           invalid={invalid}
-          disabled={locked}
+          disabled={locked || pending}
           value={code}
           onValueChange={(value) => {
             setCode(value);
@@ -47,10 +52,9 @@ function CodeForm({ email }: { email: string }) {
         <p id="login-code-error" role={invalid || locked ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
           {locked ? "Too many attempts. Ask for a new code." : invalid ? "That code is not valid or has expired." : ""}
         </p>
-        <p className="text-xs text-muted-foreground">Prototype: enter 123456 to continue.</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ResendButton onResend={() => toast.success("We sent a new code")} cooldownSeconds={60} />
+        <ResendButton onResend={resend} cooldownSeconds={60} />
         <Button variant="link" asChild>
           <a href="/login">Use a different email</a>
         </Button>

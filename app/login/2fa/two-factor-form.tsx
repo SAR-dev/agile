@@ -8,9 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OtpInput } from "@/components/ui/otp-input";
-
-/** Prototype only: a real server verifies TOTP and single-use recovery codes. */
-const DEMO_TOTP = "123456";
+import { postJson } from "@/lib/client/api";
 
 function TwoFactorForm({ homeHref }: { homeHref: string }) {
   const router = useRouter();
@@ -19,8 +17,9 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
   const [invalid, setInvalid] = React.useState(false);
   const [recovered, setRecovered] = React.useState(false);
 
-  const verifyTotp = (value: string) => {
-    if (value === DEMO_TOTP) {
+  const verifyTotp = async (value: string) => {
+    const result = await postJson<{ ok: true }>("/api/auth/2fa/verify", { code: value });
+    if (result.ok) {
       setInvalid(false);
       router.push(homeHref);
     } else {
@@ -28,10 +27,11 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
     }
   };
 
-  const submitRecovery = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitRecovery = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = code.trim();
-    if (/^[a-z0-9]{10}$/i.test(value)) {
+    const result = await postJson<{ ok: true }>("/api/auth/recovery-code", { code: value });
+    if (result.ok) {
       setInvalid(false);
       setRecovered(true);
     } else {
@@ -63,20 +63,17 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
           </div>
         </Alert>
       ) : mode === "totp" ? (
-        <>
-          <OtpInput
-            aria-label="Authenticator code"
-            aria-describedby="two-factor-error"
-            invalid={invalid}
-            value={code}
-            onValueChange={(value) => {
-              setCode(value);
-              setInvalid(false);
-            }}
-            onComplete={verifyTotp}
-          />
-          <p className="text-xs text-muted-foreground">Prototype: enter 123456 to continue.</p>
-        </>
+        <OtpInput
+          aria-label="Authenticator code"
+          aria-describedby="two-factor-error"
+          invalid={invalid}
+          value={code}
+          onValueChange={(value) => {
+            setCode(value);
+            setInvalid(false);
+          }}
+          onComplete={verifyTotp}
+        />
       ) : (
         <form className="flex flex-col gap-2" onSubmit={submitRecovery}>
           <div className="grid gap-1.5">

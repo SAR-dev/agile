@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+
+require("dotenv").config();
+
+const nodemailer = require("nodemailer");
+const pino = require("pino");
+const PgBoss = require("pg-boss");
+const { Pool } = require("pg");
+
+const logger = pino({
+  level: process.env.NODE_ENV === "test" ? "silent" : "info",
+  redact: { paths: ["email", "to", "token", "code", "password", "secret"], remove: true },
+});
+
+const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
+const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
+const smtpPort = Number(process.env.SMTP_PORT || 11025);
+const pool = new Pool({ connectionString: databaseUrl, max: 5 });
+
+const transport = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "localhost",
+  port: smtpPort,
+  secure: smtpPort === 465,
+  auth: process.env.SMTP_USER && process.env.SMTP_PASS ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+});
+
+const boss = new PgBoss(databaseUrl);
+
+async function handleEmail(jobs) {
+  for (const job of jobs) {
+    const data = job.data;
+    if (typeof data !== "object" || data === null) {
+      throw new Error("email.send: job data must be an object");
+    }
+    const { to, subject, text, html } = data;
+    if ([to, subject, text, html].some((value) => typeof value !== "string")) {
+      throw new Error("email.send: to, subject, text and html must all be strings");
+    }
+    await transport.sendMail({ from, to, subject, text, html });
+    logger.info({ email: to, jobId: job.id, template: "queued" }, "email sent");
+  }
+}
+
+async function handleCleanup() {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const codes = await client.query("DELETE FROM login_codes WHERE expires_at < now() - interval '7 days'");
+    const sessions = await client.query("DELETE FROM sessions WHERE expires_at < now() - interval '7 days'");
+    const limits = await client.query("DELETE FROM rate_limits WHERE window_start < now() - interval '2 hours'");
+    await client.query("COMMIT");
+    logger.info({ codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount }, "expired rows removed");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+let stopping = false;
+async function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  logger.info({ signal }, "worker shutting down");
+  try {
+    await boss.stop({ graceful: true, wait: true, timeout: 30000 });
+  } catch (error) {
+    logger.error({ err: error }, "worker stop failed");
+  }
+  try {
+    await pool.end();
+  } catch (error) {
+    logger.error({ err: error }, "database pool close failed");
+  }
+  process.exit(0);
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
+
+async function main() {
+  boss.on("error", (error) => logger.error({ err: error }, "queue error"));
+  await boss.start();
+  await boss.work("email.send", handleEmail);
+  await boss.work("cleanup.expired", handleCleanup);
+  await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
+  logger.info("worker ready");
+}
+
+main().catch((error) => {
+  logger.error({ err: error }, "worker startup failed");
+  process.exitCode = 1;
+});

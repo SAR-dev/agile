@@ -1,25 +1,28 @@
 import { Info } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDate, mockApi } from "@/lib/mock/api";
+import { formatDate } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 import { MembersClient } from "./members-client";
 
 export const instant = false;
 
 export default async function MembersSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const members = await workspaceService.listMembers(ctx, ws);
 
-  const members = await mockApi.members(workspace.id);
   const owners = members.filter((member) => member.role === "owner");
-  const lastOwnerId = owners.length === 1 ? owners[0].person.id : null;
+  const lastOwnerId = owners.length === 1 ? owners[0].id : null;
   const rows = members.map((member) => ({
-    id: member.person.id,
-    name: member.person.name,
-    email: member.person.email,
+    id: member.id,
+    name: member.name,
+    email: member.email,
     role: member.role,
   }));
   const isOwner = workspace.role === "owner";
@@ -35,13 +38,18 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
   ].map((item) => ({ ...item, active: item.id === "members" }));
 
   return (
-    <AppFrame workspace={workspace} section="settings" breadcrumb={["Settings", "Members"]} sidebarItems={sidebarItems}>
+    <AppFrame
+      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
+      section="settings"
+      breadcrumb={["Settings", "Members"]}
+      sidebarItems={sidebarItems}
+    >
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
         <PageHeader title="Members" meta={`${members.length} people`} />
         {!isOwner ? <ReadOnlyBanner /> : null}
 
         {isOwner ? (
-          <MembersClient members={rows} lastOwnerId={lastOwnerId} invitesHref={`${base}/settings/invites`} />
+          <MembersClient members={rows} lastOwnerId={lastOwnerId} invitesHref={`${base}/settings/invites`} slug={ws} />
         ) : (
           <div className="rounded-lg border border-border bg-card">
             <Table>
@@ -50,21 +58,21 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
                   <TableHead>MEMBER</TableHead>
                   <TableHead>ROLE</TableHead>
                   <TableHead>JOINED</TableHead>
-                  <TableHead>LAST ACTIVE</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {members.map((member) => (
-                  <TableRow key={member.person.id}>
+                  <TableRow key={member.id}>
                     <TableCell>
                       <span className="flex flex-col">
-                        <span className="font-medium">{member.person.name}</span>
-                        <span className="text-xs text-muted-foreground">{member.person.email}</span>
+                        <span className="font-medium">{member.name}</span>
+                        <span className="text-xs text-muted-foreground">{member.email}</span>
                       </span>
                     </TableCell>
                     <TableCell className="capitalize text-muted-foreground">{member.role}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{formatDate(member.joinedAt)}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{formatDate(member.lastActive)}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {member.joinedAt ? formatDate(member.joinedAt.toISOString()) : "—"}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

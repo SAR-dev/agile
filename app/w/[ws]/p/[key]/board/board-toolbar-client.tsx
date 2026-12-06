@@ -2,7 +2,6 @@
 
 import { Check, Search } from "lucide-react";
 import { UserAvatar } from "@/components/ui/avatar";
-import { AvatarGroup } from "@/components/ui/avatar-group";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -30,30 +29,30 @@ type Props = {
 };
 
 const TYPES = ["story", "task", "bug", "epic"];
+/** Matches `Button size="sm"` so every chip in the toolbar is 28px with 12px text. */
+const CHIP = "h-7 px-2.5 text-xs";
 
 /** Quick-filter row for the board: text, people, labels, type, epic, toggles and grouping. */
 export function BoardToolbar({ filters, people, labels, epics, currentUserId, onChange }: Props) {
+  const selectedPerson = people.find((person) => person.id === filters.assigneeId);
   return (
     <div data-slot="board-toolbar" className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
       <div className="relative w-48">
-        <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" aria-hidden="true" />
+        <Search className="absolute top-1.5 left-2.5 size-4 text-muted-foreground" aria-hidden="true" />
         <Input
           aria-label="Filter issues"
           placeholder="Filter issues"
           value={filters.query}
           onChange={(event) => onChange({ query: event.target.value })}
-          className="pl-8"
+          className="h-7 pl-8 text-xs"
         />
       </div>
 
-      <div className="flex items-center gap-2 rounded-full border border-border px-2 py-0.5">
-        <span className="text-xs text-muted-foreground">Assignee</span>
-        <AvatarGroup users={people.slice(0, 4).map((person) => ({ id: person.id, name: person.name }))} />
-      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="secondary" size="sm">
-            {people.find((person) => person.id === filters.assigneeId)?.name ?? "Any"}
+            {selectedPerson ? <UserAvatar id={selectedPerson.id} name={selectedPerson.name} className="size-4" /> : null}
+            Assignee: {selectedPerson?.name ?? "Any"}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
@@ -131,10 +130,10 @@ export function BoardToolbar({ filters, people, labels, epics, currentUserId, on
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Toggle pressed={filters.mine} onPressedChange={(mine) => onChange({ mine })} aria-label="My issues">
+      <Toggle pressed={filters.mine} onPressedChange={(mine) => onChange({ mine })} aria-label="My issues" className={CHIP}>
         My issues
       </Toggle>
-      <Toggle pressed={filters.blocked} onPressedChange={(blocked) => onChange({ blocked })} aria-label="Blocked issues">
+      <Toggle pressed={filters.blocked} onPressedChange={(blocked) => onChange({ blocked })} aria-label="Blocked issues" className={CHIP}>
         Blocked
       </Toggle>
       {filters.assigneeId === currentUserId ? (
@@ -143,18 +142,25 @@ export function BoardToolbar({ filters, people, labels, epics, currentUserId, on
         </Button>
       ) : null}
 
-      <div className="flex-1" />
-      <span className="text-xs text-muted-foreground">Group by</span>
-      <ToggleGroup
-        type="single"
-        value={filters.groupBy}
-        onValueChange={(value) => onChange({ groupBy: value || "none" })}
-        aria-label="Group board cards"
-      >
-        <ToggleGroupItem value="none">None</ToggleGroupItem>
-        <ToggleGroupItem value="assignee">Assignee</ToggleGroupItem>
-        <ToggleGroupItem value="epic">Epic</ToggleGroupItem>
-      </ToggleGroup>
+      <div className="ml-auto flex items-center gap-2">
+        <span className="text-xs text-muted-foreground">Group by</span>
+        <ToggleGroup
+          type="single"
+          value={filters.groupBy}
+          onValueChange={(value) => onChange({ groupBy: value || "none" })}
+          aria-label="Group board cards"
+        >
+          <ToggleGroupItem value="none" className={CHIP}>
+            None
+          </ToggleGroupItem>
+          <ToggleGroupItem value="assignee" className={CHIP}>
+            Assignee
+          </ToggleGroupItem>
+          <ToggleGroupItem value="epic" className={CHIP}>
+            Epic
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
     </div>
   );
 }

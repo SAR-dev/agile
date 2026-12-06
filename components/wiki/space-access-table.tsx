@@ -19,13 +19,15 @@ type SpaceAccessTableProps = {
   onRemove?: (id: string) => void;
   onInvite?: () => void;
   className?: string;
+  /** Small label above the table. Pass null when the page already has a heading for this section. */
+  title?: string | null;
 };
 
 function isRole(value: string): value is AccessRole {
   return ROLES.includes(value as AccessRole);
 }
 
-export function SpaceAccessTable({ members, onChange, onRemove, onInvite, className }: SpaceAccessTableProps) {
+export function SpaceAccessTable({ members, onChange, onRemove, onInvite, className, title = "Space access" }: SpaceAccessTableProps) {
   const [roles, setRoles] = React.useState<Record<string, AccessRole>>(() => {
     const initial: Record<string, AccessRole> = {};
     for (const member of members) initial[member.id] = member.role;
@@ -40,8 +42,8 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
 
   return (
     <div data-slot="space-access-table" className={cn("flex flex-col gap-2", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Space access</p>
+      <div className={cn("flex items-center gap-2", title ? "justify-between" : "justify-end")}>
+        {title ? <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</p> : null}
         <Button type="button" size="sm" variant="secondary" onClick={onInvite}>
           <UserPlus className="size-4" /> Invite
         </Button>

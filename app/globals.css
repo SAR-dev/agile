@@ -53,6 +53,14 @@
   --status-done-fg: #0b5f58;
   --status-done-bar: #6fcba6;
 
+  /* avatar tints, picked by hashing the user id */
+  --avatar-1: #e9b872;
+  --avatar-2: #bfe3d4;
+  --avatar-3: #f4cf9a;
+  --avatar-4: #c9d8f5;
+  --avatar-5: #e7c7d8;
+  --avatar-6: #d9d2f0;
+
   /* priority */
   --priority-high: #c9372c;
   --priority-medium: #b7791f;
@@ -107,6 +115,12 @@
   --color-status-done-bg: var(--status-done-bg);
   --color-status-done-fg: var(--status-done-fg);
   --color-status-done-bar: var(--status-done-bar);
+  --color-avatar-1: var(--avatar-1);
+  --color-avatar-2: var(--avatar-2);
+  --color-avatar-3: var(--avatar-3);
+  --color-avatar-4: var(--avatar-4);
+  --color-avatar-5: var(--avatar-5);
+  --color-avatar-6: var(--avatar-6);
 
   --color-priority-high: var(--priority-high);
   --color-priority-medium: var(--priority-medium);

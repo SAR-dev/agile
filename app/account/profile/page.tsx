@@ -14,7 +14,7 @@ export default async function ProfilePage() {
   }
 
   return (
-    <AppFrame workspace={frameWorkspace} section="settings" breadcrumb={["Account", "Profile"]}>
+    <AppFrame workspace={frameWorkspace} section="account" accountPage="profile" breadcrumb={["Account", "Profile"]}>
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title="Profile" meta="Your account details" />
         <ProfileForm user={user} workspaces={workspaces} ownerCounts={ownerCounts} />

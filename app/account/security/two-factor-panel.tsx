@@ -2,7 +2,6 @@
 
 import { KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
 import * as React from "react";
-import { toast } from "sonner";
 import { QrCodeBox } from "@/components/auth/qr-code-box";
 import { RecoveryCodes } from "@/components/auth/recovery-codes";
 import { type TwoFactorStep, TwoFactorStepper } from "@/components/auth/two-factor-stepper";
@@ -11,70 +10,88 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { OtpInput } from "@/components/ui/otp-input";
+import { postJson } from "@/lib/client/api";
 
-/** Prototype only: a real setup key and codes come from the server and are never reused. */
-const SETUP_KEY = "JBSWY3DPEHPK3PXP";
-const DEMO_CODE = "123456";
-const FIRST_CODES = "K7M2X9QWPA R4TH8ZLNVC B3YD6FGJ2E M9XQ5WKA7S P2LC8VNH4D T6JR3ZBY9F W5GN7QXE2K H8DA4MCU6V Z3FK9PLS5R C7VB2YTJ8N".split(
-  " ",
-);
-const NEW_CODES = "A2B3C4D5E6 F7G8H9J2K3 L4M5N6P7Q8 R9S2T3U4V5 W6X7Y8Z2A3 B4C5D6E7F8 G9H2J3K4L5 M6N7P8Q9R2 S3T4U5V6W7 X8Y9Z2A3B4".split(
-  " ",
-);
+type Setup = { secret: string; otpauthUri: string };
 
-/** Static placeholder for the prototype; a real QR code is generated from the setup key on the server. */
-function DemoQr() {
+/** Visual placeholder; the real secret and otpauth URI come from the server. */
+function QrPlaceholder() {
   return (
-    <svg viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+    <svg viewBox="0 0 10 10" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true" className="size-24">
       <path d="M0 0h3v3H0zM7 0h3v3H7zM0 7h3v3H0zM4 1h1v1H4zM5 3h2v1H5zM1 5h2v1H1zM4 5h1v1H4zM6 6h1v1H6zM8 5h1v1H8zM4 8h3v1H4zM8 8h1v1H8z" />
     </svg>
   );
 }
 
-function TwoFactorPanel() {
-  const [enabled, setEnabled] = React.useState(false);
+function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
+  const [enabled, setEnabled] = React.useState(initialEnabled);
   const [wizard, setWizard] = React.useState<TwoFactorStep | null>(null);
   const [mode, setMode] = React.useState<"regenerate" | "disable" | null>(null);
+  const [setup, setSetup] = React.useState<Setup | null>(null);
   const [code, setCode] = React.useState("");
-  const [error, setError] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
   const [newCodes, setNewCodes] = React.useState<string[] | null>(null);
 
   const reset = () => {
     setCode("");
-    setError(false);
+    setError(null);
     setSaved(false);
   };
 
-  const confirmCode = (value: string) => {
-    if (value !== DEMO_CODE) {
-      setError(true);
-      return;
-    }
+  const startSetup = async () => {
     reset();
-    if (mode === "regenerate") {
-      setNewCodes(NEW_CODES);
-      toast.success("Recovery codes regenerated");
-    } else if (mode === "disable") {
-      setEnabled(false);
-      toast.success("Two-factor authentication disabled");
-    } else {
-      setWizard("save");
+    const result = await postJson<Setup>("/api/auth/2fa/setup", {});
+    if (!result.ok) {
+      setError(result.error.message);
       return;
     }
-    setMode(null);
+    setSetup(result.data);
+    setWizard("scan");
   };
 
-  const advanceWizard = () => {
+  const confirmCode = async (value: string) => {
+    reset();
+    if (mode === "regenerate") {
+      const result = await postJson<{ recoveryCodes: string[] }>("/api/auth/2fa/regenerate", { code: value });
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      setNewCodes(result.data.recoveryCodes);
+      setMode(null);
+      return;
+    }
+    if (mode === "disable") {
+      const result = await postJson<{ ok: true }>("/api/auth/2fa/disable", { code: value });
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      setEnabled(false);
+      setMode(null);
+      setSetup(null);
+      return;
+    }
+    const result = await postJson<{ recoveryCodes: string[] }>("/api/auth/2fa/confirm", { code: value });
+    if (!result.ok) {
+      setError(result.error.message);
+      return;
+    }
+    setNewCodes(result.data.recoveryCodes);
+    setWizard("save");
+  };
+
+  const advanceWizard = async () => {
     if (wizard === "scan") {
       setWizard("confirm");
     } else if (wizard === "confirm") {
-      confirmCode(code);
+      await confirmCode(code);
     } else if (wizard === "save") {
       setEnabled(true);
       setWizard(null);
+      setSetup(null);
       reset();
-      toast.success("Two-factor authentication enabled");
     }
   };
 
@@ -89,9 +106,9 @@ function TwoFactorPanel() {
       {wizard ? (
         <div className="flex max-w-lg flex-col gap-4 rounded-lg border border-border bg-muted p-4">
           <TwoFactorStepper step={wizard} />
-          {wizard === "scan" ? (
-            <QrCodeBox secret={SETUP_KEY} alt="Prototype QR code for your authenticator app">
-              <DemoQr />
+          {wizard === "scan" && setup ? (
+            <QrCodeBox secret={setup.secret} alt="Authenticator setup key">
+              <QrPlaceholder />
             </QrCodeBox>
           ) : null}
           {wizard === "confirm" ? (
@@ -100,28 +117,30 @@ function TwoFactorPanel() {
               <OtpInput
                 aria-label="Confirmation code"
                 aria-describedby="two-factor-setup-error"
-                invalid={error}
+                invalid={Boolean(error)}
                 value={code}
                 onValueChange={(value) => {
                   setCode(value);
-                  setError(false);
+                  setError(null);
                 }}
                 onComplete={confirmCode}
               />
-              <p id="two-factor-setup-error" role={error ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-                {error ? "That code wasn't valid. Try again." : ""}
-              </p>
             </div>
           ) : null}
           {wizard === "save" ? (
             <>
               <p className="text-sm">Save your recovery codes now. They are shown only once.</p>
-              <RecoveryCodes codes={FIRST_CODES} appName="Workspace" />
+              <RecoveryCodes codes={newCodes ?? []} appName="Workspace" />
               <div className="flex items-center gap-2">
                 <Checkbox id="saved-codes" checked={saved} onCheckedChange={(value) => setSaved(value === true)} />
                 <Label htmlFor="saved-codes">I have saved my recovery codes</Label>
               </div>
             </>
+          ) : null}
+          {error ? (
+            <p id="two-factor-setup-error" role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
           ) : null}
           <div className="flex justify-end gap-2">
             <Button
@@ -165,13 +184,7 @@ function TwoFactorPanel() {
               </Button>
             </>
           ) : (
-            <Button
-              type="button"
-              onClick={() => {
-                reset();
-                setWizard("scan");
-              }}
-            >
+            <Button type="button" onClick={startSetup}>
               <ShieldCheck className="size-4" aria-hidden="true" />
               Enable two-factor
             </Button>
@@ -187,17 +200,19 @@ function TwoFactorPanel() {
           <OtpInput
             aria-label="Current authenticator code"
             aria-describedby="security-code-error"
-            invalid={error}
+            invalid={Boolean(error)}
             value={code}
             onValueChange={(value) => {
               setCode(value);
-              setError(false);
+              setError(null);
             }}
-            onComplete={(value) => confirmCode(value)}
+            onComplete={confirmCode}
           />
-          <p id="security-code-error" role={error ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-            {error ? "That code wasn't valid. Try again." : ""}
-          </p>
+          {error ? (
+            <p id="security-code-error" role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
+          ) : null}
           <div className="flex justify-end gap-2">
             <Button
               type="button"
@@ -216,7 +231,7 @@ function TwoFactorPanel() {
         </div>
       ) : null}
 
-      {newCodes ? (
+      {newCodes && !wizard ? (
         <div className="flex max-w-lg flex-col gap-3 rounded-lg border border-border bg-muted p-4">
           <p className="text-sm font-medium">Your new recovery codes</p>
           <p className="text-xs text-muted-foreground">These replace the previous set and are shown only now.</p>

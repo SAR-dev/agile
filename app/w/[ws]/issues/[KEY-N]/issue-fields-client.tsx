@@ -53,7 +53,7 @@ export function IssueFieldsClient({ issue, people, sprints, labels, related }: P
           }
         />
       </FieldRow>
-      <FieldRow label="Reporter">
+      <FieldRow label="Reporter" inset>
         <span className="flex min-w-0 items-center gap-1.5 text-sm">
           <UserAvatar id={draft.reporter.id} name={draft.reporter.name} className="size-5" />
           <span className="truncate">{draft.reporter.name}</span>
@@ -90,17 +90,17 @@ export function IssueFieldsClient({ issue, people, sprints, labels, related }: P
           onValueChange={(value) => change("parent", value)}
         />
       </FieldRow>
-      <FieldRow label="Watchers">
+      <FieldRow label="Watchers" inset>
         <WatcherAvatars watchers={people.slice(0, 3)} />
         <span className="text-xs text-muted-foreground">{people.length}</span>
       </FieldRow>
-      <FieldRow label="Created">
+      <FieldRow label="Created" inset>
         <span className="text-xs text-muted-foreground">{formatDate(draft.createdAt)}</span>
       </FieldRow>
-      <FieldRow label="Updated">
+      <FieldRow label="Updated" inset>
         <span className="text-xs text-muted-foreground">{formatDate(draft.updatedAt)}</span>
       </FieldRow>
-      <FieldRow label="Resolved">
+      <FieldRow label="Resolved" inset>
         <span className="text-xs text-muted-foreground">{draft.status === "done" ? formatDate(draft.updatedAt) : "—"}</span>
       </FieldRow>
     </aside>

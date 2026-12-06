@@ -1,0 +1,41 @@
+import nodemailer from "nodemailer";
+import type { InviteEmailInput, LoginCodeEmailInput } from "@/emails";
+import { inviteEmail, loginCodeEmail, testEmail } from "@/emails";
+import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
+
+type Recipient = string | { email: string };
+
+const transport = nodemailer.createTransport({
+  host: env.SMTP_HOST,
+  port: env.SMTP_PORT,
+  secure: env.SMTP_PORT === 465,
+  auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+});
+
+function addressOf(recipient: Recipient): string {
+  return typeof recipient === "string" ? recipient : recipient.email;
+}
+
+async function deliver(to: Recipient, message: { subject: string; text: string; html: string }, template: string): Promise<void> {
+  const address = addressOf(to);
+  try {
+    await transport.sendMail({ from: env.SMTP_FROM, to: address, subject: message.subject, text: message.text, html: message.html });
+    logger.info({ email: address, template }, "email sent");
+  } catch (error) {
+    logger.error({ err: error, email: address, template }, "email delivery failed");
+    throw error;
+  }
+}
+
+export async function sendLoginCodeEmail(to: Recipient, input: LoginCodeEmailInput): Promise<void> {
+  await deliver(to, loginCodeEmail(input), "login-code");
+}
+
+export async function sendInviteEmail(to: Recipient, input: InviteEmailInput): Promise<void> {
+  await deliver(to, inviteEmail(input), "invite");
+}
+
+export async function sendTestEmail(to: Recipient): Promise<void> {
+  await deliver(to, testEmail(), "test");
+}

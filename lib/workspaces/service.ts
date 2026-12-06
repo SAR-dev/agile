@@ -1,0 +1,227 @@
+import { randomUUID } from "node:crypto";
+import { and, count, eq, gte, isNull } from "drizzle-orm";
+import { db } from "@/db/index";
+import { users } from "@/db/schema/identity";
+import { invites, memberships, workspaces } from "@/db/schema/workspaces";
+import { newToken, sha256Hex } from "@/lib/auth/crypto";
+import { revokeAllExcept } from "@/lib/auth/session";
+import { NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
+import { assertCan, type Ctx, isOwnerRole, type WorkspaceRole } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+import { DAILY_INVITE_LIMIT, INVITE_TTL_DAYS } from "./constants";
+
+export type WorkspaceRow = typeof workspaces.$inferSelect;
+export type InviteRow = typeof invites.$inferSelect;
+export type MemberRow = {
+  id: string;
+  email: string;
+  name: string;
+  role: WorkspaceRole;
+  joinedAt: Date | null;
+};
+export type SentInvite = {
+  id: string;
+  email: string;
+  role: WorkspaceRole;
+  expiresAt: Date;
+  /** Returned once so the caller can send it; only the hash is stored. */
+  token: string;
+};
+
+function newInviteToken(): { token: string; tokenHash: string } {
+  const token = newToken();
+  return { token, tokenHash: sha256Hex(token) };
+}
+
+function startOfUtcDay(value: Date): Date {
+  const start = new Date(value.getTime());
+  start.setUTCHours(0, 0, 0, 0);
+  return start;
+}
+
+export async function listForUser(ctx: Ctx) {
+  return db
+    .select({
+      id: workspaces.id,
+      slug: workspaces.slug,
+      name: workspaces.name,
+      iconKey: workspaces.iconKey,
+      role: memberships.role,
+      createdAt: workspaces.createdAt,
+    })
+    .from(memberships)
+    .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
+    .where(eq(memberships.userId, ctx.userId))
+    .orderBy(workspaces.name);
+}
+
+/** A workspace is only visible to its members; callers must not trust a slug alone. */
+export async function getBySlugScoped(ctx: Ctx, slug: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
+  if (!workspace) throw new NotFoundError("Workspace not found");
+  assertCan(ctx, "workspace:view", { workspaceId: workspace.id });
+  const role = ctx.memberships.get(workspace.id);
+  return { ...workspace, role: role && isOwnerRole(role) ? "owner" : "member" };
+}
+
+export async function updateSettings(ctx: Ctx, slug: string, input: { name: string; iconKey?: string | null }) {
+  const workspace = await getBySlugScoped(ctx, slug);
+  assertCan(ctx, "workspace:manage", { workspaceId: workspace.id });
+  const [updated] = await db
+    .update(workspaces)
+    .set({ name: input.name, ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}), updatedAt: now() })
+    .where(eq(workspaces.id, workspace.id))
+    .returning();
+  if (!updated) throw new NotFoundError("Workspace not found");
+  return updated;
+}
+
+export async function listMembers(ctx: Ctx, slug: string): Promise<MemberRow[]> {
+  const workspace = await getBySlugScoped(ctx, slug);
+  return db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      role: memberships.role,
+      joinedAt: memberships.joinedAt,
+    })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(eq(memberships.workspaceId, workspace.id))
+    .orderBy(users.name);
+}
+
+async function loadMembership(workspaceId: string, userId: string) {
+  const [row] = await db
+    .select()
+    .from(memberships)
+    .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId)))
+    .limit(1);
+  if (!row) throw new NotFoundError("Member not found");
+  return row;
+}
+
+async function assertNotLastOwner(workspaceId: string, userId: string, nextRole: WorkspaceRole): Promise<void> {
+  if (isOwnerRole(nextRole)) return;
+  const owners = await db
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.role, "owner")));
+  if (owners.length === 1 && owners[0]?.userId === userId) {
+    throw new ValidationError("A workspace must keep at least one owner", { userId: "last owner" });
+  }
+}
+
+export async function changeRole(ctx: Ctx, slug: string, userId: string, role: WorkspaceRole) {
+  const workspace = await getBySlugScoped(ctx, slug);
+  assertCan(ctx, "member:role", { workspaceId: workspace.id });
+  const target = await loadMembership(workspace.id, userId);
+  if (target.role === role) return target;
+  await assertNotLastOwner(workspace.id, userId, role);
+  const [updated] = await db
+    .update(memberships)
+    .set({ role })
+    .where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, userId)))
+    .returning();
+  if (!updated) throw new NotFoundError("Member not found");
+  return updated;
+}
+
+export async function removeMember(ctx: Ctx, slug: string, userId: string): Promise<{ userId: string }> {
+  const workspace = await getBySlugScoped(ctx, slug);
+  assertCan(ctx, "member:remove", { workspaceId: workspace.id });
+  const target = await loadMembership(workspace.id, userId);
+  await assertNotLastOwner(workspace.id, userId, "member");
+  await db.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, target.userId)));
+  // Removing another member has no "current" session to keep. A random id cannot
+  // match a real session, so revokeAllExcept revokes every session for that user.
+  await revokeAllExcept(target.userId, randomUUID());
+  return { userId: target.userId };
+}
+
+export async function invite(ctx: Ctx, slug: string, emails: string[], role: WorkspaceRole): Promise<SentInvite[]> {
+  const workspace = await getBySlugScoped(ctx, slug);
+  assertCan(ctx, "member:invite", { workspaceId: workspace.id });
+  const uniqueEmails = [...new Set(emails.map((email) => email.toLowerCase()))];
+  if (uniqueEmails.length === 0) throw new ValidationError("At least one email is required", { emails: "required" });
+
+  const [sentToday] = await db
+    .select({ value: count() })
+    .from(invites)
+    .where(and(eq(invites.workspaceId, workspace.id), gte(invites.createdAt, startOfUtcDay(now()))));
+  const used = sentToday?.value ?? 0;
+  if (used + uniqueEmails.length > DAILY_INVITE_LIMIT) {
+    throw new RateLimitError("Daily invite limit reached");
+  }
+
+  const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+  return db.transaction(async (tx) => {
+    const result: SentInvite[] = [];
+    for (const email of uniqueEmails) {
+      await tx
+        .update(invites)
+        .set({ revokedAt: now() })
+        .where(and(eq(invites.workspaceId, workspace.id), eq(invites.email, email), isNull(invites.acceptedAt), isNull(invites.revokedAt)));
+      const { token, tokenHash } = newInviteToken();
+      const [row] = await tx
+        .insert(invites)
+        .values({ workspaceId: workspace.id, email, role, tokenHash, invitedBy: ctx.userId, expiresAt })
+        .returning();
+      if (!row) throw new NotFoundError("Invite could not be created");
+      result.push({ id: row.id, email, role, expiresAt, token });
+    }
+    return result;
+  });
+}
+
+export async function listInvites(ctx: Ctx, slug: string) {
+  const workspace = await getBySlugScoped(ctx, slug);
+  assertCan(ctx, "member:invite", { workspaceId: workspace.id });
+  return db
+    .select({
+      id: invites.id,
+      email: invites.email,
+      role: invites.role,
+      expiresAt: invites.expiresAt,
+      createdAt: invites.createdAt,
+    })
+    .from(invites)
+    .where(and(eq(invites.workspaceId, workspace.id), isNull(invites.acceptedAt), isNull(invites.revokedAt)))
+    .orderBy(invites.createdAt);
+}
+
+/** Resolve an invite by id and verify the caller belongs to its workspace. */
+export async function getInviteScoped(ctx: Ctx, id: string): Promise<InviteRow> {
+  const [invite] = await db.select().from(invites).where(eq(invites.id, id)).limit(1);
+  if (!invite) throw new NotFoundError("Invite not found");
+  assertCan(ctx, "member:invite", { workspaceId: invite.workspaceId });
+  return invite;
+}
+
+export async function resendInvite(ctx: Ctx, id: string): Promise<SentInvite> {
+  const invite = await getInviteScoped(ctx, id);
+  if (invite.acceptedAt) throw new ValidationError("Invite was already accepted", { id: "accepted" });
+  const { token, tokenHash } = newInviteToken();
+  const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const [updated] = await db
+    .update(invites)
+    .set({ tokenHash, expiresAt, revokedAt: null })
+    .where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt)))
+    .returning();
+  if (!updated) throw new NotFoundError("Invite not found");
+  return { id: updated.id, email: updated.email, role: updated.role, expiresAt, token };
+}
+
+export async function revokeInvite(ctx: Ctx, id: string): Promise<{ id: string; revokedAt: Date }> {
+  const invite = await getInviteScoped(ctx, id);
+  if (invite.revokedAt) throw new ValidationError("Invite was already revoked", { id: "revoked" });
+  const revokedAt = now();
+  const [updated] = await db
+    .update(invites)
+    .set({ revokedAt })
+    .where(and(eq(invites.id, invite.id), isNull(invites.revokedAt)))
+    .returning();
+  if (!updated) throw new NotFoundError("Invite not found");
+  return { id: updated.id, revokedAt };
+}

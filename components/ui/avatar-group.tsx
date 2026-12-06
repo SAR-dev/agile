@@ -11,7 +11,7 @@ function AvatarGroup({ users, max = 4, className }: { users: GroupUser[]; max?: 
   const shown = users.slice(0, max);
   const extra = users.length - shown.length;
   return (
-    <div data-slot="avatar-group" className={cn("flex items-center -space-x-2", className)}>
+    <div data-slot="avatar-group" className={cn("flex items-center -space-x-0.5", className)}>
       {shown.map((user) => (
         <UserAvatar key={user.id} id={user.id} name={user.name} src={user.src} className="ring-2 ring-background" />
       ))}

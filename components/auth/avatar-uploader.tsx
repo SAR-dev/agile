@@ -74,9 +74,7 @@ function AvatarUploader({
     <div data-slot="avatar-uploader" className={cn("flex items-center gap-4", className)}>
       <Avatar className="size-16">
         {src ? <AvatarImage src={src} alt={`${user.name} profile photo`} /> : null}
-        <AvatarFallback className="text-lg" style={{ backgroundColor: avatarTint(user.id) }}>
-          {initials(user.name)}
-        </AvatarFallback>
+        <AvatarFallback className={cn("text-lg", avatarTint(user.id))}>{initials(user.name)}</AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
