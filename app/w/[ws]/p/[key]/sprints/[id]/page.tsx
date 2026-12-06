@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AiPreviewCard } from "@/components/ai/ai-preview-card";
-import { BurndownChart } from "@/components/board/burndown-chart";
+import { BurndownChart, type BurndownPoint } from "@/components/board/burndown-chart";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
 import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
@@ -37,6 +37,20 @@ function IssueList({ issues, ws, empty }: { issues: Issue[]; ws: string; empty: 
   );
 }
 
+/** Weekday labels (Dec 1, Dec 2, ...) with a linear ideal line; actual stops at today's remaining work. */
+function buildBurndown(committed: number, completed: number, startsOn: string, endsOn: string, state: string): BurndownPoint[] {
+  const days: string[] = [];
+  for (let d = new Date(`${startsOn}T00:00:00Z`); d <= new Date(`${endsOn}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) days.push(d.toISOString().slice(0, 10));
+  }
+  const elapsed = state === "completed" ? days.length : state === "active" ? Math.max(1, Math.ceil(days.length / 2)) : 0;
+  return days.map((day, index) => ({
+    day: formatDate(day),
+    ideal: Math.round(committed * (1 - index / Math.max(1, days.length - 1)) * 10) / 10,
+    actual: index < elapsed ? Math.round((committed - (completed * index) / Math.max(1, elapsed - 1)) * 10) / 10 : null,
+  }));
+}
+
 export const instant = false;
 
 export default async function SprintReportPage({ params }: Props) {
@@ -66,6 +80,7 @@ export default async function SprintReportPage({ params }: Props) {
       when: issue.blocked ? "Mid-sprint" : "Start",
     }),
   );
+  const burndown = buildBurndown(sprint.pointsCommitted, sprint.pointsCompleted, sprint.startsOn, sprint.endsOn, sprint.state);
   const summary = `${sprint.name} delivered ${sprint.pointsCompleted} of ${sprint.pointsCommitted} committed points across ${completed.length} completed issues. ${remaining.length} issues remain open; the team carried ${carried} into the backlog.`;
 
   return (
@@ -96,7 +111,7 @@ export default async function SprintReportPage({ params }: Props) {
         </div>
         <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
           <h2 className="text-base font-semibold">Burndown</h2>
-          <BurndownChart />
+          <BurndownChart data={burndown} />
         </section>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <section className="flex flex-col gap-2">
