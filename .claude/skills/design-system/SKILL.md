@@ -6,7 +6,7 @@ description: The "Warm Paper" design system for the Jira + wiki app (tokens, den
 
 # Design system: Warm Paper
 
-Warm Paper replaces the Jira-blue tokens in `project-plan.md` section 7 (section 7 still defines the density idea and layout; this skill wins on color, font, and radius). Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
+Warm Paper replaces the Jira-blue tokens in `docs/project-plan.md` section 7 (section 7 still defines the density idea and layout; this skill wins on color, font, and radius). Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
 
 ## Principles
 
@@ -32,6 +32,8 @@ Warm Paper replaces the Jira-blue tokens in `project-plan.md` section 7 (section
 | Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green        |
 | Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted        |
 | Issue type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple |
+| Rail icon, neutral lozenge   | `text-rail-foreground`, `text-neutral-strong`                             | `#6B6157` / `#5C5249`      |
+| Danger lozenge               | `bg-danger-subtle text-danger-strong`                                     | `#FBE4E1` / `#9B2A20`      |
 
 Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`, add a row above. Do not add colors inside components.
 

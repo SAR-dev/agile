@@ -1,0 +1,49 @@
+import { IssueKey } from "@/components/ui/issue-meta";
+import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { cn, formatIssueKey } from "@/lib/utils";
+
+type IssueChipProps = {
+  projectKey: string;
+  number: number;
+  title: string;
+  status: StatusKey;
+  onClick?: () => void;
+  className?: string;
+};
+
+/** Inline issue reference. The trailing lozenge reflects the issue's current status. */
+function IssueChip({ projectKey, number, title, status, onClick, className }: IssueChipProps) {
+  const content = (
+    <>
+      <IssueKey projectKey={projectKey} number={number} />
+      <span className="max-w-40 truncate text-sm">{title}</span>
+      <StatusLozenge status={status} />
+    </>
+  );
+  const classes = cn(
+    "inline-flex h-6 max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
+    onClick && "cursor-pointer",
+    className,
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        data-slot="issue-chip"
+        aria-label={`Open ${formatIssueKey(projectKey, number)}: ${title}`}
+        onClick={onClick}
+        className={classes}
+      >
+        {content}
+      </button>
+    );
+  }
+  return (
+    <span data-slot="issue-chip" className={classes}>
+      {content}
+    </span>
+  );
+}
+
+export { IssueChip };

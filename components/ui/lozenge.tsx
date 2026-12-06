@@ -8,11 +8,11 @@ const lozengeVariants = cva(
   {
     variants: {
       tone: {
-        neutral: "bg-secondary text-[#5c5249]",
+        neutral: "bg-secondary text-neutral-strong",
         todo: "bg-status-todo-bg text-status-todo-fg",
         progress: "bg-status-progress-bg text-status-progress-fg",
         done: "bg-status-done-bg text-status-done-fg",
-        danger: "bg-[#fbe4e1] text-[#9b2a20]",
+        danger: "bg-danger-subtle text-danger-strong",
         ai: "bg-muted text-muted-foreground",
       },
     },

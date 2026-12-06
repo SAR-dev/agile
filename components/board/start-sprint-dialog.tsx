@@ -1,0 +1,115 @@
+"use client";
+
+import { type FormEvent, type ReactNode, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input, Textarea } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export type SprintFormData = { name: string; startDate: string; endDate: string; goal: string };
+
+type StartSprintDialogProps = {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  trigger?: ReactNode;
+  defaultName?: string;
+  defaultStartDate?: string;
+  defaultEndDate?: string;
+  onStart?: (data: SprintFormData) => void;
+};
+
+const BASE_FORM: SprintFormData = { name: "Sprint 15", startDate: "2026-12-07", endDate: "2026-12-18", goal: "" };
+
+/** Sprint setup form: name, date range and goal. Works controlled or via its own trigger. */
+function StartSprintDialog({
+  open,
+  onOpenChange,
+  trigger,
+  defaultName,
+  defaultStartDate,
+  defaultEndDate,
+  onStart,
+}: StartSprintDialogProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [form, setForm] = useState<SprintFormData>(BASE_FORM);
+  const isOpen = open ?? internalOpen;
+
+  const defaults = (): SprintFormData => ({
+    name: defaultName ?? BASE_FORM.name,
+    startDate: defaultStartDate ?? BASE_FORM.startDate,
+    endDate: defaultEndDate ?? BASE_FORM.endDate,
+    goal: "",
+  });
+
+  const handleOpenChange = (next: boolean) => {
+    if (open === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+    if (next) setForm(defaults());
+  };
+
+  const setField = (field: keyof SprintFormData, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = form.name.trim();
+    if (!name) return;
+    onStart?.({ ...form, name, goal: form.goal.trim() });
+    handleOpenChange(false);
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>{trigger ?? <Button variant="secondary">Start sprint</Button>}</DialogTrigger>
+      <DialogContent>
+        <div data-slot="start-sprint-dialog" className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Start sprint</DialogTitle>
+            <DialogDescription>Choose a name, timeframe and goal for this sprint.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="sprint-name">Name</Label>
+              <Input id="sprint-name" value={form.name} onChange={(event) => setField("name", event.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="sprint-start">Start date</Label>
+                <Input
+                  id="sprint-start"
+                  type="date"
+                  value={form.startDate}
+                  onChange={(event) => setField("startDate", event.target.value)}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="sprint-end">End date</Label>
+                <Input id="sprint-end" type="date" value={form.endDate} onChange={(event) => setField("endDate", event.target.value)} />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="sprint-goal">Goal</Label>
+              <Textarea
+                id="sprint-goal"
+                rows={2}
+                value={form.goal}
+                onChange={(event) => setField("goal", event.target.value)}
+                placeholder="What should this sprint achieve?"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => handleOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!form.name.trim()}>
+                Start sprint
+              </Button>
+            </DialogFooter>
+          </form>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export type { StartSprintDialogProps };
+export { StartSprintDialog };

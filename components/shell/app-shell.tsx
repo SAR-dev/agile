@@ -39,7 +39,7 @@ export function Rail({
           aria-label={item.label}
           aria-current={item.active ? "page" : undefined}
           className={cn(
-            "relative flex size-[34px] items-center justify-center rounded-lg text-[#6b6157] transition-colors hover:bg-card/70 [&_svg]:size-4",
+            "relative flex size-[34px] items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 [&_svg]:size-4",
             item.active && "bg-card text-primary shadow-sm",
           )}
         >

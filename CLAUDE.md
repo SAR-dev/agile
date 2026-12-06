@@ -1,6 +1,6 @@
 # Project: lightweight Jira + wiki (invitation-only, self-hosted)
 
-Plan: `project-plan.md` is the source of truth. The current phase and its tasks are in `PHASE.md`.
+Plan: `docs/project-plan.md` is the source of truth. The current phase and its tasks are in `docs/PHASE.md`.
 Read the plan section named in the task before writing code. If code and plan disagree, stop and ask.
 
 ## Stack
@@ -38,7 +38,7 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 `project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `design-system`.
 Use `design-system` (Warm Paper tokens, components, patterns) for every UI change, with `frontend-design` for new screens.
 
-## Where to look in project-plan.md
+## Where to look in docs/project-plan.md
 
 Access model and AI design: section 4 | Database: section 5 | Phases: section 6 | Design tokens: `design-system` skill (supersedes section 7 colors)
 Security checklist: section 8 | Hosting: section 9 | AI-assisted workflow: section 13

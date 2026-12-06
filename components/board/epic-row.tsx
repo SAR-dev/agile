@@ -1,0 +1,65 @@
+"use client";
+
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
+import { cn } from "@/lib/utils";
+
+type EpicRowProps = {
+  projectKey: string;
+  number: number;
+  title: string;
+  issueCount?: number;
+  points?: number;
+  completedPoints?: number;
+  children?: ReactNode;
+  defaultExpanded?: boolean;
+  className?: string;
+};
+
+/** Epic summary with progress bar; children reveal on expand. */
+function EpicRow({ projectKey, number, title, issueCount, points, completedPoints, children, defaultExpanded, className }: EpicRowProps) {
+  const [expanded, setExpanded] = useState(defaultExpanded ?? false);
+  const total = points ?? 0;
+  const done = Math.min(completedPoints ?? 0, total);
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  const Icon = expanded ? ChevronDown : ChevronRight;
+
+  return (
+    <div data-slot="epic-row" className={cn("flex flex-col", className)}>
+      <div className="flex h-8 items-center gap-2 px-1">
+        <button
+          type="button"
+          aria-label={expanded ? `Collapse ${title}` : `Expand ${title}`}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+          className="rounded-md p-0.5 text-muted-foreground hover:bg-accent"
+        >
+          <Icon className="size-4" />
+        </button>
+        <TypeDot type="epic" />
+        <IssueKey projectKey={projectKey} number={number} />
+        <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
+        <span className="text-xs text-muted-foreground">{issueCount ?? 0} issues</span>
+        <div
+          role="progressbar"
+          aria-label={`Progress for ${title}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="h-1.5 w-24 shrink-0 rounded-full bg-rail"
+        >
+          <div className="h-full rounded-full bg-status-done-bar" style={{ width: `${percent}%` }} />
+        </div>
+        <span className="w-9 text-right text-xs text-muted-foreground">{percent}%</span>
+        <span className="w-12 text-right text-xs text-muted-foreground">
+          {done}/{total} pts
+        </span>
+      </div>
+      {expanded && children ? <div className="ml-5 border-l border-border pl-3">{children}</div> : null}
+    </div>
+  );
+}
+
+export type { EpicRowProps };
+export { EpicRow };

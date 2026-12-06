@@ -1,0 +1,96 @@
+"use client";
+
+import { Check, ChevronsUpDown, X } from "lucide-react";
+import { useState } from "react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+
+interface MultiSelectOption {
+  value: string;
+  label: string;
+}
+
+interface MultiSelectProps {
+  options: MultiSelectOption[];
+  values: string[];
+  onValuesChange: (values: string[]) => void;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyMessage?: string;
+  className?: string;
+}
+
+/** Searchable multi-select. Chips sit beside the trigger so every control is a real button. */
+function MultiSelect({
+  options,
+  values,
+  onValuesChange,
+  placeholder = "Select…",
+  searchPlaceholder = "Search…",
+  emptyMessage = "No results found.",
+  className,
+}: MultiSelectProps) {
+  const [open, setOpen] = useState(false);
+  const selected = values.map((value) => options.find((option) => option.value === value)).filter((option) => option !== undefined);
+
+  function toggle(value: string) {
+    onValuesChange(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
+  }
+
+  return (
+    <div
+      data-slot="multi-select"
+      className={cn("flex min-h-8 flex-wrap items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5", className)}
+    >
+      {selected.map((option) => (
+        <span key={option.value} className="flex h-6 items-center gap-1 rounded-md bg-secondary pl-1.5 pr-0.5 text-xs">
+          {option.label}
+          <button
+            type="button"
+            aria-label={`Remove ${option.label}`}
+            onClick={() => toggle(option.value)}
+            className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      ))}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            data-slot="multi-select-trigger"
+            aria-label={placeholder}
+            className={cn(
+              "flex h-7 min-w-24 flex-1 items-center justify-between gap-1 rounded-md px-1.5 text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40",
+              selected.length === 0 && "text-muted-foreground",
+            )}
+          >
+            <span className="truncate">{selected.length === 0 ? placeholder : "Add…"}</span>
+            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+          <Command>
+            <CommandInput placeholder={searchPlaceholder} />
+            <CommandList>
+              <CommandEmpty>{emptyMessage}</CommandEmpty>
+              <CommandGroup>
+                {options.map((option) => (
+                  <CommandItem key={option.value} value={option.label} keywords={[option.value]} onSelect={() => toggle(option.value)}>
+                    <Check className={cn(values.includes(option.value) ? "opacity-100" : "opacity-0")} />
+                    <span className="truncate">{option.label}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+export type { MultiSelectOption, MultiSelectProps };
+export { MultiSelect };

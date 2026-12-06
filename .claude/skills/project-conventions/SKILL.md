@@ -84,4 +84,4 @@ Conventional commits, one task per commit: `feat(issues): add create issue actio
 - Query a workspace-owned table without a workspace condition.
 - Put secrets, real emails, or production URLs in code, tests, or fixtures.
 - Disable a Biome rule or TypeScript check to make something pass; fix the cause or ask.
-- Leave TODO comments without an issue key or a note in `PHASE.md`.
+- Leave TODO comments without an issue key or a note in `docs/PHASE.md`.
