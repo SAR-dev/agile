@@ -8,6 +8,8 @@ export type { InviteEmailInput } from "./invite";
 export { inviteEmail } from "./invite";
 export type { LoginCodeEmailInput } from "./login-code";
 export { loginCodeEmail } from "./login-code";
+export type { NotificationEmailInput } from "./notification";
+export { notificationEmail } from "./notification";
 
 /** A minimal message used to verify SMTP configuration. */
 export function testEmail(): EmailMessage {

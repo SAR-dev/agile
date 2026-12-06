@@ -46,12 +46,20 @@ const longDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export function formatDate(value: string) {
-  return shortDate.format(new Date(value));
+function parseDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-export function formatDateTime(value: string) {
-  return longDate.format(new Date(value));
+export function formatDate(value: string | null | undefined) {
+  const date = parseDate(value);
+  return date ? shortDate.format(date) : "—";
+}
+
+export function formatDateTime(value: string | null | undefined) {
+  const date = parseDate(value);
+  return date ? longDate.format(date) : "—";
 }
 
 /** Parse `ENG-42` without building issue keys by hand. Returns null for malformed input. */

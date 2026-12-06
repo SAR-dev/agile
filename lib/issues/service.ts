@@ -6,6 +6,7 @@ import { labels as L, projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { memberships as M } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
@@ -558,6 +559,26 @@ export async function update(
     for (const event of events) await writeEvent(tx, issue.id, ctx.userId, event.type, event.payload);
     return key;
   });
+  const recipients: { userId: string; type: "assigned" | "status_changed" }[] = [];
+  if (input.assigneeId && input.assigneeId !== issue.assigneeId && input.assigneeId !== ctx.userId) {
+    recipients.push({ userId: input.assigneeId, type: "assigned" });
+  }
+  if (input.status !== undefined && input.status !== issue.status) {
+    const watchers = await db.select({ userId: IW.userId }).from(IW).where(eq(IW.issueId, issue.id));
+    for (const watcher of watchers) {
+      if (watcher.userId !== ctx.userId) recipients.push({ userId: watcher.userId, type: "status_changed" });
+    }
+  }
+  for (const recipient of recipients) {
+    await notifyUser({
+      userId: recipient.userId,
+      workspaceId,
+      actorId: ctx.userId,
+      type: recipient.type,
+      issueId: issue.id,
+      payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
+    });
+  }
   return getByKey(ctx, workspaceId, updatedKey);
 }
 

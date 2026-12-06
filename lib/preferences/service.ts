@@ -1,0 +1,63 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/db/index";
+import { notificationPrefs, userSettings } from "@/db/schema/identity";
+import { ValidationError } from "@/lib/errors";
+import type { NotificationView } from "@/lib/notifications/types";
+import type { Ctx } from "@/lib/permissions/can";
+
+export type Digest = "off" | "daily";
+export type Channel = "inApp" | "email";
+export type PreferenceChannel = { inApp: boolean; email: boolean };
+export type PreferencesView = { timezone: string; emailDigest: Digest; types: Record<string, PreferenceChannel> };
+
+const TYPES: readonly NotificationView["type"][] = ["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented"];
+const KNOWN = new Set<string>(TYPES);
+
+function validType(type: string): type is NotificationView["type"] {
+  return KNOWN.has(type);
+}
+
+/** Preferences are keyed by the session user, never by a client-supplied user id. */
+export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
+  const [settings] = await db
+    .select({ timezone: userSettings.timezone, emailDigest: userSettings.emailDigest })
+    .from(userSettings)
+    .where(eq(userSettings.userId, ctx.userId))
+    .limit(1);
+  const rows = await db
+    .select({ type: notificationPrefs.type, inApp: notificationPrefs.inApp, email: notificationPrefs.email })
+    .from(notificationPrefs)
+    .where(eq(notificationPrefs.userId, ctx.userId));
+  const byType = new Map(rows.map((row) => [row.type, { inApp: row.inApp, email: row.email }]));
+  const types: Record<string, PreferenceChannel> = {};
+  for (const type of TYPES) types[type] = byType.get(type) ?? { inApp: true, email: true };
+  return {
+    timezone: settings?.timezone ?? "UTC",
+    emailDigest: settings?.emailDigest ?? "off",
+    types,
+  };
+}
+
+export async function updatePreference(ctx: Ctx, type: string, channel: Channel, enabled: boolean): Promise<void> {
+  if (!validType(type)) throw new ValidationError("Invalid notification type", { type: "invalid" });
+  await db
+    .insert(notificationPrefs)
+    .values({
+      userId: ctx.userId,
+      type,
+      inApp: channel === "inApp" ? enabled : true,
+      email: channel === "email" ? enabled : true,
+    })
+    .onConflictDoUpdate({
+      target: [notificationPrefs.userId, notificationPrefs.type],
+      set: channel === "inApp" ? { inApp: enabled } : { email: enabled },
+    });
+}
+
+export async function updateDigest(ctx: Ctx, digest: Digest): Promise<void> {
+  if (digest !== "off" && digest !== "daily") throw new ValidationError("Invalid digest setting", { digest: "invalid" });
+  await db
+    .insert(userSettings)
+    .values({ userId: ctx.userId, emailDigest: digest })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { emailDigest: digest } });
+}

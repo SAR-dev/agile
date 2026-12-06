@@ -26,6 +26,15 @@ const transport = nodemailer.createTransport({
 
 const boss = new PgBoss(databaseUrl);
 
+/**
+ * Notification emails are enqueued as `email.send` jobs by
+ * `lib/notifications/bus.ts`: the bus renders the message and includes the
+ * notification id, and `handleEmail` below delivers it with the shared SMTP
+ * transport. The TypeScript catch-up helper `queueNotificationEmails()` lives
+ * in `lib/notifications/bus.ts`; it is called from the app/CLI rather than here
+ * because the standalone image copies only the compiled app plus this plain
+ * CommonJS entrypoint (no TypeScript sources for the worker to import).
+ */
 async function handleEmail(jobs) {
   for (const job of jobs) {
     const data = job.data;
