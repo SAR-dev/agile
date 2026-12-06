@@ -1,0 +1,94 @@
+"use client";
+
+import { Check } from "lucide-react";
+import { UserAvatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { IssueKey } from "@/components/ui/issue-meta";
+import { Lozenge } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+
+export type NotificationActor = {
+  id: string;
+  name: string;
+  src?: string | null;
+};
+
+export type NotificationItemProps = {
+  /** Demo id handed back to onMarkRead. */
+  id: string;
+  actor: NotificationActor;
+  /** Short phrase that completes the sentence, e.g. "mentioned you in". */
+  action: string;
+  projectKey: string;
+  number: number;
+  /** Issue title, shown next to the key as a compact chip. */
+  issueTitle: string;
+  /** Single-line comment preview. */
+  excerpt?: string;
+  /** Already formatted for display, e.g. "12m ago". */
+  time: string;
+  unread?: boolean;
+  onMarkRead?: (id: string) => void;
+  className?: string;
+};
+
+/** One inbox entry: avatar, activity sentence, issue chip, excerpt and read state. */
+function NotificationItem({
+  id,
+  actor,
+  action,
+  projectKey,
+  number,
+  issueTitle,
+  excerpt,
+  time,
+  unread = false,
+  onMarkRead,
+  className,
+}: NotificationItemProps) {
+  return (
+    <article
+      data-slot="notification-item"
+      data-unread={unread ? "true" : undefined}
+      className={cn(
+        "flex gap-3 rounded-lg border border-transparent px-2 py-2 transition-colors hover:bg-accent/60",
+        unread && "bg-primary-subtle/40",
+        className,
+      )}
+    >
+      <UserAvatar name={actor.name} id={actor.id} src={actor.src} className="mt-0.5 size-6" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm">
+          <span className="font-medium">{actor.name}</span> {action}{" "}
+          <Lozenge>
+            <IssueKey projectKey={projectKey} number={number} className="text-inherit" />
+          </Lozenge>{" "}
+          <span className="text-muted-foreground">{issueTitle}</span>
+        </p>
+        {excerpt ? <p className="mt-1 truncate text-xs text-muted-foreground">{excerpt}</p> : null}
+        <p className="mt-1 text-xs text-muted-foreground">{time}</p>
+      </div>
+      <div className="flex w-8 shrink-0 flex-col items-end gap-1">
+        {unread ? (
+          <>
+            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+            <span className="sr-only">Unread</span>
+          </>
+        ) : null}
+        {unread && onMarkRead ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Mark notification from ${actor.name} as read`}
+            onClick={() => onMarkRead(id)}
+          >
+            <Check className="size-4" aria-hidden="true" />
+          </Button>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+export { NotificationItem };

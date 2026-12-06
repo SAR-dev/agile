@@ -1,0 +1,197 @@
+"use client";
+
+import type { Editor } from "@tiptap/react";
+import * as React from "react";
+import { toast } from "sonner";
+import { EditorNodes } from "@/components/wiki/editor-nodes";
+import { EditorShell } from "@/components/wiki/editor-shell";
+import { type CommentThreadData, InlineCommentMarker, InlineCommentPopover } from "@/components/wiki/inline-comment";
+import { Outline } from "@/components/wiki/outline";
+import { PageCard } from "@/components/wiki/page-card";
+import { type DropPosition, PageTree, type PageTreeNode } from "@/components/wiki/page-tree";
+import { ReadingColumn } from "@/components/wiki/reading-column";
+import { SpaceCard } from "@/components/wiki/space-card";
+import { Section } from "./section";
+import { WikiDemosExtra } from "./wiki-demos-extra";
+
+const INITIAL_TREE: PageTreeNode[] = [
+  { id: "start", title: "Getting started", emoji: "📘" },
+  {
+    id: "product",
+    title: "Product",
+    emoji: "🧭",
+    children: [
+      { id: "roadmap", title: "Roadmap", emoji: "🗺️" },
+      { id: "principles", title: "Design principles", emoji: "✨" },
+    ],
+  },
+  {
+    id: "engineering",
+    title: "Engineering",
+    emoji: "⚙️",
+    children: [{ id: "architecture", title: "Architecture overview", emoji: "🏗️" }],
+  },
+];
+
+const OUTLINE = [
+  { id: "summary", title: "Summary", level: 1 },
+  { id: "context", title: "Context", level: 1 },
+  { id: "decision", title: "Decision", level: 2 },
+  { id: "next", title: "Next steps", level: 1 },
+];
+
+const THREAD: CommentThreadData = {
+  id: "c-1",
+  author: "Ana Novak",
+  body: "Should we include the mobile case here?",
+  time: "12m ago",
+  quote: "The page list is available to every member of the space.",
+};
+
+function findNode(nodes: PageTreeNode[], id: string): PageTreeNode | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const child = node.children ? findNode(node.children, id) : undefined;
+    if (child) return child;
+  }
+  return undefined;
+}
+
+function removeNode(nodes: PageTreeNode[], id: string): PageTreeNode[] {
+  return nodes
+    .filter((node) => node.id !== id)
+    .map((node) => (node.children ? { ...node, children: removeNode(node.children, id) } : node));
+}
+
+function insertNode(nodes: PageTreeNode[], node: PageTreeNode, targetId: string, position: DropPosition): PageTreeNode[] {
+  if (position === "inside") {
+    return nodes.map((current) =>
+      current.id === targetId
+        ? { ...current, children: [...(current.children ?? []), node] }
+        : current.children
+          ? { ...current, children: insertNode(current.children, node, targetId, position) }
+          : current,
+    );
+  }
+  const index = nodes.findIndex((current) => current.id === targetId);
+  if (index >= 0) {
+    const next = [...nodes];
+    next.splice(position === "before" ? index : index + 1, 0, node);
+    return next;
+  }
+  return nodes.map((current) =>
+    current.children ? { ...current, children: insertNode(current.children, node, targetId, position) } : current,
+  );
+}
+
+function TreeDemo() {
+  const [nodes, setNodes] = React.useState<PageTreeNode[]>(INITIAL_TREE);
+  const [activeId, setActiveId] = React.useState("roadmap");
+
+  const addPage = (parentId?: string) => {
+    const id = `page-${Date.now()}`;
+    const page: PageTreeNode = { id, title: "Untitled page", emoji: "📄" };
+    setNodes((current) => (parentId ? insertNode(current, page, parentId, "inside") : [...current, page]));
+    setActiveId(id);
+    toast.success(parentId ? "Subpage added" : "Page added");
+  };
+
+  return (
+    <div className="flex flex-wrap items-start gap-4">
+      <div className="w-full max-w-64 rounded-lg border border-border bg-card p-2">
+        <PageTree
+          nodes={nodes}
+          activeId={activeId}
+          onSelect={setActiveId}
+          onAddPage={addPage}
+          onMove={(dragId, targetId, position) => {
+            const moved = findNode(nodes, dragId);
+            if (!moved) return;
+            setNodes((current) => insertNode(removeNode(current, dragId), moved, targetId, position));
+            toast.success("Page moved", { action: { label: "Undo", onClick: () => setNodes(INITIAL_TREE) } });
+          }}
+        />
+      </div>
+      <p className="max-w-64 text-sm text-muted-foreground">
+        Select a page to open it. Drag a page over another to reorder, or drop it in the middle to nest it.
+      </p>
+    </div>
+  );
+}
+
+const EDITOR_CONTENT =
+  "<h2>Release checklist</h2><p>We ship the wiki <strong>after</strong> the access review.</p><ul><li>Confirm space members</li><li>Archive old drafts</li></ul>";
+
+export default function WikiShowcase() {
+  const [editor, setEditor] = React.useState<Editor | null>(null);
+  const [outlineActive, setOutlineActive] = React.useState("summary");
+
+  return (
+    <>
+      <Section title="Page tree">
+        <TreeDemo />
+      </Section>
+
+      <Section title="Spaces and pages">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SpaceCard
+            name="Product"
+            spaceKey="PROD"
+            description="Roadmaps, research notes and product decisions for the whole team."
+            pageCount={24}
+            updatedAt="2h ago"
+            members={[
+              { id: "u1", name: "Rafi Sayed" },
+              { id: "u2", name: "Ana Novak" },
+            ]}
+            onOpen={() => toast.success("Opening Product space")}
+          />
+          <PageCard
+            title="Architecture overview"
+            excerpt="How the web app, background jobs and search service fit together."
+            author="Kenji Tanaka"
+            authorId="u3"
+            updatedAt="yesterday"
+            commentCount={3}
+            onOpen={() => toast.success("Opening page")}
+          />
+          <PageCard
+            title="Q4 planning notes"
+            excerpt="Working draft — not shared with the team yet."
+            author="Ana Novak"
+            authorId="u2"
+            updatedAt="just now"
+            draft
+            onOpen={() => toast.success("Opening draft")}
+          />
+        </div>
+      </Section>
+
+      <Section title="Wiki editor">
+        <EditorShell content={EDITOR_CONTENT} onReady={setEditor} onChange={() => undefined} />
+        <EditorNodes editor={editor} />
+      </Section>
+
+      <Section title="Outline and reading column">
+        <div className="flex flex-wrap gap-6">
+          <Outline items={OUTLINE} activeId={outlineActive} onSelect={setOutlineActive} className="w-48" />
+          <ReadingColumn className="rounded-lg border border-border bg-card">
+            <h2 className="text-lg font-semibold">Summary</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              A comfortable 760px column keeps long pages easy to read. The outline on the left tracks the current section as you scroll.
+            </p>
+          </ReadingColumn>
+        </div>
+      </Section>
+
+      <Section title="Inline comments">
+        <p className="text-sm">
+          The page list is available to every member of the space. <InlineCommentMarker count={2} /> Select the marker to read the thread.
+        </p>
+        <InlineCommentPopover thread={THREAD} onResolve={() => toast.success("Thread updated")} />
+      </Section>
+
+      <WikiDemosExtra />
+    </>
+  );
+}

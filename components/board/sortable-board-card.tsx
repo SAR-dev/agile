@@ -1,0 +1,93 @@
+"use client";
+
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical } from "lucide-react";
+import { IssueCard } from "@/components/issues/issue-card";
+import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import { cn } from "@/lib/utils";
+
+type SortableBoardCardProps = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  type: IssueType;
+  priority: Priority;
+  points?: number | null;
+  epic?: string | null;
+  assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
+  blocked?: boolean;
+  selected?: boolean;
+  /** Render the card in a DragOverlay: no sortable registration, just the floating face. */
+  isOverlay?: boolean;
+  onSelect?: () => void;
+  className?: string;
+};
+
+function BoardCardFace({
+  projectKey,
+  number,
+  title,
+  type,
+  priority,
+  points,
+  epic,
+  assignee,
+  blocked,
+  selected,
+  isOverlay,
+  onSelect,
+  className,
+}: SortableBoardCardProps) {
+  return (
+    <IssueCard
+      projectKey={projectKey}
+      number={number}
+      title={title}
+      type={type}
+      priority={priority}
+      points={points}
+      epic={epic}
+      assignee={assignee}
+      blocked={blocked}
+      selected={selected}
+      onClick={onSelect}
+      className={cn(isOverlay && "cursor-grabbing shadow-md ring-1 ring-ring/30", className)}
+    />
+  );
+}
+
+function SortableCard(props: SortableBoardCardProps) {
+  const { id, className } = props;
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      data-slot="sortable-board-card"
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn("group relative", isDragging && "opacity-40")}
+    >
+      <BoardCardFace {...props} className={className} />
+      <button
+        type="button"
+        aria-label={`Drag ${props.title}`}
+        data-slot="board-card-drag-handle"
+        className="absolute top-2 right-2 touch-none rounded-md p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover:opacity-100"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+/** dnd-kit sortable wrapper around IssueCard. Use `isOverlay` inside DragOverlay. */
+function SortableBoardCard(props: SortableBoardCardProps) {
+  return props.isOverlay ? <BoardCardFace {...props} /> : <SortableCard {...props} />;
+}
+
+export type { SortableBoardCardProps };
+export { SortableBoardCard };

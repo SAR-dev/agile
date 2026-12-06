@@ -1,0 +1,54 @@
+"use client";
+
+import { useDroppable } from "@dnd-kit/core";
+import type * as React from "react";
+import { Button } from "@/components/ui/button";
+import type { StatusKey } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+
+const STATUS_BAR: Record<StatusKey, string> = {
+  todo: "border-status-todo-bar",
+  in_progress: "border-status-progress-bar",
+  done: "border-status-done-bar",
+};
+
+type BoardColumnProps = {
+  id: string;
+  name: string;
+  status: StatusKey;
+  count?: number;
+  points?: number;
+  children?: React.ReactNode;
+  onCreate?: () => void;
+  className?: string;
+};
+
+/** Column with a 3px status stripe, count/points, droppable card list and dashed Create. */
+function BoardColumn({ id, name, status, count, points, children, onCreate, className }: BoardColumnProps) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+
+  return (
+    <section data-slot="board-column" className={cn("flex min-w-64 flex-1 flex-col gap-2.5", className)}>
+      <div className={cn("flex items-center gap-2 border-t-[3px] pt-2 text-xs", STATUS_BAR[status])}>
+        <span className="font-semibold">{name}</span>
+        <span className="text-muted-foreground">{count ?? 0}</span>
+        <div className="flex-1" />
+        <span className="text-muted-foreground">{points ?? 0} pts</span>
+      </div>
+      <div ref={setNodeRef} className={cn("-m-1 flex flex-1 flex-col gap-2.5 rounded-lg p-1 transition-colors", isOver && "bg-accent/60")}>
+        {children}
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onCreate}
+        className="h-8 justify-center border border-dashed border-border-strong text-muted-foreground"
+      >
+        + Create
+      </Button>
+    </section>
+  );
+}
+
+export type { BoardColumnProps };
+export { BoardColumn };

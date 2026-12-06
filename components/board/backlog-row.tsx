@@ -1,0 +1,87 @@
+"use client";
+
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical } from "lucide-react";
+import { UserAvatar } from "@/components/ui/avatar";
+import { Checkbox } from "@/components/ui/checkbox";
+import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
+import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+
+type BacklogRowProps = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  type: IssueType;
+  priority: Priority;
+  status: StatusKey;
+  points?: number | null;
+  assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
+  selected?: boolean;
+  onSelectChange?: (selected: boolean) => void;
+  onOpen?: () => void;
+  className?: string;
+};
+
+/** 32px backlog row with a keyboard-accessible drag handle and bulk selection. */
+function BacklogRow({
+  id,
+  projectKey,
+  number,
+  title,
+  type,
+  priority,
+  status,
+  points,
+  assignee,
+  selected,
+  onSelectChange,
+  onOpen,
+  className,
+}: BacklogRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      data-slot="backlog-row"
+      data-selected={selected || undefined}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "flex h-8 items-center gap-2 border-b border-border/70 px-1 transition-colors hover:bg-accent/60 data-[selected]:bg-primary-subtle",
+        isDragging && "opacity-50",
+        className,
+      )}
+    >
+      <button
+        type="button"
+        aria-label={`Drag ${projectKey}-${number}`}
+        data-slot="backlog-row-handle"
+        className="touch-none rounded-md p-0.5 text-muted-foreground hover:bg-accent"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="size-4" />
+      </button>
+      <Checkbox
+        checked={selected ?? false}
+        onCheckedChange={(checked) => onSelectChange?.(checked === true)}
+        aria-label={`Select ${projectKey}-${number}`}
+      />
+      <TypeDot type={type} />
+      <IssueKey projectKey={projectKey} number={number} />
+      <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary">
+        {title}
+      </button>
+      <StatusLozenge status={status} />
+      <PriorityIcon priority={priority} />
+      {points != null ? <span className="text-xs text-muted-foreground">{points}</span> : null}
+      {assignee ? <UserAvatar id={assignee.id} name={assignee.name} src={assignee.avatarUrl} className="size-5" /> : null}
+    </div>
+  );
+}
+
+export type { BacklogRowProps };
+export { BacklogRow };

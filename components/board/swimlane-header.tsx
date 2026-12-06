@@ -1,0 +1,48 @@
+"use client";
+
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { UserAvatar } from "@/components/ui/avatar";
+import { TypeDot } from "@/components/ui/issue-meta";
+import { cn } from "@/lib/utils";
+
+type SwimlaneHeaderProps = {
+  groupBy: "assignee" | "epic";
+  label: string;
+  avatar?: { id: string; name: string; avatarUrl?: string | null } | null;
+  count?: number;
+  points?: number;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  className?: string;
+};
+
+/** Horizontal group header; groups are by assignee or by epic. */
+function SwimlaneHeader({ groupBy, label, avatar, count, points, collapsed, onToggle, className }: SwimlaneHeaderProps) {
+  const Icon = collapsed ? ChevronRight : ChevronDown;
+
+  return (
+    <div data-slot="swimlane-header" className={cn("flex h-8 items-center gap-2 border-b border-border", className)}>
+      <button
+        type="button"
+        aria-label={collapsed ? `Expand ${label}` : `Collapse ${label}`}
+        aria-expanded={!collapsed}
+        onClick={onToggle}
+        className="rounded-md p-0.5 text-muted-foreground hover:bg-accent"
+      >
+        <Icon className="size-4" />
+      </button>
+      {groupBy === "assignee" ? (
+        <UserAvatar id={avatar?.id ?? label} name={avatar?.name ?? label} src={avatar?.avatarUrl} className="size-5" />
+      ) : (
+        <TypeDot type="epic" />
+      )}
+      <span className="font-semibold">{label}</span>
+      <span className="text-xs text-muted-foreground">{count ?? 0} issues</span>
+      <div className="flex-1" />
+      <span className="text-xs text-muted-foreground">{points ?? 0} pts</span>
+    </div>
+  );
+}
+
+export type { SwimlaneHeaderProps };
+export { SwimlaneHeader };

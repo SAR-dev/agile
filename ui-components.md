@@ -1,6 +1,6 @@
 # UI Components Inventory (Warm Paper)
 
-Checklist of every UI component the app needs, taken from `pages-plan.md`. `[x]` = built in the repo, `[ ]` = still to build. "Phase" is the first phase that needs it (see `project-plan.md` section 6). Build each piece in `components/ui` (or the feature folder), add it to `/showcase`, and follow `.claude/skills/design-system/SKILL.md`.
+Checklist of every UI component the app needs, taken from `docs/pages-plan.md`. `[x]` = built in the repo, `[ ]` = still to build. "Phase" is the first phase that needs it (see `docs/project-plan.md` section 6). Build each piece in `components/ui` (or the feature folder), add it to `/showcase`, and follow `.claude/skills/design-system/SKILL.md`.
 
 ## 1. Built
 
@@ -36,25 +36,25 @@ Checklist of every UI component the app needs, taken from `pages-plan.md`. `[x]`
 
 | Done | Component                                              | Used for                                                     | Phase |
 | ---- | ------------------------------------------------------ | ------------------------------------------------------------ | ----- |
-| [ ]  | Form (react-hook-form + Zod wrapper, field error text) | every form                                                   | 1     |
-| [ ]  | AlertDialog (confirm)                                  | delete, archive, remove member, disable 2FA, restore version | 2     |
-| [ ]  | Combobox (searchable select)                           | assignee, label, parent, link-issue search                   | 3     |
-| [ ]  | Multi-select / tag input                               | labels, bulk-paste invite emails                             | 2     |
-| [ ]  | Date picker + Calendar                                 | due date, sprint dates                                       | 3     |
-| [ ]  | Progress bar                                           | epic, sprint, child-issue progress                           | 3     |
-| [ ]  | Alert / Banner                                         | archived page, recovery-code reminder, edit conflict         | 1     |
-| [ ]  | Switch                                                 | notification prefs, AI feature toggles                       | 4     |
-| [ ]  | Collapsible / Accordion                                | backlog sections, epic children                              | 3     |
-| [ ]  | Breadcrumb (component)                                 | page headers, issue page                                     | 2     |
-| [ ]  | Scroll area                                            | panels, lists                                                | 2     |
-| [ ]  | Kbd                                                    | shortcut hints                                               | 2     |
-| [ ]  | Spinner                                                | buttons, loading                                             | 2     |
-| [ ]  | Hover card                                             | issue chip preview                                           | 6     |
-| [ ]  | Context menu                                           | card and row actions                                         | 8     |
-| [ ]  | Toggle group                                           | group by, view toggles                                       | 9     |
-| [ ]  | Avatar group                                           | assignee filter, watchers                                    | 8     |
-| [ ]  | Stat tile                                              | sprint report, AI usage                                      | 8     |
-| [ ]  | Chart (Recharts, themed)                               | burndown, AI usage by day                                    | 8     |
+| [x]  | Form (react-hook-form + Zod wrapper, field error text) | every form                                                   | 1     |
+| [x]  | AlertDialog (confirm)                                  | delete, archive, remove member, disable 2FA, restore version | 2     |
+| [x]  | Combobox (searchable select)                           | assignee, label, parent, link-issue search                   | 3     |
+| [x]  | Multi-select / tag input                               | labels, bulk-paste invite emails                             | 2     |
+| [x]  | Date picker + Calendar                                 | due date, sprint dates                                       | 3     |
+| [x]  | Progress bar                                           | epic, sprint, child-issue progress                           | 3     |
+| [x]  | Alert / Banner                                         | archived page, recovery-code reminder, edit conflict         | 1     |
+| [x]  | Switch                                                 | notification prefs, AI feature toggles                       | 4     |
+| [x]  | Collapsible / Accordion                                | backlog sections, epic children                              | 3     |
+| [x]  | Breadcrumb (component)                                 | page headers, issue page                                     | 2     |
+| [x]  | Scroll area                                            | panels, lists                                                | 2     |
+| [x]  | Kbd                                                    | shortcut hints                                               | 2     |
+| [x]  | Spinner                                                | buttons, loading                                             | 2     |
+| [x]  | Hover card                                             | issue chip preview                                           | 6     |
+| [x]  | Context menu                                           | card and row actions                                         | 8     |
+| [x]  | Toggle group                                           | group by, view toggles                                       | 9     |
+| [x]  | Avatar group                                           | assignee filter, watchers                                    | 8     |
+| [x]  | Stat tile                                              | sprint report, AI usage                                      | 8     |
+| [x]  | Chart (Recharts, themed)                               | burndown, AI usage by day                                    | 8     |
 
 ## 3. Auth and account (Phase 1)
 
@@ -69,96 +69,96 @@ Checklist of every UI component the app needs, taken from `pages-plan.md`. `[x]`
 
 ## 4. Issues (Phases 3 to 6)
 
-- [ ] Issue panel and full-page layout (content left, field column right)
-- [ ] Field row (label plus inline-editable value)
-- [ ] Pickers: status, assignee, priority, type, sprint, estimate, parent, labels, due date
-- [ ] Inline title edit
-- [ ] Watch button and watchers list
-- [ ] Issue chip (inline, live status)
-- [ ] Blocked badge
-- [ ] Child issues list with progress and "Add child"
-- [ ] Linked issues group
-- [ ] Link issue dialog
-- [ ] Create issue dialog (with AI smart-create area)
-- [ ] Filter bar (text, chips, sort, group by, column visibility, saved filters)
-- [ ] Bulk action bar
-- [ ] Comment composer (@mention, upload)
-- [ ] Comment item (threaded replies one level, hover toolbar, reactions, edited and deleted markers)
-- [ ] Mention popover
-- [ ] Activity log item
-- [ ] Attachments: dropzone, thumbnail grid, file row
-- [ ] Image and file lightbox
+- [x] Issue panel and full-page layout (content left, field column right)
+- [x] Field row (label plus inline-editable value)
+- [x] Pickers: status, assignee, priority, type, sprint, estimate, parent, labels, due date
+- [x] Inline title edit
+- [x] Watch button and watchers list
+- [x] Issue chip (inline, live status)
+- [x] Blocked badge
+- [x] Child issues list with progress and "Add child"
+- [x] Linked issues group
+- [x] Link issue dialog
+- [x] Create issue dialog (with AI smart-create area)
+- [x] Filter bar (text, chips, sort, group by, column visibility, saved filters)
+- [x] Bulk action bar
+- [x] Comment composer (@mention, upload)
+- [x] Comment item (threaded replies one level, hover toolbar, reactions, edited and deleted markers)
+- [x] Mention popover
+- [x] Activity log item
+- [x] Attachments: dropzone, thumbnail grid, file row
+- [x] Image and file lightbox
 
 ## 5. Board, backlog and sprints (Phases 8 and 9)
 
-- [ ] Sortable board card and column (dnd-kit, drop zone, drag overlay)
-- [ ] Swimlane header (group by assignee or epic)
-- [ ] Backlog row (32px, drag handle)
-- [ ] Sprint section header (name, dates, goal, points, Start sprint)
-- [ ] Inline create row
-- [ ] Multi-select toolbar
-- [ ] Start sprint dialog
-- [ ] Complete sprint dialog
-- [ ] Epic row (progress bar, expandable children)
-- [ ] Burndown chart
-- [ ] Scope-change list
+- [x] Sortable board card and column (dnd-kit, drop zone, drag overlay)
+- [x] Swimlane header (group by assignee or epic)
+- [x] Backlog row (32px, drag handle)
+- [x] Sprint section header (name, dates, goal, points, Start sprint)
+- [x] Inline create row
+- [x] Multi-select toolbar
+- [x] Start sprint dialog
+- [x] Complete sprint dialog
+- [x] Epic row (progress bar, expandable children)
+- [x] Burndown chart
+- [x] Scope-change list
 
 ## 6. Wiki (Phase 7)
 
-- [ ] Page tree (drag to reorder and nest, tree item, "+ Page")
-- [ ] Space card
-- [ ] Page card
-- [ ] Editor shell (TipTap): toolbar, slash menu, bubble menu
-- [ ] Editor nodes: callout, issue chip, mention, task list, table, code block, image
-- [ ] Outline (table of contents)
-- [ ] Reading column (760px)
-- [ ] Inline comment marker and popover
-- [ ] Draft-saved indicator
-- [ ] Conflict banner (View their version, Overwrite, Copy my changes)
-- [ ] Template picker
-- [ ] Version list
-- [ ] Diff viewer (side by side or inline)
-- [ ] Space access table (per-user view, edit, admin)
+- [x] Page tree (drag to reorder and nest, tree item, "+ Page")
+- [x] Space card
+- [x] Page card
+- [x] Editor shell (TipTap): toolbar, slash menu, bubble menu
+- [x] Editor nodes: callout, issue chip, mention, task list, table, code block, image
+- [x] Outline (table of contents)
+- [x] Reading column (760px)
+- [x] Inline comment marker and popover
+- [x] Draft-saved indicator
+- [x] Conflict banner (View their version, Overwrite, Copy my changes)
+- [x] Template picker
+- [x] Version list
+- [x] Diff viewer (side by side or inline)
+- [x] Space access table (per-user view, edit, admin)
 
 ## 7. Notifications and home (Phases 3, 4, 9)
 
-- [ ] Notification item (actor, sentence, chip, excerpt, unread dot)
-- [ ] Day group header
-- [ ] Notification settings matrix (type by in-app and email)
-- [ ] Home section card
-- [ ] Active-sprint mini card (days left, progress)
-- [ ] Recent and starred rows
+- [x] Notification item (actor, sentence, chip, excerpt, unread dot)
+- [x] Day group header
+- [x] Notification settings matrix (type by in-app and email)
+- [x] Home section card
+- [x] Active-sprint mini card (days left, progress)
+- [x] Recent and starred rows
 
 ## 8. Settings and admin (Phases 2, 5, 10)
 
-- [ ] Members table with role select
-- [ ] Invite dialog (multi-email, role)
-- [ ] Pending invites table (resend, revoke)
-- [ ] Danger zone block
-- [ ] Storage breakdown bar
-- [ ] Largest-files list
-- [ ] AI settings switch rows
-- [ ] Budget meter
-- [ ] Indexing status
-- [ ] AI usage table
+- [x] Members table with role select
+- [x] Invite dialog (multi-email, role)
+- [x] Pending invites table (resend, revoke)
+- [x] Danger zone block
+- [x] Storage breakdown bar
+- [x] Largest-files list
+- [x] AI settings switch rows
+- [x] Budget meter
+- [x] Indexing status
+- [x] AI usage table
 
 ## 9. AI (Phase 10)
 
-- [ ] AI strip (Summarize, Similar issues, Suggest breakdown)
-- [ ] AI preview card (Accept, Edit, Discard, "AI draft" label)
-- [ ] Sparkles action button
-- [ ] Cited source chips (Ask answers)
-- [ ] Streaming text and loading state
+- [x] AI strip (Summarize, Similar issues, Suggest breakdown)
+- [x] AI preview card (Accept, Edit, Discard, "AI draft" label)
+- [x] Sparkles action button
+- [x] Cited source chips (Ask answers)
+- [x] Streaming text and loading state
 
 ## 10. System and overlays (Phases 2 and 11)
 
-- [ ] 404 page
-- [ ] 500 page (reference id, Retry, Home)
-- [ ] No-access page
-- [ ] Maintenance page (static, served by Caddy)
-- [ ] Error boundary with Retry
-- [ ] Keyboard shortcuts dialog (`?`)
-- [ ] Skeleton variants (row, card, panel)
+- [x] 404 page
+- [x] 500 page (reference id, Retry, Home)
+- [x] No-access page
+- [x] Maintenance page (static, served by Caddy)
+- [x] Error boundary with Retry
+- [x] Keyboard shortcuts dialog (`?`)
+- [x] Skeleton variants (row, card, panel)
 
 ## Suggested build order
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { Suspense } from "react";
 import { toast } from "sonner";
 import { IssueCard } from "@/components/issues/issue-card";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -26,8 +27,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import AiShowcase from "./ai-demos";
 import { AuthShowcase } from "./auth-demos";
+import BoardShowcase from "./board-demos";
+import GenericShowcase from "./generic-demos";
+import IssuesShowcase from "./issues-demos";
+import NotificationsHomeShowcase from "./notifications-home-demos";
 import { Section } from "./section";
+import SettingsShowcase from "./settings-demos";
+import SystemShowcase from "./system-demos";
+import WikiShowcase from "./wiki-demos";
 
 const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
 
@@ -247,6 +256,16 @@ export default function Showcase() {
           </div>
         </Section>
 
+        <GenericShowcase />
+        <IssuesShowcase />
+        <BoardShowcase />
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading wiki demos…</p>}>
+          <WikiShowcase />
+        </Suspense>
+        <NotificationsHomeShowcase />
+        <SettingsShowcase />
+        <AiShowcase />
+        <SystemShowcase />
         <AuthShowcase />
       </div>
     </TooltipProvider>

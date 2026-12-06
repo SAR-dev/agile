@@ -1,0 +1,163 @@
+"use client";
+
+import { Download, FileImage, FileText, Trash2, UploadCloud } from "lucide-react";
+import Image from "next/image";
+import * as React from "react";
+import { UserAvatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { IssuePerson } from "./pickers";
+
+export type Attachment = {
+  id: string;
+  name: string;
+  size: number;
+  kind: "image" | "file";
+  uploadedBy: IssuePerson;
+  uploadedAt: string;
+  previewUrl?: string;
+};
+
+function formatBytes(size: number) {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+type DropzoneProps = {
+  onFiles?: (files: File[]) => void;
+  className?: string;
+};
+
+/** Dashed upload target. The label opens a real file input. */
+function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
+  const inputId = React.useId();
+  const [dragging, setDragging] = React.useState(false);
+  return (
+    <label
+      htmlFor={inputId}
+      data-slot="attachment-dropzone"
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        const files = Array.from(event.dataTransfer.files);
+        if (files.length) onFiles?.(files);
+      }}
+      className={cn(
+        "flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed p-5 text-center outline-none transition-colors focus-within:ring-2 focus-within:ring-ring/30",
+        dragging ? "border-primary bg-primary-subtle" : "border-border-strong bg-muted hover:bg-accent",
+        className,
+      )}
+    >
+      <UploadCloud className="size-4 text-muted-foreground" />
+      <span className="text-sm font-medium">Drop files here or click to browse</span>
+      <span className="text-xs text-muted-foreground">PNG, JPG, PDF up to 10 MB</span>
+      <input
+        id={inputId}
+        type="file"
+        multiple
+        className="sr-only"
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          if (files.length) onFiles?.(files);
+        }}
+      />
+    </label>
+  );
+}
+
+type GridProps = { attachments: Attachment[]; onOpen?: (attachment: Attachment) => void; className?: string };
+
+/** Thumbnail grid for image attachments. */
+function AttachmentGrid({ attachments, onOpen, className }: GridProps) {
+  return (
+    <div data-slot="attachment-grid" className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4", className)}>
+      {attachments.map((attachment) => {
+        const Icon = attachment.kind === "image" ? FileImage : FileText;
+        return (
+          <button
+            key={attachment.id}
+            type="button"
+            aria-label={`Preview ${attachment.name}`}
+            onClick={() => onOpen?.(attachment)}
+            className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-1 text-left outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring/30"
+          >
+            <span className="relative flex h-20 items-center justify-center overflow-hidden rounded-md bg-muted">
+              {attachment.previewUrl ? (
+                <Image src={attachment.previewUrl} alt={attachment.name} fill unoptimized sizes="160px" className="object-cover" />
+              ) : (
+                <Icon className="size-4 text-muted-foreground" />
+              )}
+            </span>
+            <span className="truncate px-1 text-xs">{attachment.name}</span>
+            <span className="px-1 text-[11px] text-muted-foreground">{formatBytes(attachment.size)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+type RowProps = {
+  attachment: Attachment;
+  onOpen?: (attachment: Attachment) => void;
+  onDownload?: (attachment: Attachment) => void;
+  onDelete?: (attachment: Attachment) => void;
+  className?: string;
+};
+
+/** File row with size, uploader and actions. */
+function AttachmentRow({ attachment, onOpen, onDownload, onDelete, className }: RowProps) {
+  const Icon = attachment.kind === "image" ? FileImage : FileText;
+  return (
+    <div data-slot="attachment-row" className={cn("flex h-10 items-center gap-2 border-b border-border last:border-b-0", className)}>
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+        <Icon className="size-4" />
+      </span>
+      <button
+        type="button"
+        onClick={() => onOpen?.(attachment)}
+        className="min-w-0 flex-1 truncate text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/30"
+      >
+        {attachment.name}
+      </button>
+      <span className="font-mono text-xs text-muted-foreground">{formatBytes(attachment.size)}</span>
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <UserAvatar
+          id={attachment.uploadedBy.id}
+          name={attachment.uploadedBy.name}
+          src={attachment.uploadedBy.avatarUrl}
+          className="size-5"
+        />
+        <span className="hidden truncate sm:inline">{attachment.uploadedBy.name}</span>
+        <span>{attachment.uploadedAt}</span>
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Download ${attachment.name}`}
+        onClick={() => onDownload?.(attachment)}
+      >
+        <Download className="size-4" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Delete ${attachment.name}`}
+        onClick={() => onDelete?.(attachment)}
+        className="text-destructive"
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </div>
+  );
+}
+
+export { AttachmentDropzone, AttachmentGrid, AttachmentRow };

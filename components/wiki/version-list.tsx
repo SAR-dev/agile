@@ -1,0 +1,88 @@
+"use client";
+
+import { History, RotateCcw, Split } from "lucide-react";
+import { UserAvatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Lozenge } from "@/components/ui/lozenge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+
+export type PageVersion = {
+  id: string;
+  label: string;
+  savedAt: string;
+  author: string;
+  summary?: string;
+  current?: boolean;
+};
+
+type VersionListProps = {
+  versions: PageVersion[];
+  onRestore?: (id: string) => void;
+  onCompare?: (id: string) => void;
+  className?: string;
+};
+
+export function VersionList({ versions, onRestore, onCompare, className }: VersionListProps) {
+  return (
+    <div data-slot="version-list" className={cn("flex flex-col gap-2", className)}>
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+        <History className="size-4" /> Version history
+      </p>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>VERSION</TableHead>
+            <TableHead>SAVED</TableHead>
+            <TableHead>AUTHOR</TableHead>
+            <TableHead>ACTIONS</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {versions.map((version) => (
+            <TableRow key={version.id}>
+              <TableCell>
+                <span className="flex items-center gap-2 font-medium">
+                  {version.label}
+                  {version.current ? <Lozenge>Current</Lozenge> : null}
+                </span>
+                {version.summary ? <span className="block text-xs text-muted-foreground">{version.summary}</span> : null}
+              </TableCell>
+              <TableCell className="text-muted-foreground">{version.savedAt}</TableCell>
+              <TableCell>
+                <span className="flex items-center gap-2">
+                  <UserAvatar id={version.author} name={version.author} className="size-5" />
+                  {version.author}
+                </span>
+              </TableCell>
+              <TableCell>
+                <span className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Compare ${version.label} with current version`}
+                    onClick={() => onCompare?.(version.id)}
+                  >
+                    <Split className="size-4" />
+                  </Button>
+                  {!version.current ? (
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Restore ${version.label}`}
+                      onClick={() => onRestore?.(version.id)}
+                    >
+                      <RotateCcw className="size-4" />
+                    </Button>
+                  ) : null}
+                </span>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

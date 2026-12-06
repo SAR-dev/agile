@@ -1,0 +1,52 @@
+"use client";
+
+import { Clock3, FileText, MessageSquare } from "lucide-react";
+import { UserAvatar } from "@/components/ui/avatar";
+import { Lozenge } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+
+export type PageCardProps = {
+  title: string;
+  excerpt?: string;
+  author: string;
+  authorId?: string;
+  updatedAt?: string;
+  commentCount?: number;
+  draft?: boolean;
+  onOpen?: () => void;
+  className?: string;
+};
+
+export function PageCard({ title, excerpt, author, authorId, updatedAt, commentCount, draft, onOpen, className }: PageCardProps) {
+  return (
+    <div
+      data-slot="page-card"
+      className={cn(
+        "flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-4 transition-colors hover:border-border-strong hover:bg-accent/40",
+        className,
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left text-sm font-semibold hover:underline">
+          <span className="line-clamp-2">{title}</span>
+        </button>
+        {draft ? <Lozenge>Draft</Lozenge> : null}
+      </div>
+      <p className="line-clamp-2 text-sm text-muted-foreground">{excerpt ?? "No content yet."}</p>
+      <div className="flex items-center gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
+        <UserAvatar id={authorId} name={author} className="size-5" />
+        <span className="truncate">{author}</span>
+        <span aria-hidden="true">·</span>
+        <span className="flex items-center gap-1">
+          <Clock3 className="size-4" /> {updatedAt ?? "just now"}
+        </span>
+        {commentCount ? (
+          <span className="ml-auto flex items-center gap-1">
+            <MessageSquare className="size-4" /> {commentCount}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
