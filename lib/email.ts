@@ -23,8 +23,9 @@ async function deliver(to: Recipient, message: { subject: string; text: string; 
     await transport.sendMail({ from: env.SMTP_FROM, to: address, subject: message.subject, text: message.text, html: message.html });
     logger.info({ email: address, template }, "email sent");
   } catch (error) {
+    // Email is best-effort until a production SMTP provider is configured.
+    // The error is logged without secrets; callers continue normally.
     logger.error({ err: error, email: address, template }, "email delivery failed");
-    throw error;
   }
 }
 
