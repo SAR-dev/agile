@@ -18,6 +18,7 @@ Run the same checks the project uses locally:
 ```bash
 pnpm biome check --write .
 pnpm tsc --noEmit
+pnpm test
 pnpm build
 ```
 

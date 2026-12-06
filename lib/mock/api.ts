@@ -1,0 +1,130 @@
+import {
+  AI_SETTINGS,
+  AI_USAGE,
+  CURRENT_USER,
+  INVITES,
+  ISSUES,
+  MEMBERS,
+  NOTIFICATIONS,
+  PAGE_VERSIONS,
+  PAGES,
+  PENDING_INVITES,
+  PEOPLE,
+  PROJECTS,
+  SESSIONS,
+  SPACES,
+  STORAGE_FILES,
+  WORKSPACES,
+} from "@/lib/mock/data";
+import type {
+  AiSettings,
+  AiUsageDay,
+  Invite,
+  Issue,
+  Member,
+  NotificationItem,
+  PageVersion,
+  PendingInvite,
+  Person,
+  Project,
+  Session,
+  Space,
+  StorageFile,
+  WikiPage,
+  Workspace,
+} from "@/lib/mock/types";
+
+export type { Issue, Person, Project, Space, WikiPage, Workspace } from "@/lib/mock/types";
+
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "UTC",
+});
+
+export function formatDate(value: string) {
+  return shortDate.format(new Date(value));
+}
+
+export function formatDateTime(value: string) {
+  return longDate.format(new Date(value));
+}
+
+/** Parse `ENG-42` without building issue keys by hand. Returns null for malformed input. */
+export function parseIssueKey(value: string): { projectKey: string; number: number } | null {
+  const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(value.trim().toUpperCase());
+  if (!match) return null;
+  return { projectKey: match[1], number: Number(match[2]) };
+}
+
+function byWorkspace<T extends { workspaceId: string }>(items: T[], workspaceId: string) {
+  return items.filter((item) => item.workspaceId === workspaceId);
+}
+
+export const mockApi = {
+  currentUser: async (): Promise<Person> => CURRENT_USER,
+
+  workspaces: async (): Promise<Workspace[]> => WORKSPACES,
+
+  workspace: async (slug: string): Promise<Workspace | undefined> => WORKSPACES.find((item) => item.slug === slug),
+
+  people: async (): Promise<Person[]> => PEOPLE,
+
+  projects: async (workspaceId: string): Promise<Project[]> => byWorkspace(PROJECTS, workspaceId),
+
+  project: async (workspaceId: string, key: string): Promise<Project | undefined> =>
+    byWorkspace(PROJECTS, workspaceId).find((item) => item.key === key.toUpperCase()),
+
+  issues: async (workspaceId: string, projectKey?: string): Promise<Issue[]> =>
+    byWorkspace(ISSUES, workspaceId).filter((item) => !projectKey || item.projectKey === projectKey.toUpperCase()),
+
+  issue: async (workspaceId: string, key: string): Promise<Issue | undefined> => {
+    const parsed = parseIssueKey(key);
+    if (!parsed) return undefined;
+    return byWorkspace(ISSUES, workspaceId).find((item) => item.projectKey === parsed.projectKey && item.number === parsed.number);
+  },
+
+  spaces: async (workspaceId: string): Promise<Space[]> => byWorkspace(SPACES, workspaceId),
+
+  space: async (workspaceId: string, key: string): Promise<Space | undefined> =>
+    byWorkspace(SPACES, workspaceId).find((item) => item.key === key.toUpperCase()),
+
+  pages: async (workspaceId: string, spaceKey?: string): Promise<WikiPage[]> =>
+    byWorkspace(PAGES, workspaceId).filter((item) => !spaceKey || item.spaceKey === spaceKey.toUpperCase()),
+
+  page: async (workspaceId: string, spaceKey: string, pageId: string): Promise<WikiPage | undefined> =>
+    byWorkspace(PAGES, workspaceId).find((item) => item.spaceKey === spaceKey.toUpperCase() && item.id === pageId),
+
+  pageVersions: async (_pageId: string): Promise<PageVersion[]> =>
+    PAGE_VERSIONS.filter((item) => item.id.startsWith("v")).map((version, index) => ({
+      ...version,
+      content: index === 0 ? PAGES[0].content : version.content,
+    })),
+
+  notifications: async (workspaceId: string): Promise<NotificationItem[]> => byWorkspace(NOTIFICATIONS, workspaceId),
+
+  members: async (_workspaceId: string): Promise<Member[]> => MEMBERS,
+
+  invites: async (_workspaceId: string): Promise<Invite[]> => INVITES,
+
+  sessions: async (): Promise<Session[]> => SESSIONS,
+
+  storageFiles: async (_workspaceId: string): Promise<StorageFile[]> => STORAGE_FILES,
+
+  aiUsage: async (_workspaceId: string): Promise<AiUsageDay[]> => AI_USAGE,
+
+  aiSettings: async (_workspaceId: string): Promise<AiSettings> => AI_SETTINGS,
+
+  pendingInvite: async (token: string): Promise<PendingInvite | undefined> => PENDING_INVITES[token],
+
+  tokensUsed: async (_workspaceId: string): Promise<number> => AI_USAGE.reduce((sum, day) => sum + day.tokens, 0),
+
+  storageUsed: async (_workspaceId: string): Promise<number> => STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
+};
+
+/** Shape returned by the GET /api/mock/[...path] route. */
+export type MockApiResponse<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
