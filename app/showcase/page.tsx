@@ -249,7 +249,7 @@ export default function Showcase() {
 
         <Section title="Empty and loading">
           <EmptyState title="No issues match these filters" action={<Button variant="secondary">Clear filters</Button>} />
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Skeleton className="h-8" />
             <Skeleton className="h-8" />
             <Skeleton className="h-8 w-2/3" />

@@ -6,6 +6,7 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { getSession, listSessions } from "@/lib/auth/session";
 import { formatDateTime, mockApi } from "@/lib/mock/api";
+import { describeDevice } from "@/lib/user-agent";
 import { SecurityClient } from "./security-client";
 
 export const instant = false;
@@ -16,7 +17,7 @@ export default async function SecurityPage() {
 
   if (!session) {
     return (
-      <AppFrame workspace={frameWorkspace} section="settings" breadcrumb={["Account", "Security"]}>
+      <AppFrame workspace={frameWorkspace} section="account" accountPage="security" breadcrumb={["Account", "Security"]}>
         <div className="flex flex-col gap-5 p-5">
           <PageHeader title="Security" meta="Two-factor authentication and active sessions" />
           <p className="text-sm text-muted-foreground">Sign in to manage your security settings.</p>
@@ -35,7 +36,7 @@ export default async function SecurityPage() {
 
   const rows = dbSessions.map((row) => ({
     id: row.id,
-    device: row.userAgent ?? "Unknown device",
+    device: describeDevice(row.userAgent),
     kind: /iphone|android|mobile/i.test(row.userAgent ?? "") ? ("mobile" as const) : ("desktop" as const),
     ip: row.ip ?? "—",
     lastActive: formatDateTime((row.lastSeenAt ?? row.expiresAt).toISOString()),
@@ -43,7 +44,7 @@ export default async function SecurityPage() {
   }));
 
   return (
-    <AppFrame workspace={frameWorkspace} section="settings" breadcrumb={["Account", "Security"]}>
+    <AppFrame workspace={frameWorkspace} section="account" accountPage="security" breadcrumb={["Account", "Security"]}>
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title="Security" meta="Two-factor authentication and active sessions" />
         <SecurityClient sessions={rows} currentSessionId={session.id} totpEnabled={userRows[0]?.totpEnabled ?? false} />

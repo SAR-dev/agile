@@ -138,7 +138,7 @@ function IssuePanel({
                 onValueChange={(value) => onFieldChange?.("assigneeId", value)}
               />
             </FieldRow>
-            <FieldRow label="Reporter">
+            <FieldRow label="Reporter" inset>
               {issue.reporter ? (
                 <span className="flex min-w-0 items-center gap-1.5 text-sm">
                   <UserAvatar id={issue.reporter.id} name={issue.reporter.name} src={issue.reporter.avatarUrl} className="size-5" />
@@ -166,14 +166,14 @@ function IssuePanel({
             <FieldRow label="Parent">
               <ParentPicker parents={DEMO_PARENTS} value={issue.parentId} onValueChange={(value) => onFieldChange?.("parentId", value)} />
             </FieldRow>
-            <FieldRow label="Watchers">
+            <FieldRow label="Watchers" inset>
               <WatcherAvatars watchers={watchers} />
               <span className="text-xs text-muted-foreground">{watchers.length}</span>
             </FieldRow>
-            <FieldRow label="Created">
+            <FieldRow label="Created" inset>
               <span className="text-xs text-muted-foreground">{issue.createdAt ?? "—"}</span>
             </FieldRow>
-            <FieldRow label="Updated">
+            <FieldRow label="Updated" inset>
               <span className="text-xs text-muted-foreground">{issue.updatedAt ?? "—"}</span>
             </FieldRow>
             {assignee ? <p className="pt-2 text-xs text-muted-foreground">Assigned to {assignee.name}</p> : null}

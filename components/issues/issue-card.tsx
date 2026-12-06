@@ -49,14 +49,21 @@ function IssueCard({
     >
       <p className="line-clamp-2 text-sm">{title}</p>
       <div className="flex items-center gap-2">
-        <TypeDot type={type} />
-        <IssueKey projectKey={projectKey} number={number} />
-        {epic ? <Lozenge>{epic}</Lozenge> : null}
-        {blocked ? <Lozenge tone="danger">Blocked</Lozenge> : null}
-        <div className="flex-1" />
-        <PriorityIcon priority={priority} />
-        {points != null ? <span className="text-[11px] text-muted-foreground">{points}</span> : null}
-        {assignee ? <UserAvatar id={assignee.id} name={assignee.name} src={assignee.avatarUrl} className="size-[22px]" /> : null}
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <TypeDot type={type} />
+          <IssueKey projectKey={projectKey} number={number} />
+          {epic ? (
+            <Lozenge className="min-w-0">
+              <span className="min-w-0 truncate">{epic}</span>
+            </Lozenge>
+          ) : null}
+          {blocked ? <Lozenge tone="danger">Blocked</Lozenge> : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <PriorityIcon priority={priority} />
+          {points != null ? <span className="text-[11px] text-muted-foreground">{points}</span> : null}
+          {assignee ? <UserAvatar id={assignee.id} name={assignee.name} src={assignee.avatarUrl} className="size-[22px]" /> : null}
+        </div>
       </div>
     </article>
   );

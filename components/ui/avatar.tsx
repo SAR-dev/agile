@@ -5,7 +5,7 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 /** Soft avatar palette (Warm Paper). Pick by hashing the user id so a person keeps one color. */
-const AVATAR_TINTS = ["#E9B872", "#BFE3D4", "#F4CF9A", "#C9D8F5", "#E7C7D8", "#D9D2F0"] as const;
+const AVATAR_TINTS = ["bg-avatar-1", "bg-avatar-2", "bg-avatar-3", "bg-avatar-4", "bg-avatar-5", "bg-avatar-6"] as const;
 
 function avatarTint(seed: string) {
   let h = 0;
@@ -47,7 +47,7 @@ function UserAvatar({ name, src, id, className }: { name: string; src?: string |
   return (
     <Avatar className={className} title={name}>
       {src ? <AvatarImage src={src} alt={name} /> : null}
-      <AvatarFallback style={{ backgroundColor: avatarTint(id ?? name) }}>{initials(name)}</AvatarFallback>
+      <AvatarFallback className={avatarTint(id ?? name)}>{initials(name)}</AvatarFallback>
     </Avatar>
   );
 }
