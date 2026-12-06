@@ -37,6 +37,10 @@
   --primary-subtle: #e6f2f0;
   --primary-strong: #0b5f58;
   --border-strong: #d3cbbb;
+  --rail-foreground: #6b6157;
+  --neutral-strong: #5c5249;
+  --danger-subtle: #fbe4e1;
+  --danger-strong: #9b2a20;
 
   /* status (lozenge background / text / column stripe) */
   --status-todo-bg: #ebe6db;
@@ -89,6 +93,10 @@
   --color-primary-subtle: var(--primary-subtle);
   --color-primary-strong: var(--primary-strong);
   --color-border-strong: var(--border-strong);
+  --color-rail-foreground: var(--rail-foreground);
+  --color-neutral-strong: var(--neutral-strong);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-danger-strong: var(--danger-strong);
 
   --color-status-todo-bg: var(--status-todo-bg);
   --color-status-todo-fg: var(--status-todo-fg);

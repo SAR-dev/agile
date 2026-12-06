@@ -32,6 +32,8 @@ Warm Paper replaces the Jira-blue tokens in `docs/project-plan.md` section 7 (se
 | Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green        |
 | Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted        |
 | Issue type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple |
+| Rail icon, neutral lozenge   | `text-rail-foreground`, `text-neutral-strong`                             | `#6B6157` / `#5C5249`      |
+| Danger lozenge               | `bg-danger-subtle text-danger-strong`                                     | `#FBE4E1` / `#9B2A20`      |
 
 Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`, add a row above. Do not add colors inside components.
 

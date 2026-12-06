@@ -23,6 +23,8 @@ const buttonVariants = cva(
         "icon-sm": "size-7",
       },
     },
+    // The link variant is inline text: it must ignore the size's fixed height and padding.
+    compoundVariants: [{ variant: "link", className: "h-auto p-0" }],
     defaultVariants: { variant: "default", size: "default" },
   },
 );

@@ -6,7 +6,7 @@ Checklist of every UI component the app needs, taken from `docs/pages-plan.md`. 
 
 ### Primitives (`components/ui`)
 
-- [x] Button (default, secondary, subtle, ghost, destructive, link; sm, icon)
+- [x] Button (default, secondary, subtle, ghost, destructive, link; default, sm, lg, icon, icon-sm)
 - [x] Input, Textarea
 - [x] Label
 - [x] Select

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Bell, ChevronDown, Info, Mail, Star } from "lucide-react";
+import { ChevronDown, Info, Mail, Star } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -31,7 +31,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { BarChartCard, CHART_COLORS, LineChartCard } from "@/components/ui/chart";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Combobox } from "@/components/ui/combobox";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import {
   ContextMenu,
   ContextMenuCheckboxItem,
@@ -43,11 +45,15 @@ import {
 } from "@/components/ui/context-menu";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
+import { IssueKey } from "@/components/ui/issue-meta";
 import { Kbd } from "@/components/ui/kbd";
+import { StatusLozenge } from "@/components/ui/lozenge";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Switch } from "@/components/ui/switch";
@@ -79,6 +85,7 @@ export default function GenericShowcase() {
   const [date, setDate] = useState<Date | undefined>();
   const [switchOn, setSwitchOn] = useState(true);
   const [view, setView] = useState("list");
+  const [open, setOpen] = useState(true);
   const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { email: "" } });
 
   return (
@@ -234,15 +241,60 @@ export default function GenericShowcase() {
       </Section>
 
       <Section title="Collapsible">
-        <details className="rounded-lg border border-border bg-card p-3 text-sm">
-          <summary className="flex cursor-pointer items-center gap-2 font-medium">
-            Show details <ChevronDown className="size-4" />
-          </summary>
-          <p className="mt-2 text-muted-foreground">Native disclosure for simple content.</p>
-        </details>
-        <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-          <Bell className="size-4" /> The Collapsible primitive is available from @/components/ui/collapsible.
-        </p>
+        <Collapsible open={open} onOpenChange={setOpen} className="max-w-md rounded-lg border border-border bg-card">
+          <CollapsibleTrigger className="flex h-8 w-full items-center justify-between px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
+            Backlog (3 issues)
+            <ChevronDown className={open ? "size-4 rotate-180 transition-transform" : "size-4 transition-transform"} />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="border-t border-border px-3 py-2 text-muted-foreground">
+            Sprint sections and epic children expand and collapse with this primitive.
+          </CollapsibleContent>
+        </Collapsible>
+      </Section>
+
+      <Section title="Hover card, separator">
+        <div className="flex flex-wrap items-center gap-3">
+          <HoverCard>
+            <HoverCardTrigger asChild>
+              <a
+                href="#hover-card"
+                className="rounded-md px-1 text-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring/30"
+              >
+                <IssueKey projectKey="ENG" number={38} />
+              </a>
+            </HoverCardTrigger>
+            <HoverCardContent>
+              <p className="text-sm font-semibold">Six-box code input with paste support</p>
+              <div className="mt-1.5">
+                <StatusLozenge status="in_progress" />
+              </div>
+            </HoverCardContent>
+          </HoverCard>
+          <Separator orientation="vertical" className="h-5" />
+          <span className="text-muted-foreground">Hover the key for a live issue preview</span>
+        </div>
+        <Separator />
+      </Section>
+
+      <Section title="Command palette">
+        <Command className="h-56 max-w-md rounded-xl border border-border">
+          <CommandInput placeholder="Search issues, pages, actions…" />
+          <CommandList>
+            <CommandEmpty>No results.</CommandEmpty>
+            <CommandGroup heading="Actions">
+              <CommandItem>
+                Create issue <CommandShortcut>C</CommandShortcut>
+              </CommandItem>
+              <CommandItem>
+                Go to board <CommandShortcut>G B</CommandShortcut>
+              </CommandItem>
+            </CommandGroup>
+            <CommandGroup heading="Issues">
+              <CommandItem>ENG-38 Six-box code input</CommandItem>
+              <CommandItem>ENG-41 Rate limit the login code endpoint</CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
       </Section>
     </>
   );
