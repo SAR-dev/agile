@@ -17,7 +17,7 @@ import { formatIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { HomeActions } from "./home-actions-client";
 
-const PRIORITY_ORDER: Record<Issue["priority"], number> = { highest: 0, high: 1, medium: 2, low: 3 };
+const PRIORITY_ORDER: Record<Issue["priority"], number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
 export const instant = false;
 

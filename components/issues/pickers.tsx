@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ISSUES, PEOPLE, PROJECTS } from "@/lib/mock/data";
 import { cn } from "@/lib/utils";
 
 export type IssuePerson = { id: string; name: string; avatarUrl?: string | null };
@@ -14,21 +15,25 @@ export type SprintOption = { id: string; name: string; state?: "active" | "futur
 export type LabelOption = { id: string; name: string };
 export type ParentOption = { id: string; projectKey: string; number: number; title: string };
 
-export const DEMO_PEOPLE: IssuePerson[] = [
-  { id: "u1", name: "Rafi Sayed" },
-  { id: "u2", name: "Ana Novak" },
-  { id: "u3", name: "Kenji Tanaka" },
-];
-export const DEMO_SPRINTS: SprintOption[] = [
-  { id: "s12", name: "Sprint 12", state: "active" },
-  { id: "s13", name: "Sprint 13", state: "future" },
-];
-export const DEMO_LABELS: LabelOption[] = [
-  { id: "auth", name: "auth" },
-  { id: "frontend", name: "frontend" },
-  { id: "a11y", name: "accessibility" },
-];
-export const DEMO_PARENTS: ParentOption[] = [{ id: "p1", projectKey: "ENG", number: 12, title: "Account security epic" }];
+const demoProject = PROJECTS[0];
+export const DEMO_PEOPLE: IssuePerson[] = PEOPLE.map(({ id, name }) => ({ id, name }));
+export const DEMO_SPRINTS: SprintOption[] = (demoProject?.sprints ?? []).map(({ id, name }) => ({ id, name }));
+export const DEMO_LABELS: LabelOption[] = (demoProject?.labels ?? []).map(({ id, name }) => ({ id, name }));
+const demoEpic = ISSUES.find((issue) => issue.type === "epic");
+export const DEMO_PARENTS: ParentOption[] = demoEpic
+  ? [{ id: demoEpic.id, projectKey: demoEpic.projectKey, number: demoEpic.number, title: demoEpic.title }]
+  : [];
+
+/** The database enums are wider than the visual set; narrow them before rendering. */
+export function toIssueType(value: string): IssueType {
+  return value === "story" || value === "bug" || value === "epic" ? value : "task";
+}
+export function toPriority(value: string): Priority {
+  return value === "highest" || value === "high" || value === "low" ? value : "medium";
+}
+export function toStatus(value: string): StatusKey {
+  return value === "in_progress" || value === "done" ? value : "todo";
+}
 
 type Option<T extends string | number> = { value: T; label: string; icon?: React.ReactNode; badge?: React.ReactNode };
 type PickerProps<T extends string | number | string[]> = {
@@ -38,7 +43,7 @@ type PickerProps<T extends string | number | string[]> = {
   className?: string;
 };
 
-/** Shared popover shell for every single-select field picker. */
+/** Shared popover shell for every single-select field picker. Calls back with the real id. */
 function OptionPicker<T extends string | number>({
   label,
   options,
@@ -123,19 +128,19 @@ const ESTIMATE_OPTIONS: Option<number>[] = [0, 1, 2, 3, 5, 8, 13].map((points) =
 }));
 
 function StatusPicker(props: PickerProps<StatusKey>) {
-  return <OptionPicker label="Status" options={STATUS_OPTIONS} defaultValue="todo" {...props} />;
+  return <OptionPicker label="Status" options={STATUS_OPTIONS} {...props} />;
 }
 function PriorityPicker(props: PickerProps<Priority>) {
-  return <OptionPicker label="Priority" options={PRIORITY_OPTIONS} defaultValue="medium" {...props} />;
+  return <OptionPicker label="Priority" options={PRIORITY_OPTIONS} {...props} />;
 }
 function TypePicker(props: PickerProps<IssueType>) {
-  return <OptionPicker label="Issue type" options={TYPE_OPTIONS} defaultValue="task" {...props} />;
+  return <OptionPicker label="Issue type" options={TYPE_OPTIONS} {...props} />;
 }
 function EstimatePicker(props: PickerProps<number>) {
-  return <OptionPicker label="Estimate (points)" options={ESTIMATE_OPTIONS} defaultValue={3} {...props} />;
+  return <OptionPicker label="Estimate (points)" options={ESTIMATE_OPTIONS} {...props} />;
 }
 
-function AssigneePicker({ users = DEMO_PEOPLE, ...props }: PickerProps<string> & { users?: IssuePerson[] }) {
+function AssigneePicker({ users = [], ...props }: PickerProps<string> & { users?: IssuePerson[] }) {
   const options: Option<string>[] = [{ value: "", label: "Unassigned", icon: <UserRound className="size-4 text-muted-foreground" /> }];
   for (const user of users) {
     const avatar = <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-5" />;
@@ -154,7 +159,7 @@ function AssigneePicker({ users = DEMO_PEOPLE, ...props }: PickerProps<string> &
   return <OptionPicker label="Assignee" options={options} {...props} />;
 }
 
-function SprintPicker({ sprints = DEMO_SPRINTS, ...props }: PickerProps<string> & { sprints?: SprintOption[] }) {
+function SprintPicker({ sprints = [], ...props }: PickerProps<string> & { sprints?: SprintOption[] }) {
   const options: Option<string>[] = sprints.map((sprint) => ({
     value: sprint.id,
     label: sprint.name,
@@ -169,7 +174,7 @@ function SprintPicker({ sprints = DEMO_SPRINTS, ...props }: PickerProps<string> 
   return <OptionPicker label="Sprint" options={options} {...props} />;
 }
 
-function ParentPicker({ parents = DEMO_PARENTS, ...props }: PickerProps<string> & { parents?: ParentOption[] }) {
+function ParentPicker({ parents = [], ...props }: PickerProps<string> & { parents?: ParentOption[] }) {
   const options: Option<string>[] = parents.map((parent) => ({
     value: parent.id,
     label: parent.title,
@@ -184,8 +189,7 @@ function ParentPicker({ parents = DEMO_PARENTS, ...props }: PickerProps<string> 
   return <OptionPicker label="Parent" options={[{ value: "", label: "No parent" }, ...options]} {...props} />;
 }
 
-function LabelsPicker(props: PickerProps<string[]> & { labels?: LabelOption[] }) {
-  const labels = props.labels ?? DEMO_LABELS;
+function LabelsPicker({ labels = [], ...props }: PickerProps<string[]> & { labels?: LabelOption[] }) {
   const [internal, setInternal] = React.useState<string[]>(props.defaultValue ?? []);
   const [open, setOpen] = React.useState(false);
   const current = props.value ?? internal;
@@ -207,8 +211,9 @@ function LabelsPicker(props: PickerProps<string[]> & { labels?: LabelOption[] })
           )}
         >
           <span className="flex min-w-0 items-center gap-1 truncate">
-            {current.length > 0 &&
-              current.slice(0, 2).map((id) => <Lozenge key={id}>{labels.find((label) => label.id === id)?.name ?? id}</Lozenge>)}
+            {current.slice(0, 2).map((id) => (
+              <Lozenge key={id}>{labels.find((label) => label.id === id)?.name ?? id}</Lozenge>
+            ))}
             {current.length > 2 ? <span className="text-xs text-muted-foreground">+{current.length - 2}</span> : null}
             {current.length === 0 ? (
               <span className="flex items-center gap-1 text-muted-foreground">
@@ -240,12 +245,6 @@ function LabelsPicker(props: PickerProps<string[]> & { labels?: LabelOption[] })
   );
 }
 
-function isoDate(offsetDays: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + offsetDays);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
 function DueDatePicker(props: PickerProps<string>) {
   const [internal, setInternal] = React.useState(props.defaultValue ?? "");
   const [open, setOpen] = React.useState(false);
@@ -253,9 +252,9 @@ function DueDatePicker(props: PickerProps<string>) {
   const setDate = (iso: string) => {
     if (props.value === undefined) setInternal(iso);
     props.onValueChange?.(iso);
-    setOpen(false);
+    if (iso) setOpen(false);
   };
-  const label = current ? new Date(`${current}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Set due date";
+  const label = current || "Set due date";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -274,13 +273,7 @@ function DueDatePicker(props: PickerProps<string>) {
       </PopoverTrigger>
       <PopoverContent align="start" className="w-60 p-2">
         <Input type="date" aria-label="Due date" value={current} onChange={(event) => setDate(event.target.value)} />
-        <div className="mt-2 flex flex-wrap gap-1">
-          <button type="button" onClick={() => setDate(isoDate(0))} className="h-7 rounded-md px-2 text-xs hover:bg-accent">
-            Today
-          </button>
-          <button type="button" onClick={() => setDate(isoDate(7))} className="h-7 rounded-md px-2 text-xs hover:bg-accent">
-            Next week
-          </button>
+        <div className="mt-2 flex justify-end">
           <button type="button" onClick={() => setDate("")} className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
             Clear
           </button>

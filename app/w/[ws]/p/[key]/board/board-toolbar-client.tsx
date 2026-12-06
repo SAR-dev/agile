@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Toggle, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { Person } from "@/lib/mock/types";
+
+export type BoardPerson = { id: string; name: string };
 
 export type BoardFilters = {
   query: string;
@@ -21,7 +22,7 @@ export type BoardFilters = {
 
 type Props = {
   filters: BoardFilters;
-  people: Person[];
+  people: BoardPerson[];
   labels: { id: string; name: string }[];
   epics: string[];
   currentUserId: string;

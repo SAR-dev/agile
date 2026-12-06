@@ -1,14 +1,15 @@
 import { ChevronDown, ChevronsUp, ChevronUp, Minus } from "lucide-react";
 import { cn, formatIssueKey } from "@/lib/utils";
 
-type Priority = "highest" | "high" | "medium" | "low";
-type IssueType = "story" | "bug" | "task" | "epic";
+type Priority = "highest" | "high" | "medium" | "low" | "lowest";
+type IssueType = "story" | "bug" | "task" | "epic" | "subtask";
 
 const PRIORITY_META: Record<Priority, { label: string; icon: typeof ChevronUp; className: string }> = {
   highest: { label: "Highest", icon: ChevronsUp, className: "text-priority-high" },
   high: { label: "High", icon: ChevronUp, className: "text-priority-high" },
   medium: { label: "Medium", icon: Minus, className: "text-priority-medium" },
   low: { label: "Low", icon: ChevronDown, className: "text-priority-low" },
+  lowest: { label: "Lowest", icon: ChevronDown, className: "text-muted-foreground" },
 };
 
 const TYPE_META: Record<IssueType, { label: string; className: string }> = {
@@ -16,6 +17,7 @@ const TYPE_META: Record<IssueType, { label: string; className: string }> = {
   bug: { label: "Bug", className: "bg-type-bug" },
   task: { label: "Task", className: "bg-type-task" },
   epic: { label: "Epic", className: "bg-type-epic" },
+  subtask: { label: "Subtask", className: "bg-type-task" },
 };
 
 function PriorityIcon({ priority, className }: { priority: Priority; className?: string }) {
