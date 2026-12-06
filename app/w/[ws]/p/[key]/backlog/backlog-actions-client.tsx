@@ -5,7 +5,7 @@ import { CompleteSprintDialog } from "@/components/board/complete-sprint-dialog"
 import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
 import { Button } from "@/components/ui/button";
 
-/** Backlog header actions: create/start sprints and complete the active one. */
+/** Backlog header actions. Sprint planning stays toast-only until Phase 8. */
 export function BacklogActions({ activeSprintName, incompleteCount }: { activeSprintName: string | null; incompleteCount: number }) {
   return (
     <div className="flex flex-wrap items-center gap-2">

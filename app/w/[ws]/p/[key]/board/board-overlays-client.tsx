@@ -2,83 +2,40 @@
 
 import { toast } from "sonner";
 import { CompleteSprintDialog } from "@/components/board/complete-sprint-dialog";
-import { CreateIssueDialog, type NewIssueDraft } from "@/components/issues/create-issue-dialog";
-import { IssuePanel, type PanelIssue } from "@/components/issues/issue-panel";
+import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import { IssuePanel } from "@/components/issues/issue-panel";
 import { Button } from "@/components/ui/button";
 import type { StatusKey } from "@/components/ui/lozenge";
-import { formatDate, formatDateTime } from "@/lib/mock/api";
-import type { Issue, Person } from "@/lib/mock/types";
+import type { IssueDetail } from "@/lib/issues/service";
 
 type Props = {
+  workspaceId: string;
+  projectKey: string;
   createStatus: StatusKey | null;
-  onCreate: (draft: NewIssueDraft) => void;
   onCloseCreate: () => void;
-  selectedIssue: Issue | null;
-  watching: boolean;
-  currentUser: Person;
+  detail: IssueDetail | null;
   onCloseIssue: () => void;
-  onTitleChange: (title: string) => void;
-  onFieldChange: (field: string, value: unknown) => void;
-  onWatchToggle: (watching: boolean) => void;
 };
 
-function toPanel(issue: Issue, watching: boolean, currentUser: Person): PanelIssue {
-  return {
-    projectKey: issue.projectKey,
-    number: issue.number,
-    title: issue.title,
-    description: issue.description,
-    type: issue.type,
-    status: issue.status,
-    priority: issue.priority,
-    assigneeId: issue.assignee?.id,
-    reporter: { id: issue.reporter.id, name: issue.reporter.name },
-    sprintId: issue.sprintId,
-    estimate: issue.points,
-    labelIds: issue.labels,
-    dueDate: issue.dueDate,
-    blockedBy: issue.blocked ? 1 : 0,
-    watching,
-    watchers: [
-      { id: currentUser.id, name: currentUser.name },
-      { id: issue.reporter.id, name: issue.reporter.name },
-    ],
-    createdAt: formatDate(issue.createdAt),
-    updatedAt: formatDateTime(issue.updatedAt),
-  };
-}
-
-/** Create dialog and issue side panel share the board's local issue state. */
-export function BoardOverlays({
-  createStatus,
-  onCreate,
-  onCloseCreate,
-  selectedIssue,
-  watching,
-  currentUser,
-  onCloseIssue,
-  onTitleChange,
-  onFieldChange,
-  onWatchToggle,
-}: Props) {
+/** Create dialog and issue side panel share the board's selected-issue URL state. */
+export function BoardOverlays({ workspaceId, projectKey, createStatus, onCloseCreate, detail, onCloseIssue }: Props) {
   return (
     <>
-      <CreateIssueDialog open={createStatus !== null} onOpenChange={(open) => (open ? undefined : onCloseCreate())} onCreate={onCreate} />
-      {selectedIssue ? (
-        <IssuePanel
-          issue={toPanel(selectedIssue, watching, currentUser)}
-          open
-          onOpenChange={(open) => (open ? undefined : onCloseIssue())}
-          onTitleChange={onTitleChange}
-          onFieldChange={onFieldChange}
-          onWatchToggle={onWatchToggle}
-          onBlockedOpen={() => toast.info("This issue has an open blocker")}
-        />
-      ) : null}
+      <CreateIssueDialog
+        workspaceId={workspaceId}
+        projectKey={projectKey}
+        open={createStatus !== null}
+        onOpenChange={(open) => {
+          if (!open) onCloseCreate();
+        }}
+        trigger={<button type="button" className="sr-only" aria-label="Create issue" />}
+      />
+      {detail ? <IssuePanel issue={detail} workspaceId={workspaceId} onClose={onCloseIssue} /> : null}
     </>
   );
 }
 
+// Phase 8: sprint completion is toast-only until the sprint service lands.
 export function CompleteSprintButton({
   sprintName,
   incompleteCount,

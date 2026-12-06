@@ -11,28 +11,67 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { updateIssueAction } from "@/app/actions/issues";
 import { BacklogRow } from "@/components/board/backlog-row";
-import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
-import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
-import { IssuePanel, type PanelIssue } from "@/components/issues/issue-panel";
+import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import { IssuePanel } from "@/components/issues/issue-panel";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDate, formatDateTime } from "@/lib/mock/api";
-import type { Issue, Person, Sprint } from "@/lib/mock/types";
+import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { StatusKey } from "@/components/ui/lozenge";
+import type { IssueDetail } from "@/lib/issues/service";
 import { cn, formatIssueKey } from "@/lib/utils";
 
-type Props = {
+export type IssueView = {
+  id: string;
   projectKey: string;
-  sprints: Sprint[];
-  issues: Issue[];
-  currentUser: Person;
-  selectedKey: string | null;
+  number: number;
+  title: string;
+  type: IssueType;
+  status: StatusKey;
+  priority: Priority;
+  assignee: { id: string; name: string } | null;
+  points: number;
+  labels: string[];
+  epicTitle: string;
+  sprintId: string | null;
+  blocked: boolean;
+};
+
+export type SprintView = {
+  id: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  goal: string;
+  state: "active" | "planned";
+};
+
+type Props = {
+  workspaceId: string;
+  projectKey: string;
+  sprints: SprintView[];
+  issues: IssueView[];
+  selectedDetail: IssueDetail | null;
   initialEpic: string | null;
 };
+
+const CREATE_TRIGGER = (
+  <Button
+    type="button"
+    variant="ghost"
+    size="sm"
+    className="h-8 w-full justify-center border border-dashed border-border-strong text-muted-foreground"
+  >
+    + Create
+  </Button>
+);
 
 function SectionDropZone({ id, children }: { id: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
@@ -43,110 +82,86 @@ function SectionDropZone({ id, children }: { id: string; children: ReactNode }) 
   );
 }
 
-function panelIssue(issue: Issue, currentUser: Person): PanelIssue {
-  return {
-    projectKey: issue.projectKey,
-    number: issue.number,
-    title: issue.title,
-    description: issue.description,
-    type: issue.type,
-    status: issue.status,
-    priority: issue.priority,
-    assigneeId: issue.assignee?.id,
-    reporter: { id: issue.reporter.id, name: issue.reporter.name },
-    sprintId: issue.sprintId,
-    estimate: issue.points,
-    labelIds: issue.labels,
-    dueDate: issue.dueDate,
-    blockedBy: issue.blocked ? 1 : 0,
-    watching: false,
-    watchers: [{ id: currentUser.id, name: currentUser.name }],
-    createdAt: formatDate(issue.createdAt),
-    updatedAt: formatDateTime(issue.updatedAt),
-  };
-}
-
 /** Backlog sections with epic filtering, multi-select, dnd-kit moves and the issue panel. */
-export function BacklogContent({ projectKey, sprints, issues, currentUser, selectedKey, initialEpic }: Props) {
+export function BacklogContent({ workspaceId, projectKey, sprints, issues, selectedDetail, initialEpic }: Props) {
   const router = useRouter();
   const pathname = usePathname();
-  const [items, setItems] = useState<Issue[]>(issues);
+  const [items, setItems] = useState<IssueView[]>(issues);
   const [epic, setEpic] = useState(initialEpic ?? "");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [selected, setSelected] = useState<string | null>(selectedKey);
-  const [startingFor, setStartingFor] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
-  const epics = [...new Set(items.map((issue) => issue.epic).filter((value): value is string => Boolean(value)))];
-  const filtered = items.filter((issue) => !epic || issue.epic === epic);
-  const active = sprints.find((sprint) => sprint.state === "active");
-  const future = sprints.filter((sprint) => sprint.state === "future");
-  const selectedIssue = items.find((issue) => formatIssueKey(issue.projectKey, issue.number) === selected) ?? null;
+  useEffect(() => setItems(issues), [issues]);
 
-  const toggleSelected = (id: string, checked: boolean) =>
-    setSelectedIds((prev) => (checked ? [...prev, id] : prev.filter((item) => item !== id)));
-  const openIssue = (issue: Issue) => {
-    const key = formatIssueKey(issue.projectKey, issue.number);
-    setSelected(key);
-    router.replace(`${pathname}?selected=${key}`, { scroll: false });
-  };
-  const closeIssue = () => {
-    setSelected(null);
-    router.replace(pathname, { scroll: false });
-  };
+  const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
+  const filtered = items.filter((issue) => !epic || issue.epicTitle === epic);
+  const extraSprintIds = [
+    ...new Set(items.map((issue) => issue.sprintId).filter((id): id is string => Boolean(id) && !sprints.some((s) => s.id === id))),
+  ];
+  const sections = [
+    ...sprints.map((sprint) => ({ id: sprint.id, name: sprint.name, sprint })),
+    ...extraSprintIds.map((id) => ({ id, name: "Sprint", sprint: null })),
+  ];
 
-  const createIssue = (title: string, sprintId?: string) => {
-    const number = Math.max(0, ...items.map((issue) => issue.number)) + 1;
-    const stamp = sprints[0]?.startsOn ?? "2026-12-06";
-    const issue: Issue = {
-      id: `local-${number}`,
-      workspaceId: "",
-      projectKey,
-      number,
-      title,
-      type: "task",
-      status: "todo",
-      priority: "medium",
-      reporter: currentUser,
-      points: 2,
-      labels: [],
-      description: "",
-      sprintId,
-      createdAt: stamp,
-      updatedAt: stamp,
-      childDone: 0,
-      childTotal: 0,
-      comments: [],
-    };
-    setItems((prev) => [...prev, issue]);
-    toast.success(`${formatIssueKey(projectKey, number)} created`);
+  const buildUrl = (key: string | null) => {
+    const params = new URLSearchParams();
+    if (key) params.set("selected", key);
+    if (epic) params.set("epic", epic);
+    const search = params.toString();
+    return search ? `${pathname}?${search}` : pathname;
+  };
+  const openIssue = (issue: IssueView) => router.replace(buildUrl(formatIssueKey(issue.projectKey, issue.number)), { scroll: false });
+  const closeIssue = () => router.replace(buildUrl(null), { scroll: false });
+
+  const persistSprint = async (issue: IssueView, sprintId: string | null, previous: IssueView[]) => {
+    const key = formatIssueKey(projectKey, issue.number);
+    const result = await updateIssueAction({ workspaceId, key, sprintId });
+    if (!result.ok) {
+      setItems(previous);
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(sprintId ? "Moved into sprint" : "Moved to backlog");
   };
 
   const endDrag = ({ active, over }: DragEndEvent) => {
     if (!over) return;
-    const dragged = String(active.id);
+    const dragged = items.find((issue) => issue.id === String(active.id));
+    if (!dragged) return;
     const target = String(over.id);
-    const isSection = target === "backlog" || sprints.some((sprint) => sprint.id === target);
-    if (isSection) {
-      setItems((prev) =>
-        prev.map((issue) => (issue.id === dragged ? { ...issue, sprintId: target === "backlog" ? undefined : target } : issue)),
-      );
-      toast.success("Issue moved", { description: target === "backlog" ? "Moved to backlog" : "Moved into sprint" });
-      return;
-    }
+    const overIssue = items.find((issue) => issue.id === target);
+    const isSection = target === "backlog" || sections.some((section) => section.id === target);
+    if (!isSection && !overIssue) return;
+    const sprintId = isSection ? (target === "backlog" ? null : target) : (overIssue?.sprintId ?? null);
+    const previous = items;
     setItems((prev) => {
-      const from = prev.findIndex((issue) => issue.id === dragged);
-      const to = prev.findIndex((issue) => issue.id === target);
-      if (from < 0 || to < 0 || from === to) return prev;
-      const next = [...prev];
-      const moved = next.splice(from, 1)[0];
-      if (!moved) return prev;
-      next.splice(to, 0, moved);
+      const next = prev.map((issue) => (issue.id === dragged.id ? { ...issue, sprintId } : issue));
+      if (overIssue && overIssue.id !== dragged.id) {
+        const from = next.findIndex((issue) => issue.id === dragged.id);
+        const to = next.findIndex((issue) => issue.id === overIssue.id);
+        if (from >= 0 && to >= 0) {
+          const reordered = [...next];
+          const [moved] = reordered.splice(from, 1);
+          if (moved) reordered.splice(to, 0, moved);
+          return reordered;
+        }
+      }
       return next;
     });
+    void persistSprint(dragged, sprintId, previous);
   };
 
-  const renderRows = (sectionIssues: Issue[]) => (
+  const moveSelected = (targetSprintId: string | null) => {
+    const chosen = items.filter((issue) => selectedIds.includes(issue.id));
+    if (chosen.length === 0) return;
+    const previous = items;
+    setItems((prev) => prev.map((issue) => (selectedIds.includes(issue.id) ? { ...issue, sprintId: targetSprintId } : issue)));
+    setSelectedIds([]);
+    for (const issue of chosen) void persistSprint(issue, targetSprintId, previous);
+  };
+
+  const renderRows = (sectionIssues: IssueView[]) => (
     <SortableContext items={sectionIssues.map((issue) => issue.id)} strategy={verticalListSortingStrategy}>
       {sectionIssues.map((issue) => (
         <BacklogRow
@@ -161,37 +176,54 @@ export function BacklogContent({ projectKey, sprints, issues, currentUser, selec
           points={issue.points}
           assignee={issue.assignee}
           selected={selectedIds.includes(issue.id)}
-          onSelectChange={(checked) => toggleSelected(issue.id, checked)}
+          onSelectChange={(checked) => setSelectedIds((prev) => (checked ? [...prev, issue.id] : prev.filter((id) => id !== issue.id)))}
           onOpen={() => openIssue(issue)}
         />
       ))}
     </SortableContext>
   );
 
-  const renderSection = (id: string, header: ReactNode, sectionIssues: Issue[]) => (
-    <section key={id} className="flex flex-col gap-1">
-      {header}
-      <SectionDropZone id={id}>
-        {renderRows(sectionIssues)}
-        {sectionIssues.length === 0 ? (
-          <div className="flex h-8 items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
-            Drop issues here
-          </div>
-        ) : null}
-      </SectionDropZone>
-      <InlineCreateRow projectKey={projectKey} onCreate={(title) => createIssue(title, id === "backlog" ? undefined : id)} />
-    </section>
-  );
+  const renderSection = (id: string, header: ReactNode, sectionIssues: IssueView[]) => {
+    const isCollapsed = collapsed.includes(id);
+    const Icon = isCollapsed ? ChevronRight : ChevronDown;
+    return (
+      <section key={id} className="flex flex-col gap-1">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label={isCollapsed ? `Expand ${id}` : `Collapse ${id}`}
+            aria-expanded={!isCollapsed}
+            onClick={() => setCollapsed((prev) => (isCollapsed ? prev.filter((item) => item !== id) : [...prev, id]))}
+            className="rounded-md p-0.5 text-muted-foreground hover:bg-accent"
+          >
+            <Icon className="size-4" />
+          </button>
+          {header}
+        </div>
+        {isCollapsed ? null : (
+          <SectionDropZone id={id}>
+            {renderRows(sectionIssues)}
+            {sectionIssues.length === 0 ? (
+              <div className="flex h-8 items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
+                Drop issues here
+              </div>
+            ) : null}
+          </SectionDropZone>
+        )}
+        {isCollapsed ? null : <CreateIssueDialog workspaceId={workspaceId} projectKey={projectKey} trigger={CREATE_TRIGGER} />}
+      </section>
+    );
+  };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={endDrag} onDragCancel={() => undefined}>
+    <DndContext id="backlog-dnd" sensors={sensors} collisionDetection={closestCorners} onDragEnd={endDrag} onDragCancel={() => undefined}>
       <div className="flex flex-col gap-3">
         <MultiSelectToolbar
           count={selectedIds.length}
           onClear={() => setSelectedIds([])}
-          onMove={() => toast.success(`${selectedIds.length} issues moved`)}
+          onMove={() => moveSelected(sections[0]?.id ?? null)}
           onAssign={() => toast.success("Assignee updated")}
-          onDelete={() => toast.success(`${selectedIds.length} issues deleted`)}
+          onDelete={() => toast.success("Issues deleted")}
         />
         <div className="flex gap-4">
           <aside className="hidden w-44 shrink-0 flex-col gap-0.5 border-r border-border pr-3 md:flex">
@@ -219,34 +251,18 @@ export function BacklogContent({ projectKey, sprints, issues, currentUser, selec
           </aside>
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             {filtered.length === 0 ? <EmptyState title="Backlog is empty. Add an issue to start planning." /> : null}
-            {active
-              ? renderSection(
-                  active.id,
-                  <SprintSectionHeader
-                    name={active.name}
-                    startDate={formatDate(active.startsOn)}
-                    endDate={formatDate(active.endsOn)}
-                    goal={active.goal}
-                    issueCount={active.issueCount}
-                    points={active.pointsCommitted}
-                    active
-                  />,
-                  filtered.filter((issue) => issue.sprintId === active.id),
-                )
-              : null}
-            {future.map((sprint) =>
+            {sections.map((section) =>
               renderSection(
-                sprint.id,
+                section.id,
                 <SprintSectionHeader
-                  name={sprint.name}
-                  startDate={formatDate(sprint.startsOn)}
-                  endDate={formatDate(sprint.endsOn)}
-                  goal={sprint.goal}
-                  issueCount={sprint.issueCount}
-                  points={sprint.pointsCommitted}
-                  onStartSprint={() => setStartingFor(sprint.id)}
+                  name={section.name}
+                  startDate={section.sprint?.startsOn ?? "—"}
+                  endDate={section.sprint?.endsOn ?? "—"}
+                  goal={section.sprint?.goal}
+                  issueCount={filtered.filter((issue) => issue.sprintId === section.id).length}
+                  points={filtered.filter((issue) => issue.sprintId === section.id).reduce((sum, issue) => sum + issue.points, 0)}
                 />,
-                filtered.filter((issue) => issue.sprintId === sprint.id),
+                filtered.filter((issue) => issue.sprintId === section.id),
               ),
             )}
             {renderSection(
@@ -254,38 +270,16 @@ export function BacklogContent({ projectKey, sprints, issues, currentUser, selec
               <div className="flex items-center gap-2 border-b border-border pb-2">
                 <span className="font-semibold">Backlog</span>
                 <span className="text-xs text-muted-foreground">
-                  {filtered.filter((issue) => !issue.sprintId).length} issues ·{" "}
-                  {filtered.filter((issue) => !issue.sprintId).reduce((sum, issue) => sum + issue.points, 0)} pts
+                  {filtered.filter((issue) => issue.sprintId === null).length} issues ·{" "}
+                  {filtered.filter((issue) => issue.sprintId === null).reduce((sum, issue) => sum + issue.points, 0)} pts
                 </span>
               </div>,
-              filtered.filter((issue) => !issue.sprintId),
+              filtered.filter((issue) => issue.sprintId === null),
             )}
           </div>
         </div>
       </div>
-      {startingFor ? (
-        <StartSprintDialog
-          open
-          trigger={<button type="button" className="sr-only" aria-label="Start sprint" />}
-          onOpenChange={(open) => {
-            if (!open) setStartingFor(null);
-          }}
-          defaultName={sprints.find((sprint) => sprint.id === startingFor)?.name}
-          onStart={({ name }) => {
-            toast.success(`${name} started`);
-            setStartingFor(null);
-          }}
-        />
-      ) : null}
-      {selectedIssue ? (
-        <IssuePanel
-          issue={panelIssue(selectedIssue, currentUser)}
-          open
-          onOpenChange={(open) => {
-            if (!open) closeIssue();
-          }}
-        />
-      ) : null}
+      {selectedDetail ? <IssuePanel issue={selectedDetail} workspaceId={workspaceId} onClose={closeIssue} /> : null}
     </DndContext>
   );
 }

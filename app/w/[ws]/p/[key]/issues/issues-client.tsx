@@ -3,27 +3,55 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { createIssueAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
+import { ActivityLog } from "@/components/issues/activity-log";
+import { ChildIssues } from "@/components/issues/child-issues";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter } from "@/components/issues/filter-bar";
-import { IssuePanel, type PanelIssue } from "@/components/issues/issue-panel";
+import { IssuePanel, panelFromDetail } from "@/components/issues/issue-panel";
+import { LinkedIssues } from "@/components/issues/linked-issues";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers";
+import { toIssueType, toPriority, toStatus } from "@/components/issues/pickers";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
+import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDate, formatDateTime } from "@/lib/mock/api";
-import type { Issue, Person, Sprint } from "@/lib/mock/types";
+import type { IssueDetail, IssueSummary } from "@/lib/issues/service";
 import { formatIssueKey } from "@/lib/utils";
 
-type Props = {
+export type IssueRow = {
+  id: string;
+  key: string;
   projectKey: string;
-  issues: Issue[];
-  sprints: Sprint[];
+  number: number;
+  title: string;
+  type: IssueSummary["type"];
+  status: IssueSummary["status"];
+  priority: IssueSummary["priority"];
+  assignee: { id: string; name: string } | null;
+  reporter: { id: string; name: string };
+  points: number | null;
   labels: { id: string; name: string }[];
-  currentUser: Person;
-  selectedKey: string | null;
+  epicTitle: string | null;
+  sprintName: string | null;
+  updatedAt: string;
+  childDone: number;
+  childTotal: number;
+  blocked: boolean;
+};
+
+type Props = {
+  workspaceId: string;
+  ws: string;
+  projectKey: string;
+  rows: IssueRow[];
+  selectedDetail: IssueDetail | null;
+  people: IssuePerson[];
+  sprints: SprintOption[];
+  labels: LabelOption[];
 };
 
 const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Points", "Labels", "Updated"];
@@ -32,43 +60,19 @@ const SAVED: SavedFilter[] = [
   { id: "blocked", label: "Blocked issues" },
   { id: "bugs", label: "Bugs" },
 ];
-const PRIORITY_ORDER: Record<Priority, number> = { highest: 0, high: 1, medium: 2, low: 3 };
+const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
-function panelIssue(issue: Issue, currentUser: Person): PanelIssue {
-  return {
-    projectKey: issue.projectKey,
-    number: issue.number,
-    title: issue.title,
-    description: issue.description,
-    type: issue.type,
-    status: issue.status,
-    priority: issue.priority,
-    assigneeId: issue.assignee?.id,
-    reporter: { id: issue.reporter.id, name: issue.reporter.name },
-    sprintId: issue.sprintId,
-    estimate: issue.points,
-    labelIds: issue.labels,
-    dueDate: issue.dueDate,
-    blockedBy: issue.blocked ? 1 : 0,
-    watching: false,
-    watchers: [{ id: currentUser.id, name: currentUser.name }],
-    createdAt: formatDate(issue.createdAt),
-    updatedAt: formatDateTime(issue.updatedAt),
-  };
-}
-
-/** Filterable, sortable issue table; row clicks keep the selected key in the URL. */
-export function IssuesContent({ projectKey, issues, sprints, labels, currentUser, selectedKey }: Props) {
+/** Filterable, sortable issue table backed by the real issue list. */
+export function IssuesContent({ workspaceId, ws, projectKey, rows, selectedDetail, people, sprints, labels }: Props) {
   const router = useRouter();
   const pathname = usePathname();
-  const [items, setItems] = useState<Issue[]>(issues);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<string[]>([]);
   const [sort, setSort] = useState("Updated");
   const [groupBy, setGroupBy] = useState("None");
   const [hidden, setHidden] = useState<string[]>([]);
-  const [selected, setSelected] = useState<string | null>(selectedKey);
   const [createOpen, setCreateOpen] = useState(false);
+  const currentUserId = people[0]?.id ?? "";
 
   const chips: FilterChip[] = [
     { id: "open", label: "Open", active: active.includes("open") },
@@ -77,35 +81,29 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
     { id: "high", label: "High priority", active: active.includes("high") },
     { id: "bug", label: "Bugs", active: active.includes("bug") },
   ];
-  const visible = items.filter((issue) => {
+  const visible = rows.filter((issue) => {
     const text = query.trim().toLowerCase();
-    if (
-      text &&
-      !`${formatIssueKey(issue.projectKey, issue.number)} ${issue.title} ${issue.labels.join(" ")}`.toLowerCase().includes(text)
-    ) {
+    if (text && !`${issue.key} ${issue.title} ${issue.labels.map((label) => label.name).join(" ")}`.toLowerCase().includes(text))
       return false;
-    }
     if (active.includes("open") && issue.status === "done") return false;
-    if (active.includes("mine") && issue.assignee?.id !== currentUser.id) return false;
+    if (active.includes("mine") && issue.assignee?.id !== currentUserId) return false;
     if (active.includes("blocked") && !issue.blocked) return false;
     if (active.includes("high") && !["high", "highest"].includes(issue.priority)) return false;
     if (active.includes("bug") && issue.type !== "bug") return false;
     return true;
   });
   const sorted = [...visible].sort((a, b) => {
-    if (sort === "Created") return b.createdAt.localeCompare(a.createdAt);
-    if (sort === "Priority") return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
-    if (sort === "Due date") return (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999");
-    return b.updatedAt.localeCompare(a.updatedAt);
+    if (sort === "Priority") return (PRIORITY_ORDER[a.priority] ?? 2) - (PRIORITY_ORDER[b.priority] ?? 2);
+    return b.number - a.number;
   });
-  const groupLabel = (issue: Issue) => {
+  const groupLabel = (issue: IssueRow) => {
     if (groupBy === "Status") return issue.status.replace("_", " ");
     if (groupBy === "Assignee") return issue.assignee?.name ?? "Unassigned";
-    if (groupBy === "Epic") return issue.epic ?? "No epic";
+    if (groupBy === "Epic") return issue.epicTitle ?? "No epic";
     return "All issues";
   };
-  const groups: { label: string; issues: Issue[] }[] = [];
-  const byLabel = new Map<string, Issue[]>();
+  const groups: { label: string; issues: IssueRow[] }[] = [];
+  const byLabel = new Map<string, IssueRow[]>();
   for (const issue of sorted) {
     const label = groupLabel(issue);
     const bucket = byLabel.get(label) ?? [];
@@ -114,44 +112,26 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
   }
   for (const [label, groupIssues] of byLabel) groups.push({ label, issues: groupIssues });
 
-  const openIssue = (issue: Issue) => {
+  const openIssue = (issue: IssueRow) => {
     const key = formatIssueKey(issue.projectKey, issue.number);
-    setSelected(key);
     router.replace(`${pathname}?selected=${key}`, { scroll: false });
   };
-  const closeIssue = () => {
-    setSelected(null);
-    router.replace(pathname, { scroll: false });
-  };
+  const closeIssue = () => router.replace(pathname, { scroll: false });
   const show = (column: string) => !hidden.includes(column);
   const colSpan = COLUMNS.filter(show).length;
-  const selectedIssue = items.find((issue) => formatIssueKey(issue.projectKey, issue.number) === selected) ?? null;
-
-  const createIssue = (title: string, type: Issue["type"] = "task", priority: Priority = "medium", description = "") => {
-    const number = Math.max(0, ...items.map((issue) => issue.number)) + 1;
-    const stamp = sprints[0]?.startsOn ?? "2026-12-06";
-    const issue: Issue = {
-      id: `local-${number}`,
-      workspaceId: "",
-      projectKey,
-      number,
-      title,
-      type,
-      status: "todo",
-      priority,
-      reporter: currentUser,
-      points: 2,
-      labels: [],
-      description,
-      createdAt: stamp,
-      updatedAt: stamp,
-      childDone: 0,
-      childTotal: 0,
-      comments: [],
-    };
-    setItems((prev) => [...prev, issue]);
-    toast.success(`${formatIssueKey(projectKey, number)} created`);
+  const inlineCreate = async (title: string) => {
+    const result = await createIssueAction({ workspaceId, projectKey, title });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success("Issue created");
+    router.refresh();
   };
+  const parents: ParentOption[] = rows
+    .filter((issue) => issue.type === "epic")
+    .map((issue) => ({ id: issue.id, projectKey: issue.projectKey, number: issue.number, title: issue.title }));
+  const panel = selectedDetail ? panelFromDetail(selectedDetail, { people, sprints, labels, parents }) : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -183,6 +163,7 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
           title="No issues match these filters"
           action={
             <Button
+              type="button"
               onClick={() => {
                 setQuery("");
                 setActive([]);
@@ -218,7 +199,16 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
                 </TableRow>
               ) : null}
               {group.issues.map((issue) => (
-                <TableRow key={issue.id} onClick={() => openIssue(issue)} className="cursor-pointer">
+                <TableRow
+                  key={issue.id}
+                  onClick={() => openIssue(issue)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") openIssue(issue);
+                  }}
+                  tabIndex={0}
+                  aria-label={`Open ${issue.key}: ${issue.title}`}
+                  className="cursor-pointer"
+                >
                   {show("Key") ? (
                     <TableCell>
                       <button type="button" onClick={() => openIssue(issue)} className="text-left hover:text-primary">
@@ -233,17 +223,17 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
                   ) : null}
                   {show("Type") ? (
                     <TableCell>
-                      <TypeDot type={issue.type} />
+                      <TypeDot type={toIssueType(issue.type)} />
                     </TableCell>
                   ) : null}
                   {show("Status") ? (
                     <TableCell>
-                      <StatusLozenge status={issue.status} />
+                      <StatusLozenge status={toStatus(issue.status)} />
                     </TableCell>
                   ) : null}
                   {show("Priority") ? (
                     <TableCell>
-                      <PriorityIcon priority={issue.priority} />
+                      <PriorityIcon priority={toPriority(issue.priority)} />
                     </TableCell>
                   ) : null}
                   {show("Assignee") ? (
@@ -258,40 +248,48 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
                       )}
                     </TableCell>
                   ) : null}
-                  {show("Sprint") ? (
-                    <TableCell className="text-xs text-muted-foreground">
-                      {sprints.find((sprint) => sprint.id === issue.sprintId)?.name ?? "—"}
-                    </TableCell>
-                  ) : null}
-                  {show("Points") ? <TableCell className="font-mono text-xs">{issue.points}</TableCell> : null}
+                  {show("Sprint") ? <TableCell className="text-xs text-muted-foreground">{issue.sprintName ?? "—"}</TableCell> : null}
+                  {show("Points") ? <TableCell className="font-mono text-xs">{issue.points ?? "—"}</TableCell> : null}
                   {show("Labels") ? (
                     <TableCell>
-                      <span
-                        className="flex gap-1"
-                        title={issue.labels.map((label) => labels.find((item) => item.id === label)?.name ?? label).join(", ")}
-                      >
+                      <span className="flex gap-1" title={issue.labels.map((label) => label.name).join(", ")}>
                         {issue.labels.slice(0, 1).map((label) => (
-                          <Lozenge key={label}>{labels.find((item) => item.id === label)?.name ?? label}</Lozenge>
+                          <Lozenge key={label.id}>{label.name}</Lozenge>
                         ))}
                         {issue.labels.length > 1 ? <Lozenge>+{issue.labels.length - 1}</Lozenge> : null}
                       </span>
                     </TableCell>
                   ) : null}
-                  {show("Updated") ? <TableCell className="text-xs text-muted-foreground">{formatDate(issue.updatedAt)}</TableCell> : null}
+                  {show("Updated") ? <TableCell className="text-xs text-muted-foreground">{issue.updatedAt}</TableCell> : null}
                 </TableRow>
               ))}
             </TableBody>
           ))}
         </Table>
       )}
-      <InlineCreateRow projectKey={projectKey} onCreate={(title) => createIssue(title)} />
+      <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />
       <CreateIssueDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreate={(draft) => createIssue(draft.title, draft.type, draft.priority, draft.description)}
+        workspaceId={workspaceId}
+        projectKey={projectKey}
+        people={people}
+        sprints={sprints}
+        labels={labels}
+        parents={parents}
       />
-      {selectedIssue ? (
-        <IssuePanel issue={panelIssue(selectedIssue, currentUser)} open onOpenChange={(open) => (open ? undefined : closeIssue())} />
+      {panel ? (
+        <IssuePanel issue={{ ...panel, workspaceId, ws }} open onOpenChange={(open) => (open ? undefined : closeIssue())}>
+          <ChildIssues
+            issues={panel.children ?? []}
+            onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
+          />
+          <LinkedIssues
+            groups={panel.linked ?? []}
+            onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
+          />
+          <ActivityLog events={panel.events ?? []} />
+        </IssuePanel>
       ) : null}
     </div>
   );

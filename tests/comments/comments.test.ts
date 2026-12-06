@@ -1,0 +1,236 @@
+import { sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createCommentAction, deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
+import { db } from "@/db/index";
+import { comments } from "@/db/schema/comments";
+import { notifications } from "@/db/schema/notifications";
+import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import { createCommentSchema } from "@/lib/comments/schemas";
+import * as service from "@/lib/comments/service";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import type { Ctx } from "@/lib/permissions/can";
+import { formatIssueKey } from "@/lib/utils";
+import { mentionsFor, notificationsFor } from "../factories/comments";
+import { createIssue, createWatcher } from "../factories/issues";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (state.jar.has(name) ? { name, value: state.jar.get(name) } : undefined),
+    set: (name: string, value: string) => state.jar.set(name, value),
+    delete: (name: string) => state.jar.delete(name),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("pg-boss", () => ({
+  default: class {
+    async start() {}
+    async send() {}
+  },
+}));
+
+async function setup() {
+  const owner = await createUser({ name: "Owner" });
+  const member = await createUser({ name: "Member" });
+  const alice = await createUser({ name: "Alice" });
+  const bob = await createUser({ name: "Bob" });
+  const outsider = await createUser({ name: "Outsider" });
+  const workspace = await createWorkspace({ ownerId: owner.id });
+  for (const user of [member, alice, bob]) {
+    await createMembership({ workspaceId: workspace.id, userId: user.id, role: "member" });
+  }
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+  const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
+  const key = formatIssueKey(project.key, issue.number);
+  const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
+  const otherProject = await createProject({ workspaceId: otherWorkspace.id, key: "ENG" });
+  const otherIssue = await createIssue({ projectId: otherProject.id, reporterId: outsider.id });
+  const ctx = (user: { id: string }, role: "owner" | "member", ws = workspace.id): Ctx => ({
+    userId: user.id,
+    memberships: new Map([[ws, role]]),
+  });
+  return {
+    owner,
+    member,
+    alice,
+    bob,
+    outsider,
+    workspace,
+    issue,
+    otherIssue,
+    key,
+    ownerCtx: ctx(owner, "owner"),
+    memberCtx: ctx(member, "member"),
+  };
+}
+
+async function login(user: { id: string }) {
+  const { token } = await createSession(user.id);
+  state.jar.set(SESSION_COOKIE, token);
+}
+
+async function commentCount(): Promise<number> {
+  const rows = await db.select({ count: sql<number>`count(*)::int` }).from(comments);
+  return rows[0]?.count ?? 0;
+}
+
+beforeEach(async () => {
+  state.jar.clear();
+  await resetTestDb();
+});
+
+describe("comment actions: five cases", () => {
+  it("rejects an unauthenticated caller without writing", async () => {
+    const { workspace, key } = await setup();
+    const result = await createCommentAction({ workspaceId: workspace.id, key, body: "hello" });
+    expect(result).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+    expect(await commentCount()).toBe(0);
+  });
+
+  it("returns not found for another workspace and changes nothing", async () => {
+    const { workspace, key, outsider } = await setup();
+    await login(outsider);
+    const result = await createCommentAction({ workspaceId: workspace.id, key, body: "cross" });
+    expect(result).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await commentCount()).toBe(0);
+    expect(await db.select().from(notifications)).toHaveLength(0);
+  });
+
+  it("lets members comment, edit own, react and delete own but not others' comments", async () => {
+    const { workspace, key, member, ownerCtx, memberCtx } = await setup();
+    await login(member);
+    const created = await createCommentAction({ workspaceId: workspace.id, key, body: "member" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect((await updateCommentAction({ workspaceId: workspace.id, key, commentId: created.data.id, body: "edited" })).ok).toBe(true);
+    const reaction = await toggleReactionAction({ workspaceId: workspace.id, key, commentId: created.data.id, emoji: "👍" });
+    expect(reaction.ok && reaction.data.reactions["👍"]).toEqual([member.id]);
+    const foreign = await service.create(ownerCtx, workspace.id, key, { body: "owner" });
+    expect(await deleteCommentAction({ workspaceId: workspace.id, key, commentId: foreign.id })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    await expect(service.update(memberCtx, workspace.id, key, foreign.id, { body: "nope" })).rejects.toThrow("Forbidden");
+    expect((await deleteCommentAction({ workspaceId: workspace.id, key, commentId: created.data.id })).ok).toBe(true);
+  });
+
+  it("lets an owner delete and edit any comment", async () => {
+    const { workspace, key, memberCtx, ownerCtx } = await setup();
+    const created = await service.create(memberCtx, workspace.id, key, { body: "from member" });
+    expect((await service.update(ownerCtx, workspace.id, key, created.id, { body: "by owner" })).body).toBe("by owner");
+    expect(await service.remove(ownerCtx, workspace.id, key, created.id)).toEqual({ id: created.id });
+  });
+
+  it("rejects invalid input without writing", async () => {
+    const { workspace, key, owner } = await setup();
+    expect(() => createCommentSchema.parse({ workspaceId: workspace.id, key, body: "" })).toThrow();
+    expect(() => createCommentSchema.parse({ workspaceId: workspace.id, key: "bad", body: "x" })).toThrow();
+    await login(owner);
+    const result = await createCommentAction({ workspaceId: workspace.id, key, body: "" });
+    expect(result).toMatchObject({ ok: false, error: { code: "validation" } });
+    if (!result.ok) expect(result.error.fields?.body).toBeDefined();
+    expect(await commentCount()).toBe(0);
+  });
+});
+
+describe("comment invariants", () => {
+  it("nests one level only and rejects foreign parents", async () => {
+    const { workspace, key, ownerCtx, memberCtx, outsider, otherIssue } = await setup();
+    const parent = await service.create(ownerCtx, workspace.id, key, { body: "parent" });
+    const reply = await service.create(memberCtx, workspace.id, key, { body: "reply", parentId: parent.id });
+    await expect(service.create(ownerCtx, workspace.id, key, { body: "third", parentId: reply.id })).rejects.toThrow(ValidationError);
+    const foreign = await db
+      .insert(comments)
+      .values({ issueId: otherIssue.id, authorId: outsider.id, bodyText: "foreign", bodyJson: {} })
+      .returning();
+    const foreignId = foreign[0]?.id;
+    if (!foreignId) throw new Error("No foreign comment");
+    await expect(service.create(ownerCtx, workspace.id, key, { body: "cross", parentId: foreignId })).rejects.toThrow(ValidationError);
+    const list = await service.listForIssue(ownerCtx, workspace.id, key);
+    expect(list).toHaveLength(1);
+    expect(list[0]?.replies.map((item) => item.id)).toEqual([reply.id]);
+    expect(list[0]?.replies[0]?.replies).toHaveLength(0);
+  });
+
+  it("rejects a comment id belonging to another issue or workspace", async () => {
+    const { workspace, key, otherIssue, outsider, memberCtx } = await setup();
+    const foreign = await db
+      .insert(comments)
+      .values({ issueId: otherIssue.id, authorId: outsider.id, bodyText: "foreign", bodyJson: {} })
+      .returning();
+    const foreignId = foreign[0]?.id;
+    if (!foreignId) throw new Error("No foreign comment");
+    await expect(service.update(memberCtx, workspace.id, key, foreignId, { body: "nope" })).rejects.toThrow(NotFoundError);
+    await expect(service.remove(memberCtx, workspace.id, key, foreignId)).rejects.toThrow(NotFoundError);
+    await expect(service.toggleReaction(memberCtx, workspace.id, key, foreignId, "👍")).rejects.toThrow(NotFoundError);
+  });
+
+  it("keeps an edited tombstone with its author and cleared body", async () => {
+    const { workspace, key, memberCtx, ownerCtx, member } = await setup();
+    const created = await service.create(memberCtx, workspace.id, key, { body: "original" });
+    const edited = await service.update(memberCtx, workspace.id, key, created.id, { body: "revised" });
+    expect(edited.body).toBe("revised");
+    expect(edited.editedAt).not.toBeNull();
+    await service.remove(ownerCtx, workspace.id, key, created.id);
+    const [node] = await service.listForIssue(ownerCtx, workspace.id, key);
+    expect(node).toMatchObject({ id: created.id, author: { id: member.id }, body: "", bodyJson: {} });
+    expect(node?.deletedAt).toEqual(expect.any(String));
+    await expect(service.update(memberCtx, workspace.id, key, created.id, { body: "again" })).rejects.toThrow(NotFoundError);
+  });
+
+  it("toggles a reaction on and off", async () => {
+    const { workspace, key, memberCtx } = await setup();
+    const created = await service.create(memberCtx, workspace.id, key, { body: "react" });
+    const on = await service.toggleReaction(memberCtx, workspace.id, key, created.id, "👍");
+    expect(on.reactions["👍"]).toEqual([memberCtx.userId]);
+    const off = await service.toggleReaction(memberCtx, workspace.id, key, created.id, "👍");
+    expect(off.reactions["👍"]).toBeUndefined();
+  });
+});
+
+describe("mentions and notifications", () => {
+  it("stores a mention row and an in-app notification, never for non-members", async () => {
+    const { workspace, key, issue, alice, outsider, memberCtx } = await setup();
+    const created = await service.create(memberCtx, workspace.id, key, {
+      body: `hi @${alice.name} and @${alice.email} plus @${outsider.name}`,
+    });
+    expect((await mentionsFor(created.id)).map((row) => row.userId)).toEqual([alice.id]);
+    const notes = await notificationsFor(alice.id);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({
+      type: "mentioned",
+      actorId: memberCtx.userId,
+      commentId: created.id,
+      issueId: issue.id,
+      workspaceId: workspace.id,
+      emailPending: true,
+    });
+    expect(await notificationsFor(outsider.id)).toHaveLength(0);
+  });
+
+  it("notifies a parent author on reply and issue watchers on new comments", async () => {
+    const { workspace, key, issue, owner, bob, ownerCtx, memberCtx } = await setup();
+    await createWatcher({ issueId: issue.id, userId: bob.id });
+    const parent = await service.create(ownerCtx, workspace.id, key, { body: "question" });
+    const reply = await service.create(memberCtx, workspace.id, key, { body: "answer", parentId: parent.id });
+    expect((await notificationsFor(owner.id)).map((row) => row.type)).toEqual(["replied"]);
+    expect((await notificationsFor(owner.id))[0]).toMatchObject({ commentId: reply.id, type: "replied" });
+    expect((await notificationsFor(bob.id)).map((row) => row.type)).toEqual(["commented", "commented"]);
+  });
+
+  it("re-diffs mentions on edit and notifies only newly mentioned users", async () => {
+    const { workspace, key, alice, bob, memberCtx } = await setup();
+    const created = await service.create(memberCtx, workspace.id, key, { body: `ping @${alice.name}` });
+    await service.update(memberCtx, workspace.id, key, created.id, { body: `ping @${bob.name}` });
+    expect((await mentionsFor(created.id)).map((row) => row.userId)).toEqual([bob.id]);
+    expect((await notificationsFor(bob.id)).map((row) => row.type)).toEqual(["mentioned"]);
+    expect(await notificationsFor(alice.id)).toHaveLength(1);
+  });
+});

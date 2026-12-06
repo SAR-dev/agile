@@ -1,0 +1,116 @@
+import { randomBytes } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db } from "@/db/index";
+import { issueEvents, issueLabels, issueLinks, issues, issueWatchers } from "@/db/schema/issues";
+import { labels, projects } from "@/db/schema/projects";
+import { sprints } from "@/db/schema/sprints";
+import { rankBetween } from "@/lib/rank";
+import { now } from "@/lib/time";
+import { createUser } from "./workspaces";
+
+function suffix(): string {
+  return randomBytes(3).toString("hex");
+}
+
+export async function createIssue(input: {
+  projectId: string;
+  reporterId?: string;
+  number?: number;
+  title?: string;
+  type?: "epic" | "story" | "task" | "bug" | "subtask";
+  status?: "todo" | "in_progress" | "done";
+  priority?: "highest" | "high" | "medium" | "low" | "lowest";
+  parentId?: string | null;
+  assigneeId?: string | null;
+  sprintId?: string | null;
+  estimate?: number | null;
+  dueDate?: string | null;
+  rank?: string;
+}) {
+  const reporterId = input.reporterId ?? (await createUser()).id;
+  const [project] = await db.select().from(projects).where(eq(projects.id, input.projectId)).limit(1);
+  const number = input.number ?? project?.nextIssueNumber ?? 1;
+  await db
+    .update(projects)
+    .set({ nextIssueNumber: Math.max(number + 1, project?.nextIssueNumber ?? 1) })
+    .where(eq(projects.id, input.projectId));
+  const [row] = await db
+    .insert(issues)
+    .values({
+      projectId: input.projectId,
+      number,
+      type: input.type ?? "task",
+      parentId: input.parentId ?? null,
+      title: input.title ?? `Issue ${suffix()}`,
+      status: input.status ?? "todo",
+      priority: input.priority ?? "medium",
+      assigneeId: input.assigneeId ?? null,
+      reporterId,
+      sprintId: input.sprintId ?? null,
+      estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
+      dueDate: input.dueDate ?? null,
+      rank: input.rank ?? rankBetween(null, null),
+    })
+    .returning();
+  if (!row) throw new Error("Could not create test issue");
+  return row;
+}
+
+export async function createLabel(input: { projectId: string; name?: string; color?: string }) {
+  const [row] = await db
+    .insert(labels)
+    .values({ projectId: input.projectId, name: input.name ?? `label-${suffix()}`, color: input.color ?? "#3B82F6" })
+    .returning();
+  if (!row) throw new Error("Could not create test label");
+  return row;
+}
+
+export async function createIssueEvent(input: {
+  issueId: string;
+  actorId?: string;
+  type?: "created" | "field_changed" | "status_changed" | "label_added" | "label_removed";
+  payload?: Record<string, unknown>;
+}) {
+  const actorId = input.actorId ?? (await createUser()).id;
+  const [row] = await db
+    .insert(issueEvents)
+    .values({ issueId: input.issueId, actorId, type: input.type ?? "created", payload: input.payload ?? {}, createdAt: now() })
+    .returning();
+  if (!row) throw new Error("Could not create test event");
+  return row;
+}
+
+export async function createIssueLink(input: {
+  sourceId: string;
+  targetId: string;
+  type?: "blocks" | "relates" | "duplicates";
+  createdBy?: string;
+}) {
+  const createdBy = input.createdBy ?? (await createUser()).id;
+  const [row] = await db
+    .insert(issueLinks)
+    .values({ sourceIssueId: input.sourceId, targetIssueId: input.targetId, type: input.type ?? "relates", createdBy })
+    .returning();
+  if (!row) throw new Error("Could not create test link");
+  return row;
+}
+
+export async function createWatcher(input: { issueId: string; userId?: string }) {
+  const userId = input.userId ?? (await createUser()).id;
+  const [row] = await db.insert(issueWatchers).values({ issueId: input.issueId, userId }).onConflictDoNothing().returning();
+  return row;
+}
+
+export async function createSprint(input: { projectId: string; name?: string }) {
+  const [row] = await db
+    .insert(sprints)
+    .values({ projectId: input.projectId, name: input.name ?? `Sprint ${suffix()}` })
+    .returning();
+  if (!row) throw new Error("Could not create test sprint");
+  return row;
+}
+
+export async function attachLabel(issueId: string, labelId: string) {
+  const [row] = await db.insert(issueLabels).values({ issueId, labelId }).onConflictDoNothing().returning();
+  return row;
+}
