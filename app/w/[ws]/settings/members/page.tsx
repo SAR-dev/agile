@@ -1,0 +1,90 @@
+import { Info } from "lucide-react";
+import { notFound } from "next/navigation";
+import { AppFrame } from "@/components/shell/app-frame";
+import { PageHeader } from "@/components/shell/page-header";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDate, mockApi } from "@/lib/mock/api";
+import { MembersClient } from "./members-client";
+
+export const instant = false;
+
+export default async function MembersSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
+  const { ws } = await params;
+  const workspace = await mockApi.workspace(ws);
+  if (!workspace) notFound();
+
+  const members = await mockApi.members(workspace.id);
+  const owners = members.filter((member) => member.role === "owner");
+  const lastOwnerId = owners.length === 1 ? owners[0].person.id : null;
+  const rows = members.map((member) => ({
+    id: member.person.id,
+    name: member.person.name,
+    email: member.person.email,
+    role: member.role,
+  }));
+  const isOwner = workspace.role === "owner";
+
+  const base = `/w/${workspace.slug}`;
+  const sidebarItems = [
+    { id: "general", label: "General", href: `${base}/settings` },
+    { id: "members", label: "Members", href: `${base}/settings/members` },
+    { id: "invites", label: "Invites", href: `${base}/settings/invites` },
+    { id: "ai", label: "AI settings", href: `${base}/settings/ai` },
+    { id: "usage", label: "AI usage", href: `${base}/settings/ai/usage` },
+    { id: "storage", label: "Storage", href: `${base}/settings/storage` },
+  ].map((item) => ({ ...item, active: item.id === "members" }));
+
+  return (
+    <AppFrame workspace={workspace} section="settings" breadcrumb={["Settings", "Members"]} sidebarItems={sidebarItems}>
+      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
+        <PageHeader title="Members" meta={`${members.length} people`} />
+        {!isOwner ? <ReadOnlyBanner /> : null}
+
+        {isOwner ? (
+          <MembersClient members={rows} lastOwnerId={lastOwnerId} invitesHref={`${base}/settings/invites`} />
+        ) : (
+          <div className="rounded-lg border border-border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>MEMBER</TableHead>
+                  <TableHead>ROLE</TableHead>
+                  <TableHead>JOINED</TableHead>
+                  <TableHead>LAST ACTIVE</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((member) => (
+                  <TableRow key={member.person.id}>
+                    <TableCell>
+                      <span className="flex flex-col">
+                        <span className="font-medium">{member.person.name}</span>
+                        <span className="text-xs text-muted-foreground">{member.person.email}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="capitalize text-muted-foreground">{member.role}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{formatDate(member.joinedAt)}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{formatDate(member.lastActive)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground">
+          Removing a member also ends their active sessions for this workspace. The last owner cannot be removed or demoted.
+        </p>
+      </div>
+    </AppFrame>
+  );
+}
+
+function ReadOnlyBanner() {
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground" role="status">
+      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <span>Only owners can change workspace settings. You can read everything here, but nothing can be saved.</span>
+    </div>
+  );
+}
