@@ -140,6 +140,7 @@ function BoardDragDemo() {
 
   return (
     <DndContext
+      id="showcase-board-dnd"
       sensors={sensors}
       collisionDetection={closestCorners}
       onDragStart={({ active }) => setActiveId(String(active.id))}
@@ -169,7 +170,7 @@ function BacklogDemo() {
   return (
     <div className="grid grid-cols-1 gap-2">
       <MultiSelectToolbar count={selected.length} onClear={() => setSelected([])} onMove={() => undefined} onAssign={() => undefined} />
-      <DndContext sensors={sensors}>
+      <DndContext id="showcase-backlog-dnd" sensors={sensors}>
         <SortableContext items={BACKLOG_ITEMS.map((item) => item.id)} strategy={verticalListSortingStrategy}>
           {BACKLOG_ITEMS.map((item) => (
             <BacklogRow

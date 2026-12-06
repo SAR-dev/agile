@@ -240,6 +240,7 @@ export function BoardContent({
 
   return (
     <DndContext
+      id="board-dnd"
       sensors={sensors}
       collisionDetection={closestCorners}
       onDragStart={({ active }) => setActiveId(String(active.id))}

@@ -163,7 +163,7 @@ export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, peop
         <TypeDot type={toIssueType(issue.type)} />
         <IssueKey projectKey={issue.projectKey} number={issue.number} />
         <BlockedBadge count={issue.blocked ? 1 : 0} />
-        <InlineTitle value={issue.title} onSave={saveTitle} className="min-w-56 flex-1" />
+        <InlineTitle value={issue.title} onSave={saveTitle} className="min-w-56 flex-1" heading />
         <WatchButton watching={watching} count={issue.watchers.length} onToggle={toggleWatch} />
         <Button
           type="button"

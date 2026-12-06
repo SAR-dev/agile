@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
 import { getPendingInvite } from "@/lib/auth/invites";
@@ -8,6 +9,7 @@ const APP_NAME = "Workspace";
 export const instant = false;
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
+  await connection();
   const { token } = await params;
   const invite = await getPendingInvite(token);
 

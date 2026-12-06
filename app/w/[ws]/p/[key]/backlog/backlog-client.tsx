@@ -216,7 +216,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={endDrag} onDragCancel={() => undefined}>
+    <DndContext id="backlog-dnd" sensors={sensors} collisionDetection={closestCorners} onDragEnd={endDrag} onDragCancel={() => undefined}>
       <div className="flex flex-col gap-3">
         <MultiSelectToolbar
           count={selectedIds.length}

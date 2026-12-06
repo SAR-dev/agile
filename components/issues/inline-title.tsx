@@ -9,10 +9,12 @@ type InlineTitleProps = {
   onSave?: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** Render the title inside an `h1` (full-page issue view). */
+  heading?: boolean;
 };
 
 /** Click-to-edit title. Enter saves, Escape cancels, blur saves. */
-function InlineTitle({ value, onSave, placeholder = "Issue title", className }: InlineTitleProps) {
+function InlineTitle({ value, onSave, placeholder = "Issue title", className, heading = false }: InlineTitleProps) {
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(value);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -52,7 +54,7 @@ function InlineTitle({ value, onSave, placeholder = "Issue title", className }: 
     );
   }
 
-  return (
+  const trigger = (
     <button
       type="button"
       data-slot="inline-title"
@@ -67,6 +69,7 @@ function InlineTitle({ value, onSave, placeholder = "Issue title", className }: 
       <Pencil className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
     </button>
   );
+  return heading ? <h1 className="contents">{trigger}</h1> : trigger;
 }
 
 export { InlineTitle };
