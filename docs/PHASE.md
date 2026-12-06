@@ -1,25 +1,25 @@
 # Current phase
 
-**Phase 4: Comments, Replies, Mentions, Notifications — complete** (see `docs/project-plan.md`, section 6)
+**Phase 5: Attachments — in progress** (see `docs/project-plan.md`, section 6)
 Branch: `project-plan`
-Skills used: `design-system`, `permissions`, `testing`
+Skills used: `permissions`, `db-schema-drizzle`, `design-system`
 
 ## Goal
 
-Slack-like discussion on issues.
+Uploads on issues and comments, stored in the private RustFS bucket.
 
 ## Tasks
 
-- [x] Comment thread with one-level replies, edit, soft delete (owner/admin can delete any)
-- [x] Slack-style comment layout with hover toolbar
-- [x] `@` mention autocomplete (workspace members), stored in `comment_mentions` on save; also in descriptions
-- [x] Notifications table, bell dropdown, unread count, mark read
-- [x] Email notifications via the worker for assignment, mention, reply, and status change on watched issues
-- [x] User notification preferences (email on/off per type) and optional daily digest
+- [ ] RustFS bucket setup (private), presigned PUT upload from the browser
+- [ ] Limits: 25 MB per file, blocked executable extensions, MIME sniffing on confirm
+- [ ] Upload via button, drag-and-drop, and paste into the editor; inline images; file list with size and uploader
+- [ ] Download through a permission check, then a short-lived signed URL
+- [ ] Delete attachment; orphan cleanup job
+- [ ] Quotas per workspace (simple counter)
 
 ## Done when
 
-Mentioning someone creates an in-app notification and an email; replies stay one level deep; preferences are respected.
+Images paste inline in comments, files attach to issues, unauthorized users cannot fetch files.
 
 ## Completed phases
 
@@ -33,10 +33,10 @@ Caveats: deployment of the empty app to the server over HTTPS, Vercel email deli
 
 ## Notes / decisions made during this phase
 
-- Phase 4 implemented: comment threads, one-level replies, mention autocomplete and parsing, reactions, tombstones, notifications with bell dropdown, preferences, digest and preference-aware email jobs.
-- 24 new integration tests (12 comments, 12 notifications); 119 tests pass in total.
-- `UI_CHECKLIST.md` was reset to the Phase 4 confirmation list and has been reviewed; the supplied UI fixes patch has been applied.
+_(none yet)_
 
 ---
 
-Next: **Phase 5 — Attachments** (see `docs/project-plan.md` section 6).
+Previous: **Phase 4 — Comments, Replies, Mentions, Notifications — complete.**
+24 new integration tests (12 comments, 12 notifications); 119 tests pass in total.
+`UI_CHECKLIST.md` was reset to the Phase 4 confirmation list and has been reviewed; the supplied UI fixes patch has been applied.
