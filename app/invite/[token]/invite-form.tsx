@@ -2,25 +2,32 @@
 
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { postJson } from "@/lib/client/api";
 
-function InviteForm({ email, homeHref }: { email: string; homeHref: string }) {
+function InviteForm({ token, email, homeHref }: { token: string; email: string; homeHref: string }) {
   const router = useRouter();
   const [name, setName] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState(false);
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
       setError("Enter your name (1–80 characters).");
       return;
     }
+    setPending(true);
+    const result = await postJson<{ workspaceId: string }>("/api/auth/invite", { token, name: trimmed });
+    setPending(false);
+    if (!result.ok) {
+      setError(result.error.message);
+      return;
+    }
     setError(null);
-    toast.success(`Welcome, ${trimmed}`);
     router.push(homeHref);
   };
 
@@ -53,7 +60,7 @@ function InviteForm({ email, homeHref }: { email: string; homeHref: string }) {
           {error ?? ""}
         </p>
       </div>
-      <Button type="submit" className="w-full">
+      <Button type="submit" className="w-full" disabled={pending}>
         Join workspace
       </Button>
       <p className="text-center text-xs text-muted-foreground">

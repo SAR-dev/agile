@@ -227,7 +227,7 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
                     </TableCell>
                   ) : null}
                   {show("Title") ? (
-                    <TableCell className="max-w-md">
+                    <TableCell className="max-w-72">
                       <span className="block truncate">{issue.title}</span>
                     </TableCell>
                   ) : null}
@@ -266,10 +266,14 @@ export function IssuesContent({ projectKey, issues, sprints, labels, currentUser
                   {show("Points") ? <TableCell className="font-mono text-xs">{issue.points}</TableCell> : null}
                   {show("Labels") ? (
                     <TableCell>
-                      <span className="flex flex-wrap gap-1">
-                        {issue.labels.map((label) => (
+                      <span
+                        className="flex gap-1"
+                        title={issue.labels.map((label) => labels.find((item) => item.id === label)?.name ?? label).join(", ")}
+                      >
+                        {issue.labels.slice(0, 1).map((label) => (
                           <Lozenge key={label}>{labels.find((item) => item.id === label)?.name ?? label}</Lozenge>
                         ))}
+                        {issue.labels.length > 1 ? <Lozenge>+{issue.labels.length - 1}</Lozenge> : null}
                       </span>
                     </TableCell>
                   ) : null}

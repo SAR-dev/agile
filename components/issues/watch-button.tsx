@@ -39,12 +39,12 @@ function WatcherAvatars({ watchers, max = 3 }: { watchers: IssuePerson[]; max?: 
   const shown = watchers.slice(0, max);
   const extra = watchers.length - shown.length;
   return (
-    <span data-slot="watcher-avatars" role="img" aria-label={`${watchers.length} watchers`} className="flex items-center -space-x-1.5">
+    <span data-slot="watcher-avatars" role="img" aria-label={`${watchers.length} watchers`} className="flex items-center -space-x-0.5">
       {shown.map((watcher) => (
-        <UserAvatar key={watcher.id} id={watcher.id} name={watcher.name} src={watcher.avatarUrl} className="size-5 ring-2 ring-card" />
+        <UserAvatar key={watcher.id} id={watcher.id} name={watcher.name} src={watcher.avatarUrl} className="size-6 ring-2 ring-card" />
       ))}
       {extra > 0 ? (
-        <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[10px] text-muted-foreground ring-2 ring-card">
+        <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] text-muted-foreground ring-2 ring-card">
           +{extra}
         </span>
       ) : null}

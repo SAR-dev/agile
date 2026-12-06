@@ -1,6 +1,6 @@
 import { FileText, Star } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
@@ -12,7 +12,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { formatDate, type Issue, mockApi, parseIssueKey } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
 import { formatIssueKey } from "@/lib/utils";
+import * as workspaceService from "@/lib/workspaces/service";
 import { HomeActions } from "./home-actions-client";
 
 const PRIORITY_ORDER: Record<Issue["priority"], number> = { highest: 0, high: 1, medium: 2, low: 3 };
@@ -21,6 +23,10 @@ export const instant = false;
 
 export default async function WorkspaceHomePage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const realWorkspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  // Issue/wiki sections are still on the mock API until phases 3-7 replace them.
   const workspace = await mockApi.workspace(ws);
   if (!workspace) notFound();
 
@@ -66,7 +72,12 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
 
   return (
     <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.initials, role: workspace.role }}
+      workspace={{
+        slug: realWorkspace.slug,
+        name: realWorkspace.name,
+        initials: realWorkspace.name.slice(0, 2).toUpperCase(),
+        role: realWorkspace.role,
+      }}
       section="home"
       breadcrumb={[workspace.name, "Home"]}
     >
@@ -76,7 +87,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
         {activeProjects.length === 0 ? (
           <EmptyState
             title={
-              workspace.role === "owner"
+              realWorkspace.role === "owner"
                 ? "No projects yet. Create your first project to get started."
                 : "No projects yet. Ask an owner to create a project."
             }

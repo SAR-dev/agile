@@ -2,8 +2,10 @@
 
 import { Plus, Star } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { createProjectAction, toggleStarAction } from "@/app/actions/projects";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -38,12 +40,15 @@ export function ProjectsClient({
   leads,
   role,
   base,
+  workspaceId,
 }: {
   rows: ProjectRow[];
   leads: { id: string; name: string }[];
   role: "owner" | "member";
   base: string;
+  workspaceId: string;
 }) {
+  const router = useRouter();
   const [showArchived, setShowArchived] = useState(false);
   const [starred, setStarred] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((row) => [row.id, row.starred])));
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -53,20 +58,31 @@ export function ProjectsClient({
 
   const visible = rows.filter((row) => showArchived || !row.archived);
 
-  function toggleStar(row: ProjectRow) {
+  async function toggleStar(row: ProjectRow) {
     const next = !starred[row.id];
+    const result = await toggleStarAction({ workspaceId, targetType: "project", targetId: row.id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
     setStarred((current) => ({ ...current, [row.id]: next }));
     toast.success(next ? `Starred ${row.name}` : `Removed ${row.name} from starred`);
   }
 
-  function createProject(event: FormEvent<HTMLFormElement>) {
+  async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const projectName = name.trim();
     const projectKey = key.trim().toUpperCase();
-    toast.success("Project created", { description: `${projectName} (${projectKey})` });
+    const result = await createProjectAction({ workspaceId, key: projectKey, name: projectName, leadId: leadId || null });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success("Project created", { description: `${result.data.name} (${result.data.key})` });
     setName("");
     setKey("");
     setDialogOpen(false);
+    router.refresh();
   }
 
   return (

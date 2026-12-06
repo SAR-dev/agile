@@ -8,6 +8,19 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: app
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:dev@localhost:55432/app
+      TEST_DATABASE_URL: postgres://postgres:dev@localhost:55432/app_test
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,8 +46,14 @@ jobs:
       - name: Type check
         run: pnpm tsc --noEmit
 
-      - name: Unit tests
+      - name: Create test database
+        run: PGPASSWORD=dev psql -h localhost -p 55432 -U postgres -d app -c 'CREATE DATABASE app_test'
+
+      - name: Unit and integration tests
         run: pnpm test
 
       - name: Production build
         run: pnpm build
+
+      - name: Verify Docker build
+        run: docker build -f docker/Dockerfile -t jira-wiki:ci .

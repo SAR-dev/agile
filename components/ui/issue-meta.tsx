@@ -34,7 +34,9 @@ function TypeDot({ type, className }: { type: IssueType; className?: string }) {
 
 /** `ENG-42` in mono. Always built through formatIssueKey. */
 function IssueKey({ projectKey, number, className }: { projectKey: string; number: number; className?: string }) {
-  return <span className={cn("font-mono text-xs text-muted-foreground", className)}>{formatIssueKey(projectKey, number)}</span>;
+  return (
+    <span className={cn("font-mono text-xs whitespace-nowrap text-muted-foreground", className)}>{formatIssueKey(projectKey, number)}</span>
+  );
 }
 
 export type { IssueType, Priority };

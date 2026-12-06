@@ -71,7 +71,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
   const peopleById = new Map(people.map((person) => [person.id, person]));
 
   return (
-    <AppFrame workspace={workspace} section="wiki-space" spaceKey={space.key} breadcrumb={breadcrumb.map((crumb) => crumb.label)}>
+    <AppFrame workspace={workspace} section="wiki-space" spaceKey={space.key} breadcrumb={[workspace.name, "Wiki"]}>
       <PageViewClient
         workspaceSlug={ws}
         spaceKey={space.key}

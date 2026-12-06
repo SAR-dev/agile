@@ -5,6 +5,13 @@ import type * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  archiveProjectAction,
+  createLabelAction,
+  deleteLabelAction,
+  renameLabelAction,
+  updateProjectSettingsAction,
+} from "@/app/actions/projects";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -21,8 +28,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Person, Project, ProjectLabel } from "@/lib/mock/types";
+import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
 
-type Props = { project: Project; people: Person[]; canArchive: boolean };
+type Props = { project: Project; people: Person[]; canArchive: boolean; workspaceId: string };
 
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
@@ -37,7 +45,7 @@ function Section({ title, description, children }: { title: string; description:
 }
 
 /** Project settings: general fields, labels, sprint defaults and the owner-only danger zone. */
-export function ProjectSettingsContent({ project, people, canArchive }: Props) {
+export function ProjectSettingsContent({ project, people, canArchive, workspaceId }: Props) {
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [lead, setLead] = useState(project.lead.id);
@@ -45,20 +53,53 @@ export function ProjectSettingsContent({ project, people, canArchive }: Props) {
   const [newLabel, setNewLabel] = useState("");
   const [defaultLength, setDefaultLength] = useState("2 weeks");
 
-  const addLabel = () => {
+  const save = async () => {
+    const result = await updateProjectSettingsAction({
+      workspaceId,
+      key: project.key,
+      name,
+      description,
+      leadId: lead || null,
+    });
+    if (!result.ok) toast.error(result.error.message);
+    else toast.success("Project settings saved");
+  };
+
+  const addLabel = async () => {
     const value = newLabel.trim();
     if (!value) return;
-    setLabels((prev) => [...prev, { id: value.toLowerCase().replace(/\s+/g, "-"), name: value, tone: "neutral" }]);
+    const result = await createLabelAction({ workspaceId, projectKey: project.key, name: value, color: DEFAULT_LABEL_COLOR });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setLabels((prev) => [...prev, { id: result.data.id, name: result.data.name, tone: "neutral" }]);
     setNewLabel("");
     toast.success(`Label "${value}" added`);
   };
-  const renameLabel = (id: string, value: string) => {
+  const renameLabel = async (id: string, value: string) => {
+    const result = await renameLabelAction({ workspaceId, projectKey: project.key, labelId: id, name: value });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
     setLabels((prev) => prev.map((label) => (label.id === id ? { ...label, name: value } : label)));
     toast.success("Label renamed");
   };
-  const deleteLabel = (id: string) => {
+  const deleteLabel = async (id: string) => {
+    const result = await deleteLabelAction({ workspaceId, projectKey: project.key, labelId: id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
     setLabels((prev) => prev.filter((label) => label.id !== id));
     toast.success("Label deleted");
+  };
+
+  const archive = async () => {
+    const result = await archiveProjectAction({ workspaceId, key: project.key });
+    if (!result.ok) toast.error(result.error.message);
+    else toast.success("Project archived");
   };
 
   return (
@@ -99,7 +140,7 @@ export function ProjectSettingsContent({ project, people, canArchive }: Props) {
             </Select>
           </div>
           <div className="flex justify-end">
-            <Button type="button" onClick={() => toast.success("Project settings saved")}>
+            <Button type="button" onClick={save}>
               Save changes
             </Button>
           </div>
@@ -193,10 +234,7 @@ export function ProjectSettingsContent({ project, people, canArchive }: Props) {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    onClick={() => toast.success("Project archived (prototype)")}
-                  >
+                  <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={archive}>
                     Archive
                   </AlertDialogAction>
                 </AlertDialogFooter>

@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+
+require("dotenv").config();
+
+const crypto = require("node:crypto");
+const nodemailer = require("nodemailer");
+const pino = require("pino");
+const { Pool } = require("pg");
+
+const logger = pino({
+  level: process.env.NODE_ENV === "test" ? "silent" : "info",
+  redact: { paths: ["email", "token", "code", "password", "secret", "inviteUrl"], remove: true },
+});
+
+const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
+const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
+const smtpPort = Number(process.env.SMTP_PORT || 11025);
+const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+
+const transport = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "localhost",
+  port: smtpPort,
+  secure: smtpPort === 465,
+  auth: process.env.SMTP_USER && process.env.SMTP_PASS ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+});
+
+const usage = `Usage:
+  node cli.js create-workspace --name <name> --owner-email <email> --owner-name <name>
+  node cli.js test-email --to <email>`;
+
+function parseArgs(argv) {
+  const [command, ...rest] = argv;
+  const args = {};
+  for (let index = 0; index < rest.length; index += 1) {
+    const flag = rest[index];
+    if (!flag.startsWith("--")) throw new Error(`Unexpected argument: ${flag}`);
+    const value = rest[index + 1];
+    if (value === undefined || value.startsWith("--")) throw new Error(`Missing value for ${flag}`);
+    args[flag.slice(2)] = value;
+    index += 1;
+  }
+  return { command, args };
+}
+
+function requireArgs(args, keys) {
+  for (const key of keys) {
+    const value = args[key];
+    if (typeof value !== "string" || value.trim() === "") throw new Error(`Missing --${key}\n${usage}`);
+  }
+}
+
+function escapeHtml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function uniqueSlug(client, name) {
+  const base =
+    name
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "workspace";
+  for (let suffix = 1; ; suffix += 1) {
+    const slug = suffix === 1 ? base : `${base}-${suffix}`;
+    const existing = await client.query("SELECT 1 FROM workspaces WHERE slug = $1", [slug]);
+    if (existing.rowCount === 0) return slug;
+  }
+}
+
+async function createWorkspace(args) {
+  requireArgs(args, ["name", "owner-email", "owner-name"]);
+  const name = args.name.trim();
+  const ownerName = args["owner-name"].trim();
+  const email = args["owner-email"].trim().toLowerCase();
+  if (name.length > 80 || ownerName.length === 0 || ownerName.length > 80) throw new Error("Invalid workspace or owner name");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid owner email");
+
+  const token = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+    const found = await client.query("SELECT id, deactivated_at FROM users WHERE email = $1", [email]);
+    if (found.rows[0]?.deactivated_at) throw new Error("Owner account is deactivated");
+
+    let userId = found.rows[0]?.id;
+    if (!userId) {
+      const created = await client.query("INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id", [email, ownerName]);
+      userId = created.rows[0].id;
+    }
+
+    const slug = await uniqueSlug(client, name);
+    const workspace = await client.query("INSERT INTO workspaces (slug, name) VALUES ($1, $2) RETURNING id", [slug, name]);
+    await client.query("INSERT INTO memberships (workspace_id, user_id, role, joined_at) VALUES ($1, $2, 'owner', now())", [
+      workspace.rows[0].id,
+      userId,
+    ]);
+    await client.query(
+      "INSERT INTO invites (workspace_id, email, role, token_hash, expires_at) VALUES ($1, $2, 'owner', $3, now() + interval '7 days')",
+      [workspace.rows[0].id, email, tokenHash],
+    );
+    await client.query("COMMIT");
+
+    const setupUrl = `${appUrl}/invite/${token}`;
+    const safeName = escapeHtml(name);
+    await transport.sendMail({
+      from,
+      to: email,
+      subject: `Set up ${name}`,
+      text: `Your workspace ${name} is ready. Open this one-time setup link: ${setupUrl}\nIt expires in 7 days.\n`,
+      html: `<p style="font-family: sans-serif; font-size: 14px;">Your workspace <strong>${safeName}</strong> is ready. <a href="${setupUrl}">Complete setup</a>. The link expires in 7 days.</p>\n`,
+    });
+    logger.info({ email, workspace: slug, workspaceId: workspace.rows[0].id }, "workspace created and setup email sent");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function testEmail(args) {
+  requireArgs(args, ["to"]);
+  const email = args.to.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid recipient email");
+  await transport.sendMail({
+    from,
+    to: email,
+    subject: "Test email",
+    text: "This is a test email from your Agile instance. No action is required.\n",
+    html: '<p style="font-family: sans-serif; font-size: 14px;">This is a test email from your Agile instance. No action is required.</p>\n',
+  });
+  logger.info({ email, template: "test" }, "test email sent");
+}
+
+async function main() {
+  const { command, args } = parseArgs(process.argv.slice(2));
+  if (command === "--help" || command === "help") {
+    process.stdout.write(`${usage}\n`);
+    return;
+  }
+  if (command === "create-workspace") return createWorkspace(args);
+  if (command === "test-email") return testEmail(args);
+  throw new Error(`Unknown command: ${command ?? ""}\n${usage}`);
+}
+
+main()
+  .catch((error) => {
+    logger.error({ err: error }, "cli command failed");
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await pool.end();
+  });

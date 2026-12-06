@@ -1,0 +1,44 @@
+import { date, index, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sprintOutcome, sprintState } from "./enums";
+import { issues } from "./issues";
+import { projects } from "./projects";
+
+export const sprints = pgTable(
+  "sprints",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    goal: text("goal"),
+    startDate: date("start_date"),
+    endDate: date("end_date"),
+    state: sprintState("state").notNull().default("planned"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sprints_project_state_idx").on(t.projectId, t.state)],
+);
+
+export const sprintIssueHistory = pgTable(
+  "sprint_issue_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sprintId: uuid("sprint_id")
+      .notNull()
+      .references(() => sprints.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    outcome: sprintOutcome("outcome"),
+    estimateAtAdd: numeric("estimate_at_add", { precision: 5, scale: 1 }),
+    estimateAtEnd: numeric("estimate_at_end", { precision: 5, scale: 1 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sprint_issue_history_sprint_idx").on(t.sprintId), index("sprint_issue_history_issue_idx").on(t.issueId)],
+);

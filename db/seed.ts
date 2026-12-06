@@ -1,0 +1,266 @@
+import { fileURLToPath } from "node:url";
+import { eq } from "drizzle-orm";
+import { logger } from "../lib/logger";
+import { db, pool } from "./index";
+import {
+  aiSettings,
+  comments,
+  issueLabels,
+  issues,
+  labels,
+  memberships,
+  notifications,
+  pageComments,
+  pageIssueRefs,
+  pages,
+  pageVersions,
+  projects,
+  spaceMembers,
+  spaces,
+  sprintIssueHistory,
+  sprints,
+  userSettings,
+  users,
+  workspaces,
+} from "./schema";
+
+const ids = {
+  owner: "00000000-0000-4000-8000-000000000001",
+  member: "00000000-0000-4000-8000-000000000002",
+  viewer: "00000000-0000-4000-8000-000000000003",
+  workspace: "00000000-0000-4000-8000-000000000010",
+  project: "00000000-0000-4000-8000-000000000020",
+  labelFrontend: "00000000-0000-4000-8000-000000000030",
+  labelBackend: "00000000-0000-4000-8000-000000000031",
+  epic: "00000000-0000-4000-8000-000000000040",
+  story: "00000000-0000-4000-8000-000000000041",
+  subtask: "00000000-0000-4000-8000-000000000042",
+  sprint: "00000000-0000-4000-8000-000000000050",
+  sprintHistory: "00000000-0000-4000-8000-000000000051",
+  comment: "00000000-0000-4000-8000-000000000060",
+  reply: "00000000-0000-4000-8000-000000000061",
+  space: "00000000-0000-4000-8000-000000000070",
+  page: "00000000-0000-4000-8000-000000000071",
+  pageVersion: "00000000-0000-4000-8000-000000000072",
+  pageComment: "00000000-0000-4000-8000-000000000073",
+  notification: "00000000-0000-4000-8000-000000000080",
+} as const;
+
+function doc(text: string): Record<string, unknown> {
+  return { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] };
+}
+
+/** Idempotent demo data. All identities are fictional and use example.test addresses. */
+export async function seed(): Promise<void> {
+  await db
+    .insert(users)
+    .values([
+      { id: ids.owner, email: "owner@example.test", name: "Demo Owner" },
+      { id: ids.member, email: "member@example.test", name: "Demo Member" },
+      { id: ids.viewer, email: "viewer@example.test", name: "Demo Viewer" },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(userSettings)
+    .values([{ userId: ids.owner }, { userId: ids.member }, { userId: ids.viewer }])
+    .onConflictDoNothing();
+
+  await db
+    .insert(workspaces)
+    .values({ id: ids.workspace, slug: "demo", name: "Demo Workspace", createdBy: ids.owner })
+    .onConflictDoNothing();
+
+  await db
+    .insert(memberships)
+    .values([
+      { workspaceId: ids.workspace, userId: ids.owner, role: "owner" },
+      { workspaceId: ids.workspace, userId: ids.member, role: "member" },
+      { workspaceId: ids.workspace, userId: ids.viewer, role: "member" },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(projects)
+    .values({
+      id: ids.project,
+      workspaceId: ids.workspace,
+      key: "DEMO",
+      name: "Demo Project",
+      description: "A sample project for the local environment",
+      leadId: ids.owner,
+      nextIssueNumber: 4,
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(labels)
+    .values([
+      { id: ids.labelFrontend, projectId: ids.project, name: "frontend", color: "#3b82f6" },
+      { id: ids.labelBackend, projectId: ids.project, name: "backend", color: "#10b981" },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(sprints)
+    .values({ id: ids.sprint, projectId: ids.project, name: "Demo Sprint 1", goal: "Get the demo ready", state: "planned" })
+    .onConflictDoNothing();
+
+  await db
+    .insert(issues)
+    .values([
+      {
+        id: ids.epic,
+        projectId: ids.project,
+        number: 1,
+        type: "epic",
+        title: "Demo launch",
+        descriptionJson: doc("An epic that groups the demo work."),
+        descriptionText: "An epic that groups the demo work.",
+        priority: "high",
+        reporterId: ids.owner,
+        assigneeId: ids.owner,
+        rank: "a0",
+      },
+      {
+        id: ids.story,
+        projectId: ids.project,
+        number: 2,
+        type: "story",
+        parentId: ids.epic,
+        title: "Set up the demo workspace",
+        descriptionJson: doc("Invite the demo team and create a project."),
+        descriptionText: "Invite the demo team and create a project.",
+        status: "in_progress",
+        reporterId: ids.owner,
+        assigneeId: ids.member,
+        sprintId: ids.sprint,
+        estimate: "3.0",
+        rank: "a1",
+      },
+      {
+        id: ids.subtask,
+        projectId: ids.project,
+        number: 3,
+        type: "subtask",
+        parentId: ids.story,
+        title: "Write the welcome page",
+        descriptionJson: doc("Draft a short welcome page in the wiki."),
+        descriptionText: "Draft a short welcome page in the wiki.",
+        reporterId: ids.owner,
+        assigneeId: ids.member,
+        estimate: "1.0",
+        rank: "a2",
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(issueLabels)
+    .values([
+      { issueId: ids.story, labelId: ids.labelFrontend },
+      { issueId: ids.subtask, labelId: ids.labelBackend },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(sprintIssueHistory)
+    .values({ id: ids.sprintHistory, sprintId: ids.sprint, issueId: ids.story, estimateAtAdd: "3.0" })
+    .onConflictDoNothing();
+
+  await db
+    .insert(comments)
+    .values([
+      {
+        id: ids.comment,
+        issueId: ids.story,
+        authorId: ids.member,
+        bodyJson: doc("I can take this one."),
+        bodyText: "I can take this one.",
+      },
+      {
+        id: ids.reply,
+        issueId: ids.story,
+        authorId: ids.owner,
+        parentCommentId: ids.comment,
+        bodyJson: doc("Thanks!"),
+        bodyText: "Thanks!",
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(spaces)
+    .values({
+      id: ids.space,
+      workspaceId: ids.workspace,
+      key: "DOCS",
+      name: "Documentation",
+      description: "Demo docs",
+      createdBy: ids.owner,
+    })
+    .onConflictDoNothing();
+
+  await db.insert(spaceMembers).values({ spaceId: ids.space, userId: ids.member, access: "edit" }).onConflictDoNothing();
+
+  await db
+    .insert(pages)
+    .values({
+      id: ids.page,
+      spaceId: ids.space,
+      title: "Welcome",
+      rank: "a0",
+      contentText: "Welcome to the demo wiki.",
+      createdBy: ids.owner,
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(pageVersions)
+    .values({
+      id: ids.pageVersion,
+      pageId: ids.page,
+      versionNumber: 1,
+      title: "Welcome",
+      contentJson: doc("Welcome to the demo wiki."),
+      authorId: ids.owner,
+    })
+    .onConflictDoNothing();
+
+  await db.update(pages).set({ currentVersionId: ids.pageVersion }).where(eq(pages.id, ids.page));
+
+  await db
+    .insert(pageComments)
+    .values({ id: ids.pageComment, pageId: ids.page, authorId: ids.member, bodyJson: doc("Looks good."), bodyText: "Looks good." })
+    .onConflictDoNothing();
+
+  await db.insert(pageIssueRefs).values({ pageId: ids.page, issueId: ids.story }).onConflictDoNothing();
+
+  await db
+    .insert(notifications)
+    .values({
+      id: ids.notification,
+      userId: ids.member,
+      actorId: ids.owner,
+      workspaceId: ids.workspace,
+      type: "assigned",
+      issueId: ids.story,
+      payload: { issueKey: "DEMO-2" },
+    })
+    .onConflictDoNothing();
+
+  await db.insert(aiSettings).values({ workspaceId: ids.workspace, enabled: false }).onConflictDoNothing();
+
+  logger.info("Seed complete");
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  seed()
+    .catch((error: unknown) => {
+      logger.error({ err: error }, "Seed failed");
+      process.exitCode = 1;
+    })
+    .finally(() => {
+      void pool.end();
+    });
+}

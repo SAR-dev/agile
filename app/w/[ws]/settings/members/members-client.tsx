@@ -3,6 +3,7 @@
 import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
+import { changeMemberRoleAction, removeMemberAction } from "@/app/actions/workspaces";
 import { type Member, type MemberRole, MembersTable } from "@/components/settings/members-table";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -22,10 +23,12 @@ export function MembersClient({
   members,
   lastOwnerId,
   invitesHref,
+  slug,
 }: {
   members: readonly Member[];
   lastOwnerId: string | null;
   invitesHref: string;
+  slug: string;
 }) {
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
@@ -39,23 +42,34 @@ export function MembersClient({
   // MembersTable owns its rows locally. A guarded action remounts it so the rejected change is discarded.
   const reject = () => setResetKey((key) => key + 1);
 
-  const onRoleChange = (id: string, role: MemberRole) => {
+  const onRoleChange = async (id: string, role: MemberRole) => {
     if (id === lastOwnerId && role !== "owner") {
       toast.error("The last owner cannot be demoted.");
       reject();
       return;
     }
-    toast.success(`Role changed to ${role === "owner" ? "owner" : "member"} (demo)`);
+    const result = await changeMemberRoleAction({ slug, userId: id, role });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      reject();
+      return;
+    }
+    toast.success(`Role changed to ${result.data.role}`);
   };
 
-  const onRemove = (id: string) => {
+  const onRemove = async (id: string) => {
     if (id === lastOwnerId) {
       toast.error("The last owner cannot be removed.");
       reject();
       return;
     }
-    const member = members.find((row) => row.id === id);
-    toast.success(`${member?.name ?? "Member"} removed (demo)`);
+    const result = await removeMemberAction({ slug, userId: id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      reject();
+      return;
+    }
+    toast.success("Member removed");
   };
 
   return (

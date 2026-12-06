@@ -3,6 +3,7 @@
 import { Bell, FileText, Home, KanbanSquare, Search } from "lucide-react";
 import type * as React from "react";
 import { AppShell, Rail, type RailItem, Sidebar, type SidebarItem, Topbar } from "@/components/shell/app-shell";
+import { MobileNav } from "@/components/shell/mobile-nav";
 import { CURRENT_USER } from "@/lib/mock/data";
 
 export type FrameSection =
@@ -20,7 +21,8 @@ export type FrameSection =
   | "issue"
   | "wiki"
   | "wiki-space"
-  | "settings";
+  | "settings"
+  | "account";
 
 interface AppFrameProps {
   workspace: { slug: string; name: string; initials: string; role?: "owner" | "member" };
@@ -28,6 +30,8 @@ interface AppFrameProps {
   breadcrumb: string[];
   projectKey?: string;
   spaceKey?: string;
+  /** Which account page is open (section "account" only); marks its sidebar item active. */
+  accountPage?: "profile" | "security" | "notifications";
   sidebarItems?: SidebarItem[];
   children: React.ReactNode;
 }
@@ -45,13 +49,13 @@ function railItems(workspace: AppFrameProps["workspace"], section: FrameSection)
       href: `${base}/notifications`,
       icon: <Bell />,
       active: section === "notifications",
-      dot: true,
+      dot: section !== "notifications",
     },
     { id: "search", label: "Search", href: `${base}/search`, icon: <Search />, active: section === "search" },
   ];
 }
 
-function defaultSidebar({ workspace, section, projectKey, spaceKey }: AppFrameProps): {
+function defaultSidebar({ workspace, section, projectKey, spaceKey, accountPage }: AppFrameProps): {
   title: string;
   titleKey?: string;
   items: SidebarItem[];
@@ -78,8 +82,18 @@ function defaultSidebar({ workspace, section, projectKey, spaceKey }: AppFramePr
       title: "Wiki",
       items: [
         { id: "all", label: "All spaces", href: `${base}/wiki`, active: section === "wiki" },
-        { id: "space", label: spaceKey ?? "Space", href: `${base}/wiki/${spaceKey ?? "AUTH"}`, active: section === "wiki-space" },
+        ...(spaceKey ? [{ id: "space", label: spaceKey, href: `${base}/wiki/${spaceKey}`, active: section === "wiki-space" }] : []),
         { id: "search", label: "Search wiki", href: `${base}/search`, active: false },
+      ],
+    };
+  }
+  if (section === "account") {
+    return {
+      title: "Account",
+      items: [
+        { id: "profile", label: "Profile", href: "/account/profile", active: accountPage === "profile" },
+        { id: "security", label: "Security", href: "/account/security", active: accountPage === "security" },
+        { id: "notifications", label: "Notifications", href: "/account/notifications", active: accountPage === "notifications" },
       ],
     };
   }
@@ -110,10 +124,19 @@ function defaultSidebar({ workspace, section, projectKey, spaceKey }: AppFramePr
 
 export function AppFrame(props: AppFrameProps) {
   const sidebar = defaultSidebar(props);
+  const sidebarItems = props.sidebarItems ?? sidebar.items;
   return (
     <AppShell
-      rail={<Rail workspaceInitials={props.workspace.initials} items={railItems(props.workspace, props.section)} user={CURRENT_USER} />}
-      sidebar={<Sidebar title={sidebar.title} titleKey={sidebar.titleKey} items={props.sidebarItems ?? sidebar.items} />}
+      rail={
+        <Rail
+          workspaceInitials={props.workspace.initials}
+          items={railItems(props.workspace, props.section)}
+          user={CURRENT_USER}
+          accountActive={props.section === "account"}
+        />
+      }
+      sidebar={<Sidebar title={sidebar.title} titleKey={sidebar.titleKey} items={sidebarItems} />}
+      mobileNav={<MobileNav title={sidebar.title} items={sidebarItems} />}
       topbar={<Topbar breadcrumb={props.breadcrumb} />}
     >
       {props.children}

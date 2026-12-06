@@ -1,17 +1,19 @@
 import { Info } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { mockApi } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 
 export const instant = false;
 
 export default async function GeneralSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const base = `/w/${workspace.slug}`;
   const sidebarItems = [
@@ -24,7 +26,12 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
   ].map((item) => ({ ...item, active: item.id === "general" }));
 
   return (
-    <AppFrame workspace={workspace} section="settings" breadcrumb={["Settings", "General"]} sidebarItems={sidebarItems}>
+    <AppFrame
+      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
+      section="settings"
+      breadcrumb={["Settings", "General"]}
+      sidebarItems={sidebarItems}
+    >
       <div className="mx-auto flex max-w-3xl flex-col gap-5 p-5">
         <PageHeader title="General" meta={workspace.name} />
         {workspace.role === "member" ? <ReadOnlyBanner /> : null}
@@ -32,7 +39,7 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
         <section className="rounded-lg border border-border bg-card p-4">
           <div className="mb-4 flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-base font-semibold text-primary-foreground">
-              {workspace.initials}
+              {workspace.name.slice(0, 2).toUpperCase()}
             </span>
             <span className="flex flex-col gap-0.5">
               <span className="font-semibold">Workspace icon</span>

@@ -115,6 +115,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
       <section className="flex flex-col gap-3">
         <h2 className={SECTION_TITLE}>Access</h2>
         <SpaceAccessTable
+          title={null}
           members={members}
           onChange={(id: string, role: AccessRole) => {
             setMembers((current) => current.map((member) => (member.id === id ? { ...member, role } : member)));

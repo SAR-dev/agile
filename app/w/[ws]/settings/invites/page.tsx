@@ -1,41 +1,59 @@
+import { and, eq, isNotNull, or } from "drizzle-orm";
 import { Info } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
-import { formatDate, mockApi } from "@/lib/mock/api";
+import { db } from "@/db/index";
+import { users } from "@/db/schema/identity";
+import { invites } from "@/db/schema/workspaces";
+import { formatDate } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 import { InvitesClient } from "./invites-client";
 
-const DAILY_LIMIT = 10;
+const DAILY_LIMIT = 20;
 
 export const instant = false;
 
 export default async function InvitesSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const isOwner = workspace.role === "owner";
 
-  const invites = await mockApi.invites(workspace.id);
-  const pending = invites
-    .filter((invite) => invite.state === "pending")
-    .map((invite) => ({
-      id: invite.id,
-      email: invite.email,
-      role: invite.role,
-      invitedAt: `Sent ${formatDate(invite.sentAt)} · expires ${formatDate(invite.expiresAt)}`,
-    }));
-  const history = invites.flatMap((invite) => {
-    if (invite.state === "pending") return [];
-    return [
-      {
-        id: invite.id,
-        email: invite.email,
-        role: invite.role,
-        state: invite.state,
-        invitedBy: invite.invitedBy.name,
-        sentAt: formatDate(invite.sentAt),
-      },
-    ];
-  });
+  const pending = isOwner ? await workspaceService.listInvites(ctx, ws) : [];
+  const history = isOwner
+    ? await db
+        .select({
+          id: invites.id,
+          email: invites.email,
+          role: invites.role,
+          acceptedAt: invites.acceptedAt,
+          revokedAt: invites.revokedAt,
+          expiresAt: invites.expiresAt,
+          createdAt: invites.createdAt,
+          invitedBy: users.name,
+        })
+        .from(invites)
+        .innerJoin(users, eq(invites.invitedBy, users.id))
+        .where(and(eq(invites.workspaceId, workspace.id), or(isNotNull(invites.acceptedAt), isNotNull(invites.revokedAt))))
+    : [];
+
+  const pendingRows = pending.map((invite) => ({
+    id: invite.id,
+    email: invite.email,
+    role: invite.role,
+    invitedAt: `Expires ${formatDate(invite.expiresAt.toISOString())}`,
+  }));
+  const historyRows = history.map((invite) => ({
+    id: invite.id,
+    email: invite.email,
+    role: invite.role,
+    state: invite.acceptedAt ? ("accepted" as const) : ("revoked" as const),
+    invitedBy: invite.invitedBy,
+    sentAt: formatDate(invite.createdAt.toISOString()),
+  }));
 
   const base = `/w/${workspace.slug}`;
   const sidebarItems = [
@@ -48,18 +66,24 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
   ].map((item) => ({ ...item, active: item.id === "invites" }));
 
   return (
-    <AppFrame workspace={workspace} section="settings" breadcrumb={["Settings", "Invites"]} sidebarItems={sidebarItems}>
+    <AppFrame
+      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
+      section="settings"
+      breadcrumb={["Settings", "Invites"]}
+      sidebarItems={sidebarItems}
+    >
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
-        <PageHeader title="Invites" meta={`${pending.length} pending`} />
-        {workspace.role !== "owner" ? <ReadOnlyBanner /> : null}
+        <PageHeader title="Invites" meta={`${pendingRows.length} pending`} />
+        {!isOwner ? <ReadOnlyBanner /> : null}
 
         <InvitesClient
-          pending={pending}
-          history={history}
-          dailyUsed={pending.length}
+          pending={pendingRows}
+          history={historyRows}
+          dailyUsed={pendingRows.length}
           dailyLimit={DAILY_LIMIT}
-          demoLink="/invite/invite-demo-token"
-          readOnly={workspace.role !== "owner"}
+          demoLink={pending.length > 0 ? `/invite/${pending[0].id}` : "/login"}
+          readOnly={!isOwner}
+          slug={ws}
         />
       </div>
     </AppFrame>

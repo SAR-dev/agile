@@ -35,6 +35,13 @@ describe("mockApi", () => {
     expect(northwind && (await mockApi.notifications(northwind.id))).toEqual([]);
   });
 
+  it("maps the seeded demo workspace and project onto mock fixtures", async () => {
+    const demo = await mockApi.workspace("demo");
+    expect(demo?.slug).toBe("demo");
+    expect(demo && (await mockApi.project(demo.id, "DEMO"))?.key).toBe("ENG");
+    expect(demo && (await mockApi.issues(demo.id, "DEMO")).length).toBeGreaterThan(0);
+  });
+
   it("formats dates deterministically in UTC", () => {
     expect(formatDate("2026-12-06T10:00:00Z")).toBe("Dec 6");
   });

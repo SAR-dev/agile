@@ -40,19 +40,19 @@ function EpicRow({ projectKey, number, title, issueCount, points, completedPoint
         <TypeDot type="epic" />
         <IssueKey projectKey={projectKey} number={number} />
         <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
-        <span className="text-xs text-muted-foreground">{issueCount ?? 0} issues</span>
+        <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">{issueCount ?? 0} issues</span>
         <div
           role="progressbar"
           aria-label={`Progress for ${title}`}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          className="h-1.5 w-24 shrink-0 rounded-full bg-rail"
+          className="hidden h-1.5 w-24 shrink-0 rounded-full bg-rail sm:block"
         >
           <div className="h-full rounded-full bg-status-done-bar" style={{ width: `${percent}%` }} />
         </div>
-        <span className="w-9 text-right text-xs text-muted-foreground">{percent}%</span>
-        <span className="w-12 text-right text-xs text-muted-foreground">
+        <span className="w-9 shrink-0 text-right text-xs text-muted-foreground">{percent}%</span>
+        <span className="w-14 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">
           {done}/{total} pts
         </span>
       </div>

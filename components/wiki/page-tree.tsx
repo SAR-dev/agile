@@ -111,7 +111,9 @@ function Branch(props: BranchProps) {
           <span aria-hidden="true" className="w-4 shrink-0 text-center text-xs">
             {node.emoji ?? <FileText className="inline size-4 text-muted-foreground" />}
           </span>
-          <span className="truncate">{node.title}</span>
+          <span className="truncate" title={node.title}>
+            {node.title}
+          </span>
         </button>
         <button
           type="button"

@@ -167,7 +167,7 @@ function BacklogDemo() {
   const toggle = (id: string, checked: boolean) => setSelected((prev) => (checked ? [...prev, id] : prev.filter((item) => item !== id)));
 
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       <MultiSelectToolbar count={selected.length} onClear={() => setSelected([])} onMove={() => undefined} onAssign={() => undefined} />
       <DndContext sensors={sensors}>
         <SortableContext items={BACKLOG_ITEMS.map((item) => item.id)} strategy={verticalListSortingStrategy}>

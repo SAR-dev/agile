@@ -1,0 +1,34 @@
+import { z } from "zod";
+
+/**
+ * All environment access lives here. Development defaults point at the local
+ * Compose services; production must provide real secrets explicitly.
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app"),
+  TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
+  AUTH_SECRET: z.string().min(16).default("dev-only-auth-secret-change-me"),
+  TOTP_ENC_KEY: z.string().min(32).default("dev-only-totp-encryption-key-change-me-000000"),
+  APP_URL: z.string().url().default("http://localhost:3000"),
+  SMTP_HOST: z.string().default("localhost"),
+  SMTP_PORT: z.coerce.number().int().positive().default(11025),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().default("Agile <no-reply@example.test>"),
+  MINIO_ENDPOINT: z.string().default("http://localhost:9000"),
+  MINIO_BUCKET: z.string().default("attachments"),
+  MINIO_ACCESS_KEY: z.string().default("dev"),
+  MINIO_SECRET_KEY: z.string().default("dev-secret-change-me"),
+  AI_PROVIDER_KEY: z.string().optional(),
+});
+
+export type Env = z.infer<typeof schema>;
+
+const parsed = schema.safeParse(process.env);
+
+if (!parsed.success) {
+  throw new Error(`Invalid environment configuration: ${parsed.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
+}
+
+export const env: Env = parsed.data;

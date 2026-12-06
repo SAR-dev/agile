@@ -1,0 +1,96 @@
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { db } from "@/db/index";
+import { sessions, users } from "@/db/schema/identity";
+import { invites, memberships, workspaces } from "@/db/schema/workspaces";
+import { sha256Hex } from "@/lib/auth/crypto";
+import { newSessionValues } from "@/lib/auth/session";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { now } from "@/lib/time";
+
+export type PendingInvite = {
+  email: string;
+  workspaceId: string;
+  workspaceName: string;
+  inviterName: string;
+  role: "owner" | "member";
+};
+
+/** Only a valid, unused, unexpired invite is visible. The email is never changed by the client. */
+export async function getPendingInvite(token: string): Promise<PendingInvite | null> {
+  const [row] = await db
+    .select({
+      email: invites.email,
+      workspaceId: invites.workspaceId,
+      workspaceName: workspaces.name,
+      inviterName: users.name,
+      role: invites.role,
+    })
+    .from(invites)
+    .innerJoin(workspaces, eq(invites.workspaceId, workspaces.id))
+    .innerJoin(users, eq(invites.invitedBy, users.id))
+    .where(
+      and(eq(invites.tokenHash, sha256Hex(token)), isNull(invites.revokedAt), isNull(invites.acceptedAt), gt(invites.expiresAt, now())),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * One transaction: validate, create or find the user, add the membership,
+ * accept the invite and create the session. Any failure rolls back all of it.
+ * `sessionToken` is additive so the route can set the HttpOnly cookie.
+ */
+export async function acceptInvite(token: string, name: string): Promise<{ userId: string; workspaceId: string; sessionToken: string }> {
+  const trimmed = name.trim();
+  if (trimmed.length < 1 || trimmed.length > 80) throw new ValidationError("Enter your name (1-80 characters).", { name: "Required" });
+
+  return db.transaction(async (tx) => {
+    const [invite] = await tx
+      .select()
+      .from(invites)
+      .where(eq(invites.tokenHash, sha256Hex(token)))
+      .for("update")
+      .limit(1);
+    if (!invite || invite.revokedAt || invite.acceptedAt || invite.expiresAt.getTime() <= now().getTime()) {
+      throw new NotFoundError("Invite not found");
+    }
+
+    const email = invite.email.toLowerCase();
+    const [existing] = await tx.select().from(users).where(eq(users.email, email)).limit(1);
+    if (existing?.deactivatedAt) throw new ForbiddenError("This account is deactivated");
+
+    let userId = existing?.id;
+    if (!userId) {
+      const [created] = await tx.insert(users).values({ email, name: trimmed }).returning({ id: users.id });
+      if (!created) throw new Error("Could not create user");
+      userId = created.id;
+    }
+
+    const [membership] = await tx
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(and(eq(memberships.workspaceId, invite.workspaceId), eq(memberships.userId, userId)))
+      .limit(1);
+    if (membership) throw new ValidationError("Already a member of this workspace");
+
+    await tx.insert(memberships).values({
+      workspaceId: invite.workspaceId,
+      userId,
+      role: invite.role,
+      invitedBy: invite.invitedBy,
+      joinedAt: now(),
+    });
+
+    const accepted = await tx
+      .update(invites)
+      .set({ acceptedAt: now(), acceptedBy: userId })
+      .where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt), isNull(invites.revokedAt)))
+      .returning({ id: invites.id });
+    if (accepted.length === 0) throw new NotFoundError("Invite not found");
+
+    const { token: sessionToken, values } = newSessionValues(userId);
+    await tx.insert(sessions).values(values);
+
+    return { userId, workspaceId: invite.workspaceId, sessionToken };
+  });
+}

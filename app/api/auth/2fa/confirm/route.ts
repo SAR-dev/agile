@@ -1,0 +1,22 @@
+import { z } from "zod";
+import { authError, jsonFail, jsonOk, originGuard, parseBody, sessionFor } from "@/lib/auth/http";
+import { confirmTotp } from "@/lib/auth/totp";
+
+const schema = z.object({ code: z.string().regex(/^\d{6}$/) });
+
+export async function POST(request: Request) {
+  const forbidden = originGuard(request);
+  if (forbidden) return forbidden;
+
+  const session = await sessionFor("verified");
+  if (!session) return jsonFail("unauthorized", "Sign in required", 401);
+
+  const body = await parseBody(request, schema);
+  if (!body.ok) return jsonFail("validation", "That code wasn't valid. Try again.");
+
+  try {
+    return jsonOk({ recoveryCodes: await confirmTotp(session.userId, body.data.code) });
+  } catch (error) {
+    return authError(error);
+  }
+}

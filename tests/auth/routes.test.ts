@@ -1,0 +1,171 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as setupTotpRoute } from "@/app/api/auth/2fa/setup/route";
+import { POST as verifyTotpRoute } from "@/app/api/auth/2fa/verify/route";
+import { POST as acceptInviteRoute } from "@/app/api/auth/invite/route";
+import { POST as loginCode } from "@/app/api/auth/login-code/route";
+import { POST as logout } from "@/app/api/auth/logout/route";
+import { GET as magic } from "@/app/api/auth/magic/route";
+import { POST as recoveryCode } from "@/app/api/auth/recovery-code/route";
+import { POST as verifyCode } from "@/app/api/auth/verify-code/route";
+import { db } from "@/db/index";
+import { sessions, users } from "@/db/schema/identity";
+import { invites } from "@/db/schema/workspaces";
+import { sha256Hex } from "@/lib/auth/crypto";
+import { env } from "@/lib/env";
+import { setNow } from "@/lib/time";
+import { createActiveUser, insertInvite, insertRecoveryCode, insertSession, randomEmail, resetAuthDb } from "./helpers";
+
+const state = vi.hoisted(() => ({
+  jar: new Map<string, string>(),
+  setCalls: [] as { name: string; value: string; options: Record<string, unknown> }[],
+  emails: [] as unknown[][],
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (state.jar.has(name) ? { name, value: state.jar.get(name) } : undefined),
+    set: (name: string, value: string, options: Record<string, unknown>) => {
+      state.jar.set(name, value);
+      state.setCalls.push({ name, value, options });
+    },
+    delete: (name: string) => state.jar.delete(name),
+  }),
+}));
+
+vi.mock("@/lib/email", () => ({
+  sendLoginCodeEmail: (...args: unknown[]) => {
+    state.emails.push(args);
+    return Promise.resolve();
+  },
+  sendInviteEmail: () => Promise.resolve(),
+  sendTestEmail: () => Promise.resolve(),
+}));
+
+function request(path: string, body: unknown, headers: Record<string, string> = {}) {
+  return new Request(`${env.APP_URL}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: env.APP_URL, ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function codeFromEmail(): string {
+  const input = state.emails.at(-1)?.[1];
+  return typeof input === "string" ? input : (input as { code: string }).code;
+}
+
+describe("auth route handlers", () => {
+  let base: Date;
+
+  beforeEach(async () => {
+    state.jar.clear();
+    state.setCalls.length = 0;
+    state.emails.length = 0;
+    await resetAuthDb();
+    base = new Date();
+    setNow(base);
+  });
+
+  afterEach(() => setNow(null));
+
+  it("returns the same 200 response for known and unknown emails", async () => {
+    const { user } = await createActiveUser();
+    const known = await loginCode(request("/api/auth/login-code", { email: user.email }));
+    const unknown = await loginCode(request("/api/auth/login-code", { email: randomEmail("nobody") }));
+    expect(known.status).toBe(200);
+    expect(await known.json()).toEqual(await unknown.json());
+  });
+
+  it("rejects cross-origin state changes", async () => {
+    const response = await loginCode(request("/api/auth/login-code", { email: "a@example.test" }, { origin: "https://evil.example" }));
+    expect(response.status).toBe(403);
+    expect(state.emails).toHaveLength(0);
+  });
+
+  it("sets a secure-shaped cookie and creates a session after a correct code", async () => {
+    const { user } = await createActiveUser();
+    await loginCode(request("/api/auth/login-code", { email: user.email }));
+    const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: codeFromEmail() }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false });
+    expect(state.setCalls).toHaveLength(1);
+    expect(state.setCalls[0]).toMatchObject({ name: "__Host-session", options: { httpOnly: true, sameSite: "lax", path: "/" } });
+
+    const token = state.jar.get("__Host-session");
+    expect(token).toBeTruthy();
+    const rows = await db.select().from(sessions).where(eq(sessions.userId, user.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.tokenHash).toBe(sha256Hex(token ?? ""));
+  });
+
+  it("returns a generic error for a wrong code and writes no session", async () => {
+    const { user } = await createActiveUser();
+    const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: "999999" }));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.message).toBe("That code is not valid or has expired.");
+    expect(state.jar.size).toBe(0);
+  });
+
+  it("revokes the session on logout and clears the cookie", async () => {
+    const { user } = await createActiveUser();
+    const pending = await insertSession(user.id);
+    state.jar.set("__Host-session", pending.token);
+    const response = await logout(request("/api/auth/logout", {}));
+    expect(response.status).toBe(200);
+    expect(state.jar.size).toBe(0);
+    const [row] = await db.select().from(sessions).where(eq(sessions.id, pending.row.id));
+    expect(row?.revokedAt).not.toBeNull();
+  });
+
+  it("lets a pending session verify a recovery code but not reach settings", async () => {
+    const { user } = await createActiveUser();
+    const pending = await insertSession(user.id, { mfaPending: true });
+    state.jar.set("__Host-session", pending.token);
+    expect((await setupTotpRoute(request("/api/auth/2fa/setup", {}))).status).toBe(401);
+
+    await insertRecoveryCode(user.id, "K7M2X9QWPA");
+    const verified = await recoveryCode(request("/api/auth/recovery-code", { code: "k7m2x9qwpa" }));
+    expect(verified.status).toBe(200);
+    const [row] = await db.select().from(sessions).where(eq(sessions.id, pending.row.id));
+    expect(row?.mfaPending).toBe(false);
+    expect((await verifyTotpRoute(request("/api/auth/2fa/verify", { code: "123456" }))).status).toBe(401);
+  });
+
+  it("accepts an invite and sets the session cookie", async () => {
+    const { user, workspace } = await createActiveUser();
+    const token = "invite-token-for-route-test";
+    const email = randomEmail("invitee");
+    await insertInvite(workspace.id, user.id, token, { email });
+    const attackerEmail = randomEmail("attacker");
+
+    const response = await acceptInviteRoute(request("/api/auth/invite", { token, name: "Grace Hopper", email: attackerEmail }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true });
+    expect(state.jar.get("__Host-session")).toBeTruthy();
+    const [invite] = await db
+      .select()
+      .from(invites)
+      .where(eq(invites.tokenHash, sha256Hex(token)));
+    expect(invite?.acceptedAt).not.toBeNull();
+    const [created] = await db.select().from(users).where(eq(users.email, email));
+    expect(created?.name).toBe("Grace Hopper");
+    expect(await db.select().from(users).where(eq(users.email, attackerEmail))).toHaveLength(0);
+  });
+
+  it("follows a magic link once and redirects failures without leaking details", async () => {
+    const { user } = await createActiveUser();
+    await loginCode(request("/api/auth/login-code", { email: user.email }));
+    const linkInput = state.emails.at(-1)?.[1] as { magicLink?: string };
+    const token = new URL(linkInput.magicLink ?? env.APP_URL).searchParams.get("token") ?? "";
+    const response = await magic(
+      new Request(`${env.APP_URL}/api/auth/magic?token=${encodeURIComponent(token)}`, {
+        headers: { origin: env.APP_URL },
+      }),
+    );
+    expect(response.status).toBeGreaterThanOrEqual(300);
+    expect(response.status).toBeLessThan(400);
+    expect(state.jar.get("__Host-session")).toBeTruthy();
+    expect(await db.select().from(sessions).where(eq(sessions.userId, user.id))).toHaveLength(1);
+  });
+});

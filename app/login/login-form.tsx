@@ -5,22 +5,37 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { postJson } from "@/lib/client/api";
 
-/** Email is never checked against an account list: the response is always the same. */
+/** The response never reveals whether the address exists: the API returns one generic message. */
 function LoginForm({ notice }: { notice?: string }) {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
+  const [pending, setPending] = React.useState(false);
+  const [message, setMessage] = React.useState<string | null>(null);
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = email.trim();
     if (!value) return;
+    setPending(true);
+    const result = await postJson<{ message: string }>("/api/auth/login-code", { email: value });
+    setPending(false);
+    if (!result.ok) {
+      setMessage("We couldn't send a code. Try again.");
+      return;
+    }
+    setMessage(result.data.message);
     router.push(`/login/code?email=${encodeURIComponent(value)}`);
   };
 
   return (
     <form className="flex flex-col gap-3" onSubmit={submit}>
-      {notice ? (
+      {message ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {message}
+        </p>
+      ) : notice ? (
         <p role="status" className="text-xs text-muted-foreground">
           {notice}
         </p>
@@ -38,8 +53,8 @@ function LoginForm({ notice }: { notice?: string }) {
           onChange={(event) => setEmail(event.target.value)}
         />
       </div>
-      <Button type="submit" className="w-full">
-        Continue
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Sending…" : "Continue"}
       </Button>
     </form>
   );

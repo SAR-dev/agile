@@ -11,14 +11,14 @@ type BurndownChartProps = {
 };
 
 const SAMPLE: BurndownPoint[] = [
-  { day: "Mon", ideal: 42, actual: 42 },
-  { day: "Tue", ideal: 36, actual: 40 },
-  { day: "Wed", ideal: 30, actual: 34 },
-  { day: "Thu", ideal: 24, actual: 25 },
-  { day: "Fri", ideal: 18, actual: 22 },
-  { day: "Mon", ideal: 12, actual: 14 },
-  { day: "Tue", ideal: 6, actual: 9 },
-  { day: "Wed", ideal: 0, actual: null },
+  { day: "Dec 1", ideal: 42, actual: 42 },
+  { day: "Dec 2", ideal: 36, actual: 40 },
+  { day: "Dec 3", ideal: 30, actual: 34 },
+  { day: "Dec 4", ideal: 24, actual: 25 },
+  { day: "Dec 5", ideal: 18, actual: 22 },
+  { day: "Dec 8", ideal: 12, actual: 14 },
+  { day: "Dec 9", ideal: 6, actual: 9 },
+  { day: "Dec 10", ideal: 0, actual: null },
 ];
 
 /** Ideal vs remaining work. Colors come from CSS variables so the chart follows the tokens. */
@@ -28,7 +28,7 @@ function BurndownChart({ data = SAMPLE, className }: BurndownChartProps) {
       <ResponsiveContainer width="100%" height={180}>
         <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
+          <XAxis dataKey="day" minTickGap={12} axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
           <YAxis axisLine={false} tickLine={false} width={40} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
           <Tooltip
             contentStyle={{
