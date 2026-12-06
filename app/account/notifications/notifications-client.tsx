@@ -61,11 +61,9 @@ export function NotificationSettingsClient({
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <h2 className="text-lg font-semibold">Delivery preferences</h2>
-          {saved ? (
-            <span role="status" className="text-xs text-muted-foreground">
-              Saved
-            </span>
-          ) : null}
+          <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
+            {saved ? "Saved" : ""}
+          </span>
         </div>
         <p className="text-sm text-muted-foreground">Changes save automatically.</p>
         <NotificationSettingsMatrix rows={rows} onChange={(type, channel, enabled) => void changePreference(type, channel, enabled)} />

@@ -28,7 +28,7 @@ export type CommentData = CommentReply & {
 
 const EMOJIS = ["👍", "🎉", "❤️", "👀", "🚀"] as const;
 const TOOLBAR =
-  "absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-card p-0.5 opacity-0 shadow-sm group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100";
+  "absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-sm md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-within:opacity-100";
 
 type CommentItemProps = {
   comment: CommentData;
@@ -129,7 +129,7 @@ function CommentItem({
     <article data-slot="comment-item" className={cn("group relative flex gap-2 border-b border-border py-3 last:border-b-0", className)}>
       <UserAvatar id={comment.author.id} name={comment.author.name} src={comment.author.avatarUrl} />
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-2">
+        <div className={cn("flex flex-wrap items-baseline gap-x-2", !isDeleted && "max-md:pr-32")}>
           <span className="text-sm font-semibold">{comment.author.name}</span>
           <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
           {isEdited ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
@@ -163,28 +163,6 @@ function CommentItem({
                 ))}
               </div>
             ) : null}
-            {comment.replies?.length ? (
-              <div className="mt-3 flex flex-col gap-2 border-l border-border pl-3">
-                {comment.replies.map((reply) => {
-                  const gone = Boolean(reply.deleted || reply.deletedAt);
-                  return (
-                    <div key={reply.id} data-slot="comment-reply" className="flex gap-2">
-                      <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="text-xs font-semibold">{reply.author.name}</span>
-                          <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
-                          {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
-                        </div>
-                        <p className={cn("text-sm", gone && "text-muted-foreground italic")}>
-                          {gone ? "This reply was deleted." : reply.body}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
             {replyOpen ? (
               <div className="mt-2">
                 <CommentComposer
@@ -206,6 +184,26 @@ function CommentItem({
             ) : null}
           </>
         )}
+        {comment.replies?.length ? (
+          <div className="mt-3 flex flex-col gap-2 border-l border-border pl-3">
+            {comment.replies.map((reply) => {
+              const gone = Boolean(reply.deleted || reply.deletedAt);
+              return (
+                <div key={reply.id} data-slot="comment-reply" className="flex gap-2">
+                  <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-xs font-semibold">{reply.author.name}</span>
+                      <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
+                      {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
+                    </div>
+                    <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? "This reply was deleted." : reply.body}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
       {!isDeleted ? (
         <div data-slot="comment-toolbar" className={TOOLBAR}>
@@ -252,12 +250,14 @@ function CommentThread({ comments, workspaceId, issueKey, members = [], viewerId
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
       <CommentComposer {...context} onSuccess={() => router.refresh()} />
       {ordered.length === 0 ? <p className="text-sm text-muted-foreground">No comments yet. Start the conversation.</p> : null}
-      <div className="flex flex-col rounded-lg border border-border bg-card px-3">
-        {ordered.map((comment) => {
-          const mine = comment.author.id === viewerId;
-          return <CommentItem key={comment.id} comment={comment} {...context} canEdit={mine} canDelete={mine || canModerate} />;
-        })}
-      </div>
+      {ordered.length > 0 ? (
+        <div className="flex flex-col rounded-lg border border-border bg-card px-3">
+          {ordered.map((comment) => {
+            const mine = comment.author.id === viewerId;
+            return <CommentItem key={comment.id} comment={comment} {...context} canEdit={mine} canDelete={mine || canModerate} />;
+          })}
+        </div>
+      ) : null}
     </section>
   );
 }

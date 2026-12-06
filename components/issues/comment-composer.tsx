@@ -78,7 +78,7 @@ function DeleteConfirm({
       <Dialog.AlertDialogContent>
         <Dialog.AlertDialogHeader>
           <Dialog.AlertDialogTitle>Delete this comment?</Dialog.AlertDialogTitle>
-          <Dialog.AlertDialogDescription>The comment and its replies will be removed from this issue.</Dialog.AlertDialogDescription>
+          <Dialog.AlertDialogDescription>The comment text will be removed. Replies to it stay on the issue.</Dialog.AlertDialogDescription>
         </Dialog.AlertDialogHeader>
         <Dialog.AlertDialogFooter>
           <Dialog.AlertDialogCancel>Cancel</Dialog.AlertDialogCancel>
@@ -162,10 +162,10 @@ function CommentComposer({
     const value = event.target.value;
     setText(value);
     const position = event.target.selectionStart;
-    const match = /@([^\s]*)$/.exec(value.slice(0, position));
+    const match = /(^|\s)@([^\s]*)$/.exec(value.slice(0, position));
     if (match?.index !== undefined) {
-      setMentionRange({ start: match.index, end: position });
-      setMentionQuery(match[1] ?? "");
+      setMentionRange({ start: match.index + (match[1]?.length ?? 0), end: position });
+      setMentionQuery(match[2] ?? "");
       setMentionOpen(true);
     } else {
       setMentionRange(null);
@@ -243,15 +243,17 @@ function CommentComposer({
           </Button>
         </MentionPopover>
         {!compact ? (
-          <span className="ml-1 flex items-center gap-1 text-xs text-muted-foreground">
+          <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <Kbd>⌘</Kbd>
             <Kbd>↵</Kbd> to submit
           </span>
         ) : null}
         <div className="flex-1" />
-        <Button type="button" size="sm" variant="ghost" disabled={!text.trim() || sending} onClick={cancel}>
-          Cancel
-        </Button>
+        {onCancel || text ? (
+          <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={cancel}>
+            Cancel
+          </Button>
+        ) : null}
         <Button type="button" size="sm" disabled={!text.trim() || sending} onClick={() => void submit()}>
           {parentId ? "Reply" : "Comment"}
         </Button>

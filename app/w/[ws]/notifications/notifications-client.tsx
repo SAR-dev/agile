@@ -41,7 +41,7 @@ const ACTIONS: Record<string, string> = {
   status_changed: "changed the status of",
   page_commented: "commented on your page",
 };
-const MENTION_TYPES = new Set(["mentioned", "replied"]);
+const MENTION_TYPES = new Set(["mentioned"]);
 
 function sentence(item: Item): string {
   return ACTIONS[item.type] ?? "sent you a notification about";
@@ -93,7 +93,7 @@ function PageRow({ item, unread, onMarkRead }: { item: Item; unread: boolean; on
 function IssueRow({ item, unread, onMarkRead }: { item: Item; unread: boolean; onMarkRead: (id: string) => void }) {
   if (!item.parsed) return <PageRow item={item} unread={unread} onMarkRead={onMarkRead} />;
   return (
-    <div className={cn("relative", unread && "bg-primary-subtle/40")}>
+    <div className="relative">
       <NotificationItem
         id={item.id}
         actor={item.actor}
@@ -135,22 +135,29 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
   const remaining = items.filter((item) => !readIds.has(item.id)).length;
 
   async function markRead(id: string) {
+    setReadIds((current) => new Set(current).add(id));
     const result = await markNotificationReadAction({ workspaceId, id });
     if (!result.ok) {
+      setReadIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
       toast.error(result.error.message);
       return;
     }
-    setReadIds((current) => new Set(current).add(id));
     router.refresh();
   }
 
   async function markAllRead() {
+    const previous = readIds;
+    setReadIds(new Set(items.map((item) => item.id)));
     const result = await markAllNotificationsReadAction({ workspaceId });
     if (!result.ok) {
+      setReadIds(previous);
       toast.error(result.error.message);
       return;
     }
-    setReadIds(new Set(items.map((item) => item.id)));
     toast.success("All notifications marked as read");
     router.refresh();
   }

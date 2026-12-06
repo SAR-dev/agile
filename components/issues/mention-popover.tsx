@@ -76,8 +76,8 @@ function MentionPopover({ children, members = [], onSelect, open, onOpenChange, 
   return (
     <Popover open={isOpen} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent data-slot="mention-popover" align="start" className={cn("w-64 p-2", className)}>
-        <div className="flex items-center gap-1.5 px-1 pb-2 text-xs font-semibold uppercase text-muted-foreground">
+      <PopoverContent data-slot="mention-popover" align="start" className={cn("w-64 max-w-[calc(100vw-2rem)] p-2", className)}>
+        <div className="flex items-center gap-1.5 px-1 pb-2 text-[11px] font-semibold tracking-wide uppercase text-muted-foreground">
           <AtSign className="size-4" /> Mention someone
         </div>
         <Input

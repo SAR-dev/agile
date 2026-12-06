@@ -48,7 +48,7 @@ type ActivityLogProps = { events: ActivityEvent[]; className?: string };
 function ActivityLog({ events, className }: ActivityLogProps) {
   return (
     <section data-slot="activity-log" className={cn("flex flex-col gap-1", className)}>
-      <h3 className="text-sm font-semibold">Activity</h3>
+      <h3 className="sr-only">Activity</h3>
       <div className="ml-3 border-l border-border pl-4">
         {events.length === 0 ? <p className="py-2 text-sm text-muted-foreground">No activity yet.</p> : null}
         {events.map((event) => (

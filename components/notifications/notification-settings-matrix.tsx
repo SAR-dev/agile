@@ -45,9 +45,8 @@ function NotificationSettingsMatrix({ rows = [], onChange, className }: Notifica
         {rows.map((row) => (
           <TableRow key={row.type} className="hover:bg-transparent">
             <TableCell className="pl-0">
-              <span className="font-medium" title={row.description}>
-                {row.label}
-              </span>
+              <span className="block font-medium">{row.label}</span>
+              {row.description ? <span className="block text-xs text-muted-foreground">{row.description}</span> : null}
             </TableCell>
             {CHANNELS.map((channel) => {
               const checkboxId = `${uid}-${row.type}-${channel.key}`;

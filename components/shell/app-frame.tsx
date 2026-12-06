@@ -113,13 +113,23 @@ function NotificationBell({ data }: { data: NotificationBellData }) {
         >
           <Bell className="size-4" aria-hidden="true" />
           {data.unreadCount > 0 ? (
-            <span className="absolute top-1 right-1 size-2 rounded-full bg-priority-high ring-1 ring-card" aria-hidden="true" />
+            <span
+              className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-semibold text-destructive-foreground ring-1 ring-card"
+              aria-hidden="true"
+            >
+              {data.unreadCount > 9 ? "9+" : data.unreadCount}
+            </span>
           ) : null}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-0">
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
         <div className="flex items-center justify-between gap-2 px-3 py-2">
-          <span className="text-sm font-semibold">Notifications</span>
+          <span className="text-sm font-semibold">
+            Notifications
+            {data.unreadCount > 0 ? (
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">{data.unreadCount} unread</span>
+            ) : null}
+          </span>
           {data.unreadCount > 0 && data.workspaceId ? (
             <Button variant="link" size="sm" onClick={() => void markAllRead()}>
               <Check className="size-4" aria-hidden="true" />
