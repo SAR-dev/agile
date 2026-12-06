@@ -6,7 +6,7 @@ description: Rules and implementation details for authentication in the lightwei
 
 # Authentication and sessions
 
-Auth is the highest-risk code in the project. Follow these rules exactly, keep the code small and readable, and flag every change in this area for human review. Design source: `project-plan.md` section 4 ("Access Model: Invitation Only") and Phase 1.
+Auth is the highest-risk code in the project. Follow these rules exactly, keep the code small and readable, and flag every change in this area for human review. Design source: `docs/project-plan.md` section 4 ("Access Model: Invitation Only") and Phase 1.
 
 ## Principles
 

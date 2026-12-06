@@ -6,7 +6,7 @@ description: Database rules and Drizzle ORM patterns for the lightweight Jira + 
 
 # Database and Drizzle
 
-The schema is designed and finalized in `project-plan.md` section 5. Implement it as written; if something there looks wrong, stop and ask rather than quietly changing it.
+The schema is designed and finalized in `docs/project-plan.md` section 5. Implement it as written; if something there looks wrong, stop and ask rather than quietly changing it.
 
 ## Layout
 
