@@ -1,0 +1,193 @@
+import { spawn } from "node:child_process";
+import { mkdir, readdir, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { and, eq, isNull } from "drizzle-orm";
+import { chromium } from "playwright";
+import { db } from "../db/index";
+import { loginCodes, users } from "../db/schema/identity";
+import { invites } from "../db/schema/workspaces";
+import { seed } from "../db/seed";
+import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
+import { now } from "../lib/time";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const outputDir = path.join(root, "screenshots");
+const port = Number(process.env.SCREENSHOT_PORT ?? 3100);
+const baseUrl = `http://localhost:${port}`;
+const email = "owner@example.test";
+const loginCode = "424242";
+const inviteToken = "screenshot-invite-token";
+
+/** Every page in docs/pages-plan.md, plus the component showcase. */
+const ROUTES: readonly string[] = [
+  "/",
+  "/showcase",
+  "/login",
+  `/login/code?email=${encodeURIComponent(email)}`,
+  "/login/2fa",
+  `/invite/${inviteToken}`,
+  "/auth/magic/magic-demo-token",
+  "/account/profile",
+  "/account/security",
+  "/account/notifications",
+  "/no-access",
+  "/maintenance",
+  "/500",
+  "/w",
+  "/w/demo",
+  "/w/demo/projects",
+  "/w/demo/search?q=ENG-42",
+  "/w/demo/notifications",
+  "/w/demo/p/DEMO/board",
+  "/w/demo/p/DEMO/backlog",
+  "/w/demo/p/DEMO/issues",
+  "/w/demo/p/DEMO/epics",
+  "/w/demo/p/DEMO/sprints",
+  "/w/demo/p/DEMO/sprints/s12",
+  "/w/demo/p/DEMO/settings",
+  "/w/demo/issues/ENG-42",
+  "/w/demo/wiki",
+  "/w/demo/wiki/AUTH",
+  "/w/demo/wiki/AUTH/pg-1",
+  "/w/demo/wiki/AUTH/pg-1/edit",
+  "/w/demo/wiki/AUTH/pg-1/history",
+  "/w/demo/wiki/AUTH/settings",
+  "/w/demo/settings",
+  "/w/demo/settings/members",
+  "/w/demo/settings/invites",
+  "/w/demo/settings/ai",
+  "/w/demo/settings/ai/usage",
+  "/w/demo/settings/storage",
+];
+
+const EXPECTED_ERRORS: Record<string, number> = { "/500": 500 };
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function prepareFixtures() {
+  await seed();
+  const [owner] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  if (!owner) throw new Error(`Seed user ${email} is missing`);
+
+  await db
+    .update(loginCodes)
+    .set({ usedAt: now() })
+    .where(and(eq(loginCodes.email, email), isNull(loginCodes.usedAt)));
+  await db.insert(loginCodes).values({
+    email,
+    codeHash: codeHash(email, loginCode),
+    tokenHash: sha256Hex(newToken()),
+    expiresAt: new Date(now().getTime() + 10 * 60 * 1000),
+    createdAt: now(),
+  });
+
+  await db
+    .insert(invites)
+    .values({
+      workspaceId: "00000000-0000-4000-8000-000000000010",
+      email: "invitee@example.test",
+      role: "member",
+      tokenHash: sha256Hex(inviteToken),
+      invitedBy: owner.id,
+      expiresAt: new Date(now().getTime() + 7 * 24 * 60 * 60 * 1000),
+    })
+    .onConflictDoNothing();
+}
+
+async function waitForServer(timeoutMs = 120_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${baseUrl}/api/health`);
+      if (response.ok) return;
+    } catch {
+      // Server is still starting.
+    }
+    await sleep(1000);
+  }
+  throw new Error(`Server did not become ready at ${baseUrl}`);
+}
+
+function filename(route: string, index: number) {
+  const slug =
+    route
+      .split("?")[0]
+      .replace(/^\//, "")
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "root";
+  return `${String(index).padStart(2, "0")}-${slug}.png`;
+}
+
+async function main() {
+  await mkdir(outputDir, { recursive: true });
+  for (const file of await readdir(outputDir)) {
+    if (file.endsWith(".png") || file === "report.json") await unlink(path.join(outputDir, file));
+  }
+  await prepareFixtures();
+
+  const server = spawn("pnpm", ["dev", "--port", String(port)], {
+    cwd: root,
+    env: { ...process.env, APP_URL: baseUrl },
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let serverLog = "";
+  server.stdout?.on("data", (chunk: Buffer) => {
+    serverLog += chunk.toString();
+  });
+  server.stderr?.on("data", (chunk: Buffer) => {
+    serverLog += chunk.toString();
+  });
+
+  try {
+    await waitForServer();
+    const browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+
+    const login = await context.request.post(`${baseUrl}/api/auth/verify-code`, {
+      data: { email, code: loginCode },
+      headers: { Origin: baseUrl },
+    });
+    if (!login.ok()) throw new Error(`Could not create screenshot session: ${await login.text()}`);
+
+    const page = await context.newPage();
+    const results: { route: string; file: string; status: number }[] = [];
+    const failures: { route: string; error: string }[] = [];
+
+    for (const [index, route] of ROUTES.entries()) {
+      try {
+        const response = await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
+        await page.waitForTimeout(150);
+        const file = filename(route, index);
+        await page.screenshot({ path: path.join(outputDir, file), fullPage: true });
+        results.push({ route, file, status: response?.status() ?? 0 });
+      } catch (error) {
+        failures.push({ route, error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+
+    await writeFile(path.join(outputDir, "report.json"), JSON.stringify({ results, failures }, null, 2));
+    console.table(results.map(({ route, status, file }) => ({ route, status, file })));
+    if (failures.length) console.error("Failed routes:", failures);
+    console.log(`Screenshots written to ${path.relative(root, outputDir)} (${results.length}/${ROUTES.length})`);
+    await browser.close();
+    if (failures.length || results.some((row) => row.status >= 400 && row.status !== (EXPECTED_ERRORS[row.route] ?? 0))) {
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    console.error(serverLog.slice(-4000));
+    process.exitCode = 1;
+  } finally {
+    if (server.pid) {
+      try {
+        process.kill(-server.pid, "SIGTERM");
+      } catch {
+        // Already stopped.
+      }
+    }
+  }
+}
+
+void main();

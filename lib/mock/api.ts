@@ -65,22 +65,35 @@ function byWorkspace<T extends { workspaceId: string }>(items: T[], workspaceId:
   return items.filter((item) => item.workspaceId === workspaceId);
 }
 
+/** The seeded local workspace/project use demo slugs; map them onto the mock fixtures. */
+const SLUG_ALIASES: Record<string, string> = { demo: "acme" };
+const KEY_ALIASES: Record<string, string> = { DEMO: "ENG" };
+
 export const mockApi = {
   currentUser: async (): Promise<Person> => CURRENT_USER,
 
   workspaces: async (): Promise<Workspace[]> => WORKSPACES,
 
-  workspace: async (slug: string): Promise<Workspace | undefined> => WORKSPACES.find((item) => item.slug === slug),
+  workspace: async (slug: string): Promise<Workspace | undefined> => {
+    const base = WORKSPACES.find((item) => item.slug === (SLUG_ALIASES[slug] ?? slug));
+    if (!base || base.slug === slug) return base;
+    return { ...base, slug, name: slug === "demo" ? "Demo Workspace" : base.name, initials: slug.slice(0, 2).toUpperCase() };
+  },
 
   people: async (): Promise<Person[]> => PEOPLE,
 
   projects: async (workspaceId: string): Promise<Project[]> => byWorkspace(PROJECTS, workspaceId),
 
-  project: async (workspaceId: string, key: string): Promise<Project | undefined> =>
-    byWorkspace(PROJECTS, workspaceId).find((item) => item.key === key.toUpperCase()),
+  project: async (workspaceId: string, key: string): Promise<Project | undefined> => {
+    const project = byWorkspace(PROJECTS, workspaceId).find((item) => item.key === (KEY_ALIASES[key.toUpperCase()] ?? key.toUpperCase()));
+    if (!project || project.key === key.toUpperCase()) return project;
+    return { ...project, key: key.toUpperCase() };
+  },
 
   issues: async (workspaceId: string, projectKey?: string): Promise<Issue[]> =>
-    byWorkspace(ISSUES, workspaceId).filter((item) => !projectKey || item.projectKey === projectKey.toUpperCase()),
+    byWorkspace(ISSUES, workspaceId).filter(
+      (item) => !projectKey || item.projectKey === (KEY_ALIASES[projectKey.toUpperCase()] ?? projectKey.toUpperCase()),
+    ),
 
   issue: async (workspaceId: string, key: string): Promise<Issue | undefined> => {
     const parsed = parseIssueKey(key);
