@@ -38,7 +38,7 @@ describe("mockApi", () => {
   it("maps the seeded demo workspace and project onto mock fixtures", async () => {
     const demo = await mockApi.workspace("demo");
     expect(demo?.slug).toBe("demo");
-    expect(demo && (await mockApi.project(demo.id, "DEMO"))?.key).toBe("DEMO");
+    expect(demo && (await mockApi.project(demo.id, "DEMO"))?.key).toBe("ENG");
     expect(demo && (await mockApi.issues(demo.id, "DEMO")).length).toBeGreaterThan(0);
   });
 

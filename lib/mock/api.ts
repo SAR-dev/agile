@@ -85,9 +85,9 @@ export const mockApi = {
   projects: async (workspaceId: string): Promise<Project[]> => byWorkspace(PROJECTS, workspaceId),
 
   project: async (workspaceId: string, key: string): Promise<Project | undefined> => {
-    const project = byWorkspace(PROJECTS, workspaceId).find((item) => item.key === (KEY_ALIASES[key.toUpperCase()] ?? key.toUpperCase()));
-    if (!project || project.key === key.toUpperCase()) return project;
-    return { ...project, key: key.toUpperCase() };
+    // Aliased keys (DEMO) resolve to the fixture project and keep its canonical key, so the sidebar,
+    // breadcrumbs and issue keys (ENG-42) read the same on every route.
+    return byWorkspace(PROJECTS, workspaceId).find((item) => item.key === (KEY_ALIASES[key.toUpperCase()] ?? key.toUpperCase()));
   },
 
   issues: async (workspaceId: string, projectKey?: string): Promise<Issue[]> =>
