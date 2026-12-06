@@ -6,12 +6,20 @@ import { SessionsPanel } from "./sessions-panel";
 import { TwoFactorPanel } from "./two-factor-panel";
 
 /** Composes Account > Security; all state lives in the two panels. */
-function SecurityClient({ sessions }: { sessions: SessionInfo[] }) {
+function SecurityClient({
+  sessions,
+  currentSessionId,
+  totpEnabled,
+}: {
+  sessions: SessionInfo[];
+  currentSessionId: string;
+  totpEnabled: boolean;
+}) {
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <TwoFactorPanel />
+      <TwoFactorPanel initialEnabled={totpEnabled} />
       <Separator />
-      <SessionsPanel sessions={sessions} />
+      <SessionsPanel sessions={sessions} currentSessionId={currentSessionId} />
     </div>
   );
 }

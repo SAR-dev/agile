@@ -1,0 +1,30 @@
+import { z } from "zod";
+import { type LoginResult, verifyLoginCode } from "@/lib/auth/codes";
+import { clientIp, jsonFail, originGuard, parseBody, userAgent } from "@/lib/auth/http";
+import { createSession, setSessionCookie } from "@/lib/auth/session";
+import { RateLimitError } from "@/lib/errors";
+
+const schema = z.object({ email: z.email(), code: z.string().regex(/^\d{6}$/) });
+const BAD = "That code is not valid or has expired.";
+
+export async function POST(request: Request) {
+  const forbidden = originGuard(request);
+  if (forbidden) return forbidden;
+
+  const body = await parseBody(request, schema);
+  if (!body.ok) return jsonFail("invalid_code", BAD);
+
+  let result: LoginResult;
+  try {
+    result = await verifyLoginCode(body.data.email, body.data.code, clientIp(request));
+  } catch (error) {
+    if (error instanceof RateLimitError) return jsonFail("rate_limited", error.message, 429);
+    throw error;
+  }
+  if (!result.ok) return jsonFail("invalid_code", BAD);
+
+  const mfaRequired = result.mfaPending;
+  const { token } = await createSession(result.userId, { ip: clientIp(request), userAgent: userAgent(request), mfaPending: mfaRequired });
+  await setSessionCookie(token);
+  return Response.json({ ok: true, mfaRequired, data: { mfaRequired } });
+}

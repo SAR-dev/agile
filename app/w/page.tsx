@@ -1,18 +1,41 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
-import { mockApi } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 
-/** Workspace picker. Workspaces are created by the server admin, so there is no create action. */
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? "")
+    .join("")
+    .toUpperCase();
+}
+
+/** Workspace picker. Workspaces are created by the CLI, so there is no create action. */
+export const instant = false;
+
 export default async function WorkspacePickerPage() {
-  const workspaces = await mockApi.workspaces();
+  const ctx = await getCtx();
+  const workspaces = ctx ? await workspaceService.listForUser(ctx) : [];
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 p-6">
       <PageHeader title="Your workspaces" meta={workspaces.length === 1 ? undefined : "Choose a workspace to continue"} />
-      {workspaces.length === 0 ? (
+      {!ctx ? (
+        <EmptyState
+          title="Sign in to see your workspaces"
+          action={
+            <Button asChild>
+              <a href="/login">Sign in</a>
+            </Button>
+          }
+        />
+      ) : workspaces.length === 0 ? (
         <EmptyState title="You're not a member of any workspace. Ask an owner for an invite." />
       ) : (
         <div className="flex flex-col gap-2">
@@ -26,18 +49,15 @@ export default async function WorkspacePickerPage() {
                 aria-hidden="true"
                 className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
               >
-                {workspace.initials}
+                {initials(workspace.name)}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{workspace.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">{workspace.description}</span>
+                <span className="block truncate font-mono text-xs text-muted-foreground">{workspace.slug}</span>
               </span>
               <Lozenge tone="neutral" className="capitalize">
                 {workspace.role}
               </Lozenge>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {workspace.memberCount} {workspace.memberCount === 1 ? "member" : "members"}
-              </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </Link>
           ))}

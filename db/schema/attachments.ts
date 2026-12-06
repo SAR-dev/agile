@@ -1,0 +1,38 @@
+import { sql } from "drizzle-orm";
+import { bigint, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { comments } from "./comments";
+import { attachmentStatus } from "./enums";
+import { users } from "./identity";
+import { issues } from "./issues";
+import { pages } from "./wiki";
+import { workspaces } from "./workspaces";
+
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    uploaderId: uuid("uploader_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    issueId: uuid("issue_id").references(() => issues.id, { onDelete: "cascade" }),
+    commentId: uuid("comment_id").references(() => comments.id, { onDelete: "cascade" }),
+    pageId: uuid("page_id").references(() => pages.id, { onDelete: "cascade" }),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    status: attachmentStatus("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("attachments_issue_idx").on(t.issueId),
+    index("attachments_comment_idx").on(t.commentId),
+    index("attachments_page_idx").on(t.pageId),
+    index("attachments_workspace_idx").on(t.workspaceId),
+    index("attachments_pending_created_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
+  ],
+);

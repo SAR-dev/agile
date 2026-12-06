@@ -1,0 +1,184 @@
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db/index";
+import { labels, projects, stars } from "@/db/schema/projects";
+import { spaces } from "@/db/schema/wiki";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+
+export type ProjectRow = typeof projects.$inferSelect;
+export type LabelRow = typeof labels.$inferSelect;
+export type ProjectSettingsInput = { name?: string; description?: string | null; leadId?: string | null };
+export type LabelInput = { name: string; color: string };
+
+const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
+
+function validKey(key: string): boolean {
+  return KEY_PATTERN.test(key);
+}
+
+export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
+  assertCan(ctx, "project:view", { workspaceId });
+  return db
+    .select({
+      id: projects.id,
+      key: projects.key,
+      name: projects.name,
+      description: projects.description,
+      leadId: projects.leadId,
+      archivedAt: projects.archivedAt,
+      createdAt: projects.createdAt,
+    })
+    .from(projects)
+    .where(eq(projects.workspaceId, workspaceId))
+    .orderBy(projects.key);
+}
+
+export async function create(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { key: string; name: string; description?: string | null; leadId?: string | null },
+) {
+  assertCan(ctx, "project:create", { workspaceId });
+  if (!validKey(input.key)) throw new ValidationError("Invalid project key", { key: "format" });
+  const [row] = await db
+    .insert(projects)
+    .values({
+      workspaceId,
+      key: input.key,
+      name: input.name,
+      description: input.description ?? null,
+      leadId: input.leadId ?? null,
+    })
+    .returning();
+  if (!row) throw new NotFoundError("Project could not be created");
+  return row;
+}
+
+/** Resolve a project by its workspace and key; never by key alone. */
+export async function getScoped(ctx: Ctx, workspaceId: string, key: string): Promise<ProjectRow> {
+  assertCan(ctx, "project:view", { workspaceId });
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, key)))
+    .limit(1);
+  if (!project) throw new NotFoundError("Project not found");
+  return project;
+}
+
+export async function updateSettings(ctx: Ctx, workspaceId: string, key: string, input: ProjectSettingsInput) {
+  const project = await getScoped(ctx, workspaceId, key);
+  assertCan(ctx, "project:update", { workspaceId });
+  const [updated] = await db
+    .update(projects)
+    .set({
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
+      updatedAt: now(),
+    })
+    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
+    .returning();
+  if (!updated) throw new NotFoundError("Project not found");
+  return updated;
+}
+
+export async function archive(ctx: Ctx, workspaceId: string, key: string) {
+  const project = await getScoped(ctx, workspaceId, key);
+  assertCan(ctx, "project:archive", { workspaceId });
+  const [updated] = await db
+    .update(projects)
+    .set({ archivedAt: now(), updatedAt: now() })
+    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
+    .returning();
+  if (!updated) throw new NotFoundError("Project not found");
+  return updated;
+}
+
+async function projectByKeyScoped(ctx: Ctx, workspaceId: string, projectKey: string): Promise<ProjectRow> {
+  assertCan(ctx, "label:manage", { workspaceId });
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, projectKey)))
+    .limit(1);
+  if (!project) throw new NotFoundError("Project not found");
+  return project;
+}
+
+async function labelScoped(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string): Promise<LabelRow> {
+  const project = await projectByKeyScoped(ctx, workspaceId, projectKey);
+  const [label] = await db
+    .select()
+    .from(labels)
+    .where(and(eq(labels.id, labelId), eq(labels.projectId, project.id)))
+    .limit(1);
+  if (!label) throw new NotFoundError("Label not found");
+  return label;
+}
+
+export async function listLabels(ctx: Ctx, workspaceId: string, projectKey: string) {
+  const project = await projectByKeyScoped(ctx, workspaceId, projectKey);
+  return db.select().from(labels).where(eq(labels.projectId, project.id)).orderBy(labels.name);
+}
+
+export async function createLabel(ctx: Ctx, workspaceId: string, projectKey: string, input: LabelInput) {
+  const project = await projectByKeyScoped(ctx, workspaceId, projectKey);
+  const [row] = await db.insert(labels).values({ projectId: project.id, name: input.name, color: input.color }).returning();
+  if (!row) throw new NotFoundError("Label could not be created");
+  return row;
+}
+
+export async function renameLabel(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string, name: string) {
+  const label = await labelScoped(ctx, workspaceId, projectKey, labelId);
+  const [updated] = await db
+    .update(labels)
+    .set({ name })
+    .where(and(eq(labels.id, label.id), eq(labels.projectId, label.projectId)))
+    .returning();
+  if (!updated) throw new NotFoundError("Label not found");
+  return updated;
+}
+
+export async function deleteLabel(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string) {
+  const label = await labelScoped(ctx, workspaceId, projectKey, labelId);
+  await db.delete(labels).where(and(eq(labels.id, label.id), eq(labels.projectId, label.projectId)));
+  return { id: label.id };
+}
+
+export async function toggleStar(
+  ctx: Ctx,
+  workspaceId: string,
+  targetType: "project" | "space",
+  targetId: string,
+): Promise<{ starred: boolean }> {
+  assertCan(ctx, "project:view", { workspaceId });
+  if (targetType === "project") {
+    const [project] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, targetId), eq(projects.workspaceId, workspaceId)))
+      .limit(1);
+    if (!project) throw new NotFoundError("Project not found");
+  } else {
+    const [space] = await db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(and(eq(spaces.id, targetId), eq(spaces.workspaceId, workspaceId)))
+      .limit(1);
+    if (!space) throw new NotFoundError("Space not found");
+  }
+
+  const existing = await db
+    .select({ targetId: stars.targetId })
+    .from(stars)
+    .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)))
+    .limit(1);
+  if (existing.length > 0) {
+    await db.delete(stars).where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)));
+    return { starred: false };
+  }
+  await db.insert(stars).values({ userId: ctx.userId, targetType, targetId, createdAt: now() });
+  return { starred: true };
+}
