@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
-import type { InviteEmailInput, LoginCodeEmailInput } from "@/emails";
-import { inviteEmail, loginCodeEmail, testEmail } from "@/emails";
+import type { InviteEmailInput, LoginCodeEmailInput, NotificationEmailInput } from "@/emails";
+import { inviteEmail, loginCodeEmail, notificationEmail, testEmail } from "@/emails";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -35,6 +35,10 @@ export async function sendLoginCodeEmail(to: Recipient, input: LoginCodeEmailInp
 
 export async function sendInviteEmail(to: Recipient, input: InviteEmailInput): Promise<void> {
   await deliver(to, inviteEmail(input), "invite");
+}
+
+export async function sendNotificationEmail(to: Recipient, input: NotificationEmailInput): Promise<void> {
+  await deliver(to, notificationEmail(input), "notification");
 }
 
 export async function sendTestEmail(to: Recipient): Promise<void> {

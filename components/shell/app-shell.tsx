@@ -171,8 +171,8 @@ export function Sidebar({
   );
 }
 
-/** 44px top bar: breadcrumb, search (opens the command palette), + Create. Compact under 1024px so it never overflows. */
-export function Topbar({ breadcrumb, onSearch }: { breadcrumb: string[]; onSearch?: () => void }) {
+/** 44px top bar: breadcrumb, search (opens the command palette), + Create, optional actions. Compact under 1024px so it never overflows. */
+export function Topbar({ breadcrumb, onSearch, actions }: { breadcrumb: string[]; onSearch?: () => void; actions?: React.ReactNode }) {
   const last = breadcrumb.length - 1;
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 md:gap-3 md:px-5">
@@ -205,6 +205,7 @@ export function Topbar({ breadcrumb, onSearch }: { breadcrumb: string[]; onSearc
         <kbd className="hidden font-mono text-[11px] lg:inline">⌘K</kbd>
       </button>
       <Button size="default">+ Create</Button>
+      {actions}
     </header>
   );
 }

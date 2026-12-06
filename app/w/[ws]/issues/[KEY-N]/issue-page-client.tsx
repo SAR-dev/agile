@@ -12,8 +12,10 @@ import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-lo
 import { AttachmentDropzone } from "@/components/issues/attachments";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
+import { type CommentData, CommentThread } from "@/components/issues/comment-item";
 import { InlineTitle } from "@/components/issues/inline-title";
 import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
+import type { MentionMember } from "@/components/issues/mention-popover";
 import {
   type IssuePerson,
   type LabelOption,
@@ -56,13 +58,13 @@ type Props = {
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
+  discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
 const EVENT_TEXT: Record<string, string> = {
   created: "created this issue",
   status_changed: "changed the status",
   assigned: "changed the assignee",
-  comment_added: "commented",
 };
 function activityFrom(events: IssueEvent[]): ActivityEvent[] {
   return events.map((event) => ({
@@ -74,7 +76,8 @@ function activityFrom(events: IssueEvent[]): ActivityEvent[] {
 }
 
 /** Full issue view: header, description, related sections, discussion tabs and field column. */
-export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, people, sprints, labels, parents }: Props) {
+export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, people, sprints, labels, parents, discussion }: Props) {
+  const { comments, members, viewerId, canModerate } = discussion;
   const router = useRouter();
   const editorRef = useRef<Editor | null>(null);
   const [watching, setWatching] = useState(issue.watching);
@@ -85,10 +88,7 @@ export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, peop
   const createdAt = issue.events.find((event) => event.type === "created")?.createdAt;
 
   const done = (result: ActionResult<unknown>, message: string) => {
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
-    }
+    if (!result.ok) return toast.error(result.error.message);
     toast.success(message);
     router.refresh();
   };
@@ -115,12 +115,8 @@ export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, peop
   const saveDescription = async () => {
     const editor = editorRef.current;
     if (!editor) return;
-    const result = await updateIssueAction({
-      workspaceId,
-      key,
-      description: editor.getText(),
-      descriptionJson: editor.getJSON() as unknown as Record<string, unknown>,
-    });
+    const descriptionJson = editor.getJSON() as unknown as Record<string, unknown>;
+    const result = await updateIssueAction({ workspaceId, key, description: editor.getText(), descriptionJson });
     if (result.ok) setDirty(false);
     done(result, "Description saved");
   };
@@ -147,12 +143,13 @@ export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, peop
   for (const link of issue.linked) {
     const relation = link.type === "relates" ? "relates to" : link.type;
     const group = groups.find((item) => item.relation === relation) ?? { relation: relation as LinkGroup["relation"], issues: [] };
+    const linked = link.issue;
     group.issues.push({
-      id: link.issue.id,
-      projectKey: link.issue.projectKey,
-      number: link.issue.number,
-      title: link.issue.title,
-      status: toStatus(link.issue.status),
+      id: linked.id,
+      projectKey: linked.projectKey,
+      number: linked.number,
+      title: linked.title,
+      status: toStatus(linked.status),
     });
     if (!groups.includes(group)) groups.push(group);
   }
@@ -262,7 +259,14 @@ export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, peop
               <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="comments" className="pt-3">
-              <p className="rounded-lg border border-border bg-muted p-4 text-sm text-muted-foreground">Comments are coming in phase 4.</p>
+              <CommentThread
+                comments={comments}
+                workspaceId={workspaceId}
+                issueKey={key}
+                members={members}
+                viewerId={viewerId}
+                canModerate={canModerate}
+              />
             </TabsContent>
             <TabsContent value="activity" className="pt-3">
               <ActivityLog events={events} />

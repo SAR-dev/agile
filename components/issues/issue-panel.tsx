@@ -18,9 +18,11 @@ import { formatIssueKey } from "@/lib/utils";
 import type { ActivityEvent } from "./activity-log";
 import { BlockedBadge } from "./blocked-badge";
 import type { ChildIssue } from "./child-issues";
+import { type CommentData, DiscussionTabs } from "./comment-item";
 import { FieldRow } from "./field-row";
 import { InlineTitle } from "./inline-title";
 import type { LinkGroup } from "./linked-issues";
+import type { MentionMember } from "./mention-popover";
 import {
   AssigneePicker,
   type IssuePerson,
@@ -141,6 +143,7 @@ type IssuePanelProps = {
   onFieldChange?: (field: string, value: unknown) => void;
   onWatchToggle?: (watching: boolean) => void;
   onBlockedOpen?: () => void;
+  discussion?: { comments: CommentData[]; members?: MentionMember[]; viewerId?: string; canModerate?: boolean };
 };
 
 /** Sheet at 60% with issue content on the left and its editable fields on the right. */
@@ -157,7 +160,9 @@ function IssuePanel({
   onFieldChange,
   onWatchToggle,
   onBlockedOpen,
+  discussion,
 }: IssuePanelProps) {
+  const { comments, members = [], viewerId, canModerate = false } = discussion ?? {};
   const router = useRouter();
   const pathname = usePathname();
   const view: PanelIssue = isDetail(issue) ? panelFromDetail(issue) : issue;
@@ -165,6 +170,14 @@ function IssuePanel({
   const key = formatIssueKey(view.projectKey, view.number);
   const ws = wsProp ?? view.ws ?? pathname.split("/")[2] ?? "";
   const workspaceId = workspaceIdProp ?? view.workspaceId ?? "";
+  const threadProps = { workspaceId, issueKey: key, members, viewerId, canModerate };
+  const people = view.people ?? [];
+  const sprintOptions = view.sprints ?? [];
+  const labelOptions = view.labels ?? [];
+  const changeOpen = (next: boolean) => {
+    if (!next) onClose?.();
+    onOpenChange?.(next);
+  };
   const run = (result: ActionResult<unknown>, message: string) => {
     if (!result.ok) return toast.error(result.error.message);
     toast.success(message);
@@ -181,14 +194,10 @@ function IssuePanel({
   const changeField = (field: string, value: unknown) => {
     onFieldChange?.(field, value);
     if (!workspaceId) return toast.info("Open this issue from a workspace to edit it");
-    if (field === "status") {
-      void setIssueStatusAction({ workspaceId, key, status: value }).then((result) => run(result, "Status updated"));
-      return;
-    }
-    if (field === "labelIds") {
-      void updateIssueAction({ workspaceId, key, labelIds: value }).then((result) => run(result, "Labels updated"));
-      return;
-    }
+    if (field === "status")
+      return void setIssueStatusAction({ workspaceId, key, status: value }).then((result) => run(result, "Status updated"));
+    if (field === "labelIds")
+      return void updateIssueAction({ workspaceId, key, labelIds: value }).then((result) => run(result, "Labels updated"));
     void updateIssueAction({ workspaceId, key, [field]: value }).then((result) => run(result, "Issue updated"));
   };
   const toggleWatch = () => {
@@ -205,13 +214,7 @@ function IssuePanel({
   };
 
   return (
-    <Sheet
-      open={open ?? Boolean(onClose)}
-      onOpenChange={(next) => {
-        if (!next) onClose?.();
-        onOpenChange?.(next);
-      }}
-    >
+    <Sheet open={open ?? Boolean(onClose)} onOpenChange={changeOpen}>
       {trigger ? <SheetTrigger asChild>{trigger}</SheetTrigger> : null}
       <SheetContent data-slot="issue-panel" className="overflow-y-auto p-0 sm:max-w-[60%]">
         <SheetTitle className="sr-only">
@@ -247,6 +250,7 @@ function IssuePanel({
               <h3 className="text-sm font-semibold">Description</h3>
               <p className="whitespace-pre-wrap text-sm text-muted-foreground">{view.description || "No description yet."}</p>
             </section>
+            <DiscussionTabs comments={comments} thread={threadProps} events={view.events ?? []} />
             {children}
           </div>
           <aside data-slot="issue-panel-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4">
@@ -256,7 +260,7 @@ function IssuePanel({
             </FieldRow>
             <FieldRow label="Assignee">
               <AssigneePicker
-                users={view.people ?? []}
+                users={people}
                 value={view.assigneeId ?? ""}
                 onValueChange={(value) => changeField("assigneeId", value || null)}
               />
@@ -266,17 +270,13 @@ function IssuePanel({
             </FieldRow>
             <FieldRow label="Sprint">
               <SprintPicker
-                sprints={view.sprints ?? []}
+                sprints={sprintOptions}
                 value={view.sprintId ?? ""}
                 onValueChange={(value) => changeField("sprintId", value || null)}
               />
             </FieldRow>
             <FieldRow label="Labels">
-              <LabelsPicker
-                labels={view.labels ?? []}
-                value={view.labelIds ?? []}
-                onValueChange={(value) => changeField("labelIds", value)}
-              />
+              <LabelsPicker labels={labelOptions} value={view.labelIds ?? []} onValueChange={(value) => changeField("labelIds", value)} />
             </FieldRow>
           </aside>
         </div>

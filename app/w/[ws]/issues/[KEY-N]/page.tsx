@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
+import type { CommentData, CommentReaction } from "@/components/issues/comment-item";
+import type { MentionMember } from "@/components/issues/mention-popover";
 import { AppFrame } from "@/components/shell/app-frame";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
+import { type CommentNode, listForIssue } from "@/lib/comments/service";
 import * as issueService from "@/lib/issues/service";
 import { parseIssueKey } from "@/lib/mock/api";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -45,6 +48,30 @@ function descriptionHtml(issue: issueService.IssueDetail): string {
     .join("");
 }
 
+function asString(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value instanceof Date) return value.toISOString();
+  return "";
+}
+
+function reactionsFrom(record: Record<string, string[]>, viewerId: string): CommentReaction[] {
+  return Object.entries(record ?? {}).map(([emoji, ids]) => ({ emoji, count: ids.length, reacted: ids.includes(viewerId) }));
+}
+
+/** Turn service rows into plain, serializable data for the client discussion. */
+function commentDataFrom(node: CommentNode, viewerId: string): CommentData {
+  return {
+    id: node.id,
+    author: { id: node.author.id, name: node.author.name },
+    body: node.body,
+    createdAt: asString(node.createdAt),
+    editedAt: node.editedAt ? asString(node.editedAt) : null,
+    deletedAt: node.deletedAt ? asString(node.deletedAt) : null,
+    reactions: reactionsFrom(node.reactions, viewerId),
+    replies: node.replies.map((reply) => commentDataFrom(reply, viewerId)),
+  };
+}
+
 export default async function IssuePage({ params }: Props) {
   const { ws, "KEY-N": keyParam } = await params;
   const parsed = parseIssueKey(keyParam);
@@ -56,7 +83,7 @@ export default async function IssuePage({ params }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, parsed.projectKey).catch(() => notFound());
   const issue = await issueService.getByKey(ctx, workspace.id, key).catch(() => notFound());
 
-  const [members, labels, sprintRows, candidates] = await Promise.all([
+  const [members, labels, sprintRows, candidates, comments] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -65,9 +92,12 @@ export default async function IssuePage({ params }: Props) {
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
     issueService.listIssues(ctx, workspace.id, project.key),
+    listForIssue(ctx, workspace.id, key).catch(() => []),
   ]);
 
   const people = members.map((member) => ({ id: member.id, name: member.name }));
+  const mentionMembers: MentionMember[] = members.map(({ id, name, email }) => ({ id, name, email }));
+  const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const sprintOptions = sprintRows.map((sprint) => ({
     id: sprint.id,
     name: sprint.name,
@@ -100,6 +130,7 @@ export default async function IssuePage({ params }: Props) {
           sprints={sprintOptions}
           labels={labels.map(({ id, name }) => ({ id, name }))}
           parents={parents}
+          discussion={{ comments: threadComments, members: mentionMembers, viewerId: ctx.userId, canModerate: workspace.role === "owner" }}
         />
       </div>
     </AppFrame>

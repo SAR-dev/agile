@@ -1,19 +1,42 @@
 "use client";
 
 import { CornerUpLeft, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import * as React from "react";
+import { toast } from "sonner";
+import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import * as Menu from "@/components/ui/dropdown-menu";
+import { Textarea } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDateTime } from "@/lib/mock/api";
 import { cn } from "@/lib/utils";
+import { type ActivityEvent, ActivityLog } from "./activity-log";
+import { CommentComposer, DeleteConfirm, InlineError, ReactionChip, SmallButton, ToolButton } from "./comment-composer";
+import type { MentionMember } from "./mention-popover";
 import type { IssuePerson } from "./pickers";
 
 export type CommentReaction = { emoji: string; count: number; reacted?: boolean };
 export type CommentReply = { id: string; author: IssuePerson; body: string; createdAt: string; edited?: boolean; deleted?: boolean };
-export type CommentData = CommentReply & { reactions?: CommentReaction[]; replies?: CommentReply[] };
+export type CommentData = CommentReply & {
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  reactions?: CommentReaction[];
+  replies?: CommentData[];
+};
+
+const EMOJIS = ["👍", "🎉", "❤️", "👀", "🚀"] as const;
+const TOOLBAR =
+  "absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-card p-0.5 opacity-0 shadow-sm group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100";
 
 type CommentItemProps = {
   comment: CommentData;
+  workspaceId?: string;
+  issueKey?: string;
+  members?: MentionMember[];
+  canEdit?: boolean;
+  canDelete?: boolean;
   onReply?: (body: string) => void;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -21,120 +44,250 @@ type CommentItemProps = {
   className?: string;
 };
 
-/** Single-level threaded comment with hover actions, reactions and edit/delete markers. */
-function CommentItem({ comment, onReply, onEdit, onDelete, onReact, className }: CommentItemProps) {
+/** Slack-style comment row: author, body, one level of replies and a keyboard-reachable toolbar. */
+function CommentItem({
+  comment,
+  workspaceId,
+  issueKey,
+  members = [],
+  canEdit = true,
+  canDelete = true,
+  onReply,
+  onEdit,
+  onDelete,
+  onReact,
+  className,
+}: CommentItemProps) {
+  const router = useRouter();
+  const [body, setBody] = React.useState(comment.body);
+  const [removed, setRemoved] = React.useState(false);
+  const [edited, setEdited] = React.useState(false);
   const [replyOpen, setReplyOpen] = React.useState(false);
-  const [replyText, setReplyText] = React.useState("");
-  const [deleted, setDeleted] = React.useState(false);
-  const isDeleted = deleted || comment.deleted === true;
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [editText, setEditText] = React.useState(comment.body);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  React.useEffect(() => setBody(comment.body), [comment.body]);
+  const isDeleted = removed || Boolean(comment.deleted || comment.deletedAt);
+  const isEdited = edited || Boolean(comment.edited || comment.editedAt);
+  const live = Boolean(workspaceId && issueKey);
 
-  const sendReply = () => {
-    const body = replyText.trim();
-    if (!body) return;
-    onReply?.(body);
-    setReplyText("");
-    setReplyOpen(false);
+  const cancelEdit = () => {
+    setEditOpen(false);
+    setError(null);
+  };
+  const startEdit = () => {
+    setEditText(body);
+    setError(null);
+    setEditOpen(true);
+  };
+  const saveEdit = async () => {
+    const value = editText.trim();
+    if (!value) return setError("A comment cannot be empty.");
+    if (!live || !workspaceId || !issueKey) {
+      setBody(value);
+      setEdited(true);
+      setEditOpen(false);
+      onEdit?.();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const result = await updateCommentAction({ workspaceId, key: issueKey, commentId: comment.id, body: value });
+    setBusy(false);
+    if (!result.ok) return setError(result.error.fields?.body ?? result.error.message);
+    setBody(value);
+    setEdited(true);
+    setEditOpen(false);
+    toast.success("Comment updated");
+    router.refresh();
+  };
+  const remove = async () => {
+    setConfirmOpen(false);
+    if (!live || !workspaceId || !issueKey) {
+      setRemoved(true);
+      onDelete?.();
+      return;
+    }
+    setBusy(true);
+    const result = await deleteCommentAction({ workspaceId, key: issueKey, commentId: comment.id });
+    setBusy(false);
+    if (!result.ok) return toast.error(result.error.message);
+    setRemoved(true);
+    toast.success("Comment deleted");
+    router.refresh();
+  };
+  const react = async (emoji: string) => {
+    if (!live || !workspaceId || !issueKey) return onReact?.(emoji);
+    const result = await toggleReactionAction({ workspaceId, key: issueKey, commentId: comment.id, emoji });
+    if (!result.ok) return toast.error(result.error.message);
+    router.refresh();
   };
 
   return (
     <article data-slot="comment-item" className={cn("group relative flex gap-2 border-b border-border py-3 last:border-b-0", className)}>
       <UserAvatar id={comment.author.id} name={comment.author.name} src={comment.author.avatarUrl} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-2">
           <span className="text-sm font-semibold">{comment.author.name}</span>
-          <span className="text-xs text-muted-foreground">{comment.createdAt}</span>
-          {comment.edited ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
+          <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
+          {isEdited ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
+          {isDeleted ? <span className="text-xs text-muted-foreground">(deleted)</span> : null}
         </div>
         {isDeleted ? (
           <p className="mt-1 text-sm text-muted-foreground italic">This comment was deleted.</p>
         ) : (
           <>
-            <p className="mt-1 text-sm break-words whitespace-pre-wrap">{comment.body}</p>
+            {editOpen ? (
+              <div className="mt-1 flex flex-col gap-1.5">
+                <Textarea
+                  aria-label="Edit comment"
+                  value={editText}
+                  onChange={(event) => setEditText(event.target.value)}
+                  className="min-h-16"
+                />
+                <InlineError message={error} />
+                <div className="flex justify-end gap-1">
+                  <SmallButton label="Cancel" onClick={cancelEdit} />
+                  <SmallButton label="Save" primary disabled={busy || !editText.trim()} onClick={() => void saveEdit()} />
+                </div>
+              </div>
+            ) : (
+              <p className="mt-1 text-sm break-words whitespace-pre-wrap">{body}</p>
+            )}
             {comment.reactions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {comment.reactions.map((reaction) => (
-                  <button
-                    key={reaction.emoji}
-                    type="button"
-                    aria-label={`React ${reaction.emoji}, ${reaction.count}`}
-                    aria-pressed={reaction.reacted}
-                    onClick={() => onReact?.(reaction.emoji)}
-                    className={cn(
-                      "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
-                      reaction.reacted ? "border-primary/30 bg-primary-subtle text-primary-strong" : "border-border bg-card",
-                    )}
-                  >
-                    <span aria-hidden="true">{reaction.emoji}</span> {reaction.count}
-                  </button>
+                  <ReactionChip key={reaction.emoji} reaction={reaction} onReact={(emoji) => void react(emoji)} />
                 ))}
               </div>
             ) : null}
             {comment.replies?.length ? (
               <div className="mt-3 flex flex-col gap-2 border-l border-border pl-3">
-                {comment.replies.map((reply) => (
-                  <div key={reply.id} data-slot="comment-reply" className="flex gap-2">
-                    <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-xs font-semibold">{reply.author.name}</span>
-                        <span className="text-xs text-muted-foreground">{reply.createdAt}</span>
-                        {reply.edited ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
+                {comment.replies.map((reply) => {
+                  const gone = Boolean(reply.deleted || reply.deletedAt);
+                  return (
+                    <div key={reply.id} data-slot="comment-reply" className="flex gap-2">
+                      <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className="text-xs font-semibold">{reply.author.name}</span>
+                          <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
+                          {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
+                        </div>
+                        <p className={cn("text-sm", gone && "text-muted-foreground italic")}>
+                          {gone ? "This reply was deleted." : reply.body}
+                        </p>
                       </div>
-                      <p className={cn("text-sm", reply.deleted && "text-muted-foreground italic")}>
-                        {reply.deleted ? "This reply was deleted." : reply.body}
-                      </p>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : null}
             {replyOpen ? (
-              <div className="mt-2 flex gap-2">
-                <Input
-                  aria-label="Reply"
+              <div className="mt-2">
+                <CommentComposer
+                  compact
+                  workspaceId={workspaceId}
+                  issueKey={issueKey}
+                  members={members}
+                  parentId={comment.id}
+                  autoFocus
                   placeholder="Write a reply…"
-                  value={replyText}
-                  onChange={(event) => setReplyText(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") sendReply();
+                  onSubmit={(value) => {
+                    onReply?.(value);
+                    setReplyOpen(false);
                   }}
+                  onSuccess={() => setReplyOpen(false)}
+                  onCancel={() => setReplyOpen(false)}
                 />
-                <Button type="button" size="sm" disabled={!replyText.trim()} onClick={sendReply}>
-                  Reply
-                </Button>
               </div>
             ) : null}
           </>
         )}
       </div>
       {!isDeleted ? (
-        <div className="absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-card p-0.5 opacity-0 shadow-sm group-hover:opacity-100 group-focus-within:opacity-100">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Reply to comment" onClick={() => setReplyOpen((open) => !open)}>
-            <CornerUpLeft className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Edit comment" onClick={onEdit}>
-            <Pencil className="size-4" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="React with thumbs up" onClick={() => onReact?.("👍")}>
-            <SmilePlus className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Delete comment"
-            onClick={() => {
-              setDeleted(true);
-              onDelete?.();
-            }}
-            className="text-destructive"
-          >
-            <Trash2 className="size-4" />
-          </Button>
+        <div data-slot="comment-toolbar" className={TOOLBAR}>
+          <ToolButton label="Reply to comment" icon={CornerUpLeft} onClick={() => setReplyOpen(!replyOpen)} />
+          {canEdit ? <ToolButton label="Edit comment" icon={Pencil} onClick={startEdit} /> : null}
+          <Menu.DropdownMenu>
+            <Menu.DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label="React to comment">
+                <SmilePlus className="size-4" />
+              </Button>
+            </Menu.DropdownMenuTrigger>
+            <Menu.DropdownMenuContent align="end">
+              {EMOJIS.map((emoji) => (
+                <Menu.DropdownMenuItem key={emoji} onSelect={() => void react(emoji)} className="justify-center text-base">
+                  {emoji}
+                </Menu.DropdownMenuItem>
+              ))}
+            </Menu.DropdownMenuContent>
+          </Menu.DropdownMenu>
+          {canDelete ? <ToolButton label="Delete comment" icon={Trash2} onClick={() => setConfirmOpen(true)} danger /> : null}
         </div>
       ) : null}
+      <DeleteConfirm open={confirmOpen} onOpenChange={setConfirmOpen} busy={busy} onConfirm={() => void remove()} />
     </article>
   );
 }
 
-export { CommentItem };
+type CommentThreadProps = {
+  comments: CommentData[];
+  workspaceId: string;
+  issueKey: string;
+  members?: MentionMember[];
+  viewerId?: string;
+  canModerate?: boolean;
+  className?: string;
+};
+
+/** Composer plus the newest-first discussion list; used on the full page and in the side panel. */
+function CommentThread({ comments, workspaceId, issueKey, members = [], viewerId, canModerate = false, className }: CommentThreadProps) {
+  const router = useRouter();
+  const context = { workspaceId, issueKey, members };
+  const ordered = [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return (
+    <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
+      <CommentComposer {...context} onSuccess={() => router.refresh()} />
+      {ordered.length === 0 ? <p className="text-sm text-muted-foreground">No comments yet. Start the conversation.</p> : null}
+      <div className="flex flex-col rounded-lg border border-border bg-card px-3">
+        {ordered.map((comment) => {
+          const mine = comment.author.id === viewerId;
+          return <CommentItem key={comment.id} comment={comment} {...context} canEdit={mine} canDelete={mine || canModerate} />;
+        })}
+      </div>
+    </section>
+  );
+}
+
+type DiscussionTabsProps = {
+  comments?: CommentData[];
+  thread: { workspaceId: string; issueKey: string; members?: MentionMember[]; viewerId?: string; canModerate?: boolean };
+  events: ActivityEvent[];
+};
+
+/** Shared Comments / Activity tabs for the full page and the side panel. */
+function DiscussionTabs({ comments, thread, events }: DiscussionTabsProps) {
+  return (
+    <Tabs defaultValue="comments">
+      <TabsList>
+        <TabsTrigger value="comments">Comments</TabsTrigger>
+        <TabsTrigger value="activity">Activity</TabsTrigger>
+      </TabsList>
+      <TabsContent value="comments" className="pt-3">
+        {comments ? (
+          <CommentThread comments={comments} {...thread} />
+        ) : (
+          <p className="text-sm text-muted-foreground">Comments are loading.</p>
+        )}
+      </TabsContent>
+      <TabsContent value="activity" className="pt-3">
+        <ActivityLog events={events} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+export { CommentItem, CommentThread, DiscussionTabs };
