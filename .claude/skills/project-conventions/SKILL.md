@@ -1,0 +1,87 @@
+---
+
+name: project-conventions
+description: Coding conventions for the lightweight Jira + wiki project (Next.js App Router, TypeScript, Drizzle, Tailwind, shadcn/ui, Biome). Use this skill whenever you create or change any file in this repository, add a route, server action, component, database query, environment variable, or dependency, even for small edits, so structure, naming, validation, error handling and formatting stay consistent.
+---
+
+# Project conventions
+
+Consistency matters more than cleverness here: one person will maintain this code with AI help, so every feature should look like the one before it. When unsure, copy the closest existing feature.
+
+## Folder layout
+
+```
+app/            routes (auth, w/[workspace]/..., api)
+components/ui/  shadcn/ui components (owned by the repo, tuned for density)
+components/     feature components
+lib/            auth, permissions, email, storage, search, ai, env, utils
+db/             schema (one file per domain), migrations, seed
+jobs/           pg-boss job handlers
+emails/         email templates
+tests/          unit, integration, e2e, factories
+docker/         Dockerfile, compose, Caddyfile
+```
+Put business logic in `lib/` (plain functions that take a context and input). Server actions and route handlers stay thin: parse, authorize, call the function, return.
+
+## Naming
+
+- Files and folders: `kebab-case`. React components: `PascalCase` exports. Variables and functions: `camelCase`.
+- Database columns: `snake_case` in SQL, `camelCase` in Drizzle fields. Tables are plural (`issues`).
+- Issue keys are always rendered as `KEY-number` (for example `ENG-42`); never build them by hand, use `formatIssueKey()`.
+
+## Server actions vs route handlers
+
+- **Server action:** a mutation triggered by a form or button in the UI.
+- **Route handler:** streaming (AI, SSE), file endpoints (presigned URLs, downloads), health check, and anything called by something other than our own UI.
+- Every action and handler follows the same order: parse input with Zod, get the session, authorize with `can()`, do the work in a transaction if it writes more than one row, revalidate, return a typed result.
+
+```ts
+type ActionResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string; fields?: Record<string, string> } };
+```
+Never throw raw errors to the client. Map expected failures (validation, forbidden, not found, conflict) to error codes; log unexpected ones with `pino` and return a generic message.
+
+## Validation and env
+
+- Zod schemas live next to the feature (`lib/issues/schemas.ts`) and are shared by client forms and server code.
+- All environment variables are parsed once in `lib/env.ts` with Zod. Never read `process.env` anywhere else.
+
+## UI rules
+
+- Server Components by default; add `"use client"` only for interactivity.
+- Light theme only: never write `dark:` classes. Use token classes (`bg-background`, `text-muted-foreground`, `border`), not raw hex or arbitrary values.
+- Compact density: 13px body text, 28-32px controls, 8px radius (Warm Paper). The `design-system` skill is the source of truth for tokens, sizes and components; copy sizes from existing components in `components/ui`.
+- Use shadcn/ui components before creating new ones. Icons come from `lucide-react` at 16px.
+- Do not use `localStorage` for application data. Server state is the source of truth; use TanStack Query for client caching.
+- Wiki and issue content is stored as TipTap JSON plus a plain-text twin column; never render stored HTML directly.
+
+## TypeScript and Biome
+
+- `strict` on. No `any` (use `unknown` and narrow). No non-null `!` unless a comment explains why it is safe.
+- Run `pnpm biome check --write .` before committing. Do not add ESLint or Prettier.
+- Keep files under about 300 lines and components under about 200; split by responsibility.
+
+## Dates and ids
+
+- Store timestamps as UTC `timestamptz`. Convert to the user's timezone only when displaying.
+- Primary keys are `uuid`. Never use auto-increment ids or expose sequential ids.
+
+## Errors and logging
+
+- Use the shared `logger` (pino) with the request id. No `console.log` in committed code.
+- Never log login codes, tokens, session ids, TOTP secrets, or full request bodies.
+
+## Dependencies
+
+Do not add a package without saying why in the commit message or to the user. Prefer what is already in the repo. Pin versions.
+
+## Commits
+
+Conventional commits, one task per commit: `feat(issues): add create issue action`, `fix(auth): reject expired invite`, `test(sprints): cover completion rollover`, `chore(deps): ...`.
+
+## Do not
+
+- Create a public signup page or route.
+- Query a workspace-owned table without a workspace condition.
+- Put secrets, real emails, or production URLs in code, tests, or fixtures.
+- Disable a Biome rule or TypeScript check to make something pass; fix the cause or ask.
+- Leave TODO comments without an issue key or a note in `PHASE.md`.

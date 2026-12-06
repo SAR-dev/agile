@@ -1,0 +1,84 @@
+---
+
+name: permissions
+description: Authorization rules for the lightweight Jira + wiki project - the single can() helper, workspace scoping, roles (owner, member), wiki space access, and the authorization test pattern. Use this skill whenever you write or change a server action, route handler, query, API endpoint, background job, search, AI retrieval, file download, notification, or anything that reads or writes data belonging to a workspace, project, issue, comment, page or attachment, even if it looks like a read-only change.
+---
+
+# Permissions
+
+Most serious bugs in multi-tenant apps are missing authorization checks. This project avoids them with one rule: **every data access goes through the session context and `can()`**, and every query is scoped to the user's workspace.
+
+## Model
+
+- Workspace roles: `owner` and `member` (`memberships.role`). All members can see all projects in the workspace (MVP).
+- Wiki spaces add their own access: `none | view | edit | admin`. Resolve in this order: workspace owner is always admin; else a row in `space_members`; else `spaces.default_access`.
+- A user with no membership in a workspace has no access to anything in it.
+
+## Core helpers (`lib/permissions`)
+
+```ts
+type Ctx = { userId: string; memberships: Map<workspaceId, "owner" | "member"> };
+
+can(ctx, action, resource): boolean
+assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenError (see below)
+```
+
+- `getCtx()` loads the session and memberships once per request (skip sessions with `mfa_pending`).
+- Resolve the **workspace from the resource itself** (issue → project → workspace), never from a client-supplied workspace id or slug alone.
+
+## Default matrix (change here and in tests together)
+
+| Action                                                         | Owner                               | Member                   |
+| -------------------------------------------------------------- | ----------------------------------- | ------------------------ |
+| Manage workspace settings, AI settings                         | yes                                 | no                       |
+| Invite, remove members, change roles                           | yes                                 | no                       |
+| Create, archive, edit project settings                         | yes                                 | no                       |
+| Create and edit issues, labels, links, watchers                | yes                                 | yes                      |
+| Delete (soft) an issue                                         | yes                                 | own reported issues only |
+| Create sprints, start and complete sprints, move issues        | yes                                 | yes                      |
+| Comment, edit own comment, react                               | yes                                 | yes                      |
+| Delete a comment                                               | any                                 | own only                 |
+| Upload and download attachments on accessible issues and pages | yes                                 | yes                      |
+| Create a space, change space access                            | yes                                 | space admin only         |
+| View pages                                                     | per space access                    | per space access         |
+| Edit pages and page comments                                   | per space access                    | per space access         |
+| Use AI features                                                | if enabled and feature not disabled | same                     |
+
+## The access flow for every action
+
+1. Parse input (Zod).
+2. `const ctx = await getCtx()`; reject if there is no valid session.
+3. Load the target resource by id **joined to its workspace**, then `assertCan(ctx, action, resource)`.
+4. Perform the change inside a transaction when it writes more than one row.
+5. Write the activity event or notification last.
+
+## Not found vs forbidden
+
+- If the resource belongs to a workspace the user is not a member of, or does not exist: return **not found**. Do not reveal that it exists.
+- If the user is in the workspace but lacks the role or space access: return **forbidden**.
+
+## Scoping queries
+
+- Use the scoped helpers (`issuesInWorkspace(ctx)`, `pagesVisibleTo(ctx)`); do not write a bare `where id = ?` on tenant tables.
+- Lists, search, notifications, mentions autocomplete, activity feeds, the command palette and AI retrieval must all be filtered by workspace and, for the wiki, by space access.
+- Pre-signed file URLs are issued only after an access check on the parent issue or page, and expire in minutes.
+- Background jobs carry the ids they need and re-check access (or use a scope stored when the job was created) rather than trusting stale payloads.
+
+## IDOR checklist (review before finishing any endpoint)
+
+- Is there any id from the client (issue, project, comment, attachment, label, sprint, user) that I load without checking its workspace?
+- If two ids are sent together (issue and sprint, issue and label, parent and child), do I verify they belong to the same project or workspace?
+- Does a response include data from another workspace or an inaccessible space (names, counts, titles in search or notifications)?
+- Does it still work correctly for a deactivated user or one removed from the workspace?
+
+## Required tests
+
+Use the five-case pattern in the `testing` skill for every action: unauthenticated, other workspace (not found, no change), member as per matrix, owner, invalid input. Add cross-reference tests for paired ids (a label from project A cannot be attached to an issue in project B).
+
+## Do not
+
+- Do authorization only in the UI (hiding a button is not a check).
+- Use client-provided role or workspace values as truth.
+- Create a second permission helper or inline `if (role === "owner")` checks; extend `can()` instead.
+- Return different errors that reveal whether a resource exists in another workspace.
+- Skip checks for "internal" endpoints, jobs, or CLI-triggered paths that handle user data.

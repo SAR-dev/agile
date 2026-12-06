@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+/*
+ * Design system: "Warm Paper" (light only; no .dark block, no dark: classes).
+ * Source of truth: .claude/skills/design-system/SKILL.md
+ * Shadcn variables are mapped to the Warm Paper tokens below.
+ */
+:root {
+  /* shadcn variables */
+  --background: #fbfaf7;
+  --foreground: #2b2622;
+  --card: #ffffff;
+  --card-foreground: #2b2622;
+  --popover: #ffffff;
+  --popover-foreground: #2b2622;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #f1ede5;
+  --secondary-foreground: #2b2622;
+  --muted: #f7f4ee;
+  --muted-foreground: #6f655b;
+  --accent: #f1ede5;
+  --accent-foreground: #2b2622;
+  --destructive: #c9372c;
+  --destructive-foreground: #ffffff;
+  --border: #e3ddd0;
+  --input: #d3cbbb;
+  --ring: #0f766e;
+  --radius: 0.5rem;
+
+  --sidebar: #f7f4ee;
+  --sidebar-foreground: #2b2622;
+  --sidebar-border: #e3ddd0;
+
+  /* Warm Paper extras */
+  --rail: #f1ede5;
+  --primary-subtle: #e6f2f0;
+  --primary-strong: #0b5f58;
+  --border-strong: #d3cbbb;
+
+  /* status (lozenge background / text / column stripe) */
+  --status-todo-bg: #ebe6db;
+  --status-todo-fg: #4f463d;
+  --status-todo-bar: #cfc6b5;
+  --status-progress-bg: #dce9fb;
+  --status-progress-fg: #1b4fc4;
+  --status-progress-bar: #7fb2f0;
+  --status-done-bg: #d5f0e3;
+  --status-done-fg: #0b5f58;
+  --status-done-bar: #6fcba6;
+
+  /* priority */
+  --priority-high: #c9372c;
+  --priority-medium: #b7791f;
+  --priority-low: #6f655b;
+
+  /* issue type dots */
+  --type-story: #0f766e;
+  --type-bug: #c9372c;
+  --type-task: #2563eb;
+  --type-epic: #7c3aed;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --color-rail: var(--rail);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-strong: var(--primary-strong);
+  --color-border-strong: var(--border-strong);
+
+  --color-status-todo-bg: var(--status-todo-bg);
+  --color-status-todo-fg: var(--status-todo-fg);
+  --color-status-todo-bar: var(--status-todo-bar);
+  --color-status-progress-bg: var(--status-progress-bg);
+  --color-status-progress-fg: var(--status-progress-fg);
+  --color-status-progress-bar: var(--status-progress-bar);
+  --color-status-done-bg: var(--status-done-bg);
+  --color-status-done-fg: var(--status-done-fg);
+  --color-status-done-bar: var(--status-done-bar);
+
+  --color-priority-high: var(--priority-high);
+  --color-priority-medium: var(--priority-medium);
+  --color-priority-low: var(--priority-low);
+
+  --color-type-story: var(--type-story);
+  --color-type-bug: var(--type-bug);
+  --color-type-task: var(--type-task);
+  --color-type-epic: var(--type-epic);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: var(--radius);
+  --radius-xl: 12px;
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Type scale (html stays 16px so spacing utilities are true px: h-8 = 32px).
+     text-[11px] label, text-xs 12 meta, text-sm 13 body, text-base 14, text-lg 16, text-xl 20, text-2xl 22 */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
+  --text-xl: 20px;
+  --text-xl--line-height: 26px;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 28px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    font-size: 13px;
+    line-height: 18px;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+}

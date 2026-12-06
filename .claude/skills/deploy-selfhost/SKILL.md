@@ -1,0 +1,127 @@
+---
+
+name: deploy-selfhost
+description: Docker Compose, Caddy, backup, restore and release steps for self-hosting the lightweight Jira + wiki project on the user's own server. Use this skill whenever you touch Dockerfile, docker-compose files, Caddyfile, environment or secrets, health checks, backups, migrations on a server, deployment or rollback, or when asked how to run or release the app, even for small infrastructure edits.
+---
+
+# Self-hosted deployment
+
+The app runs on one server with Docker Compose. Keep it boring and recoverable: every change must be easy to roll back, and backups must be proven by a restore test.
+
+## Services
+
+| Service    | Image / source                                | Notes                                                                    |
+| ---------- | --------------------------------------------- | ------------------------------------------------------------------------ |
+| `caddy`    | `caddy:2`                                     | Reverse proxy, automatic HTTPS, only service with public ports (80, 443) |
+| `app`      | built from `docker/Dockerfile`                | Next.js server                                                           |
+| `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, embeddings, cleanup                                 |
+| `postgres` | `pgvector/pgvector:pg16`                      | Data volume; not exposed publicly                                        |
+| `minio`    | `minio/minio`                                 | Private bucket for attachments; not exposed publicly                     |
+| `mailpit`  | `axllent/mailpit`                             | **Development only**                                                     |
+| `ollama`   | optional                                      | Only if using fully local AI models                                      |
+
+Internal services talk over the Compose network; only Caddy publishes ports.
+
+## Compose skeleton (production)
+
+```yaml
+services:
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+    restart: unless-stopped
+  app:
+    image: ${APP_IMAGE}
+    env_file: .env.production
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+    restart: unless-stopped
+  worker:
+    image: ${APP_IMAGE}
+    command: ["node", "worker.js"]
+    env_file: .env.production
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+    restart: unless-stopped
+  minio:
+    image: minio/minio
+    command: server /data
+    volumes: [minio_data:/data]
+    restart: unless-stopped
+volumes: { caddy_data: {}, caddy_config: {}, pg_data: {}, minio_data: {} }
+secrets:
+  pg_password: { file: ./secrets/pg_password }
+```
+Adjust to the real repo; keep the shape: one public entry point, health checks, restart policy, secrets from files or env.
+
+## Caddyfile
+
+```
+app.example.com {
+  encode zstd gzip
+  reverse_proxy app:3000
+  header {
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+  }
+}
+```
+Add the Content-Security-Policy in the app (so it can use nonces), not here.
+
+## Environment and secrets
+
+- `.env.production` and `secrets/` are never committed. Commit `.env.example` with every variable name and a safe placeholder.
+- Required secrets: database password, `AUTH_SECRET` (code HMAC), `TOTP_ENC_KEY` (32 bytes), SMTP credentials, MinIO keys, AI provider key (optional).
+- Rotating a secret is a documented step in the runbook; changing `TOTP_ENC_KEY` requires re-encrypting stored secrets.
+
+## Release procedure
+
+1. CI builds and tags the image (`app:<git-sha>`); keep the previous tag.
+2. On the server: take a database backup (`scripts/backup.sh`).
+3. Pull the new image, run migrations as a one-off container: `docker compose run --rm app node migrate.js`.
+4. `docker compose up -d app worker`; wait for the health check to pass.
+5. Smoke test: log in, open the board, create and delete a test issue.
+6. If it fails: set `APP_IMAGE` back to the previous tag and `up -d`. If a migration was destructive, restore from the backup instead.
+
+Migrations must be backward compatible with the previous app version when possible (add columns before using them; remove them one release later).
+
+## Backups
+
+- **Postgres:** nightly `pg_dump -Fc` to a directory outside the Docker volume, copied to a second location (another server or object storage). Keep 14 daily and 8 weekly copies.
+- **MinIO:** nightly `mc mirror` of the bucket to the second location.
+- **Restore test:** monthly, restore the latest backup into a scratch environment and check that login and a few issues and attachments work. A backup that was never restored is not a backup.
+- Backup scripts live in `scripts/`, log their result, and alert on failure.
+
+## Operations
+
+- Health endpoint: `/api/health` checks the database and returns 200 quickly. Use an external uptime check on it.
+- Logs: JSON to stdout; Docker log rotation on (`max-size`, `max-file`).
+- Disk space alert at 80 percent (uploads and database grow).
+- Email: set SPF, DKIM and DMARC for the sending domain before inviting real users.
+
+## Do not
+
+- Run `docker compose down -v`, `docker volume rm`, `DROP`, or `TRUNCATE` on a server without explicit approval from the user.
+- Expose Postgres or MinIO ports publicly.
+- Put secrets in the Dockerfile, the image, or the compose file.
+- Use `latest` tags for production images.
+- Run migrations automatically on app start in production.

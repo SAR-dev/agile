@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import { Toaster } from "@/components/ui/sonner";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Workspace",
+  description: "Issues and wiki",
+};
+
+// Fonts are self-hosted through @fontsource (no Google Fonts request at build or runtime).
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className="h-full">
+      <body className="min-h-full">
+        {children}
+        <Toaster />
+      </body>
+    </html>
+  );
+}

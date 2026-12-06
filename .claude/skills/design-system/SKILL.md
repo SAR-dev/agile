@@ -1,0 +1,90 @@
+---
+
+name: design-system
+description: The "Warm Paper" design system for the Jira + wiki app (tokens, density, shadcn component rules, app shell, board and issue patterns). Use this skill whenever you build or change any screen, page, component, dialog, form, table or style in this repository, add a shadcn component, touch globals.css, or choose a color, size, font, radius or icon, even for small UI edits, so every page looks like the same product.
+---
+
+# Design system: Warm Paper
+
+Warm Paper replaces the Jira-blue tokens in `project-plan.md` section 7 (section 7 still defines the density idea and layout; this skill wins on color, font, and radius). Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
+
+## Principles
+
+- Light only. Never write `dark:` classes and never add a `.dark` block.
+- Warm paper neutrals; color is for status, priority, type, and the single primary action. Everything else is a neutral.
+- Dense but breathable: 13px text, 28-32px controls, 8px radius, borders over shadows (shadows only on floating layers: popover, menu, dialog, toast).
+- Keyboard first: visible focus ring, shortcut hints in mono (`⌘K`, `C`, `G B`).
+- Pages are built from existing components. If something is missing, add it to `components/ui` and to `/showcase` before using it in a page.
+
+## Tokens (all live in `app/globals.css`; use token classes, never raw hex)
+
+| Use                          | Class                                                                     | Value                      |
+| ---------------------------- | ------------------------------------------------------------------------- | -------------------------- |
+| Page background              | `bg-background`                                                           | `#FBFAF7`                  |
+| Cards, inputs, popovers      | `bg-card`, `bg-popover`                                                   | `#FFFFFF`                  |
+| Sidebar, column/section fill | `bg-sidebar`, `bg-muted`                                                  | `#F7F4EE`                  |
+| Rail, hover, secondary       | `bg-rail`, `bg-accent`, `bg-secondary`                                    | `#F1EDE5`                  |
+| Borders                      | `border-border` / `border-border-strong`                                  | `#E3DDD0` / `#D3CBBB`      |
+| Text / muted text            | `text-foreground` / `text-muted-foreground`                               | `#2B2622` / `#6F655B`      |
+| Primary (teal)               | `bg-primary`, hover `bg-primary-strong`                                   | `#0F766E` / `#0B5F58`      |
+| Selected nav, subtle button  | `bg-primary-subtle text-primary-strong`                                   | `#E6F2F0`                  |
+| Danger                       | `bg-destructive`, `text-destructive`                                      | `#C9372C`                  |
+| Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green        |
+| Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted        |
+| Issue type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple |
+
+Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`, add a row above. Do not add colors inside components.
+
+## Type
+
+- Fonts: IBM Plex Sans (UI) and IBM Plex Mono (issue keys, shortcuts, code), self-hosted via `@fontsource` imported in `app/layout.tsx`. Do not add Google Fonts or `next/font/google` (the build must work offline).
+- `html` stays 16px so spacing utilities are true pixels (`h-8` = 32px). Text sizes are remapped: `text-xs` 12 (meta), `text-sm` 13 (body, default), `text-base` 14, `text-lg` 16, `text-xl` 20, `text-2xl` 22. Labels are `text-[11px]`.
+- Weights: 400 body, 500 controls and buttons, 600 headings and active nav. Headings: page title `text-2xl`, section `text-lg`, panel `text-base`.
+- Issue keys: always `<IssueKey>` (mono, muted), which uses `formatIssueKey()`.
+
+## Size and spacing
+
+- Controls: `h-8` (32px) default, `h-7` (28px) small; sidebar items 30px; table rows `h-8`; command items `h-8`.
+- Radius: controls and cards `rounded-lg` (8px), menu items and small chips `rounded-md` (6px), lozenges and filter chips `rounded-full`, dialogs `rounded-xl` (12px).
+- Spacing steps: 2, 4, 8, 12, 16, 20, 24 (`gap-0.5` to `p-6`). Page padding `p-5`. Board column gap 16, card gap 10.
+- Icons: `lucide-react`, `size-4` (16px), stroke 1.5 (rail) or 2 (priority). AI actions use `Sparkles`.
+
+## Components (`components/ui`, shadcn-style, hand-maintained)
+
+button (variants `default`, `secondary`, `subtle`, `ghost`, `destructive`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`), input and textarea, label, select, checkbox, separator, avatar (`UserAvatar` picks a soft tint from the user id), tooltip, popover, dialog, sheet (right panel at 60% for the issue panel), dropdown-menu, tabs (underline), table (dense), command (palette), sonner (toasts), skeleton, lozenge (`Lozenge`, `StatusLozenge`, `AiDraftLozenge`), issue-meta (`PriorityIcon`, `TypeDot`, `IssueKey`), empty-state.
+Auth primitives: `otp-input` (`OtpInput`), `resend-button` (`ResendButton`), `stepper` (`Stepper`), `copy-button` (`CopyButton`).
+Feature pieces: `components/issues/issue-card.tsx` (board card); `components/auth/` (`AuthLayout`, `AuthCard`, `TwoFactorStepper`, `QrCodeBox`, `RecoveryCodes`, `SessionsTable`/`SessionRow`, `AvatarUploader`). Shell: `components/shell/app-shell.tsx` (`Rail`, `Sidebar`, `Topbar`, `AppShell`).
+
+Rules:
+
+- The shadcn registry is not reachable from the agent sandbox. When adding a component, write it by hand in the same style (`data-slot`, `cn()`, Radix via the `radix-ui` package) or run `pnpm dlx shadcn@latest add <name>` on a machine with network access, then retune it to this skill (radius, heights, tokens, no `dark:`). Never leave a stock shadcn component with its default 36px height or `text-sm` assumptions unchecked.
+- No `animate-in` or other plugin classes unless `tw-animate-css` is added (it is not installed). Keep motion to color transitions and the occasional `animate-pulse` skeleton.
+- Every icon-only button has `aria-label`. Type, status, and priority are never color-only: pair them with a label, key, or `aria-label`.
+- Use real `<button>`, `<a>`, and `<label>`; no clickable divs except the board card, which must also be reachable by keyboard when it becomes interactive (add `role="button"`, `tabIndex=0`, Enter handler).
+
+## App shell
+
+52px light rail (`bg-rail`): workspace tile (primary), Home, Issues, Wiki, Notifications (red dot when unread), account avatar at the bottom. 220px sidebar (`bg-sidebar`): area title with mono key, nav items 30px, active item `bg-primary-subtle` + 600 weight, `STARRED` label at 11px. 44px top bar: breadcrumb (last part 600), search button opening the command palette, primary `+ Create`. Under 768px the sidebar is hidden (`hidden md:flex`); the board scrolls horizontally.
+
+## Patterns
+
+- **Page header:** title `text-2xl font-semibold`, meta in muted text on the same baseline, actions right-aligned (`Button variant="secondary"`).
+- **Filter bar:** an `Input` plus `rounded-full` secondary buttons as chips.
+- **Board column:** a 3px top border in the status `bar` color, name (600), count and points in muted text, cards 10px apart, dashed `+ Create` button at the bottom, no column background.
+- **Issue card:** about 68px; title max two lines; row of type dot, key, epic lozenge, optional Blocked lozenge, then priority icon, points, assignee avatar.
+- **List/table:** `Table` with 11px header labels, 32px rows, hairline separators, hover `bg-accent/60`.
+- **Issue panel:** `Sheet` at 60% width; left content, right field list.
+- **Forms:** label above field (`text-xs font-medium`), inline error text in `text-destructive text-xs`, single primary button right-aligned in the footer.
+- **AI output:** bordered block (`border-border bg-muted`) with an `AiDraftLozenge`, `Sparkles` icon, and Accept / Edit / Discard buttons; accepted text becomes normal content. AI never takes a permanent sidebar.
+- **Auth pages:** `AuthLayout` + one `AuthCard` (380px max, `rounded-xl`, border, no shadow): app tile and name, `text-2xl` title as the only `h1`, description, form, footer note. No signup or "Create account" link. The OTP boxes are 40px tall (`h-10`, mono `text-xl`), the one deliberate exception to the 32px control height, because the code is the page's only task. Code errors use a generic message in `text-destructive text-xs` with `role="alert"`; the countdown lives in `ResendButton`.
+- **Two-factor wizard:** `TwoFactorStepper` (Scan, Confirm, Save codes), then `QrCodeBox` (white box; setup key with copy), `OtpInput`, `RecoveryCodes` (copy and download, shown once) plus an "I have saved my recovery codes" checkbox that enables Done.
+- **Empty, loading, error:** `EmptyState` (one sentence, one action), `Skeleton` rows at 32px, error message with a Retry button.
+- **Toasts:** `toast.success/error` from `sonner`, with an Undo action where the change can be reverted.
+
+## Before you finish a UI task
+
+1. Uses only token classes and existing components; no raw hex, no `dark:`.
+2. Heights, radius, and font sizes match the numbers above.
+3. Added or changed components appear on `/showcase`.
+4. Run `pnpm biome check --write .`, `pnpm tsc --noEmit`, `pnpm build`; look at the page in a browser at 1280px and 390px when layout changed.
+5. Update this skill if you introduced a new pattern or token.
