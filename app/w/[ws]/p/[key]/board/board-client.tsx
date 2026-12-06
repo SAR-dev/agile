@@ -11,32 +11,46 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { setIssueStatusAction } from "@/app/actions/issues";
 import { BoardColumn } from "@/components/board/board-column";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
-import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
-import type { NewIssueDraft } from "@/components/issues/create-issue-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
-import type { Issue, Person, Sprint } from "@/lib/mock/types";
+import type { IssueDetail } from "@/lib/issues/service";
 import { formatIssueKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
-import { type BoardFilters, BoardToolbar } from "./board-toolbar-client";
+import { type BoardFilters, type BoardPerson, BoardToolbar } from "./board-toolbar-client";
+
+export type IssueView = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  type: IssueType;
+  status: StatusKey;
+  priority: Priority;
+  assignee: BoardPerson | null;
+  points: number;
+  labels: string[];
+  epicTitle: string;
+  blocked: boolean;
+};
 
 type Props = {
-  ws: string;
+  workspaceId: string;
   projectKey: string;
-  sprint: Sprint | null;
-  issues: Issue[];
-  people: Person[];
+  issues: IssueView[];
+  people: BoardPerson[];
   labels: { id: string; name: string }[];
-  currentUser: Person;
+  currentUserId: string;
   selectedKey: string | null;
+  selectedDetail: IssueDetail | null;
   initialEpic: string | null;
 };
 
@@ -45,7 +59,7 @@ const COLUMNS: { status: StatusKey; name: string }[] = [
   { status: "in_progress", name: "In progress" },
   { status: "done", name: "Done" },
 ];
-
+const STATUS_LABEL: Record<StatusKey, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
 const DEFAULT_FILTERS: BoardFilters = {
   query: "",
   assigneeId: "",
@@ -58,78 +72,109 @@ const DEFAULT_FILTERS: BoardFilters = {
 };
 
 /** Client shell for the board: filters, dnd-kit columns, quick create and the issue panel. */
-export function BoardContent({ ws, projectKey, sprint, issues, people, labels, currentUser, selectedKey, initialEpic }: Props) {
+export function BoardContent({
+  workspaceId,
+  projectKey,
+  issues,
+  people,
+  labels,
+  currentUserId,
+  selectedKey,
+  selectedDetail,
+  initialEpic,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
-  const [items, setItems] = useState<Issue[]>(issues);
+  const [items, setItems] = useState<IssueView[]>(issues);
   const [filters, setFilters] = useState<BoardFilters>({ ...DEFAULT_FILTERS, epic: initialEpic ?? "" });
   const [selected, setSelected] = useState<string | null>(selectedKey);
-  const [watching, setWatching] = useState(false);
   const [createStatus, setCreateStatus] = useState<StatusKey | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
-  const sprintIssues = sprint ? items.filter((issue) => issue.sprintId === sprint.id) : [];
-  const epics = [...new Set(sprintIssues.map((issue) => issue.epic).filter((epic): epic is string => Boolean(epic)))];
-  const visible = sprintIssues.filter((issue) => {
+  useEffect(() => setItems(issues), [issues]);
+  useEffect(() => setSelected(selectedKey), [selectedKey]);
+
+  const visible = items.filter((issue) => {
     const query = filters.query.trim().toLowerCase();
     if (query && !`${formatIssueKey(issue.projectKey, issue.number)} ${issue.title}`.toLowerCase().includes(query)) return false;
     if (filters.assigneeId && issue.assignee?.id !== filters.assigneeId) return false;
     if (filters.label && !issue.labels.includes(filters.label)) return false;
     if (filters.type && issue.type !== filters.type) return false;
-    if (filters.epic && issue.epic !== filters.epic) return false;
-    if (filters.mine && issue.assignee?.id !== currentUser.id) return false;
+    if (filters.epic && issue.epicTitle !== filters.epic) return false;
+    if (filters.mine && issue.assignee?.id !== currentUserId) return false;
     if (filters.blocked && !issue.blocked) return false;
     return true;
   });
-  const selectedIssue = items.find((issue) => formatIssueKey(issue.projectKey, issue.number) === selected) ?? null;
+  const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
   const activeIssue = items.find((issue) => issue.id === activeId) ?? null;
 
-  const openIssue = (issue: Issue) => {
+  const buildUrl = (key: string | null) => {
+    const params = new URLSearchParams();
+    if (key) params.set("selected", key);
+    if (filters.epic) params.set("epic", filters.epic);
+    const search = params.toString();
+    return search ? `${pathname}?${search}` : pathname;
+  };
+  const openIssue = (issue: IssueView) => {
     const key = formatIssueKey(issue.projectKey, issue.number);
     setSelected(key);
-    router.replace(`${pathname}?selected=${key}`, { scroll: false });
+    router.replace(buildUrl(key), { scroll: false });
   };
   const closeIssue = () => {
     setSelected(null);
-    router.replace(pathname, { scroll: false });
+    router.replace(buildUrl(null), { scroll: false });
+  };
+
+  const persistStatus = async (issue: IssueView, status: StatusKey, previous: IssueView[]) => {
+    const key = formatIssueKey(projectKey, issue.number);
+    const result = await setIssueStatusAction({ workspaceId, projectKey, issueId: issue.id, id: issue.id, key, status });
+    if (!result.ok) {
+      setItems(previous);
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(`${key} moved to ${STATUS_LABEL[status]}`);
   };
 
   const endDrag = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
     if (!over) return;
-    const dragged = String(active.id);
+    const dragged = items.find((issue) => issue.id === String(active.id));
+    if (!dragged) return;
     const target = String(over.id);
-    if (COLUMNS.some((column) => column.status === target)) {
-      setItems((prev) => prev.map((issue) => (issue.id === dragged ? { ...issue, status: target as StatusKey } : issue)));
-      toast.success("Issue moved", { description: `Status changed to ${target.replace("_", " ")}` });
-      return;
-    }
+    const overIssue = items.find((issue) => issue.id === target);
+    const status = COLUMNS.find((column) => column.status === target)?.status ?? overIssue?.status;
+    if (!status) return;
+    const previous = items;
     setItems((prev) => {
-      const from = prev.findIndex((issue) => issue.id === dragged);
-      const to = prev.findIndex((issue) => issue.id === target);
-      if (from < 0 || to < 0 || from === to) return prev;
-      const next = [...prev];
-      const moved = next.splice(from, 1)[0];
-      if (!moved) return prev;
-      next.splice(to, 0, moved);
+      let next = prev.map((issue) => (issue.id === dragged.id ? { ...issue, status } : issue));
+      if (overIssue && overIssue.id !== dragged.id) {
+        const from = next.findIndex((issue) => issue.id === dragged.id);
+        const to = next.findIndex((issue) => issue.id === overIssue.id);
+        if (from >= 0 && to >= 0) {
+          const reordered = [...next];
+          const [moved] = reordered.splice(from, 1);
+          if (moved) reordered.splice(to, 0, moved);
+          next = reordered;
+        }
+      }
       return next;
     });
+    void persistStatus(dragged, status, previous);
   };
 
   const renderColumn = ({ status, name }: { status: StatusKey; name: string }) => {
     const list = visible.filter((issue) => issue.status === status);
-    const groups: { label: string; items: Issue[] }[] = [];
+    const groups: { label: string; items: IssueView[] }[] = [];
     if (filters.groupBy === "none") {
       groups.push({ label: "", items: list });
     } else {
-      const byKey = new Map<string, Issue[]>();
+      const byKey = new Map<string, IssueView[]>();
       for (const issue of list) {
-        const key = filters.groupBy === "assignee" ? (issue.assignee?.name ?? "Unassigned") : (issue.epic ?? "No epic");
-        const bucket = byKey.get(key) ?? [];
-        bucket.push(issue);
-        byKey.set(key, bucket);
+        const key = filters.groupBy === "assignee" ? (issue.assignee?.name ?? "Unassigned") : issue.epicTitle || "No epic";
+        byKey.set(key, [...(byKey.get(key) ?? []), issue]);
       }
       for (const [label, groupItems] of byKey) groups.push({ label, items: groupItems });
     }
@@ -151,6 +196,7 @@ export function BoardContent({ ws, projectKey, sprint, issues, people, labels, c
                 <SwimlaneHeader
                   groupBy={filters.groupBy === "assignee" ? "assignee" : "epic"}
                   label={group.label}
+                  avatar={group.items[0]?.assignee}
                   count={group.items.length}
                   points={group.items.reduce((sum, issue) => sum + issue.points, 0)}
                   collapsed={collapsed.includes(group.label)}
@@ -173,7 +219,7 @@ export function BoardContent({ ws, projectKey, sprint, issues, people, labels, c
                       type={issue.type}
                       priority={issue.priority}
                       points={issue.points}
-                      epic={issue.epic}
+                      epic={issue.epicTitle || null}
                       assignee={issue.assignee}
                       blocked={issue.blocked}
                       selected={selected === formatIssueKey(issue.projectKey, issue.number)}
@@ -192,52 +238,9 @@ export function BoardContent({ ws, projectKey, sprint, issues, people, labels, c
     );
   };
 
-  const createIssue = (draft: NewIssueDraft) => {
-    if (!sprint) return;
-    const number = Math.max(0, ...items.map((issue) => issue.number)) + 1;
-    const issue: Issue = {
-      id: `local-${number}`,
-      workspaceId: "",
-      projectKey,
-      number,
-      title: draft.title,
-      type: draft.type,
-      status: createStatus ?? "todo",
-      priority: draft.priority,
-      reporter: currentUser,
-      points: 2,
-      labels: [],
-      description: draft.description,
-      sprintId: sprint.id,
-      createdAt: sprint.startsOn,
-      updatedAt: sprint.startsOn,
-      childDone: 0,
-      childTotal: 0,
-      comments: [],
-    };
-    setItems((prev) => [...prev, issue]);
-    setCreateStatus(null);
-    toast.success(`${formatIssueKey(projectKey, number)} created`);
-  };
-
-  if (!sprint) {
-    return (
-      <EmptyState
-        title="No active sprint. Start one or plan issues in the backlog first."
-        action={
-          <div className="flex gap-2">
-            <Button asChild variant="secondary">
-              <Link href={`/w/${ws}/p/${projectKey}/backlog`}>Go to backlog</Link>
-            </Button>
-            <StartSprintDialog trigger={<Button>Start sprint</Button>} onStart={({ name }) => toast.success(`${name} started`)} />
-          </div>
-        }
-      />
-    );
-  }
-
   return (
     <DndContext
+      id="board-dnd"
       sensors={sensors}
       collisionDetection={closestCorners}
       onDragStart={({ active }) => setActiveId(String(active.id))}
@@ -250,9 +253,19 @@ export function BoardContent({ ws, projectKey, sprint, issues, people, labels, c
           people={people}
           labels={labels}
           epics={epics}
-          currentUserId={currentUser.id}
+          currentUserId={currentUserId}
           onChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
         />
+        {items.length === 0 ? (
+          <EmptyState
+            title="No issues yet. Create one to start the board."
+            action={
+              <Button type="button" onClick={() => setCreateStatus("todo")}>
+                Create issue
+              </Button>
+            }
+          />
+        ) : null}
         <div className="flex gap-4 overflow-x-auto pt-1">{COLUMNS.map((column) => renderColumn(column))}</div>
       </div>
       <DragOverlay>
@@ -266,7 +279,7 @@ export function BoardContent({ ws, projectKey, sprint, issues, people, labels, c
               type={activeIssue.type}
               priority={activeIssue.priority}
               points={activeIssue.points}
-              epic={activeIssue.epic}
+              epic={activeIssue.epicTitle || null}
               assignee={activeIssue.assignee}
               blocked={activeIssue.blocked}
               isOverlay
@@ -275,22 +288,12 @@ export function BoardContent({ ws, projectKey, sprint, issues, people, labels, c
         ) : null}
       </DragOverlay>
       <BoardOverlays
+        workspaceId={workspaceId}
+        projectKey={projectKey}
         createStatus={createStatus}
-        onCreate={createIssue}
         onCloseCreate={() => setCreateStatus(null)}
-        selectedIssue={selectedIssue}
-        watching={watching}
-        currentUser={currentUser}
+        detail={selectedDetail}
         onCloseIssue={closeIssue}
-        onTitleChange={(title) => {
-          setItems((prev) => prev.map((issue) => (issue.id === selectedIssue?.id ? { ...issue, title } : issue)));
-          toast.success("Title updated");
-        }}
-        onFieldChange={(field, value) => {
-          setItems((prev) => prev.map((issue) => (issue.id === selectedIssue?.id ? ({ ...issue, [field]: value } as Issue) : issue)));
-          toast.success(`Updated ${field}`);
-        }}
-        onWatchToggle={setWatching}
       />
     </DndContext>
   );

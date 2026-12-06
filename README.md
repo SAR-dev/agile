@@ -64,6 +64,8 @@ pnpm screenshots
 
 The script seeds demo data, starts a temporary dev server on port 3100, logs in with a generated one-time code, visits every route from `docs/pages-plan.md`, and writes PNGs plus a `report.json` to `screenshots/` (gitignored). Override the port with `SCREENSHOT_PORT=3200 pnpm screenshots`. Playwright's Chromium must be installed once with `pnpm exec playwright install chromium`.
 
+The same command runs in the **Mock server smoke** CI workflow on every push and PR, with a temporary Postgres service; any failing route fails the job, and the screenshots are uploaded as a build artifact.
+
 ## Documentation
 
 - `docs/project-plan.md` — scope, schema and phase-by-phase implementation plan
