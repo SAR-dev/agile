@@ -40,7 +40,7 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 | Hierarchy            | Fixed: Epic → Story/Task/Bug → Subtask                                                                                                        |
 | Replies              | One level only                                                                                                                                |
 | Statuses             | Fixed: To do, In progress, Done (custom columns later)                                                                                        |
-| Files                | S3-compatible storage (MinIO, self-hosted) via presigned URLs                                                                                 |
+| Files                | S3-compatible storage (RustFS, self-hosted) via presigned URLs                                                                                |
 | Theme                | Light only, one set of tokens                                                                                                                 |
 | Wiki editing         | Last-write-wins with conflict warning; Yjs co-editing later                                                                                   |
 | Search               | Postgres full-text search across issues and pages                                                                                             |
@@ -69,7 +69,7 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 | Auth                 | Custom: email codes, DB-backed sessions, `otplib` for TOTP                                                                                           |
 | Background jobs      | `pg-boss` (Postgres-backed queue, no Redis needed)                                                                                                   |
 | Email                | Nodemailer over SMTP (your own server or any provider)                                                                                               |
-| File storage         | MinIO (S3 API)                                                                                                                                       |
+| File storage         | RustFS (S3 API, https://rustfs.com)                                                                                                                  |
 | AI                   | Vercel AI SDK with the Anthropic provider (swappable for any OpenAI-compatible endpoint, e.g. a local Ollama); structured outputs validated with Zod |
 | Embeddings / vectors | pgvector inside Postgres; embedding model via Voyage AI or a local model (Claude has no embeddings endpoint)                                         |
 | Reverse proxy / TLS  | Caddy (automatic HTTPS)                                                                                                                              |
@@ -84,11 +84,11 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 ```
 Browser ──HTTPS──> Caddy ──> Next.js app (web + API)
                                ├── PostgreSQL (data, sessions, FTS, job queue)
-                               ├── MinIO (attachments)
+                               ├── RustFS (attachments)
                                └── Worker process (pg-boss: emails, digests, cleanup)
 ```
 
-**Docker Compose services:** `caddy`, `app`, `worker` (same image, different command), `postgres` (use the `pgvector/pgvector:pg16` image), `minio`, and optionally `ollama` if you want fully local models.
+**Docker Compose services:** `caddy`, `app`, `worker` (same image, different command), `postgres` (use the `pgvector/pgvector:pg16` image), `rustfs` (image `rustfs/rustfs`), and optionally `ollama` if you want fully local models.
 
 **Suggested repo layout**
 
@@ -682,7 +682,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 
 - Init Next.js + TypeScript, Biome (lint + format; enable the `next` and `react` rule domains), Tailwind, path aliases
 - Optional pre-commit hook (lefthook) running `biome check --staged`
-- Docker Compose: Postgres (pgvector image from the start), MinIO, app, worker, Caddy; `.env` handling and secrets
+- Docker Compose: Postgres (pgvector image from the start), RustFS, app, worker, Caddy; `.env` handling and secrets
 - Drizzle setup, first migration, seed script
 - pg-boss worker process and a test job
 - SMTP email sending with a template system (React Email or MJML) and a local mail catcher (Mailpit) for dev
@@ -799,7 +799,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 
 **Tasks**
 
-- MinIO bucket setup (private), presigned PUT upload from the browser
+- RustFS bucket setup (private), presigned PUT upload from the browser
 - Limits: 25 MB per file, blocked executable extensions, MIME sniffing on confirm
 - Upload via button, drag-and-drop, and paste into the editor; inline images; file list with size and uploader
 - Download through a permission check, then a short-lived signed URL
@@ -941,7 +941,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 - Security review: CSRF protection on mutations, security headers (CSP), cookie flags, upload validation, authorization tests for every route
 - Rate limits on all sensitive endpoints
 - AI review: injection and permission tests green, budget and rate limits verified, API key not exposed to the client bundle
-- Automated Postgres backups (`pg_dump` nightly + WAL optional) and MinIO bucket backup, **tested restore**
+- Automated Postgres backups (`pg_dump` nightly + WAL optional) and RustFS bucket backup, **tested restore**
 - Log rotation, health check endpoint, uptime monitoring, error tracking
 - Production Compose file, zero-downtime-ish deploys (build, migrate, restart), documented runbook
 - Email deliverability: SPF, DKIM, DMARC on the sending domain
@@ -1036,7 +1036,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 ## 9. Self-Hosting Operations
 
 - **Server:** 2 vCPU / 4 GB RAM is enough to start; add swap
-- **Backups:** nightly `pg_dump` and MinIO sync to a second location (another server or object storage); monthly restore test
+- **Backups:** nightly `pg_dump` and RustFS bucket sync to a second location (another server or object storage); monthly restore test
 - **Updates:** `docker compose pull && up -d` after migrations; keep the previous image tagged for rollback
 - **Monitoring:** health endpoint plus an external uptime check; disk-space alerts (uploads and DB growth)
 - **Email:** use a reputable SMTP relay if deliverability is a problem; always set SPF, DKIM, DMARC

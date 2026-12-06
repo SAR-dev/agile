@@ -1,6 +1,6 @@
 # Runbook
 
-Self-hosted deployment on one Docker host. Only Caddy is public; Postgres and MinIO stay on the Compose network.
+Self-hosted deployment on one Docker host. Only Caddy is public; Postgres and RustFS stay on the Compose network.
 
 ## First setup
 
@@ -25,7 +25,7 @@ For local development use `scripts/dev-up.sh`. It generates development-only `.e
 ## Backup and restore
 
 - Nightly: `scripts/backup.sh` writes `pg_dump -Fc` files to `BACKUP_DIR` (default `backups/`), outside the Docker volume. Copy them to a second location. `scripts/backup.sh --prune` deletes local dumps older than 14 days; keep 8 weekly copies off-site.
-- MinIO: mirror the bucket nightly to a second location with `mc mirror`; this is not covered by the Postgres dump.
+- RustFS: mirror the bucket nightly to a second location (for example with the `s3cmd`/AWS CLI `sync` or RustFS `admin` tooling); this is not covered by the Postgres dump.
 - Restore a copy for verification: `scripts/restore.sh <backup.dump>` creates a new scratch database and leaves production untouched.
 - Replace production (destructive, requires typing `replace`): `scripts/restore.sh <backup.dump> --replace`. It stops app/worker, drops and recreates the `app` database, restores, then starts app/worker again.
 - Restore test monthly: restore the newest dump into the scratch database and check login, issues and an attachment.

@@ -16,7 +16,7 @@ Tests are what let AI-written code be trusted. A task is not done until its test
 | Integration | Vitest + real Postgres | Server actions and `lib/` functions against the real schema, triggers and constraints |
 | End to end  | Playwright             | Critical user flows through the browser                                               |
 
-Do not mock the database. A mocked database cannot catch a missing workspace filter, a trigger, or a constraint. Mock only things outside our control: the AI provider. Use real local services for the rest (Mailpit for SMTP, MinIO for files).
+Do not mock the database. A mocked database cannot catch a missing workspace filter, a trigger, or a constraint. Mock only things outside our control: the AI provider. Use real local services for the rest (Mailpit for SMTP, RustFS for files).
 
 ## Test database
 

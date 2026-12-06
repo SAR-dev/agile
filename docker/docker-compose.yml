@@ -74,14 +74,16 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  minio:
-    image: minio/minio
+  rustfs:
+    # S3-compatible object store. minio/minio is not pullable from our network;
+    # RustFS (https://rustfs.com) is the drop-in replacement we pin to.
+    image: rustfs/rustfs:1.0.7
     command: server /data
     environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-dev}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-dev-secret-change-me}
+      RUSTFS_ROOT_USER: ${RUSTFS_ACCESS_KEY:-dev}
+      RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY:-dev-secret-change-me}
     volumes:
-      - minio_data:/data
+      - rustfs_data:/data
     restart: unless-stopped
     logging: *logging
 
@@ -98,7 +100,7 @@ volumes:
   caddy_data: {}
   caddy_config: {}
   pg_data: {}
-  minio_data: {}
+  rustfs_data: {}
 
 secrets:
   pg_password:

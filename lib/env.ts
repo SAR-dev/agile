@@ -16,10 +16,10 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().default("Agile <no-reply@example.test>"),
-  MINIO_ENDPOINT: z.string().default("http://localhost:9000"),
-  MINIO_BUCKET: z.string().default("attachments"),
-  MINIO_ACCESS_KEY: z.string().default("dev"),
-  MINIO_SECRET_KEY: z.string().default("dev-secret-change-me"),
+  RUSTFS_ENDPOINT: z.string().default("http://localhost:9000"),
+  RUSTFS_BUCKET: z.string().default("attachments"),
+  RUSTFS_ACCESS_KEY: z.string().default("dev"),
+  RUSTFS_SECRET_KEY: z.string().default("dev-secret-change-me"),
   AI_PROVIDER_KEY: z.string().optional(),
 });
 

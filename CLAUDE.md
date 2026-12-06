@@ -6,7 +6,7 @@ Read the plan section named in the task before writing code. If code and plan di
 ## Stack
 
 Next.js (App Router) + TypeScript (strict), PostgreSQL 16 + pgvector, Drizzle ORM, Tailwind + shadcn/ui,
-TipTap editor, dnd-kit, Zod, pg-boss (jobs), MinIO (S3 files), Nodemailer (SMTP), Biome, Vitest, Playwright.
+TipTap editor, dnd-kit, Zod, pg-boss (jobs), RustFS (S3 files), Nodemailer (SMTP), Biome, Vitest, Playwright.
 
 ## Commands
 
@@ -15,7 +15,7 @@ TipTap editor, dnd-kit, Zod, pg-boss (jobs), MinIO (S3 files), Nodemailer (SMTP)
 - `pnpm vitest run` unit + integration tests (needs the test database)
 - `pnpm playwright test` end-to-end tests
 - `pnpm drizzle-kit generate` create a migration (review it, never edit one that was applied)
-- `docker compose up -d` start Postgres, MinIO, Mailpit for development
+- `docker compose up -d` start Postgres, RustFS, Mailpit for development
 
 A task is finished only when biome, tsc and the relevant tests all pass.
 

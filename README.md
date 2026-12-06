@@ -38,7 +38,7 @@ The seeded local workspace is `demo`, project `DEMO`, user `owner@example.test`.
 
 ## Local services
 
-Postgres (pgvector), MinIO and Mailpit run via Docker Compose. `scripts/dev-up.sh` creates development-only secrets and starts the stack with the `dev` profile:
+Postgres (pgvector), RustFS (S3-compatible object store) and Mailpit run via Docker Compose. `scripts/dev-up.sh` creates development-only secrets and starts the stack with the `dev` profile:
 
 ```bash
 bash scripts/dev-up.sh
@@ -71,7 +71,6 @@ The same command runs in the **Mock server smoke** CI workflow on every push and
 - `docs/project-plan.md` — scope, schema and phase-by-phase implementation plan
 - `docs/pages-plan.md` — complete page inventory
 - `docs/PHASE.md` — current phase and handover notes
-- `ui-components.md` — UI component checklist
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `docs/runbook.md` — deployment, backup, restore and rollback
 
