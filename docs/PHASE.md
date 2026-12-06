@@ -25,6 +25,14 @@ Full issue lifecycle without boards yet.
 
 Issues can be created, nested, edited and tracked; invalid hierarchy is rejected; activity history is accurate.
 
+## Completed phases
+
+- [x] Phase 0 — Foundation and Infrastructure
+- [x] Phase 1 — Authentication
+- [x] Phase 2 — Design System, Workspaces and Projects
+
+Caveats: deployment of the empty app to the server over HTTPS and Playwright end-to-end coverage are still follow-ups, and the auth code needs the manual security review noted below.
+
 ## Notes / decisions made during this phase
 
 Phases 0–2 were implemented on this branch:
@@ -33,6 +41,7 @@ Phases 0–2 were implemented on this branch:
 - Invitation-only auth: login codes, sessions, TOTP/recovery codes, invites, rate limits, route handlers; 38 auth tests pass against the real test database.
 - Permissions, scoped workspace/project/invite services, server actions; 31 permission tests pass.
 - UI flows for login, magic link, invite acceptance, 2FA, sessions, workspace picker, projects, members, invites and project settings now call the real API/actions. Issue, board, wiki and later screens still use the in-memory mock API and are phased in later.
+- 84 tests pass in total (38 auth, 31 permissions, 9 mock API, 6 user-agent), plus Biome, TypeScript, production build and Docker build verification.
 
 **Manual security review required** before any deployment: auth hashing and timing-safe comparisons, invite transaction, TOTP replay window, cookie attributes (including `__Host-` + `Secure` on localhost), and rate-limit behaviour.
 
