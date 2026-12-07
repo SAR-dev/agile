@@ -1,31 +1,13 @@
 name: jira-wiki
 
 services:
-  caddy:
-    image: caddy:2
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - app
-    restart: unless-stopped
-    logging: &logging
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "5"
-
   app:
     image: ${APP_IMAGE:-jira-wiki:dev}
     build:
       context: ..
       dockerfile: docker/Dockerfile
+    ports:
+      - "127.0.0.1:3000:3000"
     env_file:
       - path: ../.env.production
         required: false
@@ -39,7 +21,11 @@ services:
       retries: 3
       start_period: 20s
     restart: unless-stopped
-    logging: *logging
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   worker:
     image: ${APP_IMAGE:-jira-wiki:dev}
@@ -97,8 +83,6 @@ services:
     logging: *logging
 
 volumes:
-  caddy_data: {}
-  caddy_config: {}
   pg_data: {}
   rustfs_data: {}
 

@@ -17,9 +17,8 @@ if [ ! -f .env.production ]; then
     -e 's|^SMTP_HOST=localhost|SMTP_HOST=mailpit|' \
     -e 's|^SMTP_PORT=11025|SMTP_PORT=1025|' \
     -e 's|^RUSTFS_ENDPOINT=http://localhost:9000|RUSTFS_ENDPOINT=http://rustfs:9000|' \
-    -e 's|^APP_URL=http://localhost:3000|APP_URL=https://localhost|' \
     .env.example > .env.production
-  printf '\nDOMAIN=localhost\nAPP_IMAGE=jira-wiki:dev\n' >> .env.production
+  printf '\nAPP_IMAGE=jira-wiki:dev\n' >> .env.production
   echo "Created .env.production from .env.example with Compose service hosts"
 fi
 
