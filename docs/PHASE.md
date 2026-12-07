@@ -1,25 +1,41 @@
 # Current phase
 
-**Phase 5: Attachments — in progress** (see `docs/project-plan.md`, section 6)
+**Phase 6: Linked Issues — in progress** (see `docs/project-plan.md`, section 6)
 Branch: `project-plan`
-Skills used: `permissions`, `db-schema-drizzle`, `design-system`
+Skills used: `db-schema-drizzle`, `permissions`
 
 ## Goal
 
-Uploads on issues and comments, stored in the private RustFS bucket.
+Relationships between issues: blocks / is blocked by, relates to, duplicates / is duplicated by.
 
 ## Tasks
 
-- [ ] RustFS bucket setup (private), presigned PUT upload from the browser
-- [ ] Limits: 25 MB per file, blocked executable extensions, MIME sniffing on confirm
-- [ ] Upload via button, drag-and-drop, and paste into the editor; inline images; file list with size and uploader
-- [ ] Download through a permission check, then a short-lived signed URL
-- [ ] Delete attachment; orphan cleanup job
-- [ ] Quotas per workspace (simple counter)
+- [ ] `issue_links` write side: create/remove link; block self-links and duplicates; inverse-pair handling
+- [ ] "Link issue" dialog with real search (replace demo data)
+- [ ] Cross-project links within a workspace
+- [ ] "Blocked" badge on cards and rows when an unresolved blocker exists
+- [ ] `link_added` / `link_removed` events in the activity log
+- [ ] Tests
 
 ## Done when
 
-Images paste inline in comments, files attach to issues, unauthorized users cannot fetch files.
+Links appear on both issues with the correct inverse labels, and blocked badges update when blockers are resolved.
+
+## Notes / decisions made during this phase
+
+- Relations are stored canonical: `blocks` (blocker → blocked) and `duplicates` (dup → original) plus
+  symmetric `relates`. "Is blocked by" / "is duplicated by" store the row from the other side's
+  perspective; inverse labels are derived on read (already implemented in `buildDetail`).
+- A blocker in `done` status no longer counts as blocking.
+
+---
+
+Previous: **Phase 5 — Attachments — complete.**
+RustFS private bucket, two-phase presigned uploads (25 MB, blocked extensions, MIME sniffing),
+issue page upload/list/preview/delete, comment composer attachments, inline paste/drop images
+in the description editor (stored as issue-scoped attachments, validated on render),
+download through permission check + short-lived signed URL, orphan cleanup job, per-workspace
+quota. 20 attachment tests + 12 comment tests pass.
 
 ## Completed phases
 
@@ -28,12 +44,9 @@ Images paste inline in comments, files attach to issues, unauthorized users cann
 - [x] Phase 2 — Design System, Workspaces and Projects
 - [x] Phase 3 — Issues Core
 - [x] Phase 4 — Comments, Replies, Mentions, Notifications
+- [x] Phase 5 — Attachments
 
 Caveats: deployment of the empty app to the server over HTTPS, Vercel email delivery, and Playwright end-to-end coverage are still follow-ups. The auth code still needs the manual security review noted above.
-
-## Notes / decisions made during this phase
-
-_(none yet)_
 
 ---
 
