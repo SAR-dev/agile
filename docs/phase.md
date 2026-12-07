@@ -25,7 +25,16 @@ A full cycle works: plan, start, work, complete, with correct rollover and a sum
 
 ## Notes / decisions made during this phase
 
-(none yet)
+- Playwright e2e runs against the local dev stack via `pnpm e2e` (login spec: full sign-in
+  through the real code email via Mailpit, plus an unknown-email negative). CI e2e stays in
+  Phase 11 (needs Mailpit and a seeded database). `e2e/global-setup.ts` clears dev rate-limit
+  counters before each run so repeated runs never exhaust the 5/hour code budget.
+- `POST /api/auth/login-code` returns 429 `rate_limited` when the rate limit trips (checked
+  before the user lookup, so surfacing it is safe); the login form shows a specific
+  "too many codes" message for it instead of the generic send failure.
+- `graphify-out/` (code knowledge graph) is a local, gitignored and biome-ignored artifact.
+  Query it for structural questions (`graphify query` / `path` / `explain` / `affected`) and
+  re-extract with `graphify update .` after structural changes; build with `graphify . --code-only`.
 
 ---
 

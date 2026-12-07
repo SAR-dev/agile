@@ -1,4 +1,5 @@
 ---
+
 name: sprints-and-ranking
 description: Sprint lifecycle and backlog ranking rules for the lightweight Jira + wiki project. Use this skill for any sprint CRUD or state change, backlog page work, moving issues between sprint and backlog, fractional rank ordering, sprint completion/rollover, sprint_issue_history, sprint summaries or burndown.
 ---
