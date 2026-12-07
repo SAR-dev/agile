@@ -56,7 +56,7 @@ function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
     >
       <UploadCloud className="size-4 text-muted-foreground" />
       <span className="text-sm font-medium">Drop files here or click to browse</span>
-      <span className="text-xs text-muted-foreground">PNG, JPG, PDF up to 10 MB</span>
+      <span className="text-xs text-muted-foreground">Images and files up to 25 MB</span>
       <input
         id={inputId}
         type="file"
@@ -108,11 +108,12 @@ type RowProps = {
   onOpen?: (attachment: Attachment) => void;
   onDownload?: (attachment: Attachment) => void;
   onDelete?: (attachment: Attachment) => void;
+  canDelete?: boolean;
   className?: string;
 };
 
 /** File row with size, uploader and actions. */
-function AttachmentRow({ attachment, onOpen, onDownload, onDelete, className }: RowProps) {
+function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = true, className }: RowProps) {
   const Icon = attachment.kind === "image" ? FileImage : FileText;
   return (
     <div data-slot="attachment-row" className={cn("flex h-10 items-center gap-2 border-b border-border last:border-b-0", className)}>
@@ -146,16 +147,18 @@ function AttachmentRow({ attachment, onOpen, onDownload, onDelete, className }: 
       >
         <Download className="size-4" />
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Delete ${attachment.name}`}
-        onClick={() => onDelete?.(attachment)}
-        className="text-destructive"
-      >
-        <Trash2 className="size-4" />
-      </Button>
+      {canDelete ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Delete ${attachment.name}`}
+          onClick={() => onDelete?.(attachment)}
+          className="text-destructive"
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      ) : null}
     </div>
   );
 }

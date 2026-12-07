@@ -255,7 +255,7 @@ describe("download route", () => {
   }
 
   it("rejects unauthenticated downloads", async () => {
-    const s = await setup();
+    await setup();
     logout();
     const response = await downloadGet(new Request("http://localhost/api/attachments/any-id/download"), {
       params: Promise.resolve({ id: "any-id" }),

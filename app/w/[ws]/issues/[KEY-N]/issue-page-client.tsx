@@ -6,14 +6,16 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
+import { deleteAttachmentAction } from "@/app/actions/attachments";
 import { archiveIssueAction, toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import { AiStrip } from "@/components/ai/ai-strip";
 import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
-import { AttachmentDropzone } from "@/components/issues/attachments";
+import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
 import { type CommentData, CommentThread } from "@/components/issues/comment-item";
 import { InlineTitle } from "@/components/issues/inline-title";
+import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
 import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import {
@@ -27,6 +29,16 @@ import {
   toStatus,
 } from "@/components/issues/pickers";
 import { WatchButton } from "@/components/issues/watch-button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -39,6 +51,8 @@ import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ActionResult } from "@/lib/action-result";
+import type { AttachmentView } from "@/lib/attachments/service";
+import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
 import { formatDateTime } from "@/lib/mock/api";
 import { formatIssueKey } from "@/lib/utils";
@@ -54,6 +68,7 @@ type Props = {
   workspaceId: string;
   issue: IssueDetail;
   descriptionHtml: string;
+  attachments: AttachmentView[];
   people: IssuePerson[];
   sprints: SprintOption[];
   labels: LabelOption[];
@@ -76,13 +91,28 @@ function activityFrom(events: IssueEvent[]): ActivityEvent[] {
 }
 
 /** Full issue view: header, description, related sections, discussion tabs and field column. */
-export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, people, sprints, labels, parents, discussion }: Props) {
+export function IssuePageContent({
+  ws,
+  workspaceId,
+  issue,
+  descriptionHtml,
+  attachments,
+  people,
+  sprints,
+  labels,
+  parents,
+  discussion,
+}: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
   const router = useRouter();
   const editorRef = useRef<Editor | null>(null);
   const [watching, setWatching] = useState(issue.watching);
   const [dirty, setDirty] = useState(false);
   const [menuTask, setMenuTask] = useState<"type" | "sprint" | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events);
   const createdAt = issue.events.find((event) => event.type === "created")?.createdAt;
@@ -127,6 +157,60 @@ export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, peop
   const changeSprint = (sprintId: string) => {
     setMenuTask(null);
     void updateIssueAction({ workspaceId, key, sprintId: sprintId || null }).then((result) => done(result, "Sprint updated"));
+  };
+
+  const attachmentList: Attachment[] = attachments.map((view) => ({
+    id: view.id,
+    name: view.name,
+    size: view.sizeBytes,
+    kind: view.kind,
+    uploadedBy: view.uploadedBy,
+    uploadedAt: formatDateTime(view.createdAt),
+    previewUrl: view.downloadUrl,
+  }));
+  const lightboxItems: LightboxItem[] = attachmentList
+    .filter((attachment) => attachment.kind === "image")
+    .map((attachment) => ({
+      id: attachment.id,
+      name: attachment.name,
+      kind: attachment.kind,
+      previewUrl: attachment.previewUrl,
+      size: attachment.size,
+    }));
+
+  const uploadFiles = async (files: File[]) => {
+    setUploading(true);
+    let succeeded = 0;
+    let firstError = "";
+    for (const file of files) {
+      try {
+        await uploadIssueFile(issue.id, file);
+        succeeded += 1;
+      } catch (error) {
+        if (!firstError) firstError = error instanceof Error ? error.message : "Upload failed";
+      }
+    }
+    setUploading(false);
+    if (succeeded > 0) router.refresh();
+    if (succeeded > 0 && firstError) toast.error(`Uploaded ${succeeded} of ${files.length} files; ${firstError}`);
+    else if (firstError) toast.error(firstError);
+    else if (succeeded > 0) toast.success(`Uploaded ${succeeded} ${succeeded === 1 ? "file" : "files"}`);
+  };
+  const openPreview = (attachment: Attachment) => {
+    const index = lightboxItems.findIndex((item) => item.id === attachment.id);
+    if (index >= 0) setLightboxIndex(index);
+    else if (attachment.previewUrl) window.open(attachment.previewUrl, "_blank", "noopener");
+  };
+  const removeAttachment = async () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (!target) return;
+    setDeleting(true);
+    const result = await deleteAttachmentAction({ attachmentId: target.id });
+    setDeleting(false);
+    if (!result.ok) return toast.error(result.error.message);
+    toast.success("Attachment deleted");
+    router.refresh();
   };
 
   const children: ChildIssue[] = issue.children.map((child) => ({
@@ -249,8 +333,61 @@ export function IssuePageContent({ ws, workspaceId, issue, descriptionHtml, peop
           />
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">Attachments</h2>
-            <AttachmentDropzone onFiles={() => toast.info("Attachments arrive in phase 5")} />
-            <p className="text-xs text-muted-foreground">No attachments yet.</p>
+            {uploading ? (
+              <p className="flex items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+                <Skeleton className="size-3 rounded-full" /> Uploading files…
+              </p>
+            ) : (
+              <AttachmentDropzone onFiles={(files) => void uploadFiles(files)} />
+            )}
+            {attachmentList.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No attachments yet.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {lightboxItems.length > 0 ? (
+                  <AttachmentGrid attachments={attachmentList.filter((attachment) => attachment.kind === "image")} onOpen={openPreview} />
+                ) : null}
+                <div className="overflow-hidden rounded-lg border border-border bg-card">
+                  {attachmentList.map((attachment) => (
+                    <AttachmentRow
+                      key={attachment.id}
+                      attachment={attachment}
+                      onOpen={openPreview}
+                      onDownload={(item) => item.previewUrl && window.open(item.previewUrl, "_blank", "noopener")}
+                      canDelete={attachment.uploadedBy.id === viewerId || canModerate}
+                      onDelete={(item) => setDeleteTarget(item)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            {lightboxItems.length > 0 ? (
+              <Lightbox
+                items={lightboxItems}
+                index={lightboxIndex ?? 0}
+                onIndexChange={setLightboxIndex}
+                open={lightboxIndex !== null}
+                onOpenChange={(open) => !open && setLightboxIndex(null)}
+              />
+            ) : null}
+            <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete this attachment?</AlertDialogTitle>
+                  <AlertDialogDescription>“{deleteTarget?.name ?? ""}” will be removed from the issue.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    disabled={deleting}
+                    onClick={() => void removeAttachment()}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </section>
           <Tabs defaultValue="comments">
             <TabsList>

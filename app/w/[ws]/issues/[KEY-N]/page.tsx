@@ -5,6 +5,7 @@ import type { MentionMember } from "@/components/issues/mention-popover";
 import { AppFrame } from "@/components/shell/app-frame";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
+import * as attachmentService from "@/lib/attachments/service";
 import { type CommentNode, listForIssue } from "@/lib/comments/service";
 import * as issueService from "@/lib/issues/service";
 import { parseIssueKey } from "@/lib/mock/api";
@@ -83,7 +84,7 @@ export default async function IssuePage({ params }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, parsed.projectKey).catch(() => notFound());
   const issue = await issueService.getByKey(ctx, workspace.id, key).catch(() => notFound());
 
-  const [members, labels, sprintRows, candidates, comments] = await Promise.all([
+  const [members, labels, sprintRows, candidates, comments, attachmentViews] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -93,6 +94,7 @@ export default async function IssuePage({ params }: Props) {
       .orderBy(sprints.name),
     issueService.listIssues(ctx, workspace.id, project.key),
     listForIssue(ctx, workspace.id, key).catch(() => []),
+    attachmentService.listForIssue(ctx, issue.id).catch(() => []),
   ]);
 
   const people = members.map((member) => ({ id: member.id, name: member.name }));
@@ -126,6 +128,7 @@ export default async function IssuePage({ params }: Props) {
           workspaceId={workspace.id}
           issue={issue}
           descriptionHtml={descriptionHtml(issue)}
+          attachments={attachmentViews}
           people={people}
           sprints={sprintOptions}
           labels={labels.map(({ id, name }) => ({ id, name }))}
