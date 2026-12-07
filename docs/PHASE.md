@@ -1,41 +1,45 @@
 # Current phase
 
-**Phase 6: Linked Issues — in progress** (see `docs/project-plan.md`, section 6)
+**Phase 7: Wiki — not started** (see `docs/project-plan.md`, section 6)
 Branch: `project-plan`
-Skills used: `db-schema-drizzle`, `permissions`
+Skills used: `editor-tiptap`, `permissions`, `frontend-design`
 
 ## Goal
 
-Relationships between issues: blocks / is blocked by, relates to, duplicates / is duplicated by.
+Confluence-style docs integrated with issues.
 
 ## Tasks
 
-- [ ] `issue_links` write side: create/remove link; block self-links and duplicates; inverse-pair handling
-- [ ] "Link issue" dialog with real search (replace demo data)
-- [ ] Cross-project links within a workspace
-- [ ] "Blocked" badge on cards and rows when an unresolved blocker exists
-- [ ] `link_added` / `link_removed` events in the activity log
-- [ ] Tests
+- [ ] Spaces (create, key, settings, view/edit/admin permissions)
+- [ ] Page tree in the sidebar with drag-to-reorder and nesting
+- [ ] Page editor (TipTap): headings, tables, code blocks, callouts, task lists, images, 760px reading column, optional outline
+- [ ] Autosave drafts and explicit publish; version history with diff and restore
+- [ ] Edit-conflict warning (compare base version on save)
+- [ ] Page comments: page-level and inline (anchored to selected text), replies, mentions, resolve
+- [ ] Issue integration: paste `ENG-42` to render a live status chip; "Create issue from selection"; `page_issue_refs` backlinks shown on the issue as "Mentioned in"
+- [ ] Templates: meeting notes, sprint retro, spec, decision record
+- [ ] Page attachments reuse Phase 5
+- [ ] Archive and restore pages
 
 ## Done when
 
-Links appear on both issues with the correct inverse labels, and blocked badges update when blockers are resolved.
+A team can write, nest, version, and comment on pages; issue chips and backlinks work in both directions.
 
 ## Notes / decisions made during this phase
 
-- Relations are stored canonical: `blocks` (blocker → blocked) and `duplicates` (dup → original) plus
-  symmetric `relates`. "Is blocked by" / "is duplicated by" store the row from the other side's
-  perspective; inverse labels are derived on read (already implemented in `buildDetail`).
-- A blocker in `done` status no longer counts as blocking.
+(none yet)
 
 ---
 
-Previous: **Phase 5 — Attachments — complete.**
-RustFS private bucket, two-phase presigned uploads (25 MB, blocked extensions, MIME sniffing),
-issue page upload/list/preview/delete, comment composer attachments, inline paste/drop images
-in the description editor (stored as issue-scoped attachments, validated on render),
-download through permission check + short-lived signed URL, orphan cleanup job, per-workspace
-quota. 20 attachment tests + 12 comment tests pass.
+Previous: **Phase 6 — Linked Issues — complete.**
+Canonical link storage in `issue_links` (`blocks` blocker → blocked, `duplicates` dup → original,
+symmetric `relates` with the lower UUID as source — enforced by the `issue_links_relates_canonical_check`
+constraint in migration 0003); self-links, duplicates and inverse pairs rejected; cross-project links
+within a workspace allowed, cross-workspace hidden as not found; live-search "Link issue" dialog
+(`searchLinkableIssuesAction`); per-chip remove; blocked badge on list rows (cards and issue header
+already had it); `link_added` / `link_removed` events on both issues; done blockers clear the badge.
+Relation labels are the full set: `blocks`, `is blocked by`, `relates to`, `duplicates`, `is duplicated by`
+(service, types, UI and plan agree). 6 new link tests; 145 tests pass in total.
 
 ## Completed phases
 
@@ -45,8 +49,18 @@ quota. 20 attachment tests + 12 comment tests pass.
 - [x] Phase 3 — Issues Core
 - [x] Phase 4 — Comments, Replies, Mentions, Notifications
 - [x] Phase 5 — Attachments
+- [x] Phase 6 — Linked Issues
 
 Caveats: deployment of the empty app to the server over HTTPS, Vercel email delivery, and Playwright end-to-end coverage are still follow-ups. The auth code still needs the manual security review noted above.
+
+---
+
+Previous: **Phase 5 — Attachments — complete.**
+RustFS private bucket, two-phase presigned uploads (25 MB, blocked extensions, MIME sniffing),
+issue page upload/list/preview/delete, comment composer attachments, inline paste/drop images
+in the description editor (stored as issue-scoped attachments, validated on render),
+download through permission check + short-lived signed URL, orphan cleanup job, per-workspace
+quota. 20 attachment tests + 12 comment tests pass.
 
 ---
 
