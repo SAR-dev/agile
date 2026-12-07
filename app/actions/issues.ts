@@ -5,7 +5,10 @@ import {
   archiveIssueSchema,
   createIssueSchema,
   labelMutationSchema,
+  linkIssueSchema,
+  searchIssuesSchema,
   setStatusSchema,
+  unlinkIssueSchema,
   updateIssueSchema,
   watcherSchema,
 } from "@/lib/issues/schemas";
@@ -87,5 +90,35 @@ export async function removeIssueLabelAction(input: unknown): Promise<ActionResu
     const updated = await service.removeLabel(ctx, data.workspaceId, data.key, data.labelId);
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+export async function createIssueLinkAction(input: unknown): Promise<ActionResult<service.IssueDetail>> {
+  return runAction(async () => {
+    const data = linkIssueSchema.parse(input);
+    const ctx = await requireCtx();
+    assertCan(ctx, "issue:view", { workspaceId: data.workspaceId });
+    const updated = await service.linkIssue(ctx, data.workspaceId, data.key, data.targetKey, data.relation);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function removeIssueLinkAction(input: unknown): Promise<ActionResult<service.IssueDetail>> {
+  return runAction(async () => {
+    const data = unlinkIssueSchema.parse(input);
+    const ctx = await requireCtx();
+    assertCan(ctx, "issue:view", { workspaceId: data.workspaceId });
+    const updated = await service.unlinkIssue(ctx, data.workspaceId, data.key, data.targetId, data.relation);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function searchLinkableIssuesAction(input: unknown): Promise<ActionResult<service.LinkableIssue[]>> {
+  return runAction(async () => {
+    const data = searchIssuesSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.searchIssues(ctx, data.workspaceId, data.query);
   });
 }
