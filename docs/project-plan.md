@@ -40,7 +40,7 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 | Hierarchy            | Fixed: Epic → Story/Task/Bug → Subtask                                                                                                        |
 | Replies              | One level only                                                                                                                                |
 | Statuses             | Fixed: To do, In progress, Done (custom columns later)                                                                                        |
-| Files                | S3-compatible storage (MinIO, self-hosted) via presigned URLs                                                                                 |
+| Files                | S3-compatible storage (RustFS, self-hosted) via presigned URLs                                                                                |
 | Theme                | Light only, one set of tokens                                                                                                                 |
 | Wiki editing         | Last-write-wins with conflict warning; Yjs co-editing later                                                                                   |
 | Search               | Postgres full-text search across issues and pages                                                                                             |
@@ -69,7 +69,7 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 | Auth                 | Custom: email codes, DB-backed sessions, `otplib` for TOTP                                                                                           |
 | Background jobs      | `pg-boss` (Postgres-backed queue, no Redis needed)                                                                                                   |
 | Email                | Nodemailer over SMTP (your own server or any provider)                                                                                               |
-| File storage         | MinIO (S3 API)                                                                                                                                       |
+| File storage         | RustFS (S3 API, https://rustfs.com)                                                                                                                  |
 | AI                   | Vercel AI SDK with the Anthropic provider (swappable for any OpenAI-compatible endpoint, e.g. a local Ollama); structured outputs validated with Zod |
 | Embeddings / vectors | pgvector inside Postgres; embedding model via Voyage AI or a local model (Claude has no embeddings endpoint)                                         |
 | Reverse proxy / TLS  | Caddy (automatic HTTPS)                                                                                                                              |
@@ -84,11 +84,11 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 ```
 Browser ──HTTPS──> Caddy ──> Next.js app (web + API)
                                ├── PostgreSQL (data, sessions, FTS, job queue)
-                               ├── MinIO (attachments)
+                               ├── RustFS (attachments)
                                └── Worker process (pg-boss: emails, digests, cleanup)
 ```
 
-**Docker Compose services:** `caddy`, `app`, `worker` (same image, different command), `postgres` (use the `pgvector/pgvector:pg16` image), `minio`, and optionally `ollama` if you want fully local models.
+**Docker Compose services:** `caddy`, `app`, `worker` (same image, different command), `postgres` (use the `pgvector/pgvector:pg16` image), `rustfs` (image `rustfs/rustfs`), and optionally `ollama` if you want fully local models.
 
 **Suggested repo layout**
 
@@ -682,7 +682,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 
 - Init Next.js + TypeScript, Biome (lint + format; enable the `next` and `react` rule domains), Tailwind, path aliases
 - Optional pre-commit hook (lefthook) running `biome check --staged`
-- Docker Compose: Postgres (pgvector image from the start), MinIO, app, worker, Caddy; `.env` handling and secrets
+- Docker Compose: Postgres (pgvector image from the start), RustFS, app, worker, Caddy; `.env` handling and secrets
 - Drizzle setup, first migration, seed script
 - pg-boss worker process and a test job
 - SMTP email sending with a template system (React Email or MJML) and a local mail catcher (Mailpit) for dev
@@ -799,7 +799,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 
 **Tasks**
 
-- MinIO bucket setup (private), presigned PUT upload from the browser
+- RustFS bucket setup (private), presigned PUT upload from the browser
 - Limits: 25 MB per file, blocked executable extensions, MIME sniffing on confirm
 - Upload via button, drag-and-drop, and paste into the editor; inline images; file list with size and uploader
 - Download through a permission check, then a short-lived signed URL
@@ -941,7 +941,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 - Security review: CSRF protection on mutations, security headers (CSP), cookie flags, upload validation, authorization tests for every route
 - Rate limits on all sensitive endpoints
 - AI review: injection and permission tests green, budget and rate limits verified, API key not exposed to the client bundle
-- Automated Postgres backups (`pg_dump` nightly + WAL optional) and MinIO bucket backup, **tested restore**
+- Automated Postgres backups (`pg_dump` nightly + WAL optional) and RustFS bucket backup, **tested restore**
 - Log rotation, health check endpoint, uptime monitoring, error tracking
 - Production Compose file, zero-downtime-ish deploys (build, migrate, restart), documented runbook
 - Email deliverability: SPF, DKIM, DMARC on the sending domain
@@ -1036,7 +1036,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 ## 9. Self-Hosting Operations
 
 - **Server:** 2 vCPU / 4 GB RAM is enough to start; add swap
-- **Backups:** nightly `pg_dump` and MinIO sync to a second location (another server or object storage); monthly restore test
+- **Backups:** nightly `pg_dump` and RustFS bucket sync to a second location (another server or object storage); monthly restore test
 - **Updates:** `docker compose pull && up -d` after migrations; keep the previous image tagged for rollback
 - **Monitoring:** health endpoint plus an external uptime check; disk-space alerts (uploads and DB growth)
 - **Email:** use a reputable SMTP relay if deliverability is a problem; always set SPF, DKIM, DMARC
@@ -1121,7 +1121,7 @@ This project is built with an AI coding model (for example Claude Code), with yo
 ```
 # Project: lightweight Jira + wiki
 Stack: Next.js (App Router), TypeScript, Postgres + pgvector, Drizzle, Tailwind, shadcn/ui, Biome, Vitest, Playwright
-Plan: read project-plan.md; the current phase is stated in PHASE.md (update it when a phase starts and ends)
+Plan: read project-plan.md; the current phase is stated in docs/phase.md (update it when a phase starts and ends)
 
 ## Commands
 biome ci . | tsc --noEmit | vitest run | playwright test | drizzle-kit generate | docker compose up -d
@@ -1168,7 +1168,7 @@ Project skills are in .claude/skills (project-conventions, db-schema-drizzle, au
 
 ### 13.3 Per-Phase Working Loop
 
-1. **Start:** update `PHASE.md` with the phase, its tasks and its "done when" criteria. Open a new branch (`phase-3-issues`).
+1. **Start:** update `docs/phase.md` with the phase, its tasks and its "done when" criteria. Open a new branch (`phase-3-issues`).
 2. **Write or refresh the skills** named on the phase's "Skills" line.
 3. **Plan first:** have the model propose the file-level plan and the schema or API changes; approve it before any code.
 4. **Build in small tasks:** one task per commit (for example "create-issue server action + tests").
@@ -1231,7 +1231,7 @@ As the repository grows, an AI model tends to forget the structure, re-read the 
 
 - **Hooks** in `.claude/settings.json`: run `biome check --write` after every edit, and block destructive commands (`rm -rf`, `docker compose down -v`, `DROP`, `TRUNCATE`, force push) so the guardrails in 13.6 are enforced, not just requested. Check the Claude Code documentation for the exact configuration format.
 - **Subagents** in `.claude/agents/`: a `reviewer` that checks a diff against the project skills and golden rules with a fresh context, and optionally a `test-writer`. A separate reviewer catches things the author-model overlooks.
-- **Plan mode and small sessions:** plan large changes before editing; start a fresh session per task and hand over through `PHASE.md` so context stays small.
+- **Plan mode and small sessions:** plan large changes before editing; start a fresh session per task and hand over through `docs/phase.md` so context stays small.
 - **Plugin directory:** it lists code-review (multiple review agents with confidence scoring), code-simplifier and GitHub integrations. Evaluate when you need them rather than installing up front.
 
 **How the tools fit together**
@@ -1249,6 +1249,6 @@ As the repository grows, an AI model tends to forget the structure, re-read the 
 | Phase 0                            | Context7 plus the `CLAUDE.md` rule; Biome-on-edit hook; destructive-command guard       | Fewer wrong or outdated API calls; formatting never needs a fix-up commit                                                                                                                                                                       |
 | Phase 2-3 (about 30+ source files) | Graphify in default mode; Serena with the TypeScript language server                    | Run the same 3 tasks (for example "add a field to issues end to end", "rename a helper used in many files", "explain how an invite is accepted") with and without each tool; keep it only if it cuts tokens or time, or avoids wrong-file edits |
 | Phase 3 onward                     | `reviewer` subagent run before each commit                                              | It finds real problems (missing workspace scope, missing `can()`, missing tests) more often than it produces noise                                                                                                                              |
-| Before Phase 11                    | Repomix snapshot (secrets excluded) for an independent architecture and security review | Review findings are tracked in `PHASE.md`                                                                                                                                                                                                       |
+| Before Phase 11                    | Repomix snapshot (secrets excluded) for an independent architecture and security review | Review findings are tracked in `docs/phase.md`                                                                                                                                                                                                  |
 
 Keep this list short: a tool that is not clearly helping after a week is removed.

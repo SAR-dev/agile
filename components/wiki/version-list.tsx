@@ -12,6 +12,8 @@ export type PageVersion = {
   label: string;
   savedAt: string;
   author: string;
+  /** Real user id when available (mock data reuses the name). */
+  authorId?: string;
   summary?: string;
   current?: boolean;
 };
@@ -51,7 +53,7 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
               <TableCell className="text-muted-foreground">{version.savedAt}</TableCell>
               <TableCell>
                 <span className="flex items-center gap-2">
-                  <UserAvatar id={version.author} name={version.author} className="size-5" />
+                  <UserAvatar id={version.authorId ?? version.author} name={version.author} className="size-5" />
                   {version.author}
                 </span>
               </TableCell>

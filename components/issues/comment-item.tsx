@@ -235,6 +235,7 @@ type CommentThreadProps = {
   comments: CommentData[];
   workspaceId: string;
   issueKey: string;
+  issueId?: string;
   members?: MentionMember[];
   viewerId?: string;
   canModerate?: boolean;
@@ -242,13 +243,22 @@ type CommentThreadProps = {
 };
 
 /** Composer plus the newest-first discussion list; used on the full page and in the side panel. */
-function CommentThread({ comments, workspaceId, issueKey, members = [], viewerId, canModerate = false, className }: CommentThreadProps) {
+function CommentThread({
+  comments,
+  workspaceId,
+  issueKey,
+  issueId,
+  members = [],
+  viewerId,
+  canModerate = false,
+  className,
+}: CommentThreadProps) {
   const router = useRouter();
   const context = { workspaceId, issueKey, members };
   const ordered = [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
-      <CommentComposer {...context} onSuccess={() => router.refresh()} />
+      <CommentComposer {...context} issueId={issueId} onSuccess={() => router.refresh()} />
       {ordered.length === 0 ? <p className="text-sm text-muted-foreground">No comments yet. Start the conversation.</p> : null}
       {ordered.length > 0 ? (
         <div className="flex flex-col rounded-lg border border-border bg-card px-3">

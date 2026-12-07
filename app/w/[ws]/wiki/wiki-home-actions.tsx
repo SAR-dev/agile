@@ -4,12 +4,12 @@ import { FileText, Plus, Search, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
+import { createSpaceAction } from "@/app/actions/wiki";
 import { SparklesButton } from "@/components/ai/sparkles-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export type SpaceItem = {
   id: string;
@@ -25,19 +25,20 @@ export type PageItem = { id: string; spaceKey: string; title: string; excerpt: s
 
 type WikiHomeActionsProps = {
   workspaceSlug: string;
+  workspaceId: string;
   spaces: SpaceItem[];
   pages: PageItem[];
   isOwner: boolean;
 };
 
-export function WikiHomeActions({ workspaceSlug, spaces, pages, isOwner }: WikiHomeActionsProps) {
+export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isOwner }: WikiHomeActionsProps) {
   const router = useRouter();
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [createOpen, setCreateOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [key, setKey] = React.useState("");
-  const [access, setAccess] = React.useState("view");
+  const [creating, setCreating] = React.useState(false);
 
   const search = query.trim().toLowerCase();
   const matchedSpaces = search
@@ -45,7 +46,7 @@ export function WikiHomeActions({ workspaceSlug, spaces, pages, isOwner }: WikiH
     : spaces;
   const matchedPages = search ? pages.filter((page) => `${page.title} ${page.excerpt}`.toLowerCase().includes(search)) : [];
 
-  const createSpace = (event: React.FormEvent<HTMLFormElement>) => {
+  const createSpace = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmedName = name.trim();
     const trimmedKey = key.trim().toUpperCase();
@@ -53,10 +54,18 @@ export function WikiHomeActions({ workspaceSlug, spaces, pages, isOwner }: WikiH
       toast.error("Enter a name and a key of 2–10 uppercase letters or digits");
       return;
     }
-    toast.success(`Space ${trimmedKey} created with ${access} access`);
+    setCreating(true);
+    const result = await createSpaceAction({ workspaceId, key: trimmedKey, name: trimmedName, description: null });
+    setCreating(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
     setCreateOpen(false);
     setName("");
     setKey("");
+    toast.success(`Space ${trimmedKey} created`);
+    router.refresh();
   };
 
   return (
@@ -136,24 +145,13 @@ export function WikiHomeActions({ workspaceSlug, spaces, pages, isOwner }: WikiH
                 <Label htmlFor="space-key">Key</Label>
                 <Input id="space-key" placeholder="RES" value={key} onChange={(event) => setKey(event.target.value.toUpperCase())} />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="space-access">Default access</Label>
-                <Select value={access} onValueChange={setAccess}>
-                  <SelectTrigger id="space-access">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No access</SelectItem>
-                    <SelectItem value="view">Can view</SelectItem>
-                    <SelectItem value="edit">Can edit</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
               <DialogFooter>
                 <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit">Create space</Button>
+                <Button type="submit" disabled={creating}>
+                  Create space
+                </Button>
               </DialogFooter>
             </form>
           </DialogContent>

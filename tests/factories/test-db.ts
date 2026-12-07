@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
@@ -11,6 +14,18 @@ import { env } from "@/lib/env";
 export const testPool = new pg.Pool({ connectionString: env.TEST_DATABASE_URL });
 export const testDb = drizzle(testPool);
 
+// The migration that seeds the global (workspace_id = null) built-in templates.
+const builtinTemplatesMigration = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../db/migrations/0004_builtin_templates.sql",
+);
+
+let builtinTemplatesSql: Promise<string> | null = null;
+function builtinTemplatesSeed(): Promise<string> {
+  builtinTemplatesSql ??= readFile(builtinTemplatesMigration, "utf8");
+  return builtinTemplatesSql;
+}
+
 export async function resetTestDb(): Promise<void> {
   const expected = new URL(env.TEST_DATABASE_URL).pathname.slice(1);
   const result = await testDb.execute(sql`SELECT current_database() AS name`);
@@ -21,4 +36,7 @@ export async function resetTestDb(): Promise<void> {
   await testDb.execute(
     sql`TRUNCATE TABLE invites, memberships, workspaces, labels, projects, stars, space_members, spaces, sessions, users RESTART IDENTITY CASCADE`,
   );
+  // Built-in templates are global seed data (workspace_id = null); the TRUNCATE above
+  // cascades to page_templates, so reseed them (the statement is idempotent).
+  await testPool.query(await builtinTemplatesSeed());
 }

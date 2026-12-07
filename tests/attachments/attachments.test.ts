@@ -1,0 +1,447 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { confirmUploadAction, deleteAttachmentAction, linkCommentAttachmentsAction, requestUploadAction } from "@/app/actions/attachments";
+import { GET as downloadGet } from "@/app/api/attachments/[id]/download/route";
+import { db } from "@/db/index";
+import { attachments } from "@/db/schema/attachments";
+import { comments } from "@/db/schema/comments";
+import { issueEvents } from "@/db/schema/issues";
+import { listForPage } from "@/lib/attachments/service";
+import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import type { Ctx } from "@/lib/permissions/can";
+import { BUCKET, ensureBucket } from "@/lib/storage/s3";
+import { createPage, createSpace, setSpaceMember } from "@/lib/wiki/service";
+import { createIssue } from "../factories/issues";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (state.jar.has(name) ? { name, value: state.jar.get(name) } : undefined),
+    set: (name: string, value: string) => state.jar.set(name, value),
+    delete: (name: string) => state.jar.delete(name),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("pg-boss", () => ({
+  default: class {
+    async start() {}
+    async send() {}
+  },
+}));
+
+const PNG_1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const ELF_BYTES = Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01, 0x01, 0x00, ...Array(20).fill(0)]);
+
+async function login(user: { id: string }) {
+  const { token } = await createSession(user.id);
+  state.jar.set(SESSION_COOKIE, token);
+}
+function logout() {
+  state.jar.delete(SESSION_COOKIE);
+}
+
+type Setup = {
+  owner: { id: string };
+  member: { id: string };
+  outsider: { id: string };
+  workspaceId: string;
+  issueId: string;
+  otherIssueId: string;
+  ctx: (user: { id: string }, role: "owner" | "member", workspaceId?: string) => Ctx;
+};
+
+async function setup(): Promise<Setup> {
+  const owner = await createUser({ name: "Owner" });
+  const member = await createUser({ name: "Member" });
+  const outsider = await createUser({ name: "Outsider" });
+  const workspace = await createWorkspace({ ownerId: owner.id });
+  await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+  const issue = await createIssue({ projectId: project.id, reporterId: owner.id });
+  const otherWorkspace = await createWorkspace({ ownerId: outsider.id });
+  const otherProject = await createProject({ workspaceId: otherWorkspace.id, key: "OPS" });
+  const otherIssue = await createIssue({ projectId: otherProject.id, reporterId: outsider.id });
+  const ctx = (user: { id: string }, role: "owner" | "member", ws = workspace.id): Ctx => ({
+    userId: user.id,
+    memberships: new Map([[ws, role]]),
+  });
+  return { owner, member, outsider, workspaceId: workspace.id, issueId: issue.id, otherIssueId: otherIssue.id, ctx };
+}
+
+/** Create a space and a page in the workspace; returns the page id. */
+async function withPage(s: Setup): Promise<string> {
+  const ownerCtx = s.ctx(s.owner, "owner");
+  await createSpace(ownerCtx, s.workspaceId, { key: "DOC", name: "Docs" });
+  const page = await createPage(ownerCtx, s.workspaceId, "DOC", { title: "Home" });
+  return page.id;
+}
+
+/** Request an upload and PUT the bytes to the presigned URL. */
+async function uploadBytes(user: { id: string }, issueId: string, filename: string, bytes: Buffer, mimeType = "application/octet-stream") {
+  await login(user);
+  const result = await requestUploadAction({ issueId, filename, sizeBytes: bytes.length, mimeType });
+  if (!result.ok) throw new Error(`requestUpload failed: ${JSON.stringify(result)}`);
+  const put = await fetch(result.data.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": result.data.contentType },
+    body: new Uint8Array(bytes),
+  });
+  expect(put.status).toBe(200);
+  return result.data;
+}
+
+beforeAll(async () => {
+  await ensureBucket();
+});
+
+beforeEach(async () => {
+  state.jar.clear();
+  await resetTestDb();
+});
+
+describe("requestUploadAction", () => {
+  it("rejects unauthenticated callers", async () => {
+    const { issueId } = await setup();
+    logout();
+    const result = await requestUploadAction({ issueId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("unauthorized");
+  });
+
+  it("hides other workspaces as not found and writes nothing", async () => {
+    const s = await setup();
+    await login(s.outsider);
+    const result = await requestUploadAction({ issueId: s.issueId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("not_found");
+    const rows = await db.select({ id: attachments.id }).from(attachments);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("lets a member request an upload and creates a pending row", async () => {
+    const s = await setup();
+    const request = await uploadBytes(s.member, s.issueId, "chart.png", PNG_1x1, "image/png");
+    const rows = await db.select().from(attachments);
+    const row = rows.find((r) => r.id === request.attachmentId);
+    expect(row).toBeDefined();
+    expect(row?.status).toBe("pending");
+    expect(row?.issueId).toBe(s.issueId);
+    expect(request.uploadUrl).toContain(BUCKET);
+  });
+
+  it("rejects blocked executable extensions", async () => {
+    const s = await setup();
+    await login(s.member);
+    const result = await requestUploadAction({
+      issueId: s.issueId,
+      filename: "tool.exe",
+      sizeBytes: 10,
+      mimeType: "application/x-dosexec",
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("validation");
+    const rows = await db.select({ id: attachments.id }).from(attachments);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("rejects files above the 25 MB limit", async () => {
+    const s = await setup();
+    await login(s.member);
+    const result = await requestUploadAction({
+      issueId: s.issueId,
+      filename: "big.bin",
+      sizeBytes: 26 * 1024 * 1024,
+      mimeType: "application/octet-stream",
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("validation");
+  });
+
+  it("enforces the workspace storage quota", async () => {
+    const s = await setup();
+    // The schema caps each row at the 25 MB file limit, so simulate a full
+    // quota with many capped rows (205 × 25 MB > 5 GB).
+    const rows = Array.from({ length: 205 }, (_, i) => ({
+      workspaceId: s.workspaceId,
+      uploaderId: s.owner.id,
+      issueId: s.issueId,
+      filename: `big-${i}.bin`,
+      mimeType: "application/octet-stream",
+      sizeBytes: 25 * 1024 * 1024,
+      storageKey: `${s.workspaceId}/preexisting/${s.issueId}/big-${i}.bin`,
+      status: "ready" as const,
+    }));
+    await db.insert(attachments).values(rows);
+    await login(s.member);
+    const result = await requestUploadAction({ issueId: s.issueId, filename: "a.png", sizeBytes: 100, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.message).toMatch(/quota/i);
+  });
+
+  it("requires exactly one of issueId or pageId", async () => {
+    const s = await setup();
+    const page = await withPage(s);
+    await login(s.member);
+    const both = await requestUploadAction({
+      issueId: s.issueId,
+      pageId: page,
+      filename: "a.png",
+      sizeBytes: 10,
+      mimeType: "image/png",
+    });
+    expect(both.ok).toBe(false);
+    if (!both.ok) expect(both.error.code).toBe("validation");
+    const neither = await requestUploadAction({ filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(neither.ok).toBe(false);
+    if (!neither.ok) expect(neither.error.code).toBe("validation");
+  });
+});
+
+describe("confirmUploadAction", () => {
+  it("confirms a real upload, sniffs the MIME type and logs an event", async () => {
+    const s = await setup();
+    const request = await uploadBytes(s.member, s.issueId, "chart.png", PNG_1x1, "image/png");
+    const result = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.mimeType).toBe("image/png");
+      expect(result.data.sizeBytes).toBe(PNG_1x1.length);
+      expect(result.data.kind).toBe("image");
+    }
+    const events = await db.select().from(issueEvents);
+    expect(events.some((e) => e.type === "attachment_added")).toBe(true);
+  });
+
+  it("falls back to the extension MIME for un-sniffable text files", async () => {
+    const s = await setup();
+    const bytes = Buffer.from("hello world");
+    const request = await uploadBytes(s.member, s.issueId, "notes.txt", bytes, "text/x-custom");
+    const result = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.mimeType).toBe("text/plain");
+  });
+
+  it("fails when the bytes were never uploaded", async () => {
+    const s = await setup();
+    // Request an upload but skip the PUT, so the object never arrives.
+    await login(s.member);
+    const notConfirmed = await requestUploadAction({
+      issueId: s.issueId,
+      filename: "never.png",
+      sizeBytes: PNG_1x1.length,
+      mimeType: "image/png",
+    });
+    expect(notConfirmed.ok).toBe(true);
+    if (!notConfirmed.ok) return;
+    const result = await confirmUploadAction({ attachmentId: notConfirmed.data.attachmentId });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("validation");
+  });
+
+  it("rejects executable bytes disguised with a text extension", async () => {
+    const s = await setup();
+    const request = await uploadBytes(s.member, s.issueId, "notes.txt", ELF_BYTES, "text/plain");
+    const result = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("validation");
+    const rows = await db.select({ id: attachments.id }).from(attachments);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("lets only the uploader confirm their upload", async () => {
+    const s = await setup();
+    const request = await uploadBytes(s.member, s.issueId, "a.png", PNG_1x1, "image/png");
+    await login(s.owner);
+    const result = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("forbidden");
+  });
+
+  it("hides other workspaces as not found", async () => {
+    const s = await setup();
+    // The outsider owns the other workspace, so they can upload there.
+    const request = await uploadBytes(s.outsider, s.otherIssueId, "a.png", PNG_1x1, "image/png");
+    await login(s.member);
+    const hidden = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(hidden.ok).toBe(false);
+    if (!hidden.ok) expect(hidden.error.code).toBe("not_found");
+  });
+});
+
+describe("download route", () => {
+  async function readyAttachment(user: { id: string }, issueId: string) {
+    const request = await uploadBytes(user, issueId, "chart.png", PNG_1x1, "image/png");
+    const result = await confirmUploadAction({ attachmentId: request.attachmentId });
+    if (!result.ok) throw new Error("confirm failed");
+    return result.data;
+  }
+
+  it("rejects unauthenticated downloads", async () => {
+    await setup();
+    logout();
+    const response = await downloadGet(new Request("http://localhost/api/attachments/any-id/download"), {
+      params: Promise.resolve({ id: "any-id" }),
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it("returns 404 for attachments in other workspaces", async () => {
+    const s = await setup();
+    const attachment = await readyAttachment(s.owner, s.issueId);
+    await login(s.outsider);
+    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), {
+      params: Promise.resolve({ id: attachment.id }),
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it("redirects a workspace member to a short-lived signed URL", async () => {
+    const s = await setup();
+    const attachment = await readyAttachment(s.owner, s.issueId);
+    await login(s.member);
+    const response = await downloadGet(new Request("http://localhost/api/attachments/x/download"), {
+      params: Promise.resolve({ id: attachment.id }),
+    });
+    expect(response.status).toBe(302);
+    const location = response.headers.get("location");
+    expect(location).toContain(BUCKET);
+    expect(location).toContain("X-Amz-Signature");
+  });
+});
+
+describe("deleteAttachmentAction", () => {
+  async function readyAttachment(user: { id: string }, issueId: string) {
+    const request = await uploadBytes(user, issueId, "chart.png", PNG_1x1, "image/png");
+    const result = await confirmUploadAction({ attachmentId: request.attachmentId });
+    if (!result.ok) throw new Error("confirm failed");
+    return result.data;
+  }
+
+  it("lets the uploader delete their attachment", async () => {
+    const s = await setup();
+    const attachment = await readyAttachment(s.member, s.issueId);
+    await login(s.member);
+    const result = await deleteAttachmentAction({ attachmentId: attachment.id });
+    expect(result.ok).toBe(true);
+    const rows = await db.select().from(attachments);
+    const row = rows.find((r) => r.id === attachment.id);
+    expect(row?.deletedAt).not.toBeNull();
+  });
+
+  it("blocks a member from deleting someone else's attachment", async () => {
+    const s = await setup();
+    const attachment = await readyAttachment(s.owner, s.issueId);
+    await login(s.member);
+    const result = await deleteAttachmentAction({ attachmentId: attachment.id });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("forbidden");
+  });
+
+  it("lets an owner delete any attachment in the workspace", async () => {
+    const s = await setup();
+    const attachment = await readyAttachment(s.member, s.issueId);
+    await login(s.owner);
+    const result = await deleteAttachmentAction({ attachmentId: attachment.id });
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("linkCommentAttachmentsAction", () => {
+  it("links issue-scoped uploads to a comment", async () => {
+    const s = await setup();
+    const request = await uploadBytes(s.member, s.issueId, "chart.png", PNG_1x1, "image/png");
+    const confirmed = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(confirmed.ok).toBe(true);
+    const [comment] = await db
+      .insert(comments)
+      .values({ issueId: s.issueId, authorId: s.owner.id, bodyJson: { type: "doc", content: [] }, bodyText: "look at this" })
+      .returning();
+    await login(s.member);
+    const result = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: [request.attachmentId] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.linked).toBe(1);
+    const rows = await db.select().from(attachments);
+    const row = rows.find((r) => r.id === request.attachmentId);
+    expect(row?.commentId).toBe(comment.id);
+    // The single-parent constraint moves it off the issue scope.
+    expect(row?.issueId).toBeNull();
+  });
+
+  it("rejects links to comments in other workspaces", async () => {
+    const s = await setup();
+    const request = await uploadBytes(s.member, s.issueId, "chart.png", PNG_1x1, "image/png");
+    const otherWorkspace = await createWorkspace({ ownerId: s.outsider.id });
+    const otherProject = await createProject({ workspaceId: otherWorkspace.id, key: "OPS" });
+    const otherIssue = await createIssue({ projectId: otherProject.id, reporterId: s.outsider.id });
+    const [comment] = await db
+      .insert(comments)
+      .values({ issueId: otherIssue.id, authorId: s.outsider.id, bodyJson: { type: "doc", content: [] }, bodyText: "x" })
+      .returning();
+    await login(s.member);
+    const result = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: [request.attachmentId] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("not_found");
+  });
+});
+
+describe("page uploads", () => {
+  async function uploadPageBytes(user: { id: string }, pageId: string, filename: string, bytes: Buffer, mimeType = "image/png") {
+    await login(user);
+    const result = await requestUploadAction({ pageId, filename, sizeBytes: bytes.length, mimeType });
+    if (!result.ok) throw new Error(`requestUpload failed: ${JSON.stringify(result)}`);
+    const put = await fetch(result.data.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": result.data.contentType },
+      body: new Uint8Array(bytes),
+    });
+    expect(put.status).toBe(200);
+    return result.data;
+  }
+
+  it("lets a space editor upload, confirm, and list on the page", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    const request = await uploadPageBytes(s.member, pageId, "chart.png", PNG_1x1);
+    const confirmed = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(confirmed.ok).toBe(true);
+    const rows = await db.select().from(attachments);
+    const row = rows.find((r) => r.id === request.attachmentId);
+    expect(row?.pageId).toBe(pageId);
+    expect(row?.issueId).toBeNull();
+    const listed = await listForPage(s.ctx(s.member, "member"), pageId);
+    expect(listed).toHaveLength(1);
+    expect(listed[0].name).toBe("chart.png");
+    expect(listed[0].uploadedBy.name).toBe("Member");
+  });
+
+  it("lets viewers list a page but not upload to it", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    const viewer = await createUser({ name: "Viewer" });
+    await createMembership({ workspaceId: s.workspaceId, userId: viewer.id, role: "member" });
+    await setSpaceMember(s.ctx(s.owner, "owner"), s.workspaceId, "DOC", viewer.id, "view");
+    await login(viewer);
+    const result = await requestUploadAction({ pageId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("forbidden");
+    const listed = await listForPage(s.ctx(viewer, "member"), pageId);
+    expect(listed).toHaveLength(0);
+  });
+
+  it("hides other workspaces' pages as not found and writes nothing", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    await login(s.outsider);
+    const result = await requestUploadAction({ pageId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("not_found");
+    const rows = await db.select({ id: attachments.id }).from(attachments);
+    expect(rows).toHaveLength(0);
+  });
+});

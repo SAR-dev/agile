@@ -24,31 +24,66 @@ const DEMO_ISSUES: LinkableIssue[] = [
 type LinkIssueDialogProps = {
   children?: React.ReactNode;
   issues?: LinkableIssue[];
-  onLink?: (issue: LinkableIssue, relation: IssueRelation) => void;
+  /** When provided, results come from this search (debounced) instead of filtering `issues`. */
+  searchIssues?: (query: string) => Promise<LinkableIssue[]>;
+  /** Return false to keep the dialog open after a failed link. */
+  onLink?: (issue: LinkableIssue, relation: IssueRelation) => boolean | undefined | Promise<boolean | undefined>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   className?: string;
 };
 
 /** Search an issue, pick a relation, then link it. */
-function LinkIssueDialog({ children, issues = DEMO_ISSUES, onLink, open, onOpenChange, className }: LinkIssueDialogProps) {
+function LinkIssueDialog({ children, issues = DEMO_ISSUES, searchIssues, onLink, open, onOpenChange, className }: LinkIssueDialogProps) {
   const [internalOpen, setInternalOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [relation, setRelation] = React.useState<IssueRelation>("relates to");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [remote, setRemote] = React.useState<LinkableIssue[] | null>(null);
+  const [searching, setSearching] = React.useState(false);
+  const [linking, setLinking] = React.useState(false);
+  const requestRef = React.useRef(0);
   const isOpen = open ?? internalOpen;
   const changeOpen = (next: boolean) => {
     setInternalOpen(next);
     onOpenChange?.(next);
+    if (next) {
+      setQuery("");
+      setSelectedId(null);
+    }
   };
+  React.useEffect(() => {
+    if (!searchIssues || !isOpen) return;
+    const handle = setTimeout(() => {
+      const request = ++requestRef.current;
+      setSearching(true);
+      searchIssues(query)
+        .then((results) => {
+          if (requestRef.current === request) setRemote(results);
+        })
+        .catch(() => {
+          if (requestRef.current === request) setRemote([]);
+        })
+        .finally(() => {
+          if (requestRef.current === request) setSearching(false);
+        });
+    }, 250);
+    return () => clearTimeout(handle);
+  }, [searchIssues, query, isOpen]);
   const term = query.trim().toLowerCase();
-  const results = issues.filter(
-    (issue) =>
-      !term || issue.title.toLowerCase().includes(term) || formatIssueKey(issue.projectKey, issue.number).toLowerCase().includes(term),
-  );
-  const selected = issues.find((issue) => issue.id === selectedId);
-  const link = () => {
-    if (selected) onLink?.(selected, relation);
+  const results = searchIssues
+    ? (remote ?? [])
+    : issues.filter(
+        (issue) =>
+          !term || issue.title.toLowerCase().includes(term) || formatIssueKey(issue.projectKey, issue.number).toLowerCase().includes(term),
+      );
+  const selected = results.find((issue) => issue.id === selectedId);
+  const link = async () => {
+    if (!selected || linking) return;
+    setLinking(true);
+    const result = await onLink?.(selected, relation);
+    setLinking(false);
+    if (result === false) return;
     changeOpen(false);
     setSelectedId(null);
   };
@@ -94,7 +129,10 @@ function LinkIssueDialog({ children, issues = DEMO_ISSUES, onLink, open, onOpenC
           aria-label="Issues"
           className="max-h-56 overflow-y-auto rounded-lg border border-border"
         >
-          {results.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No issues match “{query}”.</p> : null}
+          {searching ? <p className="p-3 text-sm text-muted-foreground">Searching…</p> : null}
+          {!searching && results.length === 0 ? (
+            <p className="p-3 text-sm text-muted-foreground">{term ? <>No issues match “{query}”.</> : "No issues found."}</p>
+          ) : null}
           {results.map((issue) => (
             <button
               key={issue.id}
@@ -116,8 +154,8 @@ function LinkIssueDialog({ children, issues = DEMO_ISSUES, onLink, open, onOpenC
           <Button type="button" variant="secondary" onClick={() => changeOpen(false)}>
             Cancel
           </Button>
-          <Button type="button" disabled={!selected} onClick={link}>
-            Link issue
+          <Button type="button" disabled={!selected || linking} onClick={() => void link()}>
+            {linking ? "Linking…" : "Link issue"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -16,10 +16,9 @@ if [ ! -f .env.production ]; then
     -e 's|@localhost:55432/|@postgres:5432/|g' \
     -e 's|^SMTP_HOST=localhost|SMTP_HOST=mailpit|' \
     -e 's|^SMTP_PORT=11025|SMTP_PORT=1025|' \
-    -e 's|^MINIO_ENDPOINT=http://localhost:9000|MINIO_ENDPOINT=http://minio:9000|' \
-    -e 's|^APP_URL=http://localhost:3000|APP_URL=https://localhost|' \
+    -e 's|^RUSTFS_ENDPOINT=http://localhost:9000|RUSTFS_ENDPOINT=http://rustfs:9000|' \
     .env.example > .env.production
-  printf '\nDOMAIN=localhost\nAPP_IMAGE=jira-wiki:dev\n' >> .env.production
+  printf '\nAPP_IMAGE=jira-wiki:dev\n' >> .env.production
   echo "Created .env.production from .env.example with Compose service hosts"
 fi
 

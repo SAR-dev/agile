@@ -1,0 +1,18 @@
+# Override for host development (pnpm dev on the host, services in Docker).
+# Publishes Postgres and RustFS on the ports the app expects from the host,
+# matching the defaults in .env.example / lib/env.ts.
+#
+# Usage:
+#   docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml \
+#     --profile dev up -d postgres rustfs mailpit
+name: jira-wiki
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:55432:5432"
+
+  rustfs:
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"

@@ -6,6 +6,30 @@ const nodemailer = require("nodemailer");
 const pino = require("pino");
 const PgBoss = require("pg-boss");
 const { Pool } = require("pg");
+const { CreateBucketCommand, DeleteObjectCommand, HeadBucketCommand, S3Client } = require("@aws-sdk/client-s3");
+
+/**
+ * RustFS (S3) access for the attachment jobs. The worker only ever touches
+ * orphaned objects; live downloads go through presigned URLs in the app.
+ */
+const s3 = new S3Client({
+  endpoint: process.env.RUSTFS_ENDPOINT || "http://localhost:9000",
+  credentials: {
+    accessKeyId: process.env.RUSTFS_ACCESS_KEY || "dev",
+    secretAccessKey: process.env.RUSTFS_SECRET_KEY || "dev-secret-change-me",
+  },
+  forcePathStyle: true,
+  region: "us-east-1",
+});
+const BUCKET = process.env.RUSTFS_BUCKET || "attachments";
+
+async function ensureBucket() {
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket: BUCKET }));
+  } catch {
+    await s3.send(new CreateBucketCommand({ Bucket: BUCKET }));
+  }
+}
 
 const logger = pino({
   level: process.env.NODE_ENV === "test" ? "silent" : "info",
@@ -67,6 +91,38 @@ async function handleCleanup() {
   }
 }
 
+/**
+ * Remove orphaned attachment objects: uploads that stayed `pending` (the
+ * browser never finished the PUT/confirm) and soft-deleted rows whose object
+ * delete failed earlier. Hard-deletes the rows once the object is gone.
+ */
+async function handleOrphanAttachments() {
+  const client = await pool.connect();
+  try {
+    const pending = await client.query(
+      "SELECT id, storage_key FROM attachments WHERE status = 'pending' AND deleted_at IS NULL AND created_at < now() - interval '1 hour'",
+    );
+    const deleted = await client.query(
+      "SELECT id, storage_key FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at < now() - interval '1 day'",
+    );
+    let objects = 0;
+    let rows = 0;
+    for (const row of [...pending.rows, ...deleted.rows]) {
+      try {
+        await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: row.storage_key }));
+        await client.query("DELETE FROM attachments WHERE id = $1", [row.id]);
+        objects += 1;
+        rows += 1;
+      } catch (error) {
+        logger.warn({ err: error, attachmentId: row.id }, "orphan attachment cleanup failed for one row");
+      }
+    }
+    logger.info({ objects, rows }, "orphan attachments cleaned");
+  } finally {
+    client.release();
+  }
+}
+
 let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
@@ -91,9 +147,18 @@ process.on("SIGINT", () => void shutdown("SIGINT"));
 async function main() {
   boss.on("error", (error) => logger.error({ err: error }, "queue error"));
   await boss.start();
+  // schedule() requires the queues to exist; create them explicitly so the
+  // worker can start on a fresh database (send-only queues would otherwise
+  // only appear after the app's first email). Idempotent if they exist.
+  await boss.createQueue("email.send");
+  await boss.createQueue("cleanup.expired");
+  await boss.createQueue("cleanup.attachments");
+  await ensureBucket();
   await boss.work("email.send", handleEmail);
   await boss.work("cleanup.expired", handleCleanup);
+  await boss.work("cleanup.attachments", handleOrphanAttachments);
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
+  await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
   logger.info("worker ready");
 }
 

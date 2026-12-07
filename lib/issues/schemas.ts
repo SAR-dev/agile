@@ -32,5 +32,10 @@ export const archiveIssueSchema = keyScope;
 export const watcherSchema = keyScope;
 export const labelMutationSchema = keyScope.extend({ labelId: z.uuid() });
 
+export const linkRelation = z.enum(["blocks", "is blocked by", "relates to", "duplicates", "is duplicated by"]);
+export const linkIssueSchema = keyScope.extend({ targetKey: issueKeySchema, relation: linkRelation });
+export const unlinkIssueSchema = keyScope.extend({ targetId: z.uuid(), relation: linkRelation });
+export const searchIssuesSchema = scope.extend({ query: z.string().max(100).default("") });
+
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;

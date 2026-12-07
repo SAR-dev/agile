@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 import { db } from "@/db/index";
 import { sessions } from "@/db/schema/identity";
 import { newToken } from "@/lib/auth/crypto";
-import { env } from "@/lib/env";
 import { now } from "@/lib/time";
 
 export const SESSION_COOKIE = "__Host-session";
@@ -94,9 +93,11 @@ export async function createSession(userId: string, opts: SessionOptions = {}): 
 }
 
 export function sessionCookieOptions() {
+  // The __Host- prefix requires the Secure attribute unconditionally, otherwise
+  // browsers drop the cookie entirely (dev uses http://localhost, a secure context).
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === "production",
+    secure: true,
     sameSite: "lax" as const,
     path: "/",
     maxAge: SESSION_TTL_MS / 1000,

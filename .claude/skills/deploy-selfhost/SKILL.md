@@ -10,15 +10,15 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 
 ## Services
 
-| Service    | Image / source                                | Notes                                                                    |
-| ---------- | --------------------------------------------- | ------------------------------------------------------------------------ |
-| `caddy`    | `caddy:2`                                     | Reverse proxy, automatic HTTPS, only service with public ports (80, 443) |
-| `app`      | built from `docker/Dockerfile`                | Next.js server                                                           |
-| `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, embeddings, cleanup                                 |
-| `postgres` | `pgvector/pgvector:pg16`                      | Data volume; not exposed publicly                                        |
-| `minio`    | `minio/minio`                                 | Private bucket for attachments; not exposed publicly                     |
-| `mailpit`  | `axllent/mailpit`                             | **Development only**                                                     |
-| `ollama`   | optional                                      | Only if using fully local AI models                                      |
+| Service    | Image / source                                | Notes                                                                            |
+| ---------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
+| `caddy`    | `caddy:2`                                     | Reverse proxy, automatic HTTPS, only service with public ports (80, 443)         |
+| `app`      | built from `docker/Dockerfile`                | Next.js server                                                                   |
+| `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, embeddings, cleanup                                         |
+| `postgres` | `pgvector/pgvector:pg16`                      | Data volume; not exposed publicly                                                |
+| `rustfs`   | `rustfs/rustfs` (pin a version tag)           | S3-compatible object store; private bucket for attachments; not exposed publicly |
+| `mailpit`  | `axllent/mailpit`                             | **Development only**                                                             |
+| `ollama`   | optional                                      | Only if using fully local AI models                                              |
 
 Internal services talk over the Compose network; only Caddy publishes ports.
 
@@ -61,12 +61,15 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
     restart: unless-stopped
-  minio:
-    image: minio/minio
+  rustfs:
+    image: rustfs/rustfs:1.0.7
     command: server /data
-    volumes: [minio_data:/data]
+    environment:
+      RUSTFS_ROOT_USER: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY}
+    volumes: [rustfs_data:/data]
     restart: unless-stopped
-volumes: { caddy_data: {}, caddy_config: {}, pg_data: {}, minio_data: {} }
+volumes: { caddy_data: {}, caddy_config: {}, pg_data: {}, rustfs_data: {} }
 secrets:
   pg_password: { file: ./secrets/pg_password }
 ```
@@ -90,7 +93,7 @@ Add the Content-Security-Policy in the app (so it can use nonces), not here.
 ## Environment and secrets
 
 - `.env.production` and `secrets/` are never committed. Commit `.env.example` with every variable name and a safe placeholder.
-- Required secrets: database password, `AUTH_SECRET` (code HMAC), `TOTP_ENC_KEY` (32 bytes), SMTP credentials, MinIO keys, AI provider key (optional).
+- Required secrets: database password, `AUTH_SECRET` (code HMAC), `TOTP_ENC_KEY` (32 bytes), SMTP credentials, RustFS keys, AI provider key (optional).
 - Rotating a secret is a documented step in the runbook; changing `TOTP_ENC_KEY` requires re-encrypting stored secrets.
 
 ## Release procedure
@@ -107,7 +110,7 @@ Migrations must be backward compatible with the previous app version when possib
 ## Backups
 
 - **Postgres:** nightly `pg_dump -Fc` to a directory outside the Docker volume, copied to a second location (another server or object storage). Keep 14 daily and 8 weekly copies.
-- **MinIO:** nightly `mc mirror` of the bucket to the second location.
+- **RustFS:** nightly sync of the bucket to the second location (S3 `sync` with the AWS CLI or `s3cmd`; any S3-compatible tooling works).
 - **Restore test:** monthly, restore the latest backup into a scratch environment and check that login and a few issues and attachments work. A backup that was never restored is not a backup.
 - Backup scripts live in `scripts/`, log their result, and alert on failure.
 
@@ -121,7 +124,7 @@ Migrations must be backward compatible with the previous app version when possib
 ## Do not
 
 - Run `docker compose down -v`, `docker volume rm`, `DROP`, or `TRUNCATE` on a server without explicit approval from the user.
-- Expose Postgres or MinIO ports publicly.
+- Expose Postgres or RustFS ports publicly.
 - Put secrets in the Dockerfile, the image, or the compose file.
 - Use `latest` tags for production images.
 - Run migrations automatically on app start in production.
