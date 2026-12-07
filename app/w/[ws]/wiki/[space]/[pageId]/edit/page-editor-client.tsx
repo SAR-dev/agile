@@ -82,11 +82,18 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
 
   // Seeded once at mount; the editor owns the content afterwards.
+  // generateHTML needs the browser DOM (ProseMirror's DOMSerializer); the editor
+  // renders client-side, so the server can skip it.
   const [initialHtml] = React.useState(() =>
-    props.initialContentJson ? generateHTML(props.initialContentJson as JSONContent, CONTENT_EXTENSIONS) : "",
+    typeof window === "undefined" || !props.initialContentJson
+      ? ""
+      : generateHTML(props.initialContentJson as JSONContent, CONTENT_EXTENSIONS),
   );
   const publishedHtml = React.useMemo(
-    () => (props.publishedContentJson ? generateHTML(props.publishedContentJson as JSONContent, CONTENT_EXTENSIONS) : ""),
+    () =>
+      typeof window === "undefined" || !props.publishedContentJson
+        ? ""
+        : generateHTML(props.publishedContentJson as JSONContent, CONTENT_EXTENSIONS),
     [props.publishedContentJson],
   );
 

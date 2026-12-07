@@ -293,10 +293,12 @@ export function PageViewClient(props: PageViewClientProps) {
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);
 
-  const html = React.useMemo(
-    () => (contentJson ? sanitizeHtml(generateHTML(contentJson as JSONContent, RENDER_EXTENSIONS)) : ""),
-    [contentJson],
-  );
+  // generateHTML (ProseMirror's DOMSerializer) and sanitizeHtml (DOMParser) both need
+  // the browser DOM, so SSR renders the empty state and the content fills in after hydration.
+  const [html, setHtml] = React.useState("");
+  React.useEffect(() => {
+    if (contentJson) setHtml(sanitizeHtml(generateHTML(contentJson as JSONContent, RENDER_EXTENSIONS)));
+  }, [contentJson]);
 
   React.useLayoutEffect(() => {
     const root = contentRef.current;
