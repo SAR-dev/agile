@@ -1,33 +1,63 @@
 # Current phase
 
-**Phase 7: Wiki — not started** (see `docs/project-plan.md`, section 6)
+**Phase 8: Sprints and Backlog — not started** (see `docs/project-plan.md`, section 6)
 Branch: `project-plan`
-Skills used: `editor-tiptap`, `permissions`, `frontend-design`
+Skills used: `sprints-and-ranking` (write first), `db-schema-drizzle`
 
 ## Goal
 
-Confluence-style docs integrated with issues.
+Full sprint management.
 
 ## Tasks
 
-- [ ] Spaces (create, key, settings, view/edit/admin permissions)
-- [ ] Page tree in the sidebar with drag-to-reorder and nesting
-- [ ] Page editor (TipTap): headings, tables, code blocks, callouts, task lists, images, 760px reading column, optional outline
-- [ ] Autosave drafts and explicit publish; version history with diff and restore
-- [ ] Edit-conflict warning (compare base version on save)
-- [ ] Page comments: page-level and inline (anchored to selected text), replies, mentions, resolve
-- [ ] Issue integration: paste `ENG-42` to render a live status chip; "Create issue from selection"; `page_issue_refs` backlinks shown on the issue as "Mentioned in"
-- [ ] Templates: meeting notes, sprint retro, spec, decision record
-- [ ] Page attachments reuse Phase 5
-- [ ] Archive and restore pages
+- [ ] Sprint CRUD (name, goal, dates); states `planned → active → completed`; enforce one active sprint per project
+- [ ] Backlog page: collapsible sprint sections plus backlog, 32px rows, drag issues between sections (fractional ranking via `rank`)
+- [ ] Start sprint dialog (dates, goal)
+- [ ] Complete sprint flow: list unfinished issues, move to backlog or next sprint, record `sprint_issue_history`
+- [ ] Subtasks follow the parent's sprint by default
+- [ ] Story point totals per sprint
+- [ ] Sprint summary: completed vs incomplete issues and points
+- [ ] Burndown chart (simple, computed from history); can slip to post-MVP if time is tight
 
 ## Done when
 
-A team can write, nest, version, and comment on pages; issue chips and backlinks work in both directions.
+A full cycle works: plan, start, work, complete, with correct rollover and a summary.
 
 ## Notes / decisions made during this phase
 
 (none yet)
+
+---
+
+Previous: **Phase 7 — Wiki — complete.**
+Wiki spaces (create, key, settings; view/edit/admin permissions), page tree with drag-to-reorder
+and nesting (same-space moves), TipTap editor (headings, tables, code, callouts, task lists, images,
+760px column, outline), autosave drafts + explicit publish, version history with diff and restore,
+edit-conflict warning on stale base version, page comments with anchored inline comments
+(`{from, to, quote}`), replies and resolve, issue chips with live status on pages, `page_issue_refs`
+backlinks shown as "Mentioned in" on the issue (hidden when empty), page templates, attachments
+reusing Phase 5, and archive/restore. 177 tests pass in total; screenshot run 38/38 routes with 0
+failures.
+
+Decisions and fixes made during this phase:
+
+- Plain-text `KEY-N` references in page content are extracted server-side into `page_issue_refs`;
+  the wiki page renders them as live-status chips and the issue page renders the backlink.
+- TipTap HTML is generated client-side only: `generateHTML` (ProseMirror `DOMSerializer`) and
+  `sanitizeHtml` (`DOMParser`) need the browser DOM, so SSR crashed with `window is not defined`.
+  The page view fills its content in a post-hydration effect; the editor window-guards its HTML
+  conversion.
+- The `__Host-session` cookie is always `Secure`: the `__Host-` prefix requires it unconditionally
+  or browsers drop the cookie entirely. The old dev-only `Secure` broke every browser-based login
+  (dev and CI screenshot runs) while integration tests stayed green because they set the cookie
+  directly.
+- Screenshot script: spawn the Next CLI via node directly (pnpm/next `.cmd` shims are not
+  spawnable on Windows), no `detached` on Windows (pops a console window) with `taskkill /T`
+  cleanup, load `.env` via `tsx --env-file-if-exists=.env` so script and server share `AUTH_SECRET`,
+  and wiki routes point at the seeded `DOCS` space.
+- Caveats (follow-ups): "Create issue from selection" is not wired; @mentions in wiki comments
+  render as plain text (no notification fan-out yet); page-level stars need a schema change and
+  were deferred; space default access "Can edit" means all members can edit by default.
 
 ---
 
@@ -50,6 +80,7 @@ Relation labels are the full set: `blocks`, `is blocked by`, `relates to`, `dupl
 - [x] Phase 4 — Comments, Replies, Mentions, Notifications
 - [x] Phase 5 — Attachments
 - [x] Phase 6 — Linked Issues
+- [x] Phase 7 — Wiki
 
 Caveats: deployment of the empty app to the server over HTTPS, Vercel email delivery, and Playwright end-to-end coverage are still follow-ups. The auth code still needs the manual security review noted above.
 
