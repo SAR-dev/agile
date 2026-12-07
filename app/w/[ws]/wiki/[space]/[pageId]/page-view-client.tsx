@@ -6,7 +6,7 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import { generateHTML, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Check, Download, FileText, Image as ImageIcon, Paperclip, Plus, Send, Trash2 } from "lucide-react";
+import { Check, Download, FileText, Image as ImageIcon, MessageSquareText, Paperclip, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -24,6 +24,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Textarea } from "@/components/ui/input";
 import { StatusLozenge } from "@/components/ui/lozenge";
@@ -87,6 +88,30 @@ const CONTENT_STYLES = [
   "[&_table]:mb-3 [&_table]:w-full [&_table]:border-collapse",
   "[&_th]:border [&_th]:border-border [&_th]:px-2 [&_td]:border [&_td]:border-border [&_td]:px-2",
 ].join(" ");
+
+const CONTENT_CLASS = cn("text-sm leading-6", CONTENT_STYLES);
+
+/** A text selection in the rendered content: plain-text offsets plus the quoted text. */
+type ContentSelection = { from: number; to: number; quote: string; top: number; left: number };
+
+/** Plain-text offsets of a DOM selection range, measured over the rendered content's text nodes. */
+function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: number } | null {
+  let from: number | null = null;
+  let to: number | null = null;
+  let total = 0;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text;
+    const length = text.nodeValue?.length ?? 0;
+    if (range.intersectsNode(text)) {
+      if (from === null) from = total + (text === range.startContainer ? range.startOffset : 0);
+      to = total + (text === range.endContainer ? range.endOffset : length);
+    }
+    total += length;
+  }
+  if (from === null || to === null || from >= to) return null;
+  return { from, to };
+}
 
 const SHORT_DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -258,6 +283,10 @@ export function PageViewClient(props: PageViewClientProps) {
   } = props;
   const router = useRouter();
   const [commentDraft, setCommentDraft] = React.useState("");
+  const [anchor, setAnchor] = React.useState<ContentSelection | null>(null);
+  const [anchorOpen, setAnchorOpen] = React.useState(false);
+  const [anchorDraft, setAnchorDraft] = React.useState("");
+  const [posting, setPosting] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -280,6 +309,81 @@ export function PageViewClient(props: PageViewClientProps) {
     });
     setOutline(items);
   }, [html]);
+
+  /** Capture a text selection in the rendered content and show the inline-comment button. */
+  const onContentSelectEnd = React.useCallback(() => {
+    const root = contentRef.current;
+    const selection = window.getSelection();
+    if (!root || !selection || selection.rangeCount === 0 || selection.isCollapsed) {
+      setAnchor(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) {
+      setAnchor(null);
+      return;
+    }
+    const quote = selection.toString().trim();
+    const offsets = quote ? selectionOffsets(root, range) : null;
+    if (!offsets) {
+      setAnchor(null);
+      return;
+    }
+    const rect = range.getBoundingClientRect();
+    setAnchor({ ...offsets, quote: quote.slice(0, 1000), top: Math.max(8, rect.top - 40), left: rect.left + rect.width / 2 });
+  }, []);
+
+  // Selection listeners are attached to the content node directly (not as JSX
+  // handlers) so the rendered content stays a static element in the markup.
+  const contentRefCallback = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      contentRef.current = node;
+      if (!node) return;
+      node.addEventListener("mouseup", onContentSelectEnd);
+      node.addEventListener("keyup", onContentSelectEnd);
+      return () => {
+        node.removeEventListener("mouseup", onContentSelectEnd);
+        node.removeEventListener("keyup", onContentSelectEnd);
+      };
+    },
+    [onContentSelectEnd],
+  );
+
+  // The floating button is positioned at the selection; any scroll invalidates it.
+  React.useEffect(() => {
+    if (!anchor) return;
+    const clear = () => setAnchor(null);
+    window.addEventListener("scroll", clear, true);
+    return () => window.removeEventListener("scroll", clear, true);
+  }, [anchor]);
+
+  const addAnchoredComment = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = anchorDraft.trim();
+    const selected = anchor;
+    if (!body || !selected) return;
+    setPosting(true);
+    void (async () => {
+      const result = await addPageCommentAction({
+        workspaceId,
+        spaceKey,
+        pageId,
+        bodyText: body,
+        anchor: { from: selected.from, to: selected.to, quote: selected.quote },
+      });
+      setPosting(false);
+      if (!result.ok) {
+        toast.error(result.error?.message ?? "Something went wrong");
+        return;
+      }
+      setAnchorOpen(false);
+      setAnchor(null);
+      setAnchorDraft("");
+      window.getSelection()?.removeAllRanges();
+      toast.success("Comment added");
+      router.refresh();
+    })();
+  };
 
   const addComment = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -395,10 +499,21 @@ export function PageViewClient(props: PageViewClientProps) {
           <section className="flex flex-col gap-3">
             {html ? (
               // biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above
-              <div ref={contentRef} className={cn("text-sm leading-6", CONTENT_STYLES)} dangerouslySetInnerHTML={{ __html: html }} />
+              <div ref={contentRefCallback} className={CONTENT_CLASS} dangerouslySetInnerHTML={{ __html: html }} />
             ) : (
               <p className="text-sm text-muted-foreground">This page has no content yet.</p>
             )}
+            {anchor ? (
+              <Button
+                type="button"
+                size="sm"
+                className="fixed z-50 -translate-x-1/2 shadow-md"
+                style={{ top: anchor.top, left: anchor.left }}
+                onClick={() => setAnchorOpen(true)}
+              >
+                <MessageSquareText className="size-4" /> Comment on selection
+              </Button>
+            ) : null}
           </section>
 
           <section className="flex flex-col gap-2">
@@ -506,6 +621,40 @@ export function PageViewClient(props: PageViewClientProps) {
           <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Outline</p>
         )}
       </aside>
+
+      <Dialog
+        open={anchorOpen}
+        onOpenChange={(open) => {
+          setAnchorOpen(open);
+          if (!open) setAnchor(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Comment on selection</DialogTitle>
+            <DialogDescription>
+              <span className="border-l-2 border-primary pl-2 text-xs text-muted-foreground italic">“{anchor?.quote}”</span>
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={addAnchoredComment}>
+            <Textarea
+              aria-label="Comment on the selected text"
+              placeholder="Add a comment on this text…"
+              value={anchorDraft}
+              onChange={(event) => setAnchorDraft(event.target.value)}
+              autoFocus
+            />
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setAnchorOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!anchorDraft.trim() || posting}>
+                {posting ? "Posting…" : "Comment"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
