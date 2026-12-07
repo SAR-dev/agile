@@ -10,7 +10,7 @@ const schema = z.object({
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
   AUTH_SECRET: z.string().min(16).default("dev-only-auth-secret-change-me"),
   TOTP_ENC_KEY: z.string().min(32).default("dev-only-totp-encryption-key-change-me-000000"),
-  APP_URL: z.string().url().default("http://localhost:3000"),
+  APP_URL: z.string().url().default("http://localhost:4000"),
   SMTP_HOST: z.string().default("localhost"),
   SMTP_PORT: z.coerce.number().int().positive().default(11025),
   SMTP_USER: z.string().optional(),

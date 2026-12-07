@@ -11,7 +11,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:3000. The component showcase is at http://localhost:3000/showcase.
+Open http://localhost:4000. The component showcase is at http://localhost:4000/showcase.
 
 Other commands:
 
@@ -29,9 +29,9 @@ Issues, board, wiki and later screens still use an in-memory mock API while thei
 ```bash
 pnpm dev
 # example endpoints:
-# http://localhost:3000/api/mock/workspaces
-# http://localhost:3000/api/mock/workspaces/demo/projects
-# http://localhost:3000/api/mock/workspaces/demo/issues?project=DEMO
+# http://localhost:4000/api/mock/workspaces
+# http://localhost:4000/api/mock/workspaces/demo/projects
+# http://localhost:4000/api/mock/workspaces/demo/issues?project=DEMO
 ```
 
 The seeded local workspace is `demo`, project `DEMO`, user `owner@example.test`. Invitation-only login uses a six-digit email code; the local Mailpit catcher shows those emails.

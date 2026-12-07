@@ -41,7 +41,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      test: ["CMD-SHELL", 'wget -qO- "http://$(hostname -i):4000/api/health" || exit 1']
       interval: 30s
     restart: unless-stopped
   worker:
@@ -80,7 +80,7 @@ Adjust to the real repo; keep the shape: one public entry point, health checks, 
 ```
 app.example.com {
   encode zstd gzip
-  reverse_proxy app:3000
+  reverse_proxy app:4000
   header {
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options nosniff

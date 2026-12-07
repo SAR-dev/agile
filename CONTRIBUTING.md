@@ -9,7 +9,7 @@ pnpm install
 pnpm dev
 ```
 
-The app runs at http://localhost:3000. The component review page is `/showcase`.
+The app runs at http://localhost:4000. The component review page is `/showcase`.
 
 ## Before you open a PR
 
