@@ -5,7 +5,7 @@ import { BookOpen, Copy, Link2, MoreHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
 import {
@@ -64,6 +64,7 @@ import type { AttachmentView } from "@/lib/attachments/service";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
 import { formatDateTime } from "@/lib/mock/api";
+import { onEditRequest } from "@/lib/shortcuts";
 import { formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields-client";
 
@@ -132,6 +133,9 @@ export function IssuePageContent({
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events);
   const createdAt = issue.events.find((event) => event.type === "created")?.createdAt;
+
+  // Global `E` shortcut: focus the description editor.
+  useEffect(() => onEditRequest(() => editorRef.current?.commands.focus("end")), []);
 
   const done = (result: ActionResult<unknown>, message: string) => {
     if (!result.ok) return toast.error(result.error.message);

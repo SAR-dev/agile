@@ -1,7 +1,16 @@
+import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/shell/app-frame";
-import { formatDate, mockApi, parseIssueKey } from "@/lib/mock/api";
+import { db } from "@/db/index";
+import { aiSettings } from "@/db/schema/ai";
+import * as issueService from "@/lib/issues/service";
+import { formatDate, parseIssueKey } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as projectService from "@/lib/projects/service";
+import { globalSearch } from "@/lib/search/service";
 import { formatIssueKey } from "@/lib/utils";
+import * as spaceService from "@/lib/wiki/service";
+import * as workspaceService from "@/lib/workspaces/service";
 import { SearchClient } from "./search-client";
 
 type SearchParams = {
@@ -27,8 +36,9 @@ export default async function SearchPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const query = await searchParams;
   const q = first(query.q)?.trim() ?? "";
@@ -40,68 +50,46 @@ export default async function SearchPage({
     assignee: first(query.assignee),
   };
 
+  // An exact issue key (`ENG-42`) jumps straight to the issue.
   if (parseIssueKey(q)) {
-    const exact = await mockApi.issue(workspace.id, q);
+    const exact = await issueService.getByKey(ctx, workspace.id, q).catch(() => null);
     if (exact) redirect(`/w/${workspace.slug}/issues/${formatIssueKey(exact.projectKey, exact.number)}`);
   }
 
-  const [issues, pages, projects, spaces, people, aiSettings] = await Promise.all([
-    mockApi.issues(workspace.id),
-    mockApi.pages(workspace.id),
-    mockApi.projects(workspace.id),
-    mockApi.spaces(workspace.id),
-    mockApi.people(),
-    mockApi.aiSettings(workspace.id),
+  const [hits, projects, spaces, members, aiRow] = await Promise.all([
+    globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50 }),
+    projectService.listForWorkspace(ctx, workspace.id),
+    spaceService.listSpaces(ctx, workspace.id),
+    workspaceService.listMembers(ctx, ws),
+    db.select({ enabled: aiSettings.enabled }).from(aiSettings).where(eq(aiSettings.workspaceId, workspace.id)).limit(1),
   ]);
 
-  const projectNames = new Map(projects.map((project) => [project.key, project.name] as const));
-  const spaceNames = new Map(spaces.map((space) => [space.key, space.name] as const));
-  const needle = q.toLowerCase();
+  const issueResults = hits.issues.map((issue) => ({
+    id: issue.id,
+    projectKey: issue.projectKey,
+    number: issue.number,
+    key: issue.key,
+    title: issue.title,
+    snippet: issue.snippet,
+    status: issue.status,
+    assignee: issue.assignee,
+    projectName: issue.projectName,
+  }));
 
-  const issueResults = issues
-    .filter((issue) => {
-      if (filters.project && issue.projectKey !== filters.project) return false;
-      if (filters.type && issue.type !== filters.type) return false;
-      if (filters.status && issue.status !== filters.status) return false;
-      if (filters.assignee && issue.assignee?.id !== filters.assignee) return false;
-      if (!needle) return true;
-      return [formatIssueKey(issue.projectKey, issue.number), issue.title, issue.description, ...issue.labels]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle);
-    })
-    .map((issue) => ({
-      id: issue.id,
-      projectKey: issue.projectKey,
-      number: issue.number,
-      key: formatIssueKey(issue.projectKey, issue.number),
-      title: issue.title,
-      snippet: issue.description,
-      status: issue.status,
-      assignee: issue.assignee ? { id: issue.assignee.id, name: issue.assignee.name } : null,
-      projectName: projectNames.get(issue.projectKey) ?? issue.projectKey,
-    }));
-
-  const pageResults = pages
-    .filter((page) => {
-      if (filters.space && page.spaceKey !== filters.space) return false;
-      if (!needle) return true;
-      return [page.title, page.path, page.snippet, page.content].join(" ").toLowerCase().includes(needle);
-    })
-    .map((page) => ({
-      id: page.id,
-      title: page.title,
-      spaceKey: page.spaceKey,
-      spaceName: spaceNames.get(page.spaceKey) ?? page.spaceKey,
-      path: page.path,
-      snippet: page.snippet,
-      editor: page.lastEditor.name,
-      date: formatDate(page.updatedAt),
-    }));
+  const pageResults = hits.pages.map((page) => ({
+    id: page.id,
+    title: page.title,
+    spaceKey: page.spaceKey,
+    spaceName: page.spaceName,
+    path: page.path,
+    snippet: page.snippet,
+    editor: page.editor ?? "—",
+    date: formatDate(page.updatedAt.toISOString()),
+  }));
 
   return (
     <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.initials, role: workspace.role }}
+      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
       section="search"
       breadcrumb={[workspace.name, "Search"]}
     >
@@ -112,8 +100,8 @@ export default async function SearchPage({
         pageResults={pageResults}
         projectOptions={projects.map((project) => ({ value: project.key, label: project.name }))}
         spaceOptions={spaces.map((space) => ({ value: space.key, label: space.name }))}
-        peopleOptions={people.map((person) => ({ value: person.id, label: person.name }))}
-        aiEnabled={aiSettings.enabled}
+        peopleOptions={members.map((member) => ({ value: member.id, label: member.name }))}
+        aiEnabled={aiRow?.[0]?.enabled ?? false}
         base={`/w/${workspace.slug}`}
       />
     </AppFrame>

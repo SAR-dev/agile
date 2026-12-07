@@ -1,62 +1,52 @@
-# Phase 7 UI confirmation checklist
+# Phase 9 UI confirmation checklist
 
-Wiki spaces, pages and issue integration. Reviewed at **1280px** from the screenshot run (`pnpm screenshots`, 38/38 routes, 0 failures); tick when the layout, labels, states and interactions are correct. `Data` shows whether a screen reads real Postgres data.
+Board, list views, search and command palette. Reviewed at **1280px**; tick when the layout, labels, states and interactions are correct. `Data` shows whether a screen reads real Postgres data.
 
-## Wiki home and spaces
+## Board
 
-| Done | Page / surface          | Route / location       | Data | Notes                                                                                                           |
-| ---- | ----------------------- | ---------------------- | ---- | --------------------------------------------------------------------------------------------------------------- |
-| [x]  | Wiki home               | `/w/[ws]/wiki`         | real | Space card with icon, key, description, page count, updated date; starred, drafts and recently-updated sections |
-| [x]  | Space overview          | `/w/[ws]/wiki/[space]` | real | Page tree sidebar with create-page; top-level pages and recently-updated lists                                  |
-| [ ]  | Page tree drag          | Space overview sidebar | real | Drag to reorder; drop inside a page to nest; move is same-space — needs a manual pass                           |
-| [ ]  | Create page + templates | Space overview dialog  | real | Title + template picker; new page seeds from the template — dialog needs a manual pass                          |
+| Done | Page / surface         | Route / location          | Data | Notes                                                                                                  |
+| ---- | ---------------------- | ------------------------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| [ ]  | Active sprint header   | `/w/[ws]/p/[key]/board`   | real | Real sprint name, dates, days left, goal, points; "No active sprint" state when none; Complete sprint  |
+| [ ]  | Kanban columns         | Board page                | real | To do / In progress / Done columns with counts, drag between columns with optimistic update            |
+| [ ]  | Issue cards            | Board columns             | real | ~64px cards: type dot, key, title, labels, blocked badge, priority, points, assignee avatar            |
+| [ ]  | Quick filters          | Board toolbar             | real | Assignee, label, type, epic and text filters narrow the board                                          |
+| [ ]  | Inline create          | Column `+ Create`         | real | Row expands in place and adds the issue to the column's status                                         |
+| [ ]  | Selected issue panel   | `?selected=ENG-42`        | real | Slide-over with detail, status/assignee editing, close with Esc                                        |
 
-## Page view
+## List view
 
-| Done | Page / surface       | Route / location                | Data | Notes                                                                                      |
-| ---- | -------------------- | ------------------------------- | ---- | ------------------------------------------------------------------------------------------ |
-| [x]  | Rendered content     | `/w/[ws]/wiki/[space]/[pageId]` | real | 760px reading column; content fills in after hydration (TipTap HTML needs the browser DOM) |
-| [x]  | Outline              | Page view sidebar               | real | Outline column present; seed page has no headings, hover-to-jump needs a manual pass       |
-| [x]  | Related issues       | Page view section               | real | Empty state renders; seed page references no issues, chip behavior needs a manual pass     |
-| [x]  | Page comments        | Page view comments section      | real | Seeded comment with resolve/delete, reply box and composer render                          |
-| [ ]  | Comment on selection | Select text in rendered content | real | Floating "Comment on selection" button; dialog quotes the selection — needs a manual pass  |
-| [x]  | Attachments          | Page view attachments           | real | Empty state with dashed dropzone and "Add attachment" (Phase 5 service)                    |
-| [x]  | Page actions         | Page header                     | real | Edit, Comment, History buttons + overflow menu (star/archive inside the menu)              |
+| Done | Page / surface        | Route / location           | Data | Notes                                                                                                |
+| ---- | --------------------- | -------------------------- | ---- | ---------------------------------------------------------------------------------------------------- |
+| [ ]  | Issue table           | `/w/[ws]/p/[key]/issues`   | real | Sortable columns, row click opens the panel, key/status/priority/assignee/points/labels/updated      |
+| [ ]  | Sort and group by     | Filter bar                 | real | Sort by priority; group by status, assignee or epic renders section headers                          |
+| [ ]  | Column visibility     | Filter bar → Columns       | real | Toggle columns; table col-span follows                                                               |
+| [ ]  | Built-in saved filters| Filter bar → Saved         | real | My open issues / Blocked / Bugs apply their chip sets                                                |
+| [ ]  | Save current filter   | Filter bar → Saved → Save… | real | Dialog names the active chips + search; persists per project in this browser and restores on click   |
+| [ ]  | Filter chips          | Filter bar                 | real | Open, Only my issues, Blocked, High priority, Bugs toggle                                             |
 
-## Page editor
+## Search and command palette
 
-| Done | Page / surface   | Route / location                        | Data | Notes                                                                                                |
-| ---- | ---------------- | --------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------- |
-| [x]  | Editor           | `/w/[ws]/wiki/[space]/[pageId]/edit`    | real | Toolbar, 760px column, content seeded from the page; "Saved just now · v1" draft indicator           |
-| [x]  | Publish          | Editor save bar                         | real | Publish and Discard draft in the header; save state shown next to the title                          |
-| [ ]  | Conflict warning | Publish while page changed elsewhere    | real | Warns when the base version is stale; resolve before saving — needs a manual pass                    |
-| [x]  | Version history  | `/w/[ws]/wiki/[space]/[pageId]/history` | real | Version table with Current badge, diff panel with Inline/Side-by-side, restore and copy-link actions |
+| Done | Page / surface      | Route / location     | Data | Notes                                                                                                     |
+| ---- | ------------------- | -------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
+| [ ]  | Search page         | `/w/[ws]/search`     | real | FTS across issues + pages, tabs (All/Issues/Pages), filters by project/space/type/status/assignee          |
+| [ ]  | Exact key redirect  | `/w/[ws]/search?q=ENG-42` | real | Typing a full issue key jumps straight to the issue                                                       |
+| [ ]  | Issue results       | Search results       | real | Key, title, snippet, status lozenge, assignee, project                                                    |
+| [ ]  | Page results        | Search results       | real | Title, path, snippet, space, editor, date; spaces you cannot view are excluded                            |
+| [ ]  | Empty state         | Search results       | real | "No results" wording when nothing matches                                                                 |
+| [ ]  | Command palette     | `⌘K` or `/` or top-bar search | real | FTS groups (Issues, Pages, Projects) plus jump actions (New issue, Go to board/backlog/issues/wiki/…)  |
+| [ ]  | Create from palette | Palette → New issue (`C`) | real | Global create dialog pre-set to the current project, workspace people as assignees                      |
 
-## Space settings
+## Shortcuts and shell
 
-| Done | Page / surface | Route / location                | Data | Notes                                                                |
-| ---- | -------------- | ------------------------------- | ---- | -------------------------------------------------------------------- |
-| [x]  | General        | `/w/[ws]/wiki/[space]/settings` | real | Name, read-only key, emoji, default access, description, save button |
-| [x]  | Access         | Space settings                  | real | Member row with per-member role select and remove; invite button     |
-| [x]  | Archived pages | Space settings                  | real | Empty state "No archived pages in this space."                       |
-| [x]  | Danger zone    | Space settings                  | real | "Archive this space" with description and destructive button         |
+| Done | Page / surface       | Route / location         | Data | Notes                                                                                                  |
+| ---- | -------------------- | ------------------------ | ---- | ------------------------------------------------------------------------------------------------------ |
+| [ ]  | Global shortcuts     | Any `/w/[ws]` page       | real | `⌘K`/`/` palette, `C` create, `G B` board, `G I` issues, `G W` wiki, `E` edit, `Esc` close             |
+| [ ]  | Shortcuts dialog     | `?` anywhere             | real | Lists exactly the shortcuts that exist (no phantom `A`/`S`/`Y`)                                        |
+| [ ]  | Top-bar search       | Top bar                  | real | Search button and `+ Create` open the palette/dialog                                                   |
+| [ ]  | STARRED sidebar      | Sidebar                  | real | Starred projects and spaces appear with links; empty section hidden when nothing is starred            |
+| [ ]  | Notifications bell   | Top bar                  | real | Unread count, recent items, mark read, link to inbox (extracted to its own component)                  |
 
-## Issue page integration
+## Notes
 
-| Done | Page / surface         | Route / location         | Data | Notes                                                                                        |
-| ---- | ---------------------- | ------------------------ | ---- | -------------------------------------------------------------------------------------------- |
-| [x]  | "Mentioned in" section | `/w/[ws]/issues/[KEY-N]` | real | Correctly hidden when no wiki page references the issue; populated state needs a manual pass |
-| [ ]  | Chip round-trip        | Issue ↔ wiki page        | real | Chip on the wiki page opens the issue; backlink opens the page — needs a manual pass         |
-
-## Sign-off
-
-- [x] Desktop (1280px) reviewed
-- [ ] Phone (390px) reviewed for page view and editor
-- [ ] Empty, loading and error states reviewed
-- [x] Warm Paper tokens only (no raw hex, no `dark:` classes)
-
-Notes:
-
-- Screenshot run: 38/38 routes, 0 failures; all screens render with the Warm Paper palette (paper background, teal primary, muted borders).
-- Page view and editor previously returned 500 during SSR (`window is not defined` from TipTap `generateHTML`); fixed so content renders after hydration — verified in the screenshot run.
-- Unticked items are interactive flows a static screenshot can't exercise (drag, dialogs, conflict, selection comment, 390px). Give them a quick manual pass before closing Phase 7.
+- Board drag, quick-filter interactions, palette keyboard navigation and the save-filter dialog need a manual pass — they are behavior, not layout.
+- The AI toggle on the search page still reads `ai_settings.enabled` (false by default) and lights up in Phase 10.

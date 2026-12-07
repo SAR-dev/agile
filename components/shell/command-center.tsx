@@ -1,0 +1,355 @@
+"use client";
+
+import { CircleDot, FileText, FolderKanban, Zap } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import * as React from "react";
+import { toast } from "sonner";
+import { paletteSearchAction } from "@/app/actions/search";
+import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import { ShortcutsDialog } from "@/components/system/shortcuts-dialog";
+import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
+import type { PaletteData } from "@/lib/search/service";
+import { onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
+
+type Props = {
+  ws: string;
+};
+
+type PaletteAction = { id: string; label: string; hint?: string; run: () => void };
+
+const DEBOUNCE_MS = 150;
+const CHORD_TIMEOUT_MS = 1200;
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+}
+
+/**
+ * Workspace command center: the ⌘K palette (FTS over issues and pages plus
+ * jump actions), the global create-issue dialog, and the global shortcuts
+ * (⌘K, /, C, G-chords, E, with `?` listing them).
+ */
+export function CommandCenter({ ws }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const base = `/w/${ws}`;
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [createOpen, setCreateOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  const [data, setData] = React.useState<PaletteData | null>(null);
+  const requestSeq = React.useRef(0);
+
+  const load = React.useCallback(
+    async (q: string) => {
+      const seq = ++requestSeq.current;
+      const result = await paletteSearchAction({ ws, q });
+      if (seq !== requestSeq.current) return; // a newer query superseded this one
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setData(result.data);
+    },
+    [ws],
+  );
+
+  // Debounced search while the palette is open; clear the query when it closes.
+  React.useEffect(() => {
+    if (!paletteOpen) {
+      setQuery("");
+      return;
+    }
+    const timer = window.setTimeout(() => void load(query.trim()), DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [paletteOpen, query, load]);
+
+  // The create dialog needs workspaceId/projects/people before it can render.
+  React.useEffect(() => {
+    if (createOpen && data === null) void load("");
+  }, [createOpen, data, load]);
+
+  // Top-bar search and + Create buttons open us through shared events.
+  React.useEffect(() => {
+    const offPalette = onOpenPalette(() => setPaletteOpen(true));
+    const offCreate = onOpenCreate(() => setCreateOpen(true));
+    return () => {
+      offPalette();
+      offCreate();
+    };
+  }, []);
+
+  const projectFromPath = React.useCallback(() => /^\/w\/[^/]+\/p\/([^/]+)/.exec(pathname ?? "")?.[1] ?? null, [pathname]);
+
+  const goProject = React.useCallback(
+    async (suffix: string) => {
+      const current = projectFromPath();
+      if (current) {
+        router.push(`${base}/p/${current}/${suffix}`);
+        return;
+      }
+      let key = data?.firstProjectKey ?? null;
+      if (!key) {
+        const result = await paletteSearchAction({ ws, q: "" });
+        key = result.ok ? result.data.firstProjectKey : null;
+      }
+      if (key) router.push(`${base}/p/${key}/${suffix}`);
+      else router.push(`${base}/projects`);
+    },
+    [base, data, projectFromPath, router, ws],
+  );
+
+  // `E`: open the wiki page editor, or focus the issue description editor.
+  const editRequest = React.useCallback(() => {
+    const path = pathname ?? "";
+    if (/\/wiki\/[^/]+\/[^/]+$/.test(path) && !path.endsWith("/edit") && !path.endsWith("/settings")) {
+      router.push(`${path}/edit`);
+      return;
+    }
+    if (/\/issues\/[^/]+$/.test(path)) requestEdit();
+  }, [pathname, router]);
+
+  React.useEffect(() => {
+    let pendingG = false;
+    let chordTimer: number | undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen(!paletteOpen);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || event.key === "Escape") return;
+      if (isTypingTarget(event.target)) return;
+
+      if (pendingG) {
+        pendingG = false;
+        window.clearTimeout(chordTimer);
+        if (event.key === "b" || event.key === "B") {
+          event.preventDefault();
+          void goProject("board");
+          return;
+        }
+        if (event.key === "i" || event.key === "I") {
+          event.preventDefault();
+          void goProject("issues");
+          return;
+        }
+        if (event.key === "w" || event.key === "W") {
+          event.preventDefault();
+          router.push(`${base}/wiki`);
+          return;
+        }
+      }
+      if (event.key === "g" || event.key === "G") {
+        pendingG = true;
+        chordTimer = window.setTimeout(() => {
+          pendingG = false;
+        }, CHORD_TIMEOUT_MS);
+        return;
+      }
+      if (event.key === "/") {
+        event.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
+      if (event.key === "c" || event.key === "C") {
+        event.preventDefault();
+        setCreateOpen(true);
+        return;
+      }
+      if (event.key === "e" || event.key === "E") {
+        event.preventDefault();
+        editRequest();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.clearTimeout(chordTimer);
+    };
+  }, [base, editRequest, goProject, paletteOpen, router]);
+
+  const needle = query.trim().toLowerCase();
+  const actions: PaletteAction[] = [
+    {
+      id: "new-issue",
+      label: "New issue",
+      hint: "C",
+      run: () => {
+        setPaletteOpen(false);
+        setCreateOpen(true);
+      },
+    },
+    {
+      id: "board",
+      label: "Go to board",
+      hint: "G B",
+      run: () => {
+        setPaletteOpen(false);
+        void goProject("board");
+      },
+    },
+    {
+      id: "backlog",
+      label: "Go to backlog",
+      run: () => {
+        setPaletteOpen(false);
+        void goProject("backlog");
+      },
+    },
+    {
+      id: "issues",
+      label: "Go to issues",
+      hint: "G I",
+      run: () => {
+        setPaletteOpen(false);
+        void goProject("issues");
+      },
+    },
+    {
+      id: "wiki",
+      label: "Go to wiki",
+      hint: "G W",
+      run: () => {
+        setPaletteOpen(false);
+        router.push(`${base}/wiki`);
+      },
+    },
+    {
+      id: "search",
+      label: "Go to search",
+      hint: "/",
+      run: () => {
+        setPaletteOpen(false);
+        router.push(`${base}/search`);
+      },
+    },
+    {
+      id: "notifications",
+      label: "Go to notifications",
+      run: () => {
+        setPaletteOpen(false);
+        router.push(`${base}/notifications`);
+      },
+    },
+    {
+      id: "projects",
+      label: "Go to projects",
+      run: () => {
+        setPaletteOpen(false);
+        router.push(`${base}/projects`);
+      },
+    },
+    {
+      id: "home",
+      label: "Go to home",
+      run: () => {
+        setPaletteOpen(false);
+        router.push(base);
+      },
+    },
+  ];
+  const visibleActions = needle ? actions.filter((action) => action.label.toLowerCase().includes(needle)) : actions;
+
+  return (
+    <>
+      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} commandProps={{ shouldFilter: false }}>
+        <CommandInput aria-label="Search or jump to" placeholder="Search or jump to…" value={query} onValueChange={setQuery} />
+        <CommandList>
+          {data === null ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Searching…</p>
+          ) : (
+            <>
+              {data.issues.length > 0 ? (
+                <CommandGroup heading="Issues">
+                  {data.issues.map((issue) => (
+                    <CommandItem
+                      key={`issue:${issue.id}`}
+                      value={`issue:${issue.id}`}
+                      onSelect={() => {
+                        setPaletteOpen(false);
+                        router.push(`${base}/issues/${issue.key}`);
+                      }}
+                    >
+                      <CircleDot className="text-muted-foreground" aria-hidden="true" />
+                      <span className="font-mono text-xs text-muted-foreground">{issue.key}</span>
+                      <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null}
+              {data.pages.length > 0 ? (
+                <CommandGroup heading="Pages">
+                  {data.pages.map((page) => (
+                    <CommandItem
+                      key={`page:${page.id}`}
+                      value={`page:${page.id}`}
+                      onSelect={() => {
+                        setPaletteOpen(false);
+                        router.push(`${base}/wiki/${page.spaceKey}/${page.id}`);
+                      }}
+                    >
+                      <FileText className="text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{page.title}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{page.spaceKey}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null}
+              {data.projects.length > 0 ? (
+                <CommandGroup heading="Projects">
+                  {data.projects
+                    .filter(
+                      (project) => !needle || project.name.toLowerCase().includes(needle) || project.key.toLowerCase().includes(needle),
+                    )
+                    .map((project) => (
+                      <CommandItem
+                        key={`project:${project.key}`}
+                        value={`project:${project.key}`}
+                        onSelect={() => {
+                          setPaletteOpen(false);
+                          router.push(`${base}/p/${project.key}/board`);
+                        }}
+                      >
+                        <FolderKanban className="text-muted-foreground" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">{project.key}</span>
+                      </CommandItem>
+                    ))}
+                </CommandGroup>
+              ) : null}
+              {visibleActions.length > 0 ? (
+                <CommandGroup heading="Actions">
+                  {visibleActions.map((action) => (
+                    <CommandItem key={action.id} value={`action:${action.id}`} onSelect={action.run}>
+                      <Zap className="text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{action.label}</span>
+                      {action.hint ? <CommandShortcut>{action.hint}</CommandShortcut> : null}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null}
+              {visibleActions.length === 0 && data.issues.length === 0 && data.pages.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">No results for “{query.trim()}”.</p>
+              ) : null}
+            </>
+          )}
+        </CommandList>
+      </CommandDialog>
+
+      {data !== null ? (
+        <CreateIssueDialog
+          key={projectFromPath() ?? data.firstProjectKey ?? "default"}
+          workspaceId={data.workspaceId}
+          projectKey={projectFromPath() ?? data.firstProjectKey ?? undefined}
+          projects={data.projects}
+          people={data.people}
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          trigger={<button type="button" className="sr-only" aria-label="Create issue" />}
+        />
+      ) : null}
+
+      <ShortcutsDialog hideTrigger />
+    </>
+  );
+}

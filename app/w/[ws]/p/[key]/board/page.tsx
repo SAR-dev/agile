@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import { type ActiveSprintView, getActiveSprint } from "@/lib/sprints/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BoardContent, type IssueView } from "./board-client";
 import { CompleteSprintButton } from "./board-overlays-client";
@@ -60,15 +61,35 @@ function toView(issue: IssueSummary): IssueView {
   };
 }
 
-// Phase 8: sprint metadata is still mocked. Issues are grouped by status only,
-// so this header is decorative until the sprints service replaces it.
-const MOCK_ACTIVE_SPRINT = {
-  name: "Demo Sprint 1",
-  startsOn: "Dec 7",
-  endsOn: "Dec 21",
-  daysLeft: 14,
-  goal: "Get the demo ready",
-};
+// Phase 9: the header reads the project's real active sprint (read-only);
+// start/complete sprint flows belong to Phase 8 and are not wired yet.
+const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+function formatDay(value: string | null): string | null {
+  if (!value) return null;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? null : dateFmt.format(parsed);
+}
+
+function daysLeft(endDate: string | null): number | null {
+  if (!endDate) return null;
+  const end = Date.parse(`${endDate}T00:00:00Z`);
+  if (Number.isNaN(end)) return null;
+  const today = Date.now();
+  return Math.max(0, Math.ceil((end - today) / 86_400_000));
+}
+
+function sprintMeta(sprint: ActiveSprintView) {
+  const start = formatDay(sprint.startDate);
+  const end = formatDay(sprint.endDate);
+  const left = daysLeft(sprint.endDate);
+  const parts: string[] = [];
+  if (start && end) parts.push(`${start} – ${end}`);
+  else if (end) parts.push(`Ends ${end}`);
+  if (left !== null) parts.push(`${left} days left`);
+  parts.push(`${sprint.completedPoints}/${sprint.totalPoints} pts`);
+  return { range: parts.slice(0, -1).join(" · "), points: parts.at(-1) ?? "", goal: sprint.goal };
+}
 
 export const instant = false;
 
@@ -79,7 +100,12 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const issues = (await listIssues(ctx, workspace.id, project.key)).map(toView);
+  const [issueRows, sprint] = await Promise.all([
+    listIssues(ctx, workspace.id, project.key),
+    getActiveSprint(ctx, workspace.id, project.key),
+  ]);
+  const issues = issueRows.map(toView);
+  const meta = sprint ? sprintMeta(sprint) : null;
 
   const selectedParam = first(query.selected);
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
@@ -99,19 +125,23 @@ export default async function BoardPage({ params, searchParams }: Props) {
     >
       <div className="flex flex-col gap-4 p-5">
         <PageHeader
-          title={MOCK_ACTIVE_SPRINT.name}
+          title={sprint?.name ?? `${project.key} board`}
           meta={
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span>
-                {MOCK_ACTIVE_SPRINT.startsOn} – {MOCK_ACTIVE_SPRINT.endsOn}
+            sprint && meta ? (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span>{meta.range}</span>
+                <span>· {meta.points}</span>
+                {meta.goal ? (
+                  <span className="max-w-sm truncate" title={meta.goal}>
+                    {meta.goal}
+                  </span>
+                ) : null}
               </span>
-              <span>· {MOCK_ACTIVE_SPRINT.daysLeft} days left</span>
-              <span className="max-w-sm truncate" title={MOCK_ACTIVE_SPRINT.goal}>
-                {MOCK_ACTIVE_SPRINT.goal}
-              </span>
-            </span>
+            ) : (
+              <span>No active sprint — plan one from the Sprints page.</span>
+            )
           }
-          actions={<CompleteSprintButton sprintName={MOCK_ACTIVE_SPRINT.name} incompleteCount={0} />}
+          actions={sprint ? <CompleteSprintButton sprintName={sprint.name} incompleteCount={sprint.incompleteCount} /> : null}
         />
         <BoardContent
           workspaceId={workspace.id}

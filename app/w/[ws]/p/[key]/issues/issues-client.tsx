@@ -158,6 +158,11 @@ export function IssuesContent({ workspaceId, ws, projectKey, rows, selectedDetai
         }
         savedFilters={SAVED}
         onApplySaved={(id) => setActive(id === "mine" ? ["mine", "open"] : [id])}
+        onApplyFilterState={({ chips, query: savedQuery }) => {
+          setActive(chips);
+          setQuery(savedQuery);
+        }}
+        storageKey={`agile:saved-filters:${projectKey}`}
       />
       {sorted.length === 0 ? (
         <EmptyState

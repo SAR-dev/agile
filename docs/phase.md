@@ -1,5 +1,46 @@
 # Current phase
 
+**Phase 9: Board, List Views, Search and Command Palette — in progress** (see `docs/project-plan.md`, section 6)
+Branch: `phase-9`
+Skills used: `project-conventions`, `sprints-and-ranking`, `design-system`, `permissions`, `db-schema-drizzle`, `testing`
+
+## Goal
+
+The daily-driver views: working board, list, global search and shortcuts.
+
+## Tasks
+
+- [ ] Kanban board for the active sprint (drag between columns updates status; optimistic updates)
+- [ ] Cards (about 64px): key, title, avatar, priority, points, blocked badge
+- [ ] Quick filters: assignee, label, type, epic, text
+- [ ] List view with sortable columns, saved filters, group by
+- [ ] Global search (Postgres FTS across issues and pages) with `⌘K` command palette: jump to issue, page, project, or action
+- [ ] Keyboard shortcuts: `C` create, `/` search, `G then B` go to board, `E` edit, `Esc` close
+- [ ] Starred projects and spaces
+
+## Done when
+
+Board and list handle a few thousand issues smoothly; search returns issues and pages in under 200 ms.
+
+## Notes / decisions made during this phase
+
+- **Scope note:** the board (DnD + optimistic updates), ~64px cards, quick filters and the list
+  view (sort/group/columns, built-in saved filters) already shipped with the Phase 8 work, so this
+  phase concentrates on the genuine gaps: FTS search, the ⌘K palette, global shortcuts, the real
+  active-sprint board header, sidebar STARRED wiring and a working "Save current filter…".
+- Search uses the generated `search_vector` columns from migration 0002 (`simple` config, GIN
+  indexed) via raw SQL fragments — they are not in the Drizzle schema because the snapshots predate
+  the migration. A title/key ILIKE fallback keeps partial words matching; ranking is
+  key > title > body.
+- Wiki page hits are scoped by space access: workspace owners see every space, everyone else only
+  where `coalesce(space_members.access, spaces.default_access) <> 'none'`.
+- Saved filters persist per project in `localStorage` (`agile:saved-filters:<KEY>`) rather than a new
+  table — the plan lists saved filters in its cut order and section 5 has no table for them.
+- Phase 8 sprint CRUD is still missing (`lib/sprints/` only gained a read-only `getActiveSprint`
+  for the board header); complete-sprint remains toast-only until Phase 8 finishes.
+
+---
+
 **Phase 8: Sprints and Backlog — in progress** (see `docs/project-plan.md`, section 6)
 Branch: `project-plan`
 Skills used: `sprints-and-ranking` (write first), `db-schema-drizzle`
