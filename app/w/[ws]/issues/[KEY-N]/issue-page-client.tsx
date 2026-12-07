@@ -400,6 +400,7 @@ export function IssuePageContent({
                 comments={comments}
                 workspaceId={workspaceId}
                 issueKey={key}
+                issueId={issue.id}
                 members={members}
                 viewerId={viewerId}
                 canModerate={canModerate}

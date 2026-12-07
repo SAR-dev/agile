@@ -1,26 +1,32 @@
 "use client";
 
-import { AtSign, type LucideIcon } from "lucide-react";
+import { AtSign, type LucideIcon, Paperclip, X } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
+import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
 import * as Dialog from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
+import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import { cn } from "@/lib/utils";
 import { type MentionMember, MentionPopover } from "./mention-popover";
+
+const MAX_FILES_PER_COMMENT = 10;
 
 type CommentComposerProps = {
   workspaceId?: string;
   issueKey?: string;
+  /** Real uploads require the issue id (server actions are keyed by it). */
+  issueId?: string;
   members?: MentionMember[];
   parentId?: string | null;
   compact?: boolean;
   autoFocus?: boolean;
   /** Demo mode: used when no workspace context is supplied (for example /showcase). */
   onSubmit?: (body: string) => void;
-  /** Kept for the showcase demo; real uploads arrive with phase 5. */
+  /** Demo mode (showcase only); real uploads use `issueId`. */
   onAttach?: (files: File[]) => void;
   onSuccess?: () => void;
   onCancel?: () => void;
@@ -29,6 +35,7 @@ type CommentComposerProps = {
 };
 
 type Range = { start: number; end: number };
+type PendingFile = { id: number; file: File };
 const CHIP =
   "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
 const DESTRUCTIVE = "bg-destructive text-destructive-foreground hover:bg-destructive/90";
@@ -41,7 +48,19 @@ function InlineError({ message }: { message: string | null }) {
     </p>
   ) : null;
 }
-function ToolButton({ label, icon: Icon, onClick, danger }: { label: string; icon: LucideIcon; onClick: () => void; danger?: boolean }) {
+function ToolButton({
+  label,
+  icon: Icon,
+  onClick,
+  danger,
+  disabled,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <Button
       type="button"
@@ -49,6 +68,7 @@ function ToolButton({ label, icon: Icon, onClick, danger }: { label: string; ico
       size="icon-sm"
       aria-label={label}
       onClick={onClick}
+      disabled={disabled}
       className={danger ? "text-destructive" : undefined}
     >
       <Icon className="size-4" />
@@ -114,11 +134,13 @@ function ReactionChip({
 function CommentComposer({
   workspaceId,
   issueKey,
+  issueId,
   members = [],
   parentId,
   compact = false,
   autoFocus = false,
   onSubmit,
+  onAttach,
   onSuccess,
   onCancel,
   placeholder = "Leave a comment…",
@@ -127,11 +149,14 @@ function CommentComposer({
   const [text, setText] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
+  const [files, setFiles] = React.useState<PendingFile[]>([]);
+  const nextFileId = React.useRef(0);
   const [mentionOpen, setMentionOpen] = React.useState(false);
   const [mentionQuery, setMentionQuery] = React.useState("");
   const [mentionRange, setMentionRange] = React.useState<Range | null>(null);
   const [caret, setCaret] = React.useState<number | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     if (caret === null) return;
@@ -172,8 +197,30 @@ function CommentComposer({
       setMentionOpen(false);
     }
   };
+  const addFiles = (picked: File[]) => {
+    if (!issueId) {
+      // Demo mode (showcase): hand the files to the demo handler.
+      onAttach?.(picked);
+      return;
+    }
+    const added: PendingFile[] = picked.map((file) => {
+      nextFileId.current += 1;
+      return { id: nextFileId.current, file };
+    });
+    setFiles((current) => {
+      const next = [...current, ...added];
+      if (next.length > MAX_FILES_PER_COMMENT) {
+        toast.error(`Attach up to ${MAX_FILES_PER_COMMENT} files per comment`);
+        return current;
+      }
+      return next;
+    });
+    setError(null);
+  };
+  const removeFile = (id: number) => setFiles((current) => current.filter((pending) => pending.id !== id));
   const cancel = () => {
     setText("");
+    setFiles([]);
     setError(null);
     setMentionOpen(false);
     onCancel?.();
@@ -195,13 +242,41 @@ function CommentComposer({
     }
     setSending(true);
     setError(null);
+    // Upload the files to the issue first; the comment is only posted when
+    // every upload succeeds, so a comment never loses its attachments.
+    const attachmentIds: string[] = [];
+    if (files.length > 0) {
+      if (!issueId) {
+        setSending(false);
+        setError("Attachments need an issue context");
+        return;
+      }
+      let firstError = "";
+      for (const { file } of files) {
+        try {
+          attachmentIds.push((await uploadIssueFile(issueId, file)).id);
+        } catch (uploadError) {
+          if (!firstError) firstError = uploadError instanceof Error ? uploadError.message : "Upload failed";
+        }
+      }
+      if (attachmentIds.length < files.length) {
+        setSending(false);
+        setError(firstError || "Upload failed");
+        return;
+      }
+    }
     const result = await createCommentAction({ workspaceId, key: issueKey, body, ...(parentId ? { parentId } : {}) });
     setSending(false);
     if (!result.ok) {
       setError(result.error.fields?.body ?? result.error.message);
       return;
     }
+    if (attachmentIds.length > 0) {
+      const linked = await linkCommentAttachmentsAction({ commentId: result.data.id, attachmentIds });
+      if (!linked.ok) toast.error(linked.error.message);
+    }
     setText("");
+    setFiles([]);
     onSuccess?.();
     toast.success(parentId ? "Reply added" : "Comment added");
   };
@@ -229,6 +304,31 @@ function CommentComposer({
         className={cn("resize-y border-0 px-1 focus-visible:ring-0", compact ? "min-h-8" : "min-h-16")}
       />
       <InlineError message={error} />
+      {files.length > 0 ? (
+        <ul aria-label="Files to attach" className="flex flex-wrap gap-1">
+          {files.map(({ id, file }) => (
+            <li key={id} className={CHIP}>
+              <Paperclip className="size-3" aria-hidden="true" />
+              <span className="max-w-36 truncate">{file.name}</span>
+              <button type="button" aria-label={`Remove ${file.name}`} onClick={() => removeFile(id)}>
+                <X className="size-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        className="sr-only"
+        aria-label="Attach files"
+        onChange={(event) => {
+          const picked = Array.from(event.target.files ?? []);
+          if (picked.length) addFiles(picked);
+          event.target.value = "";
+        }}
+      />
       <div className="flex items-center gap-1">
         <MentionPopover
           members={members}
@@ -242,6 +342,7 @@ function CommentComposer({
             <AtSign className="size-4" />
           </Button>
         </MentionPopover>
+        <ToolButton label="Attach a file" icon={Paperclip} disabled={sending} onClick={() => fileInputRef.current?.click()} />
         {!compact ? (
           <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
             <Kbd>⌘</Kbd>
