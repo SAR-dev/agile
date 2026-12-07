@@ -131,7 +131,10 @@ async function main() {
   const server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "--port", String(port)], {
     cwd: root,
     env: { ...process.env, APP_URL: baseUrl },
-    detached: true,
+    // detached puts the child in its own process group (killed as a group on Unix);
+    // on Windows it would also pop a console window, so only use it there when hidden.
+    detached: process.platform !== "win32",
+    windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
   let serverLog = "";
