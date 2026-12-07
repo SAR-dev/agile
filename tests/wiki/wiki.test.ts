@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSpaceAction, movePageAction } from "@/app/actions/wiki";
+import { mentions, notifications } from "@/db/schema/notifications";
 import { pages } from "@/db/schema/wiki";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -305,6 +306,102 @@ describe("drafts, publish and versions", () => {
     await expect(
       service.publish(viewerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("nope"), baseVersionId: null }),
     ).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe("page comments", () => {
+  it("page-level and anchored comments with replies; view-only can comment", async () => {
+    const { owner, viewer, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+
+    const root = await service.addPageComment(ctx(viewer, "member"), workspace.id, space.key, page.id, {
+      bodyText: "Is this right?",
+      anchor: { from: 0, to: 12, quote: "Is this right" },
+    });
+    expect(root.anchor).toEqual({ from: 0, to: 12, quote: "Is this right" });
+    expect(root.resolved).toBe(false);
+
+    const reply = await service.addPageComment(ownerCtx, workspace.id, space.key, page.id, {
+      parentCommentId: root.id,
+      bodyText: "Yes it is",
+    });
+    expect(reply.parentCommentId).toBe(root.id);
+    await expect(
+      service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: reply.id, bodyText: "no" }),
+    ).rejects.toThrow(ValidationError);
+
+    const tree = await service.listPageComments(ownerCtx, workspace.id, space.key, page.id);
+    expect(tree).toHaveLength(1);
+    expect(tree[0]?.replies).toHaveLength(1);
+    expect(tree[0]?.replies[0]?.author).toBe(owner.name);
+  });
+
+  it("notifies mentions, the parent author, and the page creator", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const mia = await createUser({ name: "Mia" });
+    await createMembership({ workspaceId: workspace.id, userId: mia.id, role: "member" });
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+
+    const root = await service.addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "@Mia please look" });
+    const reply = await service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: root.id, bodyText: "ok" });
+
+    const rows = await testDb
+      .select({
+        userId: notifications.userId,
+        type: notifications.type,
+        pageId: notifications.pageId,
+        pageCommentId: notifications.pageCommentId,
+      })
+      .from(notifications)
+      .where(eq(notifications.workspaceId, workspace.id));
+    const by = (userId: string, type: string) => rows.filter((row) => row.userId === userId && row.type === type);
+    expect(by(mia.id, "mentioned")).toHaveLength(1);
+    expect(by(owner.id, "page_commented")).toHaveLength(1);
+    expect(by(member.id, "replied")).toHaveLength(1);
+    // The author is never notified about their own comment.
+    expect(by(member.id, "page_commented")).toHaveLength(0);
+    expect(rows.every((row) => row.pageId === page.id && row.pageCommentId !== null)).toBe(true);
+    expect(rows.filter((row) => row.type === "replied")).toHaveLength(1);
+    expect(rows.filter((row) => row.type === "replied")[0]?.pageCommentId).toBe(reply.id);
+
+    const mentionRows = await testDb
+      .select({ sourceId: mentions.sourceId, userId: mentions.userId })
+      .from(mentions)
+      .where(and(eq(mentions.sourceType, "page_comment"), eq(mentions.userId, mia.id)));
+    expect(mentionRows).toEqual([{ sourceId: root.id, userId: mia.id }]);
+  });
+
+  it("only the author edits; the author or a space admin deletes; resolving is top-level only", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+
+    const comment = await service.addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "first" });
+    await expect(
+      service.updatePageComment(ownerCtx, workspace.id, space.key, page.id, comment.id, { bodyText: "nope", bodyJson: null }),
+    ).rejects.toThrow(ForbiddenError);
+
+    const edited = await service.updatePageComment(memberCtx, workspace.id, space.key, page.id, comment.id, {
+      bodyText: "first, edited",
+      bodyJson: null,
+    });
+    expect(edited.editedAt).not.toBeNull();
+
+    await expect(service.deletePageComment(ownerCtx, workspace.id, space.key, page.id, comment.id)).resolves.toBeUndefined();
+    expect(await service.listPageComments(ownerCtx, workspace.id, space.key, page.id)).toHaveLength(0);
+
+    const second = await service.addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "second" });
+    const reply = await service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: second.id, bodyText: "r" });
+    await expect(service.resolvePageComment(ownerCtx, workspace.id, space.key, page.id, reply.id, true)).rejects.toThrow(ValidationError);
+    await service.resolvePageComment(memberCtx, workspace.id, space.key, page.id, second.id, true);
+    expect((await service.listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(true);
+    await service.resolvePageComment(ownerCtx, workspace.id, space.key, page.id, second.id, false);
+    expect((await service.listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(false);
   });
 });
 

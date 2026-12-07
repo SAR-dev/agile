@@ -24,6 +24,7 @@ export type NotifyInput = {
   issueId?: string;
   commentId?: string;
   pageId?: string;
+  pageCommentId?: string;
   payload?: Record<string, unknown>;
 };
 
@@ -147,6 +148,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
       issueId: input.issueId ?? null,
       commentId: input.commentId ?? null,
       pageId: input.pageId ?? null,
+      pageCommentId: input.pageCommentId ?? null,
       payload: input.payload ?? null,
       emailPending: emailEnabled,
       createdAt: now(),
