@@ -147,6 +147,12 @@ process.on("SIGINT", () => void shutdown("SIGINT"));
 async function main() {
   boss.on("error", (error) => logger.error({ err: error }, "queue error"));
   await boss.start();
+  // schedule() requires the queues to exist; create them explicitly so the
+  // worker can start on a fresh database (send-only queues would otherwise
+  // only appear after the app's first email). Idempotent if they exist.
+  await boss.createQueue("email.send");
+  await boss.createQueue("cleanup.expired");
+  await boss.createQueue("cleanup.attachments");
   await ensureBucket();
   await boss.work("email.send", handleEmail);
   await boss.work("cleanup.expired", handleCleanup);
