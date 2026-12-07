@@ -7,7 +7,14 @@ import { useRouter } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
-import { archiveIssueAction, toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
+import {
+  archiveIssueAction,
+  createIssueLinkAction,
+  removeIssueLinkAction,
+  searchLinkableIssuesAction,
+  toggleWatcherAction,
+  updateIssueAction,
+} from "@/app/actions/issues";
 import { AiStrip } from "@/components/ai/ai-strip";
 import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
@@ -16,7 +23,8 @@ import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
 import { type CommentData, CommentThread } from "@/components/issues/comment-item";
 import { InlineTitle } from "@/components/issues/inline-title";
 import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
-import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
+import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
+import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import {
   type IssuePerson,
@@ -82,12 +90,16 @@ const EVENT_TEXT: Record<string, string> = {
   assigned: "changed the assignee",
 };
 function activityFrom(events: IssueEvent[]): ActivityEvent[] {
-  return events.map((event) => ({
-    id: event.id,
-    actor: event.actor,
-    action: EVENT_TEXT[event.type] ?? event.type.replaceAll("_", " "),
-    at: formatDateTime(event.createdAt),
-  }));
+  return events.map((event) => {
+    const issueKey = typeof event.payload.issueKey === "string" ? event.payload.issueKey : null;
+    const action =
+      event.type === "link_added"
+        ? `linked ${issueKey ?? "an issue"}`
+        : event.type === "link_removed"
+          ? `unlinked ${issueKey ?? "an issue"}`
+          : (EVENT_TEXT[event.type] ?? event.type.replaceAll("_", " "));
+    return { id: event.id, actor: event.actor, action, at: formatDateTime(event.createdAt) };
+  });
 }
 
 /** Full issue view: header, description, related sections, discussion tabs and field column. */
@@ -113,6 +125,7 @@ export function IssuePageContent({
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events);
   const createdAt = issue.events.find((event) => event.type === "created")?.createdAt;
@@ -336,8 +349,38 @@ export function IssuePageContent({
           />
           <LinkedIssues
             groups={groups}
-            onAdd={() => toast.info("Link issue dialog arrives with phase 6")}
+            onAdd={() => setLinkOpen(true)}
             onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
+            onRemove={(target, relation) =>
+              void removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation }).then((result) => {
+                if (!result.ok) return toast.error(result.error.message);
+                toast.success("Link removed");
+                router.refresh();
+              })
+            }
+          />
+          <LinkIssueDialog
+            open={linkOpen}
+            onOpenChange={setLinkOpen}
+            searchIssues={(term) =>
+              searchLinkableIssuesAction({ workspaceId, query: term }).then((result) => (result.ok ? result.data : []))
+            }
+            onLink={(target, relation: IssueRelation) =>
+              createIssueLinkAction({
+                workspaceId,
+                key,
+                targetKey: formatIssueKey(target.projectKey, target.number),
+                relation,
+              }).then((result) => {
+                if (!result.ok) {
+                  toast.error(result.error.message);
+                  return false;
+                }
+                toast.success("Issues linked");
+                router.refresh();
+                return true;
+              })
+            }
           />
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">Attachments</h2>
