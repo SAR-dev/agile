@@ -1,8 +1,9 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { Copy, Link2, MoreHorizontal } from "lucide-react";
+import { BookOpen, Copy, Link2, MoreHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -81,6 +82,7 @@ type Props = {
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
+  mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
@@ -113,6 +115,7 @@ export function IssuePageContent({
   sprints,
   labels,
   parents,
+  mentionedIn,
   discussion,
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
@@ -440,6 +443,25 @@ export function IssuePageContent({
               </AlertDialogContent>
             </AlertDialog>
           </section>
+          {mentionedIn.length > 0 ? (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-base font-semibold">Mentioned in</h2>
+              <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
+                {mentionedIn.map((page) => (
+                  <li key={page.pageId}>
+                    <Link
+                      href={`/w/${ws}/wiki/${page.spaceKey}/${page.pageId}`}
+                      className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent"
+                    >
+                      <BookOpen className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 flex-1 truncate">{page.title}</span>
+                      <span className="text-xs text-muted-foreground">{page.spaceKey}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <Tabs defaultValue="comments">
             <TabsList>
               <TabsTrigger value="comments">Comments</TabsTrigger>

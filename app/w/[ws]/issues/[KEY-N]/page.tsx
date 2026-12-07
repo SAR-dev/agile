@@ -12,6 +12,7 @@ import { parseIssueKey } from "@/lib/mock/api";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
+import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { IssuePageContent } from "./issue-page-client";
 
@@ -92,7 +93,7 @@ export default async function IssuePage({ params }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, parsed.projectKey).catch(() => notFound());
   const issue = await issueService.getByKey(ctx, workspace.id, key).catch(() => notFound());
 
-  const [members, labels, sprintRows, candidates, comments, attachmentViews] = await Promise.all([
+  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -103,6 +104,7 @@ export default async function IssuePage({ params }: Props) {
     issueService.listIssues(ctx, workspace.id, project.key),
     listForIssue(ctx, workspace.id, key).catch(() => []),
     attachmentService.listForIssue(ctx, issue.id).catch(() => []),
+    wikiService.issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as wikiService.PageBacklinkView[]),
   ]);
 
   const people = members.map((member) => ({ id: member.id, name: member.name }));
@@ -141,6 +143,7 @@ export default async function IssuePage({ params }: Props) {
           sprints={sprintOptions}
           labels={labels.map(({ id, name }) => ({ id, name }))}
           parents={parents}
+          mentionedIn={mentionedIn}
           discussion={{ comments: threadComments, members: mentionMembers, viewerId: ctx.userId, canModerate: workspace.role === "owner" }}
         />
       </div>
