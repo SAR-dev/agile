@@ -1,11 +1,17 @@
 "use client";
 
-import { Download, FileArchive, FileText, Image as ImageIcon, Paperclip } from "lucide-react";
+import { Image } from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
+import { TaskItem } from "@tiptap/extension-task-item";
+import { TaskList } from "@tiptap/extension-task-list";
+import { generateHTML, type JSONContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Check, Download, FileText, Image as ImageIcon, Paperclip, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
-import { AiPreviewCard } from "@/components/ai/ai-preview-card";
-import { SparklesButton } from "@/components/ai/sparkles-button";
+import { addPageCommentAction, deletePageCommentAction, resolvePageCommentAction, restorePageAction } from "@/app/actions/wiki";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -19,19 +25,28 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Textarea } from "@/components/ui/input";
-import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { Input, Textarea } from "@/components/ui/input";
+import { StatusLozenge } from "@/components/ui/lozenge";
 import { IssueChip } from "@/components/wiki/editor-nodes";
-import type { CommentThreadData } from "@/components/wiki/inline-comment";
-import { InlineCommentPopover } from "@/components/wiki/inline-comment";
 import { Outline, type OutlineItem } from "@/components/wiki/outline";
 import { ReadingColumn } from "@/components/wiki/reading-column";
+import { uploadFile } from "@/lib/attachments/upload-client";
+import { cn } from "@/lib/utils";
+import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
+import type { PageCommentView, RelatedIssue } from "@/lib/wiki/service";
 import type { TreePage } from "../space-tree-client";
 import { SpaceTreeClient } from "../space-tree-client";
 import { PageActionsClient } from "./page-actions-client";
 
-type RelatedIssue = { key: string; projectKey: string; number: number; title: string; status: StatusKey };
-type Attachment = { id: string; name: string; size: string; kind: "image" | "document" | "archive"; uploader: string; uploaderId: string };
+type Attachment = {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  kind: "image" | "file";
+  downloadUrl: string;
+  uploader: string;
+  uploaderId: string;
+};
 type Crumb = { label: string; href?: string };
 
 type PageViewClientProps = {
@@ -42,48 +57,179 @@ type PageViewClientProps = {
   pageId: string;
   breadcrumb: Crumb[];
   title: string;
-  content: string;
+  contentJson: Record<string, unknown> | null;
   version: number;
   editor: string;
   updated: string;
   archived: boolean;
   canEdit: boolean;
-  pages: (TreePage & { title: string })[];
+  canManage: boolean;
+  hasDraft: boolean;
+  pages: TreePage[];
   relatedIssues: RelatedIssue[];
   attachments: Attachment[];
-  spaces: { key: string; name: string }[];
   parents: { id: string; title: string }[];
+  comments: PageCommentView[];
+  currentUserId: string;
 };
 
-const THREAD: CommentThreadData = {
-  id: "inline-1",
-  author: "Ana Novak",
-  body: "Should we include the mobile case here?",
-  time: "12m ago",
-  quote: "Sessions last 30 days and can be revoked from account security.",
-};
+/** Same extension set as the editor, so the rendered view matches what was written. */
+const RENDER_EXTENSIONS = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image];
 
-const COMMENTS = [
-  { id: "pc-1", author: "Ana Novak", authorId: "u2", time: "2h ago", body: "Add a note about the resend cooldown." },
-  { id: "pc-2", author: "Kenji Tanaka", authorId: "u3", time: "yesterday", body: "Session lifetime looks right to me." },
-];
+const CONTENT_STYLES = [
+  "[&_p]:mb-2 [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold",
+  "[&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-base [&_h3]:font-semibold",
+  "[&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5",
+  "[&_ul[data-type='taskList']]:list-none [&_ul[data-type='taskList']]:pl-0",
+  "[&_blockquote]:mb-2 [&_blockquote]:border-l-2 [&_blockquote]:border-border-strong [&_blockquote]:pl-3",
+  "[&_code]:rounded-md [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono",
+  "[&_pre]:mb-2 [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono",
+  "[&_table]:mb-3 [&_table]:w-full [&_table]:border-collapse",
+  "[&_th]:border [&_th]:border-border [&_th]:px-2 [&_td]:border [&_td]:border-border [&_td]:px-2",
+].join(" ");
 
-const OUTLINE: OutlineItem[] = [
-  { id: "overview", title: "Overview", level: 1 },
-  { id: "issues", title: "Related issues", level: 1 },
-  { id: "attachments", title: "Attachments", level: 1 },
-  { id: "comments", title: "Comments", level: 1 },
-];
+const SHORT_DATE = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 
-const AI_SUGGESTIONS = {
-  tldr: "Invitation-only access, six-digit email codes, optional two-factor and 30-day revocable sessions.",
-  selection: "“Sessions last 30 days and can be revoked” means users can end a session from account security.",
-  actions: "1. Review the session lifetime. 2. Document the resend cooldown. 3. Verify recovery codes.",
-};
+function formatWhen(iso: string): string {
+  return SHORT_DATE.format(new Date(iso));
+}
+
+function formatSize(bytes: number): string {
+  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
+}
 
 function AttachmentIcon({ kind }: { kind: Attachment["kind"] }) {
-  const Icon = kind === "image" ? ImageIcon : kind === "archive" ? FileArchive : FileText;
+  const Icon = kind === "image" ? ImageIcon : FileText;
   return <Icon className="size-4 text-muted-foreground" />;
+}
+
+function CommentThread({
+  comment,
+  workspaceId,
+  spaceKey,
+  pageId,
+  currentUserId,
+  canManage,
+  depth = 0,
+}: {
+  comment: PageCommentView;
+  workspaceId: string;
+  spaceKey: string;
+  pageId: string;
+  currentUserId: string;
+  canManage: boolean;
+  depth?: number;
+}) {
+  const router = useRouter();
+  const [replyDraft, setReplyDraft] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const own = comment.authorId === currentUserId;
+  const modifiable = own || canManage;
+
+  const run = async (action: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string) => {
+    setBusy(true);
+    const result = await action();
+    setBusy(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success(message);
+    router.refresh();
+  };
+
+  return (
+    <div className={cn("flex gap-2", depth > 0 && "ml-8")}>
+      <UserAvatar id={comment.authorId} name={comment.author} className="size-6" />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 text-xs font-medium">
+          {comment.author}
+          <span className="font-normal text-muted-foreground">
+            {formatWhen(comment.createdAt)}
+            {comment.editedAt ? " · edited" : ""}
+          </span>
+          {comment.resolved && comment.parentCommentId === null ? <span className="text-xs text-muted-foreground">· resolved</span> : null}
+        </p>
+        {comment.anchor ? (
+          <p className="mt-1 border-l-2 border-primary pl-2 text-xs text-muted-foreground italic">“{comment.anchor.quote}”</p>
+        ) : null}
+        <p className="text-sm">{comment.bodyText}</p>
+        <div className="mt-1 flex items-center gap-1 text-xs">
+          {comment.parentCommentId === null && modifiable ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              className="h-6 px-1.5 text-xs"
+              onClick={() =>
+                run(
+                  () => resolvePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, resolved: !comment.resolved }),
+                  comment.resolved ? "Thread reopened" : "Thread resolved",
+                )
+              }
+            >
+              <Check className="size-3" /> {comment.resolved ? "Reopen" : "Resolve"}
+            </Button>
+          ) : null}
+          {modifiable ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              className="h-6 px-1.5 text-xs text-muted-foreground"
+              onClick={() =>
+                run(() => deletePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id }), "Comment deleted")
+              }
+            >
+              <Trash2 className="size-3" /> Delete
+            </Button>
+          ) : null}
+        </div>
+
+        {depth === 0 ? (
+          <form
+            className="mt-2 flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const body = replyDraft.trim();
+              if (!body) return;
+              setReplyDraft("");
+              void run(
+                () => addPageCommentAction({ workspaceId, spaceKey, pageId, parentCommentId: comment.id, bodyText: body }),
+                "Reply added",
+              );
+            }}
+          >
+            <Input
+              aria-label="Reply to comment"
+              placeholder="Reply…"
+              value={replyDraft}
+              onChange={(event) => setReplyDraft(event.target.value)}
+              className="h-7"
+            />
+            <Button type="submit" size="icon-sm" variant="secondary" aria-label="Send reply" disabled={busy || !replyDraft.trim()}>
+              <Send className="size-4" />
+            </Button>
+          </form>
+        ) : null}
+
+        {comment.replies.map((reply) => (
+          <CommentThread
+            key={reply.id}
+            comment={reply}
+            workspaceId={workspaceId}
+            spaceKey={spaceKey}
+            pageId={pageId}
+            currentUserId={currentUserId}
+            canManage={canManage}
+            depth={depth + 1}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function PageViewClient(props: PageViewClientProps) {
@@ -91,27 +237,90 @@ export function PageViewClient(props: PageViewClientProps) {
     workspaceSlug,
     workspaceId,
     spaceKey,
+    spaceName,
     pageId,
     breadcrumb,
     title,
-    content,
+    contentJson,
     version,
     editor,
     updated,
     archived,
     canEdit,
+    canManage,
+    hasDraft,
     pages,
     relatedIssues,
     attachments,
-    spaces,
     parents,
+    comments,
+    currentUserId,
   } = props;
+  const router = useRouter();
   const [commentDraft, setCommentDraft] = React.useState("");
-  const [aiText, setAiText] = React.useState<string | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const [outline, setOutline] = React.useState<OutlineItem[]>([]);
 
-  const sentences = content.split(". ");
-  const firstSentence = sentences.length > 1 ? `${sentences[0]}.` : content;
-  const remainder = sentences.slice(1).join(". ");
+  const html = React.useMemo(
+    () => (contentJson ? sanitizeHtml(generateHTML(contentJson as JSONContent, RENDER_EXTENSIONS)) : ""),
+    [contentJson],
+  );
+
+  React.useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root || !html) return;
+    const items: OutlineItem[] = [];
+    root.querySelectorAll("h2, h3").forEach((heading, index) => {
+      const id = `heading-${index}`;
+      heading.id = id;
+      items.push({ id, title: heading.textContent ?? "", level: heading.tagName === "H2" ? 1 : 2 });
+    });
+    setOutline(items);
+  }, [html]);
+
+  const addComment = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = commentDraft.trim();
+    if (!body) return;
+    setCommentDraft("");
+    void (async () => {
+      const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText: body });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? "Something went wrong");
+        return;
+      }
+      toast.success("Comment added");
+      router.refresh();
+    })();
+  };
+
+  const addAttachment = async (file: File) => {
+    setUploading(true);
+    try {
+      await uploadFile({ pageId }, file);
+      toast.success(`${file.name} attached`);
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const restorePage = async () => {
+    setBusy(true);
+    const result = await restorePageAction({ workspaceId, spaceKey, pageId });
+    setBusy(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success("Page restored");
+    router.refresh();
+  };
 
   return (
     <div className="flex gap-6 p-5">
@@ -149,15 +358,20 @@ export function PageViewClient(props: PageViewClientProps) {
 
         <PageHeader
           title={title}
-          meta={`Edited by ${editor} · ${updated} · v${version}`}
+          meta={
+            version > 0
+              ? `Edited by ${editor} · ${updated} · v${version}${hasDraft ? " · your draft is unsaved" : ""}`
+              : "No content published yet"
+          }
           actions={
             <PageActionsClient
               workspaceSlug={workspaceSlug}
+              workspaceId={workspaceId}
               spaceKey={spaceKey}
               pageId={pageId}
               archived={archived}
               canEdit={canEdit}
-              spaces={spaces}
+              spaceName={spaceName}
               parents={parents}
             />
           }
@@ -167,37 +381,27 @@ export function PageViewClient(props: PageViewClientProps) {
           <Alert variant="warning" className="mt-4">
             <AlertTitle>This page is archived</AlertTitle>
             <AlertDescription>
-              It is hidden from the space tree.{" "}
-              <Button size="sm" variant="secondary" onClick={() => toast.success("Page restored")}>
-                Restore page
-              </Button>
+              It is hidden from the space tree.
+              {canEdit ? (
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void restorePage()}>
+                  Restore page
+                </Button>
+              ) : null}
             </AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
-          <SparklesButton label="Page TL;DR" onClick={() => setAiText(AI_SUGGESTIONS.tldr)} />
-          <SparklesButton label="Explain selection" onClick={() => setAiText(AI_SUGGESTIONS.selection)} />
-          <SparklesButton label="Extract action items" onClick={() => setAiText(AI_SUGGESTIONS.actions)} />
-        </div>
-        {aiText ? (
-          <AiPreviewCard
-            text={aiText}
-            onAccept={() => toast.success("AI draft added to the page")}
-            onDiscard={() => setAiText(null)}
-            className="mt-2"
-          />
-        ) : null}
-
         <ReadingColumn className="flex flex-col gap-6 px-0">
-          <section id="overview" className="flex flex-col gap-3">
-            <p className="text-sm leading-6">
-              {firstSentence} <InlineCommentPopover thread={THREAD} />
-            </p>
-            {remainder ? <p className="text-sm leading-6">{remainder}</p> : null}
+          <section className="flex flex-col gap-3">
+            {html ? (
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above
+              <div ref={contentRef} className={cn("text-sm leading-6", CONTENT_STYLES)} dangerouslySetInnerHTML={{ __html: html }} />
+            ) : (
+              <p className="text-sm text-muted-foreground">This page has no content yet.</p>
+            )}
           </section>
 
-          <section id="issues" className="flex flex-col gap-2">
+          <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">Related issues</h2>
             {relatedIssues.length ? (
               <ul className="flex flex-col gap-2">
@@ -214,26 +418,35 @@ export function PageViewClient(props: PageViewClientProps) {
             )}
           </section>
 
-          <section id="attachments" className="flex flex-col gap-2">
+          <section className="flex flex-col gap-2">
             <h2 className="flex items-center gap-1.5 text-base font-semibold">
               <Paperclip className="size-4" /> Attachments
             </h2>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void addAttachment(file);
+                event.target.value = "";
+              }}
+            />
             {attachments.length ? (
               <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
                 {attachments.map((file) => (
                   <li key={file.id} className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
                     <AttachmentIcon kind={file.kind} />
                     <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
-                    <span className="text-xs text-muted-foreground">{file.size}</span>
+                    <span className="text-xs text-muted-foreground">{formatSize(file.sizeBytes)}</span>
                     <UserAvatar id={file.uploaderId} name={file.uploader} className="size-5" />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
+                    <a
+                      href={file.downloadUrl}
                       aria-label={`Download ${file.name}`}
-                      onClick={() => toast.success(`Downloading ${file.name}`)}
+                      className="flex size-7 items-center justify-center rounded-md transition-colors hover:bg-accent"
                     >
                       <Download className="size-4" />
-                    </Button>
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -241,9 +454,11 @@ export function PageViewClient(props: PageViewClientProps) {
               <EmptyState
                 title="No attachments yet."
                 action={
-                  <Button size="sm" onClick={() => toast.success("Attach a file (prototype)")}>
-                    Add attachment
-                  </Button>
+                  canEdit ? (
+                    <Button size="sm" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
+                      <Plus className="size-4" /> {uploading ? "Uploading…" : "Add attachment"}
+                    </Button>
+                  ) : undefined
                 }
               />
             )}
@@ -251,26 +466,19 @@ export function PageViewClient(props: PageViewClientProps) {
 
           <section id="comments" className="flex flex-col gap-3">
             <h2 className="text-base font-semibold">Comments</h2>
-            {COMMENTS.map((comment) => (
-              <div key={comment.id} className="flex gap-2">
-                <UserAvatar id={comment.authorId} name={comment.author} className="size-6" />
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 text-xs font-medium">
-                    {comment.author} <span className="font-normal text-muted-foreground">{comment.time}</span>
-                  </p>
-                  <p className="text-sm">{comment.body}</p>
-                </div>
-              </div>
+            {comments.map((comment) => (
+              <CommentThread
+                key={comment.id}
+                comment={comment}
+                workspaceId={workspaceId}
+                spaceKey={spaceKey}
+                pageId={pageId}
+                currentUserId={currentUserId}
+                canManage={canManage}
+              />
             ))}
-            <form
-              className="flex flex-col gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!commentDraft.trim()) return;
-                setCommentDraft("");
-                toast.success("Comment added");
-              }}
-            >
+            {comments.length === 0 ? <p className="text-sm text-muted-foreground">No comments yet.</p> : null}
+            <form className="flex flex-col gap-2" onSubmit={addComment}>
               <Textarea
                 aria-label="Write a comment"
                 placeholder="Write a comment…"
@@ -278,7 +486,9 @@ export function PageViewClient(props: PageViewClientProps) {
                 onChange={(event) => setCommentDraft(event.target.value)}
               />
               <div className="flex justify-end">
-                <Button type="submit">Comment</Button>
+                <Button type="submit" disabled={!commentDraft.trim()}>
+                  Comment
+                </Button>
               </div>
             </form>
           </section>
@@ -286,11 +496,15 @@ export function PageViewClient(props: PageViewClientProps) {
       </div>
 
       <aside className="hidden w-44 shrink-0 xl:block">
-        <Outline
-          items={OUTLINE}
-          onSelect={(id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          className="sticky top-4"
-        />
+        {outline.length ? (
+          <Outline
+            items={outline}
+            onSelect={(id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="sticky top-4"
+          />
+        ) : (
+          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Outline</p>
+        )}
       </aside>
     </div>
   );

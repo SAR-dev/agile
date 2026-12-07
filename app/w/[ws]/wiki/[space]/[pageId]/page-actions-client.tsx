@@ -1,9 +1,11 @@
 "use client";
 
-import { Archive, History, Link2, MessageSquare, MoreHorizontal, Pencil, RotateCcw, Star } from "lucide-react";
+import { Archive, History, Link2, MessageSquare, MoreHorizontal, Pencil, RotateCcw } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
+import { archivePageAction, movePageAction, restorePageAction } from "@/app/actions/wiki";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,25 +27,68 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 
 type PageActionsClientProps = {
   workspaceSlug: string;
+  workspaceId: string;
   spaceKey: string;
+  spaceName: string;
   pageId: string;
   archived: boolean;
   canEdit: boolean;
-  spaces: { key: string; name: string }[];
   parents: { id: string; title: string }[];
 };
 
-export function PageActionsClient({ workspaceSlug, spaceKey, pageId, archived, canEdit, spaces, parents }: PageActionsClientProps) {
-  const [starred, setStarred] = React.useState(false);
+export function PageActionsClient({
+  workspaceSlug,
+  workspaceId,
+  spaceKey,
+  spaceName,
+  pageId,
+  archived,
+  canEdit,
+  parents,
+}: PageActionsClientProps) {
+  const router = useRouter();
   const [moveOpen, setMoveOpen] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
-  const [targetSpace, setTargetSpace] = React.useState(spaceKey);
   const [targetParent, setTargetParent] = React.useState("none");
+  const [moving, setMoving] = React.useState(false);
+  const [archiving, setArchiving] = React.useState(false);
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
+
+  const movePage = async () => {
+    setMoving(true);
+    const result = await movePageAction({
+      workspaceId,
+      spaceKey,
+      pageId,
+      parentId: targetParent === "none" ? null : targetParent,
+      beforeId: null,
+    });
+    setMoving(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    setMoveOpen(false);
+    toast.success("Page moved");
+    router.refresh();
+  };
+
+  const archiveOrRestore = async () => {
+    setArchiving(true);
+    const result = archived
+      ? await restorePageAction({ workspaceId, spaceKey, pageId })
+      : await archivePageAction({ workspaceId, spaceKey, pageId });
+    setArchiving(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success(archived ? "Page restored" : "Page archived");
+    router.refresh();
+  };
 
   return (
     <>
@@ -54,20 +99,11 @@ export function PageActionsClient({ workspaceSlug, spaceKey, pageId, archived, c
           </Link>
         </Button>
       ) : null}
-      <Button variant="secondary" onClick={() => toast.info("Select text in the page to add an inline comment")}>
-        <MessageSquare className="size-4" /> Comment
-      </Button>
       <Button
         variant="secondary"
-        size="icon"
-        aria-label={starred ? "Unstar page" : "Star page"}
-        aria-pressed={starred}
-        onClick={() => {
-          setStarred((current) => !current);
-          toast.success(starred ? "Removed from starred" : "Page starred");
-        }}
+        onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}
       >
-        <Star className={cn("size-4", starred && "fill-current text-primary")} />
+        <MessageSquare className="size-4" /> Comment
       </Button>
       <CopyButton value={`${base}/${pageId}`} label="Copy page link" iconOnly />
       <Button asChild variant="secondary">
@@ -101,51 +137,29 @@ export function PageActionsClient({ workspaceSlug, spaceKey, pageId, archived, c
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Move page</DialogTitle>
-            <DialogDescription>Choose a space and an optional parent page.</DialogDescription>
+            <DialogDescription>Choose a parent page within {spaceName}.</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium">Space</span>
-              <Select value={targetSpace} onValueChange={setTargetSpace}>
-                <SelectTrigger aria-label="Target space">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {spaces.map((space) => (
-                    <SelectItem key={space.key} value={space.key}>
-                      {space.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium">Parent</span>
-              <Select value={targetParent} onValueChange={setTargetParent}>
-                <SelectTrigger aria-label="Target parent page">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No parent (top level)</SelectItem>
-                  {parents.map((parent) => (
-                    <SelectItem key={parent.id} value={parent.id}>
-                      {parent.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium">Parent</span>
+            <Select value={targetParent} onValueChange={setTargetParent}>
+              <SelectTrigger aria-label="Target parent page">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No parent (top level)</SelectItem>
+                {parents.map((parent) => (
+                  <SelectItem key={parent.id} value={parent.id}>
+                    {parent.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setMoveOpen(false)}>
               Cancel
             </Button>
-            <Button
-              onClick={() => {
-                setMoveOpen(false);
-                toast.success(`Page moved to ${targetSpace}${targetParent === "none" ? "" : " as a subpage"}`);
-              }}
-            >
+            <Button disabled={moving} onClick={() => void movePage()}>
               Move page
             </Button>
           </DialogFooter>
@@ -166,7 +180,8 @@ export function PageActionsClient({ workspaceSlug, spaceKey, pageId, archived, c
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => toast.success(archived ? "Page restored" : "Page archived")}
+              disabled={archiving}
+              onClick={() => void archiveOrRestore()}
             >
               {archived ? "Restore" : "Archive"}
             </AlertDialogAction>

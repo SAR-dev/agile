@@ -898,6 +898,7 @@ export async function restoreVersion(
 export type PageCommentView = {
   id: string;
   parentCommentId: string | null;
+  authorId: string;
   author: string;
   bodyText: string;
   bodyJson: Record<string, unknown>;
@@ -941,6 +942,7 @@ function toCommentView(row: PageCommentRow): PageCommentView {
   return {
     id: row.id,
     parentCommentId: row.parentCommentId,
+    authorId: row.authorId,
     author: row.name,
     bodyText: row.bodyText,
     bodyJson: row.bodyJson,
