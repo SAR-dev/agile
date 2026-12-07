@@ -35,7 +35,7 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 
 ## Project skills (in `.claude/skills/`)
 
-`project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `design-system`.
+`project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `sprints-and-ranking`, `design-system`.
 Use `design-system` (Warm Paper tokens, components, patterns) for every UI change, with `frontend-design` for new screens.
 
 ## Where to look in docs/project-plan.md
@@ -46,8 +46,13 @@ Security checklist: section 8 | Hosting: section 9 | AI-assisted workflow: secti
 ## Tools
 
 - Library docs: use Context7 for Next.js, Drizzle, shadcn/ui, TipTap, Zod and other library APIs instead of relying on memory.
-- If `graphify-out/` exists, query the graph (`graphify query`, `graphify path`, `graphify explain`) and read `graphify-out/GRAPH_REPORT.md`
-  before opening many files to understand how parts connect.
+- Use graphify for any structural question about the codebase ("where is X defined", "what calls Y", how two
+  parts connect, what a change affects). Query the graph before opening many files: `graphify query "..."`,
+  `graphify path "A" "B"`, `graphify explain "X"`, `graphify affected "X"`, and read `graphify-out/GRAPH_REPORT.md`
+  for the community overview.
+- Keep the graph current: after any structural change (adding, renaming or deleting files/modules, refactors)
+  run `graphify update .` (fast, no LLM). Use `graphify . --force` after deleting files.
+  `graphify-out/` is a local, regenerable artifact (gitignored and biome-ignored); it is not committed.
 - If Serena is available, prefer symbol-level search and edits over reading whole files.
 
 ## Working loop

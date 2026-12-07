@@ -43,3 +43,6 @@ screenshots/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# graphify knowledge graph (regenerable local artifact: graphify . --code-only)
+/graphify-out/
