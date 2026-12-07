@@ -189,6 +189,36 @@ export async function restoreVersionAction(input: unknown): Promise<ActionResult
   });
 }
 
+/* --------------------------------- issue refs --------------------------------- */
+
+export async function issueBacklinksAction(input: unknown): Promise<ActionResult<service.PageBacklinkView[]>> {
+  return runAction(async () => {
+    const data = schemas.issueBacklinksSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.issueBacklinks(ctx, data.workspaceId, data.issueId);
+  });
+}
+
+/* ---------------------------------- templates --------------------------------- */
+
+export async function listTemplatesAction(input: unknown): Promise<ActionResult<service.TemplateView[]>> {
+  return runAction(async () => {
+    const data = schemas.scope.parse(input);
+    const ctx = await requireCtx();
+    return service.listTemplates(ctx, data.workspaceId);
+  });
+}
+
+export async function createTemplateAction(input: unknown): Promise<ActionResult<service.TemplateView>> {
+  return runAction(async () => {
+    const data = schemas.createTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await service.createTemplate(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
 /* -------------------------------- page comments ------------------------------- */
 
 export async function listPageCommentsAction(input: unknown): Promise<ActionResult<service.PageCommentView[]>> {

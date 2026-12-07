@@ -1,14 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSpaceAction, movePageAction } from "@/app/actions/wiki";
 import { mentions, notifications } from "@/db/schema/notifications";
-import { pages } from "@/db/schema/wiki";
+import { pageIssueRefs, pages } from "@/db/schema/wiki";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import * as service from "@/lib/wiki/service";
+import { createIssue } from "../factories/issues";
 import { resetTestDb, testDb } from "../factories/test-db";
-import { createMembership, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
 
@@ -402,6 +404,115 @@ describe("page comments", () => {
     expect((await service.listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(true);
     await service.resolvePageComment(ownerCtx, workspace.id, space.key, page.id, second.id, false);
     expect((await service.listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(false);
+  });
+});
+
+describe("templates", () => {
+  it("lists the seeded built-ins first; only the owner creates workspace templates", async () => {
+    const { owner, member, workspace, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+
+    const listed = await service.listTemplates(ownerCtx, workspace.id);
+    expect(listed.map((t) => t.name)).toEqual(["Decision record", "Meeting notes", "Spec", "Sprint retro"]);
+    expect(listed.every((t) => t.isBuiltin)).toBe(true);
+
+    await expect(
+      service.createTemplate(ctx(member, "member"), workspace.id, { name: "Custom", description: null, contentJson: null }),
+    ).rejects.toThrow(ForbiddenError);
+
+    const created = await service.createTemplate(ownerCtx, workspace.id, {
+      name: "Release notes",
+      description: "Per release",
+      contentJson: null,
+    });
+    expect(created.isBuiltin).toBe(false);
+
+    const again = await service.listTemplates(ownerCtx, workspace.id);
+    expect(again).toHaveLength(5);
+    expect(again.map((t) => t.isBuiltin)).toEqual([true, true, true, true, false]);
+    expect(again[4]?.name).toBe("Release notes");
+  });
+});
+
+describe("issue refs and backlinks", () => {
+  async function pageWithRefs(ownerCtx: Ctx, workspaceId: string, spaceKey: string) {
+    const project = await createProject({ workspaceId, key: "ENG" });
+    const issue = await createIssue({ projectId: project.id, number: 42, reporterId: ownerCtx.userId, title: "Fix login" });
+    const page = await service.createPage(ownerCtx, workspaceId, spaceKey, { title: "Status" });
+    await service.publish(ownerCtx, workspaceId, spaceKey, page.id, {
+      title: "Status",
+      message: null,
+      baseVersionId: null,
+      contentJson: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "issue", attrs: { projectKey: "eng", number: 42 } },
+              { type: "text", text: "ENG-42", marks: [{ type: "link", attrs: { href: "/issues/ENG-42" } }] },
+              { type: "issue", attrs: { projectKey: "OPS", number: 9 } },
+            ],
+          },
+        ],
+      },
+    });
+    return { issue, page };
+  }
+
+  it("publish records refs from chips and links, dedupes them, and drops unresolved keys", async () => {
+    const { owner, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const { issue, page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
+
+    const refs = await testDb.select({ issueId: pageIssueRefs.issueId }).from(pageIssueRefs).where(eq(pageIssueRefs.pageId, page.id));
+    // Chip and link point at the same issue; OPS-9 does not exist in this workspace.
+    expect(refs).toEqual([{ issueId: issue.id }]);
+  });
+
+  it("re-publishing without refs clears them", async () => {
+    const { owner, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const { page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
+
+    const [version] = await service.listVersions(ownerCtx, workspace.id, space.key, page.id);
+    expect(version).toBeDefined();
+    await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Status",
+      message: null,
+      baseVersionId: version?.id ?? null,
+      contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "plain" }] }] },
+    });
+
+    const refs = await testDb.select({ issueId: pageIssueRefs.issueId }).from(pageIssueRefs).where(eq(pageIssueRefs.pageId, page.id));
+    expect(refs).toHaveLength(0);
+  });
+
+  it("backlinks are workspace-scoped, follow page access, and skip archived pages", async () => {
+    const { owner, viewer, outsider, workspace, otherWorkspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const { issue, page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
+
+    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toEqual([{ pageId: page.id, spaceKey: "ENG", title: "Status" }]);
+    // A plain member with view access can still see the backlink.
+    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+    expect(await service.issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(1);
+
+    // Outside the workspace the issue is not found (existence not revealed).
+    await expect(service.issueBacklinks(ctx(outsider, "owner", otherWorkspace.id), workspace.id, issue.id)).rejects.toThrow(NotFoundError);
+    await expect(service.issueBacklinks(ownerCtx, workspace.id, randomUUID())).rejects.toThrow(NotFoundError);
+
+    // Archived pages do not backlink.
+    await service.archivePage(ownerCtx, workspace.id, space.key, page.id);
+    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(0);
+    await service.restorePage(ownerCtx, workspace.id, space.key, page.id);
+    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
+
+    // Without space access the page is hidden even from a workspace member.
+    await service.updateSpace(ownerCtx, workspace.id, space.key, { defaultAccess: "none" });
+    await service.removeSpaceMember(ownerCtx, workspace.id, space.key, viewer.id);
+    expect(await service.issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(0);
+    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
   });
 });
 

@@ -1,19 +1,22 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
+import { issues } from "@/db/schema/issues";
 import { mentions } from "@/db/schema/notifications";
-import { pageComments, pageDrafts, pages, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
+import { projects } from "@/db/schema/projects";
+import { pageComments, pageDrafts, pageIssueRefs, pages, pageTemplates, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { diffMentions, parseMentions } from "@/lib/comments/mentions";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
-import { assertCan, type Ctx, effectiveSpaceAccess, type Resource, type SpaceAccess } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can, effectiveSpaceAccess, type Resource, type SpaceAccess } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
-import { textFromJson } from "./content";
+import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
 import type {
   CreatePageInput,
   CreateSpaceInput,
+  CreateTemplateInput,
   MovePageInput,
   PageCommentInput,
   PublishInput,
@@ -443,7 +446,117 @@ export async function publish(
     })
     .where(eq(pages.id, page.id));
   await db.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, ctx.userId)));
+  await syncIssueRefs(workspaceId, page.id, issueRefsFromJson(input.contentJson));
   return { versionNumber, conflict };
+}
+
+/** Replaces the page's issue refs with the ones found in the new content. */
+async function syncIssueRefs(workspaceId: string, pageId: string, refs: IssueRef[]): Promise<void> {
+  await db.delete(pageIssueRefs).where(eq(pageIssueRefs.pageId, pageId));
+  if (refs.length === 0) return;
+  const rows = await db
+    .select({ key: projects.key, number: issues.number, issueId: issues.id })
+    .from(issues)
+    .innerJoin(projects, eq(issues.projectId, projects.id))
+    .where(
+      and(
+        eq(projects.workspaceId, workspaceId),
+        inArray(projects.key, [...new Set(refs.map((ref) => ref.projectKey))]),
+        inArray(issues.number, [...new Set(refs.map((ref) => ref.number))]),
+      ),
+    );
+  const wanted = new Set(refs.map((ref) => `${ref.projectKey}:${ref.number}`));
+  const values = rows.filter((row) => wanted.has(`${row.key}:${row.number}`)).map((row) => ({ pageId, issueId: row.issueId }));
+  if (values.length > 0) await db.insert(pageIssueRefs).values(values).onConflictDoNothing();
+}
+
+/* --------------------------------- issue backlinks ---------------------------- */
+
+export type PageBacklinkView = { pageId: string; spaceKey: string; title: string };
+
+/** Pages in this workspace that reference the issue ("Mentioned in"), limited to pages the user can view. */
+export async function issueBacklinks(ctx: Ctx, workspaceId: string, issueId: string): Promise<PageBacklinkView[]> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const [issue] = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .innerJoin(projects, eq(issues.projectId, projects.id))
+    .where(and(eq(issues.id, issueId), eq(projects.workspaceId, workspaceId)))
+    .limit(1);
+  if (!issue) throw new NotFoundError("Issue not found");
+  const rows = await db
+    .select({
+      pageId: pages.id,
+      title: pages.title,
+      spaceKey: spaces.key,
+      defaultAccess: spaces.defaultAccess,
+      memberAccess: spaceMembers.access,
+    })
+    .from(pageIssueRefs)
+    .innerJoin(pages, eq(pageIssueRefs.pageId, pages.id))
+    .innerJoin(spaces, eq(pages.spaceId, spaces.id))
+    .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
+    .where(and(eq(pageIssueRefs.issueId, issueId), isNull(pages.deletedAt), isNull(pages.archivedAt)));
+  return rows
+    .filter((row) => can(ctx, "page:view", { workspaceId, space: { defaultAccess: row.defaultAccess, memberAccess: row.memberAccess } }))
+    .map((row) => ({ pageId: row.pageId, spaceKey: row.spaceKey, title: row.title }));
+}
+
+/* ---------------------------------- templates --------------------------------- */
+
+export type TemplateView = {
+  id: string;
+  name: string;
+  description: string | null;
+  isBuiltin: boolean;
+  contentJson: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+function toTemplateView(row: {
+  id: string;
+  name: string;
+  description: string | null;
+  isBuiltin: boolean;
+  contentJson: Record<string, unknown> | null;
+  createdAt: Date;
+}): TemplateView {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    isBuiltin: row.isBuiltin,
+    contentJson: row.contentJson,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** Workspace templates plus the global built-ins, built-ins first. */
+export async function listTemplates(ctx: Ctx, workspaceId: string): Promise<TemplateView[]> {
+  assertCan(ctx, "project:view", { workspaceId });
+  const rows = await db
+    .select()
+    .from(pageTemplates)
+    .where(or(isNull(pageTemplates.workspaceId), eq(pageTemplates.workspaceId, workspaceId)))
+    .orderBy(desc(pageTemplates.isBuiltin), asc(pageTemplates.name));
+  return rows.map(toTemplateView);
+}
+
+export async function createTemplate(ctx: Ctx, workspaceId: string, input: CreateTemplateInput): Promise<TemplateView> {
+  assertCan(ctx, "workspace:manage", { workspaceId });
+  const [row] = await db
+    .insert(pageTemplates)
+    .values({
+      workspaceId,
+      name: input.name,
+      description: input.description,
+      contentJson: input.contentJson,
+      isBuiltin: false,
+      createdBy: ctx.userId,
+    })
+    .returning();
+  if (!row) throw new ValidationError("Template could not be created");
+  return toTemplateView(row);
 }
 
 export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<VersionView[]> {

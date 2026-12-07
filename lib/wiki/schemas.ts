@@ -81,6 +81,7 @@ export const deletePageCommentSchema = pageScope.extend({ commentId: z.uuid() })
 export const resolvePageCommentSchema = pageScope.extend({ commentId: z.uuid(), resolved: z.boolean() });
 
 export const createTemplateSchema = scope.extend(createTemplateFields.shape);
+export const issueBacklinksSchema = scope.extend({ issueId: z.uuid() });
 
 export type CreateSpaceInput = z.input<typeof createSpaceFields>;
 export type UpdateSpaceInput = z.input<typeof updateSpaceFields>;
