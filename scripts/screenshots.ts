@@ -126,7 +126,9 @@ async function main() {
   }
   await prepareFixtures();
 
-  const server = spawn("pnpm", ["dev", "--port", String(port)], {
+  // Spawn the Next CLI via node directly: `pnpm`/`next` shims are not directly
+  // spawnable on Windows (.cmd) and the binary path works everywhere.
+  const server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "--port", String(port)], {
     cwd: root,
     env: { ...process.env, APP_URL: baseUrl },
     detached: true,
@@ -182,7 +184,12 @@ async function main() {
   } finally {
     if (server.pid) {
       try {
-        process.kill(-server.pid, "SIGTERM");
+        if (process.platform === "win32") {
+          // Negative-pid process-group kill is not supported on Windows; kill the tree instead.
+          spawn("taskkill", ["/pid", String(server.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
+        } else {
+          process.kill(-server.pid, "SIGTERM");
+        }
       } catch {
         // Already stopped.
       }
