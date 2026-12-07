@@ -23,6 +23,10 @@ export const attachmentIdSchema = z.object({
   attachmentId: z.string().uuid(),
 });
 
+export const pageIdSchema = z.object({
+  pageId: z.string().uuid(),
+});
+
 export const linkToCommentSchema = z.object({
   commentId: z.string().uuid(),
   attachmentIds: z.array(z.string().uuid()).min(1).max(10),

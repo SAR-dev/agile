@@ -1,7 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { attachmentIdSchema, linkToCommentSchema, requestUploadSchema } from "@/lib/attachments/schemas";
+import { attachmentIdSchema, linkToCommentSchema, pageIdSchema, requestUploadSchema } from "@/lib/attachments/schemas";
 import * as service from "@/lib/attachments/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -30,6 +30,14 @@ export async function deleteAttachmentAction(input: unknown): Promise<ActionResu
     const removed = await service.remove(ctx, data.attachmentId);
     refreshWorkspacePages();
     return removed;
+  });
+}
+
+export async function listPageAttachmentsAction(input: unknown): Promise<ActionResult<service.AttachmentView[]>> {
+  return runAction(async () => {
+    const data = pageIdSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.listForPage(ctx, data.pageId);
   });
 }
 
