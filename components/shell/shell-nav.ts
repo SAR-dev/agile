@@ -52,10 +52,16 @@ export function sectionFromPath(pathname: string): FrameSection {
   return "home";
 }
 
-/** `/w/acme/p/ENG/board` → `ENG` (the sidebar's project scope). */
+/**
+ * `/w/acme/p/ENG/board` → `ENG` (the sidebar's project scope). An issue page,
+ * `/w/acme/issues/ENG-42`, has no `/p/` segment, so its project key is the issue key's prefix.
+ */
 export function projectKeyFromPath(pathname: string): string | undefined {
   const parts = segments(pathname);
-  return parts[0] === "w" && parts[2] === "p" ? parts[3] : undefined;
+  if (parts[0] !== "w") return undefined;
+  if (parts[2] === "p") return parts[3];
+  if (parts[2] === "issues") return /^([A-Z][A-Z0-9]{1,9})-\d+$/.exec(parts[3] ?? "")?.[1];
+  return undefined;
 }
 
 /** `/w/acme/wiki/ENG/...` → `ENG` (the sidebar's wiki space). */

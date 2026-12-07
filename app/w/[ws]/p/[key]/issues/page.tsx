@@ -5,6 +5,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
+import { pluralize } from "@/lib/format/plural";
 import * as issueService from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -78,7 +79,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, "Issues"]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Issues" meta={`${rows.length} issues in ${project.key}`} />
+        <PageHeader title="Issues" meta={`${pluralize(rows.length, "issue")} in ${project.key}`} />
         <IssuesContent
           workspaceId={workspace.id}
           ws={ws}

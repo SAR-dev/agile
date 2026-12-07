@@ -3,16 +3,6 @@
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
 
-/** Chart colors are CSS variables from globals.css, never raw hex. */
-export const CHART_COLORS = {
-  primary: "var(--primary)",
-  progress: "var(--status-progress-bar)",
-  done: "var(--status-done-bar)",
-  todo: "var(--status-todo-bar)",
-  high: "var(--priority-high)",
-  medium: "var(--priority-medium)",
-} as const;
-
 const axisStyle = { fill: "var(--muted-foreground)", fontSize: 11 };
 const tooltipStyle = {
   background: "var(--popover)",

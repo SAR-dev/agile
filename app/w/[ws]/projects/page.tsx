@@ -3,6 +3,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import * as sprintService from "@/lib/sprints/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ProjectsClient } from "./projects-client";
 
@@ -15,22 +16,27 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [projects, members] = await Promise.all([
+  const [projects, members, openCounts] = await Promise.all([
     projectService.listForWorkspace(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
+    projectService.openIssueCounts(ctx, workspace.id),
   ]);
+  const activeSprints = await Promise.all(projects.map((project) => sprintService.getActiveSprint(ctx, workspace.id, project.key)));
 
-  const rows = projects.map((project) => ({
-    id: project.id,
-    key: project.key,
-    name: project.name,
-    archived: Boolean(project.archivedAt),
-    starred: false,
-    lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? "Unassigned" },
-    sprint: null,
-    openIssues: 0,
-    lastUpdated: formatDate(project.createdAt.toISOString()),
-  }));
+  const rows = projects.map((project, index) => {
+    const active = activeSprints[index] ?? null;
+    return {
+      id: project.id,
+      key: project.key,
+      name: project.name,
+      archived: Boolean(project.archivedAt),
+      starred: false,
+      lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? "Unassigned" },
+      sprint: active ? { name: active.name, pointsCompleted: active.completedPoints, pointsCommitted: active.totalPoints } : null,
+      openIssues: openCounts.get(project.key) ?? 0,
+      lastUpdated: formatDate(project.createdAt.toISOString()),
+    };
+  });
   const leads = members.map((member) => ({ id: member.id, name: member.name }));
 
   return (

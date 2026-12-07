@@ -47,7 +47,7 @@ export default async function AiSettingsPage({ params }: { params: Promise<{ ws:
   return (
     <>
       <ShellBreadcrumb items={["Settings", "AI settings"]} />
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title="AI settings"
           meta={

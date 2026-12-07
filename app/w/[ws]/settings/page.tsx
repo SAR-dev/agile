@@ -18,7 +18,7 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
   return (
     <>
       <ShellBreadcrumb items={["Settings", "General"]} />
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title="General" meta={workspace.name} />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 

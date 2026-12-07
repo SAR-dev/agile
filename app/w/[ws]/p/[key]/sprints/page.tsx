@@ -8,6 +8,7 @@ import type { StatusKey } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/format/date";
+import { pluralize } from "@/lib/format/plural";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import * as sprintService from "@/lib/sprints/service";
@@ -36,7 +37,7 @@ export default async function SprintsPage({ params }: Props) {
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, "Sprints"]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Sprints" meta={`${sprints.length} sprints`} actions={<CreateSprintButton />} />
+        <PageHeader title="Sprints" meta={pluralize(sprints.length, "sprint")} actions={<CreateSprintButton />} />
         {sprints.length === 0 ? (
           <EmptyState title="No sprints yet. Create one and plan issues in the backlog." action={<CreateSprintButton />} />
         ) : (

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
+import { pluralize } from "@/lib/format/plural";
 import type { IssueDetail } from "@/lib/issues/service";
 import { cn, formatIssueKey } from "@/lib/utils";
 
@@ -270,7 +271,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
               <div className="flex items-center gap-2 border-b border-border pb-2">
                 <span className="font-semibold">Backlog</span>
                 <span className="text-xs text-muted-foreground">
-                  {filtered.filter((issue) => issue.sprintId === null).length} issues ·{" "}
+                  {pluralize(filtered.filter((issue) => issue.sprintId === null).length, "issue")} ·{" "}
                   {filtered.filter((issue) => issue.sprintId === null).reduce((sum, issue) => sum + issue.points, 0)} pts
                 </span>
               </div>,

@@ -8,6 +8,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
+import { pluralize } from "@/lib/format/plural";
 import { type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -89,7 +90,7 @@ export default async function EpicsPage({ params }: Props) {
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title="Epics"
-          meta={`${epics.length} epics`}
+          meta={pluralize(epics.length, "epic")}
           actions={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />}
         />
         {epics.length === 0 ? (

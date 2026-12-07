@@ -4,7 +4,8 @@ import { BudgetMeter } from "@/components/settings/budget-meter";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
-import { BarChartCard, CHART_COLORS } from "@/components/ui/chart";
+import { BarChartCard } from "@/components/ui/chart";
+import { CHART_COLORS } from "@/components/ui/chart-colors";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatDate } from "@/lib/format/date";
 import { mockApi } from "@/lib/mock/api";
@@ -41,7 +42,7 @@ export default async function AiUsagePage({ params }: { params: Promise<{ ws: st
   return (
     <>
       <ShellBreadcrumb items={["Settings", "AI usage"]} />
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title="AI usage" meta="This month" />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 
