@@ -22,5 +22,7 @@ if [ ! -f .env.production ]; then
   echo "Created .env.production from .env.example with Compose service hosts"
 fi
 
-docker compose -f docker/docker-compose.yml --profile dev up -d --build
+# The dev-host-ports override publishes Postgres (55432) and RustFS (9000/9001)
+# on the host so host-side tooling (tests, cli.js, pnpm dev) can reach them.
+docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev up -d --build
 echo "Stack is starting. Mailpit UI: http://localhost:11125"
