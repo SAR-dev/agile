@@ -12,6 +12,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 export type EditorShellProps = {
@@ -151,8 +152,11 @@ export function EditorShell({
 
   if (!editor) {
     return (
-      <div data-slot="editor-shell" className={cn("rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground", className)}>
-        Loading editor…
+      <div
+        data-slot="editor-shell"
+        className={cn("flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground", className)}
+      >
+        <Spinner /> Loading editor…
       </div>
     );
   }

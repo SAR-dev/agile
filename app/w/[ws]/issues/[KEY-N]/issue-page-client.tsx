@@ -56,14 +56,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import { formatDateTime } from "@/lib/format/date";
 import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
-import { formatDateTime } from "@/lib/mock/api";
 import { onEditRequest } from "@/lib/shortcuts";
 import { formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields-client";
@@ -399,7 +400,7 @@ export function IssuePageContent({
               <AttachmentDropzone onFiles={(files) => void uploadFiles(files)} />
             )}
             {attachmentList.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No attachments yet.</p>
+              <EmptyState title="No attachments yet." />
             ) : (
               <div className="flex flex-col gap-2">
                 {lightboxItems.length > 0 ? (

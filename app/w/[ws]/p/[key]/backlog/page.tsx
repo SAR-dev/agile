@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -100,13 +100,9 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   const incomplete = scheduledRows.filter((issue) => issue.status !== "done").length;
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="backlog"
-      breadcrumb={[workspace.name, project.key, "Backlog"]}
-      projectKey={project.key}
-    >
-      <div className="flex flex-col gap-4 p-5">
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, "Backlog"]} />
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader
           title="Backlog"
           meta={`${unscheduledRows.length} unscheduled issues · ${unscheduledRows.reduce((sum, issue) => sum + (issue.points ?? 0), 0)} points`}
@@ -121,6 +117,6 @@ export default async function BacklogPage({ params, searchParams }: Props) {
           initialEpic={first(query.epic)}
         />
       </div>
-    </AppFrame>
+    </>
   );
 }

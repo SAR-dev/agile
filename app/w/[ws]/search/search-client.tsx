@@ -161,7 +161,7 @@ export function SearchClient({
   const hasResults = (tab !== "pages" && hasIssues) || (tab !== "issues" && hasPages);
 
   return (
-    <main className="flex flex-col gap-4 p-5">
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
         title="Search"
         meta={q ? `Results for “${q}”` : "Search issues and wiki pages"}

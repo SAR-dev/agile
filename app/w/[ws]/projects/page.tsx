@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
-import { formatDate } from "@/lib/mock/api";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -34,12 +34,9 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
   const leads = members.map((member) => ({ id: member.id, name: member.name }));
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="projects"
-      breadcrumb={[workspace.name, "Projects"]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Projects"]} />
       <ProjectsClient rows={rows} leads={leads} role={workspace.role} base={`/w/${workspace.slug}`} workspaceId={workspace.id} />
-    </AppFrame>
+    </>
   );
 }

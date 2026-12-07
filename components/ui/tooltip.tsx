@@ -17,7 +17,10 @@ function TooltipContent({ className, sideOffset = 6, children, ...props }: React
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
-        className={cn("z-50 rounded-md bg-foreground px-2 py-1 text-xs text-background", className)}
+        className={cn(
+          "z-50 rounded-md bg-foreground px-2 py-1 text-xs text-background data-[state=open]:overlay-in data-[state=closed]:overlay-out",
+          className,
+        )}
         {...props}
       >
         {children}

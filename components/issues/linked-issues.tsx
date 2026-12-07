@@ -2,6 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { StatusKey } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
 import { IssueChip } from "./issue-chip";
@@ -29,7 +30,7 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
           <Plus className="size-4" /> Link issue
         </Button>
       </div>
-      {groups.length === 0 ? <p className="text-sm text-muted-foreground">No linked issues.</p> : null}
+      {groups.length === 0 ? <EmptyState title="No linked issues." /> : null}
       {groups.map((group) => (
         <div key={group.relation} className="grid grid-cols-[100px_minmax(0,1fr)] gap-2 py-0.5">
           <span className="pt-1 text-xs text-muted-foreground">{group.relation}</span>

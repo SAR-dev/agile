@@ -1,11 +1,13 @@
-import { Info } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { AiToggle } from "@/components/settings/ai-settings-switch-rows";
 import { BudgetMeter } from "@/components/settings/budget-meter";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { ReadOnlyNotice } from "@/components/system/info-box";
 import { Lozenge } from "@/components/ui/lozenge";
 import { mockApi } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 import { AiSettingsClient } from "./ai-client";
 
 const FEATURE_DESCRIPTIONS: Record<string, string> = {
@@ -26,8 +28,10 @@ export const instant = false;
 
 export default async function AiSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  // Real workspace (identity and role); the AI rows are Phase 10 fixtures until then.
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const settings = await mockApi.aiSettings(workspace.id);
   const tokensUsed = await mockApi.tokensUsed(workspace.id);
@@ -38,20 +42,11 @@ export default async function AiSettingsPage({ params }: { params: Promise<{ ws:
     defaultEnabled: value,
   }));
 
-  const base = `/w/${workspace.slug}`;
-  const sidebarItems = [
-    { id: "general", label: "General", href: `${base}/settings` },
-    { id: "members", label: "Members", href: `${base}/settings/members` },
-    { id: "invites", label: "Invites", href: `${base}/settings/invites` },
-    { id: "ai", label: "AI settings", href: `${base}/settings/ai` },
-    { id: "usage", label: "AI usage", href: `${base}/settings/ai/usage` },
-    { id: "storage", label: "Storage", href: `${base}/settings/storage` },
-  ].map((item) => ({ ...item, active: item.id === "ai" }));
-
   const isOwner = workspace.role === "owner";
 
   return (
-    <AppFrame workspace={workspace} section="settings" breadcrumb={["Settings", "AI settings"]} sidebarItems={sidebarItems}>
+    <>
+      <ShellBreadcrumb items={["Settings", "AI settings"]} />
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
         <PageHeader
           title="AI settings"
@@ -61,7 +56,7 @@ export default async function AiSettingsPage({ params }: { params: Promise<{ ws:
             </span>
           }
         />
-        {!isOwner ? <ReadOnlyBanner /> : null}
+        {!isOwner ? <ReadOnlyNotice /> : null}
 
         {isOwner ? (
           <AiSettingsClient
@@ -129,15 +124,6 @@ export default async function AiSettingsPage({ params }: { params: Promise<{ ws:
           </p>
         ) : null}
       </div>
-    </AppFrame>
-  );
-}
-
-function ReadOnlyBanner() {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground" role="status">
-      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <span>Only owners can change workspace settings. You can read everything here, but nothing can be saved.</span>
-    </div>
+    </>
   );
 }

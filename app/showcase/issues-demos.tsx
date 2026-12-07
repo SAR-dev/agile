@@ -16,7 +16,6 @@ import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import {
   AssigneePicker,
-  DEMO_PEOPLE,
   DueDatePicker,
   EstimatePicker,
   LabelsPicker,
@@ -29,6 +28,7 @@ import {
 import { WatchButton, WatcherAvatars } from "@/components/issues/watch-button";
 import { Button } from "@/components/ui/button";
 import { formatIssueKey } from "@/lib/utils";
+import { DEMO_LINK_ISSUES, DEMO_PEOPLE } from "./demo-issue-data";
 import { IssuesShowcaseExtra } from "./issues-demos-extra";
 import { Section } from "./section";
 
@@ -196,6 +196,7 @@ export default function IssuesShowcase() {
           <LinkedIssues groups={linkGroups} onAdd={() => toast.success("Link an issue")} />
           <div>
             <LinkIssueDialog
+              issues={DEMO_LINK_ISSUES}
               onLink={async (linked, relation) => {
                 toast.success(`Linked ${formatIssueKey(linked.projectKey, linked.number)} as ${relation}`);
                 return true;

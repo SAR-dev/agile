@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import * as React from "react";
 import type { SidebarItem } from "@/components/shell/app-shell";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,7 +29,7 @@ export function MobileNav({ title, items }: { title: string; items: SidebarItem[
       className="relative flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-3 md:hidden"
     >
       {items.map((item) => (
-        <a
+        <Link
           key={item.id}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
@@ -37,7 +39,8 @@ export function MobileNav({ title, items }: { title: string; items: SidebarItem[
           )}
         >
           {item.label}
-        </a>
+          <NavProgress />
+        </Link>
       ))}
     </nav>
   );

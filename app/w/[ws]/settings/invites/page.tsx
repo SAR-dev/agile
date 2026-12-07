@@ -1,12 +1,12 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
-import { Info } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { ReadOnlyNotice } from "@/components/system/info-box";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { invites } from "@/db/schema/workspaces";
-import { formatDate } from "@/lib/mock/api";
+import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 import { InvitesClient } from "./invites-client";
@@ -55,26 +55,12 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
     sentAt: formatDate(invite.createdAt.toISOString()),
   }));
 
-  const base = `/w/${workspace.slug}`;
-  const sidebarItems = [
-    { id: "general", label: "General", href: `${base}/settings` },
-    { id: "members", label: "Members", href: `${base}/settings/members` },
-    { id: "invites", label: "Invites", href: `${base}/settings/invites` },
-    { id: "ai", label: "AI settings", href: `${base}/settings/ai` },
-    { id: "usage", label: "AI usage", href: `${base}/settings/ai/usage` },
-    { id: "storage", label: "Storage", href: `${base}/settings/storage` },
-  ].map((item) => ({ ...item, active: item.id === "invites" }));
-
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="settings"
-      breadcrumb={["Settings", "Invites"]}
-      sidebarItems={sidebarItems}
-    >
+    <>
+      <ShellBreadcrumb items={["Settings", "Invites"]} />
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
         <PageHeader title="Invites" meta={`${pendingRows.length} pending`} />
-        {!isOwner ? <ReadOnlyBanner /> : null}
+        {!isOwner ? <ReadOnlyNotice /> : null}
 
         <InvitesClient
           pending={pendingRows}
@@ -86,15 +72,6 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
           slug={ws}
         />
       </div>
-    </AppFrame>
-  );
-}
-
-function ReadOnlyBanner() {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground" role="status">
-      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <span>Only owners can change workspace settings. You can read everything here, but nothing can be saved.</span>
-    </div>
+    </>
   );
 }

@@ -1,7 +1,7 @@
-import { Info } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { ReadOnlyNotice } from "@/components/system/info-box";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -15,26 +15,12 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const base = `/w/${workspace.slug}`;
-  const sidebarItems = [
-    { id: "general", label: "General", href: `${base}/settings` },
-    { id: "members", label: "Members", href: `${base}/settings/members` },
-    { id: "invites", label: "Invites", href: `${base}/settings/invites` },
-    { id: "ai", label: "AI settings", href: `${base}/settings/ai` },
-    { id: "usage", label: "AI usage", href: `${base}/settings/ai/usage` },
-    { id: "storage", label: "Storage", href: `${base}/settings/storage` },
-  ].map((item) => ({ ...item, active: item.id === "general" }));
-
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="settings"
-      breadcrumb={["Settings", "General"]}
-      sidebarItems={sidebarItems}
-    >
-      <div className="mx-auto flex max-w-3xl flex-col gap-5 p-5">
+    <>
+      <ShellBreadcrumb items={["Settings", "General"]} />
+      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
         <PageHeader title="General" meta={workspace.name} />
-        {workspace.role === "member" ? <ReadOnlyBanner /> : null}
+        {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 
         <section className="rounded-lg border border-border bg-card p-4">
           <div className="mb-4 flex items-center gap-3">
@@ -68,15 +54,6 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
           </p>
         </section>
       </div>
-    </AppFrame>
-  );
-}
-
-function ReadOnlyBanner() {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground" role="status">
-      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <span>Only owners can change workspace settings. You can read everything here, but nothing can be saved.</span>
-    </div>
+    </>
   );
 }

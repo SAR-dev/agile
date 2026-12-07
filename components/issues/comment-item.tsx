@@ -8,9 +8,10 @@ import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import * as Menu from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatDateTime } from "@/lib/mock/api";
+import { formatDateTime } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { type ActivityEvent, ActivityLog } from "./activity-log";
 import { CommentComposer, DeleteConfirm, InlineError, ReactionChip, SmallButton, ToolButton } from "./comment-composer";
@@ -259,7 +260,7 @@ function CommentThread({
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
       <CommentComposer {...context} issueId={issueId} onSuccess={() => router.refresh()} />
-      {ordered.length === 0 ? <p className="text-sm text-muted-foreground">No comments yet. Start the conversation.</p> : null}
+      {ordered.length === 0 ? <EmptyState title="No comments yet. Start the conversation." /> : null}
       {ordered.length > 0 ? (
         <div className="flex flex-col rounded-lg border border-border bg-card px-3">
           {ordered.map((comment) => {

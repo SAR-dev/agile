@@ -10,7 +10,7 @@ function RowSkeleton({ className }: SkeletonVariantProps) {
       <Skeleton className="size-5 shrink-0 rounded-full" />
       <Skeleton className="h-3 w-40" />
       <Skeleton className="h-3 w-16" />
-      <Skeleton className="ml-auto h-6 w-16 rounded-md" />
+      <Skeleton className="ml-auto h-7 w-16 rounded-md" />
     </div>
   );
 }

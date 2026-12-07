@@ -25,8 +25,8 @@ import {
 import { WatcherAvatars } from "@/components/issues/watch-button";
 import { UserAvatar } from "@/components/ui/avatar";
 import type { ActionResult } from "@/lib/action-result";
+import { formatDate } from "@/lib/format/date";
 import type { IssueDetail } from "@/lib/issues/service";
-import { formatDate } from "@/lib/mock/api";
 import { formatIssueKey } from "@/lib/utils";
 
 type Props = {

@@ -1,11 +1,11 @@
 "use client";
 
-import { Info } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 import { AiSettingsSwitchRows, type AiToggle } from "@/components/settings/ai-settings-switch-rows";
 import { BudgetMeter } from "@/components/settings/budget-meter";
 import { IndexingStatus } from "@/components/settings/indexing-status";
+import { InfoBox } from "@/components/system/info-box";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Switch } from "@/components/ui/switch";
@@ -58,13 +58,10 @@ export function AiSettingsClient({
         </div>
       </section>
 
-      <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>
-          Data sharing: when AI is on, issue titles, descriptions and comments, wiki text you ask about, and search queries are sent to the
-          configured provider. Attachments, credentials and API keys are never sent or displayed here.
-        </span>
-      </div>
+      <InfoBox className="text-xs">
+        Data sharing: when AI is on, issue titles, descriptions and comments, wiki text you ask about, and search queries are sent to the
+        configured provider. Attachments, credentials and API keys are never sent or displayed here.
+      </InfoBox>
 
       <section>
         <h2 className="mb-2 text-lg font-semibold">Features</h2>

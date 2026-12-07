@@ -22,7 +22,9 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import Link from "next/link";
 import type * as React from "react";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -54,30 +56,32 @@ export function Rail({
 }) {
   return (
     <nav aria-label="Areas" className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5">
-      <a
+      <Link
         href={workspaceHref}
         aria-label="Switch workspace"
         className="mb-2.5 flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
       >
         {workspaceInitials}
-      </a>
+      </Link>
       {items.map((item) => (
-        <a
+        <Link
           key={item.id}
           href={item.href}
           aria-label={item.label}
+          title={item.label}
           aria-current={item.active ? "page" : undefined}
           className={cn(
             "relative flex size-[34px] items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 [&_svg]:size-4",
             item.active && "bg-card text-primary shadow-sm",
           )}
         >
+          <NavProgress />
           {item.icon}
           {item.dot ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-priority-high ring-2 ring-rail" /> : null}
-        </a>
+        </Link>
       ))}
       <div className="flex-1" />
-      <a
+      <Link
         href={accountHref}
         aria-label={`Account: ${user.name}`}
         aria-current={accountActive ? "page" : undefined}
@@ -87,7 +91,7 @@ export function Rail({
         )}
       >
         <UserAvatar id={user.id} name={user.name} className="size-[26px]" />
-      </a>
+      </Link>
     </nav>
   );
 }
@@ -134,7 +138,7 @@ export function Sidebar({
   const link = (item: SidebarItem) => {
     const Icon = SIDEBAR_ICONS[item.id];
     return (
-      <a
+      <Link
         key={item.id}
         href={item.href}
         title={item.label}
@@ -148,7 +152,8 @@ export function Sidebar({
           {Icon ? <Icon className="size-4" /> : item.label.charAt(0).toUpperCase()}
         </span>
         <span className="max-xl:sr-only">{item.label}</span>
-      </a>
+        <NavProgress />
+      </Link>
     );
   };
   return (

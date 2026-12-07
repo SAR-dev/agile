@@ -1,19 +1,24 @@
-import { Info } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AiUsageTable } from "@/components/settings/ai-usage-table";
 import { BudgetMeter } from "@/components/settings/budget-meter";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { ReadOnlyNotice } from "@/components/system/info-box";
 import { BarChartCard, CHART_COLORS } from "@/components/ui/chart";
 import { StatTile } from "@/components/ui/stat-tile";
-import { formatDate, mockApi } from "@/lib/mock/api";
+import { formatDate } from "@/lib/format/date";
+import { mockApi } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 
 export const instant = false;
 
 export default async function AiUsagePage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  // Real workspace (identity and role); the usage rows are Phase 10 fixtures until then.
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const usage = await mockApi.aiUsage(workspace.id);
   const settings = await mockApi.aiSettings(workspace.id);
@@ -33,21 +38,12 @@ export default async function AiUsagePage({ params }: { params: Promise<{ ws: st
     latencyMs: Math.round(day.tokens / Math.max(day.requests, 1)),
   }));
 
-  const base = `/w/${workspace.slug}`;
-  const sidebarItems = [
-    { id: "general", label: "General", href: `${base}/settings` },
-    { id: "members", label: "Members", href: `${base}/settings/members` },
-    { id: "invites", label: "Invites", href: `${base}/settings/invites` },
-    { id: "ai", label: "AI settings", href: `${base}/settings/ai` },
-    { id: "usage", label: "AI usage", href: `${base}/settings/ai/usage` },
-    { id: "storage", label: "Storage", href: `${base}/settings/storage` },
-  ].map((item) => ({ ...item, active: item.id === "usage" }));
-
   return (
-    <AppFrame workspace={workspace} section="settings" breadcrumb={["Settings", "AI usage"]} sidebarItems={sidebarItems}>
+    <>
+      <ShellBreadcrumb items={["Settings", "AI usage"]} />
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
         <PageHeader title="AI usage" meta="This month" />
-        {workspace.role === "member" ? <ReadOnlyBanner /> : null}
+        {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatTile label="Tokens used" value={tokensUsed.toLocaleString()} hint={`of ${settings.budget.toLocaleString()} budgeted`} />
@@ -71,15 +67,6 @@ export default async function AiUsagePage({ params }: { params: Promise<{ ws: st
 
         <AiUsageTable usage={tableUsage} />
       </div>
-    </AppFrame>
-  );
-}
-
-function ReadOnlyBanner() {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground" role="status">
-      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <span>Only owners can change workspace settings. You can read everything here, but nothing can be saved.</span>
-    </div>
+    </>
   );
 }

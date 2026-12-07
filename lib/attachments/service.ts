@@ -161,6 +161,61 @@ export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentV
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
 }
 
+export type WorkspaceFileView = {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  kind: "image" | "document" | "archive";
+  /** Issue key (`ENG-42`) or wiki space key so the storage table can link back. */
+  attachedTo: string;
+  uploader: { id: string; name: string };
+  createdAt: string;
+};
+
+function fileKind(mimeType: string): "image" | "document" | "archive" {
+  if (mimeType.startsWith("image/")) return "image";
+  if (/zip|compressed|x-tar|gzip|archive/.test(mimeType)) return "archive";
+  return "document";
+}
+
+/** Every ready attachment in the workspace plus the total size — the storage settings screen. */
+export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{ files: WorkspaceFileView[]; totalBytes: number }> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const rows = await db
+    .select({
+      id: A.id,
+      filename: A.filename,
+      mimeType: A.mimeType,
+      sizeBytes: A.sizeBytes,
+      createdAt: A.createdAt,
+      uploaderId: A.uploaderId,
+      uploaderName: U.name,
+      issueNumber: I.number,
+      projectKey: P.key,
+      spaceKey: WS.key,
+    })
+    .from(A)
+    .innerJoin(U, eq(U.id, A.uploaderId))
+    // Comment attachments point at the comment's issue.
+    .leftJoin(C, eq(C.id, A.commentId))
+    .leftJoin(I, eq(I.id, sql`coalesce(${A.issueId}, ${C.issueId})`))
+    .leftJoin(P, eq(P.id, I.projectId))
+    .leftJoin(WP, eq(WP.id, A.pageId))
+    .leftJoin(WS, eq(WS.id, WP.spaceId))
+    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)));
+
+  const files = rows.map((row) => ({
+    id: row.id,
+    name: row.filename,
+    sizeBytes: row.sizeBytes,
+    kind: fileKind(row.mimeType),
+    attachedTo: row.projectKey && row.issueNumber !== null ? `${row.projectKey}-${row.issueNumber}` : (row.spaceKey ?? ""),
+    uploader: { id: row.uploaderId, name: row.uploaderName },
+    createdAt: row.createdAt.toISOString(),
+  }));
+  return { files, totalBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0) };
+}
+
 /**
  * Called after the browser PUT. Verifies the object exists, re-reads its real
  * size, sniffs the content to confirm the declared type, then flips the row to

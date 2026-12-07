@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { aiSettings } from "@/db/schema/ai";
+import { formatDate } from "@/lib/format/date";
 import * as issueService from "@/lib/issues/service";
-import { formatDate, parseIssueKey } from "@/lib/mock/api";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { globalSearch } from "@/lib/search/service";
-import { formatIssueKey } from "@/lib/utils";
+import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as spaceService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SearchClient } from "./search-client";
@@ -88,11 +88,8 @@ export default async function SearchPage({
   }));
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="search"
-      breadcrumb={[workspace.name, "Search"]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Search"]} />
       <SearchClient
         q={q}
         filters={filters}
@@ -104,6 +101,6 @@ export default async function SearchPage({
         aiEnabled={aiRow?.[0]?.enabled ?? false}
         base={`/w/${workspace.slug}`}
       />
-    </AppFrame>
+    </>
   );
 }

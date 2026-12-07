@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
+import { formatDate } from "@/lib/format/date";
 import * as issueService from "@/lib/issues/service";
-import { formatDate, parseIssueKey } from "@/lib/mock/api";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import { formatIssueKey } from "@/lib/utils";
+import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { IssuesContent } from "./issues-client";
 
@@ -75,13 +75,9 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     : null;
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="issues"
-      breadcrumb={[workspace.name, project.key, "Issues"]}
-      projectKey={project.key}
-    >
-      <div className="flex flex-col gap-4 p-5">
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, "Issues"]} />
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title="Issues" meta={`${rows.length} issues in ${project.key}`} />
         <IssuesContent
           workspaceId={workspace.id}
@@ -94,6 +90,6 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           labels={labels.map(({ id, name }) => ({ id, name }))}
         />
       </div>
-    </AppFrame>
+    </>
   );
 }

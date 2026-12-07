@@ -9,7 +9,7 @@ const Tabs = TabsPrimitive.Root;
 /** Underline tabs (Jira-like): used for Comments / Activity and Notifications All / Unread / Mentions. */
 function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
-    <TabsPrimitive.List data-slot="tabs-list" className={cn("flex h-9 items-end gap-4 border-b border-border", className)} {...props} />
+    <TabsPrimitive.List data-slot="tabs-list" className={cn("flex h-8 items-end gap-4 border-b border-border", className)} {...props} />
   );
 }
 
@@ -18,7 +18,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "-mb-px h-9 border-b-2 border-transparent px-0.5 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30",
+        "-mb-px h-8 border-b-2 border-transparent px-0.5 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30",
         className,
       )}
       {...props}

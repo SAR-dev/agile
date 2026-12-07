@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { NotificationView } from "@/lib/notifications/types";
+import { type NotificationView, notificationSentence } from "@/lib/notifications/types";
 
 export type NotificationBellData = {
   unreadCount: number;
@@ -24,14 +24,6 @@ export type NotificationBellData = {
   workspaceId?: string;
 };
 
-const BELL_ACTIONS: Record<string, string> = {
-  assigned: "assigned you an issue",
-  mentioned: "mentioned you",
-  replied: "replied to your comment",
-  commented: "commented on an issue you follow",
-  status_changed: "changed an issue status",
-  page_commented: "commented on a page",
-};
 const bellDateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function bellTime(value: unknown): string {
@@ -78,7 +70,7 @@ export function NotificationBell({ data }: { data: NotificationBellData }) {
           <Bell className="size-4" aria-hidden="true" />
           {data.unreadCount > 0 ? (
             <span
-              className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none font-semibold text-destructive-foreground ring-1 ring-card"
+              className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[11px] leading-none font-semibold text-destructive-foreground ring-1 ring-card"
               aria-hidden="true"
             >
               {data.unreadCount > 9 ? "9+" : data.unreadCount}
@@ -118,7 +110,7 @@ export function NotificationBell({ data }: { data: NotificationBellData }) {
                 <UserAvatar id={item.actor.id} name={item.actor.name} className="mt-0.5 size-6" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">
-                    <span className="font-medium">{item.actor.name}</span> {BELL_ACTIONS[item.type] ?? "sent you a notification about"}{" "}
+                    <span className="font-medium">{item.actor.name}</span> {notificationSentence(item.type)}{" "}
                     {item.issueKey || item.pageTitle}
                   </span>
                   {item.excerpt ? <span className="block truncate text-xs text-muted-foreground">{item.excerpt}</span> : null}

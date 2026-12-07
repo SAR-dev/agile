@@ -12,8 +12,8 @@ import { IssueKey, type IssueType, type Priority, TypeDot } from "@/components/u
 import type { StatusKey } from "@/components/ui/lozenge";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { ActionResult } from "@/lib/action-result";
+import { formatDateTime } from "@/lib/format/date";
 import type { IssueDetail } from "@/lib/issues/service";
-import { formatDateTime } from "@/lib/mock/api";
 import { formatIssueKey } from "@/lib/utils";
 import type { ActivityEvent } from "./activity-log";
 import { BlockedBadge } from "./blocked-badge";

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { labels, projects, stars } from "@/db/schema/projects";
 import { spaces } from "@/db/schema/wiki";
@@ -181,4 +181,14 @@ export async function toggleStar(
   }
   await db.insert(stars).values({ userId: ctx.userId, targetType, targetId, createdAt: now() });
   return { starred: true };
+}
+
+/** Ids of the caller's starred projects in this workspace (home page, sidebar). */
+export async function starredProjectIds(ctx: Ctx, workspaceId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .innerJoin(stars, and(eq(stars.targetId, projects.id), eq(stars.targetType, "project")))
+    .where(and(eq(projects.workspaceId, workspaceId), eq(stars.userId, ctx.userId), isNull(projects.archivedAt)));
+  return rows.map((row) => row.id);
 }

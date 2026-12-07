@@ -59,7 +59,7 @@ export function InviteDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Invite people</DialogTitle>
-          <DialogDescription>Separate multiple addresses with commas. Invites never expire in this demo.</DialogDescription>
+          <DialogDescription>Separate multiple addresses with commas. Invites expire after 7 days.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
           <div className="grid gap-1.5">

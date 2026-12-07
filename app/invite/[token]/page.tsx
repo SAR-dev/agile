@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           footer="Access is by invitation only"
         >
           <Button asChild variant="secondary" className="w-full">
-            <a href="/login">Go to sign in</a>
+            <Link href="/login">Go to sign in</Link>
           </Button>
         </AuthCard>
       </AuthLayout>

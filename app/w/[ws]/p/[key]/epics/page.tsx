@@ -2,8 +2,8 @@ import { ExternalLink, ListFilter } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EpicRow } from "@/components/board/epic-row";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -84,13 +84,9 @@ export default async function EpicsPage({ params }: Props) {
   }));
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="epics"
-      breadcrumb={[workspace.name, project.key, "Epics"]}
-      projectKey={project.key}
-    >
-      <div className="flex flex-col gap-4 p-5">
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, "Epics"]} />
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title="Epics"
           meta={`${epics.length} epics`}
@@ -143,6 +139,6 @@ export default async function EpicsPage({ params }: Props) {
           </div>
         )}
       </div>
-    </AppFrame>
+    </>
   );
 }

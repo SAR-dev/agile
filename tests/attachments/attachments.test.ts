@@ -5,7 +5,7 @@ import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
 import { issueEvents } from "@/db/schema/issues";
-import { listForPage } from "@/lib/attachments/service";
+import { listForPage, listForWorkspace } from "@/lib/attachments/service";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
 import { BUCKET, ensureBucket } from "@/lib/storage/s3";
@@ -443,5 +443,62 @@ describe("page uploads", () => {
     if (!result.ok) expect(result.error.code).toBe("not_found");
     const rows = await db.select({ id: attachments.id }).from(attachments);
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe("listForWorkspace: storage settings", () => {
+  it("lists ready files with their issue key or space key and totals the size", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    await db.insert(attachments).values([
+      {
+        workspaceId: s.workspaceId,
+        uploaderId: s.owner.id,
+        issueId: s.issueId,
+        filename: "shot.png",
+        mimeType: "image/png",
+        sizeBytes: 1200,
+        storageKey: `${s.workspaceId}/a/shot.png`,
+        status: "ready" as const,
+      },
+      {
+        workspaceId: s.workspaceId,
+        uploaderId: s.owner.id,
+        pageId: pageId,
+        filename: "notes.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 3400,
+        storageKey: `${s.workspaceId}/b/notes.pdf`,
+        status: "ready" as const,
+      },
+      {
+        workspaceId: s.workspaceId,
+        uploaderId: s.owner.id,
+        issueId: s.issueId,
+        filename: "still-pending.png",
+        mimeType: "image/png",
+        sizeBytes: 999,
+        storageKey: `${s.workspaceId}/c/pending.png`,
+        status: "pending" as const,
+      },
+    ]);
+
+    const { files, totalBytes } = await listForWorkspace(s.ctx(s.owner, "owner"), s.workspaceId);
+    expect(totalBytes).toBe(4600);
+    expect(files.map((file) => file.name).sort()).toEqual(["notes.pdf", "shot.png"]);
+
+    const issueFile = files.find((file) => file.name === "shot.png");
+    expect(issueFile).toMatchObject({ kind: "image" });
+    expect(issueFile?.attachedTo).toMatch(/^ENG-\d+$/);
+
+    const pageFile = files.find((file) => file.name === "notes.pdf");
+    expect(pageFile).toMatchObject({ kind: "document", attachedTo: "DOC" });
+    expect(pageFile?.uploader).toEqual({ id: s.owner.id, name: "Owner" });
+  });
+
+  it("refuses a caller with no membership", async () => {
+    const s = await setup();
+    const stranger: Ctx = { userId: s.outsider.id, memberships: new Map() };
+    await expect(listForWorkspace(stranger, s.workspaceId)).rejects.toThrow("Not found");
   });
 });

@@ -56,7 +56,7 @@ Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`
 
 button (variants `default`, `secondary`, `subtle`, `ghost`, `destructive`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`), input and textarea, label, select, checkbox, separator, avatar (`UserAvatar` picks a soft tint from the user id), tooltip, popover, dialog, sheet (right panel at 60% for the issue panel), dropdown-menu, tabs (underline), table (dense), command (palette), sonner (toasts), skeleton, lozenge (`Lozenge`, `StatusLozenge`, `AiDraftLozenge`), issue-meta (`PriorityIcon`, `TypeDot`, `IssueKey`), empty-state.
 Auth primitives: `otp-input` (`OtpInput`), `resend-button` (`ResendButton`), `stepper` (`Stepper`), `copy-button` (`CopyButton`).
-Feature pieces: `components/issues/issue-card.tsx` (board card); `components/auth/` (`AuthLayout`, `AuthCard`, `TwoFactorStepper`, `QrCodeBox`, `RecoveryCodes`, `SessionsTable`/`SessionRow`, `AvatarUploader`). Shell: `components/shell/app-shell.tsx` (`Rail`, `Sidebar`, `Topbar`, `AppShell`).
+Feature pieces: `components/issues/issue-card.tsx` (board card); `components/auth/` (`AuthLayout`, `AuthCard`, `TwoFactorStepper`, `QrCodeBox`, `RecoveryCodes`, `SessionsTable`/`SessionRow`, `AvatarUploader`). Shell: `components/shell/app-shell.tsx` (`Rail`, `Sidebar`, `Topbar`, `AppShell`), `components/shell/workspace-shell.tsx` (`WorkspaceShell`, `ShellBreadcrumb`), `components/shell/nav-progress.tsx` (`NavProgress`). System: `components/system/info-box.tsx` (`InfoBox`, `ReadOnlyNotice`) for the muted read-only and scope notice.
 
 Rules:
 
@@ -68,6 +68,18 @@ Rules:
 ## App shell
 
 52px light rail (`bg-rail`): workspace tile (primary), Home, Issues, Wiki, Notifications (red dot when unread), account avatar at the bottom. 220px sidebar (`bg-sidebar`): area title with mono key, nav items 30px, active item `bg-primary-subtle` + 600 weight, `STARRED` label at 11px. 44px top bar: breadcrumb (last part 600), search button opening the command palette, primary `+ Create`. Under 768px the sidebar is hidden (`hidden md:flex`); the board scrolls horizontally.
+
+The shell is rendered once by `app/w/[ws]/layout.tsx` (account pages by `app/account/layout.tsx`) through `WorkspaceShell`, so the rail, sidebar, top bar, bell and command palette survive navigation.
+
+## Navigation and loading
+
+- **Pages are content only.** Never render a frame inside a page: start it with `<ShellBreadcrumb items={[workspace.name, project.key, "Board"]} />` and put the content in its own `p-5` wrapper. Section, project key, space key and settings item are derived from the URL in `components/shell/shell-nav.ts`; the breadcrumb carries what the URL cannot know (page, sprint and space titles).
+- **Links, not loads.** Navigate with `<Link>` (the shell's nav items already are). Never a raw `<a href>` and never `router.push` for plain navigation — a full document load remounts the shell. Nav links mount `NavProgress`, the 2px top bar shown while that route is pending.
+- **Every streaming segment has `loading.tsx`.** Build it from `components/system/skeleton-variants.tsx` inside the standard page wrapper, with `aria-busy` and an `sr-only` "Loading…". It sits inside the shell, so only the page area is replaced.
+- **Overlay motion is CSS only.** Dialog, sheet, popover, dropdown and tooltip use `overlay-in` / `overlay-out` (120ms fade) and side sheets use `sheet-in` / `sheet-out`; the keyframes and `@utility` rules live in `app/globals.css`. No `animate-in` classes (the plugin is not installed) and nothing longer than 120ms.
+- **Reduced motion wins.** `app/globals.css` ends with a `prefers-reduced-motion` block that neutralises every animation and transition; keep new motion inside those utilities so it is covered.
+- **Page geometry.** Page padding is `p-5`. List and form pages use `mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5`; workspace settings forms use `max-w-4xl`; board, backlog, issue detail and the wiki reading views run full width. Card padding: `p-4` for a section card with a heading, `p-3` for compact tiles (stat tile, mini card), `p-2` for a dense list inside a card.
+- **Empty, loading, error:** one `EmptyState` per empty section (a popover or palette result list may stay plain text), `Spinner` plus text for an inline wait, and a shared `InfoBox` for read-only and scope notices — do not hand-write the muted box.
 
 ## Patterns
 

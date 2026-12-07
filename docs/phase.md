@@ -36,8 +36,34 @@ Board and list handle a few thousand issues smoothly; search returns issues and 
   where `coalesce(space_members.access, spaces.default_access) <> 'none'`.
 - Saved filters persist per project in `localStorage` (`agile:saved-filters:<KEY>`) rather than a new
   table — the plan lists saved filters in its cut order and section 5 has no table for them.
-- Phase 8 sprint CRUD is still missing (`lib/sprints/` only gained a read-only `getActiveSprint`
-  for the board header); complete-sprint remains toast-only until Phase 8 finishes.
+- Phase 8 sprint CRUD is still missing (`lib/sprints/` only gained read-only `getActiveSprint`,
+  `listActiveForWorkspace`, `listForProject` and `getSprintScoped` for the board, home and sprint
+  screens); start/complete/rollover remain toast-only until Phase 8 finishes.
+
+### UI consistency pass (audit fixes, same phase)
+
+- **One shell.** `app/w/[ws]/layout.tsx` and `app/account/layout.tsx` render `WorkspaceShell`
+  (rail, sidebar, top bar, bell, command palette); the 27 pages lost their `AppFrame` wrapper and
+  now start with `<ShellBreadcrumb items={…} />`. Section, project key, space key and settings item
+  come from the URL (`components/shell/shell-nav.ts`), so active states follow the route while
+  page/sprint/space titles still reach the top bar. The shell's anchors became `next/link` — raw
+  `<a>` was forcing a full document load on every nav click.
+- **Loading and motion.** `loading.tsx` at `/w/[ws]` and `/account` (skeletons from
+  `components/system/skeleton-variants.tsx`) sit inside the shell; nav links show `NavProgress`
+  while a route is pending; dialogs/sheets/popovers/menus get 120ms CSS fades (`overlay-in/out`,
+  `sheet-in/out` in `globals.css`); a `prefers-reduced-motion` block turns all of it off.
+- **Density.** Page wrappers standardised on `gap-5 p-5` (+ `max-w-[1200px]` for list/form pages,
+  `max-w-4xl` for settings forms); control heights are `h-8`/`h-7` only (tabs, inline title, link
+  dialog, chips; the unused `Button size="lg"` went); `text-[10px]` → the documented `text-[11px]`.
+- **Shared pieces.** The copy-pasted muted notice became `components/system/info-box.tsx`
+  (`InfoBox`, `ReadOnlyNotice`, on `/showcase`); empty lists use `EmptyState`; inline waits use
+  `Spinner` + text.
+- **Data, not fixtures.** `formatDate`/`formatDateTime` moved to `lib/format/date.ts` and
+  `parseIssueKey` to `lib/utils.ts`; the shell loads the real signed-in user; home, storage,
+  profile, 2FA, project settings, pickers and both sprint screens now read Postgres instead of
+  `lib/mock`. The `DEMO`/`ENG` alias flip is gone. **Still on fixtures:** the AI settings and AI
+  usage pages (`lib/mock/api`), which belong to Phase 10 — they need `ai_settings` feature mapping,
+  provider/model and per-day `ai_requests` aggregation that Phase 10 defines.
 
 ---
 

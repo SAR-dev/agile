@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
@@ -6,6 +6,7 @@ import { projects as P } from "@/db/schema/projects";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
 import { assertCan, type Ctx, isOwnerRole } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
+import { buildPagePaths } from "@/lib/wiki/paths";
 
 /** URL-driven filters shared by the search page and the command palette. */
 export type SearchFilters = {
@@ -135,35 +136,6 @@ function limitOf(value: number | undefined, fallback: number): number {
   return Math.min(Math.max(value ?? fallback, 1), 50);
 }
 
-/** Walk up to 8 ancestor levels so page hits can show their tree path. */
-async function buildPaths(hits: { id: string; title: string; parentId: string | null }[]): Promise<Map<string, string>> {
-  const known = new Map<string, { title: string; parentId: string | null }>();
-  for (const hit of hits) known.set(hit.id, { title: hit.title, parentId: hit.parentId });
-  let frontier = [...new Set(hits.map((hit) => hit.parentId).filter((id): id is string => id !== null && !known.has(id)))];
-  for (let depth = 0; depth < 8 && frontier.length > 0; depth += 1) {
-    const rows = await db.select({ id: PG.id, title: PG.title, parentId: PG.parentId }).from(PG).where(inArray(PG.id, frontier));
-    frontier = [];
-    for (const row of rows) {
-      if (known.has(row.id)) continue;
-      known.set(row.id, { title: row.title, parentId: row.parentId });
-      if (row.parentId && !known.has(row.parentId)) frontier.push(row.parentId);
-    }
-  }
-  const paths = new Map<string, string>();
-  for (const hit of hits) {
-    const parts: string[] = [];
-    let cursor: string | null = hit.parentId;
-    for (let guard = 0; cursor !== null && guard < 16; guard += 1) {
-      const row = known.get(cursor);
-      if (!row) break;
-      parts.unshift(row.title);
-      cursor = row.parentId;
-    }
-    paths.set(hit.id, parts.join(" / "));
-  }
-  return paths;
-}
-
 /**
  * Workspace-scoped full-text search across issues and wiki pages.
  * Uses the generated `search_vector` columns (GIN indexed) with a title-substring
@@ -243,7 +215,7 @@ export async function globalSearch(
       .limit(limitOf(input.pageLimit, 20)),
   ]);
 
-  const paths = await buildPaths(pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })));
+  const paths = await buildPagePaths(pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })));
 
   return {
     issues: issueRows.map((row) => ({

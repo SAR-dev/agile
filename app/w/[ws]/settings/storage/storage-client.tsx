@@ -4,6 +4,7 @@ import { ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
+import { deleteAttachmentAction } from "@/app/actions/attachments";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,11 +34,16 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
   const [rows, setRows] = React.useState<readonly ManageFile[]>(files);
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
 
-  const remove = (id: string) => {
+  const remove = async (id: string) => {
     const file = rows.find((row) => row.id === id);
-    setRows((current) => current.filter((row) => row.id !== id));
+    const result = await deleteAttachmentAction({ attachmentId: id });
     setConfirmId(null);
-    toast.success(`${file?.name ?? "File"} deleted (demo)`);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setRows((current) => current.filter((row) => row.id !== id));
+    toast.success(`${file?.name ?? "File"} deleted`);
   };
 
   return (
@@ -47,7 +53,7 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
         <span className="text-xs tabular-nums text-muted-foreground">{rows.length} files</span>
       </div>
       {rows.length === 0 ? (
-        <EmptyState className="border-0" title="No attachments left in this demo." />
+        <EmptyState className="border-0" title="No attachments in this workspace." />
       ) : (
         <Table>
           <TableHeader>

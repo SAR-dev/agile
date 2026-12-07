@@ -7,22 +7,12 @@ import { Input } from "@/components/ui/input";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ISSUES, PEOPLE, PROJECTS } from "@/lib/mock/data";
 import { cn } from "@/lib/utils";
 
 export type IssuePerson = { id: string; name: string; avatarUrl?: string | null };
 export type SprintOption = { id: string; name: string; state?: "active" | "future" | "completed" };
 export type LabelOption = { id: string; name: string };
 export type ParentOption = { id: string; projectKey: string; number: number; title: string };
-
-const demoProject = PROJECTS[0];
-export const DEMO_PEOPLE: IssuePerson[] = PEOPLE.map(({ id, name }) => ({ id, name }));
-export const DEMO_SPRINTS: SprintOption[] = (demoProject?.sprints ?? []).map(({ id, name }) => ({ id, name }));
-export const DEMO_LABELS: LabelOption[] = (demoProject?.labels ?? []).map(({ id, name }) => ({ id, name }));
-const demoEpic = ISSUES.find((issue) => issue.type === "epic");
-export const DEMO_PARENTS: ParentOption[] = demoEpic
-  ? [{ id: demoEpic.id, projectKey: demoEpic.projectKey, number: demoEpic.number, title: demoEpic.title }]
-  : [];
 
 /** The database enums are wider than the visual set; narrow them before rendering. */
 export function toIssueType(value: string): IssueType {

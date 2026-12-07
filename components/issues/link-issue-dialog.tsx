@@ -15,12 +15,6 @@ export type LinkableIssue = { id: string; projectKey: string; number: number; ti
 
 const RELATIONS: IssueRelation[] = ["blocks", "is blocked by", "relates to", "duplicates", "is duplicated by"];
 
-const DEMO_ISSUES: LinkableIssue[] = [
-  { id: "l1", projectKey: "ENG", number: 38, title: "Six-box code input with paste support", status: "in_progress", type: "story" },
-  { id: "l2", projectKey: "ENG", number: 41, title: "Rate limit the login code endpoint", status: "todo", type: "task" },
-  { id: "l3", projectKey: "ENG", number: 44, title: "Recovery codes download is blank", status: "done", type: "bug" },
-];
-
 type LinkIssueDialogProps = {
   children?: React.ReactNode;
   issues?: LinkableIssue[];
@@ -34,7 +28,7 @@ type LinkIssueDialogProps = {
 };
 
 /** Search an issue, pick a relation, then link it. */
-function LinkIssueDialog({ children, issues = DEMO_ISSUES, searchIssues, onLink, open, onOpenChange, className }: LinkIssueDialogProps) {
+function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, onOpenChange, className }: LinkIssueDialogProps) {
   const [internalOpen, setInternalOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [relation, setRelation] = React.useState<IssueRelation>("relates to");
@@ -140,7 +134,7 @@ function LinkIssueDialog({ children, issues = DEMO_ISSUES, searchIssues, onLink,
               role="option"
               aria-selected={issue.id === selectedId}
               onClick={() => setSelectedId(issue.id)}
-              className="flex h-9 w-full items-center gap-2 border-b border-border px-2 text-left text-sm outline-none last:border-b-0 hover:bg-accent data-[selected=true]:bg-primary-subtle"
+              className="flex h-8 w-full items-center gap-2 border-b border-border px-2 text-left text-sm outline-none last:border-b-0 hover:bg-accent data-[selected=true]:bg-primary-subtle"
               data-selected={issue.id === selectedId}
             >
               <TypeDot type={issue.type} />

@@ -2,16 +2,15 @@ import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import type { CommentData, CommentReaction } from "@/components/issues/comment-item";
 import type { MentionMember } from "@/components/issues/mention-popover";
-import { AppFrame } from "@/components/shell/app-frame";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import * as attachmentService from "@/lib/attachments/service";
 import { type CommentNode, listForIssue } from "@/lib/comments/service";
 import * as issueService from "@/lib/issues/service";
-import { parseIssueKey } from "@/lib/mock/api";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import { formatIssueKey } from "@/lib/utils";
+import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { IssuePageContent } from "./issue-page-client";
@@ -126,12 +125,8 @@ export default async function IssuePage({ params }: Props) {
   const breadcrumb = [workspace.name, project.key, issue.epicTitle ?? "Issue", key];
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="issue"
-      breadcrumb={breadcrumb}
-      projectKey={project.key}
-    >
+    <>
+      <ShellBreadcrumb items={breadcrumb} />
       <div className="p-5">
         <IssuePageContent
           ws={ws}
@@ -147,6 +142,6 @@ export default async function IssuePage({ params }: Props) {
           discussion={{ comments: threadComments, members: mentionMembers, viewerId: ctx.userId, canModerate: workspace.role === "owner" }}
         />
       </div>
-    </AppFrame>
+    </>
   );
 }

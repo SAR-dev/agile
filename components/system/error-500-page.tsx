@@ -1,6 +1,7 @@
 "use client";
 
 import { House, RotateCcw, ServerCrash } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -55,10 +56,10 @@ function Error500Page({
           Retry
         </Button>
         <Button variant="secondary" asChild>
-          <a href={homeHref}>
+          <Link href={homeHref}>
             <House className="size-4" aria-hidden="true" />
             Home
-          </a>
+          </Link>
         </Button>
       </div>
       <p role="status" className="min-h-4 text-xs text-muted-foreground">

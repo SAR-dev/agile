@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, gte, isNull } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
@@ -53,6 +53,37 @@ export async function listForUser(ctx: Ctx) {
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
     .where(eq(memberships.userId, ctx.userId))
     .orderBy(workspaces.name);
+}
+
+/**
+ * First workspace by name for a raw user id. Used before a session is fully
+ * established (mid two-factor) where `getCtx()` is deliberately unavailable.
+ */
+export async function firstWorkspaceForUser(userId: string): Promise<{ slug: string } | null> {
+  const [row] = await db
+    .select({ slug: workspaces.slug })
+    .from(memberships)
+    .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
+    .where(eq(memberships.userId, userId))
+    .orderBy(workspaces.name)
+    .limit(1);
+  return row ?? null;
+}
+
+/** How many owners each workspace has — the profile page refuses to drop the last one. */
+export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Record<string, number>> {
+  // Only count workspaces the caller actually belongs to, whatever the page passed in.
+  const ids = workspaceIds.filter((id) => ctx.memberships.has(id));
+  if (ids.length === 0) return {};
+  const rows = await db
+    .select({ workspaceId: memberships.workspaceId, total: count() })
+    .from(memberships)
+    .where(and(inArray(memberships.workspaceId, ids), eq(memberships.role, "owner")))
+    .groupBy(memberships.workspaceId);
+  const counts: Record<string, number> = {};
+  for (const id of ids) counts[id] = 0;
+  for (const row of rows) counts[row.workspaceId] = Number(row.total);
+  return counts;
 }
 
 /** A workspace is only visible to its members; callers must not trust a slug alone. */

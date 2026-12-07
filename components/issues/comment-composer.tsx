@@ -37,7 +37,7 @@ type CommentComposerProps = {
 type Range = { start: number; end: number };
 type PendingFile = { id: number; file: File };
 const CHIP =
-  "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
+  "inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
 const DESTRUCTIVE = "bg-destructive text-destructive-foreground hover:bg-destructive/90";
 
 /** Small shared building blocks for comment controls, kept here so every comment surface looks the same. */

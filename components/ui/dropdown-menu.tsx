@@ -21,7 +21,10 @@ function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         align={align}
-        className={cn("z-50 min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md", className)}
+        className={cn(
+          "z-50 min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md data-[state=open]:overlay-in data-[state=closed]:overlay-out",
+          className,
+        )}
         {...props}
       />
     </DropdownMenuPrimitive.Portal>

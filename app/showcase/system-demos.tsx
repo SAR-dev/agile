@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Error500Page } from "@/components/system/error-500-page";
 import { ErrorBoundary } from "@/components/system/error-boundary";
+import { InfoBox, ReadOnlyNotice } from "@/components/system/info-box";
 import { MaintenancePage } from "@/components/system/maintenance-page";
 import { NoAccessPage } from "@/components/system/no-access-page";
 import { NotFoundPage } from "@/components/system/not-found-page";
@@ -42,6 +43,13 @@ export default function SystemShowcase() {
           <NoAccessPage className="min-h-0" />
           <Error500Page className="min-h-0" />
           <MaintenancePage className="min-h-0" />
+        </div>
+      </Section>
+
+      <Section title="System: notices">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <InfoBox>Data sharing: when AI is on, issue titles and wiki text you ask about are sent to the configured provider.</InfoBox>
+          <ReadOnlyNotice />
         </div>
       </Section>
 

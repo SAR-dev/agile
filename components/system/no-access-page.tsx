@@ -1,4 +1,5 @@
 import { House, ShieldX } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +34,10 @@ function NoAccessPage({
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       <Button variant="secondary" asChild>
-        <a href={homeHref}>
+        <Link href={homeHref}>
           <House className="size-4" aria-hidden="true" />
           Back to workspace
-        </a>
+        </Link>
       </Button>
     </div>
   );

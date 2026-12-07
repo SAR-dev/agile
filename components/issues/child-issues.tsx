@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
@@ -44,7 +45,7 @@ function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
       </div>
       <Progress value={done} max={Math.max(issues.length, 1)} aria-label={`${done} of ${issues.length} child issues done`} />
       <div className="flex flex-col">
-        {issues.length === 0 ? <p className="py-2 text-sm text-muted-foreground">No child issues yet.</p> : null}
+        {issues.length === 0 ? <EmptyState title="No child issues yet." /> : null}
         {issues.map((issue) => (
           <button
             key={issue.id}

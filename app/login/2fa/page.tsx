@@ -1,10 +1,15 @@
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
-import { mockApi } from "@/lib/mock/api";
+import { getSession } from "@/lib/auth/session";
+import * as workspaceService from "@/lib/workspaces/service";
 import { TwoFactorForm } from "./two-factor-form";
 
+export const instant = false;
+
 export default async function TwoFactorPage() {
-  const workspaces = await mockApi.workspaces();
-  const homeHref = workspaces[0] ? `/w/${workspaces[0].slug}` : "/";
+  // The session exists but is still MFA-pending, so `getCtx()` is unavailable here.
+  const session = await getSession();
+  const first = session ? await workspaceService.firstWorkspaceForUser(session.userId) : null;
+  const homeHref = first ? `/w/${first.slug}` : "/w";
 
   return (
     <AuthLayout>
