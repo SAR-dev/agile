@@ -1,13 +1,14 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { pages, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
+import { pageDrafts, pages, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, effectiveSpaceAccess, type Resource, type SpaceAccess } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
-import type { CreatePageInput, CreateSpaceInput, MovePageInput, UpdateSpaceInput } from "./schemas";
+import { textFromJson } from "./content";
+import type { CreatePageInput, CreateSpaceInput, MovePageInput, PublishInput, SaveDraftInput, UpdateSpaceInput } from "./schemas";
 
 const one = async <T>(q: Promise<T[]>): Promise<T | undefined> => (await q)[0];
 
@@ -333,4 +334,207 @@ export async function restorePage(ctx: Ctx, workspaceId: string, spaceKey: strin
   const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
   const page = await pageInSpace(space.id, pageId);
   await db.update(pages).set({ archivedAt: null, updatedAt: now() }).where(eq(pages.id, page.id));
+}
+
+/* ------------------------------- drafts & versions ------------------------------ */
+
+export type DraftView = {
+  title: string | null;
+  contentJson: Record<string, unknown> | null;
+  baseVersionId: string | null;
+  updatedAt: string;
+};
+
+export type PublishResult = { versionNumber: number; conflict: boolean };
+
+export type VersionView = {
+  id: string;
+  versionNumber: number;
+  title: string;
+  message: string | null;
+  author: string;
+  createdAt: string;
+};
+
+export type VersionDetail = VersionView & { contentJson: Record<string, unknown> };
+
+async function pageWithSpace(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, action: "page:view" | "page:edit") {
+  const space = await spaceByKey(ctx, workspaceId, spaceKey, action);
+  return pageInSpace(space.id, pageId);
+}
+
+export async function getDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<DraftView | null> {
+  await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  const [row] = await db
+    .select()
+    .from(pageDrafts)
+    .where(and(eq(pageDrafts.pageId, pageId), eq(pageDrafts.userId, ctx.userId)));
+  if (!row) return null;
+  return { title: row.title, contentJson: row.contentJson, baseVersionId: row.baseVersionId, updatedAt: row.updatedAt.toISOString() };
+}
+
+export async function saveDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, input: SaveDraftInput): Promise<void> {
+  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
+  await pageInSpace(space.id, pageId);
+  const values = { title: input.title, contentJson: input.contentJson, baseVersionId: input.baseVersionId, updatedAt: now() };
+  await db
+    .insert(pageDrafts)
+    .values({ pageId, userId: ctx.userId, ...values })
+    .onConflictDoUpdate({ target: [pageDrafts.pageId, pageDrafts.userId], set: values });
+}
+
+export async function discardDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<void> {
+  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
+  await pageInSpace(space.id, pageId);
+  await db.delete(pageDrafts).where(and(eq(pageDrafts.pageId, pageId), eq(pageDrafts.userId, ctx.userId)));
+}
+
+/**
+ * Last-write-wins publish: always creates the next version, but flags a
+ * conflict when the version the editor started from is no longer current.
+ */
+export async function publish(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  input: PublishInput,
+): Promise<PublishResult> {
+  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
+  const page = await pageInSpace(space.id, pageId);
+  const conflict = page.currentVersionId !== input.baseVersionId;
+
+  const [maxRow] = await db
+    .select({ max: sql<number>`coalesce(max(${pageVersions.versionNumber}), 0)::int` })
+    .from(pageVersions)
+    .where(eq(pageVersions.pageId, page.id));
+  const versionNumber = (maxRow?.max ?? 0) + 1;
+  const [version] = await db
+    .insert(pageVersions)
+    .values({
+      pageId: page.id,
+      versionNumber,
+      title: input.title,
+      contentJson: input.contentJson,
+      authorId: ctx.userId,
+      message: input.message,
+    })
+    .returning({ id: pageVersions.id });
+  if (!version) throw new ValidationError("Version could not be created");
+
+  await db
+    .update(pages)
+    .set({
+      title: input.title,
+      currentVersionId: version.id,
+      contentText: textFromJson(input.contentJson),
+      updatedAt: now(),
+    })
+    .where(eq(pages.id, page.id));
+  await db.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, ctx.userId)));
+  return { versionNumber, conflict };
+}
+
+export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<VersionView[]> {
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  const rows = await db
+    .select({
+      id: pageVersions.id,
+      versionNumber: pageVersions.versionNumber,
+      title: pageVersions.title,
+      message: pageVersions.message,
+      name: users.name,
+      createdAt: pageVersions.createdAt,
+    })
+    .from(pageVersions)
+    .innerJoin(users, eq(users.id, pageVersions.authorId))
+    .where(eq(pageVersions.pageId, page.id))
+    .orderBy(desc(pageVersions.versionNumber));
+  return rows.map((row) => ({
+    id: row.id,
+    versionNumber: row.versionNumber,
+    title: row.title,
+    message: row.message,
+    author: row.name,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+export async function getVersion(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  versionNumber: number,
+): Promise<VersionDetail> {
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  const row = await one(
+    db
+      .select({
+        id: pageVersions.id,
+        versionNumber: pageVersions.versionNumber,
+        title: pageVersions.title,
+        message: pageVersions.message,
+        contentJson: pageVersions.contentJson,
+        name: users.name,
+        createdAt: pageVersions.createdAt,
+      })
+      .from(pageVersions)
+      .innerJoin(users, eq(users.id, pageVersions.authorId))
+      .where(and(eq(pageVersions.pageId, page.id), eq(pageVersions.versionNumber, versionNumber)))
+      .limit(1),
+  );
+  if (!row) throw new NotFoundError("Version not found");
+  return {
+    id: row.id,
+    versionNumber: row.versionNumber,
+    title: row.title,
+    message: row.message,
+    author: row.name,
+    createdAt: row.createdAt.toISOString(),
+    contentJson: row.contentJson,
+  };
+}
+
+/** Restoring copies an old version into a new one so history stays append-only. */
+export async function restoreVersion(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+  versionNumber: number,
+): Promise<PublishResult> {
+  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
+  const page = await pageInSpace(space.id, pageId);
+  const old = await one(
+    db
+      .select()
+      .from(pageVersions)
+      .where(and(eq(pageVersions.pageId, page.id), eq(pageVersions.versionNumber, versionNumber)))
+      .limit(1),
+  );
+  if (!old) throw new NotFoundError("Version not found");
+
+  const [maxRow] = await db
+    .select({ max: sql<number>`coalesce(max(${pageVersions.versionNumber}), 0)::int` })
+    .from(pageVersions)
+    .where(eq(pageVersions.pageId, page.id));
+  const next = (maxRow?.max ?? 0) + 1;
+  const [version] = await db
+    .insert(pageVersions)
+    .values({
+      pageId: page.id,
+      versionNumber: next,
+      title: old.title,
+      contentJson: old.contentJson,
+      authorId: ctx.userId,
+      message: `Restored version ${versionNumber}`,
+    })
+    .returning({ id: pageVersions.id });
+  if (!version) throw new ValidationError("Version could not be created");
+  await db
+    .update(pages)
+    .set({ title: old.title, currentVersionId: version.id, contentText: textFromJson(old.contentJson), updatedAt: now() })
+    .where(eq(pages.id, page.id));
+  return { versionNumber: next, conflict: false };
 }

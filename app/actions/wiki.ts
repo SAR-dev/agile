@@ -124,3 +124,67 @@ export async function restorePageAction(input: unknown): Promise<ActionResult<nu
     return null;
   });
 }
+
+/* ------------------------------- drafts & versions ------------------------------ */
+
+export async function getDraftAction(input: unknown): Promise<ActionResult<service.DraftView | null>> {
+  return runAction(async () => {
+    const data = schemas.discardDraftSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.getDraft(ctx, data.workspaceId, data.spaceKey, data.pageId);
+  });
+}
+
+export async function saveDraftAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.saveDraftSchema.parse(input);
+    const ctx = await requireCtx();
+    await service.saveDraft(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
+    return null;
+  });
+}
+
+export async function discardDraftAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.discardDraftSchema.parse(input);
+    const ctx = await requireCtx();
+    await service.discardDraft(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    return null;
+  });
+}
+
+export async function publishAction(input: unknown): Promise<ActionResult<service.PublishResult>> {
+  return runAction(async () => {
+    const data = schemas.publishSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.publish(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+export async function listVersionsAction(input: unknown): Promise<ActionResult<service.VersionView[]>> {
+  return runAction(async () => {
+    const data = schemas.discardDraftSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.listVersions(ctx, data.workspaceId, data.spaceKey, data.pageId);
+  });
+}
+
+export async function getVersionAction(input: unknown): Promise<ActionResult<service.VersionDetail>> {
+  return runAction(async () => {
+    const data = schemas.restoreVersionSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.getVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
+  });
+}
+
+export async function restoreVersionAction(input: unknown): Promise<ActionResult<service.PublishResult>> {
+  return runAction(async () => {
+    const data = schemas.restoreVersionSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.restoreVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
+    refreshWorkspacePages();
+    return result;
+  });
+}

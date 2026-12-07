@@ -1,10 +1,12 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSpaceAction, movePageAction } from "@/app/actions/wiki";
+import { pages } from "@/db/schema/wiki";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import * as service from "@/lib/wiki/service";
-import { resetTestDb } from "../factories/test-db";
+import { resetTestDb, testDb } from "../factories/test-db";
 import { createMembership, createUser, createWorkspace } from "../factories/workspaces";
 
 const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
@@ -195,6 +197,114 @@ describe("page tree", () => {
     expect((await service.listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(true);
     await service.restorePage(ownerCtx, workspace.id, space.key, page.id);
     expect((await service.listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(false);
+  });
+});
+
+describe("drafts, publish and versions", () => {
+  const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+  it("drafts are per-user and invisible to others", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+
+    await service.saveDraft(ownerCtx, workspace.id, space.key, page.id, { title: "Doc WIP", contentJson: doc("wip"), baseVersionId: null });
+    const draft = await service.getDraft(ownerCtx, workspace.id, space.key, page.id);
+    expect(draft).toMatchObject({ title: "Doc WIP", baseVersionId: null });
+
+    expect(await service.getDraft(ctx(member, "member"), workspace.id, space.key, page.id)).toBeNull();
+
+    await service.discardDraft(ownerCtx, workspace.id, space.key, page.id);
+    expect(await service.getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
+  });
+
+  it("publish creates versions and flags conflicts against the base version (LWW)", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+
+    const first = await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: doc("v1"),
+      baseVersionId: null,
+    });
+    expect(first).toEqual({ versionNumber: 1, conflict: false });
+    const v1 = (await service.listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+
+    // Member publishes on top of v1: no conflict.
+    const second = await service.publish(memberCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: doc("v2 by member"),
+      message: "member change",
+      baseVersionId: v1.id,
+    });
+    expect(second).toEqual({ versionNumber: 2, conflict: false });
+
+    // Owner still based on v1: last write wins, but the conflict is flagged.
+    const third = await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: doc("v3 by owner"),
+      baseVersionId: v1.id,
+    });
+    expect(third).toEqual({ versionNumber: 3, conflict: true });
+    expect((await service.getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson).toEqual(doc("v3 by owner"));
+  });
+
+  it("publish clears the author's draft and stores searchable text", async () => {
+    const { owner, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await service.saveDraft(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: doc("draft text"),
+      baseVersionId: null,
+    });
+    await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: doc("published text"),
+      baseVersionId: null,
+    });
+    expect(await service.getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
+
+    const [row] = await testDb.select({ text: pages.contentText }).from(pages).where(eq(pages.id, page.id));
+    expect(row.text).toBe("published text");
+  });
+
+  it("lists versions newest first, gets a version, and restores it as a new version", async () => {
+    const { owner, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await service.publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("one"), baseVersionId: null });
+    await service.publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc v2", contentJson: doc("two"), baseVersionId: null });
+
+    const versions = await service.listVersions(ownerCtx, workspace.id, space.key, page.id);
+    expect(versions.map((row) => [row.versionNumber, row.title, row.author])).toEqual([
+      [2, "Doc v2", owner.name],
+      [1, "Doc", owner.name],
+    ]);
+    await expect(service.getVersion(ownerCtx, workspace.id, space.key, page.id, 99)).rejects.toThrow(NotFoundError);
+
+    const restored = await service.restoreVersion(ownerCtx, workspace.id, space.key, page.id, 1);
+    expect(restored).toEqual({ versionNumber: 3, conflict: false });
+    const current = await service.getVersion(ownerCtx, workspace.id, space.key, page.id, 3);
+    expect(current.contentJson).toEqual(doc("one"));
+    expect(current.message).toBe("Restored version 1");
+  });
+
+  it("view-only cannot draft or publish", async () => {
+    const { owner, viewer, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+    const viewerCtx = ctx(viewer, "member");
+
+    await expect(
+      service.saveDraft(viewerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("nope") }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      service.publish(viewerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("nope"), baseVersionId: null }),
+    ).rejects.toThrow(ForbiddenError);
   });
 });
 
