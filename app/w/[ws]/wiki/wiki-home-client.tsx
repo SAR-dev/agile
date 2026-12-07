@@ -4,6 +4,7 @@ import { Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
+import { toggleStarAction } from "@/app/actions/projects";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageCard } from "@/components/wiki/page-card";
@@ -11,32 +12,43 @@ import { SpaceCard } from "@/components/wiki/space-card";
 import { cn } from "@/lib/utils";
 import { type PageItem, type SpaceItem, WikiHomeActions } from "./wiki-home-actions";
 
+export type DraftItem = { pageId: string; spaceKey: string; title: string; updated: string };
+
 type WikiHomeClientProps = {
   workspaceSlug: string;
+  workspaceId: string;
   spaces: SpaceItem[];
   pages: PageItem[];
-  currentUser: string;
-  currentUserId: string;
+  drafts: DraftItem[];
+  currentUserName: string;
   isOwner: boolean;
 };
 
 const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
-export function WikiHomeClient({ workspaceSlug, spaces, pages, currentUser, currentUserId, isOwner }: WikiHomeClientProps) {
+export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, drafts, currentUserName, isOwner }: WikiHomeClientProps) {
   const router = useRouter();
   const [stars, setStars] = React.useState<ReadonlySet<string>>(
     () => new Set(spaces.filter((space) => space.starred).map((space) => space.id)),
   );
+  const [pending, setPending] = React.useState(false);
 
-  const toggleStar = (space: SpaceItem) => {
-    const wasStarred = stars.has(space.id);
+  const toggleStar = async (space: SpaceItem) => {
+    if (pending) return;
+    setPending(true);
+    const result = await toggleStarAction({ workspaceId, targetType: "space", targetId: space.id });
+    setPending(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
     setStars((current) => {
       const next = new Set(current);
-      if (wasStarred) next.delete(space.id);
-      else next.add(space.id);
+      if (result.data.starred) next.add(space.id);
+      else next.delete(space.id);
       return next;
     });
-    toast.success(wasStarred ? `Removed ${space.name} from starred` : `Starred ${space.name}`);
+    toast.success(result.data.starred ? `Starred ${space.name}` : `Removed ${space.name} from starred`);
   };
 
   const openSpace = (spaceKey: string) => router.push(`/w/${workspaceSlug}/wiki/${spaceKey}`);
@@ -47,23 +59,15 @@ export function WikiHomeClient({ workspaceSlug, spaces, pages, currentUser, curr
 
   const starredSpaces = spaces.filter((space) => stars.has(space.id));
   const recentPages = [...pages].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 4);
-  const drafts = [
-    {
-      id: "draft-local",
-      title: "Session revocation notes",
-      excerpt: "Unpublished edits from your last editing session.",
-      author: currentUser,
-      authorId: currentUserId,
-      updated: "just now",
-    },
-  ];
 
   return (
     <div className="flex flex-col gap-6 p-5">
       <PageHeader
         title="Wiki"
         meta={`${spaces.length} spaces`}
-        actions={<WikiHomeActions workspaceSlug={workspaceSlug} spaces={spaces} pages={pages} isOwner={isOwner} />}
+        actions={
+          <WikiHomeActions workspaceSlug={workspaceSlug} workspaceId={workspaceId} spaces={spaces} pages={pages} isOwner={isOwner} />
+        }
       />
 
       <section className="flex flex-col gap-3">
@@ -121,18 +125,22 @@ export function WikiHomeClient({ workspaceSlug, spaces, pages, currentUser, curr
         </section>
         <section className="flex flex-col gap-2">
           <h2 className={SECTION_TITLE}>My drafts</h2>
-          {drafts.map((draft) => (
-            <PageCard
-              key={draft.id}
-              title={draft.title}
-              excerpt={draft.excerpt}
-              author={draft.author}
-              authorId={draft.authorId}
-              updatedAt={draft.updated}
-              draft
-              onOpen={() => toast.success("Draft opened in the editor")}
-            />
-          ))}
+          {drafts.length ? (
+            <div className="grid gap-3">
+              {drafts.map((draft) => (
+                <PageCard
+                  key={draft.pageId}
+                  title={draft.title}
+                  author={currentUserName}
+                  updatedAt={draft.updated}
+                  draft
+                  onOpen={() => router.push(`/w/${workspaceSlug}/wiki/${draft.spaceKey}/${draft.pageId}/edit`)}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="Unpublished edits from the editor show up here." />
+          )}
         </section>
       </div>
 

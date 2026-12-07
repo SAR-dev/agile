@@ -1,51 +1,72 @@
-import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/shell/app-frame";
-import { formatDate, mockApi } from "@/lib/mock/api";
+import { db } from "@/db/index";
+import { users } from "@/db/schema/identity";
+import { formatDate } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as wikiService from "@/lib/wiki/service";
+import * as workspaceService from "@/lib/workspaces/service";
 import type { PageItem, SpaceItem } from "./wiki-home-actions";
-import { WikiHomeClient } from "./wiki-home-client";
+import { type DraftItem, WikiHomeClient } from "./wiki-home-client";
 
 export const instant = false;
 
 export default async function WikiHomePage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [spaces, pages, currentUser] = await Promise.all([
-    mockApi.spaces(workspace.id),
-    mockApi.pages(workspace.id),
-    mockApi.currentUser(),
+  const [spaces, recent, drafts, starredIds, user] = await Promise.all([
+    wikiService.listSpaces(ctx, workspace.id),
+    wikiService.recentPages(ctx, workspace.id, 12),
+    wikiService.listMyDrafts(ctx, workspace.id),
+    wikiService.starredSpaceIds(ctx, workspace.id),
+    db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId)).limit(1),
   ]);
-  const members = new Map((await mockApi.people()).map((person) => [person.id, person]));
+  const starred = new Set(starredIds);
 
   const spaceItems: SpaceItem[] = spaces.map((space) => ({
     id: space.id,
     key: space.key,
     name: space.name,
-    description: space.description,
+    description: space.description ?? "",
     pageCount: space.pageCount,
-    updated: formatDate(space.lastUpdated),
-    starred: space.starred,
+    updated: formatDate(space.updatedAt),
+    starred: starred.has(space.id),
   }));
 
-  const pageItems: PageItem[] = pages.map((page) => ({
+  const pageItems: PageItem[] = recent.map((page) => ({
     id: page.id,
     spaceKey: page.spaceKey,
     title: page.title,
-    excerpt: page.snippet,
-    author: members.get(page.lastEditor.id)?.name ?? page.lastEditor.name,
-    authorId: page.lastEditor.id,
+    excerpt: page.excerpt ?? "",
+    author: page.editorName ?? "Unknown",
+    authorId: page.editorId ?? "",
     updated: formatDate(page.updatedAt),
   }));
 
+  const draftItems: DraftItem[] = drafts.map((draft) => ({
+    pageId: draft.pageId,
+    spaceKey: draft.spaceKey,
+    title: draft.draftTitle ?? draft.pageTitle,
+    updated: formatDate(draft.updatedAt),
+  }));
+
   return (
-    <AppFrame workspace={workspace} section="wiki" breadcrumb={[workspace.name, "Wiki"]}>
+    <AppFrame
+      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
+      section="wiki"
+      breadcrumb={[workspace.name, "Wiki"]}
+    >
       <WikiHomeClient
         workspaceSlug={ws}
+        workspaceId={workspace.id}
         spaces={spaceItems}
         pages={pageItems}
-        currentUser={currentUser.name}
-        currentUserId={currentUser.id}
+        drafts={draftItems}
+        currentUserName={user[0]?.name ?? "You"}
         isOwner={workspace.role === "owner"}
       />
     </AppFrame>
