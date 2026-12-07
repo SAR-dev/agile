@@ -1,9 +1,9 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StatusKey } from "@/components/ui/lozenge";
-import { cn } from "@/lib/utils";
+import { cn, formatIssueKey } from "@/lib/utils";
 import { IssueChip } from "./issue-chip";
 
 export type IssueRelation = "blocks" | "is blocked by" | "relates to" | "duplicates" | "is duplicated by";
@@ -14,11 +14,12 @@ type LinkedIssuesProps = {
   groups: LinkGroup[];
   onAdd?: () => void;
   onOpen?: (issue: LinkedIssue) => void;
+  onRemove?: (issue: LinkedIssue, relation: IssueRelation) => void;
   className?: string;
 };
 
 /** Linked issues grouped by relation, with a "Link issue" action. */
-function LinkedIssues({ groups, onAdd, onOpen, className }: LinkedIssuesProps) {
+function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssuesProps) {
   return (
     <section data-slot="linked-issues" className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-2">
@@ -34,14 +35,25 @@ function LinkedIssues({ groups, onAdd, onOpen, className }: LinkedIssuesProps) {
           <span className="pt-1 text-xs text-muted-foreground">{group.relation}</span>
           <div className="flex flex-wrap items-center gap-1.5">
             {group.issues.map((issue) => (
-              <IssueChip
-                key={issue.id}
-                projectKey={issue.projectKey}
-                number={issue.number}
-                title={issue.title}
-                status={issue.status}
-                onClick={onOpen ? () => onOpen(issue) : undefined}
-              />
+              <span key={issue.id} className="inline-flex items-center gap-0.5">
+                <IssueChip
+                  projectKey={issue.projectKey}
+                  number={issue.number}
+                  title={issue.title}
+                  status={issue.status}
+                  onClick={onOpen ? () => onOpen(issue) : undefined}
+                />
+                {onRemove ? (
+                  <button
+                    type="button"
+                    aria-label={`Remove link to ${formatIssueKey(issue.projectKey, issue.number)}`}
+                    onClick={() => onRemove(issue, group.relation)}
+                    className="flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                ) : null}
+              </span>
             ))}
           </div>
         </div>

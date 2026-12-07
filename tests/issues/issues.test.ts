@@ -236,7 +236,7 @@ describe("issue invariants", () => {
     await createIssueLink({ sourceId: blocker.id, targetId: blocked.id, type: "blocks" });
     const detail = await service.getByKey(ownerCtx, workspace.id, formatIssueKey(project.key, blocked.number));
     expect(detail.blocked).toBe(true);
-    expect(detail.linked[0]?.type).toBe("blocked by");
+    expect(detail.linked[0]?.type).toBe("is blocked by");
     expect(detail.linked[0]?.issue.key).toBe(formatIssueKey(project.key, blocker.number));
     expect(await service.listIssues(ownerCtx, workspace.id, project.key, { type: "task", limit: 1 })).toHaveLength(1);
     await expect(service.getByKey(ownerCtx, workspace.id, "ENG-999")).rejects.toThrow(NotFoundError);

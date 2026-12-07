@@ -14,7 +14,6 @@ import {
   SESSION_COOKIE,
   sessionCookieOptions,
 } from "@/lib/auth/session";
-import { env } from "@/lib/env";
 import { setNow } from "@/lib/time";
 import { createActiveUser, insertSession, resetAuthDb } from "./helpers";
 
@@ -29,11 +28,12 @@ describe("sessions", () => {
 
   afterEach(() => setNow(null));
 
-  it("uses an HttpOnly, SameSite=Lax cookie scoped to / with a 30 day lifetime", () => {
+  it("uses an HttpOnly, Secure, SameSite=Lax cookie scoped to / with a 30 day lifetime", () => {
     expect(SESSION_COOKIE).toBe("__Host-session");
     const options = sessionCookieOptions();
     expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", maxAge: 30 * 24 * 60 * 60 });
-    expect(options.secure).toBe(env.NODE_ENV === "production");
+    // The __Host- prefix requires Secure unconditionally, or browsers drop the cookie.
+    expect(options.secure).toBe(true);
   });
 
   it("stores only a SHA-256 hash of the token", async () => {

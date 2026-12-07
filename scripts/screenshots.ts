@@ -48,11 +48,11 @@ const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO/settings",
   "/w/demo/issues/DEMO-1",
   "/w/demo/wiki",
-  "/w/demo/wiki/AUTH",
-  "/w/demo/wiki/AUTH/pg-1",
-  "/w/demo/wiki/AUTH/pg-1/edit",
-  "/w/demo/wiki/AUTH/pg-1/history",
-  "/w/demo/wiki/AUTH/settings",
+  "/w/demo/wiki/DOCS",
+  "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071",
+  "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit",
+  "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history",
+  "/w/demo/wiki/DOCS/settings",
   "/w/demo/settings",
   "/w/demo/settings/members",
   "/w/demo/settings/invites",
@@ -126,10 +126,15 @@ async function main() {
   }
   await prepareFixtures();
 
-  const server = spawn("pnpm", ["dev", "--port", String(port)], {
+  // Spawn the Next CLI via node directly: `pnpm`/`next` shims are not directly
+  // spawnable on Windows (.cmd) and the binary path works everywhere.
+  const server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "--port", String(port)], {
     cwd: root,
     env: { ...process.env, APP_URL: baseUrl },
-    detached: true,
+    // detached puts the child in its own process group (killed as a group on Unix);
+    // on Windows it would also pop a console window, so only use it there when hidden.
+    detached: process.platform !== "win32",
+    windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
   let serverLog = "";
@@ -182,7 +187,12 @@ async function main() {
   } finally {
     if (server.pid) {
       try {
-        process.kill(-server.pid, "SIGTERM");
+        if (process.platform === "win32") {
+          // Negative-pid process-group kill is not supported on Windows; kill the tree instead.
+          spawn("taskkill", ["/pid", String(server.pid), "/T", "/F"], { stdio: "ignore" }).on("error", () => {});
+        } else {
+          process.kill(-server.pid, "SIGTERM");
+        }
       } catch {
         // Already stopped.
       }

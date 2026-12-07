@@ -3,57 +3,79 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
+import { createPageAction } from "@/app/actions/wiki";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { PageCard } from "@/components/wiki/page-card";
 import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
-import type { TreePage } from "./space-tree-client";
-import { SpaceTreeClient } from "./space-tree-client";
+import { SpaceTreeClient, type TreePage } from "./space-tree-client";
 
 export type OverviewPage = TreePage & {
   excerpt: string;
   author: string;
   authorId: string;
   updated: string;
+  /** ISO timestamp, used for sorting — the formatted `updated` string does not sort. */
+  updatedAt: string;
 };
 
 type SpaceOverviewClientProps = {
   workspaceSlug: string;
+  workspaceId: string;
   spaceKey: string;
   spaceName: string;
   description: string;
   pages: OverviewPage[];
+  templates: WikiTemplate[];
+  canEdit: boolean;
   canManage: boolean;
 };
 
-const TEMPLATES: WikiTemplate[] = [
-  { id: "blank", title: "Blank page", description: "Start from an empty canvas.", icon: "page" },
-  { id: "meeting", title: "Meeting notes", description: "Attendees, agenda and action items.", icon: "meeting" },
-  { id: "retro", title: "Sprint retro", description: "What went well, what did not, next steps.", icon: "meeting" },
-  { id: "spec", title: "Spec", description: "Problem, proposed design and open questions.", icon: "page" },
-  { id: "decision", title: "Decision record", description: "Context, options and the final call.", icon: "decision" },
-];
-
 const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
-export function SpaceOverviewClient({ workspaceSlug, spaceKey, spaceName, description, pages, canManage }: SpaceOverviewClientProps) {
+export function SpaceOverviewClient({
+  workspaceSlug,
+  workspaceId,
+  spaceKey,
+  spaceName,
+  description,
+  pages,
+  templates,
+  canEdit,
+  canManage,
+}: SpaceOverviewClientProps) {
   const router = useRouter();
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [pageName, setPageName] = React.useState("");
   const [templateId, setTemplateId] = React.useState("blank");
+  const [creating, setCreating] = React.useState(false);
 
-  const topLevel = pages.filter((page) => !page.parentId && !page.archived);
-  const recent = [...pages]
-    .filter((page) => !page.archived)
-    .sort((a, b) => b.updated.localeCompare(a.updated))
-    .slice(0, 3);
+  const visible = pages.filter((page) => !page.archived);
+  const topLevel = visible.filter((page) => !page.parentId);
+  const recent = [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
 
-  const createPage = () => {
+  const createPage = async () => {
+    const title = pageName.trim();
+    if (!title) {
+      toast.error("Give the page a name");
+      return;
+    }
+    setCreating(true);
+    const result = await createPageAction({ workspaceId, spaceKey, title, parentId: null });
+    setCreating(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
     setCreateOpen(false);
-    router.push(`${base}/new/edit?template=${templateId}`);
-    toast.success(`New ${templateId === "blank" ? "page" : `${templateId} page`} started`);
+    setPageName("");
+    toast.success("Page created");
+    router.push(`${base}/${result.data.id}/edit${templateId === "blank" ? "" : `?template=${templateId}`}`);
   };
 
   const card = (page: OverviewPage) => (
@@ -72,12 +94,19 @@ export function SpaceOverviewClient({ workspaceSlug, spaceKey, spaceName, descri
     <div className="flex gap-6 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
         <p className={SECTION_TITLE}>Pages</p>
-        <SpaceTreeClient workspaceSlug={workspaceSlug} spaceKey={spaceKey} pages={pages} className="mt-2" />
+        <SpaceTreeClient
+          workspaceSlug={workspaceSlug}
+          workspaceId={workspaceId}
+          spaceKey={spaceKey}
+          pages={pages}
+          canEdit={canEdit}
+          className="mt-2"
+        />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         <PageHeader
           title={spaceName}
-          meta={`${spaceKey} · ${pages.filter((page) => !page.archived).length} pages`}
+          meta={`${spaceKey} · ${visible.length} pages`}
           actions={
             <>
               {canManage ? (
@@ -85,24 +114,37 @@ export function SpaceOverviewClient({ workspaceSlug, spaceKey, spaceName, descri
                   Space settings
                 </Button>
               ) : null}
-              <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogTrigger asChild>
-                  <Button>Create page</Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-xl">
-                  <DialogHeader>
-                    <DialogTitle>Create a page</DialogTitle>
-                    <DialogDescription>Start blank or pick a template to set the structure.</DialogDescription>
-                  </DialogHeader>
-                  <TemplatePicker templates={TEMPLATES} selectedId={templateId} onSelect={setTemplateId} />
-                  <DialogFooter>
-                    <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button onClick={createPage}>Create page</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+              {canEdit ? (
+                <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                  <DialogTrigger asChild>
+                    <Button>Create page</Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-xl">
+                    <DialogHeader>
+                      <DialogTitle>Create a page</DialogTitle>
+                      <DialogDescription>Start blank or pick a template to set the structure.</DialogDescription>
+                    </DialogHeader>
+                    <div className="flex flex-col gap-1.5">
+                      <Label htmlFor="page-name">Name</Label>
+                      <Input
+                        id="page-name"
+                        placeholder="Onboarding guide"
+                        value={pageName}
+                        onChange={(event) => setPageName(event.target.value)}
+                      />
+                    </div>
+                    <TemplatePicker templates={templates} selectedId={templateId} onSelect={setTemplateId} />
+                    <DialogFooter>
+                      <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button onClick={createPage} disabled={creating || !pageName.trim()}>
+                        Create page
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              ) : null}
             </>
           }
         />
@@ -116,9 +158,11 @@ export function SpaceOverviewClient({ workspaceSlug, spaceKey, spaceName, descri
             <EmptyState
               title="No pages in this space yet."
               action={
-                <Button size="sm" onClick={() => setCreateOpen(true)}>
-                  Create page
-                </Button>
+                canEdit ? (
+                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                    Create page
+                  </Button>
+                ) : undefined
               }
             />
           )}

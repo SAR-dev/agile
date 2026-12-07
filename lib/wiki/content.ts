@@ -1,0 +1,81 @@
+/**
+ * Plain-text extraction from TipTap (ProseMirror) document JSON.
+ * Used for the page search index (`content_text`) and previews.
+ */
+
+type JsonNode = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: JsonNode[] };
+
+const BLOCKS_WITH_BLOCKS = new Set(["doc", "listItem", "table", "tableRow", "tableCell", "tableHeader"]);
+
+function asNode(value: unknown): JsonNode | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as JsonNode) : null;
+}
+
+function blockText(node: JsonNode | null, out: string[]): void {
+  const n = asNode(node);
+  if (!n) return;
+  const children = Array.isArray(n.content) ? n.content : [];
+  if (BLOCKS_WITH_BLOCKS.has(n.type ?? "")) {
+    for (const child of children) blockText(child, out);
+    return;
+  }
+  const text = inlineText(children);
+  if (text) out.push(text);
+}
+
+function inlineText(children: JsonNode[]): string {
+  let text = "";
+  for (const child of children) {
+    const n = asNode(child);
+    if (!n) continue;
+    if (typeof n.text === "string") {
+      text += n.text;
+      continue;
+    }
+    text += Array.isArray(n.content) ? inlineText(n.content) : n.type === "hardBreak" ? "\n" : "";
+  }
+  return text;
+}
+
+export function textFromJson(json: unknown): string {
+  const doc = asNode(json);
+  const out: string[] = [];
+  for (const child of doc?.content ?? []) blockText(child, out);
+  return out.join("\n");
+}
+
+export type IssueRef = { projectKey: string; number: number };
+
+const ISSUE_LINK = /^\/issues\/([A-Z][A-Z0-9]{0,9})-(\d+)$/;
+
+/**
+ * Issue references found in a document. A reference is either an `issue` chip
+ * node with `projectKey`/`number` attrs, or a link to an issue such as
+ * `/issues/ENG-42`. Order is preserved; duplicates are collapsed.
+ */
+export function issueRefsFromJson(json: unknown): IssueRef[] {
+  const refs: IssueRef[] = [];
+  const seen = new Set<string>();
+  const add = (projectKey: string, number: number) => {
+    const key = `${projectKey}:${number}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      refs.push({ projectKey, number });
+    }
+  };
+  const walk = (node: JsonNode | null) => {
+    const n = asNode(node);
+    if (!n) return;
+    const attrs = n.attrs ?? {};
+    if (n.type === "issue" && typeof attrs.projectKey === "string" && typeof attrs.number === "number" && Number.isInteger(attrs.number)) {
+      add(attrs.projectKey.toUpperCase(), attrs.number);
+    }
+    if (n.type === "link" && typeof attrs.href === "string") {
+      const match = ISSUE_LINK.exec(attrs.href);
+      if (match) add(match[1], Number(match[2]));
+    }
+    for (const child of n.content ?? []) walk(child);
+  };
+  walk(asNode(json));
+  return refs;
+}

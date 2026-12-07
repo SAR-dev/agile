@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createIssueAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { ActivityLog } from "@/components/issues/activity-log";
+import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { ChildIssues } from "@/components/issues/child-issues";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter } from "@/components/issues/filter-bar";
@@ -218,7 +219,10 @@ export function IssuesContent({ workspaceId, ws, projectKey, rows, selectedDetai
                   ) : null}
                   {show("Title") ? (
                     <TableCell className="max-w-72">
-                      <span className="block truncate">{issue.title}</span>
+                      <span className="flex max-w-full items-center gap-1.5">
+                        <span className="min-w-0 truncate">{issue.title}</span>
+                        <BlockedBadge count={issue.blocked ? 1 : 0} />
+                      </span>
                     </TableCell>
                   ) : null}
                   {show("Type") ? (

@@ -55,6 +55,7 @@ export type Action =
   | "sprint:complete"
   | "attachment:upload"
   | "attachment:download"
+  | "attachment:delete"
   | "ai:use";
 
 const OWNER_ONLY: ReadonlySet<Action> = new Set<Action>([
@@ -114,6 +115,7 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
   switch (action) {
     case "issue:delete":
     case "comment:delete":
+    case "attachment:delete":
       return role === "owner" || resource.ownerId === ctx.userId;
     case "space:access":
       return effectiveSpaceAccess(ctx, resource) === "admin";

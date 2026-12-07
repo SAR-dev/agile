@@ -1,0 +1,93 @@
+import { z } from "zod";
+
+export const spaceKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/);
+export const spaceMemberAccessSchema = z.enum(["view", "edit", "admin"]);
+export const defaultAccessSchema = z.enum(["none", "view", "edit"]);
+
+export const scope = z.object({ workspaceId: z.uuid() });
+export const spaceScope = scope.extend({ spaceKey: spaceKeySchema });
+const pageScope = spaceScope.extend({ pageId: z.uuid() });
+
+export const createSpaceFields = z.object({
+  key: spaceKeySchema,
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).nullable().default(null),
+});
+export const updateSpaceFields = z.object({
+  name: z.string().min(1).max(120).optional(),
+  description: z.string().max(500).nullable().optional(),
+  icon: z.string().max(16).nullable().optional(),
+  defaultAccess: defaultAccessSchema.optional(),
+});
+export const createPageFields = z.object({
+  title: z.string().min(1).max(255),
+  parentId: z.uuid().nullable().default(null),
+});
+export const movePageFields = z.object({
+  parentId: z.uuid().nullable(),
+  /** Sibling to insert before; null means end of the list. */
+  beforeId: z.uuid().nullable().default(null),
+});
+export const saveDraftFields = z.object({
+  title: z.string().min(1).max(255),
+  contentJson: z.record(z.string(), z.unknown()),
+  baseVersionId: z.uuid().nullable().default(null),
+});
+export const publishFields = z.object({
+  title: z.string().min(1).max(255),
+  contentJson: z.record(z.string(), z.unknown()),
+  message: z.string().max(500).nullable().default(null),
+  /** Version the draft started from; used for the conflict warning. */
+  baseVersionId: z.uuid().nullable().default(null),
+});
+export const anchorSchema = z.object({ from: z.number().int().min(0), to: z.number().int().min(0), quote: z.string().max(1000) });
+export const pageCommentFields = z.object({
+  parentCommentId: z.uuid().nullable().default(null),
+  bodyText: z.string().min(1).max(10000),
+  bodyJson: z.record(z.string(), z.unknown()).nullable().default(null),
+  anchor: anchorSchema.nullable().default(null),
+  attachmentIds: z.array(z.uuid()).max(20).default([]),
+});
+export const createTemplateFields = z.object({
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).nullable().default(null),
+  contentJson: z.record(z.string(), z.unknown()).nullable().default(null),
+});
+
+export const createSpaceSchema = scope.extend(createSpaceFields.shape);
+export const updateSpaceSchema = spaceScope.extend(updateSpaceFields.shape);
+export const setSpaceMemberSchema = spaceScope.extend({ userId: z.uuid(), access: spaceMemberAccessSchema });
+export const removeSpaceMemberSchema = spaceScope.extend({ userId: z.uuid() });
+export const archiveSpaceSchema = spaceScope;
+
+export const createPageSchema = spaceScope.extend(createPageFields.shape);
+export const renamePageSchema = pageScope.extend({ title: z.string().min(1).max(255) });
+export const movePageSchema = pageScope.extend(movePageFields.shape);
+export const archivePageSchema = pageScope;
+export const restorePageSchema = pageScope;
+
+export const saveDraftSchema = pageScope.extend(saveDraftFields.shape);
+export const discardDraftSchema = pageScope;
+export const publishSchema = pageScope.extend(publishFields.shape);
+export const restoreVersionSchema = pageScope.extend({ versionNumber: z.number().int().min(1).max(100000) });
+
+export const pageCommentSchema = pageScope.extend(pageCommentFields.shape);
+export const updatePageCommentSchema = pageScope.extend({
+  commentId: z.uuid(),
+  bodyText: z.string().min(1).max(10000),
+  bodyJson: z.record(z.string(), z.unknown()).nullable().default(null),
+});
+export const deletePageCommentSchema = pageScope.extend({ commentId: z.uuid() });
+export const resolvePageCommentSchema = pageScope.extend({ commentId: z.uuid(), resolved: z.boolean() });
+
+export const createTemplateSchema = scope.extend(createTemplateFields.shape);
+export const issueBacklinksSchema = scope.extend({ issueId: z.uuid() });
+
+export type CreateSpaceInput = z.input<typeof createSpaceFields>;
+export type UpdateSpaceInput = z.input<typeof updateSpaceFields>;
+export type CreatePageInput = z.input<typeof createPageFields>;
+export type MovePageInput = z.input<typeof movePageFields>;
+export type SaveDraftInput = z.input<typeof saveDraftFields>;
+export type PublishInput = z.input<typeof publishFields>;
+export type PageCommentInput = z.input<typeof pageCommentFields>;
+export type CreateTemplateInput = z.input<typeof createTemplateFields>;

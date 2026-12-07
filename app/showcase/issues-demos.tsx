@@ -196,7 +196,10 @@ export default function IssuesShowcase() {
           <LinkedIssues groups={linkGroups} onAdd={() => toast.success("Link an issue")} />
           <div>
             <LinkIssueDialog
-              onLink={(linked, relation) => toast.success(`Linked ${formatIssueKey(linked.projectKey, linked.number)} as ${relation}`)}
+              onLink={async (linked, relation) => {
+                toast.success(`Linked ${formatIssueKey(linked.projectKey, linked.number)} as ${relation}`);
+                return true;
+              }}
             >
               <Button type="button" variant="secondary" size="sm">
                 <Plus className="size-4" /> Link issue dialog

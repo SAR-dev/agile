@@ -1,8 +1,16 @@
 "use client";
 
 import { Archive, RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
+import {
+  archiveSpaceAction,
+  removeSpaceMemberAction,
+  restorePageAction,
+  setSpaceMemberAction,
+  updateSpaceAction,
+} from "@/app/actions/wiki";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -24,6 +32,7 @@ import { type AccessRole, SpaceAccessTable, type SpaceMember } from "@/component
 
 type SpaceSettingsClientProps = {
   workspaceSlug: string;
+  workspaceId: string;
   spaceKey: string;
   spaceName: string;
   description: string;
@@ -37,14 +46,81 @@ type SpaceSettingsClientProps = {
 const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
 
 export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
-  const { spaceKey, canManage } = props;
+  const { workspaceSlug, workspaceId, spaceKey, canManage } = props;
+  const router = useRouter();
   const [name, setName] = React.useState(props.spaceName);
   const [description, setDescription] = React.useState(props.description);
   const [icon, setIcon] = React.useState(props.icon);
   const [access, setAccess] = React.useState(props.defaultAccess);
-  const [members, setMembers] = React.useState<SpaceMember[]>(props.members);
-  const [archived, setArchived] = React.useState(props.archivedPages);
+  const [saving, setSaving] = React.useState(false);
+  const [busyPageId, setBusyPageId] = React.useState<string | null>(null);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
+  const [archiving, setArchiving] = React.useState(false);
+
+  const saveGeneral = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    const result = await updateSpaceAction({
+      workspaceId,
+      spaceKey,
+      name: name.trim(),
+      description: description.trim() || null,
+      icon: icon.trim() || null,
+      defaultAccess: access,
+    });
+    setSaving(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success("Space settings saved");
+    router.refresh();
+  };
+
+  const setMemberRole = async (id: string, role: AccessRole) => {
+    const result = await setSpaceMemberAction({ workspaceId, spaceKey, userId: id, access: role });
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success("Access updated");
+    router.refresh();
+  };
+
+  const removeMember = async (id: string) => {
+    const result = await removeSpaceMemberAction({ workspaceId, spaceKey, userId: id });
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success("Member removed from space");
+    router.refresh();
+  };
+
+  const restorePage = async (pageId: string, title: string) => {
+    setBusyPageId(pageId);
+    const result = await restorePageAction({ workspaceId, spaceKey, pageId });
+    setBusyPageId(null);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success(`Restored ${title}`);
+    router.refresh();
+  };
+
+  const archiveSpace = async () => {
+    setArchiving(true);
+    const result = await archiveSpaceAction({ workspaceId, spaceKey });
+    setArchiving(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    setArchiveOpen(false);
+    toast.success("Space archived");
+    router.push(`/w/${workspaceSlug}/wiki`);
+  };
 
   return (
     <div className="flex flex-col gap-6 p-5">
@@ -59,13 +135,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
 
       <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4">
         <h2 className="text-lg font-semibold">General</h2>
-        <form
-          className="grid gap-4 sm:grid-cols-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            toast.success("Space settings saved");
-          }}
-        >
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveGeneral(event)}>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-name">Name</Label>
             <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} disabled={!canManage} />
@@ -105,8 +175,8 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
             />
           </div>
           <div className="flex justify-end sm:col-span-2">
-            <Button type="submit" disabled={!canManage}>
-              Save changes
+            <Button type="submit" disabled={!canManage || saving}>
+              {saving ? "Saving…" : "Save changes"}
             </Button>
           </div>
         </form>
@@ -116,36 +186,27 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         <h2 className={SECTION_TITLE}>Access</h2>
         <SpaceAccessTable
           title={null}
-          members={members}
-          onChange={(id: string, role: AccessRole) => {
-            setMembers((current) => current.map((member) => (member.id === id ? { ...member, role } : member)));
-            toast.success(`Access updated to ${role}`);
-          }}
-          onRemove={(id) => {
-            setMembers((current) => current.filter((member) => member.id !== id));
-            toast.success("Member removed from space");
-          }}
-          onInvite={() => toast.success("Invite link copied")}
+          members={props.members}
+          onChange={canManage ? (id: string, role: AccessRole) => void setMemberRole(id, role) : undefined}
+          onRemove={canManage ? (id) => void removeMember(id) : undefined}
+          onInvite={canManage ? () => toast.info("Invites are managed from workspace settings → Members") : undefined}
           className={canManage ? undefined : "pointer-events-none opacity-60"}
         />
       </section>
 
       <section className="flex flex-col gap-3">
         <h2 className={SECTION_TITLE}>Archived pages</h2>
-        {archived.length ? (
+        {props.archivedPages.length ? (
           <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
-            {archived.map((page) => (
+            {props.archivedPages.map((page) => (
               <li key={page.id} className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
                 <Archive className="size-4 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{page.title}</span>
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={!canManage}
-                  onClick={() => {
-                    setArchived((current) => current.filter((item) => item.id !== page.id));
-                    toast.success(`Restored ${page.title}`);
-                  }}
+                  disabled={!canManage || busyPageId !== null}
+                  onClick={() => void restorePage(page.id, page.title)}
                 >
                   <RotateCcw className="size-4" /> Restore
                 </Button>
@@ -162,7 +223,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         <Alert variant="destructive">
           <AlertTitle>Archive this space</AlertTitle>
           <AlertDescription>
-            The space and its pages leave the wiki tree. You can restore it later from workspace settings.
+            The space and its pages leave the wiki tree.
             <Button variant="destructive" size="sm" className="mt-2" disabled={!canManage} onClick={() => setArchiveOpen(true)}>
               Archive space
             </Button>
@@ -180,9 +241,10 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => toast.success("Space archived")}
+              disabled={archiving}
+              onClick={() => void archiveSpace()}
             >
-              Archive space
+              {archiving ? "Archiving…" : "Archive space"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
