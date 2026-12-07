@@ -38,6 +38,7 @@ export default async function WikiPageEditor({ params }: { params: Promise<{ ws:
       >
         <PageEditorClient
           workspaceSlug={ws}
+          workspaceId={workspace.id}
           spaceKey={space.key}
           spaceName={space.name}
           pageId={pageId}

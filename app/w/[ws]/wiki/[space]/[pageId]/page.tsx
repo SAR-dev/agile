@@ -74,6 +74,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     <AppFrame workspace={workspace} section="wiki-space" spaceKey={space.key} breadcrumb={[workspace.name, "Wiki"]}>
       <PageViewClient
         workspaceSlug={ws}
+        workspaceId={workspace.id}
         spaceKey={space.key}
         spaceName={space.name}
         pageId={page.id}

@@ -580,7 +580,7 @@ describe("actions", () => {
 
 describe("page view reads", () => {
   it("getPage returns the current version, editor, ancestors, and canEdit", async () => {
-    const { owner, viewer, workspace, space, ctx, outsiderCtx } = await setup();
+    const { owner, member, viewer, workspace, space, ctx, outsiderCtx } = await setup();
     const ownerCtx = ctx(owner, "owner");
     const parent = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Parent" });
     const child = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Child", parentId: parent.id });
@@ -601,8 +601,11 @@ describe("page view reads", () => {
     expect(view.ancestors).toEqual([{ id: parent.id, title: "Parent" }]);
     expect(view.hasDraft).toBe(false);
 
+    // The space default is "edit"; a view-only member row must drop edit rights.
+    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
     const viewerView = await service.getPage(ctx(viewer, "member"), workspace.id, space.key, child.id);
     expect(viewerView.canEdit).toBe(false);
+    expect((await service.getPage(ctx(member, "member"), workspace.id, space.key, child.id)).canEdit).toBe(true);
     await expect(service.getPage(outsiderCtx, workspace.id, space.key, child.id)).rejects.toThrow(NotFoundError);
   });
 

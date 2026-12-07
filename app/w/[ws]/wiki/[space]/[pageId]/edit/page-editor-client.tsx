@@ -57,6 +57,7 @@ const TEMPLATE_CONTENT: Record<string, string> = {
 
 type PageEditorClientProps = {
   workspaceSlug: string;
+  workspaceId: string;
   spaceKey: string;
   spaceName: string;
   pageId: string;
@@ -68,7 +69,7 @@ type PageEditorClientProps = {
 };
 
 export function PageEditorClient(props: PageEditorClientProps) {
-  const { workspaceSlug, spaceKey, spaceName, pageId, isNew, version, pages } = props;
+  const { workspaceSlug, workspaceId, spaceKey, spaceName, pageId, isNew, version, pages } = props;
   const [title, setTitle] = React.useState(props.title);
   const [saveState, setSaveState] = React.useState<DraftSaveState>("saved");
   const [editor, setEditor] = React.useState<Editor | null>(null);
@@ -100,7 +101,14 @@ export function PageEditorClient(props: PageEditorClientProps) {
     <div className="flex gap-6 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
         <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Pages</p>
-        <SpaceTreeClient workspaceSlug={workspaceSlug} spaceKey={spaceKey} pages={pages} className="mt-2" />
+        <SpaceTreeClient
+          workspaceSlug={workspaceSlug}
+          workspaceId={workspaceId}
+          spaceKey={spaceKey}
+          pages={pages}
+          canEdit
+          className="mt-2"
+        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">

@@ -204,6 +204,8 @@ export type PageNode = {
   title: string;
   rank: string | null;
   versionNumber: number | null;
+  excerpt: string | null;
+  editor: { id: string; name: string } | null;
   updatedAt: string;
   archived: boolean;
 };
@@ -216,12 +218,16 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       parentId: pages.parentId,
       title: pages.title,
       rank: pages.rank,
+      contentText: pages.contentText,
       versionNumber: pageVersions.versionNumber,
+      editorId: pageVersions.authorId,
+      editorName: users.name,
       updatedAt: pages.updatedAt,
       archived: sql<boolean>`${pages.archivedAt} is not null`,
     })
     .from(pages)
     .leftJoin(pageVersions, eq(pageVersions.id, pages.currentVersionId))
+    .leftJoin(users, eq(users.id, pageVersions.authorId))
     .where(and(eq(pages.spaceId, space.id), isNull(pages.deletedAt)))
     .orderBy(sql`${pages.parentId} ASC NULLS FIRST, ${pages.rank} ASC`);
   return rows.map((row) => ({
@@ -230,6 +236,8 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
     title: row.title,
     rank: row.rank,
     versionNumber: row.versionNumber,
+    excerpt: row.contentText ? row.contentText.slice(0, 140) : null,
+    editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "Unknown" } : null,
     updatedAt: row.updatedAt.toISOString(),
     archived: row.archived,
   }));
@@ -419,12 +427,12 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
         .limit(1),
     );
     if (!parent) break;
-    ancestors.unshift(parent);
+    ancestors.unshift({ id: parent.id, title: parent.title });
     cursor = parent;
   }
 
   const [draft] = await db
-    .select({ id: pageDrafts.id })
+    .select({ pageId: pageDrafts.pageId })
     .from(pageDrafts)
     .where(and(eq(pageDrafts.pageId, row.p.id), eq(pageDrafts.userId, ctx.userId)));
 

@@ -36,6 +36,7 @@ type Crumb = { label: string; href?: string };
 
 type PageViewClientProps = {
   workspaceSlug: string;
+  workspaceId: string;
   spaceKey: string;
   spaceName: string;
   pageId: string;
@@ -88,6 +89,7 @@ function AttachmentIcon({ kind }: { kind: Attachment["kind"] }) {
 export function PageViewClient(props: PageViewClientProps) {
   const {
     workspaceSlug,
+    workspaceId,
     spaceKey,
     pageId,
     breadcrumb,
@@ -115,7 +117,14 @@ export function PageViewClient(props: PageViewClientProps) {
     <div className="flex gap-6 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
         <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Pages</p>
-        <SpaceTreeClient workspaceSlug={workspaceSlug} spaceKey={spaceKey} pages={pages} className="mt-2" />
+        <SpaceTreeClient
+          workspaceSlug={workspaceSlug}
+          workspaceId={workspaceId}
+          spaceKey={spaceKey}
+          pages={pages}
+          canEdit={canEdit}
+          className="mt-2"
+        />
       </aside>
 
       <div className="min-w-0 flex-1">
