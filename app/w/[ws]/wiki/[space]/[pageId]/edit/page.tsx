@@ -1,54 +1,64 @@
-import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/shell/app-frame";
-import { Skeleton } from "@/components/ui/skeleton";
-import { mockApi } from "@/lib/mock/api";
+import { formatDate } from "@/lib/mock/api";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as wikiService from "@/lib/wiki/service";
+import * as workspaceService from "@/lib/workspaces/service";
 import { PageEditorClient } from "./page-editor-client";
 
 export const instant = false;
 
-export default async function WikiPageEditor({ params }: { params: Promise<{ ws: string; space: string; pageId: string }> }) {
+export default async function WikiPageEditor({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ws: string; space: string; pageId: string }>;
+  searchParams: Promise<{ template?: string }>;
+}) {
   const { ws, space: spaceParam, pageId } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
-  const space = await mockApi.space(workspace.id, spaceParam);
-  if (!space) notFound();
+  const { template: templateParam } = await searchParams;
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const isNew = pageId === "new";
-  const page = isNew ? undefined : await mockApi.page(workspace.id, space.key, pageId);
-  if (!isNew && !page) notFound();
+  const [space, page, tree, draft, templates] = await Promise.all([
+    wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
+    wikiService.getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
+    wikiService.listTree(ctx, workspace.id, spaceParam).catch(() => [] as wikiService.PageNode[]),
+    wikiService.getDraft(ctx, workspace.id, spaceParam, pageId),
+    wikiService.listTemplates(ctx, workspace.id).catch(() => [] as wikiService.TemplateView[]),
+  ]);
+  if (!page.canEdit) notFound();
 
-  const pages = await mockApi.pages(workspace.id, space.key);
-  const title = page?.title ?? "Untitled page";
+  // Seed order: the user's draft, then a template (only before the first
+  // published version), then the published content.
+  const template = templateParam && page.versionNumber === null ? (templates.find((item) => item.id === templateParam) ?? null) : null;
+  const initialContentJson = draft?.contentJson ?? template?.contentJson ?? page.contentJson;
+  const baseVersionId = draft?.baseVersionId ?? page.currentVersionId;
 
   return (
     <AppFrame
-      workspace={workspace}
+      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
       section="wiki-space"
       spaceKey={space.key}
-      breadcrumb={[workspace.name, "Wiki", space.name, title, "Edit"]}
+      breadcrumb={[workspace.name, "Wiki", space.name, page.title, "Edit"]}
     >
-      <Suspense
-        fallback={
-          <div className="p-5">
-            <Skeleton className="h-8 w-64" />
-            <Skeleton className="mt-4 h-64 w-full" />
-          </div>
-        }
-      >
-        <PageEditorClient
-          workspaceSlug={ws}
-          workspaceId={workspace.id}
-          spaceKey={space.key}
-          spaceName={space.name}
-          pageId={pageId}
-          isNew={isNew}
-          title={title}
-          content={page?.content ?? ""}
-          version={page?.version ?? 0}
-          pages={pages.map((item) => ({ id: item.id, title: item.title, parentId: item.parentId, archived: item.archived }))}
-        />
-      </Suspense>
+      <PageEditorClient
+        workspaceSlug={ws}
+        workspaceId={workspace.id}
+        spaceKey={space.key}
+        spaceName={space.name}
+        pageId={page.id}
+        title={draft?.title ?? page.title}
+        initialContentJson={initialContentJson}
+        publishedContentJson={page.contentJson}
+        baseVersionId={baseVersionId}
+        version={page.versionNumber ?? 0}
+        editor={page.editor?.name ?? "Unknown"}
+        updated={formatDate(page.updatedAt)}
+        hasDraft={Boolean(draft)}
+        pages={tree.map((node) => ({ id: node.id, title: node.title, parentId: node.parentId ?? undefined, archived: node.archived }))}
+      />
     </AppFrame>
   );
 }

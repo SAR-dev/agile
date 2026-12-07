@@ -1,7 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { AtSign, Check, Code2, Image as ImageIcon, Lightbulb, ListTodo, type LucideIcon, Table2 } from "lucide-react";
+import { Check, Code2, Lightbulb, ListTodo, type LucideIcon, Table2 } from "lucide-react";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { TypeDot } from "@/components/ui/issue-meta";
@@ -13,10 +13,6 @@ export function IssueChip({ issueKey = "ENG-42" }: { issueKey?: string }) {
       <TypeDot type="task" /> {issueKey}
     </span>
   );
-}
-
-export function Mention({ name = "Ana Novak" }: { name?: string }) {
-  return <span className="rounded-md bg-accent px-1 text-primary-strong">@{name}</span>;
 }
 
 function NodePreview({
@@ -71,41 +67,10 @@ export function EditorNodes({ editor, className }: { editor?: Editor | null; cla
         </div>
       </NodePreview>
 
-      <NodePreview
-        label="Issue chip"
-        icon={ListTodo}
-        insertLabel={editor ? "Insert" : undefined}
-        onInsert={() =>
-          insert((current) => {
-            current
-              .chain()
-              .focus()
-              .insertContent({ type: "text", text: "ENG-42", marks: [{ type: "link", attrs: { href: "/issues/ENG-42" } }] })
-              .run();
-          })
-        }
-      >
+      <NodePreview label="Issue ref" icon={ListTodo}>
         <p className="text-sm">
-          Blocked by <IssueChip /> — waiting on review.
-        </p>
-      </NodePreview>
-
-      <NodePreview
-        label="Mention"
-        icon={AtSign}
-        insertLabel={editor ? "Insert" : undefined}
-        onInsert={() =>
-          insert((current) => {
-            current
-              .chain()
-              .focus()
-              .insertContent({ type: "text", text: "@Ana Novak", marks: [{ type: "link", attrs: { href: "/people/ana" } }] })
-              .run();
-          })
-        }
-      >
-        <p className="text-sm">
-          Ping <Mention /> for the API contract.
+          Type an issue key like <IssueChip /> to reference an issue — it appears in the page&apos;s related issues and in the issue&apos;s
+          backlinks.
         </p>
       </NodePreview>
 
@@ -149,17 +114,6 @@ export function EditorNodes({ editor, className }: { editor?: Editor | null; cla
         onInsert={() => insert((current) => current.chain().focus().toggleCodeBlock().run())}
       >
         <pre className="overflow-x-auto rounded-lg bg-muted p-2 font-mono text-xs">{"const page = await getPage(id);"}</pre>
-      </NodePreview>
-
-      <NodePreview
-        label="Image"
-        icon={ImageIcon}
-        insertLabel={editor && has("image") ? "Insert" : undefined}
-        onInsert={() => insert((current) => current.chain().focus().setImage({ src: "/images/diagram.png", alt: "Diagram" }).run())}
-      >
-        <div className="flex h-16 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border-strong bg-muted text-xs text-muted-foreground">
-          <ImageIcon className="size-4" /> diagram.png
-        </div>
       </NodePreview>
     </div>
   );

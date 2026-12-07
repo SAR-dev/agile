@@ -375,6 +375,8 @@ export type PageView = {
   contentJson: Record<string, unknown> | null;
   contentText: string | null;
   versionNumber: number | null;
+  /** Id of the current published version; the base for draft conflict checks. */
+  currentVersionId: string | null;
   editor: { id: string; name: string } | null;
   updatedAt: string;
   archived: boolean;
@@ -465,6 +467,7 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
     contentJson: row.contentJson,
     contentText: row.p.contentText,
     versionNumber: row.versionNumber,
+    currentVersionId: row.p.currentVersionId,
     editor: row.authorId ? { id: row.authorId, name: row.authorName ?? "Unknown" } : null,
     updatedAt: row.p.updatedAt.toISOString(),
     archived: row.p.archivedAt !== null,

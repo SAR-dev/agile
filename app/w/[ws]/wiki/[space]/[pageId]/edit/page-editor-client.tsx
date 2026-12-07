@@ -1,10 +1,17 @@
 "use client";
 
-import type { Editor } from "@tiptap/react";
-import { GitCompare, Trash2 } from "lucide-react";
+import { Image } from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
+import { TaskItem } from "@tiptap/extension-task-item";
+import { TaskList } from "@tiptap/extension-task-list";
+import { type Editor, generateHTML, type JSONContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
+import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -33,27 +40,12 @@ import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
 import { EditorNodes } from "@/components/wiki/editor-nodes";
 import { EditorShell } from "@/components/wiki/editor-shell";
-import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
+import { uploadFile } from "@/lib/attachments/upload-client";
 import type { TreePage } from "../../space-tree-client";
 import { SpaceTreeClient } from "../../space-tree-client";
 
-const TEMPLATES: WikiTemplate[] = [
-  { id: "blank", title: "Blank page", description: "Start from an empty canvas.", icon: "page" },
-  { id: "meeting", title: "Meeting notes", description: "Attendees, agenda and action items.", icon: "meeting" },
-  { id: "retro", title: "Sprint retro", description: "What went well, what did not, next steps.", icon: "meeting" },
-  { id: "spec", title: "Spec", description: "Problem, proposed design and open questions.", icon: "page" },
-  { id: "decision", title: "Decision record", description: "Context, options and the final call.", icon: "decision" },
-];
-
-const TEMPLATE_CONTENT: Record<string, string> = {
-  blank: "",
-  meeting:
-    "<h2>Attendees</h2><p>Add the people in the room.</p><h2>Agenda</h2><p>What will we cover?</p><h2>Action items</h2><ul><li>Action and owner</li></ul>",
-  retro: "<h2>What went well</h2><p>Keep doing these things.</p><h2>What to improve</h2><p>Choose one change for next sprint.</p>",
-  spec: "<h2>Problem</h2><p>What are we solving?</p><h2>Proposed design</h2><p>Describe the approach.</p><h2>Open questions</h2><p>List what is unresolved.</p>",
-  decision:
-    "<h2>Context</h2><p>Why is a decision needed?</p><h2>Options</h2><p>List the alternatives.</p><h2>Decision</h2><p>Record the final call.</p>",
-};
+/** Same extension set as the editor, so JSON converts to the markup it renders. */
+const CONTENT_EXTENSIONS = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image];
 
 type PageEditorClientProps = {
   workspaceSlug: string;
@@ -61,40 +53,119 @@ type PageEditorClientProps = {
   spaceKey: string;
   spaceName: string;
   pageId: string;
-  isNew: boolean;
   title: string;
-  content: string;
+  /** Content the editor starts with (draft, template, or published). */
+  initialContentJson: Record<string, unknown> | null;
+  /** The published content, used to reset the editor after a discard. */
+  publishedContentJson: Record<string, unknown> | null;
+  baseVersionId: string | null;
   version: number;
+  editor: string;
+  updated: string;
+  hasDraft: boolean;
   pages: TreePage[];
 };
 
 export function PageEditorClient(props: PageEditorClientProps) {
-  const { workspaceSlug, workspaceId, spaceKey, spaceName, pageId, isNew, version, pages } = props;
+  const { workspaceSlug, workspaceId, spaceKey, spaceName, pageId } = props;
+  const router = useRouter();
   const [title, setTitle] = React.useState(props.title);
   const [saveState, setSaveState] = React.useState<DraftSaveState>("saved");
   const [editor, setEditor] = React.useState<Editor | null>(null);
   const [conflict, setConflict] = React.useState(false);
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const [publishing, setPublishing] = React.useState(false);
   const [versionMessage, setVersionMessage] = React.useState("");
-  const [templateId, setTemplateId] = React.useState("blank");
+  const editorRef = React.useRef<Editor | null>(null);
   const timer = React.useRef<number | undefined>(undefined);
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
 
+  // Seeded once at mount; the editor owns the content afterwards.
+  const [initialHtml] = React.useState(() =>
+    props.initialContentJson ? generateHTML(props.initialContentJson as JSONContent, CONTENT_EXTENSIONS) : "",
+  );
+  const publishedHtml = React.useMemo(
+    () => (props.publishedContentJson ? generateHTML(props.publishedContentJson as JSONContent, CONTENT_EXTENSIONS) : ""),
+    [props.publishedContentJson],
+  );
+
   React.useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const saveNow = React.useCallback(async () => {
+    const current = editorRef.current;
+    if (!current) return;
+    setSaveState("saving");
+    const result = await saveDraftAction({
+      workspaceId,
+      spaceKey,
+      pageId,
+      title: title.trim() || "Untitled page",
+      contentJson: current.getJSON(),
+      baseVersionId: props.baseVersionId,
+    });
+    if (!result.ok) {
+      setSaveState("unsaved");
+      toast.error(result.error?.message ?? "Draft could not be saved");
+      return;
+    }
+    setSaveState("saved");
+  }, [workspaceId, spaceKey, pageId, title, props.baseVersionId]);
 
   const markChanged = React.useCallback(() => {
     window.clearTimeout(timer.current);
-    setSaveState("saving");
-    timer.current = window.setTimeout(() => setSaveState("saved"), 600);
-  }, []);
+    setSaveState("unsaved");
+    timer.current = window.setTimeout(() => void saveNow(), 1500);
+  }, [saveNow]);
 
-  const publish = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const message = versionMessage.trim();
-    setPublishOpen(false);
-    setVersionMessage("");
-    toast.success(message ? `Published v${version + 1} — ${message}` : `Published v${version + 1}`);
+  const publish = React.useCallback(
+    async (overwrite: boolean) => {
+      const current = editorRef.current;
+      if (!current) return;
+      setPublishing(true);
+      const result = await publishAction({
+        workspaceId,
+        spaceKey,
+        pageId,
+        title: title.trim() || "Untitled page",
+        contentJson: current.getJSON(),
+        message: versionMessage.trim() || null,
+        baseVersionId: props.baseVersionId,
+      });
+      setPublishing(false);
+      setPublishOpen(false);
+      setVersionMessage("");
+      if (!result.ok) {
+        toast.error(result.error?.message ?? "Something went wrong");
+        return;
+      }
+      window.clearTimeout(timer.current);
+      setSaveState("saved");
+      if (result.data.conflict && !overwrite) {
+        // Re-render so the banner can show who saved the newer version.
+        setConflict(true);
+        router.refresh();
+        return;
+      }
+      setConflict(false);
+      toast.success(`Published v${result.data.versionNumber}`);
+      router.push(`${base}/${pageId}`);
+    },
+    [base, workspaceId, spaceKey, pageId, title, versionMessage, props.baseVersionId, router],
+  );
+
+  const discardDraft = async () => {
+    setDiscardOpen(false);
+    const result = await discardDraftAction({ workspaceId, spaceKey, pageId });
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    window.clearTimeout(timer.current);
+    editorRef.current?.commands.setContent(publishedHtml);
+    setSaveState("saved");
+    toast.success("Draft discarded");
+    router.refresh();
   };
 
   return (
@@ -105,7 +176,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
           workspaceSlug={workspaceSlug}
           workspaceId={workspaceId}
           spaceKey={spaceKey}
-          pages={pages}
+          pages={props.pages}
           canEdit
           className="mt-2"
         />
@@ -122,7 +193,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link href={`${base}/${pageId}`}>{isNew ? "New page" : props.title}</Link>
+                <Link href={`${base}/${pageId}`}>{props.title}</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
@@ -133,18 +204,15 @@ export function PageEditorClient(props: PageEditorClientProps) {
         </Breadcrumb>
 
         <PageHeader
-          title={isNew ? "New page" : "Edit page"}
+          title="Edit page"
           meta={
             <span className="flex items-center gap-2">
               <DraftSavedIndicator state={saveState} savedAt="just now" />
-              <span>· v{version}</span>
+              <span>· v{props.version}</span>
             </span>
           }
           actions={
             <>
-              <Button variant="ghost" size="sm" onClick={() => setConflict(true)}>
-                <GitCompare className="size-4" /> Simulate conflict
-              </Button>
               <Button variant="secondary" onClick={() => setDiscardOpen(true)}>
                 <Trash2 className="size-4" /> Discard draft
               </Button>
@@ -155,32 +223,20 @@ export function PageEditorClient(props: PageEditorClientProps) {
 
         {conflict ? (
           <ConflictBanner
+            editorName={props.editor}
+            editedAt={props.updated}
             onViewTheirVersion={() => {
               setConflict(false);
-              toast.info("Viewing the published version");
+              router.push(`${base}/${pageId}`);
             }}
-            onOverwrite={() => {
-              setConflict(false);
-              toast.success("Your draft overwrote the published version");
-            }}
-            onCopyMyChanges={() => toast.success("Your changes copied to a new draft")}
+            onOverwrite={() => void publish(true)}
           />
         ) : null}
 
-        {isNew ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-xs font-medium text-muted-foreground">Choose a starting point</p>
-            <TemplatePicker
-              templates={TEMPLATES}
-              selectedId={templateId}
-              onSelect={(id) => {
-                setTemplateId(id);
-                editor?.commands.setContent(TEMPLATE_CONTENT[id] ?? "");
-                markChanged();
-                toast.success(`Template selected: ${id}`);
-              }}
-            />
-          </div>
+        {props.hasDraft ? (
+          <Alert variant="info">
+            <AlertDescription>You resumed an unsaved draft. The published page stays unchanged until you publish.</AlertDescription>
+          </Alert>
         ) : null}
 
         <div className="flex flex-col gap-1.5">
@@ -197,22 +253,38 @@ export function PageEditorClient(props: PageEditorClientProps) {
           />
         </div>
 
-        <EditorShell content={props.content} onChange={markChanged} onReady={setEditor} />
+        <EditorShell
+          content={initialHtml}
+          onChange={markChanged}
+          onReady={(current) => {
+            editorRef.current = current;
+            setEditor(current);
+          }}
+          onUploadImage={async (file) => {
+            try {
+              const view = await uploadFile({ pageId }, file);
+              return view.downloadUrl;
+            } catch {
+              toast.error("Image upload failed");
+              return null;
+            }
+          }}
+        />
         <EditorNodes editor={editor} />
 
         <Alert variant="info">
           <AlertDescription>
-            Type <kbd className="font-mono text-xs">/</kbd> for blocks and AI actions, select text for quick formatting, or paste and drag
-            images into the editor.
+            Type <kbd className="font-mono text-xs">/</kbd> for blocks, select text for quick formatting, or paste and drag images into the
+            editor.
           </AlertDescription>
         </Alert>
       </div>
 
       <Dialog open={publishOpen} onOpenChange={setPublishOpen}>
         <DialogContent>
-          <form onSubmit={publish} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
             <DialogHeader>
-              <DialogTitle>Publish version {version + 1}</DialogTitle>
+              <DialogTitle>Publish version {props.version + 1}</DialogTitle>
               <DialogDescription>Add a short note so readers can follow what changed.</DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-1.5">
@@ -228,9 +300,11 @@ export function PageEditorClient(props: PageEditorClientProps) {
               <Button type="button" variant="secondary" onClick={() => setPublishOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Publish</Button>
+              <Button disabled={publishing} onClick={() => void publish(false)}>
+                {publishing ? "Publishing…" : "Publish"}
+              </Button>
             </DialogFooter>
-          </form>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -244,7 +318,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => toast.success("Draft discarded")}
+              onClick={() => void discardDraft()}
             >
               Discard draft
             </AlertDialogAction>
