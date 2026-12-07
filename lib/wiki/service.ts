@@ -599,6 +599,7 @@ export type VersionView = {
   versionNumber: number;
   title: string;
   message: string | null;
+  authorId: string;
   author: string;
   createdAt: string;
 };
@@ -800,6 +801,7 @@ export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: stri
       versionNumber: pageVersions.versionNumber,
       title: pageVersions.title,
       message: pageVersions.message,
+      authorId: pageVersions.authorId,
       name: users.name,
       createdAt: pageVersions.createdAt,
     })
@@ -812,6 +814,7 @@ export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: stri
     versionNumber: row.versionNumber,
     title: row.title,
     message: row.message,
+    authorId: row.authorId,
     author: row.name,
     createdAt: row.createdAt.toISOString(),
   }));
@@ -833,6 +836,7 @@ export async function getVersion(
         title: pageVersions.title,
         message: pageVersions.message,
         contentJson: pageVersions.contentJson,
+        authorId: pageVersions.authorId,
         name: users.name,
         createdAt: pageVersions.createdAt,
       })
@@ -847,6 +851,7 @@ export async function getVersion(
     versionNumber: row.versionNumber,
     title: row.title,
     message: row.message,
+    authorId: row.authorId,
     author: row.name,
     createdAt: row.createdAt.toISOString(),
     contentJson: row.contentJson,
