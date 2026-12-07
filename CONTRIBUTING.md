@@ -44,6 +44,6 @@ Keep one task per commit. Do not commit secrets, `.env*` files, or generated bui
 - `ui-components.md` — UI component inventory and build status
 - `docs/project-plan.md` — source of truth for scope and phases
 - `docs/pages-plan.md` — page-by-page inventory
-- `docs/PHASE.md` — current phase and handover notes
+- `docs/phase.md` — current phase and handover notes
 
 `AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the root.

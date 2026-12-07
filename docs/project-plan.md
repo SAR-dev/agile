@@ -1121,7 +1121,7 @@ This project is built with an AI coding model (for example Claude Code), with yo
 ```
 # Project: lightweight Jira + wiki
 Stack: Next.js (App Router), TypeScript, Postgres + pgvector, Drizzle, Tailwind, shadcn/ui, Biome, Vitest, Playwright
-Plan: read project-plan.md; the current phase is stated in PHASE.md (update it when a phase starts and ends)
+Plan: read project-plan.md; the current phase is stated in docs/phase.md (update it when a phase starts and ends)
 
 ## Commands
 biome ci . | tsc --noEmit | vitest run | playwright test | drizzle-kit generate | docker compose up -d
@@ -1168,7 +1168,7 @@ Project skills are in .claude/skills (project-conventions, db-schema-drizzle, au
 
 ### 13.3 Per-Phase Working Loop
 
-1. **Start:** update `PHASE.md` with the phase, its tasks and its "done when" criteria. Open a new branch (`phase-3-issues`).
+1. **Start:** update `docs/phase.md` with the phase, its tasks and its "done when" criteria. Open a new branch (`phase-3-issues`).
 2. **Write or refresh the skills** named on the phase's "Skills" line.
 3. **Plan first:** have the model propose the file-level plan and the schema or API changes; approve it before any code.
 4. **Build in small tasks:** one task per commit (for example "create-issue server action + tests").
@@ -1231,7 +1231,7 @@ As the repository grows, an AI model tends to forget the structure, re-read the 
 
 - **Hooks** in `.claude/settings.json`: run `biome check --write` after every edit, and block destructive commands (`rm -rf`, `docker compose down -v`, `DROP`, `TRUNCATE`, force push) so the guardrails in 13.6 are enforced, not just requested. Check the Claude Code documentation for the exact configuration format.
 - **Subagents** in `.claude/agents/`: a `reviewer` that checks a diff against the project skills and golden rules with a fresh context, and optionally a `test-writer`. A separate reviewer catches things the author-model overlooks.
-- **Plan mode and small sessions:** plan large changes before editing; start a fresh session per task and hand over through `PHASE.md` so context stays small.
+- **Plan mode and small sessions:** plan large changes before editing; start a fresh session per task and hand over through `docs/phase.md` so context stays small.
 - **Plugin directory:** it lists code-review (multiple review agents with confidence scoring), code-simplifier and GitHub integrations. Evaluate when you need them rather than installing up front.
 
 **How the tools fit together**
@@ -1249,6 +1249,6 @@ As the repository grows, an AI model tends to forget the structure, re-read the 
 | Phase 0                            | Context7 plus the `CLAUDE.md` rule; Biome-on-edit hook; destructive-command guard       | Fewer wrong or outdated API calls; formatting never needs a fix-up commit                                                                                                                                                                       |
 | Phase 2-3 (about 30+ source files) | Graphify in default mode; Serena with the TypeScript language server                    | Run the same 3 tasks (for example "add a field to issues end to end", "rename a helper used in many files", "explain how an invite is accepted") with and without each tool; keep it only if it cuts tokens or time, or avoids wrong-file edits |
 | Phase 3 onward                     | `reviewer` subagent run before each commit                                              | It finds real problems (missing workspace scope, missing `can()`, missing tests) more often than it produces noise                                                                                                                              |
-| Before Phase 11                    | Repomix snapshot (secrets excluded) for an independent architecture and security review | Review findings are tracked in `PHASE.md`                                                                                                                                                                                                       |
+| Before Phase 11                    | Repomix snapshot (secrets excluded) for an independent architecture and security review | Review findings are tracked in `docs/phase.md`                                                                                                                                                                                                       |
 
 Keep this list short: a tool that is not clearly helping after a week is removed.

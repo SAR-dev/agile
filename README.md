@@ -70,7 +70,7 @@ The same command runs in the **Mock server smoke** CI workflow on every push and
 
 - `docs/project-plan.md` — scope, schema and phase-by-phase implementation plan
 - `docs/pages-plan.md` — complete page inventory
-- `docs/PHASE.md` — current phase and handover notes
+- `docs/phase.md` — current phase and handover notes
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `docs/runbook.md` — deployment, backup, restore and rollback
 

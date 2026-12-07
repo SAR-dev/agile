@@ -1,6 +1,6 @@
 # Project: lightweight Jira + wiki (invitation-only, self-hosted)
 
-Plan: `docs/project-plan.md` is the source of truth. The current phase and its tasks are in `docs/PHASE.md`.
+Plan: `docs/project-plan.md` is the source of truth. The current phase and its tasks are in `docs/phase.md`.
 Read the plan section named in the task before writing code. If code and plan disagree, stop and ask.
 
 ## Stack
