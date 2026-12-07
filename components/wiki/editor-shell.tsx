@@ -19,6 +19,12 @@ export type EditorShellProps = {
   placeholder?: string;
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
+  /**
+   * When provided, pasted or dropped image files are uploaded through this
+   * callback and inserted as inline images. Return the image URL, or null to
+   * skip the insertion.
+   */
+  onUploadImage?: (file: File) => Promise<string | null>;
   className?: string;
 };
 
@@ -68,10 +74,13 @@ export function EditorShell({
   placeholder = "Start writing, or type / for commands…",
   onChange,
   onReady,
+  onUploadImage,
   className,
 }: EditorShellProps) {
   const onChangeRef = React.useRef(onChange);
   onChangeRef.current = onChange;
+  const uploadImageRef = React.useRef(onUploadImage);
+  uploadImageRef.current = onUploadImage;
   const editor: Editor | null = useEditor(
     {
       extensions: [StarterKit, Placeholder.configure({ placeholder }), TaskList, TaskItem.configure({ nested: true }), TableKit, Image],
@@ -88,6 +97,36 @@ export function EditorShell({
 
   React.useEffect(() => {
     if (editor) readyRef.current?.(editor);
+  }, [editor]);
+
+  // Paste and drop of image files route through the uploader so the bytes are
+  // stored as an attachment, then inserted by its signed download URL.
+  React.useEffect(() => {
+    if (!editor || !uploadImageRef.current) return;
+    const insert = async (file: File) => {
+      const url = await uploadImageRef.current?.(file);
+      if (url) editor.chain().focus().setImage({ src: url }).run();
+    };
+    const onPaste = ({ event }: { event: ClipboardEvent }) => {
+      const image = Array.from(event.clipboardData?.files ?? []).find((file) => file.type.startsWith("image/"));
+      if (image) {
+        event.preventDefault();
+        void insert(image);
+      }
+    };
+    const onDrop = ({ event }: { event: DragEvent }) => {
+      const image = Array.from(event.dataTransfer?.files ?? []).find((file) => file.type.startsWith("image/"));
+      if (image) {
+        event.preventDefault();
+        void insert(image);
+      }
+    };
+    editor.on("paste", onPaste);
+    editor.on("drop", onDrop);
+    return () => {
+      editor.off("paste", onPaste);
+      editor.off("drop", onDrop);
+    };
   }, [editor]);
 
   React.useEffect(() => {

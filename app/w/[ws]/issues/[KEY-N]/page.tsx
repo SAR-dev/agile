@@ -26,7 +26,7 @@ function escapeHtml(value: string): string {
 /** Minimal TipTap JSON to HTML conversion; all text is escaped before rendering. */
 function jsonToHtml(value: unknown): string {
   if (!value || typeof value !== "object") return "";
-  const node = value as { type?: string; text?: string; attrs?: { level?: number }; content?: unknown[] };
+  const node = value as { type?: string; text?: string; attrs?: { level?: number; src?: string; alt?: string }; content?: unknown[] };
   const children = (node.content ?? []).map(jsonToHtml).join("");
   if (node.type === "text") return escapeHtml(node.text ?? "");
   if (node.type === "hardBreak") return "<br>";
@@ -37,6 +37,14 @@ function jsonToHtml(value: unknown): string {
   if (node.type === "listItem" || node.type === "taskItem") return `<li>${children}</li>`;
   if (node.type === "codeBlock") return `<pre>${children}</pre>`;
   if (node.type === "blockquote") return `<blockquote>${children}</blockquote>`;
+  if (node.type === "image") {
+    // Inline images only ever point at this workspace's attachment downloads;
+    // anything else is dropped so saved HTML stays untrusted-safe.
+    const src = typeof node.attrs?.src === "string" ? node.attrs.src : "";
+    if (!/^\/api\/attachments\/[0-9a-f-]{36}\/download$/.test(src)) return "";
+    const alt = escapeHtml(typeof node.attrs?.alt === "string" ? node.attrs.alt : "");
+    return `<img src="${src}" alt="${alt}" loading="lazy" />`;
+  }
   return children;
 }
 

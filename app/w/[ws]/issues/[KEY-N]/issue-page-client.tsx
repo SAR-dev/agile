@@ -318,6 +318,14 @@ export function IssuePageContent({
                   editorRef.current = editor;
                 }}
                 onChange={() => setDirty(true)}
+                onUploadImage={(file) =>
+                  uploadIssueFile(issue.id, file)
+                    .then((view) => view.downloadUrl)
+                    .catch((error) => {
+                      toast.error(error instanceof Error ? error.message : "Image upload failed");
+                      return null;
+                    })
+                }
               />
             </Suspense>
           </section>
