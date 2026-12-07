@@ -29,7 +29,8 @@ function LoginForm({ notice }: { notice?: string }) {
       );
       return;
     }
-    setMessage(result.data.message);
+    // Success is silent: the code page is the feedback, and showing whether an
+    // address exists would defeat the API's generic response.
     router.push(`/login/code?email=${encodeURIComponent(value)}`);
   };
 
