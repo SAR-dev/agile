@@ -5,9 +5,11 @@ import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
 import { issueEvents } from "@/db/schema/issues";
+import { listForPage } from "@/lib/attachments/service";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
 import { BUCKET, ensureBucket } from "@/lib/storage/s3";
+import { createPage, createSpace, setSpaceMember } from "@/lib/wiki/service";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -70,6 +72,14 @@ async function setup(): Promise<Setup> {
     memberships: new Map([[ws, role]]),
   });
   return { owner, member, outsider, workspaceId: workspace.id, issueId: issue.id, otherIssueId: otherIssue.id, ctx };
+}
+
+/** Create a space and a page in the workspace; returns the page id. */
+async function withPage(s: Setup): Promise<string> {
+  const ownerCtx = s.ctx(s.owner, "owner");
+  await createSpace(ownerCtx, s.workspaceId, { key: "DOC", name: "Docs" });
+  const page = await createPage(ownerCtx, s.workspaceId, "DOC", { title: "Home" });
+  return page.id;
 }
 
 /** Request an upload and PUT the bytes to the presigned URL. */
@@ -172,6 +182,24 @@ describe("requestUploadAction", () => {
     const result = await requestUploadAction({ issueId: s.issueId, filename: "a.png", sizeBytes: 100, mimeType: "image/png" });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.message).toMatch(/quota/i);
+  });
+
+  it("requires exactly one of issueId or pageId", async () => {
+    const s = await setup();
+    const page = await withPage(s);
+    await login(s.member);
+    const both = await requestUploadAction({
+      issueId: s.issueId,
+      pageId: page,
+      filename: "a.png",
+      sizeBytes: 10,
+      mimeType: "image/png",
+    });
+    expect(both.ok).toBe(false);
+    if (!both.ok) expect(both.error.code).toBe("validation");
+    const neither = await requestUploadAction({ filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(neither.ok).toBe(false);
+    if (!neither.ok) expect(neither.error.code).toBe("validation");
   });
 });
 
@@ -359,5 +387,61 @@ describe("linkCommentAttachmentsAction", () => {
     const result = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: [request.attachmentId] });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("not_found");
+  });
+});
+
+describe("page uploads", () => {
+  async function uploadPageBytes(user: { id: string }, pageId: string, filename: string, bytes: Buffer, mimeType = "image/png") {
+    await login(user);
+    const result = await requestUploadAction({ pageId, filename, sizeBytes: bytes.length, mimeType });
+    if (!result.ok) throw new Error(`requestUpload failed: ${JSON.stringify(result)}`);
+    const put = await fetch(result.data.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": result.data.contentType },
+      body: new Uint8Array(bytes),
+    });
+    expect(put.status).toBe(200);
+    return result.data;
+  }
+
+  it("lets a space editor upload, confirm, and list on the page", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    const request = await uploadPageBytes(s.member, pageId, "chart.png", PNG_1x1);
+    const confirmed = await confirmUploadAction({ attachmentId: request.attachmentId });
+    expect(confirmed.ok).toBe(true);
+    const rows = await db.select().from(attachments);
+    const row = rows.find((r) => r.id === request.attachmentId);
+    expect(row?.pageId).toBe(pageId);
+    expect(row?.issueId).toBeNull();
+    const listed = await listForPage(s.ctx(s.member, "member"), pageId);
+    expect(listed).toHaveLength(1);
+    expect(listed[0].name).toBe("chart.png");
+    expect(listed[0].uploadedBy.name).toBe("Member");
+  });
+
+  it("lets viewers list a page but not upload to it", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    const viewer = await createUser({ name: "Viewer" });
+    await createMembership({ workspaceId: s.workspaceId, userId: viewer.id, role: "member" });
+    await setSpaceMember(s.ctx(s.owner, "owner"), s.workspaceId, "DOC", viewer.id, "view");
+    await login(viewer);
+    const result = await requestUploadAction({ pageId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("forbidden");
+    const listed = await listForPage(s.ctx(viewer, "member"), pageId);
+    expect(listed).toHaveLength(0);
+  });
+
+  it("hides other workspaces' pages as not found and writes nothing", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    await login(s.outsider);
+    const result = await requestUploadAction({ pageId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("not_found");
+    const rows = await db.select({ id: attachments.id }).from(attachments);
+    expect(rows).toHaveLength(0);
   });
 });

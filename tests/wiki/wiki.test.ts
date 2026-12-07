@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSpaceAction, movePageAction } from "@/app/actions/wiki";
+import { attachments } from "@/db/schema/attachments";
 import { mentions, notifications } from "@/db/schema/notifications";
 import { pageIssueRefs, pages } from "@/db/schema/wiki";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
@@ -338,6 +339,39 @@ describe("page comments", () => {
     expect(tree).toHaveLength(1);
     expect(tree[0]?.replies).toHaveLength(1);
     expect(tree[0]?.replies[0]?.author).toBe(owner.name);
+  });
+
+  it("rejects comment attachment ids that do not belong to the page", async () => {
+    const { owner, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+
+    await expect(
+      service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { bodyText: "x", attachmentIds: [randomUUID()] }),
+    ).rejects.toThrow(NotFoundError);
+
+    // A real attachment, but one that belongs to another page.
+    const other = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Other" });
+    const [row] = await testDb
+      .insert(attachments)
+      .values({
+        workspaceId: workspace.id,
+        uploaderId: owner.id,
+        pageId: other.id,
+        filename: "a.png",
+        mimeType: "image/png",
+        sizeBytes: 1,
+        storageKey: `${workspace.id}/pages/${other.id}/a.png`,
+        status: "ready",
+      })
+      .returning({ id: attachments.id });
+    await expect(
+      service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { bodyText: "x", attachmentIds: [row.id] }),
+    ).rejects.toThrow(NotFoundError);
+
+    // On the page the file actually belongs to, the same id is accepted.
+    const comment = await service.addPageComment(ownerCtx, workspace.id, space.key, other.id, { bodyText: "x", attachmentIds: [row.id] });
+    expect(comment.id).toBeDefined();
   });
 
   it("notifies mentions, the parent author, and the page creator", async () => {

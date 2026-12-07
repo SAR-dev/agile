@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
+import { attachments } from "@/db/schema/attachments";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { mentions } from "@/db/schema/notifications";
@@ -801,6 +802,15 @@ export async function addPageComment(
       if (!parent) throw new ValidationError("Replies must target a top-level comment on this page", { parentCommentId: "invalid" });
       parentAuthor = parent.authorId;
     }
+    const attachmentIds = input.attachmentIds ?? [];
+    if (attachmentIds.length > 0) {
+      // Files come from the client, so verify they really belong to this page.
+      const owned = await tx
+        .select({ id: attachments.id })
+        .from(attachments)
+        .where(and(eq(attachments.workspaceId, workspaceId), eq(attachments.pageId, page.id), inArray(attachments.id, attachmentIds)));
+      if (owned.length !== new Set(attachmentIds).size) throw new NotFoundError("Attachment not found");
+    }
     const [row] = await tx
       .insert(pageComments)
       .values({
@@ -846,7 +856,9 @@ export async function addPageComment(
       }),
     ),
   );
-  return (await singlePageComment(written.id))!;
+  const created = await singlePageComment(written.id);
+  if (!created) throw new ValidationError("Comment could not be created");
+  return created;
 }
 
 export async function updatePageComment(
@@ -892,7 +904,9 @@ export async function updatePageComment(
       }),
     ),
   );
-  return (await singlePageComment(commentId))!;
+  const updated = await singlePageComment(commentId);
+  if (!updated) throw new NotFoundError("Comment not found");
+  return updated;
 }
 
 export async function deletePageComment(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, commentId: string): Promise<void> {

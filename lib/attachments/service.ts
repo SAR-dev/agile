@@ -7,8 +7,9 @@ import { comments as C } from "@/db/schema/comments";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, type Resource } from "@/lib/permissions/can";
 import { deleteObject, fetchPrefix, headObject, presignGet, presignPut } from "@/lib/storage/s3";
 import {
   BLOCKED_EXTENSIONS,
@@ -53,6 +54,34 @@ async function issueWorkspace(issueId: string): Promise<{ workspaceId: string } 
   return rows[0] ?? null;
 }
 
+/** Resolve a page id to its space resource (workspace + space access), or null. */
+async function pageResource(pageId: string, userId: string): Promise<Resource | null> {
+  const rows = await db
+    .select({ workspaceId: WS.workspaceId, defaultAccess: WS.defaultAccess, memberAccess: WSM.access })
+    .from(WP)
+    .innerJoin(WS, eq(WP.spaceId, WS.id))
+    .leftJoin(WSM, and(eq(WSM.spaceId, WS.id), eq(WSM.userId, userId)))
+    .where(and(eq(WP.id, pageId), isNull(WP.deletedAt)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return { workspaceId: row.workspaceId, space: { defaultAccess: row.defaultAccess, memberAccess: row.memberAccess } };
+}
+
+/** Reject disallowed types, oversized files, and quota overflows before a pending row is created. */
+async function validateUpload(filename: string, sizeBytes: number, workspaceId: string): Promise<void> {
+  if (BLOCKED_EXTENSIONS.has(extension(filename))) {
+    throw new ValidationError("That file type is not allowed");
+  }
+  if (sizeBytes > MAX_ATTACHMENT_BYTES) {
+    throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
+  }
+  const used = await usedBytes(workspaceId);
+  if (used + sizeBytes > WORKSPACE_STORAGE_QUOTA_BYTES) {
+    throw new ValidationError("The workspace storage quota is full");
+  }
+}
+
 async function usedBytes(workspaceId: string): Promise<number> {
   // sum() of bigints stays bigint (node-postgres returns it as a string);
   // the workspace quota is far below 2^53 so a number is safe here.
@@ -63,39 +92,49 @@ async function usedBytes(workspaceId: string): Promise<number> {
   return Number(rows[0]?.total ?? 0);
 }
 
+type UploadTarget = { kind: "issue"; workspaceId: string; issueId: string } | { kind: "page"; workspaceId: string; pageId: string };
+
+/**
+ * Resolve the upload's parent (issue or page) to its workspace and check the
+ * matching permission: any workspace member may upload to an issue, but a
+ * page requires edit access to the page's space.
+ */
+async function resolveUploadTarget(ctx: Ctx, input: { issueId?: string; pageId?: string }): Promise<UploadTarget> {
+  if (input.pageId) {
+    const resource = await pageResource(input.pageId, ctx.userId);
+    if (!resource) throw new NotFoundError("Not found");
+    assertCan(ctx, "page:edit", resource);
+    return { kind: "page", workspaceId: resource.workspaceId, pageId: input.pageId };
+  }
+  if (!input.issueId) throw new NotFoundError("Not found");
+  const issue = await issueWorkspace(input.issueId);
+  if (!issue) throw new NotFoundError("Not found");
+  assertCan(ctx, "attachment:upload", { workspaceId: issue.workspaceId });
+  return { kind: "issue", workspaceId: issue.workspaceId, issueId: input.issueId };
+}
+
 /**
  * Validate an upload and create a pending attachment row, then return a
  * presigned PUT. The bytes are not stored yet; `confirmUpload` runs after the
- * browser PUT and re-checks the real size and content type.
+ * browser PUT and re-checks the real size and content type. The file belongs
+ * to either an issue or a wiki page.
  */
 export async function requestUpload(
   ctx: Ctx,
-  input: { issueId: string; filename: string; sizeBytes: number; mimeType: string },
+  input: { issueId?: string; pageId?: string; filename: string; sizeBytes: number; mimeType: string },
 ): Promise<RequestUploadResult> {
-  const issue = await issueWorkspace(input.issueId);
-  if (!issue) throw new NotFoundError("Not found");
-  const { workspaceId } = issue;
-  assertCan(ctx, "attachment:upload", { workspaceId });
+  const target = await resolveUploadTarget(ctx, input);
+  await validateUpload(input.filename, input.sizeBytes, target.workspaceId);
 
-  if (BLOCKED_EXTENSIONS.has(extension(input.filename))) {
-    throw new ValidationError("That file type is not allowed");
-  }
-  if (input.sizeBytes > MAX_ATTACHMENT_BYTES) {
-    throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
-  }
-
-  const used = await usedBytes(workspaceId);
-  if (used + input.sizeBytes > WORKSPACE_STORAGE_QUOTA_BYTES) {
-    throw new ValidationError("The workspace storage quota is full");
-  }
-
-  const storageKey = `${workspaceId}/${input.issueId}/${randomUUID()}-${sanitizeName(input.filename)}`;
+  const segment = target.kind === "page" ? `pages/${target.pageId}` : target.issueId;
+  const storageKey = `${target.workspaceId}/${segment}/${randomUUID()}-${sanitizeName(input.filename)}`;
   const [row] = await db
     .insert(A)
     .values({
-      workspaceId,
+      workspaceId: target.workspaceId,
       uploaderId: ctx.userId,
-      issueId: input.issueId,
+      issueId: target.kind === "issue" ? target.issueId : null,
+      pageId: target.kind === "page" ? target.pageId : null,
       filename: input.filename,
       mimeType: input.mimeType,
       sizeBytes: input.sizeBytes,
@@ -106,6 +145,20 @@ export async function requestUpload(
 
   const uploadUrl = await presignPut(storageKey, input.mimeType, input.sizeBytes, UPLOAD_TTL);
   return { attachmentId: row.id, uploadUrl, method: "PUT", contentType: input.mimeType, expiresInSeconds: UPLOAD_TTL };
+}
+
+/** Ready, non-deleted attachments that belong to a page. */
+export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentView[]> {
+  const resource = await pageResource(pageId, ctx.userId);
+  if (!resource) throw new NotFoundError("Not found");
+  assertCan(ctx, "page:view", resource);
+  const rows = await db
+    .select({ a: A, name: U.name })
+    .from(A)
+    .innerJoin(U, eq(A.uploaderId, U.id))
+    .where(and(eq(A.pageId, pageId), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(A.createdAt);
+  return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
 }
 
 /**

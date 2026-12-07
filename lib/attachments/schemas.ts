@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { MAX_ATTACHMENT_BYTES } from "./limits";
 
-export const requestUploadSchema = z.object({
-  issueId: z.string().uuid(),
+const fileFields = z.object({
   filename: z
     .string()
     .min(1)
@@ -11,6 +10,14 @@ export const requestUploadSchema = z.object({
   sizeBytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES),
   mimeType: z.string().min(3).max(127),
 });
+
+/** The upload's parent is an issue or a wiki page — exactly one. */
+export const requestUploadSchema = fileFields
+  .extend({ issueId: z.string().uuid().optional(), pageId: z.string().uuid().optional() })
+  .refine((data) => Boolean(data.issueId) !== Boolean(data.pageId), {
+    message: "Provide exactly one of issueId or pageId",
+    path: ["issueId"],
+  });
 
 export const attachmentIdSchema = z.object({
   attachmentId: z.string().uuid(),
