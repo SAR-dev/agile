@@ -1,6 +1,6 @@
 # Current phase
 
-**Phase 8: Sprints and Backlog — not started** (see `docs/project-plan.md`, section 6)
+**Phase 8: Sprints and Backlog — in progress** (see `docs/project-plan.md`, section 6)
 Branch: `project-plan`
 Skills used: `sprints-and-ranking` (write first), `db-schema-drizzle`
 
