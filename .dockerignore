@@ -1,0 +1,13 @@
+# Keep the build context to source only. The builder stage installs its own
+# node_modules from the lockfile; copying the host's (Windows-layout) tree
+# over it breaks pnpm's symlink structure and the build.
+node_modules
+.next
+.git
+.github
+.claude
+graphify-out
+screenshots
+.env
+.env.*
+*.log
