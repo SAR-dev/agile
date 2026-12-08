@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { addMember, createSingleOwnerWorkspace, insertInvite } from "./fixtures";
+import { addMember, clearInvites, createSingleOwnerWorkspace, insertInvite } from "./fixtures";
 import { signIn, signInAs } from "./helpers";
 import { inviteTokenFrom, waitForMessage } from "./mailpit";
 
@@ -10,6 +10,7 @@ test("C1: an owner invites by email and the link from Mailpit opens the accept p
   const url = baseURL ?? "http://localhost:4000";
   const email = `invite-mail-${Date.now()}@example.test`;
   const since = Date.now() - 1000;
+  await clearInvites("demo");
   await signIn(context, url);
 
   await page.goto("/w/demo/settings/invites");

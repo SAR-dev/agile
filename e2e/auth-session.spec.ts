@@ -1,15 +1,14 @@
-import { randomInt } from "node:crypto";
 import { expect, test } from "playwright/test";
-import { createAdminWithoutTotp, createPlainUser, insertLoginCode, insertMagicToken } from "./fixtures";
+import { clearRateLimits, createAdminWithoutTotp, createPlainUser, insertLoginCode, insertMagicToken } from "./fixtures";
 import { signIn } from "./helpers";
 
 const BAD = "That code is not valid or has expired.";
 
 async function verify(context: import("playwright/test").BrowserContext, baseURL: string, email: string, code: string) {
+  await clearRateLimits("verify:ip:");
   return context.request.post(`${baseURL}/api/auth/verify-code`, {
     data: { email, code },
-    // A distinct verify IP keeps this spec independent of the other login tests.
-    headers: { Origin: baseURL, "x-forwarded-for": `203.0.113.${randomInt(2, 254)}` },
+    headers: { Origin: baseURL },
   });
 }
 
@@ -72,10 +71,8 @@ test("A6: a magic link signs in once and cannot be reused", async ({ context, pa
   const fresh = await context.browser()?.newContext({ baseURL: url });
   try {
     if (!fresh) throw new Error("No browser context");
-    const response = await fresh.request.get(`${url}/api/auth/magic?token=${token}`, {
-      maxRedirects: 0,
-      headers: { "x-forwarded-for": `203.0.113.${randomInt(2, 254)}` },
-    });
+    await clearRateLimits("verify:ip:");
+    const response = await fresh.request.get(`${url}/api/auth/magic?token=${token}`, { maxRedirects: 0 });
     expect([302, 307]).toContain(response.status());
     expect(response.headers().location).toMatch(/\/login$/);
   } finally {
@@ -109,6 +106,7 @@ test("A7: logout clears the session cookie and protected pages redirect to /logi
 test("A8: login-code requests return a friendly 429 after the hourly limit", async ({ context, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const email = `rate-limit-${Date.now()}@example.test`;
+  await clearRateLimits("login:");
   for (let attempt = 1; attempt <= 6; attempt += 1) {
     const response = await context.request.post(`${url}/api/auth/login-code`, {
       data: { email },
@@ -135,10 +133,29 @@ test("B6: a system admin without 2FA cannot finish login by code or magic link",
   expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeUndefined();
 
   const token = await insertMagicToken(email);
-  const magic = await context.request.get(`${url}/api/auth/magic?token=${token}`, {
-    maxRedirects: 0,
-    headers: { "x-forwarded-for": `203.0.113.${randomInt(2, 254)}` },
-  });
+  await clearRateLimits("verify:ip:");
+  const magic = await context.request.get(`${url}/api/auth/magic?token=${token}`, { maxRedirects: 0 });
   expect(magic.headers().location).toMatch(/\/login$/);
   expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeUndefined();
+});
+
+test("K7: a forged X-Forwarded-For cannot open a fresh rate-limit bucket", async ({ context, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const email = `spoofed-ip-${Date.now()}@example.test`;
+  await clearRateLimits("verify:ip:");
+
+  // Every request carries a different fake client IP. The app is not behind
+  // TRUST_PROXY locally, so all eleven must still share one 10-request bucket.
+  for (let attempt = 1; attempt <= 11; attempt += 1) {
+    const response = await context.request.post(`${url}/api/auth/verify-code`, {
+      data: { email, code: "999999" },
+      headers: { Origin: url, "x-forwarded-for": `203.0.113.${attempt + 10}` },
+    });
+    if (attempt === 11) {
+      expect(response.status()).toBe(429);
+      expect(((await response.json()) as { error: { message: string } }).error.message).toBe("Too many attempts, try again later");
+    } else {
+      expect(response.status()).toBe(400);
+    }
+  }
 });

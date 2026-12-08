@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { randomInt } from "node:crypto";
 import { Client } from "pg";
 import type { BrowserContext } from "playwright/test";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { generateTotpCode } from "../lib/auth/totp";
 import { now } from "../lib/time";
 import { TEST_DATABASE_URL } from "./db-guard";
+import { clearRateLimits } from "./fixtures";
 export const LOGIN_EMAIL = "owner@example.test";
 const LOGIN_CODE = "424242";
 
@@ -30,12 +30,12 @@ export async function signInAs(context: BrowserContext, baseURL: string, email: 
     await client.end();
   }
 
-  // A distinct test IP per session keeps the shared verify-code limit from
-  // failing unrelated specs that sign in during the same run.
-  const ip = `203.0.113.${randomInt(2, 254)}`;
+  // The app ignores X-Forwarded-For outside the proxied stack, so all test
+  // sign-ins share one rate-limit bucket. Clear it to keep specs independent.
+  await clearRateLimits("verify:ip:");
   const response = await context.request.post(`${baseURL}/api/auth/verify-code`, {
     data: { email, code: LOGIN_CODE },
-    headers: { Origin: baseURL, "x-forwarded-for": ip },
+    headers: { Origin: baseURL },
   });
   if (!response.ok()) throw new Error(`Could not start a session as ${email}: ${await response.text()}`);
 }

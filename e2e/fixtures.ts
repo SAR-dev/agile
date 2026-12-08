@@ -56,6 +56,13 @@ export type InviteOptions = {
   email?: string;
 };
 
+/** Clear today's invite rows so the 20-per-workspace daily cap cannot leak between specs. */
+export async function clearInvites(slug: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("DELETE FROM invites WHERE workspace_id = (SELECT id FROM workspaces WHERE slug = $1 LIMIT 1)", [slug]);
+  });
+}
+
 /** Insert an invite with a known link; expiresAt/revokedAt can simulate bad links. */
 export async function insertInvite(slug: string, options: InviteOptions = {}): Promise<string> {
   const token = options.token ?? newToken();
