@@ -54,7 +54,7 @@ The search page and the `⌘K` palette find issues and pages with Postgres full-
 
 ## Notifications and settings
 
-The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest and pick your timezone. Under **Settings** (owners only) you manage members, invites and storage. **Account → Profile** holds your name and avatar.
+The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 UTC; the timezone field is not yet used for delivery). Under **Settings** (owners only) you manage members, invites and storage. **Account → Profile** holds your name and avatar.
 
 Project settings cover the project key/name and related configuration; workspace settings are owner-only.
 

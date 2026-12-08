@@ -27,7 +27,8 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 - **Sprint history is written on every move.** `sprint_issue_history` closes a row when an issue leaves a sprint, so completion and burndown are computed from history plus status events rather than guesses.
 - **Two-phase presigned uploads.** Bytes go browser → RustFS directly; the server validates before the presign and again on confirmation (size, MIME sniff, blocked executables, quota). Downloads are permission-gated and use short-lived signed URLs.
 - **Attachments by path.** Description images reference `/api/attachments/<id>/download`, never a signed URL or external host, so stored documents stay valid and safe.
-- **pg-boss for jobs.** Postgres-backed queue for email and cleanup; no Redis. Email failures are logged without secrets and do not fail requests.
+- **pg-boss for jobs.** Postgres-backed queue for email and cleanup; no Redis. Email failures are logged without secrets and do not fail requests. The daily digest is a scheduled job that batches unread notifications for opted-in users.
+- **Bounded list windows instead of pagination.** Boards, backlog, issues, epics and search load at most 50 issues per view (service cap 200, search 20 per tab) ordered by rank; there is no cursor UI. A project is supported up to 500 active issues; above that, archive completed work or split projects. The F9/K9 scale checks exercise a 500-issue project.
 
 ## Security and operations
 
@@ -46,4 +47,4 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 
 ## Deferred / explicitly out
 
-Real-time co-editing, custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; list pagination is not implemented in the UI.
+Real-time co-editing, custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; list pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).

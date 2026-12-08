@@ -9,6 +9,7 @@ import { mentions, notifications } from "@/db/schema/notifications";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { NotFoundError } from "@/lib/errors";
 import { notifyUser, queueNotificationEmails } from "@/lib/notifications/bus";
+import { sendDailyDigests } from "@/lib/notifications/digest";
 import * as service from "@/lib/notifications/service";
 import type { Ctx } from "@/lib/permissions/can";
 import * as preferences from "@/lib/preferences/service";
@@ -292,8 +293,12 @@ describe("notification bus and preferences", () => {
     await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned", issueId: s.issue.id });
     expect(state.jobs).toHaveLength(0);
     expect((await db.select().from(notifications))[0]?.emailPending).toBe(true);
-    expect(await queueNotificationEmails()).toBe(1);
-    expect(state.emails).toHaveLength(1);
+    // The catch-up pass leaves digest users alone; the scheduled job batches them.
+    expect(await queueNotificationEmails()).toBe(0);
+    expect(state.emails).toHaveLength(0);
+    expect(await sendDailyDigests()).toMatchObject({ sent: 1, notifications: 1 });
+    expect(state.jobs).toHaveLength(1);
+    expect(state.jobs[0]?.data.subject).toContain("1 unread update");
     expect((await db.select().from(notifications))[0]?.emailedAt).not.toBeNull();
   });
 });

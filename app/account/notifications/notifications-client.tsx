@@ -13,11 +13,9 @@ type Digest = "off" | "daily";
 export function NotificationSettingsClient({
   rows: initialRows,
   digest: initialDigest,
-  timezone,
 }: {
   rows: NotificationSettingRow[];
   digest: Digest;
-  timezone: string;
 }) {
   const [rows, setRows] = React.useState(initialRows);
   const [digest, setDigest] = React.useState<Digest>(initialDigest);
@@ -80,7 +78,9 @@ export function NotificationSettingsClient({
             <SelectItem value="daily">Daily</SelectItem>
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">The daily digest is sent at 08:00 in your account timezone ({timezone}).</p>
+        <p className="text-xs text-muted-foreground">
+          The daily digest is sent at 08:00 UTC and includes unread updates from the previous day.
+        </p>
       </section>
     </div>
   );

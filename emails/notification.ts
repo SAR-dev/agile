@@ -23,9 +23,13 @@ const VERBS: Record<string, string> = {
   page_commented: "commented on your wiki page",
 };
 
+export function notificationVerb(type: string): string {
+  return VERBS[type] ?? "updated";
+}
+
 /** Plain-text and HTML versions of a single in-app notification email. */
 export function notificationEmail(input: NotificationEmailInput): EmailMessage {
-  const verb = VERBS[input.type] ?? "updated";
+  const verb = notificationVerb(input.type);
   const target = input.issueKey ? `${input.issueKey} ${input.issueTitle ?? ""}`.trim() : (input.pageTitle ?? "a page");
   const subject = `${input.actorName} ${verb} ${target}`;
   const excerpt = input.excerpt?.trim() || null;

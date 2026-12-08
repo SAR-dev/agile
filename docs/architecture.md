@@ -103,7 +103,7 @@ Two-phase upload: `requestUploadAction` validates name/size/type/quota and retur
 
 ### Notifications and jobs
 
-Mentions, assignments and comments create notifications and may queue email via pg-boss. The worker sends mail through `lib/email.ts` and cleans expired uploads. Email failures are logged without secrets and never fail requests. Delivery preferences (in-app/email per type), daily digest and timezone live under `/account/notifications`.
+Mentions, assignments and comments create notifications and may queue email via pg-boss. The worker sends mail through `lib/email.ts`, cleans expired uploads and triggers the daily digest at 08:00 UTC through the authenticated `/api/jobs/digest` route (the standalone image cannot import TypeScript modules). Email failures are logged without secrets and never fail requests. Delivery preferences (in-app/email per type) and the daily digest live under `/account/notifications`; the stored timezone is not used for scheduling yet.
 
 ## Frontend architecture
 

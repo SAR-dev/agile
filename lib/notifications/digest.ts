@@ -1,0 +1,120 @@
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { db } from "@/db/index";
+import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
+import { notifications } from "@/db/schema/notifications";
+import { digestEmail } from "@/emails";
+import { logger } from "@/lib/logger";
+import { now } from "@/lib/time";
+import { enqueueEmail } from "./bus";
+import { notificationDetails, notificationMessage } from "./email-details";
+
+const MAX_ITEMS = 50;
+
+export type DigestResult = { users: number; sent: number; notifications: number };
+
+type DigestMessage = ReturnType<typeof notificationMessage> & { workspaceSlug: string };
+
+/**
+ * Batches unread, email-enabled notifications into one job per user/workspace.
+ * Rows are claimed atomically before enqueueing so a second run (or a second
+ * worker) cannot send the same digest twice. No notifications means no mail.
+ */
+export async function sendDailyDigests(at: Date = now()): Promise<DigestResult> {
+  const optedIn = await db
+    .select({ userId: userSettings.userId, email: users.email })
+    .from(userSettings)
+    .innerJoin(users, eq(users.id, userSettings.userId))
+    .where(and(eq(userSettings.emailDigest, "daily"), isNull(users.deactivatedAt)));
+
+  const result: DigestResult = { users: optedIn.length, sent: 0, notifications: 0 };
+  for (const { userId, email } of optedIn) {
+    try {
+      const disabled = await db
+        .select({ type: notificationPrefs.type })
+        .from(notificationPrefs)
+        .where(and(eq(notificationPrefs.userId, userId), eq(notificationPrefs.email, false)));
+      const disabledTypes = new Set(disabled.map((row) => row.type));
+      if (disabledTypes.size > 0) {
+        await db
+          .update(notifications)
+          .set({ emailPending: false })
+          .where(
+            and(eq(notifications.userId, userId), eq(notifications.emailPending, true), inArray(notifications.type, [...disabledTypes])),
+          );
+      }
+
+      // Already-read updates belong in the in-app history, not in an email.
+      await db
+        .update(notifications)
+        .set({ emailPending: false })
+        .where(
+          and(
+            eq(notifications.userId, userId),
+            eq(notifications.emailPending, true),
+            isNull(notifications.emailedAt),
+            isNotNull(notifications.readAt),
+          ),
+        );
+
+      const pending = await db
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.userId, userId),
+            eq(notifications.emailPending, true),
+            isNull(notifications.emailedAt),
+            isNull(notifications.readAt),
+          ),
+        )
+        .orderBy(asc(notifications.createdAt))
+        .limit(MAX_ITEMS);
+      if (pending.length === 0) continue;
+      const ids = pending.map((row) => row.id);
+
+      const claimed = await db
+        .update(notifications)
+        .set({ emailedAt: at, emailPending: false })
+        .where(and(inArray(notifications.id, ids), eq(notifications.emailPending, true), isNull(notifications.emailedAt)))
+        .returning({ id: notifications.id });
+      if (claimed.length === 0) continue;
+
+      const details = await notificationDetails(
+        inArray(
+          notifications.id,
+          claimed.map((row) => row.id),
+        ),
+      );
+      const messages = new Map<string, DigestMessage>();
+      for (const row of details) {
+        messages.set(row.id, { ...notificationMessage(row), workspaceSlug: row.workspaceSlug });
+      }
+      const groups = new Map<string, DigestMessage[]>();
+      for (const row of claimed) {
+        const message = messages.get(row.id);
+        if (!message) continue;
+        const group = groups.get(message.workspaceSlug) ?? [];
+        group.push(message);
+        groups.set(message.workspaceSlug, group);
+      }
+
+      for (const [slug, group] of groups) {
+        const items = group.map((message) => ({
+          actorName: message.actorName,
+          type: message.type,
+          target: message.issueKey ?? message.pageTitle ?? "update",
+          href: message.href,
+        }));
+        await enqueueEmail({
+          to: email,
+          ...digestEmail({ items, total: group.length, inboxHref: `/w/${slug}/notifications` }),
+        });
+        result.sent += 1;
+        result.notifications += group.length;
+      }
+    } catch (error) {
+      logger.error({ err: error, userId }, "daily digest failed for one user");
+    }
+  }
+  return result;
+}

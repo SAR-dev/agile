@@ -70,6 +70,17 @@ async function handleEmail(jobs) {
       throw new Error("email.send: to, subject, text and html must all be strings");
     }
     await transport.sendMail({ from, to, subject, text, html });
+    // Mark single-notification emails as delivered so the catch-up pass cannot
+    // send them twice. Digest jobs batch many rows and have no notificationId.
+    if (typeof data.notificationId === "string" && /^[0-9a-f-]{36}$/i.test(data.notificationId)) {
+      try {
+        await pool.query("UPDATE notifications SET emailed_at = now(), email_pending = false WHERE id = $1 AND emailed_at IS NULL", [
+          data.notificationId,
+        ]);
+      } catch (error) {
+        logger.warn({ err: error, jobId: job.id }, "could not mark notification email as delivered");
+      }
+    }
     logger.info({ email: to, jobId: job.id, template: "queued" }, "email sent");
   }
 }
@@ -123,6 +134,29 @@ async function handleOrphanAttachments() {
   }
 }
 
+/**
+ * Trigger the TypeScript digest service through its authenticated internal
+ * route: the standalone image copies only this CommonJS entrypoint, not the
+ * compiled lib/ or emails/ modules. The service claims rows idempotently, so
+ * a retry cannot send the same digest twice.
+ */
+async function handleDigest(jobs) {
+  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
+  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
+  for (const job of jobs) {
+    const response = await fetch(`${appUrl}/api/jobs/digest`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`notification.digest: ${response.status} ${detail}`);
+    }
+    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "daily digest sent");
+  }
+}
+
 let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
@@ -153,16 +187,23 @@ async function main() {
   await boss.createQueue("email.send");
   await boss.createQueue("cleanup.expired");
   await boss.createQueue("cleanup.attachments");
+  await boss.createQueue("notification.digest");
   await ensureBucket();
   await boss.work("email.send", handleEmail);
   await boss.work("cleanup.expired", handleCleanup);
   await boss.work("cleanup.attachments", handleOrphanAttachments);
+  await boss.work("notification.digest", handleDigest);
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
+  await boss.schedule("notification.digest", "0 8 * * *", {}, { tz: "UTC" });
   logger.info("worker ready");
 }
 
-main().catch((error) => {
-  logger.error({ err: error }, "worker startup failed");
-  process.exitCode = 1;
-});
+module.exports = { handleEmail, handleDigest, handleCleanup, handleOrphanAttachments };
+
+if (require.main === module) {
+  main().catch((error) => {
+    logger.error({ err: error }, "worker startup failed");
+    process.exitCode = 1;
+  });
+}

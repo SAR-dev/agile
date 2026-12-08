@@ -2,19 +2,14 @@ import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import PgBoss from "pg-boss";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
-import { issues } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
-import { projects } from "@/db/schema/projects";
-import { pages, spaces } from "@/db/schema/wiki";
-import { workspaces } from "@/db/schema/workspaces";
 import { notificationEmail } from "@/emails";
-import type { NotificationEmailInput } from "@/emails/notification";
 import { sendNotificationEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
-import { formatIssueKey } from "@/lib/utils";
-import { type NotificationView, notificationHref, payloadString } from "./types";
+import { notificationDetails, notificationMessage } from "./email-details";
+import type { NotificationView } from "./types";
 
 export type NotifyInput = {
   userId: string;
@@ -28,24 +23,9 @@ export type NotifyInput = {
   payload?: Record<string, unknown>;
 };
 
-type DetailRow = {
-  id: string;
-  type: NotificationView["type"];
-  workspaceSlug: string;
-  actorName: string | null;
-  issueId: string | null;
-  issueNumber: number | null;
-  projectKey: string | null;
-  issueTitle: string | null;
-  pageId: string | null;
-  pageTitle: string | null;
-  spaceKey: string | null;
-  commentId: string | null;
-  payload: Record<string, unknown> | null;
-};
-
 type PendingRow = { id: string; userId: string; workspaceId: string; type: NotificationView["type"] };
-type EmailJobData = { to: string; subject: string; text: string; html: string; notificationId: string };
+/** `notificationId` is set for a single notification; digest jobs batch many rows and omit it. */
+export type EmailJobData = { to: string; subject: string; text: string; html: string; notificationId?: string };
 
 let boss: PgBoss | null = null;
 
@@ -54,7 +34,8 @@ function allOf(...conditions: SQL[]): SQL {
   return and(...conditions) as SQL;
 }
 
-async function enqueueEmail(data: EmailJobData): Promise<void> {
+/** Shared by immediate notifications and the scheduled digest. */
+export async function enqueueEmail(data: EmailJobData): Promise<void> {
   try {
     if (!boss) boss = new PgBoss(env.DATABASE_URL);
     await boss.start();
@@ -62,56 +43,6 @@ async function enqueueEmail(data: EmailJobData): Promise<void> {
   } catch (error) {
     logger.error({ err: error, notificationId: data.notificationId }, "could not queue notification email");
   }
-}
-
-/** Every lookup stays inside the notification's workspace; ids alone are never trusted. */
-function details(condition: SQL): Promise<DetailRow[]> {
-  return db
-    .select({
-      id: notifications.id,
-      type: notifications.type,
-      workspaceSlug: workspaces.slug,
-      actorName: users.name,
-      issueId: notifications.issueId,
-      issueNumber: issues.number,
-      projectKey: projects.key,
-      issueTitle: issues.title,
-      pageId: notifications.pageId,
-      pageTitle: pages.title,
-      spaceKey: spaces.key,
-      commentId: notifications.commentId,
-      payload: notifications.payload,
-    })
-    .from(notifications)
-    .innerJoin(workspaces, eq(notifications.workspaceId, workspaces.id))
-    .leftJoin(users, eq(notifications.actorId, users.id))
-    .leftJoin(issues, eq(notifications.issueId, issues.id))
-    .leftJoin(projects, and(eq(issues.projectId, projects.id), eq(projects.workspaceId, notifications.workspaceId)))
-    .leftJoin(pages, eq(notifications.pageId, pages.id))
-    .leftJoin(spaces, and(eq(pages.spaceId, spaces.id), eq(spaces.workspaceId, notifications.workspaceId)))
-    .where(condition);
-}
-
-function messageFor(row: DetailRow): NotificationEmailInput {
-  const issueKey = row.issueId && row.projectKey && row.issueNumber !== null ? formatIssueKey(row.projectKey, row.issueNumber) : null;
-  const excerpt =
-    payloadString(row.payload, "excerpt") ?? payloadString(row.payload, "bodyText") ?? row.issueTitle ?? row.pageTitle ?? null;
-  return {
-    actorName: row.actorName ?? "Someone",
-    type: row.type,
-    issueKey,
-    issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
-    pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle"),
-    excerpt,
-    href: notificationHref({
-      workspaceSlug: row.workspaceSlug,
-      issueId: row.issueId,
-      pageId: row.pageId,
-      issueKey,
-      spaceKey: row.spaceKey,
-      commentId: row.commentId,
-    }),
-  };
 }
 
 /**
@@ -156,9 +87,9 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
     .returning({ id: notifications.id });
   if (!created || !emailEnabled || (settings?.digest ?? "off") === "daily") return;
 
-  const [row] = await details(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
+  const [row] = await notificationDetails(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
   if (!row) return;
-  const message = notificationEmail(messageFor(row));
+  const message = notificationEmail(notificationMessage(row));
   await enqueueEmail({ to: recipient.email, ...message, notificationId: created.id });
 }
 
@@ -193,6 +124,7 @@ export async function queueNotificationEmails(): Promise<number> {
         .from(userSettings)
         .where(eq(userSettings.userId, userId))
         .limit(1);
+      if ((settings?.digest ?? "off") === "daily") continue;
       const disabled = await db
         .select({ type: notificationPrefs.type })
         .from(notificationPrefs)
@@ -205,25 +137,13 @@ export async function queueNotificationEmails(): Promise<number> {
 
       const ids = rows.filter((row) => !disabledTypes.has(row.type)).map((row) => row.id);
       if (ids.length === 0) continue;
-      const ready = await details(allOf(inArray(notifications.id, ids), eq(notifications.workspaceId, rows[0]?.workspaceId ?? "")));
-      const messages = ready.map(messageFor);
-      const slug = ready[0]?.workspaceSlug;
-      if ((settings?.digest ?? "off") === "daily") {
-        const first = messages[0];
-        if (first) {
-          const summary = messages.map((m) => `- ${m.actorName}: ${m.issueKey ?? m.pageTitle ?? "update"} (${m.href})`).join("\n");
-          await sendNotificationEmail(recipient.email, {
-            ...first,
-            excerpt: summary,
-            issueKey: null,
-            issueTitle: null,
-            pageTitle: null,
-            href: slug ? `/w/${slug}/notifications` : "/notifications",
-          });
-        }
-      } else {
-        for (const message of messages) await sendNotificationEmail(recipient.email, message);
-      }
+      const ready = await notificationDetails(
+        allOf(inArray(notifications.id, ids), eq(notifications.workspaceId, rows[0]?.workspaceId ?? "")),
+      );
+      const messages = ready.map(notificationMessage);
+      // Digest users are handled by the scheduled digest job; catch-up only
+      // replays individual emails that a worker failed to deliver.
+      for (const message of messages) await sendNotificationEmail(recipient.email, message);
       await db.update(notifications).set({ emailedAt: now(), emailPending: false }).where(inArray(notifications.id, ids));
       handled += ids.length;
     } catch (error) {

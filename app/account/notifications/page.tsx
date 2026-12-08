@@ -41,7 +41,7 @@ export default async function NotificationSettingsPage() {
       <ShellBreadcrumb items={["Account", "Notifications"]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title="Notifications" meta="Choose what you receive and where" />
-        <NotificationSettingsClient rows={rows} digest={digest} timezone={preferences.timezone} />
+        <NotificationSettingsClient rows={rows} digest={digest} />
       </div>
     </>
   );
