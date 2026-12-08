@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
+import { pluralize } from "@/lib/format/plural";
 import { cn } from "@/lib/utils";
 
 type EpicRowProps = {
@@ -40,7 +41,7 @@ function EpicRow({ projectKey, number, title, issueCount, points, completedPoint
         <TypeDot type="epic" />
         <IssueKey projectKey={projectKey} number={number} />
         <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
-        <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">{issueCount ?? 0} issues</span>
+        <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">{pluralize(issueCount ?? 0, "issue")}</span>
         <div
           role="progressbar"
           aria-label={`Progress for ${title}`}

@@ -1,5 +1,6 @@
 import { CircleCheck, CirclePlus, MessageSquare, Paperclip, UserRound } from "lucide-react";
 import { UserAvatar } from "@/components/ui/avatar";
+import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import type { IssuePerson } from "./pickers";
 
@@ -49,12 +50,15 @@ function ActivityLog({ events, className }: ActivityLogProps) {
   return (
     <section data-slot="activity-log" className={cn("flex flex-col gap-1", className)}>
       <h3 className="sr-only">Activity</h3>
-      <div className="ml-3 border-l border-border pl-4">
-        {events.length === 0 ? <p className="py-2 text-sm text-muted-foreground">No activity yet.</p> : null}
-        {events.map((event) => (
-          <ActivityLogItem key={event.id} event={event} />
-        ))}
-      </div>
+      {events.length === 0 ? (
+        <EmptyState title="No activity yet." />
+      ) : (
+        <div className="ml-3 border-l border-border pl-4">
+          {events.map((event) => (
+            <ActivityLogItem key={event.id} event={event} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

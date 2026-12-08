@@ -1,14 +1,17 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmUploadAction, deleteAttachmentAction, linkCommentAttachmentsAction, requestUploadAction } from "@/app/actions/attachments";
+import { createCommentAction } from "@/app/actions/comments";
 import { GET as downloadGet } from "@/app/api/attachments/[id]/download/route";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
 import { issueEvents } from "@/db/schema/issues";
-import { listForPage } from "@/lib/attachments/service";
+import { listForComments, listForPage, listForWorkspace, listForIssue as listIssueAttachments } from "@/lib/attachments/service";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import { listForIssue } from "@/lib/comments/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { BUCKET, ensureBucket } from "@/lib/storage/s3";
+import { formatIssueKey } from "@/lib/utils";
 import { createPage, createSpace, setSpaceMember } from "@/lib/wiki/service";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
@@ -53,6 +56,7 @@ type Setup = {
   workspaceId: string;
   issueId: string;
   otherIssueId: string;
+  issueKey: string;
   ctx: (user: { id: string }, role: "owner" | "member", workspaceId?: string) => Ctx;
 };
 
@@ -71,7 +75,16 @@ async function setup(): Promise<Setup> {
     userId: user.id,
     memberships: new Map([[ws, role]]),
   });
-  return { owner, member, outsider, workspaceId: workspace.id, issueId: issue.id, otherIssueId: otherIssue.id, ctx };
+  return {
+    owner,
+    member,
+    outsider,
+    workspaceId: workspace.id,
+    issueId: issue.id,
+    otherIssueId: otherIssue.id,
+    issueKey: formatIssueKey(project.key, issue.number),
+    ctx,
+  };
 }
 
 /** Create a space and a page in the workspace; returns the page id. */
@@ -94,6 +107,23 @@ async function uploadBytes(user: { id: string }, issueId: string, filename: stri
   });
   expect(put.status).toBe(200);
   return result.data;
+}
+
+/**
+ * The full two-phase upload a real client performs: request, PUT, then confirm.
+ * `uploadBytes` alone leaves the row `pending`, which is a different state on purpose.
+ */
+async function uploadReadyBytes(
+  user: { id: string },
+  issueId: string,
+  filename: string,
+  bytes: Buffer,
+  mimeType = "application/octet-stream",
+) {
+  const requested = await uploadBytes(user, issueId, filename, bytes, mimeType);
+  const confirmed = await confirmUploadAction({ attachmentId: requested.attachmentId });
+  if (!confirmed.ok) throw new Error(`confirmUpload failed: ${JSON.stringify(confirmed)}`);
+  return confirmed.data;
 }
 
 beforeAll(async () => {
@@ -358,9 +388,10 @@ describe("linkCommentAttachmentsAction", () => {
     const request = await uploadBytes(s.member, s.issueId, "chart.png", PNG_1x1, "image/png");
     const confirmed = await confirmUploadAction({ attachmentId: request.attachmentId });
     expect(confirmed.ok).toBe(true);
+    // Only the comment's author may attach files to it, so the member owns this one.
     const [comment] = await db
       .insert(comments)
-      .values({ issueId: s.issueId, authorId: s.owner.id, bodyJson: { type: "doc", content: [] }, bodyText: "look at this" })
+      .values({ issueId: s.issueId, authorId: s.member.id, bodyJson: { type: "doc", content: [] }, bodyText: "look at this" })
       .returning();
     await login(s.member);
     const result = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: [request.attachmentId] });
@@ -443,5 +474,145 @@ describe("page uploads", () => {
     if (!result.ok) expect(result.error.code).toBe("not_found");
     const rows = await db.select({ id: attachments.id }).from(attachments);
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe("listForWorkspace: storage settings", () => {
+  it("lists ready files with their issue key or space key and totals the size", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    await db.insert(attachments).values([
+      {
+        workspaceId: s.workspaceId,
+        uploaderId: s.owner.id,
+        issueId: s.issueId,
+        filename: "shot.png",
+        mimeType: "image/png",
+        sizeBytes: 1200,
+        storageKey: `${s.workspaceId}/a/shot.png`,
+        status: "ready" as const,
+      },
+      {
+        workspaceId: s.workspaceId,
+        uploaderId: s.owner.id,
+        pageId: pageId,
+        filename: "notes.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 3400,
+        storageKey: `${s.workspaceId}/b/notes.pdf`,
+        status: "ready" as const,
+      },
+      {
+        workspaceId: s.workspaceId,
+        uploaderId: s.owner.id,
+        issueId: s.issueId,
+        filename: "still-pending.png",
+        mimeType: "image/png",
+        sizeBytes: 999,
+        storageKey: `${s.workspaceId}/c/pending.png`,
+        status: "pending" as const,
+      },
+    ]);
+
+    const { files, totalBytes } = await listForWorkspace(s.ctx(s.owner, "owner"), s.workspaceId);
+    expect(totalBytes).toBe(4600);
+    expect(files.map((file) => file.name).sort()).toEqual(["notes.pdf", "shot.png"]);
+
+    const issueFile = files.find((file) => file.name === "shot.png");
+    expect(issueFile).toMatchObject({ kind: "image" });
+    expect(issueFile?.attachedTo).toMatch(/^ENG-\d+$/);
+
+    const pageFile = files.find((file) => file.name === "notes.pdf");
+    expect(pageFile).toMatchObject({ kind: "document", attachedTo: "DOC" });
+    expect(pageFile?.uploader).toEqual({ id: s.owner.id, name: "Owner" });
+  });
+
+  it("refuses a caller with no membership", async () => {
+    const s = await setup();
+    const stranger: Ctx = { userId: s.outsider.id, memberships: new Map() };
+    await expect(listForWorkspace(stranger, s.workspaceId)).rejects.toThrow("Not found");
+  });
+});
+
+describe("comment attachments (P0-3)", () => {
+  it("shows a file linked to a comment on that comment, not on the issue", async () => {
+    const s = await setup();
+    await login(s.owner);
+    const upload = await uploadReadyBytes(s.owner, s.issueId, "shot.png", PNG_1x1, "image/png");
+    const comment = await createCommentAction({ workspaceId: s.workspaceId, key: s.issueKey, body: "See the attached shot" });
+    expect(comment.ok).toBe(true);
+    if (!comment.ok) return;
+
+    const linked = await linkCommentAttachmentsAction({ commentId: comment.data.id, attachmentIds: [upload.id] });
+    expect(linked.ok).toBe(true);
+    if (!linked.ok) return;
+    expect(linked.data.linked).toBe(1);
+
+    // The issue-level list still only carries files parented to the issue.
+    const issueFiles = await listIssueAttachments(s.ctx(s.owner, "owner"), s.issueId);
+    expect(issueFiles.map((file) => file.name)).not.toContain("shot.png");
+
+    // …and the thread now shows them.
+    const thread = await listForIssue(s.ctx(s.owner, "owner"), s.workspaceId, s.issueKey);
+    expect(thread).toHaveLength(1);
+    expect(thread[0]?.attachments?.map((file) => file.name)).toEqual(["shot.png"]);
+    expect(thread[0]?.attachments?.[0]?.downloadUrl).toContain("/api/attachments/");
+
+    const grouped = await listForComments(s.ctx(s.owner, "owner"), s.workspaceId, [comment.data.id]);
+    expect(grouped.get(comment.data.id)?.[0]?.name).toBe("shot.png");
+  });
+
+  it("refuses to attach a file the caller did not upload, or to someone else's comment", async () => {
+    const s = await setup();
+    await login(s.member);
+    const theirs = await uploadReadyBytes(s.member, s.issueId, "mine.png", PNG_1x1, "image/png");
+    await login(s.owner);
+    const theirs2 = await uploadReadyBytes(s.owner, s.issueId, "theirs.png", PNG_1x1, "image/png");
+
+    const ownerComment = await createCommentAction({ workspaceId: s.workspaceId, key: s.issueKey, body: "owner comment" });
+    expect(ownerComment.ok).toBe(true);
+    if (!ownerComment.ok) return;
+
+    // The member may comment, but may not attach the owner's file to their own comment.
+    await login(s.member);
+    const memberComment = await createCommentAction({ workspaceId: s.workspaceId, key: s.issueKey, body: "member comment" });
+    expect(memberComment.ok).toBe(true);
+    if (!memberComment.ok) return;
+
+    const steal = await linkCommentAttachmentsAction({
+      commentId: memberComment.data.id,
+      attachmentIds: [theirs2.id],
+    });
+    expect(steal.ok).toBe(false);
+
+    // …and may not attach anything to somebody else's comment.
+    const hijack = await linkCommentAttachmentsAction({ commentId: ownerComment.data.id, attachmentIds: [theirs.id] });
+    expect(hijack.ok).toBe(false);
+
+    // Files stay exactly where they were.
+    const issueFiles = await listIssueAttachments(s.ctx(s.owner, "owner"), s.issueId);
+    expect(issueFiles.map((file) => file.name).sort()).toEqual(["mine.png", "theirs.png"]);
+  });
+
+  it("ignores a file that never finished uploading", async () => {
+    const s = await setup();
+    await login(s.owner);
+    const pending = await requestUploadAction({
+      issueId: s.issueId,
+      filename: "pending.png",
+      sizeBytes: 64,
+      mimeType: "image/png",
+    });
+    expect(pending.ok).toBe(true);
+    if (!pending.ok) return;
+    const comment = await createCommentAction({ workspaceId: s.workspaceId, key: s.issueKey, body: "half uploaded" });
+    expect(comment.ok).toBe(true);
+    if (!comment.ok) return;
+
+    const linked = await linkCommentAttachmentsAction({
+      commentId: comment.data.id,
+      attachmentIds: [pending.data.attachmentId],
+    });
+    expect(linked.ok).toBe(false);
   });
 });

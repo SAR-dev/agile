@@ -1,0 +1,230 @@
+"use client";
+
+// Showcase fixture only. Real screens use `IssueSheet`, which loads live data.
+
+import { Copy, ExternalLink, Link2 } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type * as React from "react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { setIssueStatusAction, toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
+import type { ActivityEvent } from "@/components/issues/activity-log";
+import { BlockedBadge } from "@/components/issues/blocked-badge";
+import type { ChildIssue } from "@/components/issues/child-issues";
+import { type CommentData, DiscussionTabs } from "@/components/issues/comment-item";
+import { FieldRow } from "@/components/issues/field-row";
+import { InlineTitle } from "@/components/issues/inline-title";
+import type { LinkGroup } from "@/components/issues/linked-issues";
+import type { MentionMember } from "@/components/issues/mention-popover";
+import {
+  AssigneePicker,
+  type IssuePerson,
+  type LabelOption,
+  LabelsPicker,
+  type ParentOption,
+  PriorityPicker,
+  type SprintOption,
+  SprintPicker,
+  StatusPicker,
+  TypePicker,
+} from "@/components/issues/pickers";
+import { WatchButton } from "@/components/issues/watch-button";
+import { Button } from "@/components/ui/button";
+import { IssueKey, type IssueType, type Priority, TypeDot } from "@/components/ui/issue-meta";
+import type { StatusKey } from "@/components/ui/lozenge";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import type { ActionResult } from "@/lib/action-result";
+import { formatIssueKey } from "@/lib/utils";
+
+export type PanelIssue = {
+  projectKey: string;
+  number: number;
+  title: string;
+  description?: string;
+  type: IssueType;
+  status: StatusKey;
+  priority: Priority;
+  assigneeId?: string | null;
+  reporter?: IssuePerson;
+  sprintId?: string | null;
+  estimate?: number | null;
+  labelIds?: string[];
+  dueDate?: string | null;
+  parentId?: string | null;
+  parentKey?: string | null;
+  watching?: boolean;
+  watchers?: IssuePerson[];
+  blockedBy?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  workspaceId?: string;
+  ws?: string;
+  children?: ChildIssue[];
+  linked?: LinkGroup[];
+  events?: ActivityEvent[];
+  people?: IssuePerson[];
+  sprints?: SprintOption[];
+  labels?: LabelOption[];
+  parents?: ParentOption[];
+};
+
+type IssuePanelProps = {
+  issue: PanelIssue;
+  workspaceId?: string;
+  ws?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onClose?: () => void;
+  trigger?: React.ReactNode;
+  children?: React.ReactNode;
+  onTitleChange?: (title: string) => void;
+  onFieldChange?: (field: string, value: unknown) => void;
+  onWatchToggle?: (watching: boolean) => void;
+  onBlockedOpen?: () => void;
+  discussion?: { comments: CommentData[]; members?: MentionMember[]; viewerId?: string; canModerate?: boolean };
+};
+
+/**
+ * Showcase-only stand-in for the issue sheet: the real sheet is `IssueSheet`, which
+ * loads live data and renders the shared `IssueView`.
+ */
+function IssuePanel({
+  issue,
+  workspaceId: workspaceIdProp,
+  ws: wsProp,
+  open,
+  onOpenChange,
+  onClose,
+  trigger,
+  children,
+  onTitleChange,
+  onFieldChange,
+  onWatchToggle,
+  onBlockedOpen,
+  discussion,
+}: IssuePanelProps) {
+  const { comments, members = [], viewerId, canModerate = false } = discussion ?? {};
+  const router = useRouter();
+  const pathname = usePathname();
+  const view = issue;
+  const [watching, setWatching] = useState(Boolean(view.watching));
+  const key = formatIssueKey(view.projectKey, view.number);
+  const ws = wsProp ?? view.ws ?? pathname.split("/")[2] ?? "";
+  const workspaceId = workspaceIdProp ?? view.workspaceId ?? "";
+  const threadProps = { workspaceId, issueKey: key, members, viewerId, canModerate };
+  const people = view.people ?? [];
+  const sprintOptions = view.sprints ?? [];
+  const labelOptions = view.labels ?? [];
+  const changeOpen = (next: boolean) => {
+    if (!next) onClose?.();
+    onOpenChange?.(next);
+  };
+  const run = (result: ActionResult<unknown>, message: string) => {
+    if (!result.ok) return toast.error(result.error.message);
+    toast.success(message);
+    router.refresh();
+  };
+  const copyLink = () => {
+    void navigator.clipboard?.writeText(window.location.href);
+    toast.success("Link copied");
+  };
+  const copyKey = () => {
+    void navigator.clipboard?.writeText(key);
+    toast.success("Issue key copied");
+  };
+  const changeField = (field: string, value: unknown) => {
+    onFieldChange?.(field, value);
+    if (!workspaceId) return toast.info("Open this issue from a workspace to edit it");
+    if (field === "status")
+      return void setIssueStatusAction({ workspaceId, key, status: value }).then((result) => run(result, "Status updated"));
+    if (field === "labelIds")
+      return void updateIssueAction({ workspaceId, key, labelIds: value }).then((result) => run(result, "Labels updated"));
+    void updateIssueAction({ workspaceId, key, [field]: value }).then((result) => run(result, "Issue updated"));
+  };
+  const toggleWatch = () => {
+    const next = !watching;
+    setWatching(next);
+    onWatchToggle?.(next);
+    if (!workspaceId) return toast.info("Open this issue from a workspace to edit it");
+    void toggleWatcherAction({ workspaceId, key }).then((result) => run(result, next ? "Watching issue" : "Stopped watching"));
+  };
+  const saveTitle = (title: string) => {
+    onTitleChange?.(title);
+    if (!workspaceId) return toast.info("Open this issue from a workspace to edit it");
+    void updateIssueAction({ workspaceId, key, title }).then((result) => run(result, "Title updated"));
+  };
+
+  return (
+    <Sheet open={open ?? Boolean(onClose)} onOpenChange={changeOpen}>
+      {trigger ? <SheetTrigger asChild>{trigger}</SheetTrigger> : null}
+      <SheetContent data-slot="issue-panel" className="overflow-y-auto p-0 sm:max-w-[60%]">
+        <SheetTitle className="sr-only">
+          {key}: {view.title}
+        </SheetTitle>
+        <header className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-card px-5 py-3">
+          <TypeDot type={view.type} />
+          <IssueKey projectKey={view.projectKey} number={view.number} />
+          {view.blockedBy ? <BlockedBadge count={view.blockedBy} onOpen={onBlockedOpen} /> : null}
+          <div className="flex-1" />
+          <WatchButton watching={watching} count={view.watchers?.length ?? 0} onToggle={toggleWatch} />
+          <Button type="button" variant="secondary" size="icon-sm" aria-label="Copy issue link" onClick={copyLink}>
+            <Link2 className="size-4" />
+          </Button>
+          <Button type="button" variant="secondary" size="icon-sm" aria-label="Copy issue key" onClick={copyKey}>
+            <Copy className="size-4" />
+          </Button>
+          {ws ? (
+            <Button asChild variant="ghost" size="icon-sm" aria-label="Open full issue page">
+              <Link href={`/w/${ws}/issues/${key}`}>
+                <ExternalLink className="size-4" />
+              </Link>
+            </Button>
+          ) : null}
+        </header>
+        <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_220px]">
+          <div className="flex min-w-0 flex-col gap-5">
+            <div className="flex items-start gap-2">
+              <TypePicker value={view.type} onValueChange={(value) => changeField("type", value)} className="mt-1" />
+              <InlineTitle value={view.title} onSave={saveTitle} className="flex-1" />
+            </div>
+            <section data-slot="issue-panel-description" className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">Description</h3>
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{view.description || "No description yet."}</p>
+            </section>
+            <DiscussionTabs comments={comments} thread={threadProps} events={view.events ?? []} />
+            {children}
+          </div>
+          <aside data-slot="issue-panel-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4">
+            <h3 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">Details</h3>
+            <FieldRow label="Status">
+              <StatusPicker value={view.status} onValueChange={(value) => changeField("status", value)} />
+            </FieldRow>
+            <FieldRow label="Assignee">
+              <AssigneePicker
+                users={people}
+                value={view.assigneeId ?? ""}
+                onValueChange={(value) => changeField("assigneeId", value || null)}
+              />
+            </FieldRow>
+            <FieldRow label="Priority">
+              <PriorityPicker value={view.priority} onValueChange={(value) => changeField("priority", value)} />
+            </FieldRow>
+            <FieldRow label="Sprint">
+              <SprintPicker
+                sprints={sprintOptions}
+                value={view.sprintId ?? ""}
+                onValueChange={(value) => changeField("sprintId", value || null)}
+              />
+            </FieldRow>
+            <FieldRow label="Labels">
+              <LabelsPicker labels={labelOptions} value={view.labelIds ?? []} onValueChange={(value) => changeField("labelIds", value)} />
+            </FieldRow>
+          </aside>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export { IssuePanel };

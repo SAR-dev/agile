@@ -1,0 +1,88 @@
+/**
+ * URL → shell section. The shared layout owns the rail, sidebar and top bar, so the
+ * active state has to come from the route itself (a page cannot tell the shell what
+ * to highlight before it mounts). Titles still come from the page via `ShellBreadcrumb`.
+ */
+
+export type FrameSection =
+  | "home"
+  | "projects"
+  | "search"
+  | "notifications"
+  | "board"
+  | "backlog"
+  | "issues"
+  | "epics"
+  | "sprints"
+  | "sprint-report"
+  | "project-settings"
+  | "issue"
+  | "wiki"
+  | "wiki-space"
+  | "settings"
+  | "account";
+
+function segments(pathname: string): string[] {
+  return pathname.split("/").filter(Boolean);
+}
+
+/** `/w/acme/p/ENG/board` → the section that owns the rail and sidebar. */
+export function sectionFromPath(pathname: string): FrameSection {
+  const parts = segments(pathname);
+  if (parts[0] === "account") return "account";
+  if (parts[0] !== "w" || !parts[1]) return "home";
+
+  const [area, second, third] = parts.slice(2);
+  if (!area) return "home";
+  if (area === "projects") return "projects";
+  if (area === "search") return "search";
+  if (area === "notifications") return "notifications";
+  if (area === "issues") return "issue";
+  if (area === "settings") return "settings";
+  if (area === "wiki") return parts.length === 3 ? "wiki" : "wiki-space";
+  if (area === "p" && second) {
+    if (third === "board") return "board";
+    if (third === "backlog") return "backlog";
+    if (third === "issues") return "issues";
+    if (third === "epics") return "epics";
+    if (third === "sprints") return parts[5] ? "sprint-report" : "sprints";
+    if (third === "settings") return "project-settings";
+    return "board";
+  }
+  return "home";
+}
+
+/**
+ * `/w/acme/p/ENG/board` → `ENG` (the sidebar's project scope). An issue page,
+ * `/w/acme/issues/ENG-42`, has no `/p/` segment, so its project key is the issue key's prefix.
+ */
+export function projectKeyFromPath(pathname: string): string | undefined {
+  const parts = segments(pathname);
+  if (parts[0] !== "w") return undefined;
+  if (parts[2] === "p") return parts[3];
+  if (parts[2] === "issues") return /^([A-Z][A-Z0-9]{1,9})-\d+$/.exec(parts[3] ?? "")?.[1];
+  return undefined;
+}
+
+/** `/w/acme/wiki/ENG/...` → `ENG` (the sidebar's wiki space). */
+export function spaceKeyFromPath(pathname: string): string | undefined {
+  const parts = segments(pathname);
+  return parts[0] === "w" && parts[2] === "wiki" ? parts[3] : undefined;
+}
+
+/** `/account/security` → `security` (which account nav item is active). */
+export function accountPageFromPath(pathname: string): "profile" | "security" | "notifications" | undefined {
+  const parts = segments(pathname);
+  if (parts[0] !== "account") return undefined;
+  const page = parts[1];
+  return page === "profile" || page === "security" || page === "notifications" ? page : undefined;
+}
+
+/** `/w/acme/settings/invites` → `invites` (which workspace-settings nav item is active). */
+export function settingsNavFromPath(pathname: string): string {
+  const parts = segments(pathname);
+  if (parts[0] !== "w" || parts[2] !== "settings") return "general";
+  const [first, second] = [parts[3], parts[4]];
+  if (first === "members" || first === "invites" || first === "storage") return first;
+  return "general";
+}

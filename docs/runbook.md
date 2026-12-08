@@ -11,7 +11,7 @@ Self-hosted deployment on one Docker host. Only Caddy is public; Postgres and Ru
 5. Create the first workspace: `docker compose -f docker/docker-compose.yml run --rm app node cli.js create-workspace --name "<name>" --owner-email "<address>" --owner-name "<name>"`.
 6. Start services: `docker compose -f docker/docker-compose.yml up -d app worker caddy`.
 
-For local development use `scripts/dev-up.sh`. It generates development-only `.env.production` and `secrets/pg_password` if absent and starts the `dev` profile with Mailpit at `http://localhost:11125`.
+For local development use `scripts/dev-up.sh`. It generates development-only `.env.production` and `secrets/pg_password` if absent and starts the `dev` profile with Mailpit at `http://localhost:11125`. If your stack publishes Mailpit's HTTP API on another port, run e2e with `MAILPIT_URL=http://127.0.0.1:<port> pnpm e2e`; the database connection for e2e comes from `DATABASE_URL`.
 
 ## Release
 
@@ -25,10 +25,11 @@ For local development use `scripts/dev-up.sh`. It generates development-only `.e
 ## Backup and restore
 
 - Nightly: `scripts/backup.sh` writes `pg_dump -Fc` files to `BACKUP_DIR` (default `backups/`), outside the Docker volume. Copy them to a second location. `scripts/backup.sh --prune` deletes local dumps older than 14 days; keep 8 weekly copies off-site.
-- RustFS: mirror the bucket nightly to a second location (for example with the `s3cmd`/AWS CLI `sync` or RustFS `admin` tooling); this is not covered by the Postgres dump.
-- Restore a copy for verification: `scripts/restore.sh <backup.dump>` creates a new scratch database and leaves production untouched.
+- Schedule it on the host (for example `0 2 * * * cd /srv/agile && BACKUP_DIR=/srv/backups scripts/backup.sh --prune >> /var/log/agile-backup.log 2>&1`), and alert on a non-zero exit. The compose file deliberately does not run backups inside a container.
+- RustFS: `scripts/backup-rustfs.sh` mirrors the private bucket to `$BACKUP_DIR/rustfs/<timestamp>` with the AWS CLI's `s3 sync` against `RUSTFS_ENDPOINT`; schedule it nightly alongside the Postgres dump. It never deletes remote objects. This is not covered by the Postgres dump.
+- Restore a copy for verification: `scripts/restore.sh <backup.dump>` creates a new scratch database and leaves production untouched. Both scripts honour `POSTGRES_USER` / `POSTGRES_DB` from the environment.
 - Replace production (destructive, requires typing `replace`): `scripts/restore.sh <backup.dump> --replace`. It stops app/worker, drops and recreates the `app` database, restores, then starts app/worker again.
-- Restore test monthly: restore the newest dump into the scratch database and check login, issues and an attachment.
+- Restore test monthly: restore the newest dump into the scratch database (`scripts/restore.sh <backup.dump>`) and check login, issues and an attachment restored from the RustFS mirror. Record the date and result; a backup that was never restored is not a backup.
 
 ## Rollback
 

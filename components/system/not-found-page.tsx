@@ -1,4 +1,5 @@
 import { FileQuestion, House } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +34,10 @@ function NotFoundPage({
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       <Button asChild>
-        <a href={homeHref}>
+        <Link href={homeHref}>
           <House className="size-4" aria-hidden="true" />
           Home
-        </a>
+        </Link>
       </Button>
     </div>
   );

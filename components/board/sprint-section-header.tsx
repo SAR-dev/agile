@@ -3,6 +3,7 @@
 import { CalendarDays, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusLozenge } from "@/components/ui/lozenge";
+import { pluralize } from "@/lib/format/plural";
 import { cn } from "@/lib/utils";
 
 type SprintSectionHeaderProps = {
@@ -41,7 +42,7 @@ function SprintSectionHeader({
       </span>
       {goal ? <span className="max-w-xs truncate text-xs text-muted-foreground">{goal}</span> : null}
       <span className="text-xs text-muted-foreground">
-        {issueCount ?? 0} issues · {points ?? 0} pts
+        {pluralize(issueCount ?? 0, "issue")} · {points ?? 0} pts
       </span>
       <div className="flex-1" />
       {active ? (

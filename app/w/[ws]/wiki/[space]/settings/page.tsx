@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import type { AccessRole, SpaceMember } from "@/components/wiki/space-access-table";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
@@ -30,17 +30,8 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
   }));
 
   return (
-    <AppFrame
-      workspace={{
-        slug: workspace.slug,
-        name: workspace.name,
-        initials: workspace.name.slice(0, 2).toUpperCase(),
-        role: workspace.role,
-      }}
-      section="wiki-space"
-      spaceKey={space.key}
-      breadcrumb={[workspace.name, "Wiki", space.name, "Settings"]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name, "Settings"]} />
       <SpaceSettingsClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -53,6 +44,6 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
         archivedPages={space.archivedPages}
         canManage={canManage}
       />
-    </AppFrame>
+    </>
   );
 }

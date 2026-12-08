@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Textarea } from "@/components/ui/input";
 import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
-import { AiDraftLozenge, Lozenge, StatusLozenge } from "@/components/ui/lozenge";
+import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -27,7 +27,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import AiShowcase from "./ai-demos";
 import { AuthShowcase } from "./auth-demos";
 import BoardShowcase from "./board-demos";
 import GenericShowcase from "./generic-demos";
@@ -98,7 +97,6 @@ export default function Showcase() {
             <StatusLozenge status="done" />
             <Lozenge>Auth</Lozenge>
             <Lozenge tone="danger">Blocked</Lozenge>
-            <AiDraftLozenge />
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {PRIORITIES.map((p) => (
@@ -264,7 +262,6 @@ export default function Showcase() {
         </Suspense>
         <NotificationsHomeShowcase />
         <SettingsShowcase />
-        <AiShowcase />
         <SystemShowcase />
         <AuthShowcase />
       </div>

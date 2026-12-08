@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageCard } from "@/components/wiki/page-card";
 import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
+import { pluralize } from "@/lib/format/plural";
 import { SpaceTreeClient, type TreePage } from "./space-tree-client";
 
 export type OverviewPage = TreePage & {
@@ -91,7 +92,7 @@ export function SpaceOverviewClient({
   );
 
   return (
-    <div className="flex gap-6 p-5">
+    <div className="flex gap-5 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
         <p className={SECTION_TITLE}>Pages</p>
         <SpaceTreeClient
@@ -106,7 +107,7 @@ export function SpaceOverviewClient({
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         <PageHeader
           title={spaceName}
-          meta={`${spaceKey} · ${visible.length} pages`}
+          meta={`${spaceKey} · ${pluralize(visible.length, "page")}`}
           actions={
             <>
               {canManage ? (

@@ -14,11 +14,10 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 | ---------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
 | `caddy`    | `caddy:2`                                     | Reverse proxy, automatic HTTPS, only service with public ports (80, 443)         |
 | `app`      | built from `docker/Dockerfile`                | Next.js server                                                                   |
-| `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, embeddings, cleanup                                         |
-| `postgres` | `pgvector/pgvector:pg16`                      | Data volume; not exposed publicly                                                |
+| `worker`   | same image as `app`, command `node worker.js` | pg-boss jobs: email, cleanup                                                     |
+| `postgres` | `postgres:16`                                 | Data volume; not exposed publicly                                                |
 | `rustfs`   | `rustfs/rustfs` (pin a version tag)           | S3-compatible object store; private bucket for attachments; not exposed publicly |
 | `mailpit`  | `axllent/mailpit`                             | **Development only**                                                             |
-| `ollama`   | optional                                      | Only if using fully local AI models                                              |
 
 Internal services talk over the Compose network; only Caddy publishes ports.
 
@@ -41,7 +40,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      test: ["CMD-SHELL", 'wget -qO- "http://$(hostname -i):4000/api/health" || exit 1']
       interval: 30s
     restart: unless-stopped
   worker:
@@ -52,7 +51,7 @@ services:
       postgres: { condition: service_healthy }
     restart: unless-stopped
   postgres:
-    image: pgvector/pgvector:pg16
+    image: postgres:16
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
     secrets: [pg_password]
@@ -80,7 +79,7 @@ Adjust to the real repo; keep the shape: one public entry point, health checks, 
 ```
 app.example.com {
   encode zstd gzip
-  reverse_proxy app:3000
+  reverse_proxy app:4000
   header {
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options nosniff
@@ -88,12 +87,12 @@ app.example.com {
   }
 }
 ```
-Add the Content-Security-Policy in the app (so it can use nonces), not here.
+Caddy also sets `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and a framing-only CSP (`frame-ancestors none`). Add the full Content-Security-Policy in the app (so it can use nonces), not here.
 
 ## Environment and secrets
 
 - `.env.production` and `secrets/` are never committed. Commit `.env.example` with every variable name and a safe placeholder.
-- Required secrets: database password, `AUTH_SECRET` (code HMAC), `TOTP_ENC_KEY` (32 bytes), SMTP credentials, RustFS keys, AI provider key (optional).
+- Required secrets: database password, `AUTH_SECRET` (code HMAC), `TOTP_ENC_KEY` (32 bytes), SMTP credentials, RustFS keys.
 - Rotating a secret is a documented step in the runbook; changing `TOTP_ENC_KEY` requires re-encrypting stored secrets.
 
 ## Release procedure
@@ -110,9 +109,9 @@ Migrations must be backward compatible with the previous app version when possib
 ## Backups
 
 - **Postgres:** nightly `pg_dump -Fc` to a directory outside the Docker volume, copied to a second location (another server or object storage). Keep 14 daily and 8 weekly copies.
-- **RustFS:** nightly sync of the bucket to the second location (S3 `sync` with the AWS CLI or `s3cmd`; any S3-compatible tooling works).
+- **RustFS:** `scripts/backup-rustfs.sh` does the nightly `s3 sync` to a second location with the AWS CLI; schedule it beside `scripts/backup.sh`. It never deletes remote objects.
 - **Restore test:** monthly, restore the latest backup into a scratch environment and check that login and a few issues and attachments work. A backup that was never restored is not a backup.
-- Backup scripts live in `scripts/`, log their result, and alert on failure.
+- Schedule backups on the host (cron); Compose does not run them. Backup scripts live in `scripts/`, log their result, and alert on a non-zero exit. `scripts/restore.sh` honours `POSTGRES_USER` / `POSTGRES_DB`.
 
 ## Operations
 

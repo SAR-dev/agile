@@ -176,7 +176,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
   };
 
   return (
-    <div className="flex gap-6 p-5">
+    <div className="flex gap-5 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
         <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Pages</p>
         <SpaceTreeClient
@@ -280,10 +280,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         <EditorNodes editor={editor} />
 
         <Alert variant="info">
-          <AlertDescription>
-            Type <kbd className="font-mono text-xs">/</kbd> for blocks, select text for quick formatting, or paste and drag images into the
-            editor.
-          </AlertDescription>
+          <AlertDescription>Select text for quick formatting, or paste and drag images into the editor.</AlertDescription>
         </Alert>
       </div>
 

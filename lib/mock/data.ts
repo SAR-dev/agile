@@ -1,6 +1,4 @@
 import type {
-  AiSettings,
-  AiUsageDay,
   Comment,
   Invite,
   Issue,
@@ -699,38 +697,6 @@ export const STORAGE_FILES: StorageFile[] = [
   { id: "f3", name: "sprint-12.zip", sizeBytes: 5_800_000, uploader: PEOPLE[2], attachedTo: "ENG-45", kind: "archive" },
   { id: "f4", name: "session-table.png", sizeBytes: 860_000, uploader: PEOPLE[3], attachedTo: "ENG-61", kind: "image" },
 ];
-
-export const AI_USAGE: AiUsageDay[] = [
-  { date: "2026-12-01", requests: 12, tokens: 12400, accepted: 8, errors: 0 },
-  { date: "2026-12-02", requests: 19, tokens: 20100, accepted: 14, errors: 1 },
-  { date: "2026-12-03", requests: 8, tokens: 7600, accepted: 6, errors: 0 },
-  { date: "2026-12-04", requests: 24, tokens: 25800, accepted: 17, errors: 2 },
-  { date: "2026-12-05", requests: 15, tokens: 16200, accepted: 11, errors: 0 },
-  { date: "2026-12-06", requests: 9, tokens: 9800, accepted: 7, errors: 0 },
-];
-
-export const AI_SETTINGS: AiSettings = {
-  enabled: true,
-  features: {
-    "Smart create": true,
-    "Writing help": true,
-    Summaries: true,
-    Duplicates: false,
-    Breakdown: true,
-    "Natural-language filters": false,
-    Ask: true,
-    "Sprint planning": false,
-    "Sprint report": true,
-    "Meeting actions": false,
-    "Page helpers": true,
-  },
-  embeddings: true,
-  indexed: 1842,
-  totalItems: 1900,
-  budget: 100000,
-  provider: "Configured",
-  model: "Configured",
-};
 
 export const PENDING_INVITES: Record<string, PendingInvite> = {
   "invite-demo-token": {

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import * as attachmentsService from "@/lib/attachments/service";
-import { formatDate } from "@/lib/mock/api";
+import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -31,12 +31,8 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
   ];
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="wiki-space"
-      spaceKey={space.key}
-      breadcrumb={[workspace.name, "Wiki", space.name]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name]} />
       <PageViewClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -68,6 +64,6 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         comments={comments}
         currentUserId={ctx.userId}
       />
-    </AppFrame>
+    </>
   );
 }

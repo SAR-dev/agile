@@ -14,7 +14,7 @@ COPY . .
 RUN pnpm build
 
 FROM base AS runner
-ENV NODE_ENV=production PORT=3000
+ENV NODE_ENV=production PORT=4000
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
@@ -27,5 +27,5 @@ COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
 COPY --chown=nextjs:nodejs db/migrations ./db/migrations
 
 USER nextjs
-EXPOSE 3000
+EXPOSE 4000
 CMD ["node", "server.js"]

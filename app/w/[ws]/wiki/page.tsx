@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { formatDate } from "@/lib/mock/api";
+import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -55,11 +55,8 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
   }));
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="wiki"
-      breadcrumb={[workspace.name, "Wiki"]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Wiki"]} />
       <WikiHomeClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -69,6 +66,6 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
         currentUserName={user[0]?.name ?? "You"}
         isOwner={workspace.role === "owner"}
       />
-    </AppFrame>
+    </>
   );
 }

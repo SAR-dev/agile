@@ -44,7 +44,7 @@ function MultiSelect({
       className={cn("flex min-h-8 flex-wrap items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5", className)}
     >
       {selected.map((option) => (
-        <span key={option.value} className="flex h-6 items-center gap-1 rounded-md bg-secondary pl-1.5 pr-0.5 text-xs">
+        <span key={option.value} className="flex h-7 items-center gap-1 rounded-md bg-secondary pl-1.5 pr-0.5 text-xs">
           {option.label}
           <button
             type="button"

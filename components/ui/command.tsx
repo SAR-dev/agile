@@ -17,13 +17,20 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
 }
 
 /** Command palette (Cmd+K). Wrap Command content in this dialog. */
-function CommandDialog({ children, ...props }: React.ComponentProps<typeof Dialog>) {
+function CommandDialog({
+  children,
+  commandProps,
+  ...props
+}: React.ComponentProps<typeof Dialog> & { commandProps?: React.ComponentProps<typeof CommandPrimitive> }) {
   return (
     <Dialog {...props}>
       <DialogContent showClose={false} className="top-[20%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <DialogDescription className="sr-only">Search issues and pages, or run an action.</DialogDescription>
-        <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground">
+        <Command
+          className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground"
+          {...commandProps}
+        >
           {children}
         </Command>
       </DialogContent>

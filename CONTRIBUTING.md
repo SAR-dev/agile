@@ -9,7 +9,7 @@ pnpm install
 pnpm dev
 ```
 
-The app runs at http://localhost:3000. The component review page is `/showcase`.
+The app runs at http://localhost:4000. The component review page is `/showcase`.
 
 ## Before you open a PR
 
@@ -37,13 +37,13 @@ test(sprints): cover completion rollover
 
 Keep one task per commit. Do not commit secrets, `.env*` files, or generated build output.
 
-## Where the plans live
+## Documentation map
 
 - `README.md` — quick start
 - `CONTRIBUTING.md` — this file
-- `ui-components.md` — UI component inventory and build status
-- `docs/project-plan.md` — source of truth for scope and phases
-- `docs/pages-plan.md` — page-by-page inventory
-- `docs/phase.md` — current phase and handover notes
+- `UI_CHECKLIST.md` — UI confirmation checklist
+- `docs/architecture.md` — how the app works (source of truth for the current design)
+- `docs/user-guide.md` — end-user workflows and page inventory
+- `docs/decisions.md` — why the app is built this way
 
 `AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the root.

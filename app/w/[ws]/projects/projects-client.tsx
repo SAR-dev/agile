@@ -86,7 +86,7 @@ export function ProjectsClient({
   }
 
   return (
-    <main className="flex flex-col gap-4 p-5">
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
         title="Projects"
         meta={`${rows.filter((row) => !row.archived).length} active`}

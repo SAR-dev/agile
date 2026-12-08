@@ -172,3 +172,70 @@
     outline-offset: 1px;
   }
 }
+
+/* Overlay motion: 120ms fades (and a short slide for side sheets) so dialogs, sheets and
+   menus do not pop in and out next to the colour transitions on buttons. Reduced motion
+   below turns all of it off. */
+@keyframes overlay-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes overlay-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes overlay-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes overlay-slide-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@utility overlay-in {
+  animation: overlay-fade 120ms ease-out;
+}
+@utility overlay-out {
+  animation: overlay-fade-out 120ms ease-in;
+}
+@utility sheet-in {
+  animation: overlay-slide-in 120ms ease-out;
+}
+@utility sheet-out {
+  animation: overlay-slide-out 120ms ease-in;
+}
+
+/* Motion: the design system keeps transitions to color and transform only, and the
+   OS preference wins over all of them (dialogs, popovers, tabs, switch, skeletons).
+   Unlayered on purpose: it outranks Tailwind's utility layer without `!important`. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: utilities declare animations by shorthand; only `!important` beats them here */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: same reason as above */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: same reason as above */
+    transition-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: same reason as above */
+    scroll-behavior: auto !important;
+  }
+}

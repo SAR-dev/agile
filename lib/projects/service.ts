@@ -1,5 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
+import { issues } from "@/db/schema/issues";
 import { labels, projects, stars } from "@/db/schema/projects";
 import { spaces } from "@/db/schema/wiki";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -32,6 +33,21 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
     .from(projects)
     .where(eq(projects.workspaceId, workspaceId))
     .orderBy(projects.key);
+}
+
+/**
+ * Open (not done, not deleted) issue count per project key in a workspace. A project
+ * with no open issues is absent from the map. "Open" matches the sprint list's rule.
+ */
+export async function openIssueCounts(ctx: Ctx, workspaceId: string): Promise<Map<string, number>> {
+  assertCan(ctx, "project:view", { workspaceId });
+  const rows = await db
+    .select({ key: projects.key, open: count(issues.id) })
+    .from(issues)
+    .innerJoin(projects, eq(projects.id, issues.projectId))
+    .where(and(eq(projects.workspaceId, workspaceId), isNull(issues.deletedAt), ne(issues.status, "done")))
+    .groupBy(projects.key);
+  return new Map(rows.map((row) => [row.key, row.open]));
 }
 
 export async function create(
@@ -181,4 +197,14 @@ export async function toggleStar(
   }
   await db.insert(stars).values({ userId: ctx.userId, targetType, targetId, createdAt: now() });
   return { starred: true };
+}
+
+/** Ids of the caller's starred projects in this workspace (home page, sidebar). */
+export async function starredProjectIds(ctx: Ctx, workspaceId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .innerJoin(stars, and(eq(stars.targetId, projects.id), eq(stars.targetType, "project")))
+    .where(and(eq(projects.workspaceId, workspaceId), eq(stars.userId, ctx.userId), isNull(projects.archivedAt)));
+  return rows.map((row) => row.id);
 }

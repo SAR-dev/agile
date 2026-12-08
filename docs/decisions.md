@@ -1,0 +1,41 @@
+# Design decisions
+
+The reasoning behind choices that are not obvious from the code. When a new decision changes one of these rules, update this file in the same commit.
+
+## Product scope
+
+- **Invitation only.** Accounts are created by accepting an invite or by the bootstrap CLI. No public signup, no self-service workspace creation. This keeps the app safe on a public server without an approval workflow.
+- **One workspace role (`owner`, `member`).** All members see all projects. Wiki spaces add their own access levels. Per-project roles were deferred as unnecessary for the MVP.
+- **No AI assistant.** It was planned and then removed from scope; no AI tables, provider keys or generation UI exist. The AI-assisted _development_ tools (skills, Repomix, graphify) are unrelated.
+- **Light theme only**, Warm Paper tokens, dense 32px controls. Color is reserved for status, priority and type; no `dark:` variants.
+
+## Application structure
+
+- **Server components read, server actions write.** Route handlers are used for auth (cookie/JSON semantics), file endpoints and health checks. Every boundary parses with Zod and returns a typed `ActionResult`.
+- **One `can()` helper.** Permissions live in `lib/permissions/can.ts`; no inline role checks. Every query is scoped through the session context and joins to the workspace from the resource, not from client input.
+- **Shared `IssueView`.** The full page and the side sheet are fed by the same `lib/issues/view-data.ts` loader and render the same component, so the two surfaces cannot drift.
+- **Descriptions are TipTap JSON.** Storing validated JSON instead of rendered HTML avoids lossy round-trips; images point at attachment download paths and are validated at the boundary. Plain text is only a fallback for pre-JSON data.
+- **Explicit Save with local drafts.** Editor text is kept in `localStorage` and saved on demand. Sends `expectedUpdatedAt` so stale edits conflict instead of silently overwriting another person's work.
+- **Local-first UI state.** Drafts, staged files, upload queues and saved filters stay in the browser; saved filters are per project in `localStorage` rather than a new table.
+
+## Data and storage
+
+- **Postgres 16 + Drizzle.** Generated `tsvector` columns with GIN/trigram indexes implement search; no separate search service and no vector embeddings.
+- **Fractional ranking.** `rank text COLLATE 'C'` with `rankBetween()` means moving an issue inserts between neighbours without renumbering the whole list.
+- **Soft delete** for issues, comments, pages and attachments; `deleted_at` is filtered in read helpers. Activity is kept in `issue_events`.
+- **Sprint history is written on every move.** `sprint_issue_history` closes a row when an issue leaves a sprint, so completion and burndown are computed from history plus status events rather than guesses.
+- **Two-phase presigned uploads.** Bytes go browser → RustFS directly; the server validates before the presign and again on confirmation (size, MIME sniff, blocked executables, quota). Downloads are permission-gated and use short-lived signed URLs.
+- **Attachments by path.** Description images reference `/api/attachments/<id>/download`, never a signed URL or external host, so stored documents stay valid and safe.
+- **pg-boss for jobs.** Postgres-backed queue for email and cleanup; no Redis. Email failures are logged without secrets and do not fail requests.
+
+## Security and operations
+
+- **Cookie and origin rules.** `__Host-session` is always `HttpOnly; Secure; SameSite=Lax`; route handlers verify `Origin`; codes/tokens are hashed or encrypted and compared in constant time. Auth changes require a manual security review.
+- **Rate limits in Postgres.** A single atomic fixed-window counter backs login, verification, TOTP, resend, session and invite limits. Route handlers share `rateLimitGuard()`.
+- **One public entry point.** Caddy terminates TLS and sets security headers; Postgres and RustFS stay on the Compose network. The `files.` host forwards paths unchanged so S3 signatures remain valid.
+- **Backups must be proven.** Nightly `pg_dump` plus RustFS sync, scheduled on the host; monthly restores into a scratch database. A backup that was never restored is not a backup.
+- **Migrations are never rewritten after being applied.** Drizzle generates schema SQL; hand-written migrations add extensions, triggers and indexes. Destructive changes need human review and a forward migration.
+
+## Deferred / explicitly out
+
+Real-time co-editing, custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; pagination cursors exist in the service layer but not yet in every UI list.

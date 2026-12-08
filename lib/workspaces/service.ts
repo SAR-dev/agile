@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, gte, isNull } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { revokeAllExcept } from "@/lib/auth/session";
 import { NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerRole, type WorkspaceRole } from "@/lib/permissions/can";
@@ -53,6 +54,46 @@ export async function listForUser(ctx: Ctx) {
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
     .where(eq(memberships.userId, ctx.userId))
     .orderBy(workspaces.name);
+}
+
+/**
+ * First workspace by name for a raw user id. Used before a session is fully
+ * established (mid two-factor) where `getCtx()` is deliberately unavailable.
+ */
+export async function firstWorkspaceForUser(userId: string): Promise<{ slug: string } | null> {
+  const [row] = await db
+    .select({ slug: workspaces.slug })
+    .from(memberships)
+    .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
+    .where(eq(memberships.userId, userId))
+    .orderBy(workspaces.name)
+    .limit(1);
+  return row ?? null;
+}
+
+/** How many owners each workspace has — the profile page refuses to drop the last one. */
+export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Record<string, number>> {
+  // Only count workspaces the caller actually belongs to, whatever the page passed in.
+  const ids = workspaceIds.filter((id) => ctx.memberships.has(id));
+  if (ids.length === 0) return {};
+  const rows = await db
+    .select({ workspaceId: memberships.workspaceId, total: count() })
+    .from(memberships)
+    .where(and(inArray(memberships.workspaceId, ids), eq(memberships.role, "owner")))
+    .groupBy(memberships.workspaceId);
+  const counts: Record<string, number> = {};
+  for (const id of ids) counts[id] = 0;
+  for (const row of rows) counts[row.workspaceId] = Number(row.total);
+  return counts;
+}
+
+/** Same rule as `getBySlugScoped`, for callers that already hold the id (the issue sheet). */
+export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  if (!workspace) throw new NotFoundError("Workspace not found");
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const role = ctx.memberships.get(workspaceId);
+  return { ...workspace, role: role && isOwnerRole(role) ? "owner" : "member" };
 }
 
 /** A workspace is only visible to its members; callers must not trust a slug alone. */
@@ -202,6 +243,7 @@ export async function getInviteScoped(ctx: Ctx, id: string): Promise<InviteRow> 
 export async function resendInvite(ctx: Ctx, id: string): Promise<SentInvite> {
   const invite = await getInviteScoped(ctx, id);
   if (invite.acceptedAt) throw new ValidationError("Invite was already accepted", { id: "accepted" });
+  await checkRateLimit(`invite:resend:${ctx.userId}`, 20, 24 * 60 * 60 * 1000);
   const { token, tokenHash } = newInviteToken();
   const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
   const [updated] = await db

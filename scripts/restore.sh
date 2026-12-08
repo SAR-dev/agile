@@ -6,6 +6,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="$ROOT/docker/docker-compose.yml"
 FILE=""
 REPLACE=false
+PG_USER="${POSTGRES_USER:-postgres}"
+APP_DB="${POSTGRES_DB:-app}"
 
 usage() {
   echo "Usage: scripts/restore.sh <backup.dump> [--replace]"
@@ -30,8 +32,8 @@ fi
 
 if [ "$REPLACE" = false ]; then
   DB="app_restore_$(date -u +%Y%m%dT%H%M%S)"
-  docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE \"$DB\""
-  docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_restore -U postgres --no-owner --no-privileges -d "$1"' sh "$DB" < "$FILE"
+  docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$DB\""
+  docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" --no-owner --no-privileges -d "$1"' sh "$DB" < "$FILE"
   echo "Restored into scratch database $DB. Point a test instance at it to verify before any switch."
   exit 0
 fi
@@ -44,8 +46,8 @@ if [ "$CONFIRM" != "replace" ]; then
 fi
 
 docker compose -f "$COMPOSE_FILE" stop app worker
-docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U postgres -d postgres -c 'DROP DATABASE IF EXISTS app'
-docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U postgres -d postgres -c 'CREATE DATABASE app'
-docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_restore -U postgres --no-owner --no-privileges -d "$1"' sh app < "$FILE"
+docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$PG_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$APP_DB\""
+docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$APP_DB\""
+docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" --no-owner --no-privileges -d "$1"' sh "$APP_DB" < "$FILE"
 docker compose -f "$COMPOSE_FILE" start app worker
 echo "Restore into app complete. Run migrations and the health check before serving traffic."
