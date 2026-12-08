@@ -50,11 +50,11 @@ Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`
 - Controls: `h-8` (32px) default, `h-7` (28px) small; sidebar items 30px; table rows `h-8`; command items `h-8`.
 - Radius: controls and cards `rounded-lg` (8px), menu items and small chips `rounded-md` (6px), lozenges and filter chips `rounded-full`, dialogs `rounded-xl` (12px).
 - Spacing steps: 2, 4, 8, 12, 16, 20, 24 (`gap-0.5` to `p-6`). Page padding `p-5`. Board column gap 16, card gap 10.
-- Icons: `lucide-react`, `size-4` (16px), stroke 1.5 (rail) or 2 (priority). AI actions use `Sparkles`.
+- Icons: `lucide-react`, `size-4` (16px), stroke 1.5 (rail) or 2 (priority).
 
 ## Components (`components/ui`, shadcn-style, hand-maintained)
 
-button (variants `default`, `secondary`, `subtle`, `ghost`, `destructive`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`), input and textarea, label, select, checkbox, separator, avatar (`UserAvatar` picks a soft tint from the user id), tooltip, popover, dialog, sheet (right panel at 60% for the issue panel), dropdown-menu, tabs (underline), table (dense), command (palette), sonner (toasts), skeleton, lozenge (`Lozenge`, `StatusLozenge`, `AiDraftLozenge`), issue-meta (`PriorityIcon`, `TypeDot`, `IssueKey`), empty-state.
+button (variants `default`, `secondary`, `subtle`, `ghost`, `destructive`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`), input and textarea, label, select, checkbox, separator, avatar (`UserAvatar` picks a soft tint from the user id), tooltip, popover, dialog, sheet (right panel at 60% for the issue panel), dropdown-menu, tabs (underline), table (dense), command (palette), sonner (toasts), skeleton, lozenge (`Lozenge`, `StatusLozenge`), issue-meta (`PriorityIcon`, `TypeDot`, `IssueKey`), empty-state.
 Auth primitives: `otp-input` (`OtpInput`), `resend-button` (`ResendButton`), `stepper` (`Stepper`), `copy-button` (`CopyButton`).
 Feature pieces: `components/issues/issue-card.tsx` (board card); `components/auth/` (`AuthLayout`, `AuthCard`, `TwoFactorStepper`, `QrCodeBox`, `RecoveryCodes`, `SessionsTable`/`SessionRow`, `AvatarUploader`). Shell: `components/shell/app-shell.tsx` (`Rail`, `Sidebar`, `Topbar`, `AppShell`), `components/shell/workspace-shell.tsx` (`WorkspaceShell`, `ShellBreadcrumb`), `components/shell/nav-progress.tsx` (`NavProgress`). System: `components/system/info-box.tsx` (`InfoBox`, `ReadOnlyNotice`) for the muted read-only and scope notice.
 
@@ -90,7 +90,6 @@ The shell is rendered once by `app/w/[ws]/layout.tsx` (account pages by `app/acc
 - **List/table:** `Table` with 11px header labels, 32px rows, hairline separators, hover `bg-accent/60`.
 - **Issue panel:** `Sheet` at 60% width; left content, right field list.
 - **Forms:** label above field (`text-xs font-medium`), inline error text in `text-destructive text-xs`, single primary button right-aligned in the footer.
-- **AI output:** bordered block (`border-border bg-muted`) with an `AiDraftLozenge`, `Sparkles` icon, and Accept / Edit / Discard buttons; accepted text becomes normal content. AI never takes a permanent sidebar.
 - **Auth pages:** `AuthLayout` + one `AuthCard` (380px max, `rounded-xl`, border, no shadow): app tile and name, `text-2xl` title as the only `h1`, description, form, footer note. No signup or "Create account" link. The OTP boxes are 40px tall (`h-10`, mono `text-xl`), the one deliberate exception to the 32px control height, because the code is the page's only task. Code errors use a generic message in `text-destructive text-xs` with `role="alert"`; the countdown lives in `ResendButton`.
 - **Two-factor wizard:** `TwoFactorStepper` (Scan, Confirm, Save codes), then `QrCodeBox` (white box; setup key with copy), `OtpInput`, `RecoveryCodes` (copy and download, shown once) plus an "I have saved my recovery codes" checkbox that enables Done.
 - **Empty, loading, error:** `EmptyState` (one sentence, one action), `Skeleton` rows at 32px, error message with a Retry button.

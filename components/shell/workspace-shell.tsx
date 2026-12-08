@@ -123,8 +123,6 @@ function sidebarFor({
         item("general", "General", `${base}/settings`),
         item("members", "Members", `${base}/settings/members`),
         item("invites", "Invites", `${base}/settings/invites`),
-        item("ai", "AI settings", `${base}/settings/ai`),
-        item("usage", "AI usage", `${base}/settings/ai/usage`),
         item("storage", "Storage", `${base}/settings/storage`),
       ],
     };

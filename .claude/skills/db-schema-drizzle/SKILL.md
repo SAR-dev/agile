@@ -1,7 +1,7 @@
 ---
 
 name: db-schema-drizzle
-description: Database rules and Drizzle ORM patterns for the lightweight Jira + wiki project (PostgreSQL 16, pgvector, citext, fractional ranking, soft delete, triggers). Use this skill whenever you add or change a table, column, index, enum, migration, seed, query, transaction, issue number allocation, ordering or rank logic, or search column, and whenever you write code that reads or writes the database.
+description: Database rules and Drizzle ORM patterns for the lightweight Jira + wiki project (PostgreSQL 16, citext, fractional ranking, soft delete, triggers). Use this skill whenever you add or change a table, column, index, enum, migration, seed, query, transaction, issue number allocation, ordering or rank logic, or search column, and whenever you write code that reads or writes the database.
 ---
 
 # Database and Drizzle
@@ -12,7 +12,7 @@ The schema is designed and finalized in `docs/project-plan.md` section 5. Implem
 
 ```
 db/schema/        one file per domain: identity.ts, workspaces.ts, projects.ts, issues.ts, sprints.ts,
-                  comments.ts, attachments.ts, wiki.ts, notifications.ts, ai.ts, enums.ts
+                  comments.ts, attachments.ts, wiki.ts, notifications.ts, enums.ts
 db/migrations/    generated SQL plus hand-written custom SQL
 db/index.ts       drizzle client
 db/seed.ts        demo data (never real people)
@@ -33,7 +33,7 @@ db/seed.ts        demo data (never real people)
 
 1. Change the Drizzle schema, run `pnpm drizzle-kit generate`.
 2. Read the generated SQL. Check indexes, defaults, constraints, and that nothing drops data.
-3. Things Drizzle cannot express go into a custom migration (`drizzle-kit generate --custom`): extensions (`citext`, `pg_trgm`, `vector`), generated `tsvector` columns, GIN and HNSW indexes, partial unique indexes, CHECK constraints that use functions, and triggers.
+3. Things Drizzle cannot express go into a custom migration (`drizzle-kit generate --custom`): extensions (`citext`, `pg_trgm`), generated `tsvector` columns, GIN indexes, partial unique indexes, CHECK constraints that use functions, and triggers.
 4. Apply to the local dev database and run the tests.
 5. A human reviews every migration before it is applied anywhere else.
    Never edit a migration that has already been applied; add a new one.

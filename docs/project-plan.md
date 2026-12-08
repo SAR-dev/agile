@@ -1,12 +1,12 @@
 # Lightweight Jira + Wiki: Final Project Plan
 
 **Stack:** Next.js (full-stack) + PostgreSQL | **Team:** solo developer | **Hosting:** self-hosted with Docker
-**Estimated timeline:** 17-21 weeks with AI (about 19.5 planned); 14-17 weeks for the core without Phase 10
+**Estimated timeline:** 14-17 weeks.
 **Revision 2:** Biome replaces ESLint/Prettier, shadcn/ui is the component base, and the database design is finalized (section 5).
 **Revision 3:** the app is invitation only; email and name are required at registration (section 4, Phase 1, Phase 2).
-**Revision 4:** AI assistant added (section 4 "AI Assistant Design", new Phase 10, AI tables in section 5). Hardening is now Phase 11.
 **Revision 5:** the project is built with an AI model; added section 13 (AI-assisted build workflow, project skills, `CLAUDE.md`), and a "Skills" line on every phase.
 **Revision 6:** added context and code-intelligence tools for the AI model (graphify, Serena, Context7, Repomix, hooks, subagents) in sections 13.8 and 13.9.
+**Revision 7:** removed the Phase 10 AI assistant from scope; hardening is now Phase 10.
 
 ---
 
@@ -26,7 +26,6 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 - Board (kanban) and list views with filters, search, command palette
 - Wiki: spaces, nested page tree, versions, inline and page comments, issue chips and backlinks, templates
 - Notifications (in-app + email), watchers, activity log
-- **AI assistant** (opt-in per workspace, suggest-only): smart issue creation, writing help, summaries, duplicate detection, epic breakdown, natural-language filters, ask-the-workspace Q&A, sprint planning and retro drafts, meeting notes to issues
 
 **Explicitly out of MVP:** real-time co-editing, custom workflows, roadmaps, advanced reports, third-party integrations, dark mode, SSO.
 
@@ -34,48 +33,45 @@ A compact, Slack-dense, light-theme project tracker with Jira-style boards and s
 
 ## 2. Decisions Locked In
 
-| Area                 | Decision                                                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sprints              | One active sprint per project                                                                                                                 |
-| Hierarchy            | Fixed: Epic → Story/Task/Bug → Subtask                                                                                                        |
-| Replies              | One level only                                                                                                                                |
-| Statuses             | Fixed: To do, In progress, Done (custom columns later)                                                                                        |
-| Files                | S3-compatible storage (RustFS, self-hosted) via presigned URLs                                                                                |
-| Theme                | Light only, one set of tokens                                                                                                                 |
-| Wiki editing         | Last-write-wins with conflict warning; Yjs co-editing later                                                                                   |
-| Search               | Postgres full-text search across issues and pages                                                                                             |
-| Registration         | Invitation only. Email comes from the invite (read-only), name is required (1-80 chars)                                                       |
-| Who can invite       | Workspace owners only (a "members can invite" setting comes later)                                                                            |
-| Workspace creation   | Server admin via CLI; no self-service creation in the MVP                                                                                     |
-| AI                   | Suggest-only (a human confirms every change), off by default, enabled per workspace by an owner; Anthropic API by default, provider swappable |
-| Linting / formatting | Biome (replaces ESLint and Prettier)                                                                                                          |
-| UI components        | shadcn/ui (Radix + Tailwind, components copied into the repo)                                                                                 |
+| Area                 | Decision                                                                                |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| Sprints              | One active sprint per project                                                           |
+| Hierarchy            | Fixed: Epic → Story/Task/Bug → Subtask                                                  |
+| Replies              | One level only                                                                          |
+| Statuses             | Fixed: To do, In progress, Done (custom columns later)                                  |
+| Files                | S3-compatible storage (RustFS, self-hosted) via presigned URLs                          |
+| Theme                | Light only, one set of tokens                                                           |
+| Wiki editing         | Last-write-wins with conflict warning; Yjs co-editing later                             |
+| Search               | Postgres full-text search across issues and pages                                       |
+| Registration         | Invitation only. Email comes from the invite (read-only), name is required (1-80 chars) |
+| Who can invite       | Workspace owners only (a "members can invite" setting comes later)                      |
+| Workspace creation   | Server admin via CLI; no self-service creation in the MVP                               |
+| Linting / formatting | Biome (replaces ESLint and Prettier)                                                    |
+| UI components        | shadcn/ui (Radix + Tailwind, components copied into the repo)                           |
 
 ---
 
 ## 3. Tech Stack
 
-| Layer                | Choice                                                                                                                                               |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework            | Next.js (App Router) + TypeScript                                                                                                                    |
-| UI                   | shadcn/ui (Radix primitives + Tailwind), Lucide icons, Inter font, Sonner toasts, shadcn Calendar and Data Table (TanStack Table)                    |
-| Editor               | TipTap (comments, issue descriptions, wiki pages)                                                                                                    |
-| Drag and drop        | dnd-kit                                                                                                                                              |
-| Command palette      | shadcn/ui Command (built on cmdk)                                                                                                                    |
-| Data fetching        | Server Actions + route handlers, TanStack Query for client caching                                                                                   |
-| Validation           | Zod (shared between client and server)                                                                                                               |
-| ORM / migrations     | Drizzle ORM + drizzle-kit                                                                                                                            |
-| Database             | PostgreSQL 16                                                                                                                                        |
-| Auth                 | Custom: email codes, DB-backed sessions, `otplib` for TOTP                                                                                           |
-| Background jobs      | `pg-boss` (Postgres-backed queue, no Redis needed)                                                                                                   |
-| Email                | Nodemailer over SMTP (your own server or any provider)                                                                                               |
-| File storage         | RustFS (S3 API, https://rustfs.com)                                                                                                                  |
-| AI                   | Vercel AI SDK with the Anthropic provider (swappable for any OpenAI-compatible endpoint, e.g. a local Ollama); structured outputs validated with Zod |
-| Embeddings / vectors | pgvector inside Postgres; embedding model via Voyage AI or a local model (Claude has no embeddings endpoint)                                         |
-| Reverse proxy / TLS  | Caddy (automatic HTTPS)                                                                                                                              |
-| Lint / format        | Biome (one tool, `biome ci` in CI); `tsc --noEmit` for types                                                                                         |
-| Tests                | Vitest (unit), Playwright (e2e for auth and key flows)                                                                                               |
-| Observability        | Pino logs, optional Sentry or GlitchTip (self-hosted)                                                                                                |
+| Layer               | Choice                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Framework           | Next.js (App Router) + TypeScript                                                                                                 |
+| UI                  | shadcn/ui (Radix primitives + Tailwind), Lucide icons, Inter font, Sonner toasts, shadcn Calendar and Data Table (TanStack Table) |
+| Editor              | TipTap (comments, issue descriptions, wiki pages)                                                                                 |
+| Drag and drop       | dnd-kit                                                                                                                           |
+| Command palette     | shadcn/ui Command (built on cmdk)                                                                                                 |
+| Data fetching       | Server Actions + route handlers, TanStack Query for client caching                                                                |
+| Validation          | Zod (shared between client and server)                                                                                            |
+| ORM / migrations    | Drizzle ORM + drizzle-kit                                                                                                         |
+| Database            | PostgreSQL 16                                                                                                                     |
+| Auth                | Custom: email codes, DB-backed sessions, `otplib` for TOTP                                                                        |
+| Background jobs     | `pg-boss` (Postgres-backed queue, no Redis needed)                                                                                |
+| Email               | Nodemailer over SMTP (your own server or any provider)                                                                            |
+| File storage        | RustFS (S3 API, https://rustfs.com)                                                                                               |
+| Reverse proxy / TLS | Caddy (automatic HTTPS)                                                                                                           |
+| Lint / format       | Biome (one tool, `biome ci` in CI); `tsc --noEmit` for types                                                                      |
+| Tests               | Vitest (unit), Playwright (e2e for auth and key flows)                                                                            |
+| Observability       | Pino logs, optional Sentry or GlitchTip (self-hosted)                                                                             |
 
 ---
 
@@ -88,7 +84,7 @@ Browser ──HTTPS──> Caddy ──> Next.js app (web + API)
                                └── Worker process (pg-boss: emails, digests, cleanup)
 ```
 
-**Docker Compose services:** `caddy`, `app`, `worker` (same image, different command), `postgres` (use the `pgvector/pgvector:pg16` image), `rustfs` (image `rustfs/rustfs`), and optionally `ollama` if you want fully local models.
+**Docker Compose services:** `caddy`, `app`, `worker` (same image, different command), `postgres` (use the `postgres:16` image) and `rustfs` (image `rustfs/rustfs`).
 
 **Suggested repo layout**
 
@@ -96,7 +92,7 @@ Browser ──HTTPS──> Caddy ──> Next.js app (web + API)
 /app            routes (auth, w/[workspace]/..., api)
 /components/ui  shadcn/ui components (owned by the repo, tuned for density)
 /components     feature components
-/lib            auth, permissions, email, storage, search, ai, utils
+/lib            auth, permissions, email, storage, search, utils
 /db             schema, migrations, seed
 /jobs           pg-boss job handlers
 /emails         email templates
@@ -146,50 +142,11 @@ There is no public signup. A user record can only be created by accepting an inv
 
 ---
 
-### AI Assistant Design
-
-**Principles**
-
-1. **Suggest, never act.** AI output is always shown as a preview (accept, edit, discard). The model has no write tools; only the user's own click performs a change.
-2. **Opt-in and transparent.** Off by default. A workspace owner enables it in settings, which shows a clear note that the relevant text is sent to the configured AI provider. Individual features can be switched off.
-3. **Permission-aware.** Anything sent to the model (including search results for Q&A) is filtered by what the requesting user may see. Issue and page text is treated as untrusted input (prompt-injection safe: no write tools, outputs validated with Zod, rendered through the normal sanitizer).
-4. **Cheap by default.** A fast, low-cost model handles small tasks (classification, field suggestions, rewriting); a stronger model handles summaries, planning and Q&A. Models are set by environment variables. Results are cached by source hash, input size is capped, and each workspace has a monthly token budget.
-5. **Degrades gracefully.** If AI is off, over budget, or the provider is down, the rest of the app is unaffected and the AI buttons simply hide or show a short message.
-6. **Provider-agnostic.** All calls go through one `lib/ai` layer, so the provider or model can change without touching features. The API key lives only in server environment variables or Docker secrets.
-
-**Feature catalog**
-
-| #   | Feature                           | Where it appears                                                 | What it does                                                                                                                                             | Model tier          |
-| --- | --------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| 1   | **Smart create**                  | Quick-create dialog                                              | Paste rough notes, a bug report or an email; get a proposed title, description, type, priority and labels (or several issues). User edits, then creates. | Fast                |
-| 2   | **Writing help**                  | Editor `/ai` menu and selection toolbar (issues, comments, wiki) | Improve, shorten, fix grammar, change tone, continue writing, translate (e.g. English and Japanese), draft acceptance criteria.                          | Fast                |
-| 3   | **Summaries and "catch me up"**   | Issue header, long threads                                       | TL;DR of description, comments and activity; "what changed since I last looked". TL;DR is cached by source hash.                                         | Strong              |
-| 4   | **Field suggestions**             | Create and edit dialogs                                          | Suggested labels, type and priority shown as chips the user can accept.                                                                                  | Fast                |
-| 5   | **Duplicate and related finder**  | On create, plus a "Similar issues" panel                         | Finds similar issues using embeddings; one click to link as `relates` or `duplicates`.                                                                   | Embeddings          |
-| 6   | **Epic and story breakdown**      | Child issues section                                             | Suggests child issues with titles and short descriptions; user ticks the ones to create.                                                                 | Strong              |
-| 7   | **Natural-language filters**      | Search bar, board and list filters                               | "My open bugs in this sprint" becomes ordinary filter chips (a validated filter object, never raw SQL).                                                  | Fast                |
-| 8   | **Ask the workspace**             | Command palette ("Ask")                                          | Q&A over issues and wiki pages with cited sources; read-only; uses hybrid full-text plus vector search.                                                  | Strong + embeddings |
-| 9   | **Estimate hints**                | Estimate field                                                   | Shows how similar completed issues were estimated and how long they took. Hint only.                                                                     | Embeddings          |
-| 10  | **Sprint planning assistant**     | Start-sprint dialog                                              | Suggests backlog items that fit capacity (from recent velocity); flags blocked, oversized or unestimated issues.                                         | Strong              |
-| 11  | **Sprint report and retro draft** | Complete-sprint dialog                                           | Writes a sprint summary (done, carried over, notable blockers) and can create a retro page from the wiki template.                                       | Strong              |
-| 12  | **Meeting notes to issues**       | Wiki page toolbar                                                | Extracts action items, previews them as issues (assignee from @mentions), creates the chosen ones with a backlink to the page.                           | Strong              |
-| 13  | **Page helpers**                  | Wiki page toolbar                                                | Page TL;DR, draft a page from an outline or template, "explain this selection".                                                                          | Strong              |
-
-**Technical shape**
-
-- Text features stream through route handlers (server-sent events). Structured features return validated JSON.
-- **Embeddings pipeline:** on issue or page save, a debounced `pg-boss` job re-embeds only if the content hash changed. Pages are chunked by heading (about 500 tokens per chunk). A backfill CLI command embeds existing content.
-- **Retrieval:** hybrid ranking that combines Postgres full-text rank with vector similarity (reciprocal rank fusion), then filtered by access (workspace, space access) before anything reaches the model.
-- **Usage control:** every call writes a row to `ai_requests` (tokens, feature, status; no prompt or output text). Budget and per-user rate limits are checked before each call.
-- **UI conventions:** a small sparkle icon marks AI actions; generated text carries an "AI draft" lozenge until edited and accepted; suggestions appear in an inline preview with Accept, Edit and Discard.
-
----
-
 ## 5. Database Design (Final)
 
 ### 5.1 Conventions
 
-- **PostgreSQL 16** with extensions `citext`, `pg_trgm`, `vector` (pgvector); `gen_random_uuid()` is built in.
+- **PostgreSQL 16** with extensions `citext`, `pg_trgm`; `gen_random_uuid()` is built in.
 - **Primary keys:** `uuid` default `gen_random_uuid()`. Join tables use composite PKs. `issue_events` uses `bigint generated always as identity`.
 - **Timestamps:** `timestamptz`, default `now()`. Every table has `created_at`; mutable tables also have `updated_at` (maintained by a shared trigger).
 - **Emails:** `citext`, stored lowercase.
@@ -203,24 +160,22 @@ There is no public signup. A user record can only be created by accepting an inv
 
 ### 5.2 Enums
 
-| Enum                | Values                                                                                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `workspace_role`    | `owner`, `member`                                                                                                                                                                                |
-| `issue_type`        | `epic`, `story`, `task`, `bug`, `subtask`                                                                                                                                                        |
-| `issue_status`      | `todo`, `in_progress`, `done`                                                                                                                                                                    |
-| `issue_priority`    | `highest`, `high`, `medium`, `low`, `lowest`                                                                                                                                                     |
-| `link_type`         | `blocks`, `relates`, `duplicates`                                                                                                                                                                |
-| `sprint_state`      | `planned`, `active`, `completed`                                                                                                                                                                 |
-| `sprint_outcome`    | `completed`, `incomplete_to_backlog`, `incomplete_to_sprint`, `removed`                                                                                                                          |
-| `issue_event_type`  | `created`, `field_changed`, `status_changed`, `assigned`, `sprint_changed`, `parent_changed`, `label_added`, `label_removed`, `link_added`, `link_removed`, `comment_added`, `attachment_added`  |
-| `space_access`      | `none`, `view`, `edit`, `admin`                                                                                                                                                                  |
-| `mention_source`    | `issue`, `comment`, `page`, `page_comment`                                                                                                                                                       |
-| `notification_type` | `assigned`, `mentioned`, `replied`, `commented`, `status_changed`, `page_commented`                                                                                                              |
-| `star_target`       | `project`, `space`                                                                                                                                                                               |
-| `attachment_status` | `pending`, `ready`                                                                                                                                                                               |
-| `digest_frequency`  | `off`, `daily`                                                                                                                                                                                   |
-| `ai_feature`        | `smart_create`, `writing_help`, `summary`, `field_suggestions`, `duplicates`, `breakdown`, `nl_filter`, `ask`, `estimate_hint`, `sprint_plan`, `sprint_report`, `meeting_actions`, `page_helper` |
-| `embedding_source`  | `issue`, `page`                                                                                                                                                                                  |
+| Enum                | Values                                                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workspace_role`    | `owner`, `member`                                                                                                                                                                               |
+| `issue_type`        | `epic`, `story`, `task`, `bug`, `subtask`                                                                                                                                                       |
+| `issue_status`      | `todo`, `in_progress`, `done`                                                                                                                                                                   |
+| `issue_priority`    | `highest`, `high`, `medium`, `low`, `lowest`                                                                                                                                                    |
+| `link_type`         | `blocks`, `relates`, `duplicates`                                                                                                                                                               |
+| `sprint_state`      | `planned`, `active`, `completed`                                                                                                                                                                |
+| `sprint_outcome`    | `completed`, `incomplete_to_backlog`, `incomplete_to_sprint`, `removed`                                                                                                                         |
+| `issue_event_type`  | `created`, `field_changed`, `status_changed`, `assigned`, `sprint_changed`, `parent_changed`, `label_added`, `label_removed`, `link_added`, `link_removed`, `comment_added`, `attachment_added` |
+| `space_access`      | `none`, `view`, `edit`, `admin`                                                                                                                                                                 |
+| `mention_source`    | `issue`, `comment`, `page`, `page_comment`                                                                                                                                                      |
+| `notification_type` | `assigned`, `mentioned`, `replied`, `commented`, `status_changed`, `page_commented`                                                                                                             |
+| `star_target`       | `project`, `space`                                                                                                                                                                              |
+| `attachment_status` | `pending`, `ready`                                                                                                                                                                              |
+| `digest_frequency`  | `off`, `daily`                                                                                                                                                                                  |
 
 ### 5.3 Tables
 
@@ -521,62 +476,6 @@ Indexes: `(page_id, created_at)`.
 
 Indexes: `(user_id, created_at desc)`, `(user_id) WHERE read_at IS NULL`, `(created_at) WHERE email_pending`.
 
-#### AI
-
-**`ai_settings`**: `workspace_id` (PK, FK workspaces, cascade), `enabled` boolean default false, `embeddings_enabled` boolean default false, `disabled_features` ai_feature[] default `{}`, `monthly_token_budget` bigint (null = unlimited), `updated_by` (FK users), `updated_at`. No row means AI is off.
-
-**`ai_requests`** (usage log; no prompt or output text is stored)
-
-| Column                      | Type        | Notes                                                         |
-| --------------------------- | ----------- | ------------------------------------------------------------- |
-| id                          | uuid        | PK                                                            |
-| workspace_id                | uuid        | FK workspaces, cascade                                        |
-| user_id                     | uuid        | FK users                                                      |
-| feature                     | ai_feature  |                                                               |
-| model                       | text        | model id used                                                 |
-| input_tokens, output_tokens | int         |                                                               |
-| latency_ms                  | int         |                                                               |
-| status                      | text        | CHECK in `ok`, `error`, `blocked_budget`, `blocked_rate`      |
-| issue_id, page_id           | uuid        | nullable, for context only (no FK, so logs survive deletions) |
-| accepted                    | boolean     | whether the user applied the suggestion (quality metric)      |
-| rating                      | smallint    | -1 or 1, optional thumbs                                      |
-| created_at                  | timestamptz |                                                               |
-
-Indexes: `(workspace_id, created_at)` (monthly budget = `SUM(input_tokens + output_tokens)` for the month), `(user_id, created_at)` for rate limits.
-
-**`ai_summaries`** (cache)
-
-| Column       | Type        | Notes                                                   |
-| ------------ | ----------- | ------------------------------------------------------- |
-| id           | uuid        | PK                                                      |
-| workspace_id | uuid        | FK workspaces, cascade                                  |
-| target_type  | text        | CHECK in `issue`, `page`, `sprint`                      |
-| target_id    | uuid        |                                                         |
-| kind         | text        | e.g. `tldr`, `sprint_report`                            |
-| content_text | text        |                                                         |
-| source_hash  | text        | hash of the inputs; a mismatch means the cache is stale |
-| model        | text        |                                                         |
-| created_by   | uuid        | FK users, nullable                                      |
-| created_at   | timestamptz |                                                         |
-
-UNIQUE `(target_type, target_id, kind)`; replaced when `source_hash` changes. A cached summary is only returned to users who can access the target. "Catch me up" is computed on demand and not cached (it depends on the user's last visit).
-
-**`embeddings`**
-
-| Column                 | Type             | Notes                                                                                 |
-| ---------------------- | ---------------- | ------------------------------------------------------------------------------------- |
-| id                     | uuid             | PK                                                                                    |
-| workspace_id           | uuid             | FK workspaces, cascade                                                                |
-| source_type            | embedding_source |                                                                                       |
-| source_id              | uuid             | issue or page id (polymorphic, cleaned up by the delete code paths and a nightly job) |
-| chunk_index            | smallint         | 0 for issues, per heading chunk for pages                                             |
-| content_hash           | text             | skip re-embedding when unchanged                                                      |
-| embedding              | vector(1024)     | dimension set by the chosen model; changing models means re-embedding                 |
-| model                  | text             |                                                                                       |
-| created_at, updated_at | timestamptz      |                                                                                       |
-
-UNIQUE `(source_type, source_id, chunk_index)`. Indexes: HNSW `(embedding vector_cosine_ops)`, btree `(workspace_id)`. Chunk text is not stored: it is re-read from the source row at query time, which keeps access checks authoritative. Search results are joined back to `issues` or `pages` and filtered by access before use.
-
 #### Search and jobs
 
 - No separate search tables. Search uses the generated `search_vector` columns and trigram indexes (5.6).
@@ -682,7 +581,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 
 - Init Next.js + TypeScript, Biome (lint + format; enable the `next` and `react` rule domains), Tailwind, path aliases
 - Optional pre-commit hook (lefthook) running `biome check --staged`
-- Docker Compose: Postgres (pgvector image from the start), RustFS, app, worker, Caddy; `.env` handling and secrets
+- Docker Compose: Postgres 16, RustFS, app, worker, Caddy; `.env` handling and secrets
 - Drizzle setup, first migration, seed script
 - pg-boss worker process and a test job
 - SMTP email sending with a template system (React Email or MJML) and a local mail catcher (Mailpit) for dev
@@ -892,45 +791,7 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 
 ---
 
-### Phase 10: AI Assistant (3 weeks)
-
-**Goal:** useful, safe, opt-in AI that saves typing and finds things, without ever changing data on its own. Ships in three slices so each is usable on its own.
-
-**Skills:** `ai-features` (write first), `permissions`, `testing`
-
-**10a. Foundation and quick wins (1 week)**
-
-- `lib/ai` provider layer (Vercel AI SDK, Anthropic by default, OpenAI-compatible option); model names and keys from env; fast and strong tiers
-- `ai_settings`, `ai_requests`, budget and rate-limit checks, owner settings page with the data-sharing notice and per-feature switches
-- Streaming route handler plus structured-output helper (Zod)
-- Shared UI: sparkle action button, preview card (Accept, Edit, Discard), "AI draft" lozenge
-- Features 1-4: smart create, writing help (including translation), summaries and "catch me up", field suggestions
-
-**10b. Embeddings and retrieval (1 week)**
-
-- `vector` extension migration, `embeddings` table, HNSW index
-- Embedding provider setting (Voyage AI or local); debounced `pg-boss` embed jobs; chunking for pages; backfill CLI; nightly orphan cleanup
-- Hybrid search (full-text plus vector, reciprocal rank fusion) with access filtering
-- Features 5-9: duplicate and related finder, epic breakdown, natural-language filters, ask-the-workspace Q&A with citations, estimate hints
-
-**10c. Sprint and wiki intelligence (1 week)**
-
-- `ai_summaries` cache
-- Features 10-13: sprint planning assistant (velocity from `sprint_issue_history`), sprint report and retro draft, meeting notes to issues, page helpers
-- Usage page for owners (tokens per feature and per month, acceptance rate)
-
-**Quality and safety tasks**
-
-- Small evaluation set (about 30 fixtures) run with Vitest: schema validity, key fields present, no crash on empty or huge inputs
-- Prompt-injection tests (issue text that tries to give the model orders must not cause any write or leak)
-- Permission tests: a user cannot get content from a space or workspace they cannot access via Q&A, similar issues, or cached summaries
-- Budget exhaustion and provider outage behaviour: the app keeps working
-
-**Done when:** an owner can enable AI, create an issue from pasted notes, see duplicates before creating, get a thread summary, ask a question and get cited answers, plan and close a sprint with generated suggestions and a retro page; usage is logged and the budget stops further calls when exceeded.
-
----
-
-### Phase 11: Hardening, Deployment and Launch (1.5 weeks)
+### Phase 10: Hardening, Deployment and Launch (1.5 weeks)
 
 **Goal:** safe to run for real users.
 
@@ -940,7 +801,6 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 
 - Security review: CSRF protection on mutations, security headers (CSP), cookie flags, upload validation, authorization tests for every route
 - Rate limits on all sensitive endpoints
-- AI review: injection and permission tests green, budget and rate limits verified, API key not exposed to the client bundle
 - Automated Postgres backups (`pg_dump` nightly + WAL optional) and RustFS bucket backup, **tested restore**
 - Log rotation, health check endpoint, uptime monitoring, error tracking
 - Production Compose file, zero-downtime-ish deploys (build, migrate, restart), documented runbook
@@ -1004,13 +864,6 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 | rail (custom)                         | rail             |
 | `--radius`                            | 4px              |
 
-**AI in the UI**
-
-- One small sparkle icon (Lucide `Sparkles`) marks every AI action; AI never appears as a chat sidebar taking up space
-- AI output is shown in a bordered preview block with Accept / Edit / Discard; accepted text becomes ordinary content
-- "AI draft" lozenge (bg-subtle, text-muted) on unaccepted generated text; no special colors
-- Ask-the-workspace lives in the command palette, answers show cited issue and page chips
-
 **Key screens:** board with subtle-gray columns; backlog with collapsible sprint sections; issue detail as a ~60% right-side panel (left: content, right: field list); Slack-style comments with one-level indented replies; wiki page with a 760px column and margin comment markers; single-card login with 6-digit input.
 
 ---
@@ -1029,7 +882,6 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 - Signed, short-lived file URLs; type and size validation on upload
 - Secrets only in env or Docker secrets; never in the repo
 - Dependency updates and `npm audit` in CI
-- AI: API keys only in server env or Docker secrets; AI off by default per workspace; retrieval and summaries filtered by the user's access; issue and page text treated as untrusted (no write tools, validated outputs); prompts and outputs not logged, only token counts; per-user rate limits and a workspace token budget
 
 ---
 
@@ -1040,7 +892,6 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 - **Updates:** `docker compose pull && up -d` after migrations; keep the previous image tagged for rollback
 - **Monitoring:** health endpoint plus an external uptime check; disk-space alerts (uploads and DB growth)
 - **Email:** use a reputable SMTP relay if deliverability is a problem; always set SPF, DKIM, DMARC
-- **AI:** the server needs outbound HTTPS to the AI provider (or the embedding provider); for fully private operation run Ollama in Compose and point `lib/ai` at it (needs more RAM, and a GPU for larger chat models). Watch provider spend with the usage page and set a provider-side spend limit as well
 
 ---
 
@@ -1058,13 +909,12 @@ Each phase ends with a working, deployable increment. Estimates assume one full-
 | 7     | Wiki                                | 2.5      |
 | 8     | Sprints and backlog                 | 2        |
 | 9     | Board, list, search, palette        | 1.5      |
-| 10    | AI assistant                        | 3        |
-| 11    | Hardening and launch                | 1.5      |
-|       | **Total**                           | **19.5** |
+| 10    | Hardening and launch                | 1.5      |
+|       | **Total**                           | **16.5** |
 
-A solo build realistically lands at **17-21 weeks** with the AI phase (about 14-17 weeks for the core alone). This is longer than the earlier rough guess because it now includes the wiki, the design system, and proper hardening. If you need an earlier usable version, ship after **Phase 6 plus the board from Phase 9** as an internal alpha (about 10 weeks), then add the wiki and sprints.
+A solo build realistically lands at **14-17 weeks**. This is longer than the earlier rough guess because it now includes the wiki, the design system, and proper hardening. If you need an earlier usable version, ship after **Phase 6 plus the board from Phase 9** as an internal alpha (about 10 weeks), then add the wiki and sprints.
 
-**Suggested cut order if time runs short:** AI features 9, 12 and 13 first, then burndown chart, digest emails, saved filters, wiki templates, inline page comments.
+**Suggested cut order if time runs short:** burndown chart, digest emails, saved filters, wiki templates, inline page comments.
 
 ---
 
@@ -1078,10 +928,6 @@ A solo build realistically lands at **17-21 weeks** with the AI phase (about 14-
 | Email deliverability                                                                   | Configure SPF, DKIM, DMARC early; test with real inboxes in Phase 0                                                                       |
 | Data loss on self-hosting                                                              | Automated backups plus a tested restore in Phase 10                                                                                       |
 | Permission leaks across workspaces                                                     | Central `can()` helper, workspace-scoped queries, authorization tests                                                                     |
-| AI cost runaway                                                                        | Fast model by default, caching by source hash, input caps, per-workspace monthly budget, provider-side spend limit                        |
-| Prompt injection through issue or page text                                            | No write tools, preview-and-confirm for every change, validated structured outputs, sanitized rendering                                   |
-| Private data sent to a third party                                                     | Opt-in per workspace with clear notice, per-feature switches, option to use a local model through an OpenAI-compatible endpoint           |
-| Wrong or invented AI answers                                                           | Cited sources in Q&A, "AI draft" labels, human accept step, small evaluation set                                                          |
 | AI-written code that looks right but is subtly wrong (auth, permissions, sprint logic) | Project skills with explicit rules, tests before moving on, mandatory human review of high-risk code (section 13), small commits per task |
 | Model drifts from the plan or invents its own conventions                              | `CLAUDE.md` plus project skills loaded every session; update them whenever a mistake repeats                                              |
 | Too many AI tools bloat context or add supply-chain risk                               | Adopt tools one at a time per section 13.9, keep only those that measurably help, pin versions, read install steps                        |
@@ -1100,7 +946,6 @@ A solo build realistically lands at **17-21 weeks** with the AI phase (about 14-
 7. SSO (OIDC/SAML), audit log export
 8. Mobile-friendly PWA and push notifications
 9. Instance admin UI (create workspaces, deactivate users) and a "members can invite" setting
-10. Deeper AI: assignee suggestions from history, AI standup digest emails, confirm-before-apply AI actions (bulk edits), an MCP server so external assistants can read and file issues
 
 ---
 
@@ -1120,7 +965,7 @@ This project is built with an AI coding model (for example Claude Code), with yo
 
 ```
 # Project: lightweight Jira + wiki
-Stack: Next.js (App Router), TypeScript, Postgres + pgvector, Drizzle, Tailwind, shadcn/ui, Biome, Vitest, Playwright
+Stack: Next.js (App Router), TypeScript, Postgres 16, Drizzle, Tailwind, shadcn/ui, Biome, Vitest, Playwright
 Plan: read project-plan.md; the current phase is stated in docs/phase.md (update it when a phase starts and ends)
 
 ## Commands
@@ -1147,14 +992,13 @@ Project skills are in .claude/skills (project-conventions, db-schema-drizzle, au
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------- | -------------- |
 | `project-conventions` | Folder layout, Biome rules, naming, Zod at boundaries, server actions vs route handlers, no `dark:` classes, commit style | 0          | all            |
 | `testing`             | Vitest and Playwright patterns, data factories, what to test per phase, how to run tests against a throwaway database     | 0          | all            |
-| `deploy-selfhost`     | Compose files, Caddy, backups and restore, migration and rollback steps                                                   | 0          | 0, 11          |
+| `deploy-selfhost`     | Compose files, Caddy, backups and restore, migration and rollback steps                                                   | 0          | 0, 10          |
 | `auth-and-sessions`   | Invite-only registration, email codes, TOTP, session cookies, hashing rules, no account enumeration, rate limits          | 1          | 1, 11          |
-| `db-schema-drizzle`   | The section 5 schema, how to add a migration, what lives in SQL triggers vs app code, soft-delete and rank patterns       | 1          | 1-10           |
-| `permissions`         | The single `can()` helper, workspace scoping on every query, the authorization test pattern                               | 2          | 2-11           |
+| `db-schema-drizzle`   | The section 5 schema, how to add a migration, what lives in SQL triggers vs app code, soft-delete and rank patterns       | 1          | 1-9            |
+| `permissions`         | The single `can()` helper, workspace scoping on every query, the authorization test pattern                               | 2          | 2-10           |
 | `shadcn-ui-density`   | Token mapping, compact sizes, customizing shadcn components, Lozenge, Priority icon, Issue key chip                       | 2          | 2, 3, 9        |
 | `editor-tiptap`       | Shared TipTap config: mentions, issue chips, uploads, inline comment anchors, JSON plus text twin                         | 3          | 3, 4, 7        |
 | `sprints-and-ranking` | Sprint state machine, completion transaction, `sprint_issue_history`, fractional ranking                                  | 8          | 8, 9           |
-| `ai-features`         | `lib/ai` layer, suggest-only rule, budget checks, injection-safe prompts, evaluation fixtures                             | 10         | 10             |
 
 **Existing skills to use:** `frontend-design` for every screen (so the UI stays dense and intentional rather than generic), and `skill-creator` to write and test the project skills above.
 
@@ -1185,7 +1029,6 @@ Project skills are in .claude/skills (project-conventions, db-schema-drizzle, au
 - File uploads and downloads (signed URLs, type and size checks)
 - Sprint completion and rank rebalancing transactions
 - Wiki publish and conflict handling
-- AI prompts, retrieval filters and budget enforcement
 - Dockerfiles, Compose, Caddy, backup scripts
 
 ### 13.5 Tools to Give the Model
@@ -1225,7 +1068,7 @@ As the repository grows, an AI model tends to forget the structure, re-read the 
 | **Graphify** | Turns a project (code, SQL schemas, docs, PDFs, images) into a persistent, queryable knowledge graph. The agent asks "what connects X to Y", "trace the path between A and B", "explain Z" instead of grepping. Code is parsed locally with tree-sitter (about 40 languages) with no LLM or embeddings; docs, PDFs and images get a semantic pass using your model. Produces `graph.html`, `GRAPH_REPORT.md` and `graph.json` in `graphify-out/`. Relationships are labelled EXTRACTED, INFERRED or AMBIGUOUS. Installs a skill and hook for Claude Code (`graphify install --project`), updates incrementally, and can expose MCP. | Understanding how auth, permissions, schema and routes connect; fast orientation for a fresh session; seeing which areas a change touches | After Phase 2-3, when there is real code to map | The official PyPI package is `graphifyy` (double y); other `graphify*` packages are not affiliated, and several GitHub repos share the name, so confirm the official one first. Start with the default install (it nudges the agent to query the graph); the optional strict mode blocks the first raw file read and is worth trying only after that. Add `graphify-out/` to `.gitignore` at first; decide later whether to commit `GRAPH_REPORT.md`. |
 | **Serena**   | Open-source toolkit (MCP server) that gives the agent IDE-like tools built on language servers: find symbols and references, and make symbol-level edits instead of reading whole files and doing string replacements. Supports TypeScript and JavaScript among 30+ languages.                                                                                                                                                                                                                                                                                                                                                      | Refactors, rename and find-usages across files, targeted edits in a larger codebase, saving tokens                                        | After Phase 3, once the codebase has some size  | Its own documentation says it adds little for very small tasks or when writing code from scratch. Needs `uv` and the TypeScript language server; it starts a small local dashboard.                                                                                                                                                                                                                                                                   |
 | **Context7** | MCP server (also a CLI and a skill) that pulls version-specific library documentation and examples into the prompt, so the model stops using outdated or invented APIs. Exposes two tools: resolve a library name to an id, then query its docs.                                                                                                                                                                                                                                                                                                                                                                                    | Next.js, Drizzle, shadcn/ui, TipTap, Zod, otplib, pg-boss, Playwright: libraries whose APIs change                                        | From day 1 (Phase 0)                            | Add a rule to `CLAUDE.md` so it is used automatically. A free API key gives higher rate limits. Library documentation is community contributed, so verify important details. Your library questions are sent to Context7's service, so keep secrets out of them. Also listed in the Claude Code plugin directory.                                                                                                                                     |
-| **Repomix**  | Packs a whole repository into one AI-friendly file (XML or Markdown) with token counts, optional `--compress`, and `.gitignore` awareness.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | One-off snapshots: giving a whole-repo view to a chat model for an architecture or security review, or a briefing for a new tool          | Occasionally (for example before Phase 11)      | Not needed day to day when the agent can read files. Exclude `.env`, secrets and `graphify-out/`, and check the output for secrets before sharing it anywhere.                                                                                                                                                                                                                                                                                        |
+| **Repomix**  | Packs a whole repository into one AI-friendly file (XML or Markdown) with token counts, optional `--compress`, and `.gitignore` awareness.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | One-off snapshots: giving a whole-repo view to a chat model for an architecture or security review, or a briefing for a new tool          | Occasionally (for example before Phase 10)      | Not needed day to day when the agent can read files. Exclude `.env`, secrets and `graphify-out/`, and check the output for secrets before sharing it anywhere.                                                                                                                                                                                                                                                                                        |
 
 **Built into Claude Code (no third-party install)**
 
@@ -1249,6 +1092,6 @@ As the repository grows, an AI model tends to forget the structure, re-read the 
 | Phase 0                            | Context7 plus the `CLAUDE.md` rule; Biome-on-edit hook; destructive-command guard       | Fewer wrong or outdated API calls; formatting never needs a fix-up commit                                                                                                                                                                       |
 | Phase 2-3 (about 30+ source files) | Graphify in default mode; Serena with the TypeScript language server                    | Run the same 3 tasks (for example "add a field to issues end to end", "rename a helper used in many files", "explain how an invite is accepted") with and without each tool; keep it only if it cuts tokens or time, or avoids wrong-file edits |
 | Phase 3 onward                     | `reviewer` subagent run before each commit                                              | It finds real problems (missing workspace scope, missing `can()`, missing tests) more often than it produces noise                                                                                                                              |
-| Before Phase 11                    | Repomix snapshot (secrets excluded) for an independent architecture and security review | Review findings are tracked in `docs/phase.md`                                                                                                                                                                                                  |
+| Before Phase 10                    | Repomix snapshot (secrets excluded) for an independent architecture and security review | Review findings are tracked in `docs/phase.md`                                                                                                                                                                                                  |
 
 Keep this list short: a tool that is not clearly helping after a week is removed.

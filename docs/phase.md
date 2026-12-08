@@ -22,7 +22,7 @@ without losing data, and with the side panel showing exactly what the full page 
 - [ ] One shared `IssueView` fed by `getIssueViewData` for both the full page and the side sheet
 - [ ] Read/edit mode with local drafts, navigation warnings and an `expectedUpdatedAt` conflict check
 - [ ] Upload queue with per-file progress, cancel and retry; client-side validation before any request
-- [ ] Deployment proof for uploads on the `files.` subdomain (Phase 11, `deploy-selfhost`)
+- [ ] Deployment proof for uploads on the `files.` subdomain (Phase 10, `deploy-selfhost`)
 
 ## Done when
 
@@ -31,10 +31,9 @@ works; the Playwright flow (create → format → save → reload → upload) pa
 
 ## Notes / decisions made during this phase
 
-- **Decisions taken:** explicit Save with local drafts (no autosave); "Smart create" removed until
-  real AI lands in Phase 10a; uploads presign against `RUSTFS_PUBLIC_ENDPOINT` (the `files.` subdomain
-  in production) and the live browser proof belongs to Phase 11; coverage is a Vitest integration
-  suite plus `e2e/issue-flow.spec.ts`.
+- **Decisions taken:** explicit Save with local drafts (no autosave); uploads presign against
+  `RUSTFS_PUBLIC_ENDPOINT` (the `files.` subdomain in production) and the live browser proof belongs
+  to Phase 10; coverage is a Vitest integration suite plus `e2e/issue-flow.spec.ts`.
 - **One loader, one view.** `lib/issues/view-data.ts` builds everything the issue screen needs;
   `app/w/[ws]/issues/[KEY-N]/page.tsx` calls it during render and `IssueSheet` (board, backlog,
   issues list) calls it through `getIssueViewAction`. Both render `components/issues/issue-view.tsx`,
@@ -49,7 +48,7 @@ works; the Playwright flow (create → format → save → reload → upload) pa
 - **Comment files** are stored under `commentId`, so they are loaded by `listForComments` and rendered
   as chips under the comment; `linkToComment` now requires the caller to own the comment, own the
   files and have finished uploading them.
-- **Still Phase 11:** proving one real upload and download behind Caddy, and CI e2e (this spec needs
+- **Still Phase 10:** proving one real upload and download behind Caddy, and CI e2e (this spec needs
   the dev stack; it signs in with a database-written login code so it does not need Mailpit).
 
 ---
@@ -115,9 +114,7 @@ Board and list handle a few thousand issues smoothly; search returns issues and 
 - **Data, not fixtures.** `formatDate`/`formatDateTime` moved to `lib/format/date.ts` and
   `parseIssueKey` to `lib/utils.ts`; the shell loads the real signed-in user; home, storage,
   profile, 2FA, project settings, pickers and both sprint screens now read Postgres instead of
-  `lib/mock`. The `DEMO`/`ENG` alias flip is gone. **Still on fixtures:** the AI settings and AI
-  usage pages (`lib/mock/api`), which belong to Phase 10 — they need `ai_settings` feature mapping,
-  provider/model and per-day `ai_requests` aggregation that Phase 10 defines.
+  `lib/mock`. The `DEMO`/`ENG` alias flip is gone.
 
 ---
 
@@ -174,7 +171,7 @@ A full cycle works: plan, start, work, complete, with correct rollover and a sum
     table has per-row Start, Edit and Delete.
 - Playwright e2e runs against the local dev stack via `pnpm e2e` (login spec: full sign-in
   through the real code email via Mailpit, plus an unknown-email negative). CI e2e stays in
-  Phase 11 (needs Mailpit and a seeded database). `e2e/global-setup.ts` clears dev rate-limit
+  Phase 10 (needs Mailpit and a seeded database). `e2e/global-setup.ts` clears dev rate-limit
   counters before each run so repeated runs never exhaust the 5/hour code budget.
 - `POST /api/auth/login-code` returns 429 `rate_limited` when the rate limit trips (checked
   before the user lookup, so surfacing it is safe); the login form shows a specific

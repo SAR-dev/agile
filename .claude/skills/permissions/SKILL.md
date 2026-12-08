@@ -1,7 +1,7 @@
 ---
 
 name: permissions
-description: Authorization rules for the lightweight Jira + wiki project - the single can() helper, workspace scoping, roles (owner, member), wiki space access, and the authorization test pattern. Use this skill whenever you write or change a server action, route handler, query, API endpoint, background job, search, AI retrieval, file download, notification, or anything that reads or writes data belonging to a workspace, project, issue, comment, page or attachment, even if it looks like a read-only change.
+description: Authorization rules for the lightweight Jira + wiki project - the single can() helper, workspace scoping, roles (owner, member), wiki space access, and the authorization test pattern. Use this skill whenever you write or change a server action, route handler, query, API endpoint, background job, search, file download, notification, or anything that reads or writes data belonging to a workspace, project, issue, comment, page or attachment, even if it looks like a read-only change.
 ---
 
 # Permissions
@@ -28,21 +28,20 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 
 ## Default matrix (change here and in tests together)
 
-| Action                                                         | Owner                               | Member                   |
-| -------------------------------------------------------------- | ----------------------------------- | ------------------------ |
-| Manage workspace settings, AI settings                         | yes                                 | no                       |
-| Invite, remove members, change roles                           | yes                                 | no                       |
-| Create, archive, edit project settings                         | yes                                 | no                       |
-| Create and edit issues, labels, links, watchers                | yes                                 | yes                      |
-| Delete (soft) an issue                                         | yes                                 | own reported issues only |
-| Create sprints, start and complete sprints, move issues        | yes                                 | yes                      |
-| Comment, edit own comment, react                               | yes                                 | yes                      |
-| Delete a comment                                               | any                                 | own only                 |
-| Upload and download attachments on accessible issues and pages | yes                                 | yes                      |
-| Create a space, change space access                            | yes                                 | space admin only         |
-| View pages                                                     | per space access                    | per space access         |
-| Edit pages and page comments                                   | per space access                    | per space access         |
-| Use AI features                                                | if enabled and feature not disabled | same                     |
+| Action                                                         | Owner            | Member                   |
+| -------------------------------------------------------------- | ---------------- | ------------------------ |
+| Manage workspace settings                                      | yes              | no                       |
+| Invite, remove members, change roles                           | yes              | no                       |
+| Create, archive, edit project settings                         | yes              | no                       |
+| Create and edit issues, labels, links, watchers                | yes              | yes                      |
+| Delete (soft) an issue                                         | yes              | own reported issues only |
+| Create sprints, start and complete sprints, move issues        | yes              | yes                      |
+| Comment, edit own comment, react                               | yes              | yes                      |
+| Delete a comment                                               | any              | own only                 |
+| Upload and download attachments on accessible issues and pages | yes              | yes                      |
+| Create a space, change space access                            | yes              | space admin only         |
+| View pages                                                     | per space access | per space access         |
+| Edit pages and page comments                                   | per space access | per space access         |
 
 ## The access flow for every action
 
@@ -60,7 +59,7 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 ## Scoping queries
 
 - Use the scoped helpers (`issuesInWorkspace(ctx)`, `pagesVisibleTo(ctx)`); do not write a bare `where id = ?` on tenant tables.
-- Lists, search, notifications, mentions autocomplete, activity feeds, the command palette and AI retrieval must all be filtered by workspace and, for the wiki, by space access.
+- Lists, search, notifications, mentions autocomplete, activity feeds, the command palette must all be filtered by workspace and, for the wiki, by space access.
 - Pre-signed file URLs are issued only after an access check on the parent issue or page, and expire in minutes.
 - Background jobs carry the ids they need and re-check access (or use a scope stored when the job was created) rather than trusting stale payloads.
 

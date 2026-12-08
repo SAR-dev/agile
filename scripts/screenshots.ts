@@ -56,8 +56,6 @@ const ROUTES: readonly string[] = [
   "/w/demo/settings",
   "/w/demo/settings/members",
   "/w/demo/settings/invites",
-  "/w/demo/settings/ai",
-  "/w/demo/settings/ai/usage",
   "/w/demo/settings/storage",
 ];
 

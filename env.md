@@ -20,7 +20,6 @@ All environment access is centralised in `lib/env.ts` (Zod-parsed once at startu
 | `RUSTFS_PUBLIC_ENDPOINT`                  | value of `RUSTFS_ENDPOINT`                         | Phase 9b             | Endpoint used **only to presign**: the host a browser is given for upload and download URLs. Production sets `https://files.<DOMAIN>`, which the Caddy `files.` site proxies to RustFS with the path unchanged (rewriting it breaks the signature). Bucket CORS is set from `APP_URL`. |
 | `RUSTFS_BUCKET`                           | `attachments`                                      | Phase 5              | Bucket name.                                                                                                                                                                                                                                                                           |
 | `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY` | `dev` / `dev-secret-change-me`                     | Phase 5 secret       | RustFS credentials. Replace in production.                                                                                                                                                                                                                                             |
-| `AI_PROVIDER_KEY`                         | empty                                              | Optional (Phase 10)  | AI provider API key. Leave empty to disable AI features.                                                                                                                                                                                                                               |
 
 ## Where values come from
 
@@ -41,4 +40,4 @@ The Neon marketplace integration also injects `POSTGRES_URL`, `POSTGRES_URL_NON_
 - Never commit real secrets, real email addresses or production URLs to fixtures/tests; use `*.example.test`.
 - Generate secrets with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 - Keep `.env*`, `.vercel/` and `secrets/` ignored; only `.env.example` is committed.
-- Treat `AUTH_SECRET`, `TOTP_ENC_KEY`, `SMTP_PASS`, `RUSTFS_SECRET_KEY` and `AI_PROVIDER_KEY` as secrets requiring a manual review before rotation.
+- Treat `AUTH_SECRET`, `TOTP_ENC_KEY`, `SMTP_PASS`, `RUSTFS_SECRET_KEY` as secrets requiring a manual review before rotation.

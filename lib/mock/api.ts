@@ -1,6 +1,4 @@
 import {
-  AI_SETTINGS,
-  AI_USAGE,
   CURRENT_USER,
   INVITES,
   ISSUES,
@@ -17,8 +15,6 @@ import {
   WORKSPACES,
 } from "@/lib/mock/data";
 import type {
-  AiSettings,
-  AiUsageDay,
   Invite,
   Issue,
   Member,
@@ -109,13 +105,7 @@ export const mockApi = {
 
   storageFiles: async (_workspaceId: string): Promise<StorageFile[]> => STORAGE_FILES,
 
-  aiUsage: async (_workspaceId: string): Promise<AiUsageDay[]> => AI_USAGE,
-
-  aiSettings: async (_workspaceId: string): Promise<AiSettings> => AI_SETTINGS,
-
   pendingInvite: async (token: string): Promise<PendingInvite | undefined> => PENDING_INVITES[token],
-
-  tokensUsed: async (_workspaceId: string): Promise<number> => AI_USAGE.reduce((sum, day) => sum + day.tokens, 0),
 
   storageUsed: async (_workspaceId: string): Promise<number> => STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
 };

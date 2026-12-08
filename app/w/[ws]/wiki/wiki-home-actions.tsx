@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
 import { createSpaceAction } from "@/app/actions/wiki";
-import { SparklesButton } from "@/components/ai/sparkles-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -121,8 +120,6 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
           </div>
         </DialogContent>
       </Dialog>
-
-      <SparklesButton label="Ask AI" onClick={() => toast.success("Ask AI is ready — pick a page to ask about")} />
 
       {isOwner ? (
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>

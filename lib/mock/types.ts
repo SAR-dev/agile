@@ -174,25 +174,6 @@ export interface StorageFile {
   kind: "image" | "document" | "archive";
 }
 
-export interface AiUsageDay {
-  date: string;
-  requests: number;
-  tokens: number;
-  accepted: number;
-  errors: number;
-}
-
-export interface AiSettings {
-  enabled: boolean;
-  features: Record<string, boolean>;
-  embeddings: boolean;
-  indexed: number;
-  totalItems: number;
-  budget: number;
-  provider: string;
-  model: string;
-}
-
 export interface PendingInvite {
   token: string;
   workspace: Workspace;

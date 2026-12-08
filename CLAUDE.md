@@ -5,7 +5,7 @@ Read the plan section named in the task before writing code. If code and plan di
 
 ## Stack
 
-Next.js (App Router) + TypeScript (strict), PostgreSQL 16 + pgvector, Drizzle ORM, Tailwind + shadcn/ui,
+Next.js (App Router) + TypeScript (strict), PostgreSQL 16, Drizzle ORM, Tailwind + shadcn/ui,
 TipTap editor, dnd-kit, Zod, pg-boss (jobs), RustFS (S3 files), Nodemailer (SMTP), Biome, Vitest, Playwright.
 
 ## Commands
@@ -26,12 +26,11 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 2. Every query is scoped by workspace. Authorize with `can()` from `lib/permissions`. Never trust ids from the client.
 3. Validate all input with Zod at the boundary (server actions, route handlers, env).
 4. Light theme only. No `dark:` classes. Use design tokens, never raw hex colors in components.
-5. Rich text, uploads, and AI output are untrusted: sanitize, check type and size, validate structure.
+5. Rich text and uploads are untrusted: sanitize, check type and size, validate structure.
 6. Secrets only come from environment variables. Never log codes, tokens, or secrets.
 7. Migrations are reviewed by a human before they are applied anywhere except the local dev database.
-8. AI features only suggest. Nothing the model produces is saved without a user action.
-9. Work on the dev database only. Production credentials never enter this session.
-10. Ask before: adding a dependency, deleting data, destructive shell commands, changing the schema design.
+8. Work on the dev database only. Production credentials never enter this session.
+9. Ask before: adding a dependency, deleting data, destructive shell commands, changing the schema design.
 
 ## Project skills (in `.claude/skills/`)
 
@@ -40,7 +39,7 @@ Use `design-system` (Warm Paper tokens, components, patterns) for every UI chang
 
 ## Where to look in docs/project-plan.md
 
-Access model and AI design: section 4 | Database: section 5 | Phases: section 6 | Design tokens: `design-system` skill (supersedes section 7 colors)
+Access model: section 4 | Database: section 5 | Phases: section 6 | Design tokens: `design-system` skill (supersedes section 7 colors)
 Security checklist: section 8 | Hosting: section 9 | AI-assisted workflow: section 13
 
 ## Tools

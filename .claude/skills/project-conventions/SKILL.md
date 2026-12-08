@@ -14,7 +14,7 @@ Consistency matters more than cleverness here: one person will maintain this cod
 app/            routes (auth, w/[workspace]/..., api)
 components/ui/  shadcn/ui components (owned by the repo, tuned for density)
 components/     feature components
-lib/            auth, permissions, email, storage, search, ai, env, utils
+lib/            auth, permissions, email, storage, search, env, utils
 db/             schema (one file per domain), migrations, seed
 jobs/           pg-boss job handlers
 emails/         email templates
@@ -32,7 +32,7 @@ Put business logic in `lib/` (plain functions that take a context and input). Se
 ## Server actions vs route handlers
 
 - **Server action:** a mutation triggered by a form or button in the UI.
-- **Route handler:** streaming (AI, SSE), file endpoints (presigned URLs, downloads), health check, and anything called by something other than our own UI.
+- **Route handler:** streaming (SSE), file endpoints (presigned URLs, downloads), health check, and anything called by something other than our own UI.
 - Every action and handler follows the same order: parse input with Zod, get the session, authorize with `can()`, do the work in a transaction if it writes more than one row, revalidate, return a typed result.
 
 ```ts

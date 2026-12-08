@@ -38,7 +38,7 @@ The seeded local workspace is `demo`, project `DEMO`, user `owner@example.test`.
 
 ## Local services
 
-Postgres (pgvector), RustFS (S3-compatible object store) and Mailpit run via Docker Compose. `scripts/dev-up.sh` creates development-only secrets and starts the stack with the `dev` profile:
+Postgres 16, RustFS (S3-compatible object store) and Mailpit run via Docker Compose. `scripts/dev-up.sh` creates development-only secrets and starts the stack with the `dev` profile:
 
 ```bash
 bash scripts/dev-up.sh

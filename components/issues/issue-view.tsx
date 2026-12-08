@@ -16,7 +16,6 @@ import {
   toggleWatcherAction,
   updateIssueAction,
 } from "@/app/actions/issues";
-import { AiStrip } from "@/components/ai/ai-strip";
 import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
@@ -601,7 +600,6 @@ export function IssueView({
               />
             </Suspense>
           </section>
-          <AiStrip />
           <ChildIssues
             issues={children}
             onAdd={() => setChildOpen(true)}

@@ -1,8 +1,5 @@
-import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { db } from "@/db/index";
-import { aiSettings } from "@/db/schema/ai";
 import { formatDate } from "@/lib/format/date";
 import * as issueService from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -56,12 +53,11 @@ export default async function SearchPage({
     if (exact) redirect(`/w/${workspace.slug}/issues/${formatIssueKey(exact.projectKey, exact.number)}`);
   }
 
-  const [hits, projects, spaces, members, aiRow] = await Promise.all([
+  const [hits, projects, spaces, members] = await Promise.all([
     globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50 }),
     projectService.listForWorkspace(ctx, workspace.id),
     spaceService.listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
-    db.select({ enabled: aiSettings.enabled }).from(aiSettings).where(eq(aiSettings.workspaceId, workspace.id)).limit(1),
   ]);
 
   const issueResults = hits.issues.map((issue) => ({
@@ -98,7 +94,6 @@ export default async function SearchPage({
         projectOptions={projects.map((project) => ({ value: project.key, label: project.name }))}
         spaceOptions={spaces.map((space) => ({ value: space.key, label: space.name }))}
         peopleOptions={members.map((member) => ({ value: member.id, label: member.name }))}
-        aiEnabled={aiRow?.[0]?.enabled ?? false}
         base={`/w/${workspace.slug}`}
       />
     </>

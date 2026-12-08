@@ -26,7 +26,6 @@ const schema = z.object({
   RUSTFS_BUCKET: z.string().default(process.env.NODE_ENV === "test" ? "attachments-test" : "attachments"),
   RUSTFS_ACCESS_KEY: z.string().default("dev"),
   RUSTFS_SECRET_KEY: z.string().default("dev-secret-change-me"),
-  AI_PROVIDER_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

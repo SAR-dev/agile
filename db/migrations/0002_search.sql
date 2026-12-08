@@ -12,7 +12,6 @@ ALTER TABLE "pages" ADD COLUMN "search_vector" tsvector GENERATED ALWAYS AS (
 ) STORED;--> statement-breakpoint
 CREATE INDEX "pages_search_idx" ON "pages" USING gin ("search_vector");--> statement-breakpoint
 CREATE INDEX "pages_title_trgm_idx" ON "pages" USING gin ("title" gin_trgm_ops);--> statement-breakpoint
-CREATE INDEX "embeddings_embedding_hnsw_idx" ON "embeddings" USING hnsw ("embedding" vector_cosine_ops);--> statement-breakpoint
 -- Partial unique indexes (section 5.5)
 CREATE UNIQUE INDEX "sprints_one_active_per_project_idx" ON "sprints" ("project_id") WHERE "state" = 'active';--> statement-breakpoint
 CREATE UNIQUE INDEX "invites_one_active_per_email_idx" ON "invites" ("workspace_id", "email") WHERE "accepted_at" IS NULL AND "revoked_at" IS NULL;--> statement-breakpoint

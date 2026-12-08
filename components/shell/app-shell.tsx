@@ -1,6 +1,5 @@
 import {
   Bell,
-  ChartColumn,
   CircleDot,
   Columns3,
   FileText,
@@ -16,7 +15,6 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Timer,
   User,
   Users,
@@ -116,8 +114,6 @@ const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>>
   general: SlidersHorizontal,
   members: Users,
   invites: Mail,
-  ai: Sparkles,
-  usage: ChartColumn,
   storage: HardDrive,
   profile: User,
   security: ShieldCheck,

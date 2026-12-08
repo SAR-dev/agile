@@ -78,12 +78,11 @@ export function accountPageFromPath(pathname: string): "profile" | "security" | 
   return page === "profile" || page === "security" || page === "notifications" ? page : undefined;
 }
 
-/** `/w/acme/settings/ai/usage` → `usage` (which workspace-settings nav item is active). */
+/** `/w/acme/settings/invites` → `invites` (which workspace-settings nav item is active). */
 export function settingsNavFromPath(pathname: string): string {
   const parts = segments(pathname);
   if (parts[0] !== "w" || parts[2] !== "settings") return "general";
   const [first, second] = [parts[3], parts[4]];
-  if (first === "ai") return second === "usage" ? "usage" : "ai";
   if (first === "members" || first === "invites" || first === "storage") return first;
   return "general";
 }

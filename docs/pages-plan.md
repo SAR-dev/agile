@@ -51,16 +51,14 @@ Companion to `project-plan.md`. It lists every page (route), who can see it, wha
 | 28                              | General                    | `/w/[ws]/settings`                      | 2                |
 | 29                              | Members                    | `/w/[ws]/settings/members`              | 2                |
 | 30                              | Invites                    | `/w/[ws]/settings/invites`              | 2                |
-| 31                              | AI settings                | `/w/[ws]/settings/ai`                   | 10               |
-| 32                              | AI usage                   | `/w/[ws]/settings/ai/usage`             | 10               |
-| 33                              | Storage                    | `/w/[ws]/settings/storage`              | 5                |
+| 31                              | Storage                    | `/w/[ws]/settings/storage`              | 5                |
 | **System**                      |                            |                                         |                  |
-| 34                              | Not found (404)            | n/a                                     | 2                |
-| 35                              | Error (500)                | n/a                                     | 2                |
-| 36                              | No workspace access        | `/no-access`                            | 1                |
-| 37                              | Maintenance (static)       | served by Caddy                         | 11               |
+| 32                              | Not found (404)            | n/a                                     | 2                |
+| 33                              | Error (500)                | n/a                                     | 2                |
+| 34                              | No workspace access        | `/no-access`                            | 1                |
+| 35                              | Maintenance (static)       | served by Caddy                         | 10               |
 
-37 entries (36 real pages, one has no UI). Section 10 lists the dialogs and panels, section 11 the emails.
+35 entries (34 real pages, one has no UI). Section 10 lists the dialogs and panels, section 11 the emails.
 
 ---
 
@@ -73,11 +71,11 @@ Companion to `project-plan.md`. It lists every page (route), who can see it, wha
 - _Home:_ Starred items, Recent.
 - _Issues area:_ Starred projects, All projects; inside a project: Board, Backlog, Issues, Epics, Sprints, Settings.
 - _Wiki area:_ Spaces list; inside a space: page tree with drag to reorder, "+ Page", Space settings.
-- _Settings area:_ General, Members, Invites, AI, AI usage, Storage.
+- _Settings area:_ General, Members, Invites, Storage.
 
 **Top bar (40px):** breadcrumb, search box that opens the command palette (`⌘K`), **+ Create** button, notification bell, avatar.
 
-**Always available:** command palette (go to issue or page, run actions, Ask AI), create-issue dialog (`C`), keyboard shortcut help (`?`).
+**Always available:** command palette (go to issue or page, run actions), create-issue dialog (`C`), keyboard shortcut help (`?`).
 
 ---
 
@@ -151,7 +149,7 @@ Companion to `project-plan.md`. It lists every page (route), who can see it, wha
   - **Recently viewed:** issues and wiki pages.
   - **Starred:** projects and spaces.
   - **Recent wiki updates.**
-- **Actions:** "Catch me up" (AI summary of what changed since last visit, if enabled), quick create.
+- **Actions:** quick create.
 - **Empty states:** no projects yet shows "Create your first project" to owners and "Ask an owner to create a project" to members.
 
 ### 11. Projects list (`/w/[ws]/projects`)
@@ -162,7 +160,6 @@ Companion to `project-plan.md`. It lists every page (route), who can see it, wha
 ### 12. Search results (`/w/[ws]/search?q=`)
 
 - **Shows:** query box, tabs **All / Issues / Pages**, filters (project, space, type, status, assignee, updated date). Issue results: key, title with highlighted snippet, status, assignee, project. Page results: title, space and path, snippet, last editor and date. Key lookup (`ENG-42`) jumps straight to the issue.
-- **Actions:** "Ask AI about this" (if enabled), natural-language filter box for issue results.
 - **Empty:** "No results" with a hint about spelling or filters.
 
 ### 13. Notifications (`/w/[ws]/notifications`)
@@ -242,7 +239,7 @@ The same content as the side panel (below), with a wider layout and a breadcrumb
 ### 22. Wiki home (`/w/[ws]/wiki`)
 
 - **Shows:** space cards (icon, name, description, page count, last updated), "Recently updated pages", "Starred", "My drafts" (unpublished edits).
-- **Actions:** open space, star, **Create space** (owners), search the wiki, "Ask AI".
+- **Actions:** open space, star, **Create space** (owners), search the wiki.
 
 ### 23. Space overview (`/w/[ws]/wiki/[space]`)
 
@@ -290,16 +287,7 @@ The same content as the side panel (below), with a wider layout and a breadcrumb
 - **Shows:** tabs **Pending** and **History**. Pending: email, role, invited by, sent date, expires in, actions. History: accepted (who and when), revoked, expired.
 - **Actions:** **Invite people** (dialog: paste one or many emails, choose role), resend, revoke, copy invite link (optional). Daily invite cap is shown when close to the limit.
 
-### 31. AI settings (`/w/[ws]/settings/ai`)
-
-- **Shows:** master switch (off by default), the data-sharing notice (which text is sent to the AI provider), per-feature switches (smart create, writing help, summaries, duplicates, breakdown, natural-language filters, Ask, sprint planning, sprint report, meeting actions, page helpers), embeddings switch and indexing status (how many items indexed, "Reindex"), monthly token budget, provider and model status (configured or not, no keys shown).
-- **Actions:** toggle features, set budget, start reindex.
-
-### 32. AI usage (`/w/[ws]/settings/ai/usage`)
-
-- **Shows:** this month's tokens against the budget, chart by day, table by feature (requests, tokens, acceptance rate, errors), and optionally by user.
-
-### 33. Storage (`/w/[ws]/settings/storage`)
+### 31. Storage (`/w/[ws]/settings/storage`)
 
 - **Shows:** total attachment storage used, breakdown by project and by type, list of largest files with uploader and where attached.
 - **Actions:** open the file's parent, delete a file.
@@ -308,19 +296,19 @@ The same content as the side panel (below), with a wider layout and a breadcrumb
 
 ## 9. System Pages
 
-### 34. Not found (404)
+### 32. Not found (404)
 
 - Short message, "Go to home" button. Used for missing pages **and** for anything the user may not access (never reveals existence).
 
-### 35. Error (500)
+### 33. Error (500)
 
 - "Something went wrong", a reference id for the logs, Retry and Home buttons.
 
-### 36. No workspace access (`/no-access`)
+### 34. No workspace access (`/no-access`)
 
 - Shown to a signed-in user with no memberships (for example after being removed): "You're not a member of any workspace. Ask an owner for an invite." and Sign out.
 
-### 37. Maintenance (static)
+### 35. Maintenance (static)
 
 - A plain static page served by Caddy during deploys or restores: "Back shortly".
 
@@ -328,24 +316,23 @@ The same content as the side panel (below), with a wider layout and a breadcrumb
 
 ## 10. Dialogs, Panels and Overlays (not separate routes)
 
-| Overlay                    | Opened from                                                  | Shows                                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Issue side panel**       | click an issue anywhere (URL keeps `?selected=KEY-N`)        | Full issue content (see page 21), expand to full page                                                                                                          |
-| **Create issue**           | `C`, + Create                                                | Project, type, title, description, assignee, priority, labels, sprint, parent, estimate; AI "Smart create" (paste notes), suggested fields, duplicate warnings |
-| **Command palette**        | `⌘K`                                                         | Search issues and pages, go to project or space, run actions, **Ask AI** answer with cited sources                                                             |
-| **Create project**         | Projects list                                                | Name, key (auto-suggested, editable), lead                                                                                                                     |
-| **Link issue**             | issue panel                                                  | Link type dropdown, issue search                                                                                                                               |
-| **Start sprint**           | backlog                                                      | Name, dates, goal, AI planning suggestions (capacity and velocity, risks)                                                                                      |
-| **Complete sprint**        | board or backlog                                             | Counts of done and unfinished issues, choose destination for unfinished (backlog or a sprint), AI summary preview                                              |
-| **Invite people**          | members or invites                                           | Emails (many allowed), role                                                                                                                                    |
-| **Create space**           | wiki home                                                    | Name, key, default access                                                                                                                                      |
-| **Move page**              | page menu                                                    | Space and parent picker                                                                                                                                        |
-| **Inline comment popover** | selected text on a page                                      | Thread, reply box, resolve                                                                                                                                     |
-| **Image and file preview** | click an attachment                                          | Lightbox for images, download for files                                                                                                                        |
-| **AI preview card**        | any AI action                                                | Suggested text or structure with Accept, Edit, Discard; "AI draft" label                                                                                       |
-| **Confirm dialogs**        | delete, archive, remove member, disable 2FA, restore version | Plain description of the effect, destructive button in danger color                                                                                            |
-| **Keyboard shortcuts**     | `?`                                                          | List of shortcuts                                                                                                                                              |
-| **Toasts**                 | any action                                                   | Short success or error feedback with Undo where possible                                                                                                       |
+| Overlay                    | Opened from                                                  | Shows                                                                                         |
+| -------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| **Issue side panel**       | click an issue anywhere (URL keeps `?selected=KEY-N`)        | Full issue content (see page 21), expand to full page                                         |
+| **Create issue**           | `C`, + Create                                                | Project, type, title, description, assignee, priority, labels, sprint, parent, estimate       |
+| **Command palette**        | `⌘K`                                                         | Search issues and pages, go to project or space, run actions                                  |
+| **Create project**         | Projects list                                                | Name, key (auto-suggested, editable), lead                                                    |
+| **Link issue**             | issue panel                                                  | Link type dropdown, issue search                                                              |
+| **Start sprint**           | backlog                                                      | Name, dates, goal                                                                             |
+| **Complete sprint**        | board or backlog                                             | Counts of done and unfinished issues, choose destination for unfinished (backlog or a sprint) |
+| **Invite people**          | members or invites                                           | Emails (many allowed), role                                                                   |
+| **Create space**           | wiki home                                                    | Name, key, default access                                                                     |
+| **Move page**              | page menu                                                    | Space and parent picker                                                                       |
+| **Inline comment popover** | selected text on a page                                      | Thread, reply box, resolve                                                                    |
+| **Image and file preview** | click an attachment                                          | Lightbox for images, download for files                                                       |
+| **Confirm dialogs**        | delete, archive, remove member, disable 2FA, restore version | Plain description of the effect, destructive button in danger color                           |
+| **Keyboard shortcuts**     | `?`                                                          | List of shortcuts                                                                             |
+| **Toasts**                 | any action                                                   | Short success or error feedback with Undo where possible                                      |
 
 ---
 
@@ -390,8 +377,7 @@ Every notification email has a link to the notification settings.
 | 7     | All wiki pages (home, space overview, view, editor, history, space settings), inline comments, issue chips                                                     |
 | 8     | Backlog, sprints list, start and complete sprint dialogs, sprint report                                                                                        |
 | 9     | Board, issue list filters and saved filters, search results, command palette, home extended (active sprints, starred)                                          |
-| 10    | AI settings, AI usage, all AI strips and preview cards, Ask in the palette                                                                                     |
-| 11    | Maintenance page, empty-state and error-state polish, accessibility pass, keyboard shortcut help                                                               |
+| 10    | Maintenance page, empty-state and error-state polish, accessibility pass, keyboard shortcut help                                                               |
 
 ---
 

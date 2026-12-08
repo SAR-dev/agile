@@ -1,10 +1,9 @@
 "use client";
 
-import { FileText, Search, Sparkles, X } from "lucide-react";
+import { FileText, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { toast } from "sonner";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -112,7 +111,6 @@ export function SearchClient({
   projectOptions,
   spaceOptions,
   peopleOptions,
-  aiEnabled,
   base,
 }: {
   q: string;
@@ -122,7 +120,6 @@ export function SearchClient({
   projectOptions: Option[];
   spaceOptions: Option[];
   peopleOptions: Option[];
-  aiEnabled: boolean;
   base: string;
 }) {
   const router = useRouter();
@@ -162,21 +159,7 @@ export function SearchClient({
 
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-      <PageHeader
-        title="Search"
-        meta={q ? `Results for “${q}”` : "Search issues and wiki pages"}
-        actions={
-          <Button
-            variant="secondary"
-            disabled={!aiEnabled}
-            title={aiEnabled ? undefined : "AI is disabled for this workspace"}
-            onClick={() => toast.success("Asking AI", { description: q ? `About “${q}”` : "These search results" })}
-          >
-            <Sparkles className="size-4" aria-hidden="true" />
-            Ask AI about this
-          </Button>
-        }
-      />
+      <PageHeader title="Search" meta={q ? `Results for “${q}”` : "Search issues and wiki pages"} />
 
       <form onSubmit={submit} className="flex max-w-xl items-center gap-2">
         <Input name="q" defaultValue={q} placeholder="Search by word, title or key (e.g. ENG-42)" aria-label="Search query" />

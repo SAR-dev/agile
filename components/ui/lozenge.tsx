@@ -13,7 +13,6 @@ const lozengeVariants = cva(
         progress: "bg-status-progress-bg text-status-progress-fg",
         done: "bg-status-done-bg text-status-done-fg",
         danger: "bg-danger-subtle text-danger-strong",
-        ai: "bg-muted text-muted-foreground",
       },
     },
     defaultVariants: { tone: "neutral" },
@@ -41,14 +40,5 @@ function StatusLozenge({ status, className }: { status: StatusKey; className?: s
   );
 }
 
-/** Marks unaccepted AI-generated text. */
-function AiDraftLozenge({ className }: { className?: string }) {
-  return (
-    <Lozenge tone="ai" className={className}>
-      AI draft
-    </Lozenge>
-  );
-}
-
 export type { StatusKey };
-export { AiDraftLozenge, Lozenge, lozengeVariants, STATUS_META, StatusLozenge };
+export { Lozenge, lozengeVariants, STATUS_META, StatusLozenge };

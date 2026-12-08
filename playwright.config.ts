@@ -4,7 +4,7 @@ import { defineConfig } from "playwright/test";
  * End-to-end tests run against the running local dev stack
  * (`scripts/dev-up.sh` / docker compose): the app on localhost:4000 and
  * Mailpit on 11125, with the seeded demo workspace. CI does not run them
- * yet (it would need Mailpit and a seeded database); that is Phase 11.
+ * yet (it would need Mailpit and a seeded database); that is Phase 10.
  */
 export default defineConfig({
   testDir: "e2e",

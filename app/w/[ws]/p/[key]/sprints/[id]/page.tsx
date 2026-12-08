@@ -1,7 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AiPreviewCard } from "@/components/ai/ai-preview-card";
 import { BurndownChart } from "@/components/board/burndown-chart";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
 import { PageHeader } from "@/components/shell/page-header";
@@ -86,7 +85,6 @@ export default async function SprintReportPage({ params }: Props) {
     }),
   );
   const burndown = await sprintBurndown(ctx, workspace.id, project.key, sprint.id);
-  const summary = `${sprint.name} delivered ${pointsCompleted} of ${pointsCommitted} committed points across ${completed.length} completed issues. ${remaining.length} issues remain open; the team carried ${carried} into the backlog.`;
 
   return (
     <>
@@ -131,10 +129,6 @@ export default async function SprintReportPage({ params }: Props) {
         <section className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">Scope changes</h2>
           <ScopeChangeList changes={scopeChanges} />
-        </section>
-        <section className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">AI summary</h2>
-          <AiPreviewCard text={summary} title="Sprint retrospective draft" />
         </section>
       </div>
     </>

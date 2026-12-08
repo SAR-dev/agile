@@ -49,4 +49,3 @@ Board, list views, search and command palette. Reviewed at **1280px**; tick when
 ## Notes
 
 - Board drag, quick-filter interactions, palette keyboard navigation and the save-filter dialog need a manual pass — they are behavior, not layout.
-- The AI toggle on the search page still reads `ai_settings.enabled` (false by default) and lights up in Phase 10.
