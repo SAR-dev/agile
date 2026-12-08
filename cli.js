@@ -146,6 +146,11 @@ async function setSystemAdmin(args, role) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // Demotions lock every active admin row first (in id order, so two runs cannot deadlock). A concurrent demotion
+    // then waits here and re-reads the committed state, so the last-admin check below cannot be passed by both.
+    if (role === "user") {
+      await client.query("SELECT id FROM users WHERE system_role = 'admin' AND deactivated_at IS NULL ORDER BY id FOR UPDATE");
+    }
     const found = await client.query("SELECT id, system_role, deactivated_at FROM users WHERE email = $1", [email]);
     if (!found.rows[0]) throw new Error("No user with that email");
     if (found.rows[0].deactivated_at) throw new Error("The account is deactivated");

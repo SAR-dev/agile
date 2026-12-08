@@ -1,3 +1,4 @@
+import { desc } from "drizzle-orm";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
@@ -23,7 +24,7 @@ export default async function AdminPage() {
       .select({ id: users.id, name: users.name, email: users.email, systemRole: users.systemRole, deactivated: users.deactivatedAt })
       .from(users)
       .orderBy(users.name),
-    db.select().from(adminAudit).orderBy(adminAudit.createdAt).limit(50),
+    db.select().from(adminAudit).orderBy(desc(adminAudit.createdAt)).limit(50),
   ]);
 
   return (

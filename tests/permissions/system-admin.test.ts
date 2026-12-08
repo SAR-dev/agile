@@ -1,5 +1,6 @@
-import { execFileSync } from "node:child_process";
-import { eq } from "drizzle-orm";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
+import { eq, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
@@ -29,6 +30,15 @@ function cli(command: string, email: string): string {
     cwd: process.cwd(),
     env: { ...process.env, DATABASE_URL: env.TEST_DATABASE_URL },
     encoding: "utf8",
+  });
+}
+
+const execFileAsync = promisify(execFile);
+
+function cliAsync(command: string, email: string) {
+  return execFileAsync("node", ["cli.js", command, "--email", email], {
+    cwd: process.cwd(),
+    env: { ...process.env, DATABASE_URL: env.TEST_DATABASE_URL },
   });
 }
 
@@ -94,5 +104,23 @@ describe("system admin", () => {
 
     // With one admin left, demoting it must be refused.
     expect(() => cli("demote-admin", second)).toThrow();
+  });
+
+  it("never demotes the last admin when two demotions run at the same time", async () => {
+    const first = (await createUser()).email;
+    const second = (await createUser()).email;
+    cli("promote-admin", first);
+    cli("promote-admin", second);
+
+    // Repeat: before the admin rows were locked, about a quarter of runs demoted both.
+    for (let round = 0; round < 6; round++) {
+      await db
+        .update(users)
+        .set({ systemRole: "admin" })
+        .where(inArray(users.email, [first, second]));
+      await Promise.allSettled([cliAsync("demote-admin", first), cliAsync("demote-admin", second)]);
+      const remaining = await db.select({ id: users.id }).from(users).where(eq(users.systemRole, "admin"));
+      expect(remaining.length).toBe(1);
+    }
   });
 });
