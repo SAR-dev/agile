@@ -381,23 +381,26 @@ function CreateIssueDialog({
       descriptionJson: json ?? null,
       ...(estimate === null ? {} : { estimate }),
     });
-    setBusy(false);
     if (!result.ok) {
+      setBusy(false);
       setErrors(result.error.fields ?? {});
       setFormError(result.error.message);
       return;
     }
     const createdKey = formatIssueKey(result.data.projectKey, result.data.number);
+    // Finish staged uploads before offering the link to the new issue: navigating
+    // away mid-upload would abort the pending files and leave the issue incomplete.
+    if (staged.length > 0)
+      await uploadStaged(
+        result.data.id,
+        staged.map((entry) => entry.file),
+      );
     if (workspaceId && key) clearDraft(workspaceId, key);
     createdRef.current = true;
     onCreate?.(draft);
     reset();
     changeOpen(false);
-    if (staged.length > 0)
-      void uploadStaged(
-        result.data.id,
-        staged.map((entry) => entry.file),
-      );
+    setBusy(false);
     refresh();
     showCreated(createdKey);
   };

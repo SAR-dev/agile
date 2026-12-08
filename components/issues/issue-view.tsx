@@ -277,7 +277,9 @@ export function IssueView({
   const saveDescription = async () => {
     const editor = editorRef.current;
     if (!editor || saving) return;
-    const descriptionJson = editor.getJSON() as unknown as Record<string, unknown>;
+    // TipTap nodes can carry non-plain values; the server validator expects a
+    // JSON document, so normalise through JSON before crossing the action boundary.
+    const descriptionJson = JSON.parse(JSON.stringify(editor.getJSON())) as Record<string, unknown>;
     setSaving(true);
     // `expectedUpdatedAt` turns a lost update into a conflict that keeps this text.
     const result = await updateIssueAction({
@@ -590,7 +592,7 @@ export function IssueView({
                   draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, editor.getJSON(), base), 400);
                 }}
                 onUploadImage={(file) =>
-                  uploadIssueFile(issue.id, file)
+                  uploadIssueFile(issue.id, namedCopy(file, screenshotFileName(new Date())))
                     .then((view) => view.downloadUrl)
                     .catch((error) => {
                       toast.error(error instanceof Error ? error.message : "Image upload failed");

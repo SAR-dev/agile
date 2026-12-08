@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "playwright/test";
+import { expect, type Locator, type Page, test } from "playwright/test";
 import { createIssueWithKeyboard, signIn } from "./helpers";
 
 /**
@@ -14,35 +14,25 @@ test.beforeEach(async ({ context, baseURL }) => {
 /** A 1x1 PNG, enough for the editor and the upload path. */
 const PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
-/** Paste an image file into the element matching `selector`, like a pasted screenshot. */
-async function pasteImage(page: Page, selector: string) {
-  await page.evaluate(
-    ({ selector: target, base64 }) => {
-      const element = document.querySelector(target);
-      if (!element) throw new Error(`Nothing matches ${target}`);
-      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-      const data = new DataTransfer();
-      data.items.add(new File([bytes], "", { type: "image/png" }));
-      element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-    },
-    { selector, base64: PNG_BASE64 },
-  );
+/** Paste an image file into `target`, like a pasted screenshot. */
+async function pasteImage(target: Locator) {
+  await target.evaluate((element, base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, PNG_BASE64);
 }
 
-/** Drop a small text file on the element matching `selector`. */
-async function dropTextFile(page: Page, selector: string, name: string) {
-  await page.evaluate(
-    ({ selector: target, fileName }) => {
-      const element = document.querySelector(target);
-      if (!element) throw new Error(`Nothing matches ${target}`);
-      const data = new DataTransfer();
-      data.items.add(new File(["hello from the end-to-end test"], fileName, { type: "text/plain" }));
-      for (const type of ["dragenter", "dragover", "drop"]) {
-        element.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
-      }
-    },
-    { selector, fileName: name },
-  );
+/** Drop a small text file on `target`. */
+async function dropTextFile(target: Locator, name: string) {
+  await target.evaluate((element, fileName) => {
+    const data = new DataTransfer();
+    data.items.add(new File(["hello from the end-to-end test"], fileName, { type: "text/plain" }));
+    for (const type of ["dragenter", "dragover", "drop"]) {
+      element.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }
+  }, name);
 }
 
 async function openIssuePage(page: Page, summary: string): Promise<string> {
@@ -59,7 +49,7 @@ test("saves a description that contains a pasted image (1)", async ({ page }) =>
   await page.locator(".ProseMirror").click();
   const marker = `withimage${Date.now()}`;
   await page.keyboard.type(marker);
-  await pasteImage(page, ".ProseMirror");
+  await pasteImage(page.locator(".ProseMirror"));
   await expect(page.locator(".ProseMirror img")).toBeVisible();
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -76,7 +66,7 @@ test("the side sheet reflects a comment, an upload and repeated saves without a 
   await page.goto(`/w/demo/p/DEMO/issues?selected=${key}`);
   await page.waitForLoadState("networkidle");
   const sheet = page.locator('[data-slot="issue-sheet"]');
-  await expect(sheet.getByText("Attachments")).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Attachments" })).toBeVisible();
 
   // A posted comment shows up in the open sheet.
   const comment = `sheet comment ${Date.now()}`;
@@ -110,11 +100,11 @@ test("a file dropped on the attachment box is uploaded once, and one dropped els
   await openIssuePage(page, `Drop twice ${Date.now()}`);
 
   const onBox = `drop-box-${Date.now()}.txt`;
-  await dropTextFile(page, '[data-slot="attachment-dropzone"]', onBox);
+  await dropTextFile(page.locator('[data-slot="attachment-dropzone"]'), onBox);
   await expect(page.getByRole("button", { name: `Delete ${onBox}` })).toHaveCount(1);
 
   const elsewhere = `drop-page-${Date.now()}.txt`;
-  await dropTextFile(page, "h2:has-text('Attachments')", elsewhere);
+  await dropTextFile(page.getByRole("heading", { name: "Attachments" }), elsewhere);
   await expect(page.getByRole("button", { name: `Delete ${elsewhere}` })).toHaveCount(1);
 
   // Give a duplicate upload time to show up before trusting the counts.
@@ -163,11 +153,11 @@ test("the create dialog stages pasted and dropped files and attaches them on cre
   await dialog.getByLabel("Summary").fill(`Staged files ${Date.now()}`);
 
   await dialog.locator(".ProseMirror").click();
-  await pasteImage(page, '[data-slot="create-issue-dialog"] .ProseMirror');
+  await pasteImage(dialog.locator(".ProseMirror"));
   await expect(dialog.getByText(/screenshot-.*\.png/)).toBeVisible();
 
   const dropped = `staged-drop-${Date.now()}.txt`;
-  await dropTextFile(page, '[data-slot="create-issue-dialog"]', dropped);
+  await dropTextFile(dialog, dropped);
   await expect(dialog.getByText(dropped)).toBeVisible();
 
   await dialog.getByRole("button", { name: "Create issue" }).click();
