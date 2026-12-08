@@ -11,6 +11,12 @@ const schema = z.object({
   AUTH_SECRET: z.string().min(16).default("dev-only-auth-secret-change-me"),
   TOTP_ENC_KEY: z.string().min(32).default("dev-only-totp-encryption-key-change-me-000000"),
   APP_URL: z.string().url().default("http://localhost:4000"),
+  // Only enable when the app is exclusively behind Caddy, which overwrites
+  // X-Forwarded-For. Otherwise the app ignores the client-controllable header.
+  TRUST_PROXY: z
+    .string()
+    .default("0")
+    .transform((value) => value === "1" || value.toLowerCase() === "true"),
   SMTP_HOST: z.string().default("localhost"),
   SMTP_PORT: z.coerce.number().int().positive().default(11025),
   SMTP_USER: z.string().optional(),

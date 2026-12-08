@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
@@ -47,7 +48,7 @@ export function jsonFail(code: string, message: string, status = 400) {
   return NextResponse.json({ ok: false, error: { code, message } } satisfies ActionResult<never>, { status });
 }
 
-/** Typed errors become safe JSON; unexpected errors are logged without secrets. */
+/** Typed errors become safe JSON; unexpected ones are logged without secrets. */
 export function authError(error: unknown) {
   if (error instanceof RateLimitError) return jsonFail("rate_limited", "Too many attempts, try again later", 429);
   if (error instanceof ValidationError || error instanceof NotFoundError || error instanceof ForbiddenError) {
@@ -71,10 +72,27 @@ export function originGuard(request: Request) {
   return isAllowedOrigin(request) ? null : jsonFail("forbidden", "Invalid origin", 403);
 }
 
-/** Never trust a forwarded IP without checking that it looks like an address. */
+/**
+ * Rate-limit identity. X-Forwarded-For is only trustworthy when the app is
+ * exclusively behind Caddy (TRUST_PROXY=1), which overwrites it with the real
+ * client IP. Next.js otherwise leaves a client-sent value in place, so in
+ * local/unproxied deployments all such requests share one bucket — a forged
+ * header cannot buy a fresh rate-limit window.
+ */
 export function clientIp(request: Request): string {
-  const candidate = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? request.headers.get("x-real-ip") ?? "0.0.0.0";
-  return /^[0-9a-fA-F:.]+$/.test(candidate) ? candidate : "0.0.0.0";
+  if (env.TRUST_PROXY) {
+    const forwarded = request.headers.get("x-forwarded-for");
+    const hops = (forwarded ?? "")
+      .split(",")
+      .map((value) => value.trim().replace(/^\[|\]$/g, ""))
+      // Use the rightmost hop: Caddy writes a single value, and a chain left by
+      // another proxy must not let the client's first value win.
+      .reverse();
+    for (const hop of hops) {
+      if (isIP(hop)) return hop;
+    }
+  }
+  return "0.0.0.0";
 }
 
 export function userAgent(request: Request): string | undefined {

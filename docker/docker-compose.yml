@@ -11,6 +11,9 @@ services:
     env_file:
       - path: ../.env.production
         required: false
+    environment:
+      # Caddy is the only public entry point and overwrites X-Forwarded-For.
+      TRUST_PROXY: "1"
     depends_on:
       postgres:
         condition: service_healthy

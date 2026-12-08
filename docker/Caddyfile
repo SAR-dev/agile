@@ -14,7 +14,12 @@
 	}
 
 	handle {
-		reverse_proxy app:4000
+		reverse_proxy app:4000 {
+			# Overwrite any client-supplied value with the real peer address.
+			# The app only trusts X-Forwarded-For when TRUST_PROXY=1.
+			header_up X-Forwarded-For {client_ip}
+			header_up -X-Real-IP
+		}
 	}
 }
 
