@@ -4,7 +4,7 @@ A short walkthrough of the app for people invited to a workspace. For internals,
 
 ## Getting access
 
-This is an invitation-only app. There is no "create account" button. A workspace owner sends an invite by email; open the link, confirm the prefilled email address, choose a name and accept. If you already have an account, sign in first and then accept the invite from the link.
+The home page at `/` is a public overview of the product with a **Sign in** button; signed-in people skip it and land in their workspaces. This is an invitation-only app. There is no "create account" button. A workspace owner sends an invite by email; open the link, confirm the prefilled email address, choose a name and accept. If you already have an account, sign in first and then accept the invite from the link.
 
 ## Signing in and security
 

@@ -5,6 +5,7 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 ## Product scope
 
 - **Invitation only.** Accounts are created by accepting an invite or by the bootstrap CLI. No public signup, no self-service workspace creation. This keeps the app safe on a public server without an approval workflow.
+- **Public marketing page at `/`, still no signup.** Signed-out visitors see a static page that describes the product and links to `/login`; signed-in people are redirected to `/w` as before. The page never offers account creation. Its claims must stay inside the scope listed under "Deferred / explicitly out".
 - **One workspace role (`owner`, `member`).** All members see all projects. Wiki spaces add their own access levels. Per-project roles were deferred as unnecessary for the MVP.
 - **No AI assistant.** It was planned and then removed from scope; no AI tables, provider keys or generation UI exist. The AI-assisted _development_ tools (skills, Repomix, graphify) are unrelated.
 - **Light theme only**, Warm Paper tokens, dense 32px controls. Color is reserved for status, priority and type; no `dark:` variants.

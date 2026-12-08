@@ -21,7 +21,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 | Path                                | Purpose                                                                                                                     |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `app/`                              | Routes: `(auth)`, `w/[ws]`, `account`, `api`, `showcase`, error/loading pages                                               |
-| `components/`                       | Feature components (`issues/`, `wiki/`, `board/`, `shell/`, `settings/`, `auth/`)                                           |
+| `components/`                       | Feature components (`issues/`, `wiki/`, `board/`, `shell/`, `settings/`, `auth/`, `marketing/`)                             |
 | `components/ui/`                    | Hand-maintained shadcn-style primitives tuned for Warm Paper density                                                        |
 | `lib/`                              | Domain logic: `auth`, `permissions`, `issues`, `wiki`, `sprints`, `attachments`, `search`, `email`, `env`, `format`, `time` |
 | `db/`                               | Drizzle schema (`schema/*.ts`), SQL migrations + snapshots, seed, client                                                    |

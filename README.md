@@ -11,7 +11,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:4000. The component showcase is at http://localhost:4000/showcase.
+Open http://localhost:4000 (the marketing page for signed-out visitors; signed-in people are redirected to their workspaces). The component showcase is at http://localhost:4000/showcase.
 
 Other commands:
 
