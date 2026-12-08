@@ -8,7 +8,7 @@ import { projects } from "@/db/schema/projects";
 import { type AttachmentView, listForComments } from "@/lib/attachments/service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { diffMentions, parseMentions } from "./mentions";
 import type { CreateCommentInput, UpdateCommentInput } from "./schemas";
@@ -84,7 +84,7 @@ async function commentInIssue(issueId: string, commentId: string) {
 /** comment:edit is member-allowed in can(), so ownership is enforced here as well. */
 function assertAuthor(ctx: Ctx, workspaceId: string, authorId: string, action: "comment:edit" | "comment:delete"): void {
   assertCan(ctx, action, { workspaceId, ownerId: authorId });
-  if (action === "comment:edit" && ctx.userId !== authorId && ctx.memberships.get(workspaceId) !== "owner") {
+  if (action === "comment:edit" && ctx.userId !== authorId && !isOwnerIn(ctx, workspaceId)) {
     throw new ForbiddenError("Forbidden");
   }
 }

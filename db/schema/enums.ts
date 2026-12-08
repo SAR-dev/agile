@@ -34,3 +34,4 @@ export const notificationType = pgEnum("notification_type", [
 export const starTarget = pgEnum("star_target", ["project", "space"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);
 export const digestFrequency = pgEnum("digest_frequency", ["off", "daily"]);
+export const systemRole = pgEnum("system_role", ["user", "admin"]);

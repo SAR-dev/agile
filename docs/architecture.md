@@ -34,9 +34,9 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 ## Request lifecycle
 
 1. **Session** — `lib/auth/session.ts` reads `__Host-session` (HttpOnly, Secure, SameSite=Lax, 30 days), hashes it, and loads the user. Sessions with `mfa_pending = true` are only usable by the 2FA endpoints.
-2. **Context** — `getCtx()` (`lib/permissions/ctx.ts`) builds `{ userId, memberships }` once per request.
+2. **Context** — `getCtx()` (`lib/permissions/ctx.ts`) builds `{ userId, memberships, systemRole }` once per request.
 3. **Authorization** — `can()` / `assertCan()` (`lib/permissions/can.ts`) is the only permission helper. Resolve the workspace from the resource itself, never from a client-supplied slug; outsider access returns _not found_, not _forbidden_.
-4. **Scoped queries** — helpers in `lib/db/scope.ts` join through `projects.workspace_id`; wiki reads additionally apply space access (`none | view | edit | admin`).
+4. **Scoped queries** — helpers in `lib/db/scope.ts` join through `projects.workspace_id`; wiki reads additionally apply space access (`none | view | edit | admin`). `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` are the only places that may widen scope for a system admin.
 5. **Validation** — Zod schemas at the boundary (`app/actions/*`, `app/api/*`, `lib/*/schemas.ts`, `lib/env.ts`). Failures become typed `ActionResult` errors, never raw exceptions.
 6. **Mutation** — multi-row changes run in a Drizzle transaction; activity events and notifications are written last. Server actions call `revalidatePath` via `refreshWorkspacePages()`.
 7. **CSRF** — state-changing route handlers check `Origin` (`lib/auth/http.ts`); server actions use Next's built-in same-origin check. Sensitive endpoints use the Postgres fixed-window limiter (`lib/auth/rate-limit.ts`, `rateLimitGuard()`).
@@ -46,16 +46,17 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 - Invitation only: a user is created by accepting an invite or by `cli.js create-workspace`. There is no signup route.
 - Login is a 6-digit email code or magic link, stored as HMAC/SHA-256 hashes, single use, 10-minute lifetime, five attempts, with a 60-second resend cooldown and per-email/per-IP rate limits.
 - Optional TOTP 2FA: encrypted secret, replay protection by time step, one-time recovery codes, and session-id rotation after enabling/disabling.
-- Session listing and revocation live under `/account/security`; cookie flags and the `mfa_pending` rule are covered by tests in `tests/auth/`.
+- A system admin can log in without any workspace membership; everyone else needs at least one. Session listing and revocation live under `/account/security`; cookie flags and the `mfa_pending` rule are covered by tests in `tests/auth/`.
 
 ## Authorization model
 
-| Scope       | Roles / access                                                                                             |
-| ----------- | ---------------------------------------------------------------------------------------------------------- |
-| Workspace   | `owner`, `member`; all members see all projects in the workspace                                           |
-| Project     | No per-project roles; membership is the gate                                                               |
-| Wiki space  | `none`, `view`, `edit`, `admin`; owner is always admin, then `space_members`, then `spaces.default_access` |
-| Attachments | Access is checked against the parent issue or page before download or presign                              |
+| Scope        | Roles / access                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| Workspace    | `owner`, `member`; all members see all projects in the workspace                                           |
+| System admin | `users.system_role = admin`: full access to every workspace without a membership; CLI-only promotion       |
+| Project      | No per-project roles; membership is the gate                                                               |
+| Wiki space   | `none`, `view`, `edit`, `admin`; owner is always admin, then `space_members`, then `spaces.default_access` |
+| Attachments  | Access is checked against the parent issue or page before download or presign                              |
 
 The current permission matrix and the required five-case authorization test pattern are in the `permissions` skill (`.claude/skills/permissions/SKILL.md`).
 
@@ -65,7 +66,7 @@ PostgreSQL 16 with `citext` and `pg_trgm`. Drizzle schema is in `db/schema/*.ts`
 
 Key tables and relationships:
 
-- **Identity/workspace**: `users`, `workspaces`, `memberships`, `sessions`, `login_codes`, `invites`, `rate_limits`.
+- **Identity/workspace**: `users` (with `system_role`), `workspaces`, `memberships`, `sessions`, `login_codes`, `invites`, `rate_limits`, `admin_audit`.
 - **Projects/issues**: `projects`, `issues` (type, status, priority, `rank`, sprint, parent, estimate, due date), `labels`, `issue_links`, `issue_events`, `watchers`, `comment_reactions`.
 - **Sprints**: `sprints` (`planned → active → completed`), `sprint_issue_history`, with a partial unique index allowing one active sprint per project.
 - **Wiki**: `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments` (anchored inline comments), `page_issue_refs`, `page_templates`.
@@ -130,6 +131,7 @@ See `runbook.md` for first setup, releases, rollback, nightly Postgres/RustFS ba
 | Issue fields/behavior    | `lib/issues/schemas.ts`, `lib/issues/service.ts`, `components/issues/`                                                      |
 | Permission rule          | `lib/permissions/can.ts` + the `permissions` skill + authorization tests                                                    |
 | Database change          | `db/schema/*.ts` → `pnpm drizzle-kit generate` → review SQL and snapshots → `docs/decisions.md` if it changes a design rule |
+| Admin role               | `cli.js promote-admin` / `demote-admin` (server only), `lib/permissions/can.ts`, `lib/auth/user.ts`, `app/admin/`           |
 | Auth/session change      | `lib/auth/`, `app/api/auth/`, and the `auth-and-sessions` skill (manual security review required)                           |
 | UI/style change          | `design-system` skill, `components/ui/`, `/showcase` first                                                                  |
 | Deployment/backup change | `docker/`, `scripts/`, `runbook.md`, `deploy-selfhost` skill                                                                |

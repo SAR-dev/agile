@@ -1,12 +1,13 @@
 import { bigint, boolean, index, inet, integer, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
-import { digestFrequency, notificationType } from "./enums";
+import { digestFrequency, notificationType, systemRole } from "./enums";
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: citext("email").notNull().unique(),
   name: text("name").notNull(),
   avatarKey: text("avatar_key"),
+  systemRole: systemRole("system_role").notNull().default("user"),
   totpSecretEnc: text("totp_secret_enc"),
   totpEnabled: boolean("totp_enabled").notNull().default(false),
   totpLastUsedStep: bigint("totp_last_used_step", { mode: "number" }),

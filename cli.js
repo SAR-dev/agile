@@ -27,7 +27,9 @@ const transport = nodemailer.createTransport({
 
 const usage = `Usage:
   node cli.js create-workspace --name <name> --owner-email <email> --owner-name <name>
-  node cli.js test-email --to <email>`;
+  node cli.js test-email --to <email>
+  node cli.js promote-admin --email <email>
+  node cli.js demote-admin --email <email>`;
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -136,6 +138,40 @@ async function testEmail(args) {
   logger.info({ email, template: "test" }, "test email sent");
 }
 
+async function setSystemAdmin(args, role) {
+  requireArgs(args, ["email"]);
+  const email = args.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid email");
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query("SELECT id, system_role, deactivated_at FROM users WHERE email = $1", [email]);
+    if (!found.rows[0]) throw new Error("No user with that email");
+    if (found.rows[0].deactivated_at) throw new Error("The account is deactivated");
+    if (role === "admin" && found.rows[0].system_role === "admin") throw new Error("Already a system admin");
+    if (role === "user") {
+      if (found.rows[0].system_role !== "admin") throw new Error("Not a system admin");
+      const admins = await client.query("SELECT count(*)::int AS n FROM users WHERE system_role = 'admin' AND deactivated_at IS NULL");
+      if (admins.rows[0].n <= 1) throw new Error("The last system admin cannot be demoted");
+    }
+
+    await client.query("UPDATE users SET system_role = $1, updated_at = now() WHERE id = $2", [role, found.rows[0].id]);
+    await client.query(
+      `INSERT INTO admin_audit (actor_id, action, target_type, target_id, detail)
+       VALUES (NULL, $1, 'user', $2, $3::jsonb)`,
+      [role === "admin" ? "admin:promote" : "admin:demote", found.rows[0].id, JSON.stringify({ email, source: "cli", role })],
+    );
+    await client.query("COMMIT");
+    logger.info({ email, role, source: "cli" }, "system admin role changed");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function main() {
   const { command, args } = parseArgs(process.argv.slice(2));
   if (command === "--help" || command === "help") {
@@ -144,6 +180,8 @@ async function main() {
   }
   if (command === "create-workspace") return createWorkspace(args);
   if (command === "test-email") return testEmail(args);
+  if (command === "promote-admin") return setSystemAdmin(args, "admin");
+  if (command === "demote-admin") return setSystemAdmin(args, "user");
   throw new Error(`Unknown command: ${command ?? ""}\n${usage}`);
 }
 

@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
+import { isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 
@@ -22,10 +23,18 @@ export const instant = false;
 export default async function WorkspacePickerPage() {
   const ctx = await getCtx();
   const workspaces = ctx ? await workspaceService.listForUser(ctx) : [];
+  const admin = Boolean(ctx && isSystemAdmin(ctx));
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 p-5">
-      <PageHeader title="Your workspaces" meta={workspaces.length === 1 ? undefined : "Choose a workspace to continue"} />
+      <PageHeader title="Your workspaces" meta={admin ? "System admin: all workspaces" : "Choose a workspace to continue"} />
+      {admin ? (
+        <Button asChild variant="secondary">
+          <Link href="/admin">
+            System admin overview <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      ) : null}
       {!ctx ? (
         <EmptyState
           title="Sign in to see your workspaces"
@@ -56,7 +65,7 @@ export default async function WorkspacePickerPage() {
                 <span className="block truncate font-mono text-xs text-muted-foreground">{workspace.slug}</span>
               </span>
               <Lozenge tone="neutral" className="capitalize">
-                {workspace.role}
+                {admin ? "System admin" : workspace.role}
               </Lozenge>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </Link>

@@ -43,6 +43,13 @@
       "when": 1796715130459,
       "tag": "0005_drop_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796726553225,
+      "tag": "0006_system_admin",
+      "breakpoints": true
     }
   ]
 }

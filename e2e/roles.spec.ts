@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { createForeignMember, setWikiAccess, signInAs } from "./helpers";
+import { createForeignMember, createSystemAdmin, createWorkspaceWithoutMembership, setWikiAccess, signInAs } from "./helpers";
 
 /**
  * Role coverage: workspace owner/member/outsider and wiki space access.
@@ -59,6 +59,39 @@ test("a user denied space access cannot open its pages but can still use issues"
   await page.goto("/w/demo/p/DEMO/issues");
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("table")).toBeVisible();
+});
+
+test("a system admin without membership can access every workspace", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const email = `sysadmin-${Date.now()}@example.test`;
+  const slug = `unowned-${Date.now()}`;
+  await createSystemAdmin(email);
+  await createWorkspaceWithoutMembership(slug);
+  await signInAs(context, url, email);
+
+  await page.goto("/w");
+  await expect(page.getByText("System admin: all workspaces")).toBeVisible();
+  await expect(page.getByRole("link", { name: /System admin overview/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(slug) })).toBeVisible();
+
+  await page.goto("/w/demo");
+  await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
+
+  await page.goto(`/w/${slug}`);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Unowned Workspace").first()).toBeVisible();
+
+  await page.goto("/admin");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { name: "System admin" })).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+});
+
+test("a member cannot open the admin overview", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  await signInAs(context, url, "member@example.test");
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
 test("an outsider from another workspace cannot see the demo workspace", async ({ context, page, baseURL }) => {

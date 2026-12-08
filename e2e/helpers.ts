@@ -60,6 +60,35 @@ export async function clearActiveSprints(): Promise<void> {
   }
 }
 
+/** Create a system admin with no workspace memberships (dev database only). */
+export async function createSystemAdmin(email: string): Promise<void> {
+  const client = new Client({ connectionString: DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("INSERT INTO users (email, name) VALUES ($1, 'E2E System Admin') ON CONFLICT (email) DO NOTHING", [email]);
+    await client.query("INSERT INTO user_settings (user_id) SELECT id FROM users WHERE email = $1 ON CONFLICT DO NOTHING", [email]);
+    await client.query("UPDATE users SET system_role = 'admin' WHERE email = $1", [email]);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Create a workspace with no membership rows, to prove admin cross-workspace access. */
+export async function createWorkspaceWithoutMembership(slug: string): Promise<void> {
+  const client = new Client({ connectionString: DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO workspaces (id, slug, name, created_by)
+       SELECT gen_random_uuid(), $1, 'Unowned Workspace', id FROM users ORDER BY created_at LIMIT 1
+       ON CONFLICT (slug) DO NOTHING`,
+      [slug],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
 /** Give a seeded user a specific access level on the demo wiki space. */
 export async function setWikiAccess(email: string, access: "none" | "view" | "edit" | "admin"): Promise<void> {
   const client = new Client({ connectionString: DATABASE_URL });

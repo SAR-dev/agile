@@ -2,10 +2,13 @@ import { ForbiddenError, NotFoundError } from "@/lib/errors";
 
 export type WorkspaceRole = "owner" | "member";
 export type SpaceAccess = "none" | "view" | "edit" | "admin";
+export type SystemRole = "user" | "admin";
 
 export type Ctx = {
   userId: string;
   memberships: Map<string, WorkspaceRole>;
+  /** Always set by getCtx(); optional only for hand-built test contexts. */
+  systemRole?: SystemRole;
 };
 
 /** Access information for a wiki space, resolved by a workspace-scoped query. */
@@ -92,20 +95,41 @@ const MEMBER_ALLOWED: ReadonlySet<Action> = new Set<Action>([
 const VIEW_ACCESS: ReadonlySet<SpaceAccess> = new Set<SpaceAccess>(["view", "edit", "admin"]);
 const EDIT_ACCESS: ReadonlySet<SpaceAccess> = new Set<SpaceAccess>(["edit", "admin"]);
 
+/** A system admin can reach any workspace without holding a membership. */
+export function isSystemAdmin(ctx: Ctx): boolean {
+  return ctx.systemRole === "admin";
+}
+
+/** Workspace role for scoping decisions; admins act as an owner everywhere. */
+export function roleIn(ctx: Ctx, workspaceId: string): WorkspaceRole | undefined {
+  if (isSystemAdmin(ctx)) return "owner";
+  return ctx.memberships.get(workspaceId);
+}
+
+export function isOwnerIn(ctx: Ctx, workspaceId: string): boolean {
+  return isOwnerRole(roleIn(ctx, workspaceId));
+}
+
+export function isVisibleWorkspace(ctx: Ctx, workspaceId: string): boolean {
+  return isSystemAdmin(ctx) || ctx.memberships.has(workspaceId);
+}
+
 /** Workspace owner is always a space admin; otherwise spaceMembers overrides defaultAccess. */
 export function effectiveSpaceAccess(ctx: Ctx, resource: Resource): SpaceAccess {
-  const role = ctx.memberships.get(resource.workspaceId);
+  if (isSystemAdmin(ctx)) return "admin";
+  const role = roleIn(ctx, resource.workspaceId);
   if (role && isOwnerRole(role)) return "admin";
   if (resource.spaceAccess) return resource.spaceAccess;
   return resource.space?.memberAccess ?? resource.space?.defaultAccess ?? "none";
 }
 
 /** Centralized role predicate so services never inline role checks. */
-export function isOwnerRole(role: WorkspaceRole): boolean {
+export function isOwnerRole(role: WorkspaceRole | undefined): boolean {
   return role === "owner";
 }
 
 export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
+  if (isSystemAdmin(ctx)) return true;
   const role = ctx.memberships.get(resource.workspaceId);
   if (!role) return false;
 
@@ -133,6 +157,7 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
  * (so its existence is not revealed), and ForbiddenError for role/space failures.
  */
 export function assertCan(ctx: Ctx, action: Action, resource: Resource): void {
+  if (isSystemAdmin(ctx)) return;
   if (!ctx.memberships.has(resource.workspaceId)) {
     throw new NotFoundError("Not found");
   }

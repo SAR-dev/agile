@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { memberships } from "@/db/schema/workspaces";
@@ -10,6 +10,7 @@ export type AuthUser = {
   totpEnabled: boolean;
   totpSecretEnc: string | null;
   totpLastUsedStep: number | null;
+  systemRole: "user" | "admin";
   deactivatedAt: Date | null;
 };
 
@@ -20,6 +21,7 @@ const columns = {
   totpEnabled: users.totpEnabled,
   totpSecretEnc: users.totpSecretEnc,
   totpLastUsedStep: users.totpLastUsedStep,
+  systemRole: users.systemRole,
   deactivatedAt: users.deactivatedAt,
 };
 
@@ -33,14 +35,14 @@ export async function findUserById(id: string): Promise<AuthUser | null> {
   return user ?? null;
 }
 
-/** Login is only possible for a registered, active user with at least one membership. */
+/** A registered, active user with a membership, or a system admin without one, can log in. */
 export async function findLoginUserByEmail(email: string): Promise<AuthUser | null> {
   const normalized = email.toLowerCase();
-  const [user] = await db
-    .select(columns)
+  const [row] = await db
+    .select({ user: columns })
     .from(users)
-    .innerJoin(memberships, eq(memberships.userId, users.id))
-    .where(and(eq(users.email, normalized), isNull(users.deactivatedAt)))
+    .leftJoin(memberships, eq(memberships.userId, users.id))
+    .where(and(eq(users.email, normalized), isNull(users.deactivatedAt), or(eq(users.systemRole, "admin"), isNotNull(memberships.userId))))
     .limit(1);
-  return user ?? null;
+  return row?.user ?? null;
 }

@@ -9,7 +9,7 @@ import { issues as I, issueEvents as IE } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pageVersions as PV, pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx, type Resource } from "@/lib/permissions/can";
+import { assertCan, type Ctx, isVisibleWorkspace, type Resource } from "@/lib/permissions/can";
 import { deleteObject, fetchPrefix, headObject, presignGet, presignPut } from "@/lib/storage/s3";
 import {
   BLOCKED_EXTENSIONS,
@@ -422,7 +422,7 @@ async function findOwned(ctx: Ctx, attachmentId: string): Promise<Row> {
     .from(A)
     .where(and(eq(A.id, attachmentId), isNull(A.deletedAt)));
   const row = rows[0];
-  if (!row || !ctx.memberships.has(row.workspaceId)) {
+  if (!row || !isVisibleWorkspace(ctx, row.workspaceId)) {
     // Not found (not forbidden) so attachments in other workspaces stay hidden.
     throw new NotFoundError("Attachment not found");
   }

@@ -4,7 +4,7 @@ import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
-import { assertCan, type Ctx, isOwnerRole } from "@/lib/permissions/can";
+import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
 
@@ -149,10 +149,7 @@ export async function globalSearch(
   assertCan(ctx, "issue:view", { workspaceId });
   const q = (input.q ?? "").trim();
   const filters = input.filters ?? {};
-  const owner = (() => {
-    const role = ctx.memberships.get(workspaceId);
-    return role !== undefined && isOwnerRole(role);
-  })();
+  const owner = isOwnerIn(ctx, workspaceId);
 
   const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
   if (q) issueConditions.push(issueMatchSql(q));
