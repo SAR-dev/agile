@@ -1,4 +1,7 @@
 import {
+  ADMIN_AUDIT,
+  ADMIN_HEALTH,
+  ANNOUNCEMENTS,
   CURRENT_USER,
   INVITES,
   ISSUES,
@@ -15,6 +18,9 @@ import {
   WORKSPACES,
 } from "@/lib/mock/data";
 import type {
+  AdminAuditEntry,
+  AdminHealth,
+  Announcement,
   Invite,
   Issue,
   Member,
@@ -106,6 +112,16 @@ export const mockApi = {
   storageFiles: async (_workspaceId: string): Promise<StorageFile[]> => STORAGE_FILES,
 
   pendingInvite: async (token: string): Promise<PendingInvite | undefined> => PENDING_INVITES[token],
+
+  adminAudit: async (): Promise<AdminAuditEntry[]> => ADMIN_AUDIT,
+
+  adminHealth: async (): Promise<AdminHealth> => ADMIN_HEALTH,
+
+  adminUsers: async (): Promise<Person[]> => PEOPLE,
+
+  adminWorkspaces: async (): Promise<Workspace[]> => WORKSPACES,
+
+  announcements: async (): Promise<Announcement[]> => ANNOUNCEMENTS,
 
   storageUsed: async (_workspaceId: string): Promise<number> => STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
 };

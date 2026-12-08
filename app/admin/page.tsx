@@ -1,22 +1,19 @@
 import { desc } from "drizzle-orm";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+
 import { PageHeader } from "@/components/shell/page-header";
 import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { users } from "@/db/schema/identity";
 import { workspaces } from "@/db/schema/workspaces";
 import { formatDateTime } from "@/lib/format/date";
-import { isSystemAdmin } from "@/lib/permissions/can";
-import { getCtx } from "@/lib/permissions/ctx";
+import { requireAdminPage } from "./_guard";
 
 /** Read-only overview for system admins. Role changes stay CLI-only. */
 export const instant = false;
 
 export default async function AdminPage() {
-  const ctx = await getCtx();
-  if (!ctx) redirect("/login");
-  if (!isSystemAdmin(ctx)) notFound();
+  await requireAdminPage();
 
   const [allWorkspaces, allUsers, audit] = await Promise.all([
     db.select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug }).from(workspaces).orderBy(workspaces.name),
@@ -29,7 +26,19 @@ export default async function AdminPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-      <PageHeader title="System admin" meta="Read-only overview. Promote and demote admins with the CLI on the server." />
+      <PageHeader title="System admin" meta="Instance overview. Promote and demote admins with the CLI on the server." />
+      <nav aria-label="Admin sections" className="flex flex-wrap gap-2">
+        {[
+          ["Users", "/admin/users"],
+          ["Workspaces", "/admin/workspaces"],
+          ["Health", "/admin/health"],
+          ["Announcements", "/admin/announcements"],
+        ].map(([label, href]) => (
+          <Link key={href} href={href} className="rounded-lg border border-border bg-card px-3 py-1.5 text-sm hover:bg-accent">
+            {label}
+          </Link>
+        ))}
+      </nav>
       <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
         <h2 className="text-base font-semibold">Workspaces ({allWorkspaces.length})</h2>
         {allWorkspaces.length === 0 ? (

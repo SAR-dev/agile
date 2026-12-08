@@ -1,0 +1,70 @@
+import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { adminAudit } from "@/db/schema/admin";
+import { attachments } from "@/db/schema/attachments";
+import { users } from "@/db/schema/identity";
+import { issues } from "@/db/schema/issues";
+import { workspaces } from "@/db/schema/workspaces";
+import { env } from "@/lib/env";
+
+export type SystemHealth = {
+  database: "ok" | "down";
+  latencyMs: number;
+  storageReachable: boolean;
+  jobs: { state: string; count: number }[];
+  counts: { users: number; workspaces: number; issues: number };
+  storageBytes: number;
+  lastAdminAction: string | null;
+};
+
+export async function getSystemHealth(): Promise<SystemHealth> {
+  const started = Date.now();
+  let database: "ok" | "down" = "ok";
+  try {
+    await db.execute(sql`select 1`);
+  } catch {
+    database = "down";
+  }
+  const latencyMs = Date.now() - started;
+
+  const [userCount, workspaceCount, issueCount, byteSum, lastAction] = await Promise.all([
+    db.select({ n: count() }).from(users),
+    db.select({ n: count() }).from(workspaces),
+    db.select({ n: count() }).from(issues).where(isNull(issues.deletedAt)),
+    db
+      .select({ n: sql<number>`coalesce(sum(${attachments.sizeBytes}), 0)` })
+      .from(attachments)
+      .where(and(eq(attachments.status, "ready"), isNull(attachments.deletedAt))),
+    db.select({ action: adminAudit.action }).from(adminAudit).orderBy(adminAudit.createdAt).limit(1),
+  ]);
+
+  let jobs: { state: string; count: number }[] = [];
+  try {
+    const rows = await db.execute(sql`select state::text as state, count(*)::int as n from pgboss.job group by state`);
+    jobs = rows.rows.map((row) => ({ state: String(row.state), count: Number(row.n) }));
+  } catch {
+    jobs = [];
+  }
+
+  let storageReachable = false;
+  try {
+    const response = await fetch(`${env.RUSTFS_ENDPOINT}/minio/health/live`, { signal: AbortSignal.timeout(2000) });
+    storageReachable = response.ok;
+  } catch {
+    storageReachable = false;
+  }
+
+  return {
+    database,
+    latencyMs,
+    storageReachable,
+    jobs,
+    counts: {
+      users: Number(userCount[0]?.n ?? 0),
+      workspaces: Number(workspaceCount[0]?.n ?? 0),
+      issues: Number(issueCount[0]?.n ?? 0),
+    },
+    storageBytes: Number(byteSum[0]?.n ?? 0),
+    lastAdminAction: lastAction[0]?.action ?? null,
+  };
+}

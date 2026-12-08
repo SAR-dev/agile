@@ -1,0 +1,49 @@
+import { count } from "drizzle-orm";
+import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { db } from "@/db/index";
+import { users } from "@/db/schema/identity";
+import { memberships } from "@/db/schema/workspaces";
+import { requireAdminPage } from "../_guard";
+import { AdminUsersClient } from "./admin-users-client";
+
+export const instant = false;
+
+export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  await requireAdminPage();
+  const { q = "" } = await searchParams;
+  const needle = q.trim().toLowerCase();
+
+  const [rows, membershipCounts] = await Promise.all([
+    db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        systemRole: users.systemRole,
+        deactivatedAt: users.deactivatedAt,
+        totpEnabled: users.totpEnabled,
+      })
+      .from(users)
+      .orderBy(users.name),
+    db.select({ userId: memberships.userId, n: count() }).from(memberships).groupBy(memberships.userId),
+  ]);
+
+  const visible = rows.filter((row) => !needle || row.name.toLowerCase().includes(needle) || row.email.toLowerCase().includes(needle));
+
+  return (
+    <>
+      <ShellBreadcrumb items={["System admin", "Users"]} />
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+        <PageHeader title="Users" meta={`${rows.length} accounts`} />
+        <AdminUsersClient
+          users={visible.map((row) => ({
+            ...row,
+            deactivated: Boolean(row.deactivatedAt),
+            workspaces: membershipCounts.find((item) => item.userId === row.id)?.n ?? 0,
+          }))}
+        />
+      </main>
+    </>
+  );
+}

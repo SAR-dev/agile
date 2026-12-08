@@ -21,7 +21,7 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 - Store `HMAC-SHA256(AUTH_SECRET, email + ":" + code)` in `login_codes.code_hash`. Store the magic-link token separately as a SHA-256 hash in `token_hash`.
 - Expires after 10 minutes; usable once (`used_at`); at most 5 verification attempts (`attempts`), then the code is dead.
 - Resend cooldown 60 seconds. A new code invalidates earlier unused codes for that email.
-- Only create codes for users that exist, are not deactivated, and have at least one membership — or are a system admin (`users.system_role = admin`), who may sign in with no membership. Admins are promoted only by `cli.js promote-admin` on the server; never add an HTTP route for it.
+- Only create codes for users that exist, are not deactivated, and have at least one membership — or are a system admin (`users.system_role = admin`), who may sign in with no membership. Admins are promoted only by `cli.js promote-admin` on the server; never add an HTTP route for it. System admins must also run `cli.js setup-admin-2fa --email <address>` before they can finish sign-in; the CLI prints the OTP URI and recovery codes for the operator to hand over.
 - Compare hashes with `crypto.timingSafeEqual`.
 
 ## Sessions

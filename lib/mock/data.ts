@@ -1,4 +1,7 @@
 import type {
+  AdminAuditEntry,
+  AdminHealth,
+  Announcement,
   Comment,
   Invite,
   Issue,
@@ -16,7 +19,7 @@ import type {
 } from "@/lib/mock/types";
 
 export const PEOPLE: Person[] = [
-  { id: "u1", name: "Rafi Sayed", email: "rafi@example.test" },
+  { id: "u1", name: "Rafi Sayed", email: "rafi@example.test", systemRole: "admin" },
   { id: "u2", name: "Ana Novak", email: "ana@example.test" },
   { id: "u3", name: "Kenji Tanaka", email: "kenji@example.test" },
   { id: "u4", name: "Jo Lee", email: "jo@example.test" },
@@ -714,3 +717,27 @@ export const PENDING_INVITES: Record<string, PendingInvite> = {
     state: "expired",
   },
 };
+
+export const ADMIN_AUDIT: AdminAuditEntry[] = [
+  { id: "audit-1", action: "admin:promote", actor: "CLI", targetType: "user", createdAt: "2026-12-08T09:00:00Z" },
+  { id: "audit-2", action: "workspace:archive", actor: PEOPLE[0].name, targetType: "workspace", createdAt: "2026-12-08T10:30:00Z" },
+  { id: "audit-3", action: "announcement:create", actor: PEOPLE[0].name, targetType: "announcement", createdAt: "2026-12-08T11:15:00Z" },
+];
+
+export const ADMIN_HEALTH: AdminHealth = {
+  database: "ok",
+  latencyMs: 3,
+  jobs: { created: 0, active: 0, failed: 0 },
+  storageBytes: STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
+  lastBackup: "2026-12-08T02:00:00Z",
+};
+
+export const ANNOUNCEMENTS: Announcement[] = [
+  {
+    id: "announcement-1",
+    message: "Scheduled maintenance starts at 22:00 UTC.",
+    kind: "maintenance",
+    active: true,
+    endsAt: "2026-12-09T23:00:00Z",
+  },
+];

@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+export const targetUserSchema = z.object({
+  userId: z.uuid(),
+  active: z.boolean().optional(),
+});
+
+export const archiveWorkspaceSchema = z.object({
+  slug: z.string().min(1).max(80),
+  archived: z.boolean(),
+});
+
+export const quotaSchema = z.object({
+  slug: z.string().min(1).max(80),
+  quotaBytes: z
+    .number()
+    .int()
+    .min(0)
+    .max(1024 * 1024 * 1024 * 1024)
+    .nullable(),
+});
+
+export const announcementSchema = z.object({
+  message: z.string().trim().min(1).max(500),
+  kind: z.enum(["info", "warning", "maintenance"]),
+  endsAt: z.iso.datetime().nullable().optional(),
+});
+
+export const announcementToggleSchema = z.object({
+  id: z.uuid(),
+  active: z.boolean(),
+});

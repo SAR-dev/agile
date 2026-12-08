@@ -37,6 +37,13 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 - **Backups must be proven.** Nightly `pg_dump` plus RustFS sync, scheduled on the host; monthly restores into a scratch database. A backup that was never restored is not a backup.
 - **Migrations are never rewritten after being applied.** Drizzle generates schema SQL; hand-written migrations add extensions, triggers and indexes. Destructive changes need human review and a forward migration.
 
+## System admin controls
+
+- **Mandatory 2FA for system admins.** A system admin cannot finish sign-in until `cli.js setup-admin-2fa` has stored an encrypted TOTP secret and recovery codes. The server operator hands the OTP URI and codes to the admin; there is no self-service bypass.
+- **Full audit for privileged actions.** Role changes, cross-workspace reads, user controls, workspace archive/quota changes and announcements are recorded in `admin_audit`. Repeated workspace reads are deduplicated per minute.
+- **Archived workspaces are hidden.** Members cannot list or open an archived workspace; system admins can still open and restore it. Quota overrides live on the workspace row.
+- **Announcements are instance-wide.** The newest active announcement is rendered in the root layout for signed-in users; only system admins can create or deactivate them.
+
 ## Deferred / explicitly out
 
 Real-time co-editing, custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; pagination cursors exist in the service layer but not yet in every UI list.

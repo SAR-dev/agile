@@ -56,7 +56,7 @@ The search page and the `⌘K` palette find issues and pages with Postgres full-
 
 The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications, with email delivery where configured. Under **Settings** (owners only) you manage members, invites and storage. **Account → Profile** holds your name and avatar.
 
-Project settings cover the project key/name and related configuration; workspace settings are owner-only. A **system admin** sees every workspace under "Your workspaces", can open any of them, and has a read-only overview at `/admin`. Admin roles are granted on the server with `cli.js promote-admin`, never in the UI.
+Project settings cover the project key/name and related configuration; workspace settings are owner-only. A **system admin** sees every workspace under "Your workspaces", can open any of them, and has an overview at `/admin` with sections for Users, Workspaces, Health and Announcements. There they can deactivate users, revoke sessions, reset 2FA, archive/restore workspaces, set attachment quotas and publish a banner. Admin roles and 2FA setup are performed on the server with `cli.js promote-admin` and `cli.js setup-admin-2fa`, never in the UI.
 
 ## Common questions
 

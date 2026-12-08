@@ -94,6 +94,7 @@ The shell is rendered once by `app/w/[ws]/layout.tsx` (account pages by `app/acc
 - **Two-factor wizard:** `TwoFactorStepper` (Scan, Confirm, Save codes), then `QrCodeBox` (white box; setup key with copy), `OtpInput`, `RecoveryCodes` (copy and download, shown once) plus an "I have saved my recovery codes" checkbox that enables Done.
 - **Marketing page (`/`, `components/marketing/landing-page.tsx`):** the one place that is not dense app UI. Same tokens, fonts and components, but a 1120px container, the hero headline at 32px (mobile) / 48px, section titles at 20px / 28px, and `py-12` / `py-16` section rhythm. Sections are separated by hairline borders and alternate `bg-background` and `bg-muted`. The only call to action is `Sign in` (`/login`); never add signup. The board sketch is decorative and `aria-hidden`.
 - **Empty, loading, error:** `EmptyState` (one sentence, one action), `Skeleton` rows at 32px, error message with a Retry button.
+- **Announcement banner:** a full-width `role="status"` strip above the app, using `bg-primary-subtle`, `bg-danger-subtle` or `bg-muted` by kind. Never add a second banner or a dismiss action.
 - **Toasts:** `toast.success/error` from `sonner`, with an Undo action where the change can be reverted.
 
 ## Before you finish a UI task

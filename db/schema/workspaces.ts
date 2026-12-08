@@ -1,4 +1,4 @@
-import { index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
 import { workspaceRole } from "./enums";
 import { users } from "./identity";
@@ -8,6 +8,9 @@ export const workspaces = pgTable("workspaces", {
   slug: citext("slug").notNull().unique(),
   name: text("name").notNull(),
   iconKey: text("icon_key"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  /** Per-workspace attachment quota override in bytes; null uses the default. */
+  attachmentQuotaBytes: bigint("attachment_quota_bytes", { mode: "number" }),
   createdBy: uuid("created_by")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),

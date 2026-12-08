@@ -1,7 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { Client } from "pg";
 import type { BrowserContext } from "playwright/test";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
+import { generateTotpCode } from "../lib/auth/totp";
 import { now } from "../lib/time";
 
 const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:55432/app";
@@ -60,8 +62,8 @@ export async function clearActiveSprints(): Promise<void> {
   }
 }
 
-/** Create a system admin with no workspace memberships (dev database only). */
-export async function createSystemAdmin(email: string): Promise<void> {
+/** Create a 2FA-enabled system admin with no workspace memberships; returns the TOTP secret. */
+export async function createSystemAdmin(email: string): Promise<string> {
   const client = new Client({ connectionString: DATABASE_URL });
   await client.connect();
   try {
@@ -71,6 +73,24 @@ export async function createSystemAdmin(email: string): Promise<void> {
   } finally {
     await client.end();
   }
+  const output = execFileSync("node", ["cli.js", "setup-admin-2fa", "--email", email, "--reset", "true"], {
+    cwd: process.cwd(),
+    env: { ...process.env, DATABASE_URL },
+    encoding: "utf8",
+  });
+  const secret = /secret=([A-Z2-7]+)/.exec(output)?.[1];
+  if (!secret) throw new Error(`No TOTP secret in CLI output: ${output}`);
+  return secret;
+}
+
+/** Sign in as a system admin, completing the mandatory TOTP step. */
+export async function signInAsAdmin(context: BrowserContext, baseURL: string, email: string, secret: string): Promise<void> {
+  await signInAs(context, baseURL, email);
+  const response = await context.request.post(`${baseURL}/api/auth/2fa/verify`, {
+    data: { code: generateTotpCode(secret) },
+    headers: { Origin: baseURL },
+  });
+  if (!response.ok()) throw new Error(`2FA failed: ${await response.text()}`);
 }
 
 /** Create a workspace with no membership rows, to prove admin cross-workspace access. */

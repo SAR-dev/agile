@@ -4,6 +4,7 @@ require("dotenv").config();
 
 const crypto = require("node:crypto");
 const nodemailer = require("nodemailer");
+const { authenticator } = require("otplib");
 const pino = require("pino");
 const { Pool } = require("pg");
 
@@ -12,6 +13,8 @@ const logger = pino({
   redact: { paths: ["email", "token", "code", "password", "secret", "inviteUrl"], remove: true },
 });
 
+const authSecret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
+const totpEncKey = process.env.TOTP_ENC_KEY || "dev-only-totp-encryption-key-change-me-000000";
 const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
 const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
 const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
@@ -29,7 +32,8 @@ const usage = `Usage:
   node cli.js create-workspace --name <name> --owner-email <email> --owner-name <name>
   node cli.js test-email --to <email>
   node cli.js promote-admin --email <email>
-  node cli.js demote-admin --email <email>`;
+  node cli.js demote-admin --email <email>
+  node cli.js setup-admin-2fa --email <email> [--reset true]`;
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -177,6 +181,68 @@ async function setSystemAdmin(args, role) {
   }
 }
 
+function encryptSecret(plain) {
+  const key = crypto.createHash("sha256").update(totpEncKey).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
+}
+
+const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function randomRecoveryCode() {
+  let code = "";
+  for (let index = 0; index < 10; index += 1) code += RECOVERY_ALPHABET[crypto.randomInt(RECOVERY_ALPHABET.length)];
+  return code;
+}
+function recoveryHash(userId, code) {
+  return crypto.createHmac("sha256", authSecret).update(`recovery:${userId}:${code}`).digest("hex");
+}
+
+async function setupAdmin2fa(args) {
+  requireArgs(args, ["email"]);
+  const email = args.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid email");
+  const reset = args.reset === "true";
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query("SELECT id, system_role, deactivated_at, totp_enabled FROM users WHERE email = $1", [email]);
+    const user = found.rows[0];
+    if (!user) throw new Error("No user with that email");
+    if (user.system_role !== "admin") throw new Error("Only system admins can use this command");
+    if (user.deactivated_at) throw new Error("The account is deactivated");
+    if (user.totp_enabled && !reset) throw new Error("2FA is already enabled; pass --reset true to replace it");
+
+    const secret = authenticator.generateSecret();
+    const codes = Array.from({ length: 10 }, () => randomRecoveryCode());
+    await client.query(
+      "UPDATE users SET totp_secret_enc = $1, totp_enabled = true, totp_last_used_step = NULL, updated_at = now() WHERE id = $2",
+      [encryptSecret(secret), user.id],
+    );
+    await client.query("DELETE FROM recovery_codes WHERE user_id = $1", [user.id]);
+    for (const code of codes) {
+      await client.query("INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1, $2)", [user.id, recoveryHash(user.id, code)]);
+    }
+    await client.query(
+      `INSERT INTO admin_audit (actor_id, action, target_type, target_id, detail)
+       VALUES (NULL, 'admin:2fa-setup', 'user', $1, $2::jsonb)`,
+      [user.id, JSON.stringify({ email, reset })],
+    );
+    await client.query("COMMIT");
+
+    process.stdout.write(`2FA enabled for ${email}\n`);
+    process.stdout.write(`Authenticator URI: ${authenticator.keyuri(email, "Agile", secret)}\n`);
+    process.stdout.write(`Recovery codes (shown once): ${codes.join(" ")}\n`);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function main() {
   const { command, args } = parseArgs(process.argv.slice(2));
   if (command === "--help" || command === "help") {
@@ -187,6 +253,7 @@ async function main() {
   if (command === "test-email") return testEmail(args);
   if (command === "promote-admin") return setSystemAdmin(args, "admin");
   if (command === "demote-admin") return setSystemAdmin(args, "user");
+  if (command === "setup-admin-2fa") return setupAdmin2fa(args);
   throw new Error(`Unknown command: ${command ?? ""}\n${usage}`);
 }
 

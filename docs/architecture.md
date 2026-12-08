@@ -136,6 +136,21 @@ See `runbook.md` for first setup, releases, rollback, nightly Postgres/RustFS ba
 | UI/style change          | `design-system` skill, `components/ui/`, `/showcase` first                                                                  |
 | Deployment/backup change | `docker/`, `scripts/`, `runbook.md`, `deploy-selfhost` skill                                                                |
 
+## Admin operations
+
+System admins have six dedicated surfaces under `/admin`:
+
+| Page                   | Purpose                                                                 |
+| ---------------------- | ----------------------------------------------------------------------- |
+| `/admin`               | Overview of workspaces, users and the newest audit entries              |
+| `/admin/users`         | Search users; deactivate/reactivate, revoke sessions, reset 2FA         |
+| `/admin/workspaces`    | Counts, archive/restore, attachment quota overrides                     |
+| `/admin/health`        | DB latency, object-storage reachability, pg-boss jobs and record counts |
+| `/admin/announcements` | Create/deactivate instance-wide banner messages                         |
+| CLI only               | Promote/demote admins, set up admin TOTP, create workspaces, backups    |
+
+`lib/admin/service.ts` owns these mutations, `lib/admin/audit.ts` records them in `admin_audit`, and `app/actions/admin.ts` keeps the server actions thin. Archived workspaces are filtered out of `listForUser()` and rejected by `getBySlugScoped()` for normal members. The root layout renders the newest active announcement from `announcements`.
+
 ## Non-goals
 
 No public signup, no dark theme, no real-time co-editing, no server-side AI assistant, no third-party Jira/Confluence integrations, and no per-project roles. These are deliberate scope decisions recorded in `decisions.md`.

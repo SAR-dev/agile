@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import { ActionErrorGuard } from "@/components/system/action-error-guard";
+import { AnnouncementBanner } from "@/components/system/announcement-banner";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="h-full">
       <body className="min-h-full">
+        <AnnouncementBanner />
         {children}
         <Toaster />
         <ActionErrorGuard />

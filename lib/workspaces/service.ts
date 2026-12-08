@@ -3,6 +3,7 @@ import { and, count, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
+import { logAdminAccess } from "@/lib/admin/audit";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { revokeAllExcept } from "@/lib/auth/session";
@@ -65,7 +66,7 @@ export async function listForUser(ctx: Ctx) {
     })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(eq(memberships.userId, ctx.userId))
+    .where(and(eq(memberships.userId, ctx.userId), isNull(workspaces.archivedAt)))
     .orderBy(workspaces.name);
 }
 
@@ -83,7 +84,7 @@ export async function firstWorkspaceForUser(userId: string): Promise<{ slug: str
     .select({ slug: workspaces.slug })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(eq(memberships.userId, userId))
+    .where(and(eq(memberships.userId, userId), isNull(workspaces.archivedAt)))
     .orderBy(workspaces.name)
     .limit(1);
   return row ?? null;
@@ -108,7 +109,7 @@ export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Rec
 /** Same rule as `getBySlugScoped`, for callers that already hold the id (the issue sheet). */
 export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
-  if (!workspace) throw new NotFoundError("Workspace not found");
+  if (!workspace || (workspace.archivedAt && !isSystemAdmin(ctx))) throw new NotFoundError("Workspace not found");
   assertCan(ctx, "workspace:view", { workspaceId });
   const role = roleIn(ctx, workspaceId);
   return { ...workspace, role: isOwnerRole(role) ? "owner" : "member" };
@@ -117,8 +118,11 @@ export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<Work
 /** A workspace is only visible to its members; callers must not trust a slug alone. */
 export async function getBySlugScoped(ctx: Ctx, slug: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
-  if (!workspace) throw new NotFoundError("Workspace not found");
+  if (!workspace || (workspace.archivedAt && !isSystemAdmin(ctx))) throw new NotFoundError("Workspace not found");
   assertCan(ctx, "workspace:view", { workspaceId: workspace.id });
+  if (isSystemAdmin(ctx) && !ctx.memberships.has(workspace.id)) {
+    await logAdminAccess(ctx, "workspace:view", "workspace", workspace.id, { slug: workspace.slug });
+  }
   const role = roleIn(ctx, workspace.id);
   return { ...workspace, role: isOwnerRole(role) ? "owner" : "member" };
 }

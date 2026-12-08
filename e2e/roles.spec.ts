@@ -1,5 +1,12 @@
 import { expect, test } from "playwright/test";
-import { createForeignMember, createSystemAdmin, createWorkspaceWithoutMembership, setWikiAccess, signInAs } from "./helpers";
+import {
+  createForeignMember,
+  createSystemAdmin,
+  createWorkspaceWithoutMembership,
+  setWikiAccess,
+  signInAs,
+  signInAsAdmin,
+} from "./helpers";
 
 /**
  * Role coverage: workspace owner/member/outsider and wiki space access.
@@ -65,9 +72,9 @@ test("a system admin without membership can access every workspace", async ({ co
   const url = baseURL ?? "http://localhost:4000";
   const email = `sysadmin-${Date.now()}@example.test`;
   const slug = `unowned-${Date.now()}`;
-  await createSystemAdmin(email);
+  const secret = await createSystemAdmin(email);
   await createWorkspaceWithoutMembership(slug);
-  await signInAs(context, url, email);
+  await signInAsAdmin(context, url, email, secret);
 
   await page.goto("/w");
   await expect(page.getByText("System admin: all workspaces")).toBeVisible();

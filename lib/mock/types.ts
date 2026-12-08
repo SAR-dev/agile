@@ -2,12 +2,38 @@ import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
 
 export type Role = "owner" | "member";
+export type SystemRole = "user" | "admin";
 export type SpaceAccess = "none" | "view" | "edit" | "admin";
 
 export interface Person {
   id: string;
   name: string;
   email: string;
+  systemRole?: SystemRole;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  action: string;
+  actor: string;
+  targetType: string;
+  createdAt: string;
+}
+
+export interface AdminHealth {
+  database: "ok" | "down";
+  latencyMs: number;
+  jobs: Record<string, number>;
+  storageBytes: number;
+  lastBackup: string | null;
+}
+
+export interface Announcement {
+  id: string;
+  message: string;
+  kind: "info" | "warning" | "maintenance";
+  active: boolean;
+  endsAt: string | null;
 }
 
 export interface Workspace {

@@ -42,6 +42,27 @@ export async function GET(request: Request, { params }: RouteContext) {
     case "notifications":
       data = workspace ? await mockApi.notifications(workspace.id) : null;
       break;
+    case "admin":
+      switch (slug) {
+        case "audit":
+          data = await mockApi.adminAudit();
+          break;
+        case "health":
+          data = await mockApi.adminHealth();
+          break;
+        case "users":
+          data = await mockApi.adminUsers();
+          break;
+        case "workspaces":
+          data = await mockApi.adminWorkspaces();
+          break;
+        default:
+          return notFound();
+      }
+      break;
+    case "announcements":
+      data = await mockApi.announcements();
+      break;
     default:
       return notFound();
   }
