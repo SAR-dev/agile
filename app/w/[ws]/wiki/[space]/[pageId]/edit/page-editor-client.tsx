@@ -280,10 +280,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         <EditorNodes editor={editor} />
 
         <Alert variant="info">
-          <AlertDescription>
-            Type <kbd className="font-mono text-xs">/</kbd> for blocks, select text for quick formatting, or paste and drag images into the
-            editor.
-          </AlertDescription>
+          <AlertDescription>Select text for quick formatting, or paste and drag images into the editor.</AlertDescription>
         </Alert>
       </div>
 

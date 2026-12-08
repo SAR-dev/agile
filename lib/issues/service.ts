@@ -5,7 +5,7 @@ import { issues as I, issueEvents as IE, issueLinks as IK, issueLabels as IL, is
 import { labels as L, projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { memberships as M } from "@/db/schema/workspaces";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
@@ -28,9 +28,20 @@ const LIST = {
   estimate: I.estimate,
   updatedAt: I.updatedAt,
 };
-const DETAIL = { ...LIST, descriptionText: I.descriptionText, descriptionJson: I.descriptionJson, dueDate: I.dueDate };
+const DETAIL = {
+  ...LIST,
+  descriptionText: I.descriptionText,
+  descriptionJson: I.descriptionJson,
+  dueDate: I.dueDate,
+  resolvedAt: I.resolvedAt,
+};
 type Row = Pick<typeof I.$inferSelect, keyof typeof LIST>;
-type DetailRow = Row & { descriptionText: string | null; descriptionJson: Record<string, unknown> | null; dueDate: string | null };
+type DetailRow = Row & {
+  descriptionText: string | null;
+  descriptionJson: Record<string, unknown> | null;
+  dueDate: string | null;
+  resolvedAt: Date | null;
+};
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type EventType = typeof IE.$inferSelect.type;
 type Person = { id: string; name: string };
@@ -75,6 +86,8 @@ type Extra = {
   description: string;
   descriptionJson: Record<string, unknown> | null;
   dueDate: string | null;
+  /** When the issue first reached `done`, not the last time anything changed. */
+  resolvedAt: string | null;
   parentKey: string | null;
   watchers: Person[];
   watching: boolean;
@@ -361,6 +374,7 @@ async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRow): Pro
     ...summary,
     description: issue.descriptionText ?? "",
     descriptionJson: issue.descriptionJson ?? null,
+    resolvedAt: issue.resolvedAt ? issue.resolvedAt.toISOString() : null,
     dueDate: issue.dueDate,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
     watchers: watchers.map((row) => ({ id: row.id, name: row.name })),
@@ -477,6 +491,8 @@ export async function update(
   input: Omit<UpdateIssueInput, "workspaceId" | "key">,
 ): Promise<IssueDetail> {
   const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
+  const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
+  if (expected && Number.isNaN(expected.getTime())) throw new ValidationError("Invalid save marker");
   const updatedKey = await db.transaction(async (tx) => {
     const type = input.type ?? issue.type;
     const parentId = input.parentId === undefined ? issue.parentId : input.parentId;
@@ -512,6 +528,7 @@ export async function update(
     }
     if (input.status !== undefined && input.status !== issue.status) {
       changes.status = input.status;
+      changes.resolvedAt = input.status === "done" ? new Date() : null;
       events.push({ type: "status_changed", payload: { field: "status", from: issue.status, to: input.status } });
     }
     if (input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId) {
@@ -542,11 +559,24 @@ export async function update(
         field("description", issue.descriptionText, values.descriptionText);
       }
     }
-    if (Object.keys(changes).length > 0)
-      await tx
+    if (Object.keys(changes).length > 0) {
+      const conditions = [eq(I.id, issue.id), eq(I.projectId, project.id), isNull(I.deletedAt)];
+      if (expected) {
+        // The save marker is compared inside the UPDATE itself, so two writers cannot
+        // both win. Milliseconds only: a JS Date cannot carry Postgres microseconds.
+        conditions.push(sql`date_trunc('millisecond', ${I.updatedAt}) = date_trunc('millisecond', ${expected}::timestamptz)`);
+      }
+      const updated = await tx
         .update(I)
         .set(changes)
-        .where(and(eq(I.id, issue.id), eq(I.projectId, project.id), isNull(I.deletedAt)));
+        .where(and(...conditions))
+        .returning({ id: I.id });
+      if (updated.length === 0) {
+        throw new ConflictError(
+          "This issue changed while you were editing. Your text is still here — reload to see the other change, then save again.",
+        );
+      }
+    }
     if (input.labelIds) {
       const next = [...new Set(input.labelIds)];
       const current = new Set(
@@ -798,4 +828,48 @@ export async function searchIssues(ctx: Ctx, workspaceId: string, query: string,
 export async function listEvents(ctx: Ctx, workspaceId: string, key: string): Promise<IssueEvent[]> {
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
   return eventsFor(issue.id);
+}
+
+export type CreateIssueOptions = {
+  projects: { key: string; name: string }[];
+  people: { id: string; name: string }[];
+  sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
+  labels: { id: string; name: string }[];
+  parents: { id: string; projectKey: string; number: number; title: string }[];
+};
+
+/**
+ * Everything the create dialog needs for a workspace and project, loaded fresh when
+ * the dialog opens or the project changes. Every entry point (global `C`, a board
+ * column, a backlog section, the issues list) goes through this, so none of them can
+ * offer a stale or missing set of members, sprints, labels and parents.
+ */
+export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectKey?: string | null): Promise<CreateIssueOptions> {
+  assertCan(ctx, "issue:create", { workspaceId });
+  const scoped = projectKey ? and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)) : null;
+  const [projects, people, sprints, labels, epics] = await Promise.all([
+    db.select({ key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)).orderBy(P.key),
+    db.select({ id: U.id, name: U.name }).from(U).innerJoin(M, eq(M.userId, U.id)).where(eq(M.workspaceId, workspaceId)).orderBy(U.name),
+    scoped
+      ? db
+          .select({ id: S.id, name: S.name, state: S.state })
+          .from(S)
+          .innerJoin(P, eq(P.id, S.projectId))
+          .where(scoped)
+          .orderBy(asc(S.startDate))
+      : Promise.resolve([]),
+    scoped
+      ? db.select({ id: L.id, name: L.name }).from(L).innerJoin(P, eq(P.id, L.projectId)).where(scoped).orderBy(L.name)
+      : Promise.resolve([]),
+    scoped && projectKey ? listIssues(ctx, workspaceId, projectKey, { limit: 200 }) : Promise.resolve([]),
+  ]);
+  return {
+    projects,
+    people,
+    sprints,
+    labels,
+    parents: epics
+      .filter((row) => row.type === "epic")
+      .map((row) => ({ id: row.id, projectKey: row.projectKey, number: row.number, title: row.title })),
+  };
 }

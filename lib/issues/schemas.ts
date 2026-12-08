@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { descriptionJsonSchema } from "./description";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
 export const issueKeySchema = z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/);
@@ -16,9 +17,17 @@ const issueFields = z.object({
   sprintId: z.uuid().nullable(),
   labelIds: z.array(z.uuid()),
   estimate: z.number().finite().min(0).max(99999),
-  dueDate: z.iso.date().nullable(),
+  dueDate: z.iso
+    .date()
+    .refine((value) => {
+      const year = Number(value.slice(0, 4));
+      return year >= 1900 && year <= 2999;
+    }, "Due date must be a plausible year")
+    .nullable(),
   description: z.string().max(20000).nullable(),
-  descriptionJson: z.record(z.string(), z.unknown()).nullable(),
+  descriptionJson: descriptionJsonSchema.nullable(),
+  /** The `updatedAt` the editor was seeded with; a mismatch means somebody else saved first. */
+  expectedUpdatedAt: z.iso.datetime().optional(),
 });
 
 export const createIssueSchema = scope
@@ -26,6 +35,10 @@ export const createIssueSchema = scope
   .extend(issueFields.partial().extend({ title: issueFields.shape.title }).shape);
 
 export const updateIssueSchema = keyScope.extend(issueFields.partial().shape);
+
+export const createIssueOptionsSchema = scope.extend({
+  projectKey: projectKeySchema.nullable().optional(),
+});
 
 export const setStatusSchema = keyScope.extend({ status: issueFields.shape.status });
 export const archiveIssueSchema = keyScope;

@@ -7,7 +7,7 @@ import { comments as C } from "@/db/schema/comments";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
+import { pageVersions as PV, pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, type Resource } from "@/lib/permissions/can";
 import { deleteObject, fetchPrefix, headObject, presignGet, presignPut } from "@/lib/storage/s3";
@@ -161,6 +161,34 @@ export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentV
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
 }
 
+/**
+ * Ready attachments grouped by the comment they belong to. Comment files are stored
+ * with `commentId` and no `issueId`, so an issue-level list never sees them — this is
+ * what puts them back on the comment. Scoped to the workspace through the comment's
+ * issue, never by comment id alone.
+ */
+export async function listForComments(ctx: Ctx, workspaceId: string, commentIds: string[]): Promise<Map<string, AttachmentView[]>> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const grouped = new Map<string, AttachmentView[]>();
+  if (commentIds.length === 0) return grouped;
+  const rows = await db
+    .select({ a: A, uploaderName: U.name, commentId: A.commentId })
+    .from(A)
+    .innerJoin(U, eq(U.id, A.uploaderId))
+    .innerJoin(C, eq(C.id, A.commentId))
+    .innerJoin(I, eq(I.id, C.issueId))
+    .innerJoin(P, eq(P.id, I.projectId))
+    .where(and(eq(P.workspaceId, workspaceId), inArray(A.commentId, commentIds), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(A.createdAt);
+  for (const row of rows) {
+    if (!row.commentId) continue;
+    const list = grouped.get(row.commentId) ?? [];
+    list.push(toView({ ...row.a, uploaderName: row.uploaderName }));
+    grouped.set(row.commentId, list);
+  }
+  return grouped;
+}
+
 export type WorkspaceFileView = {
   id: string;
   name: string;
@@ -255,7 +283,22 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
       .insert(IE)
       .values({ issueId: row.issueId, actorId: ctx.userId, type: "attachment_added", payload: { filename: row.filename } });
   }
-  return toView(updated);
+  const [uploader] = await db.select({ name: U.name }).from(U).where(eq(U.id, row.uploaderId)).limit(1);
+  return toView({ ...updated, uploaderName: uploader?.name });
+}
+
+/**
+ * Give up on an upload before it was confirmed. A pending row counts toward the
+ * workspace quota until it is removed, so cancelling deletes both the row and the
+ * bytes that were already PUT.
+ */
+export async function cancelUpload(ctx: Ctx, attachmentId: string): Promise<{ id: string }> {
+  const row = await findOwned(ctx, attachmentId);
+  if (row.uploaderId !== ctx.userId) throw new ForbiddenError("Not your upload");
+  if (row.status === "ready") throw new ValidationError("That upload already finished");
+  await deleteObject(row.storageKey).catch(() => undefined);
+  await db.delete(A).where(eq(A.id, row.id));
+  return { id: row.id };
 }
 
 export async function listForIssue(ctx: Ctx, issueId: string): Promise<AttachmentView[]> {
@@ -275,11 +318,21 @@ export async function listForIssue(ctx: Ctx, issueId: string): Promise<Attachmen
  * Permission-gated: returns a short-lived signed URL. The caller must have
  * already been checked against the workspace; this re-checks to stay safe.
  */
+/**
+ * Only raster images may be served `inline`. SVG (and anything else XML-based that
+ * answers as `image/*`) can carry script, and a download response cannot execute it,
+ * so it is always sent as an attachment.
+ */
+function isInlineSafe(mimeType: string): boolean {
+  if (!mimeType.startsWith("image/")) return false;
+  return mimeType !== "image/svg+xml" && !mimeType.endsWith("+svg");
+}
+
 export async function downloadUrl(ctx: Ctx, attachmentId: string): Promise<string> {
   const row = await findOwned(ctx, attachmentId);
   if (row.status !== "ready") throw new ValidationError("This file is not ready");
   assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId });
-  const inline = row.mimeType.startsWith("image/");
+  const inline = isInlineSafe(row.mimeType);
   return presignGet(row.storageKey, { filename: row.filename, inline, expiresInSeconds: DOWNLOAD_TTL });
 }
 
@@ -287,6 +340,26 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string): Promise<strin
 export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: string }> {
   const row = await findOwned(ctx, attachmentId);
   assertCan(ctx, "attachment:delete", { workspaceId: row.workspaceId, ownerId: row.uploaderId });
+
+  // An image can be embedded in an issue description or a wiki page; deleting the
+  // bytes would leave a broken reference behind, so the text has to go first.
+  const needle = `%${row.id}%`;
+  const [issueRef] = await db
+    .select({ id: I.id })
+    .from(I)
+    .innerJoin(P, eq(P.id, I.projectId))
+    .where(and(eq(P.workspaceId, row.workspaceId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
+    .limit(1);
+  if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
+  const [pageRef] = await db
+    .select({ id: WP.id })
+    .from(WP)
+    .innerJoin(WS, eq(WS.id, WP.spaceId))
+    .innerJoin(PV, eq(PV.id, WP.currentVersionId))
+    .where(and(eq(WS.workspaceId, row.workspaceId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
+    .limit(1);
+  if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
+
   await db.update(A).set({ deletedAt: new Date() }).where(eq(A.id, row.id));
   // Remove the object best-effort; the orphan job reconciles any stragglers.
   await deleteObject(row.storageKey).catch(() => undefined);
@@ -295,18 +368,35 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
 
 /** Attach already-uploaded (pending/ready, issue-scoped) files to a comment. */
 export async function linkToComment(ctx: Ctx, commentId: string, attachmentIds: string[]): Promise<{ linked: number }> {
-  const comment = await db.select({ issueId: C.issueId }).from(C).where(eq(C.id, commentId));
+  if (attachmentIds.length === 0) return { linked: 0 };
+  const comment = await db
+    .select({ issueId: C.issueId, authorId: C.authorId })
+    .from(C)
+    .where(and(eq(C.id, commentId), isNull(C.deletedAt)))
+    .limit(1);
   if (!comment[0]) throw new NotFoundError("Not found");
   const issue = await issueWorkspace(comment[0].issueId);
   if (!issue) throw new NotFoundError("Not found");
   assertCan(ctx, "issue:comment", { workspaceId: issue.workspaceId });
+  // Anyone who may comment could otherwise re-parent somebody else's upload: the
+  // caller must own the comment, own the files, and have finished uploading them.
+  if (comment[0].authorId !== ctx.userId) throw new ForbiddenError("You can only attach files to your own comment");
   // An attachment has exactly one parent (schema check), so linking to a
   // comment moves it from the issue scope to the comment.
   const rows = await db
     .update(A)
     .set({ commentId, issueId: null })
-    .where(and(eq(A.issueId, comment[0].issueId), isNull(A.commentId), inArray(A.id, attachmentIds)))
+    .where(
+      and(
+        eq(A.issueId, comment[0].issueId),
+        isNull(A.commentId),
+        eq(A.uploaderId, ctx.userId),
+        eq(A.status, "ready"),
+        inArray(A.id, attachmentIds),
+      ),
+    )
     .returning({ id: A.id });
+  if (rows.length !== attachmentIds.length) throw new ValidationError("Some of those files are not ready to attach");
   return { linked: rows.length };
 }
 
@@ -325,7 +415,12 @@ type Row = {
 
 /** Load a row the caller's workspace can see, or 404. */
 async function findOwned(ctx: Ctx, attachmentId: string): Promise<Row> {
-  const rows = await db.select().from(A).where(eq(A.id, attachmentId));
+  // Soft-deleted rows are gone as far as the app is concerned: they must not be
+  // downloadable or deletable again.
+  const rows = await db
+    .select()
+    .from(A)
+    .where(and(eq(A.id, attachmentId), isNull(A.deletedAt)));
   const row = rows[0];
   if (!row || !ctx.memberships.has(row.workspaceId)) {
     // Not found (not forbidden) so attachments in other workspaces stay hidden.

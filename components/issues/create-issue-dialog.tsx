@@ -1,18 +1,23 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { Paperclip, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
-import { createIssueAction } from "@/app/actions/issues";
+import { createIssueAction, createIssueOptionsAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
+import type { StatusKey } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { validateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
-import { cn } from "@/lib/utils";
+import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import { formatBytes } from "@/lib/format/bytes";
+import { cn, formatIssueKey } from "@/lib/utils";
 import {
   AssigneePicker,
   EstimatePicker,
@@ -24,6 +29,14 @@ import {
   type SprintOption,
   SprintPicker,
 } from "./pickers";
+
+/** The rich editor is heavy; load it only once the dialog is actually open. */
+const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
+  ssr: false,
+  loading: () => (
+    <div className="min-h-24 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">Loading editor…</div>
+  ),
+});
 
 export type NewIssueDraft = {
   projectKey: string;
@@ -38,6 +51,68 @@ export type NewIssueDraft = {
   estimate?: number | null;
 };
 
+/** Everything the form remembers per project, so a half-finished issue survives a mis-click. */
+type StoredDraft = {
+  title: string;
+  descriptionJson: Record<string, unknown> | null;
+  type: IssueType;
+  priority: Priority;
+  assigneeId: string;
+  sprintId: string;
+  parentId: string;
+  labelIds: string[];
+  estimate: number | null;
+};
+
+const EMPTY_DRAFT: StoredDraft = {
+  title: "",
+  descriptionJson: null,
+  type: "task",
+  priority: "medium",
+  assigneeId: "",
+  sprintId: "",
+  parentId: "",
+  labelIds: [],
+  estimate: null,
+};
+
+function draftKey(workspaceId: string, projectKey: string): string {
+  return `agile:issue-draft:${workspaceId}:${projectKey}`;
+}
+
+function readDraft(workspaceId: string, projectKey: string): StoredDraft {
+  try {
+    const raw = window.localStorage.getItem(draftKey(workspaceId, projectKey));
+    if (!raw) return { ...EMPTY_DRAFT };
+    const parsed = JSON.parse(raw) as Partial<StoredDraft>;
+    return { ...EMPTY_DRAFT, ...parsed, labelIds: Array.isArray(parsed.labelIds) ? parsed.labelIds : [] };
+  } catch {
+    return { ...EMPTY_DRAFT };
+  }
+}
+
+function writeDraft(workspaceId: string, projectKey: string, draft: StoredDraft): void {
+  try {
+    window.localStorage.setItem(draftKey(workspaceId, projectKey), JSON.stringify(draft));
+  } catch {
+    // Storage can be full or blocked; the form keeps working without it.
+  }
+}
+
+function clearDraft(workspaceId: string, projectKey: string): void {
+  try {
+    window.localStorage.removeItem(draftKey(workspaceId, projectKey));
+  } catch {
+    // Nothing to do.
+  }
+}
+
+/** The dialog opens on a workspace route, so the slug is already in the URL. */
+function workspaceSlugFromPath(): string | null {
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  return parts[0] === "w" && parts[1] ? parts[1] : null;
+}
+
 type CreateIssueDialogProps = {
   trigger?: React.ReactNode;
   children?: React.ReactNode;
@@ -51,6 +126,14 @@ type CreateIssueDialogProps = {
   sprints?: SprintOption[];
   labels?: LabelOption[];
   parents?: ParentOption[];
+  /** Board column "Create" starts the issue in that column's status. */
+  defaultStatus?: StatusKey;
+  /** Backlog section "Create" starts the issue in that sprint. */
+  defaultSprintId?: string;
+  /** The epics page creates epics and nothing else. */
+  defaultType?: IssueType;
+  /** "Add child" opens the dialog already parented to this issue. */
+  defaultParentId?: string;
   className?: string;
 };
 
@@ -62,63 +145,174 @@ function CreateIssueDialog({
   onOpenChange,
   workspaceId,
   projectKey,
-  projects,
+  projects = [],
   people = [],
   sprints = [],
   labels = [],
   parents = [],
+  defaultStatus,
+  defaultSprintId,
+  defaultType,
+  defaultParentId,
   className,
 }: CreateIssueDialogProps) {
   const router = useRouter();
   const id = React.useId();
+  const summaryRef = React.useRef<HTMLInputElement>(null);
+  const editorRef = React.useRef<{ getJSON: () => Record<string, unknown>; getText: () => string } | null>(null);
+  const createdRef = React.useRef(false);
+
   const [internalOpen, setInternalOpen] = React.useState(false);
+  const isOpen = open ?? internalOpen;
   const [key, setKey] = React.useState(projectKey ?? "");
-  const [type, setType] = React.useState<IssueType>("task");
+  const [type, setType] = React.useState<IssueType>(defaultType ?? "task");
   const [priority, setPriority] = React.useState<Priority>("medium");
   const [title, setTitle] = React.useState("");
-  const [description, setDescription] = React.useState("");
   const [assigneeId, setAssigneeId] = React.useState("");
-  const [sprintId, setSprintId] = React.useState("");
+  const [sprintId, setSprintId] = React.useState(defaultSprintId ?? "");
   const [parentId, setParentId] = React.useState("");
   const [labelIds, setLabelIds] = React.useState<string[]>([]);
-  const [estimate, setEstimate] = React.useState<number | undefined>();
-  const [smartText, setSmartText] = React.useState("");
+  const [estimate, setEstimate] = React.useState<number | null>(null);
+  const [descriptionJson, setDescriptionJson] = React.useState<Record<string, unknown> | null>(null);
+  const [staged, setStaged] = React.useState<{ id: number; file: File }[]>([]);
+  const stagedSeq = React.useRef(0);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  const isOpen = open ?? internalOpen;
+
+  const [options, setOptions] = React.useState({
+    projects,
+    people,
+    sprints,
+    labels,
+    parents,
+  });
+  const optionsRef = React.useRef(options);
+  optionsRef.current = options;
+
+  // Every entry point offers the same options: they are fetched for the selected
+  // project whenever the dialog opens or the project changes.
+  React.useEffect(() => {
+    if (!isOpen || !workspaceId) return;
+    let cancelled = false;
+    void createIssueOptionsAction({ workspaceId, projectKey: key || null })
+      .then((result) => {
+        if (cancelled || !result.ok) return;
+        setOptions(result.data);
+        setKey((current) => {
+          if (current && result.data.projects.some((project) => project.key === current)) return current;
+          return projectKey ?? result.data.projects[0]?.key ?? current;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, workspaceId, key, projectKey]);
+
+  // Drafts are per project: opening the dialog restores what was typed, changing
+  // project swaps to that project's draft, creating clears it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the per-call-site defaults are stable and must not re-run this
+  React.useEffect(() => {
+    if (!isOpen || !workspaceId || !key) return;
+    const draft = readDraft(workspaceId, key);
+    setTitle(draft.title);
+    setDescriptionJson(draft.descriptionJson);
+    setType(defaultType ?? draft.type);
+    setPriority(draft.priority);
+    setAssigneeId(draft.assigneeId);
+    setSprintId(defaultSprintId ?? draft.sprintId);
+    setParentId(defaultParentId ?? draft.parentId);
+    setLabelIds(draft.labelIds);
+    setEstimate(draft.estimate);
+    setErrors({});
+    setFormError("");
+    setStaged([]);
+  }, [isOpen, workspaceId, key]);
+
   const changeOpen = (next: boolean) => {
+    if (!next && !createdRef.current && workspaceId && key && (title.trim() || descriptionJson)) {
+      writeDraft(workspaceId, key, {
+        title,
+        descriptionJson,
+        type,
+        priority,
+        assigneeId,
+        sprintId,
+        parentId,
+        labelIds,
+        estimate,
+      });
+    }
+    if (!next) createdRef.current = false;
     setInternalOpen(next);
     onOpenChange?.(next);
   };
+
   const reset = () => {
     setTitle("");
-    setDescription("");
-    setSmartText("");
+    setDescriptionJson(null);
     setErrors({});
     setFormError("");
-    setEstimate(undefined);
+    setEstimate(null);
+    setAssigneeId("");
+    setSprintId(defaultSprintId ?? "");
+    setParentId("");
+    setLabelIds([]);
+    setType(defaultType ?? "task");
+    setPriority("medium");
+    setStaged([]);
   };
-  const suggest = () => {
-    const text = smartText.trim();
-    if (!text) return;
-    const suggested = text.split("\n")[0]?.slice(0, 80) ?? "New issue";
-    toast.info("AI suggestion", { description: `Suggested title: ${suggested}. Review before creating.` });
-    if (!title) setTitle(suggested);
-    if (!description) setDescription(text);
+
+  const addFiles = (picked: File[]) => {
+    const problem = picked.map((file) => validateFile(file)).find((value): value is string => value !== null);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setStaged((current) => [
+      ...current,
+      ...picked.map((file) => {
+        stagedSeq.current += 1;
+        return { id: stagedSeq.current, file };
+      }),
+    ]);
   };
+
+  /** Files are held here until the issue exists, then uploaded; a failure keeps the issue. */
+  const uploadStaged = async (issueId: string, files: File[]) => {
+    const failed: File[] = [];
+    for (const file of files) {
+      try {
+        await uploadIssueFile(issueId, file);
+      } catch {
+        failed.push(file);
+      }
+    }
+    if (failed.length > 0) {
+      toast.error(`${failed.length} of ${files.length} file${files.length === 1 ? "" : "s"} did not upload`, {
+        action: {
+          label: "Retry",
+          onClick: () => void uploadStaged(issueId, failed),
+        },
+      });
+    }
+  };
+
   const create = async () => {
     const trimmed = title.trim();
     if (!trimmed) {
       setErrors({ title: "A summary is required" });
+      summaryRef.current?.focus();
       return;
     }
+    const json = editorRef.current?.getJSON() ?? descriptionJson;
     const draft: NewIssueDraft = {
       projectKey: key,
       type,
       priority,
       title: trimmed,
-      description: description.trim(),
+      description: editorRef.current?.getText().trim() ?? "",
       assigneeId: assigneeId || null,
       sprintId: sprintId || null,
       parentId: parentId || null,
@@ -134,18 +328,20 @@ function CreateIssueDialog({
     setBusy(true);
     setErrors({});
     setFormError("");
-    const result: ActionResult<unknown> = await createIssueAction({
+    const result: ActionResult<{ id: string; projectKey: string; number: number }> = await createIssueAction({
       workspaceId,
       projectKey: key,
       title: draft.title,
       type,
       priority,
+      status: defaultStatus,
       assigneeId: draft.assigneeId,
       sprintId: draft.sprintId,
       parentId: draft.parentId,
       labelIds,
       description: draft.description,
-      ...(estimate === undefined ? {} : { estimate }),
+      descriptionJson: json ?? null,
+      ...(estimate === null ? {} : { estimate }),
     });
     setBusy(false);
     if (!result.ok) {
@@ -153,141 +349,276 @@ function CreateIssueDialog({
       setFormError(result.error.message);
       return;
     }
-    toast.success("Issue created");
+    const createdKey = formatIssueKey(result.data.projectKey, result.data.number);
+    if (workspaceId && key) clearDraft(workspaceId, key);
+    createdRef.current = true;
     onCreate?.(draft);
     reset();
     changeOpen(false);
+    if (staged.length > 0)
+      void uploadStaged(
+        result.data.id,
+        staged.map((entry) => entry.file),
+      );
     router.refresh();
+    showCreated(createdKey);
   };
+
+  const showCreated = (createdKey: string) => {
+    const slug = workspaceSlugFromPath();
+    const href = slug ? `${window.location.origin}/w/${slug}/issues/${createdKey}` : null;
+    toast.custom(
+      (t) => (
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-sm">
+          <span className="font-mono text-xs font-medium">{createdKey} created</span>
+          <span className="ml-auto flex gap-1.5">
+            {href ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  toast.dismiss(t);
+                  router.push(`/w/${slug}/issues/${createdKey}`);
+                }}
+              >
+                Open
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                void navigator.clipboard?.writeText(href ?? createdKey);
+                toast.success("Link copied");
+              }}
+            >
+              Copy link
+            </Button>
+          </span>
+        </div>
+      ),
+      { duration: 6000 },
+    );
+  };
+
   const fieldError = (name: string) => errors[name] && <span className="text-xs text-destructive">{errors[name]}</span>;
+  const activeProject = options.projects.find((project) => project.key === key);
 
   return (
     <Dialog open={isOpen} onOpenChange={changeOpen}>
       {trigger || children ? <DialogTrigger asChild>{trigger ?? children}</DialogTrigger> : null}
-      <DialogContent data-slot="create-issue-dialog" className={cn("max-h-[90vh] overflow-y-auto sm:max-w-xl", className)}>
-        <DialogHeader>
-          <DialogTitle>Create issue</DialogTitle>
-          <DialogDescription>Describe the work. Smart create can suggest the details for you.</DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-project`}>Project</Label>
-            <Input
-              id={`${id}-project`}
-              value={key}
-              onChange={(event) => setKey(event.target.value.toUpperCase())}
-              placeholder="KEY"
-              list={`${id}-projects`}
-            />
-            <datalist id={`${id}-projects`}>
-              {(projects ?? []).map((item) => (
-                <option key={item.key} value={item.key} />
-              ))}
-            </datalist>
-            {fieldError("projectKey")}
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-type`}>Type</Label>
-            <Select value={type} onValueChange={(value) => setType(value as IssueType)}>
-              <SelectTrigger id={`${id}-type`} aria-label="Type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["task", "story", "bug", "epic"] as IssueType[]).map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {item}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-summary`}>Summary</Label>
-          <Input
-            id={`${id}-summary`}
-            aria-invalid={Boolean(errors.title)}
-            placeholder="What needs to be done?"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-          {fieldError("title")}
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-description`}>Description</Label>
-          <Textarea
-            id={`${id}-description`}
-            placeholder="Add context, acceptance criteria, links…"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="grid gap-1.5">
-            <Label>Assignee</Label>
-            <AssigneePicker users={people} value={assigneeId} onValueChange={setAssigneeId} className="w-full border border-border" />
-            {fieldError("assigneeId")}
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Priority</Label>
-            <Select value={priority} onValueChange={(value) => setPriority(value as Priority)}>
-              <SelectTrigger aria-label="Priority">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(["highest", "high", "medium", "low"] as Priority[]).map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {item}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Sprint</Label>
-            <SprintPicker sprints={sprints} value={sprintId} onValueChange={setSprintId} className="w-full border border-border" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Estimate</Label>
-            <EstimatePicker value={estimate} onValueChange={setEstimate} className="w-full border border-border" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Labels</Label>
-            <LabelsPicker labels={labels} value={labelIds} onValueChange={setLabelIds} className="w-full border border-border" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label>Parent</Label>
-            <ParentPicker parents={parents} value={parentId} onValueChange={setParentId} className="w-full border border-border" />
-            {fieldError("parentId")}
-          </div>
-        </div>
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted p-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-primary" />
-            <span className="text-sm font-medium">Smart create</span>
-          </div>
-          <Textarea
-            aria-label="Smart create prompt"
-            placeholder="Paste rough notes, a bug report or an email…"
-            value={smartText}
-            onChange={(event) => setSmartText(event.target.value)}
-            className="min-h-12 bg-card"
-          />
-          <Button type="button" size="sm" variant="secondary" disabled={!smartText.trim()} onClick={suggest} className="self-start">
-            <Sparkles className="size-4" /> Suggest fields
-          </Button>
-        </div>
-        {formError && (
-          <p role="alert" className="text-xs text-destructive">
-            {formError}
-          </p>
+      <DialogContent
+        data-slot="create-issue-dialog"
+        onOpenAutoFocus={(event) => {
+          // Summary is the one field every issue needs; start there, not on Project.
+          event.preventDefault();
+          summaryRef.current?.focus();
+        }}
+        className={cn(
+          "flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
+          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-xl",
+          className,
         )}
-        <DialogFooter>
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            void create();
+          }
+        }}
+      >
+        <DialogHeader className="px-5 pt-5 pb-3">
+          <DialogTitle>New issue in {activeProject ? `${activeProject.key}` : "…"}</DialogTitle>
+          <DialogDescription>Describe the work. Press Enter in the summary to create it.</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-y-auto px-5 pb-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-project`}>Project</Label>
+              {options.projects.length > 0 ? (
+                <Select value={key} onValueChange={setKey}>
+                  <SelectTrigger id={`${id}-project`} aria-label="Project">
+                    <SelectValue placeholder="Project" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.projects.map((project) => (
+                      <SelectItem key={project.key} value={project.key}>
+                        <span className="font-mono text-xs">{project.key}</span>
+                        <span className="truncate text-muted-foreground">{project.name}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  id={`${id}-project`}
+                  value={key}
+                  onChange={(event) => setKey(event.target.value.toUpperCase())}
+                  placeholder="KEY"
+                  aria-label="Project"
+                />
+              )}
+              {fieldError("projectKey")}
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-type`}>Type</Label>
+              <Select value={type} onValueChange={(value) => setType(value as IssueType)}>
+                <SelectTrigger id={`${id}-type`} aria-label="Type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(["task", "story", "bug", "epic", "subtask"] as IssueType[]).map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-1.5">
+            <Label htmlFor={`${id}-summary`}>Summary</Label>
+            <Input
+              id={`${id}-summary`}
+              ref={summaryRef}
+              aria-invalid={Boolean(errors.title)}
+              placeholder="What needs to be done?"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void create();
+                }
+              }}
+            />
+            {fieldError("title")}
+          </div>
+
+          <div className="mt-3 grid gap-1.5">
+            <Label htmlFor={`${id}-description`}>Description</Label>
+            <DescriptionEditor
+              content={descriptionJson ?? undefined}
+              placeholder="Add context, acceptance criteria, links…"
+              onReady={(editor) => {
+                editorRef.current = editor;
+              }}
+              onChange={() => undefined}
+            />
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <Label>Assignee</Label>
+              <AssigneePicker
+                users={options.people}
+                value={assigneeId}
+                onValueChange={setAssigneeId}
+                className="w-full border border-border"
+              />
+              {fieldError("assigneeId")}
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Priority</Label>
+              <Select value={priority} onValueChange={(value) => setPriority(value as Priority)}>
+                <SelectTrigger aria-label="Priority">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(["highest", "high", "medium", "low", "lowest"] as Priority[]).map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Sprint</Label>
+              <SprintPicker
+                sprints={options.sprints}
+                value={sprintId}
+                onValueChange={setSprintId}
+                className="w-full border border-border"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Estimate</Label>
+              <EstimatePicker value={estimate} onValueChange={setEstimate} className="w-full border border-border" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Labels</Label>
+              <LabelsPicker labels={options.labels} value={labelIds} onValueChange={setLabelIds} className="w-full border border-border" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Parent</Label>
+              <ParentPicker
+                parents={options.parents}
+                value={parentId}
+                onValueChange={setParentId}
+                className="w-full border border-border"
+              />
+              {fieldError("parentId")}
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-1.5">
+            <Label htmlFor={`${id}-files`}>Attachments</Label>
+            <div className="flex items-center gap-2 rounded-lg border border-dashed border-border-strong px-3 py-2">
+              <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
+              <label htmlFor={`${id}-files`} className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+                Drop, paste or browse
+              </label>
+              <input
+                id={`${id}-files`}
+                type="file"
+                multiple
+                className="sr-only"
+                onChange={(event) => {
+                  const picked = Array.from(event.target.files ?? []);
+                  if (picked.length > 0) addFiles(picked);
+                  event.target.value = "";
+                }}
+              />
+            </div>
+            {staged.length > 0 ? (
+              <ul className="flex flex-col gap-1.5">
+                {staged.map((entry) => (
+                  <li key={entry.id} className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm">
+                    <span className="min-w-0 flex-1 truncate">{entry.file.name}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{formatBytes(entry.file.size)}</span>
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Remove ${entry.file.name}`}
+                      onClick={() => setStaged((current) => current.filter((item) => item.id !== entry.id))}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="text-[11px] text-muted-foreground">Uploaded once the issue exists.</p>
+          </div>
+
+          {formError ? (
+            <p role="alert" className="mt-3 text-xs text-destructive">
+              {formError}
+            </p>
+          ) : null}
+        </div>
+
+        <DialogFooter className="border-t border-border px-5 py-3">
           <Button variant="secondary" onClick={() => changeOpen(false)}>
             Cancel
           </Button>
           <Button disabled={!title.trim() || busy} onClick={() => void create()}>
-            Create
+            {busy ? "Creating…" : "Create issue"}
           </Button>
         </DialogFooter>
       </DialogContent>

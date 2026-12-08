@@ -33,6 +33,14 @@ export async function deleteAttachmentAction(input: unknown): Promise<ActionResu
   });
 }
 
+export async function cancelUploadAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = attachmentIdSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.cancelUpload(ctx, data.attachmentId);
+  });
+}
+
 export async function listPageAttachmentsAction(input: unknown): Promise<ActionResult<service.AttachmentView[]>> {
   return runAction(async () => {
     const data = pageIdSchema.parse(input);

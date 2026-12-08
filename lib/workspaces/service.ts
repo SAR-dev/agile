@@ -86,6 +86,15 @@ export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Rec
   return counts;
 }
 
+/** Same rule as `getBySlugScoped`, for callers that already hold the id (the issue sheet). */
+export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
+  const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
+  if (!workspace) throw new NotFoundError("Workspace not found");
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const role = ctx.memberships.get(workspaceId);
+  return { ...workspace, role: role && isOwnerRole(role) ? "owner" : "member" };
+}
+
 /** A workspace is only visible to its members; callers must not trust a slug alone. */
 export async function getBySlugScoped(ctx: Ctx, slug: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);

@@ -17,6 +17,10 @@ const schema = z.object({
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().default("Agile <no-reply@example.test>"),
   RUSTFS_ENDPOINT: z.string().default("http://localhost:9000"),
+  // What the browser is handed in a presigned URL. Same as the server endpoint
+  // unless a public one is configured (the `files.` subdomain in production); it
+  // must be reachable from the client and must forward the path unchanged.
+  RUSTFS_PUBLIC_ENDPOINT: z.string().default(process.env.RUSTFS_PUBLIC_ENDPOINT ?? process.env.RUSTFS_ENDPOINT ?? "http://localhost:9000"),
   // Tests run against the dev RustFS but in a dedicated bucket so they never
   // touch real attachments.
   RUSTFS_BUCKET: z.string().default(process.env.NODE_ENV === "test" ? "attachments-test" : "attachments"),

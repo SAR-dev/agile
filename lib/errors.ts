@@ -25,6 +25,15 @@ export class ValidationError extends Error {
   }
 }
 
+/** Another writer got there first; the caller's text must be kept, not overwritten. */
+export class ConflictError extends Error {
+  readonly code = "conflict";
+  constructor(message = "This record changed while you were editing it") {
+    super(message);
+    this.name = "ConflictError";
+  }
+}
+
 export class RateLimitError extends Error {
   readonly code = "rate_limited";
   constructor(message = "Too many attempts, try again later") {

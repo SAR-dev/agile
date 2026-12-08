@@ -1,5 +1,55 @@
 # Current phase
 
+**Phase 9b: Issue create, view, edit and upload — in progress** (fix and improvement plan from the issue-UX audit)
+Branch: `phase-9`
+Skills used: `project-conventions`, `design-system`, `testing`, `permissions`
+
+## Goal
+
+Make the core loop work: create an issue, write a description, attach a file, edit a field —
+without losing data, and with the side panel showing exactly what the full page shows.
+
+## Tasks
+
+- [ ] P0 fixes: server actions returning 500, description round-trip, comment attachments, due-date
+      year, silently discarded edits, double paste upload, deployed-upload endpoint
+- [ ] Create dialog: one set of options from every entry point, keyboard-first, rich text and
+      attachments, per-project drafts, `defaultStatus` / `defaultSprintId` / `defaultType`
+- [ ] One shared `IssueView` fed by `getIssueViewData` for both the full page and the side sheet
+- [ ] Read/edit mode with local drafts, navigation warnings and an `expectedUpdatedAt` conflict check
+- [ ] Upload queue with per-file progress, cancel and retry; client-side validation before any request
+- [ ] Deployment proof for uploads on the `files.` subdomain (Phase 11, `deploy-selfhost`)
+
+## Done when
+
+Create, edit and reload keep everything; a failed upload can be retried; every control in the panel
+works; the Playwright flow (create → format → save → reload → upload) passes.
+
+## Notes / decisions made during this phase
+
+- **Decisions taken:** explicit Save with local drafts (no autosave); "Smart create" removed until
+  real AI lands in Phase 10a; uploads presign against `RUSTFS_PUBLIC_ENDPOINT` (the `files.` subdomain
+  in production) and the live browser proof belongs to Phase 11; coverage is a Vitest integration
+  suite plus `e2e/issue-flow.spec.ts`.
+- **One loader, one view.** `lib/issues/view-data.ts` builds everything the issue screen needs;
+  `app/w/[ws]/issues/[KEY-N]/page.tsx` calls it during render and `IssueSheet` (board, backlog,
+  issues list) calls it through `getIssueViewAction`. Both render `components/issues/issue-view.tsx`,
+  so the old, poorer `IssuePanel` became a showcase fixture (`app/showcase/issue-panel-demo.tsx`).
+- **Rich text is stored as JSON and rendered as JSON.** `descriptionJson` is validated at the
+  boundary (`lib/issues/description.ts`: allowed nodes/marks, depth, size, heading level, safe link
+  protocols, attachment-only images), the editor is seeded with that JSON, and `jsonToHtml` is gone —
+  the lossy HTML rendering was what overwrote good formatting on the next save.
+- **Concurrency:** description saves send `expectedUpdatedAt`; the update matches it inside the SQL
+  statement and raises a `conflict` error, so the writer's text stays on screen instead of silently
+  losing the other person's change.
+- **Comment files** are stored under `commentId`, so they are loaded by `listForComments` and rendered
+  as chips under the comment; `linkToComment` now requires the caller to own the comment, own the
+  files and have finished uploading them.
+- **Still Phase 11:** proving one real upload and download behind Caddy, and CI e2e (this spec needs
+  the dev stack; it signs in with a database-written login code so it does not need Mailpit).
+
+---
+
 **Phase 9: Board, List Views, Search and Command Palette — in progress** (see `docs/project-plan.md`, section 6)
 Branch: `phase-9`
 Skills used: `project-conventions`, `sprints-and-ranking`, `design-system`, `permissions`, `db-schema-drizzle`, `testing`

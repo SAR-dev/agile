@@ -3,7 +3,6 @@
 import { Plus } from "lucide-react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
@@ -31,6 +30,19 @@ type ChildIssuesProps = {
 /** Child issue list with a done/total progress bar and an "Add child" action. */
 function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
   const done = issues.filter((issue) => issue.status === "done").length;
+  // An empty section should say nothing and offer one action, not fill the page.
+  if (issues.length === 0) {
+    return (
+      <section data-slot="child-issues" className={cn("flex flex-col gap-2", className)}>
+        <div className="flex h-8 items-center gap-2 rounded-md border border-dashed border-border px-2 text-xs text-muted-foreground">
+          <span className="flex-1">No child issues</span>
+          <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
+            <Plus className="size-3.5" /> Add
+          </Button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section data-slot="child-issues" className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-2">
@@ -45,7 +57,6 @@ function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
       </div>
       <Progress value={done} max={Math.max(issues.length, 1)} aria-label={`${done} of ${issues.length} child issues done`} />
       <div className="flex flex-col">
-        {issues.length === 0 ? <EmptyState title="No child issues yet." /> : null}
         {issues.map((issue) => (
           <button
             key={issue.id}

@@ -1,18 +1,30 @@
 {$DOMAIN:localhost} {
-  encode zstd gzip
+	encode zstd gzip
 
-  header {
-    Strict-Transport-Security "max-age=31536000"
-    X-Content-Type-Options nosniff
-    Referrer-Policy strict-origin-when-cross-origin
-  }
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
 
-  # Presigned object URLs are same-origin; RustFS itself stays on the internal network.
-  handle_path /files/* {
-    reverse_proxy rustfs:9000
-  }
+	handle {
+		reverse_proxy app:4000
+	}
+}
 
-  handle {
-    reverse_proxy app:4000
-  }
+# Attachment host. Presigned upload and download URLs are built from
+# RUSTFS_PUBLIC_ENDPOINT, so set it to https://files.<DOMAIN> and point DNS here.
+#
+# The path is forwarded unchanged on purpose: an S3 signature covers the exact
+# host and path the browser requests, so stripping a prefix (what handle_path
+# does) invalidates the signature and every request fails with 403.
+files.{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	reverse_proxy rustfs:9000
 }

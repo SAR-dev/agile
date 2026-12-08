@@ -22,6 +22,7 @@ import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } fr
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
 import { type CommentData, CommentThread } from "@/components/issues/comment-item";
+import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { InlineTitle } from "@/components/issues/inline-title";
 import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
@@ -32,8 +33,6 @@ import {
   type LabelOption,
   type ParentOption,
   type SprintOption,
-  SprintPicker,
-  TypePicker,
   toIssueType,
   toStatus,
 } from "@/components/issues/pickers";
@@ -49,25 +48,22 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
+import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UploadList, useUploadQueue } from "@/components/uploads/upload-queue";
+import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
-import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { formatDateTime } from "@/lib/format/date";
+import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
 import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
 import { onEditRequest } from "@/lib/shortcuts";
-import { formatIssueKey } from "@/lib/utils";
-import { IssueFieldsClient } from "./issue-fields-client";
+import { cn, formatIssueKey } from "@/lib/utils";
+import { IssueFieldsClient } from "./issue-fields";
 
 const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
   ssr: false,
@@ -78,7 +74,7 @@ type Props = {
   ws: string;
   workspaceId: string;
   issue: IssueDetail;
-  descriptionHtml: string;
+  descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
   people: IssuePerson[];
   sprints: SprintOption[];
@@ -90,28 +86,82 @@ type Props = {
 
 const EVENT_TEXT: Record<string, string> = {
   created: "created this issue",
-  status_changed: "changed the status",
   assigned: "changed the assignee",
 };
-function activityFrom(events: IssueEvent[]): ActivityEvent[] {
+
+const FIELD_LABELS: Record<string, string> = {
+  title: "title",
+  type: "type",
+  priority: "priority",
+  status: "status",
+  assigneeId: "assignee",
+  sprintId: "sprint",
+  parentId: "parent",
+  dueDate: "due date",
+  estimate: "estimate",
+  description: "description",
+};
+
+/** A payload value as a person's name, a status word, or "none". */
+function describeValue(value: unknown, people: { id: string; name: string }[]): string {
+  if (value === null || value === undefined || value === "") return "none";
+  if (typeof value === "string") {
+    const person = people.find((entry) => entry.id === value);
+    if (person) return person.name;
+    // A bare UUID has no name here; never show the raw id in the timeline.
+    if (value.length === 36 && value.includes("-")) return "someone";
+    const words = value.replaceAll("_", " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  return String(value);
+}
+
+/** "changed priority from Medium to High", not "field changed". */
+function activityFrom(events: IssueEvent[], people: { id: string; name: string }[]): ActivityEvent[] {
   return events.map((event) => {
-    const issueKey = typeof event.payload.issueKey === "string" ? event.payload.issueKey : null;
-    const action =
-      event.type === "link_added"
-        ? `linked ${issueKey ?? "an issue"}`
-        : event.type === "link_removed"
-          ? `unlinked ${issueKey ?? "an issue"}`
-          : (EVENT_TEXT[event.type] ?? event.type.replaceAll("_", " "));
+    const payload = event.payload ?? {};
+    const issueKey = typeof payload.issueKey === "string" ? payload.issueKey : null;
+    const field = typeof payload.field === "string" ? payload.field : null;
+    const from = "from" in payload ? payload.from : undefined;
+    const to = "to" in payload ? payload.to : undefined;
+
+    let action: string;
+    if (event.type === "link_added") action = `linked ${issueKey ?? "an issue"}`;
+    else if (event.type === "link_removed") action = `unlinked ${issueKey ?? "an issue"}`;
+    else if ((event.type === "field_changed" || event.type === "status_changed") && field) {
+      const label = FIELD_LABELS[field] ?? field.replaceAll("_", " ");
+      const before = describeValue(from, people);
+      const after = describeValue(to, people);
+      action = from !== undefined && to !== undefined ? `changed ${label} from ${before} to ${after}` : `changed ${label}`;
+    } else if (event.type === "attachment_added" && typeof payload.filename === "string") {
+      action = `attached ${payload.filename}`;
+    } else if (event.type === "label_added") action = "added a label";
+    else if (event.type === "label_removed") action = "removed a label";
+    else action = EVENT_TEXT[event.type] ?? event.type.replaceAll("_", " ");
+
     return { id: event.id, actor: event.actor, action, at: formatDateTime(event.createdAt) };
   });
 }
 
-/** Full issue view: header, description, related sections, discussion tabs and field column. */
-export function IssuePageContent({
+/**
+ * Drops and pastes inside the description editor (or any field) belong to that
+ * control, not to the page-level attachment target.
+ */
+function inEditor(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest("[contenteditable='true'], textarea, input"));
+}
+
+/**
+ * The issue view itself: header, description, related sections, discussion tabs and
+ * field column. Rendered by the full page and by the side sheet, so both show the
+ * same thing.
+ */
+export function IssueView({
   ws,
   workspaceId,
   issue,
-  descriptionHtml,
+  descriptionContent,
   attachments,
   people,
   sprints,
@@ -123,20 +173,64 @@ export function IssuePageContent({
   const { comments, members, viewerId, canModerate } = discussion;
   const router = useRouter();
   const editorRef = useRef<Editor | null>(null);
+  const leavingRef = useRef(false);
+  const draftTimerRef = useRef<number | null>(null);
   const [watching, setWatching] = useState(issue.watching);
   const [dirty, setDirty] = useState(false);
-  const [menuTask, setMenuTask] = useState<"type" | "sprint" | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [childOpen, setChildOpen] = useState(false);
+  const uploads = useUploadQueue({ issueId: issue.id });
+  const uploadsRef = useRef(uploads);
+  uploadsRef.current = uploads;
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const key = formatIssueKey(issue.projectKey, issue.number);
-  const events = activityFrom(issue.events);
-  const createdAt = issue.events.find((event) => event.type === "created")?.createdAt;
+  const events = activityFrom(issue.events, people);
 
-  // Global `E` shortcut: focus the description editor.
-  useEffect(() => onEditRequest(() => editorRef.current?.commands.focus("end")), []);
+  // Global `E` shortcut: open the description for editing and put the caret in it.
+  useEffect(
+    () =>
+      onEditRequest(() => {
+        setEditing(true);
+        window.requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
+      }),
+    [],
+  );
+
+  // Leaving with unsaved text must never be silent: the browser asks on tab close,
+  // and in-app links ask before they navigate away from this issue.
+  useEffect(() => {
+    if (!dirty) {
+      leavingRef.current = false;
+      return;
+    }
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onClick = (event: MouseEvent) => {
+      if (leavingRef.current) return;
+      const anchor = (event.target as HTMLElement | null)?.closest?.("a[href]");
+      const href = anchor?.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      if (!window.confirm("You have unsaved description changes. Leave this issue?")) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      leavingRef.current = true;
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
 
   const done = (result: ActionResult<unknown>, message: string) => {
     if (!result.ok) return toast.error(result.error.message);
@@ -165,19 +259,44 @@ export function IssuePageContent({
   };
   const saveDescription = async () => {
     const editor = editorRef.current;
-    if (!editor) return;
+    if (!editor || saving) return;
     const descriptionJson = editor.getJSON() as unknown as Record<string, unknown>;
-    const result = await updateIssueAction({ workspaceId, key, description: editor.getText(), descriptionJson });
-    if (result.ok) setDirty(false);
-    done(result, "Description saved");
+    setSaving(true);
+    // `expectedUpdatedAt` turns a lost update into a conflict that keeps this text.
+    const result = await updateIssueAction({
+      workspaceId,
+      key,
+      description: editor.getText(),
+      descriptionJson,
+      expectedUpdatedAt: issue.updatedAt,
+    });
+    setSaving(false);
+    if (!result.ok) {
+      // Deliberately do not clear `dirty`: the user's wording is still on screen.
+      toast.error(result.error.message);
+      return;
+    }
+    setDirty(false);
+    clearDescriptionDraft(issue.id);
+    setEditing(false);
+    toast.success("Description saved");
+    router.refresh();
   };
-  const changeType = (type: IssueType) => {
-    setMenuTask(null);
-    void updateIssueAction({ workspaceId, key, type }).then((result) => done(result, "Type converted"));
+  const cancelDescription = () => {
+    const editor = editorRef.current;
+    if (editor) editor.commands.setContent(descriptionContent, { emitUpdate: false });
+    clearDescriptionDraft(issue.id);
+    setDirty(false);
+    setEditing(false);
   };
-  const changeSprint = (sprintId: string) => {
-    setMenuTask(null);
-    void updateIssueAction({ workspaceId, key, sprintId: sprintId || null }).then((result) => done(result, "Sprint updated"));
+  const archiveIssue = async () => {
+    const result = await archiveIssueAction({ workspaceId, key });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success("Issue archived");
+    router.push(`/w/${ws}/p/${issue.projectKey}/issues`);
   };
 
   const attachmentList: Attachment[] = attachments.map((view) => ({
@@ -199,24 +318,39 @@ export function IssuePageContent({
       size: attachment.size,
     }));
 
-  const uploadFiles = async (files: File[]) => {
-    setUploading(true);
-    let succeeded = 0;
-    let firstError = "";
-    for (const file of files) {
-      try {
-        await uploadIssueFile(issue.id, file);
-        succeeded += 1;
-      } catch (error) {
-        if (!firstError) firstError = error instanceof Error ? error.message : "Upload failed";
-      }
-    }
-    setUploading(false);
-    if (succeeded > 0) router.refresh();
-    if (succeeded > 0 && firstError) toast.error(`Uploaded ${succeeded} of ${files.length} files; ${firstError}`);
-    else if (firstError) toast.error(firstError);
-    else if (succeeded > 0) toast.success(`Uploaded ${succeeded} ${succeeded === 1 ? "file" : "files"}`);
+  // A finished upload means the stored list is stale; refresh once per new file.
+  const uploadedCount = uploads.done.length;
+  const refreshRef = useRef(router.refresh);
+  refreshRef.current = router.refresh;
+  useEffect(() => {
+    if (uploadedCount > 0) refreshRef.current();
+  }, [uploadedCount]);
+
+  const [dropActive, setDropActive] = useState(false);
+  const dropDepth = useRef(0);
+
+  const onDrop = (event: React.DragEvent) => {
+    const files = event.dataTransfer?.files;
+    if (!files?.length || inEditor(event.target)) return;
+    event.preventDefault();
+    dropDepth.current = 0;
+    setDropActive(false);
+    uploadsRef.current.add(files);
   };
+
+  // A screenshot pasted anywhere on the issue lands in the attachments, named.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (inEditor(event.target)) return;
+      const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
+      if (images.length === 0) return;
+      event.preventDefault();
+      uploadsRef.current.add(images.map((file, index) => namedCopy(file, screenshotFileName(new Date(Date.now() + index)))));
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
   const openPreview = (attachment: Attachment) => {
     const index = lightboxItems.findIndex((item) => item.id === attachment.id);
     if (index >= 0) setLightboxIndex(index);
@@ -286,59 +420,108 @@ export function IssuePageContent({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setMenuTask("type")}>Convert type</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setMenuTask("sprint")}>Move to sprint</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() =>
-                void archiveIssueAction({ workspaceId, key }).then((result) => {
-                  if (!result.ok) {
-                    toast.error(result.error.message);
-                    return;
-                  }
-                  toast.success("Issue archived");
-                  router.push(`/w/${ws}/p/${issue.projectKey}/issues`);
-                })
-              }
-            >
+            {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
+            <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
               Archive issue
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      {menuTask ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2">
-          <span className="text-xs font-medium text-muted-foreground">{menuTask === "type" ? "Convert to" : "Move to"}</span>
-          {menuTask === "type" ? (
-            <TypePicker value={toIssueType(issue.type)} onValueChange={(value) => changeType(value)} />
-          ) : (
-            <SprintPicker sprints={sprints} value="" onValueChange={changeSprint} />
-          )}
-          <Button type="button" size="sm" variant="ghost" onClick={() => setMenuTask(null)}>
-            Cancel
-          </Button>
-        </div>
-      ) : null}
+      <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive this issue?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {key} will be hidden from boards, lists and search. This cannot be undone from the issue itself.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void archiveIssue()}>Archive issue</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
+      {/* Narrow screens: the fields people reach for most sit under the title. */}
+      <div className="lg:hidden">
+        <IssueFieldsClient
+          workspaceId={workspaceId}
+          issue={issue}
+          people={people}
+          sprints={sprints}
+          labels={labels}
+          parents={parents}
+          compact
+        />
+      </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="flex min-w-0 flex-col gap-5">
-          <AiStrip />
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
+        <div
+          className="relative flex min-w-0 flex-col gap-5"
+          onDragEnter={(event) => {
+            if (!event.dataTransfer?.types.includes("Files") || inEditor(event.target)) return;
+            event.preventDefault();
+            dropDepth.current += 1;
+            setDropActive(true);
+          }}
+          onDragOver={(event) => {
+            if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+          }}
+          onDragLeave={() => {
+            dropDepth.current = Math.max(0, dropDepth.current - 1);
+            if (dropDepth.current === 0) setDropActive(false);
+          }}
+          onDrop={onDrop}
+        >
+          {dropActive ? (
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-subtle/70">
+              <span className="text-sm font-medium text-primary-strong">Drop to attach to {key}</span>
+            </div>
+          ) : null}
           <section className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold">Description</h2>
-              <Button type="button" size="sm" variant="secondary" disabled={!dirty} onClick={() => void saveDescription()}>
-                Save
-              </Button>
+              {editing ? (
+                <div className="flex items-center gap-2">
+                  <span className="hidden text-xs text-muted-foreground sm:inline">Ctrl/⌘ + Enter to save</span>
+                  <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={cancelDescription}>
+                    Cancel
+                  </Button>
+                  <Button type="button" size="sm" disabled={!dirty || saving} onClick={() => void saveDescription()}>
+                    {saving ? "Saving…" : "Save"}
+                  </Button>
+                </div>
+              ) : (
+                <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+              )}
             </div>
             <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg border border-border" />}>
               <DescriptionEditor
-                content={descriptionHtml}
+                content={descriptionContent}
+                editable={editing}
                 placeholder="Add a description…"
+                onSave={() => {
+                  if (dirty && !saving) void saveDescription();
+                }}
                 onReady={(editor) => {
                   editorRef.current = editor;
+                  const draft = readDescriptionDraft(issue.id);
+                  if (draft && JSON.stringify(draft) !== JSON.stringify(descriptionContent)) {
+                    editor.commands.setContent(draft, { emitUpdate: false });
+                    setEditing(true);
+                    setDirty(true);
+                    toast.info("Restored the description you were writing");
+                  }
                 }}
-                onChange={() => setDirty(true)}
+                onChange={() => {
+                  setDirty(true);
+                  const editor = editorRef.current;
+                  if (!editor) return;
+                  if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
+                  draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, editor.getJSON()), 400);
+                }}
                 onUploadImage={(file) =>
                   uploadIssueFile(issue.id, file)
                     .then((view) => view.downloadUrl)
@@ -350,9 +533,10 @@ export function IssuePageContent({
               />
             </Suspense>
           </section>
+          <AiStrip />
           <ChildIssues
             issues={children}
-            onAdd={() => toast.info("Add child uses the create dialog")}
+            onAdd={() => setChildOpen(true)}
             onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
           />
           <LinkedIssues
@@ -366,6 +550,14 @@ export function IssuePageContent({
                 router.refresh();
               })
             }
+          />
+          <CreateIssueDialog
+            open={childOpen}
+            onOpenChange={setChildOpen}
+            workspaceId={workspaceId}
+            projectKey={issue.projectKey}
+            defaultParentId={issue.id}
+            defaultType={issue.type === "epic" ? "task" : "subtask"}
           />
           <LinkIssueDialog
             open={linkOpen}
@@ -392,31 +584,33 @@ export function IssuePageContent({
           />
           <section className="flex flex-col gap-2">
             <h2 className="text-base font-semibold">Attachments</h2>
-            {uploading ? (
-              <p className="flex items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
-                <Skeleton className="size-3 rounded-full" /> Uploading files…
-              </p>
-            ) : (
-              <AttachmentDropzone onFiles={(files) => void uploadFiles(files)} />
-            )}
-            {attachmentList.length === 0 ? (
+            <AttachmentDropzone onFiles={(files) => uploads.add(files)} />
+            <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
+            {attachmentList.length === 0 && uploads.items.length === 0 ? (
               <EmptyState title="No attachments yet." />
             ) : (
               <div className="flex flex-col gap-2">
                 {lightboxItems.length > 0 ? (
                   <AttachmentGrid attachments={attachmentList.filter((attachment) => attachment.kind === "image")} onOpen={openPreview} />
                 ) : null}
-                <div className="overflow-hidden rounded-lg border border-border bg-card">
-                  {attachmentList.map((attachment) => (
-                    <AttachmentRow
-                      key={attachment.id}
-                      attachment={attachment}
-                      onOpen={openPreview}
-                      onDownload={(item) => item.previewUrl && window.open(item.previewUrl, "_blank", "noopener")}
-                      canDelete={attachment.uploadedBy.id === viewerId || canModerate}
-                      onDelete={(item) => setDeleteTarget(item)}
-                    />
-                  ))}
+                <div
+                  className={cn(
+                    "overflow-hidden rounded-lg border border-border bg-card",
+                    attachmentList.every((attachment) => attachment.kind === "image") && "hidden",
+                  )}
+                >
+                  {attachmentList
+                    .filter((attachment) => attachment.kind !== "image")
+                    .map((attachment) => (
+                      <AttachmentRow
+                        key={attachment.id}
+                        attachment={attachment}
+                        onOpen={openPreview}
+                        onDownload={(item) => item.previewUrl && window.open(item.previewUrl, "_blank", "noopener")}
+                        canDelete={attachment.uploadedBy.id === viewerId || canModerate}
+                        onDelete={(item) => setDeleteTarget(item)}
+                      />
+                    ))}
                 </div>
               </div>
             )}
@@ -471,7 +665,6 @@ export function IssuePageContent({
             <TabsList>
               <TabsTrigger value="comments">Comments</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent value="comments" className="pt-3">
               <CommentThread
@@ -486,22 +679,6 @@ export function IssuePageContent({
             </TabsContent>
             <TabsContent value="activity" className="pt-3">
               <ActivityLog events={events} />
-            </TabsContent>
-            <TabsContent value="history" className="pt-3">
-              <ul className="divide-y divide-border rounded-lg border border-border">
-                <li className="flex h-8 items-center gap-2 px-2 text-sm">
-                  <span className="font-medium">Created</span>
-                  <span className="text-xs text-muted-foreground">{createdAt ? formatDateTime(createdAt) : "—"}</span>
-                </li>
-                <li className="flex h-8 items-center gap-2 px-2 text-sm">
-                  <span className="font-medium">Last updated</span>
-                  <span className="text-xs text-muted-foreground">{formatDateTime(issue.updatedAt)}</span>
-                </li>
-                <li className="flex h-8 items-center gap-2 px-2 text-sm">
-                  <span className="font-medium">Reporter</span>
-                  <span className="text-xs text-muted-foreground">{issue.reporter.name}</span>
-                </li>
-              </ul>
             </TabsContent>
           </Tabs>
         </div>

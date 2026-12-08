@@ -11,7 +11,6 @@ import { FieldRow } from "@/components/issues/field-row";
 import { FilterBar, type FilterChip } from "@/components/issues/filter-bar";
 import { InlineTitle } from "@/components/issues/inline-title";
 import { IssueChip } from "@/components/issues/issue-chip";
-import { IssuePanel, type PanelIssue } from "@/components/issues/issue-panel";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import {
@@ -29,6 +28,7 @@ import { WatchButton, WatcherAvatars } from "@/components/issues/watch-button";
 import { Button } from "@/components/ui/button";
 import { formatIssueKey } from "@/lib/utils";
 import { DEMO_LINK_ISSUES, DEMO_PEOPLE } from "./demo-issue-data";
+import { IssuePanel, type PanelIssue } from "./issue-panel-demo";
 import { IssuesShowcaseExtra } from "./issues-demos-extra";
 import { Section } from "./section";
 

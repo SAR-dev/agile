@@ -20,7 +20,7 @@ import { BacklogRow } from "@/components/board/backlog-row";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
-import { IssuePanel } from "@/components/issues/issue-panel";
+import { IssueSheet } from "@/components/issues/issue-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
@@ -211,7 +211,14 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             ) : null}
           </SectionDropZone>
         )}
-        {isCollapsed ? null : <CreateIssueDialog workspaceId={workspaceId} projectKey={projectKey} trigger={CREATE_TRIGGER} />}
+        {isCollapsed ? null : (
+          <CreateIssueDialog
+            workspaceId={workspaceId}
+            projectKey={projectKey}
+            defaultSprintId={id === "backlog" ? undefined : id}
+            trigger={CREATE_TRIGGER}
+          />
+        )}
       </section>
     );
   };
@@ -280,7 +287,16 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
           </div>
         </div>
       </div>
-      {selectedDetail ? <IssuePanel issue={selectedDetail} workspaceId={workspaceId} onClose={closeIssue} /> : null}
+      {selectedDetail ? (
+        <IssueSheet
+          workspaceId={workspaceId}
+          issueKey={formatIssueKey(selectedDetail.projectKey, selectedDetail.number)}
+          open
+          onOpenChange={(next) => {
+            if (!next) closeIssue();
+          }}
+        />
+      ) : null}
     </DndContext>
   );
 }

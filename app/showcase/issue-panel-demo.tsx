@@ -1,5 +1,7 @@
 "use client";
 
+// Showcase fixture only. Real screens use `IssueSheet`, which loads live data.
+
 import { Copy, ExternalLink, Link2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -7,22 +9,14 @@ import type * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction, toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
-import { Button } from "@/components/ui/button";
-import { IssueKey, type IssueType, type Priority, TypeDot } from "@/components/ui/issue-meta";
-import type { StatusKey } from "@/components/ui/lozenge";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import type { ActionResult } from "@/lib/action-result";
-import { formatDateTime } from "@/lib/format/date";
-import type { IssueDetail } from "@/lib/issues/service";
-import { formatIssueKey } from "@/lib/utils";
-import type { ActivityEvent } from "./activity-log";
-import { BlockedBadge } from "./blocked-badge";
-import type { ChildIssue } from "./child-issues";
-import { type CommentData, DiscussionTabs } from "./comment-item";
-import { FieldRow } from "./field-row";
-import { InlineTitle } from "./inline-title";
-import type { LinkGroup } from "./linked-issues";
-import type { MentionMember } from "./mention-popover";
+import type { ActivityEvent } from "@/components/issues/activity-log";
+import { BlockedBadge } from "@/components/issues/blocked-badge";
+import type { ChildIssue } from "@/components/issues/child-issues";
+import { type CommentData, DiscussionTabs } from "@/components/issues/comment-item";
+import { FieldRow } from "@/components/issues/field-row";
+import { InlineTitle } from "@/components/issues/inline-title";
+import type { LinkGroup } from "@/components/issues/linked-issues";
+import type { MentionMember } from "@/components/issues/mention-popover";
 import {
   AssigneePicker,
   type IssuePerson,
@@ -34,11 +28,14 @@ import {
   SprintPicker,
   StatusPicker,
   TypePicker,
-  toIssueType,
-  toPriority,
-  toStatus,
-} from "./pickers";
-import { WatchButton } from "./watch-button";
+} from "@/components/issues/pickers";
+import { WatchButton } from "@/components/issues/watch-button";
+import { Button } from "@/components/ui/button";
+import { IssueKey, type IssueType, type Priority, TypeDot } from "@/components/ui/issue-meta";
+import type { StatusKey } from "@/components/ui/lozenge";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import type { ActionResult } from "@/lib/action-result";
+import { formatIssueKey } from "@/lib/utils";
 
 export type PanelIssue = {
   projectKey: string;
@@ -72,66 +69,8 @@ export type PanelIssue = {
   parents?: ParentOption[];
 };
 
-/** Convert a real IssueDetail into the serializable shape used by the sheet. */
-export function panelFromDetail(
-  detail: IssueDetail,
-  options: { people?: IssuePerson[]; sprints?: SprintOption[]; labels?: LabelOption[]; parents?: ParentOption[] } = {},
-): PanelIssue {
-  const linked: LinkGroup[] = detail.linked.map((link) => ({
-    relation: (link.type === "relates" ? "relates to" : link.type) as LinkGroup["relation"],
-    issues: [
-      {
-        id: link.issue.id,
-        projectKey: link.issue.projectKey,
-        number: link.issue.number,
-        title: link.issue.title,
-        status: toStatus(link.issue.status),
-      },
-    ],
-  }));
-  return {
-    projectKey: detail.projectKey,
-    number: detail.number,
-    title: detail.title,
-    description: detail.description,
-    type: toIssueType(detail.type),
-    status: toStatus(detail.status),
-    priority: toPriority(detail.priority),
-    assigneeId: detail.assignee?.id ?? null,
-    sprintId: undefined,
-    estimate: detail.points,
-    labelIds: detail.labels.map((label) => label.id),
-    watching: detail.watching,
-    watchers: detail.watchers,
-    blockedBy: detail.blocked ? 1 : 0,
-    children: detail.children.map((child) => ({
-      id: child.id,
-      projectKey: child.projectKey,
-      number: child.number,
-      title: child.title,
-      status: toStatus(child.status),
-      type: toIssueType(child.type),
-    })),
-    linked,
-    events: detail.events.map((event) => ({
-      id: event.id,
-      actor: event.actor,
-      action: event.type.replaceAll("_", " "),
-      at: formatDateTime(event.createdAt),
-    })),
-    people: options.people,
-    sprints: options.sprints,
-    labels: options.labels ?? detail.labels.map(({ id, name }) => ({ id, name })),
-    parents: options.parents,
-  };
-}
-
-function isDetail(issue: PanelIssue | IssueDetail): issue is IssueDetail {
-  return "assignee" in issue;
-}
-
 type IssuePanelProps = {
-  issue: PanelIssue | IssueDetail;
+  issue: PanelIssue;
   workspaceId?: string;
   ws?: string;
   open?: boolean;
@@ -146,7 +85,10 @@ type IssuePanelProps = {
   discussion?: { comments: CommentData[]; members?: MentionMember[]; viewerId?: string; canModerate?: boolean };
 };
 
-/** Sheet at 60% with issue content on the left and its editable fields on the right. */
+/**
+ * Showcase-only stand-in for the issue sheet: the real sheet is `IssueSheet`, which
+ * loads live data and renders the shared `IssueView`.
+ */
 function IssuePanel({
   issue,
   workspaceId: workspaceIdProp,
@@ -165,7 +107,7 @@ function IssuePanel({
   const { comments, members = [], viewerId, canModerate = false } = discussion ?? {};
   const router = useRouter();
   const pathname = usePathname();
-  const view: PanelIssue = isDetail(issue) ? panelFromDetail(issue) : issue;
+  const view = issue;
   const [watching, setWatching] = useState(Boolean(view.watching));
   const key = formatIssueKey(view.projectKey, view.number);
   const ws = wsProp ?? view.ws ?? pathname.split("/")[2] ?? "";

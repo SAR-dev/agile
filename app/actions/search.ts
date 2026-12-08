@@ -1,16 +1,11 @@
 "use server";
 
-import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import * as projectService from "@/lib/projects/service";
+import { paletteSearchSchema } from "@/lib/search/schemas";
 import { globalSearch, type PaletteData } from "@/lib/search/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { requireCtx, runAction } from "./_result";
-
-export const paletteSearchSchema = z.object({
-  ws: z.string().min(1).max(64),
-  q: z.string().max(200).default(""),
-});
 
 /**
  * Data behind the command palette: FTS hits for the current query plus the

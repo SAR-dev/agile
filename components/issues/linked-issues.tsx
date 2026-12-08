@@ -2,7 +2,6 @@
 
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import type { StatusKey } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
 import { IssueChip } from "./issue-chip";
@@ -21,6 +20,19 @@ type LinkedIssuesProps = {
 
 /** Linked issues grouped by relation, with a "Link issue" action. */
 function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssuesProps) {
+  // An empty section should say nothing and offer one action, not fill the page.
+  if (groups.length === 0) {
+    return (
+      <section data-slot="linked-issues" className={cn("flex flex-col gap-2", className)}>
+        <div className="flex h-8 items-center gap-2 rounded-md border border-dashed border-border px-2 text-xs text-muted-foreground">
+          <span className="flex-1">No linked issues</span>
+          <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
+            <Plus className="size-3.5" /> Link
+          </Button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section data-slot="linked-issues" className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-2">
@@ -30,7 +42,6 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
           <Plus className="size-4" /> Link issue
         </Button>
       </div>
-      {groups.length === 0 ? <EmptyState title="No linked issues." /> : null}
       {groups.map((group) => (
         <div key={group.relation} className="grid grid-cols-[100px_minmax(0,1fr)] gap-2 py-0.5">
           <span className="pt-1 text-xs text-muted-foreground">{group.relation}</span>

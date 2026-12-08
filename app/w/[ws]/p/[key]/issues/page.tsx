@@ -67,7 +67,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   const sprintOptions = sprintRows.map((sprint) => ({
     id: sprint.id,
     name: sprint.name,
-    state: sprint.state === "active" ? ("active" as const) : sprint.state === "completed" ? ("completed" as const) : ("future" as const),
+    state: sprint.state,
   }));
   const selectedParam = first(query.selected);
   const parsed = selectedParam ? parseIssueKey(selectedParam) : null;
@@ -82,7 +82,6 @@ export default async function IssuesPage({ params, searchParams }: Props) {
         <PageHeader title="Issues" meta={`${pluralize(rows.length, "issue")} in ${project.key}`} />
         <IssuesContent
           workspaceId={workspace.id}
-          ws={ws}
           projectKey={project.key}
           rows={rows}
           selectedDetail={selectedDetail}

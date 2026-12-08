@@ -7,19 +7,41 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Code2, Heading2, Italic, Link2, List, ListOrdered, ListTodo, Unlink } from "lucide-react";
+import {
+  Bold,
+  Code2,
+  Heading2,
+  Image as ImageIcon,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  ListTodo,
+  SquareCode,
+  Strikethrough,
+  TextQuote,
+  Unlink,
+} from "lucide-react";
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
+import type { EditorJson } from "@/lib/issues/description";
 import { cn } from "@/lib/utils";
 
+export type { EditorJson };
+
 export type EditorShellProps = {
-  content?: string;
+  /** TipTap takes the stored document JSON directly — HTML round-trips lose marks. */
+  content?: string | EditorJson;
   placeholder?: string;
+  /** `false` renders the read-only view: no toolbar, no typing, links still clickable. */
+  editable?: boolean;
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
+  /** Ctrl/Cmd+Enter. Wired to the issue page's Save. */
+  onSave?: () => void;
   /**
    * When provided, pasted or dropped image files are uploaded through this
    * callback and inserted as inline images. Return the image URL, or null to
@@ -44,6 +66,7 @@ function ToolButton({
     <button
       type="button"
       aria-label={label}
+      title={label}
       aria-pressed={active}
       onClick={onClick}
       className={cn(
@@ -72,9 +95,11 @@ const CONTENT_STYLES = [
 
 export function EditorShell({
   content,
-  placeholder = "Start writing, or type / for commands…",
+  placeholder = "Start writing…",
+  editable = true,
   onChange,
   onReady,
+  onSave,
   onUploadImage,
   className,
 }: EditorShellProps) {
@@ -82,14 +107,48 @@ export function EditorShell({
   onChangeRef.current = onChange;
   const uploadImageRef = React.useRef(onUploadImage);
   uploadImageRef.current = onUploadImage;
+  const onSaveRef = React.useRef(onSave);
+  onSaveRef.current = onSave;
+  const editorRef = React.useRef<Editor | null>(null);
+  const imageInputRef = React.useRef<HTMLInputElement>(null);
   const editor: Editor | null = useEditor(
     {
+      editable,
       extensions: [StarterKit, Placeholder.configure({ placeholder }), TaskList, TaskItem.configure({ nested: true }), TableKit, Image],
       content: content ?? "",
+      editorProps: {
+        handlePaste: (_view, event) => takeImages(event.clipboardData?.files, event),
+        handleDrop: (_view, event) => takeImages(event.dataTransfer?.files, event),
+        handleKeyDown: (_view, event) => {
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            onSaveRef.current?.();
+            return true;
+          }
+          return false;
+        },
+      },
       onUpdate: ({ editor: updated }) => onChangeRef.current?.(updated.getHTML()),
     },
     [],
   );
+  editorRef.current = editor;
+
+  // Read/edit toggle.
+  React.useEffect(() => {
+    editor?.setEditable(editable);
+  }, [editor, editable]);
+
+  // Follow the stored document when it changes underneath us (a save, or another
+  // editor's change) — but never while the user has unsaved text of their own.
+  const contentKey = typeof content === "string" ? content : JSON.stringify(content ?? null);
+  const contentRef = React.useRef(content);
+  contentRef.current = content;
+  React.useEffect(() => {
+    if (!editor) return;
+    if (JSON.stringify(editor.getJSON()) === contentKey) return;
+    editor.commands.setContent(contentRef.current ?? "", { emitUpdate: false });
+  }, [editor, contentKey]);
   const [showLink, setShowLink] = React.useState(false);
   const [linkValue, setLinkValue] = React.useState("");
   const [tooltip, setTooltip] = React.useState<{ top: number; left: number } | null>(null);
@@ -100,35 +159,33 @@ export function EditorShell({
     if (editor) readyRef.current?.(editor);
   }, [editor]);
 
-  // Paste and drop of image files route through the uploader so the bytes are
-  // stored as an attachment, then inserted by its signed download URL.
-  React.useEffect(() => {
-    if (!editor || !uploadImageRef.current) return;
-    const insert = async (file: File) => {
-      const url = await uploadImageRef.current?.(file);
-      if (url) editor.chain().focus().setImage({ src: url }).run();
-    };
-    const onPaste = ({ event }: { event: ClipboardEvent }) => {
-      const image = Array.from(event.clipboardData?.files ?? []).find((file) => file.type.startsWith("image/"));
-      if (image) {
-        event.preventDefault();
-        void insert(image);
+  /**
+   * Paste and drop of image files route through the uploader so the bytes are stored
+   * as an attachment, then inserted by its signed download URL.
+   *
+   * This lives in `editorProps`, not `editor.on("paste")`: `editorProps` is consulted
+   * before any extension's handler, and returning `true` stops the rest — with a
+   * listener on the event both the editor's own paste plugin and this handler ran, so
+   * one screenshot produced two identical uploads. Every image on the clipboard is
+   * taken, not just the first.
+   */
+  const takeImages = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
+    const images = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"));
+    if (images.length === 0) return false;
+    // Claim the event so the browser never also opens or inserts the file itself.
+    event.preventDefault();
+    void (async () => {
+      for (const file of images) {
+        try {
+          const url = await uploadImageRef.current?.(file);
+          if (url) editorRef.current?.chain().focus().setImage({ src: url }).run();
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Image upload failed");
+        }
       }
-    };
-    const onDrop = ({ event }: { event: DragEvent }) => {
-      const image = Array.from(event.dataTransfer?.files ?? []).find((file) => file.type.startsWith("image/"));
-      if (image) {
-        event.preventDefault();
-        void insert(image);
-      }
-    };
-    editor.on("paste", onPaste);
-    editor.on("drop", onDrop);
-    return () => {
-      editor.off("paste", onPaste);
-      editor.off("drop", onDrop);
-    };
-  }, [editor]);
+    })();
+    return true;
+  };
 
   React.useEffect(() => {
     if (!editor) return;
@@ -163,49 +220,89 @@ export function EditorShell({
 
   return (
     <div data-slot="editor-shell" className={cn("flex flex-col rounded-lg border border-border bg-card", className)}>
-      <div data-slot="editor-toolbar" className="flex flex-wrap items-center gap-0.5 border-b border-border p-1.5">
-        <ToolButton label="Bold" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
-          <Bold className="size-4" />
-        </ToolButton>
-        <ToolButton label="Italic" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
-          <Italic className="size-4" />
-        </ToolButton>
-        <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-        <ToolButton
-          label="Heading 2"
-          active={editor.isActive("heading", { level: 2 })}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-        >
-          <Heading2 className="size-4" />
-        </ToolButton>
-        <ToolButton
-          label="Bullet list"
-          active={editor.isActive("bulletList")}
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-        >
-          <List className="size-4" />
-        </ToolButton>
-        <ToolButton
-          label="Numbered list"
-          active={editor.isActive("orderedList")}
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        >
-          <ListOrdered className="size-4" />
-        </ToolButton>
-        <ToolButton label="Task list" active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>
-          <ListTodo className="size-4" />
-        </ToolButton>
-        <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-        <ToolButton label="Code block" active={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
-          <Code2 className="size-4" />
-        </ToolButton>
-        <ToolButton label="Add link" active={editor.isActive("link")} onClick={() => setShowLink((open) => !open)}>
-          <Link2 className="size-4" />
-        </ToolButton>
-        <ToolButton label="Remove link" onClick={() => editor.chain().focus().unsetLink().run()}>
-          <Unlink className="size-4" />
-        </ToolButton>
-      </div>
+      {editable ? (
+        <div data-slot="editor-toolbar" className="flex flex-wrap items-center gap-0.5 border-b border-border p-1.5">
+          <ToolButton label="Bold" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+            <Bold className="size-4" />
+          </ToolButton>
+          <ToolButton label="Italic" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+            <Italic className="size-4" />
+          </ToolButton>
+          <ToolButton label="Strikethrough" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}>
+            <Strikethrough className="size-4" />
+          </ToolButton>
+          <ToolButton label="Inline code" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
+            <Code2 className="size-4" />
+          </ToolButton>
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+          <ToolButton
+            label="Heading 2"
+            active={editor.isActive("heading", { level: 2 })}
+            onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+          >
+            <Heading2 className="size-4" />
+          </ToolButton>
+          <ToolButton
+            label="Bullet list"
+            active={editor.isActive("bulletList")}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          >
+            <List className="size-4" />
+          </ToolButton>
+          <ToolButton
+            label="Numbered list"
+            active={editor.isActive("orderedList")}
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          >
+            <ListOrdered className="size-4" />
+          </ToolButton>
+          <ToolButton label="Task list" active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>
+            <ListTodo className="size-4" />
+          </ToolButton>
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+          <ToolButton label="Quote" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+            <TextQuote className="size-4" />
+          </ToolButton>
+          <ToolButton
+            label="Code block"
+            active={editor.isActive("codeBlock")}
+            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          >
+            <SquareCode className="size-4" />
+          </ToolButton>
+          <ToolButton label="Add link" active={editor.isActive("link")} onClick={() => setShowLink((open) => !open)}>
+            <Link2 className="size-4" />
+          </ToolButton>
+          <ToolButton label="Remove link" onClick={() => editor.chain().focus().unsetLink().run()}>
+            <Unlink className="size-4" />
+          </ToolButton>
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+          <ToolButton label="Insert image" onClick={() => imageInputRef.current?.click()}>
+            <ImageIcon className="size-4" />
+          </ToolButton>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              void (async () => {
+                for (const file of files) {
+                  try {
+                    const url = await uploadImageRef.current?.(file);
+                    if (url) editor.chain().focus().setImage({ src: url }).run();
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : "Image upload failed");
+                  }
+                }
+              })();
+            }}
+          />
+        </div>
+      ) : null}
       {showLink ? (
         <form
           className="flex flex-wrap items-center gap-2 border-b border-border bg-muted p-2"
@@ -240,10 +337,23 @@ export function EditorShell({
           </Button>
         </form>
       ) : null}
-      <EditorContent editor={editor} aria-label="Page content" className={cn("px-4 py-3 text-sm", CONTENT_STYLES)} />
-      <div className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-xs text-muted-foreground">
-        <Kbd>/</Kbd>
-        for commands · select text for quick formatting
+      <EditorContent
+        editor={editor}
+        aria-label="Page content"
+        onClick={(event) => {
+          // Read-only mode does not handle clicks, so follow links ourselves.
+          if (editable) return;
+          const anchor = (event.target as HTMLElement).closest("a");
+          const href = anchor?.getAttribute("href");
+          if (!href) return;
+          event.preventDefault();
+          if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener");
+          else window.location.assign(href);
+        }}
+        className={cn("px-4 py-3 text-sm", CONTENT_STYLES)}
+      />
+      <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+        Select text for quick formatting · paste or drop images to attach them
       </div>
       {tooltip ? (
         <div

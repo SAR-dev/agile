@@ -1,6 +1,6 @@
 "use client";
 
-import { CornerUpLeft, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { CornerUpLeft, FileImage, FileText, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -20,10 +20,14 @@ import type { IssuePerson } from "./pickers";
 
 export type CommentReaction = { emoji: string; count: number; reacted?: boolean };
 export type CommentReply = { id: string; author: IssuePerson; body: string; createdAt: string; edited?: boolean; deleted?: boolean };
+export type CommentAttachment = { id: string; name: string; size: number; kind: "image" | "file"; downloadUrl: string };
+
 export type CommentData = CommentReply & {
   editedAt?: string | null;
   deletedAt?: string | null;
   reactions?: CommentReaction[];
+  /** Files linked to the comment; they are stored under the comment, not the issue. */
+  attachments?: CommentAttachment[];
   replies?: CommentData[];
 };
 
@@ -157,6 +161,20 @@ function CommentItem({
             ) : (
               <p className="mt-1 text-sm break-words whitespace-pre-wrap">{body}</p>
             )}
+            {comment.attachments?.length ? (
+              <div data-slot="comment-attachments" className="mt-2 flex flex-wrap gap-1.5">
+                {comment.attachments.map((file) => (
+                  <a
+                    key={file.id}
+                    href={file.downloadUrl}
+                    className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+                  >
+                    {file.kind === "image" ? <FileImage className="size-3.5 shrink-0" /> : <FileText className="size-3.5 shrink-0" />}
+                    <span className="truncate">{file.name}</span>
+                  </a>
+                ))}
+              </div>
+            ) : null}
             {comment.reactions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {comment.reactions.map((reaction) => (
@@ -199,6 +217,24 @@ function CommentItem({
                       {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
                     </div>
                     <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? "This reply was deleted." : reply.body}</p>
+                    {reply.attachments?.length ? (
+                      <div data-slot="comment-attachments" className="mt-1.5 flex flex-wrap gap-1.5">
+                        {reply.attachments.map((file) => (
+                          <a
+                            key={file.id}
+                            href={file.downloadUrl}
+                            className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+                          >
+                            {file.kind === "image" ? (
+                              <FileImage className="size-3.5 shrink-0" />
+                            ) : (
+                              <FileText className="size-3.5 shrink-0" />
+                            )}
+                            <span className="truncate">{file.name}</span>
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               );

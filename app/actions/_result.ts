@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
-import { ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -31,6 +31,7 @@ export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T
   } catch (error) {
     if (error instanceof UnauthorizedError) return fail(error.code, error.message);
     if (error instanceof ValidationError) return fail(error.code, error.message, error.fields);
+    if (error instanceof ConflictError) return fail(error.code, error.message);
     if (error instanceof NotFoundError) return fail(error.code, error.message);
     if (error instanceof ForbiddenError) return fail(error.code, error.message);
     if (error instanceof RateLimitError) return fail(error.code, error.message);

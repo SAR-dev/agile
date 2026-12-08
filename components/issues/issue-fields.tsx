@@ -1,0 +1,192 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { toast } from "sonner";
+import { setIssueStatusAction, updateIssueAction } from "@/app/actions/issues";
+import { createLabelAction } from "@/app/actions/projects";
+import { FieldRow } from "@/components/issues/field-row";
+import {
+  AssigneePicker,
+  DueDatePicker,
+  EstimatePicker,
+  type IssuePerson,
+  type LabelOption,
+  LabelsPicker,
+  type ParentOption,
+  ParentPicker,
+  PriorityPicker,
+  type SprintOption,
+  SprintPicker,
+  StatusPicker,
+  TypePicker,
+  toIssueType,
+  toPriority,
+  toStatus,
+} from "@/components/issues/pickers";
+import { WatcherAvatars } from "@/components/issues/watch-button";
+import { UserAvatar } from "@/components/ui/avatar";
+import { formatDate } from "@/lib/format/date";
+import type { IssueDetail } from "@/lib/issues/service";
+import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
+import { formatIssueKey } from "@/lib/utils";
+
+type Props = {
+  workspaceId: string;
+  issue: IssueDetail;
+  people: IssuePerson[];
+  sprints: SprintOption[];
+  labels: LabelOption[];
+  parents: ParentOption[];
+  /** Under the title on narrow screens: only the three fields people reach for most. */
+  compact?: boolean;
+};
+
+/** Right-hand editable field column shared by the full issue page and panel. */
+export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels, parents, compact }: Props) {
+  const router = useRouter();
+  const key = formatIssueKey(issue.projectKey, issue.number);
+  const labelIds = issue.labels.map((label) => label.id);
+  const parentId = parents.find((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)?.id ?? "";
+  const sprintId = issue.sprintId ?? "";
+  const createdAt = issue.events.find((event) => event.type === "created")?.createdAt;
+
+  // Fields update optimistically: the picker moves immediately, the row shows a
+  // spinner while the write is in flight, and a failure rolls the value back.
+  const [overrides, setOverrides] = React.useState<Record<string, unknown>>({});
+  const [pendingField, setPendingField] = React.useState<string | null>(null);
+  // Once the refreshed issue arrives the local overrides are redundant.
+  const serverUpdatedAt = issue.updatedAt;
+  React.useEffect(() => {
+    if (serverUpdatedAt) setOverrides({});
+  }, [serverUpdatedAt]);
+
+  const pick = <T,>(field: string, fallback: T): T => (field in overrides ? (overrides[field] as T) : fallback);
+
+  const rollback = (field: string) =>
+    setOverrides((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+
+  const change = (field: string, value: unknown) => {
+    setOverrides((current) => ({ ...current, [field]: value }));
+    setPendingField(field);
+    void updateIssueAction({ workspaceId, key, [field]: value }).then((result) => {
+      setPendingField(null);
+      if (!result.ok) {
+        rollback(field);
+        toast.error(result.error.message);
+        return;
+      }
+      router.refresh();
+    });
+  };
+
+  /** Labels go in one `labelIds` write instead of a fan-out of add/remove calls. */
+  const changeLabels = (next: string[]) => change("labelIds", next);
+
+  /** Create a label from the picker; `label:manage` is enforced by the action. */
+  const createLabel = (name: string) => {
+    void createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color: DEFAULT_LABEL_COLOR }).then((result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(`Label “${name}” created`);
+      changeLabels([...pick("labelIds", labelIds), result.data.id]);
+      router.refresh();
+    });
+  };
+
+  const statusRow = (
+    <FieldRow label="Status" busy={pendingField === "status"}>
+      <StatusPicker
+        value={pick("status", toStatus(issue.status))}
+        onValueChange={(value) => {
+          setOverrides((current) => ({ ...current, status: value }));
+          setPendingField("status");
+          void setIssueStatusAction({ workspaceId, key, status: value }).then((result) => {
+            setPendingField(null);
+            if (!result.ok) {
+              rollback("status");
+              toast.error(result.error.message);
+              return;
+            }
+            router.refresh();
+          });
+        }}
+      />
+    </FieldRow>
+  );
+  const assigneeRow = (
+    <FieldRow label="Assignee" busy={pendingField === "assigneeId"}>
+      <AssigneePicker
+        users={people}
+        value={pick("assigneeId", issue.assignee?.id ?? "")}
+        onValueChange={(value) => change("assigneeId", value || null)}
+      />
+    </FieldRow>
+  );
+  const priorityRow = (
+    <FieldRow label="Priority" busy={pendingField === "priority"}>
+      <PriorityPicker value={pick("priority", toPriority(issue.priority))} onValueChange={(value) => change("priority", value)} />
+    </FieldRow>
+  );
+  if (compact) {
+    return (
+      <div data-slot="issue-fields-compact" className="flex flex-wrap items-center gap-x-4">
+        {statusRow}
+        {assigneeRow}
+        {priorityRow}
+      </div>
+    );
+  }
+
+  return (
+    <aside data-slot="issue-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4">
+      <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">Details</h2>
+      {statusRow}
+      {assigneeRow}
+      {priorityRow}
+      <FieldRow label="Reporter" inset>
+        <span className="flex min-w-0 items-center gap-1.5 text-sm">
+          <UserAvatar id={issue.reporter.id} name={issue.reporter.name} className="size-5" />
+          <span className="truncate">{issue.reporter.name}</span>
+        </span>
+      </FieldRow>
+      <FieldRow label="Type" busy={pendingField === "type"}>
+        <TypePicker value={pick("type", toIssueType(issue.type))} onValueChange={(value) => change("type", value)} />
+      </FieldRow>
+      <FieldRow label="Sprint" busy={pendingField === "sprintId"}>
+        <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
+      </FieldRow>
+      <FieldRow label="Estimate" busy={pendingField === "estimate"}>
+        <EstimatePicker value={pick("estimate", issue.points)} onValueChange={(value) => change("estimate", value)} />
+      </FieldRow>
+      <FieldRow label="Labels" busy={pendingField === "labelIds"}>
+        <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
+      </FieldRow>
+      <FieldRow label="Due date" busy={pendingField === "dueDate"}>
+        <DueDatePicker value={pick("dueDate", issue.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
+      </FieldRow>
+      <FieldRow label="Parent" busy={pendingField === "parentId"}>
+        <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
+      </FieldRow>
+      <FieldRow label="Watchers" inset>
+        <WatcherAvatars watchers={issue.watchers} />
+        <span className="text-xs text-muted-foreground">{issue.watchers.length}</span>
+      </FieldRow>
+      <FieldRow label="Created" inset>
+        <span className="text-xs text-muted-foreground">{createdAt ? formatDate(createdAt) : "—"}</span>
+      </FieldRow>
+      <FieldRow label="Updated" inset>
+        <span className="text-xs text-muted-foreground">{formatDate(issue.updatedAt)}</span>
+      </FieldRow>
+      <FieldRow label="Resolved" inset>
+        <span className="text-xs text-muted-foreground">{issue.resolvedAt ? formatDate(issue.resolvedAt) : "—"}</span>
+      </FieldRow>
+    </aside>
+  );
+}
