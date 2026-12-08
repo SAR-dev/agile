@@ -1,5 +1,38 @@
 # Current phase
 
+**Phase 10 — Hardening, Deployment and Launch — in progress** (see `docs/project-plan.md`, section 6). Phase 9 is signed off; Phases 8 and 9b are implemented and still awaiting your sign-off.
+
+Branch: `phase-10-hardening`
+Skills used: `deploy-selfhost`, `auth-and-sessions`, `permissions`, `testing`
+
+## Goal
+
+Safe to run for real users.
+
+## Tasks
+
+- [ ] Security review: CSRF protection on mutations, security headers (CSP), cookie flags, upload validation, authorization tests for every route
+- [ ] Rate limits on all sensitive endpoints
+- [ ] Automated Postgres backups (`pg_dump` nightly + WAL optional) and RustFS bucket backup, **tested restore**
+- [ ] Log rotation, health check endpoint, uptime monitoring, error tracking
+- [ ] Production Compose file, zero-downtime-ish deploys (build, migrate, restart), documented runbook
+- [ ] Email deliverability: SPF, DKIM, DMARC on the sending domain
+- [ ] Performance pass: indexes, N+1 checks, pagination everywhere
+- [ ] Empty states, error pages, loading skeletons, accessibility pass (focus rings, labels, contrast)
+- [ ] E2E suite for critical flows: login + 2FA, create issue, comment with mention, sprint complete, wiki edit; run in CI
+- [ ] Seed demo workspace and short user guide
+
+## Done when
+
+A restore from backup is proven, e2e passes in CI, and the app runs on your server with HTTPS, monitoring, and backups.
+
+## Notes / decisions made during this phase
+
+- `e2e/login.spec.ts` reads `MAILPIT_URL` and `e2e/helpers.ts` reads `DATABASE_URL`; set them when a local stack publishes Mailpit on a port other than `11125`. No code change is needed for the port.
+- Implemented so far: the `caddy` service is back in Compose, Caddy sets framing/permissions/COOP headers, route handlers and invite resend use the Postgres rate limiter, Postgres and RustFS backup scripts exist, and `scripts/restore.sh` honours the configured Postgres user/database. Still open: the app-level nonce CSP, the full route authorization matrix, an installed nightly schedule plus proven restore, and e2e in CI.
+
+---
+
 **Phase 8 — Sprints and Backlog: implemented, awaiting your sign-off** (task boxes are left
 unticked until you say so). Phase 9 is signed off (done); Phase 9b is finished and also
 awaiting sign-off.

@@ -178,6 +178,15 @@ describe("invites", () => {
     expect(revoked.revokedAt.getTime()).toBe(FIXED_NOW.getTime());
     await expect(service.revokeInvite(ownerCtx, invite.id)).rejects.toThrow(ValidationError);
   });
+
+  it("rate limits repeated invite resends per owner", async () => {
+    const { workspace, ownerCtx, owner } = await setup();
+    const invite = await createInvite({ workspaceId: workspace.id, invitedBy: owner.id });
+    for (let index = 0; index < 20; index += 1) {
+      await service.resendInvite(ownerCtx, invite.id);
+    }
+    await expect(service.resendInvite(ownerCtx, invite.id)).rejects.toThrow(RateLimitError);
+  });
 });
 
 describe("projects and labels", () => {

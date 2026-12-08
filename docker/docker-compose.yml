@@ -29,6 +29,22 @@ services:
         max-size: "10m"
         max-file: "5"
 
+  # The only service with public ports. HTTPS and the security headers in
+  # docker/Caddyfile are not deployed unless this service is started.
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+    logging: *logging
+
   worker:
     image: ${APP_IMAGE:-jira-wiki:dev}
     build:
@@ -85,6 +101,8 @@ services:
     logging: *logging
 
 volumes:
+  caddy_data: {}
+  caddy_config: {}
   pg_data: {}
   rustfs_data: {}
 

@@ -2,9 +2,15 @@
 	encode zstd gzip
 
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		# The full nonce-based CSP is set by the app; this one only pins framing.
+		Content-Security-Policy "frame-ancestors 'none'"
 	}
 
 	handle {
@@ -24,6 +30,7 @@ files.{$DOMAIN:localhost} {
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
 	}
 
 	reverse_proxy rustfs:9000

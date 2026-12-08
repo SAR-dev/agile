@@ -87,7 +87,7 @@ app.example.com {
   }
 }
 ```
-Add the Content-Security-Policy in the app (so it can use nonces), not here.
+Caddy also sets `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and a framing-only CSP (`frame-ancestors none`). Add the full Content-Security-Policy in the app (so it can use nonces), not here.
 
 ## Environment and secrets
 
@@ -109,9 +109,9 @@ Migrations must be backward compatible with the previous app version when possib
 ## Backups
 
 - **Postgres:** nightly `pg_dump -Fc` to a directory outside the Docker volume, copied to a second location (another server or object storage). Keep 14 daily and 8 weekly copies.
-- **RustFS:** nightly sync of the bucket to the second location (S3 `sync` with the AWS CLI or `s3cmd`; any S3-compatible tooling works).
+- **RustFS:** `scripts/backup-rustfs.sh` does the nightly `s3 sync` to a second location with the AWS CLI; schedule it beside `scripts/backup.sh`. It never deletes remote objects.
 - **Restore test:** monthly, restore the latest backup into a scratch environment and check that login and a few issues and attachments work. A backup that was never restored is not a backup.
-- Backup scripts live in `scripts/`, log their result, and alert on failure.
+- Schedule backups on the host (cron); Compose does not run them. Backup scripts live in `scripts/`, log their result, and alert on a non-zero exit. `scripts/restore.sh` honours `POSTGRES_USER` / `POSTGRES_DB`.
 
 ## Operations
 

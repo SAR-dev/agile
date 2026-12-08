@@ -63,6 +63,8 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 - Pre-signed file URLs are issued only after an access check on the parent issue or page, and expire in minutes.
 - Background jobs carry the ids they need and re-check access (or use a scope stored when the job was created) rather than trusting stale payloads.
 
+Invite resend is rate limited per owner in addition to the membership check.
+
 ## IDOR checklist (review before finishing any endpoint)
 
 - Is there any id from the client (issue, project, comment, attachment, label, sprint, user) that I load without checking its workspace?

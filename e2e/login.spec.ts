@@ -1,5 +1,6 @@
 import { expect, test } from "playwright/test";
 
+/** Override MAILPIT_URL when the dev stack publishes Mailpit HTTP on another port. */
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:11125";
 const LOGIN_EMAIL = "owner@example.test";
 

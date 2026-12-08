@@ -4,6 +4,7 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { revokeAllExcept } from "@/lib/auth/session";
 import { NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerRole, type WorkspaceRole } from "@/lib/permissions/can";
@@ -242,6 +243,7 @@ export async function getInviteScoped(ctx: Ctx, id: string): Promise<InviteRow> 
 export async function resendInvite(ctx: Ctx, id: string): Promise<SentInvite> {
   const invite = await getInviteScoped(ctx, id);
   if (invite.acceptedAt) throw new ValidationError("Invite was already accepted", { id: "accepted" });
+  await checkRateLimit(`invite:resend:${ctx.userId}`, 20, 24 * 60 * 60 * 1000);
   const { token, tokenHash } = newInviteToken();
   const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
   const [updated] = await db

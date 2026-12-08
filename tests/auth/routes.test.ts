@@ -107,6 +107,18 @@ describe("auth route handlers", () => {
     expect(state.jar.size).toBe(0);
   });
 
+  it("rate limits repeated 2FA setup requests for a session", async () => {
+    const { user } = await createActiveUser();
+    const { token } = await insertSession(user.id);
+    state.jar.set("__Host-session", token);
+    for (let index = 0; index < 10; index += 1) {
+      const response = await setupTotpRoute(request("/api/auth/2fa/setup", {}));
+      expect(response.status).toBe(200);
+    }
+    const limited = await setupTotpRoute(request("/api/auth/2fa/setup", {}));
+    expect(limited.status).toBe(429);
+  });
+
   it("revokes the session on logout and clears the cookie", async () => {
     const { user } = await createActiveUser();
     const pending = await insertSession(user.id);

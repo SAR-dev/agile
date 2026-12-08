@@ -45,6 +45,7 @@ For each server action or route handler, test at least:
 - Prefer role and label selectors (`getByRole`, `getByLabel`); avoid CSS selectors.
 - Critical flows to keep green: invite and register, login with 2FA, create issue, comment with mention, drag on board, complete sprint, publish wiki page, upload attachment.
 - Screenshots and traces on failure only.
+- Point e2e at the local services with `DATABASE_URL` (Postgres) and `MAILPIT_URL` (Mailpit HTTP API) when their published ports differ from the defaults.
 
 ## What to cover per area
 
