@@ -2,7 +2,7 @@ import { z } from "zod";
 import { type LoginResult, verifyLoginCode } from "@/lib/auth/codes";
 import { clientIp, jsonFail, originGuard, parseBody, userAgent } from "@/lib/auth/http";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
-import { RateLimitError } from "@/lib/errors";
+import { RateLimitError, ValidationError } from "@/lib/errors";
 
 const schema = z.object({ email: z.email(), code: z.string().regex(/^\d{6}$/) });
 const BAD = "That code is not valid or has expired.";
@@ -19,6 +19,7 @@ export async function POST(request: Request) {
     result = await verifyLoginCode(body.data.email, body.data.code, clientIp(request));
   } catch (error) {
     if (error instanceof RateLimitError) return jsonFail("rate_limited", error.message, 429);
+    if (error instanceof ValidationError) return jsonFail("validation", error.message, 400);
     throw error;
   }
   if (!result.ok) return jsonFail("invalid_code", BAD);

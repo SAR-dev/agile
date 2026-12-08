@@ -111,7 +111,9 @@ export async function setSessionCookie(token: string): Promise<void> {
 
 export async function clearSessionCookie(): Promise<void> {
   const store = await cookies();
-  store.delete(SESSION_COOKIE);
+  // A __Host- cookie can only be overwritten/deleted with Secure and Path=/.
+  // store.delete() omits Secure, so browsers silently keep the session cookie.
+  store.set(SESSION_COOKIE, "", { ...sessionCookieOptions(), maxAge: 0 });
 }
 
 export async function revokeSession(id: string): Promise<void> {

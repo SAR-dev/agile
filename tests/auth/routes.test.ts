@@ -125,7 +125,8 @@ describe("auth route handlers", () => {
     state.jar.set("__Host-session", pending.token);
     const response = await logout(request("/api/auth/logout", {}));
     expect(response.status).toBe(200);
-    expect(state.jar.size).toBe(0);
+    // A __Host- cookie is cleared by overwriting it with Secure + Max-Age=0.
+    expect(state.jar.get("__Host-session")).toBe("");
     const [row] = await db.select().from(sessions).where(eq(sessions.id, pending.row.id));
     expect(row?.revokedAt).not.toBeNull();
   });
