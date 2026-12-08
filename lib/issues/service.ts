@@ -9,6 +9,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
+import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/service";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import type { CreateIssueInput, UpdateIssueInput } from "./schemas";
@@ -27,6 +28,7 @@ const LIST = {
   reporterId: I.reporterId,
   sprintId: I.sprintId,
   estimate: I.estimate,
+  rank: I.rank,
   updatedAt: I.updatedAt,
 };
 const DETAIL = {
@@ -79,6 +81,8 @@ type Meta = {
   epicTitle: string | null;
   sprintId: string | null;
   sprintName: string | null;
+  /** Fractional index inside its list; needed to re-order without a full reload. */
+  rank: string | null;
   updatedAt: string;
   childDone: number;
   childTotal: number;
@@ -226,6 +230,7 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     epicTitle,
     sprintId: row.sprintId ?? null,
     sprintName: row.sprintId ? (ctx.sprints.get(row.sprintId) ?? null) : null,
+    rank: row.rank ?? null,
     updatedAt: row.updatedAt.toISOString(),
     childDone: stats.done,
     childTotal: stats.total,
@@ -454,6 +459,12 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     );
     if (!allocated) throw new NotFoundError("Project not found");
     const values = descriptionValues(input);
+    // A subtask follows its parent's sprint unless the caller says otherwise.
+    let sprintId = input.sprintId;
+    if (sprintId === undefined && parentId) {
+      const parent = await one(tx.select({ sprintId: I.sprintId }).from(I).where(eq(I.id, parentId)).limit(1));
+      sprintId = parent?.sprintId ?? null;
+    }
     const issue = await one(
       tx
         .insert(I)
@@ -469,7 +480,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
           priority: input.priority ?? "medium",
           assigneeId: input.assigneeId ?? null,
           reporterId: ctx.userId,
-          sprintId: input.sprintId ?? null,
+          sprintId,
           estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
           dueDate: input.dueDate ?? null,
           rank: rankBetween(last?.rank ?? null, null),
@@ -477,6 +488,8 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
         .returning(),
     );
     if (!issue) throw new NotFoundError("Issue could not be created");
+    // A subtask belongs to the same sprint as its parent unless told otherwise.
+    if (issue.sprintId) await recordSprintJoin(tx, issue.sprintId, issue.id, issue.estimate);
     const labelIds = [...new Set(input.labelIds ?? [])];
     if (labelIds.length > 0) await tx.insert(IL).values(labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
     const watcherIds = [...new Set([ctx.userId, input.assigneeId].filter((id): id is string => typeof id === "string"))];
@@ -542,6 +555,16 @@ export async function update(
     if (input.sprintId !== undefined && input.sprintId !== issue.sprintId) {
       changes.sprintId = input.sprintId;
       field("sprintId", issue.sprintId, input.sprintId);
+      // Moving closes the open history row and opens one for the new sprint, so the
+      // sprint's history always says which issues belonged to it and when.
+      const estimate = "estimate" in changes ? (changes.estimate ?? null) : (issue.estimate ?? null);
+      if (input.sprintId) await recordSprintJoin(tx, input.sprintId, issue.id, estimate);
+      else await recordSprintLeave(tx, issue.id);
+    }
+
+    if (input.rank !== undefined && input.rank !== issue.rank) {
+      changes.rank = input.rank;
+      field("rank", issue.rank, input.rank);
     }
     if (input.estimate !== undefined && (issue.estimate === null ? null : Number(issue.estimate)) !== input.estimate) {
       changes.estimate = input.estimate.toFixed(1);

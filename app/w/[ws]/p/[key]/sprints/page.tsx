@@ -13,7 +13,7 @@ import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import * as sprintService from "@/lib/sprints/service";
 import * as workspaceService from "@/lib/workspaces/service";
-import { CreateSprintButton } from "./sprints-client";
+import { CreateSprintButton, SprintRowActions } from "./sprints-client";
 
 type Props = { params: Promise<{ ws: string; key: string }> };
 
@@ -37,9 +37,16 @@ export default async function SprintsPage({ params }: Props) {
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, "Sprints"]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Sprints" meta={pluralize(sprints.length, "sprint")} actions={<CreateSprintButton />} />
+        <PageHeader
+          title="Sprints"
+          meta={pluralize(sprints.length, "sprint")}
+          actions={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
+        />
         {sprints.length === 0 ? (
-          <EmptyState title="No sprints yet. Create one and plan issues in the backlog." action={<CreateSprintButton />} />
+          <EmptyState
+            title="No sprints yet. Create one and plan issues in the backlog."
+            action={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
+          />
         ) : (
           <Table>
             <TableHeader>
@@ -61,6 +68,7 @@ export default async function SprintsPage({ params }: Props) {
               {sprints.map((sprint) => {
                 const isReport = sprint.state === "completed";
                 const href = isReport ? `/w/${ws}/p/${project.key}/sprints/${sprint.id}` : `/w/${ws}/p/${project.key}/backlog`;
+                const label = isReport ? "Report" : sprint.state === "active" ? "Board" : "Plan";
                 return (
                   <TableRow key={sprint.id}>
                     <TableCell>
@@ -80,9 +88,23 @@ export default async function SprintsPage({ params }: Props) {
                     <TableCell className="font-mono text-xs">{sprint.pointsCompleted}</TableCell>
                     <TableCell className="font-mono text-xs">{sprint.openCount}</TableCell>
                     <TableCell>
-                      <Button asChild variant="link" size="sm">
-                        <Link href={href}>{isReport ? "Report" : "Plan"}</Link>
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button asChild variant="link" size="sm">
+                          <Link href={href}>{label}</Link>
+                        </Button>
+                        <SprintRowActions
+                          workspaceId={workspace.id}
+                          projectKey={project.key}
+                          sprint={{
+                            id: sprint.id,
+                            name: sprint.name,
+                            state: sprint.state,
+                            startDate: sprint.startDate,
+                            endDate: sprint.endDate,
+                            goal: sprint.goal,
+                          }}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

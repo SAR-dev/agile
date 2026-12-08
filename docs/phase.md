@@ -1,5 +1,9 @@
 # Current phase
 
+**Phase 8 — Sprints and Backlog: implemented, awaiting your sign-off** (task boxes are left
+unticked until you say so). Phase 9 is signed off (done); Phase 9b is finished and also
+awaiting sign-off.
+
 **Phase 9b: Issue create, view, edit and upload — in progress** (fix and improvement plan from the issue-UX audit)
 Branch: `phase-9`
 Skills used: `project-conventions`, `design-system`, `testing`, `permissions`
@@ -50,7 +54,7 @@ works; the Playwright flow (create → format → save → reload → upload) pa
 
 ---
 
-**Phase 9: Board, List Views, Search and Command Palette — in progress** (see `docs/project-plan.md`, section 6)
+**Phase 9: Board, List Views, Search and Command Palette — done** (see `docs/project-plan.md`, section 6)
 Branch: `phase-9`
 Skills used: `project-conventions`, `sprints-and-ranking`, `design-system`, `permissions`, `db-schema-drizzle`, `testing`
 
@@ -60,13 +64,13 @@ The daily-driver views: working board, list, global search and shortcuts.
 
 ## Tasks
 
-- [ ] Kanban board for the active sprint (drag between columns updates status; optimistic updates)
-- [ ] Cards (about 64px): key, title, avatar, priority, points, blocked badge
-- [ ] Quick filters: assignee, label, type, epic, text
-- [ ] List view with sortable columns, saved filters, group by
-- [ ] Global search (Postgres FTS across issues and pages) with `⌘K` command palette: jump to issue, page, project, or action
-- [ ] Keyboard shortcuts: `C` create, `/` search, `G then B` go to board, `E` edit, `Esc` close
-- [ ] Starred projects and spaces
+- [x] Kanban board for the active sprint (drag between columns updates status; optimistic updates)
+- [x] Cards (about 64px): key, title, avatar, priority, points, blocked badge
+- [x] Quick filters: assignee, label, type, epic, text
+- [x] List view with sortable columns, saved filters, group by
+- [x] Global search (Postgres FTS across issues and pages) with `⌘K` command palette: jump to issue, page, project, or action
+- [x] Keyboard shortcuts: `C` create, `/` search, `G then B` go to board, `E` edit, `Esc` close
+- [x] Starred projects and spaces
 
 ## Done when
 
@@ -142,6 +146,32 @@ A full cycle works: plan, start, work, complete, with correct rollover and a sum
 
 ## Notes / decisions made during this phase
 
+- **Implemented (2026-12-08), pending sign-off:** every task above is built and covered by
+  `tests/sprints/lifecycle.test.ts` (15 cases) plus `e2e/sprint-cycle.spec.ts`, which drives
+  plan → start → assign an issue → complete → rollback in a real browser.
+  - `lib/sprints/service.ts` gained `createSprint`, `updateSprint`, `deleteSprint`,
+    `startSprint`, `completeSprint`, `sprintBurndown` and the `recordSprintJoin` /
+    `recordSprintLeave` helpers; `app/actions/sprints.ts` exposes them behind the existing
+    `sprint:create / manage / start / complete` permissions.
+  - **State machine:** `planned → active → completed`. Only one active sprint per project —
+    starting a second one fails with _"… is already active. Complete it first."_ Only a
+    `planned` sprint with no issues can be deleted.
+  - **Complete** moves unfinished issues to the backlog, an existing sprint or a sprint
+    created on the spot, and closes a `sprint_issue_history` row per issue with
+    `completed` / `incomplete_to_backlog` / `incomplete_to_sprint`. Issues that joined a
+    sprint before history existed get a backfilled row.
+  - **History is written on every move**: an issue joining a sprint opens a row, leaving
+    closes it, so the table always says which issues belonged to a sprint and when.
+  - **Burndown** reads that history plus `issue_events` (`status_changed → done`, falling
+    back to `updatedAt`), instead of the old linear approximation. Days after today carry
+    no actual value while the sprint runs.
+  - **Backlog ordering:** dragging now sends a `rank` computed with `rankBetween` (the list
+    renders largest first), and `updateIssueAction` persists it; the multi-select move
+    parks its batch at the top of the target section in order.
+  - **Subtasks inherit the parent's sprint** at creation unless the caller sets one.
+  - UI: `SprintActions` (create / start / complete, with the destination picker for
+    next-sprint and new-sprint) is shared by the board and backlog headers; the Sprints
+    table has per-row Start, Edit and Delete.
 - Playwright e2e runs against the local dev stack via `pnpm e2e` (login spec: full sign-in
   through the real code email via Mailpit, plus an unknown-email negative). CI e2e stays in
   Phase 11 (needs Mailpit and a seeded database). `e2e/global-setup.ts` clears dev rate-limit

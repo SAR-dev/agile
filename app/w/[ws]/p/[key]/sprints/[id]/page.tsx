@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AiPreviewCard } from "@/components/ai/ai-preview-card";
-import { BurndownChart, type BurndownPoint } from "@/components/board/burndown-chart";
+import { BurndownChart } from "@/components/board/burndown-chart";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
@@ -14,7 +14,7 @@ import { formatDate } from "@/lib/format/date";
 import * as issueService from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import * as sprintService from "@/lib/sprints/service";
+import { getSprintScoped, sprintBurndown } from "@/lib/sprints/service";
 import { formatIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SprintReportActions } from "./sprint-report-actions-client";
@@ -53,27 +53,6 @@ function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: string; e
   );
 }
 
-/** Weekday labels (Dec 1, Dec 2, ...) with a linear ideal line; actual stops at today's remaining work. */
-function buildBurndown(
-  committed: number,
-  completed: number,
-  startDate: string | null,
-  endDate: string | null,
-  state: string,
-): BurndownPoint[] {
-  if (!startDate || !endDate) return [];
-  const days: string[] = [];
-  for (let d = new Date(`${startDate}T00:00:00Z`); d <= new Date(`${endDate}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
-    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) days.push(d.toISOString().slice(0, 10));
-  }
-  const elapsed = state === "completed" ? days.length : state === "active" ? Math.max(1, Math.ceil(days.length / 2)) : 0;
-  return days.map((day, index) => ({
-    day: formatDate(day),
-    ideal: Math.round(committed * (1 - index / Math.max(1, days.length - 1)) * 10) / 10,
-    actual: index < elapsed ? Math.round((committed - (completed * index) / Math.max(1, elapsed - 1)) * 10) / 10 : null,
-  }));
-}
-
 export const instant = false;
 
 export default async function SprintReportPage({ params }: Props) {
@@ -82,7 +61,7 @@ export default async function SprintReportPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const sprint = await sprintService.getSprintScoped(ctx, workspace.id, project.key, id);
+  const sprint = await getSprintScoped(ctx, workspace.id, project.key, id);
   if (!sprint) notFound();
 
   const [issues, projectIssues] = await Promise.all([
@@ -106,7 +85,7 @@ export default async function SprintReportPage({ params }: Props) {
       when: issue.blocked ? "Mid-sprint" : "Start",
     }),
   );
-  const burndown = buildBurndown(pointsCommitted, pointsCompleted, sprint.startDate, sprint.endDate, sprint.state);
+  const burndown = await sprintBurndown(ctx, workspace.id, project.key, sprint.id);
   const summary = `${sprint.name} delivered ${pointsCompleted} of ${pointsCommitted} committed points across ${completed.length} completed issues. ${remaining.length} issues remain open; the team carried ${carried} into the backlog.`;
 
   return (

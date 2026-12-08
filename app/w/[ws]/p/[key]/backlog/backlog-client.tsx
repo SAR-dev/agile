@@ -27,6 +27,7 @@ import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
 import { pluralize } from "@/lib/format/plural";
 import type { IssueDetail } from "@/lib/issues/service";
+import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
 
 export type IssueView = {
@@ -42,6 +43,8 @@ export type IssueView = {
   labels: string[];
   epicTitle: string;
   sprintId: string | null;
+  /** Fractional index; the list renders largest first. */
+  rank: string | null;
   blocked: boolean;
 };
 
@@ -115,9 +118,9 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
   const openIssue = (issue: IssueView) => router.replace(buildUrl(formatIssueKey(issue.projectKey, issue.number)), { scroll: false });
   const closeIssue = () => router.replace(buildUrl(null), { scroll: false });
 
-  const persistSprint = async (issue: IssueView, sprintId: string | null, previous: IssueView[]) => {
+  const persistSprint = async (issue: IssueView, sprintId: string | null, previous: IssueView[], rank?: string | null) => {
     const key = formatIssueKey(projectKey, issue.number);
-    const result = await updateIssueAction({ workspaceId, key, sprintId });
+    const result = await updateIssueAction({ workspaceId, key, sprintId, ...(rank ? { rank } : {}) });
     if (!result.ok) {
       setItems(previous);
       toast.error(result.error.message);
@@ -135,6 +138,21 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
     const isSection = target === "backlog" || sections.some((section) => section.id === target);
     if (!isSection && !overIssue) return;
     const sprintId = isSection ? (target === "backlog" ? null : target) : (overIssue?.sprintId ?? null);
+    // Rows render with the largest rank first, so a rank between `row` (below) and
+    // `row - 1` (above) puts the dragged issue exactly where it was dropped.
+    const sectionIssues = items.filter((issue) => issue.sprintId === sprintId && issue.id !== dragged.id);
+    let rank: string | null = null;
+    if (overIssue && overIssue.id !== dragged.id) {
+      const index = sectionIssues.findIndex((issue) => issue.id === overIssue.id);
+      rank =
+        index >= 0
+          ? rankBetween(sectionIssues[index]?.rank ?? null, sectionIssues[index - 1]?.rank ?? null)
+          : rankBetween(sectionIssues[0]?.rank ?? null, null);
+    } else if (sectionIssues.length > 0) {
+      rank = rankBetween(null, sectionIssues[sectionIssues.length - 1]?.rank ?? null);
+    } else {
+      rank = rankBetween(null, null);
+    }
     const previous = items;
     setItems((prev) => {
       const next = prev.map((issue) => (issue.id === dragged.id ? { ...issue, sprintId } : issue));
@@ -150,16 +168,25 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
       }
       return next;
     });
-    void persistSprint(dragged, sprintId, previous);
+    void persistSprint(dragged, sprintId, previous, rank);
   };
 
   const moveSelected = (targetSprintId: string | null) => {
     const chosen = items.filter((issue) => selectedIds.includes(issue.id));
     if (chosen.length === 0) return;
     const previous = items;
+    // Park the batch at the top of the target section, keeping their relative order.
+    const sectionIssues = items.filter((issue) => issue.sprintId === targetSprintId && !selectedIds.includes(issue.id));
+    let above: string | null = null;
+    const ranks = new Map<string, string | null>();
+    for (const issue of chosen) {
+      const rank = rankBetween(sectionIssues[0]?.rank ?? null, above);
+      ranks.set(issue.id, rank);
+      above = rank;
+    }
     setItems((prev) => prev.map((issue) => (selectedIds.includes(issue.id) ? { ...issue, sprintId: targetSprintId } : issue)));
     setSelectedIds([]);
-    for (const issue of chosen) void persistSprint(issue, targetSprintId, previous);
+    for (const issue of chosen) void persistSprint(issue, targetSprintId, previous, ranks.get(issue.id));
   };
 
   const renderRows = (sectionIssues: IssueView[]) => (

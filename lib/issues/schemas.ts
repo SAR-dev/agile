@@ -17,6 +17,8 @@ const issueFields = z.object({
   sprintId: z.uuid().nullable(),
   labelIds: z.array(z.uuid()),
   estimate: z.number().finite().min(0).max(99999),
+  /** Fractional index within its list; the client computes it with `rankBetween`. */
+  rank: z.string().min(1).max(64).optional(),
   dueDate: z.iso
     .date()
     .refine((value) => {

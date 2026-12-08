@@ -1,13 +1,13 @@
 import { notFound, redirect } from "next/navigation";
+import { SprintActions } from "@/components/board/sprint-actions";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import { type ActiveSprintView, getActiveSprint } from "@/lib/sprints/service";
+import { type ActiveSprintView, getActiveSprint, listForProject } from "@/lib/sprints/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BoardContent, type IssueView } from "./board-client";
-import { CompleteSprintButton } from "./board-overlays-client";
 
 type Props = {
   params: Promise<{ ws: string; key: string }>;
@@ -61,8 +61,8 @@ function toView(issue: IssueSummary): IssueView {
   };
 }
 
-// Phase 9: the header reads the project's real active sprint (read-only);
-// start/complete sprint flows belong to Phase 8 and are not wired yet.
+// The header reads the project's active sprint; start and complete are wired
+// through SprintActions (Phase 8).
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function formatDay(value: string | null): string | null {
@@ -100,10 +100,12 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [issueRows, sprint] = await Promise.all([
+  const [issueRows, sprint, sprintRows] = await Promise.all([
     listIssues(ctx, workspace.id, project.key),
     getActiveSprint(ctx, workspace.id, project.key),
+    listForProject(ctx, workspace.id, project.key),
   ]);
+  const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const issues = issueRows.map(toView);
   const meta = sprint ? sprintMeta(sprint) : null;
 
@@ -137,7 +139,14 @@ export default async function BoardPage({ params, searchParams }: Props) {
               <span>No active sprint — plan one from the Sprints page.</span>
             )
           }
-          actions={sprint ? <CompleteSprintButton sprintName={sprint.name} incompleteCount={sprint.incompleteCount} /> : null}
+          actions={
+            <SprintActions
+              workspaceId={workspace.id}
+              projectKey={project.key}
+              sprints={openSprints.map((row) => ({ id: row.id, name: row.name, state: row.state }))}
+              incompleteCount={sprint?.incompleteCount ?? 0}
+            />
+          }
         />
         <BoardContent
           workspaceId={workspace.id}

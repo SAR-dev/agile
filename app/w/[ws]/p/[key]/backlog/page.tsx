@@ -60,6 +60,7 @@ function toView(issue: IssueSummary, sprintId: string | null): IssueView {
     labels,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId,
+    rank: typeof r.rank === "string" ? r.rank : null,
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
 }
@@ -92,12 +93,11 @@ export default async function BacklogPage({ params, searchParams }: Props) {
     ...unscheduledRows.map((issue) => toView(issue, null)),
     ...sprintIssueRows.flatMap((rows, index) => rows.map((issue) => toView(issue, sprintRows[index]?.id ?? null))),
   ];
-  // The sprint the header actions (Complete sprint) apply to: the active one, else the first planned.
+  // The sprint the header's incomplete count applies to: the active one, else the first planned.
   const currentIndex = Math.max(
     0,
     sprintRows.findIndex((sprint) => sprint.state === "active"),
   );
-  const currentSprint = sprintRows[currentIndex] ?? null;
 
   const selectedParam = first(query.selected);
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
@@ -114,7 +114,14 @@ export default async function BacklogPage({ params, searchParams }: Props) {
             unscheduledRows.reduce((sum, issue) => sum + (issue.points ?? 0), 0),
             "point",
           )}`}
-          actions={<BacklogActions activeSprintName={currentSprint?.name ?? null} incompleteCount={incomplete} />}
+          actions={
+            <BacklogActions
+              workspaceId={workspace.id}
+              projectKey={project.key}
+              sprints={sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state }))}
+              incompleteCount={incomplete}
+            />
+          }
         />
         <BacklogContent
           workspaceId={workspace.id}

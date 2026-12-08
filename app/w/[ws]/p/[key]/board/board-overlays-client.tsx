@@ -1,10 +1,7 @@
 "use client";
 
-import { toast } from "sonner";
-import { CompleteSprintDialog } from "@/components/board/complete-sprint-dialog";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueSheet } from "@/components/issues/issue-sheet";
-import { Button } from "@/components/ui/button";
 import type { StatusKey } from "@/components/ui/lozenge";
 
 type Props = {
@@ -39,29 +36,5 @@ export function BoardOverlays({ workspaceId, projectKey, createStatus, onCloseCr
         }}
       />
     </>
-  );
-}
-
-// Phase 8: sprint completion is toast-only until the sprint service lands.
-export function CompleteSprintButton({
-  sprintName,
-  incompleteCount,
-  disabled,
-}: {
-  sprintName: string;
-  incompleteCount: number;
-  disabled?: boolean;
-}) {
-  return (
-    <CompleteSprintDialog
-      sprintName={sprintName}
-      incompleteCount={incompleteCount}
-      trigger={
-        <Button type="button" variant="secondary" disabled={disabled}>
-          Complete sprint
-        </Button>
-      }
-      onComplete={(destination) => toast.success(`Sprint completed. Unfinished issues moved to ${destination.replace("_", " ")}.`)}
-    />
   );
 }

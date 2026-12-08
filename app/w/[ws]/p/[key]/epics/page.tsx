@@ -55,6 +55,7 @@ function toView(issue: IssueSummary): IssueView {
     labels: [],
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId: str(r.sprintId) || null,
+    rank: typeof r.rank === "string" ? r.rank : null,
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
 }
