@@ -1,9 +1,13 @@
 "use server";
 
+import { z } from "zod";
+
 import type { ActionResult } from "@/lib/action-result";
 import {
   archiveIssueSchema,
+  createIssueOptionsSchema,
   createIssueSchema,
+  issueKeySchema,
   labelMutationSchema,
   linkIssueSchema,
   searchIssuesSchema,
@@ -13,8 +17,32 @@ import {
   watcherSchema,
 } from "@/lib/issues/schemas";
 import * as service from "@/lib/issues/service";
+import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
 import { assertCan } from "@/lib/permissions/can";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
+
+const issueViewSchema = z.object({ workspaceId: z.uuid(), key: issueKeySchema });
+
+/**
+ * One loader for both containers: the full page loads it during render, the side
+ * sheet loads it on open. Same data, same component, no drift.
+ */
+export async function getIssueViewAction(input: unknown): Promise<ActionResult<IssueViewData>> {
+  return runAction(async () => {
+    const data = issueViewSchema.parse(input);
+    const ctx = await requireCtx();
+    return getIssueViewData(ctx, data.workspaceId, data.key);
+  });
+}
+
+/** Members, sprints, labels and parents for the create dialog; refetched on open. */
+export async function createIssueOptionsAction(input: unknown): Promise<ActionResult<service.CreateIssueOptions>> {
+  return runAction(async () => {
+    const data = createIssueOptionsSchema.parse(input);
+    const ctx = await requireCtx();
+    return service.createIssueOptions(ctx, data.workspaceId, data.projectKey);
+  });
+}
 
 export async function createIssueAction(input: unknown): Promise<ActionResult<service.IssueDetail>> {
   return runAction(async () => {

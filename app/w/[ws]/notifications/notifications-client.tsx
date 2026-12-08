@@ -178,7 +178,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
   }
 
   return (
-    <main className="flex flex-col gap-4 p-5">
+    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
         title="Notifications"
         meta={`${remaining} unread · times shown in UTC`}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { getSession } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
@@ -54,6 +55,16 @@ export function authError(error: unknown) {
   }
   logger.error({ err: error }, "auth handler failed");
   return jsonFail("error", "Request could not be completed", 500);
+}
+
+/** Route handlers use the same Postgres-backed limiter as the auth services. */
+export async function rateLimitGuard(key: string, limit: number, windowMs: number) {
+  try {
+    await checkRateLimit(key, limit, windowMs);
+    return null;
+  } catch (error) {
+    return authError(error);
+  }
 }
 
 export function originGuard(request: Request) {

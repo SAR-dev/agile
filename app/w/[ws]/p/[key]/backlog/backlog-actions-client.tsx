@@ -1,29 +1,20 @@
 "use client";
 
-import { toast } from "sonner";
-import { CompleteSprintDialog } from "@/components/board/complete-sprint-dialog";
-import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
-import { Button } from "@/components/ui/button";
+import { SprintActions } from "@/components/board/sprint-actions";
 
-/** Backlog header actions. Sprint planning stays toast-only until Phase 8. */
-export function BacklogActions({ activeSprintName, incompleteCount }: { activeSprintName: string | null; incompleteCount: number }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <StartSprintDialog
-        trigger={
-          <Button type="button" variant="secondary">
-            Create sprint
-          </Button>
-        }
-        onStart={({ name }) => toast.success(`${name} created`)}
-      />
-      {activeSprintName ? (
-        <CompleteSprintDialog
-          sprintName={activeSprintName}
-          incompleteCount={incompleteCount}
-          onComplete={(destination) => toast.success(`Unfinished issues moved to ${destination.replace("_", " ")}.`)}
-        />
-      ) : null}
-    </div>
-  );
+type SprintOption = { id: string; name: string; state: "planned" | "active" | "completed" };
+
+/** Backlog header actions: the same sprint cycle the board offers. */
+export function BacklogActions({
+  workspaceId,
+  projectKey,
+  sprints,
+  incompleteCount,
+}: {
+  workspaceId: string;
+  projectKey: string;
+  sprints: SprintOption[];
+  incompleteCount: number;
+}) {
+  return <SprintActions workspaceId={workspaceId} projectKey={projectKey} sprints={sprints} incompleteCount={incompleteCount} />;
 }

@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import * as notificationService from "@/lib/notifications/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -42,11 +42,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
   if (!ctx) redirect("/login");
 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const [notifications, unreadCount, recent] = await Promise.all([
-    notificationService.listForWorkspace(ctx, workspace.id),
-    notificationService.unreadCount(ctx, workspace.id),
-    notificationService.listRecent(ctx, workspace.id, 5),
-  ]);
+  const notifications = await notificationService.listForWorkspace(ctx, workspace.id);
 
   const items = notifications
     .map((notification) => {
@@ -73,13 +69,9 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="notifications"
-      breadcrumb={[workspace.name, "Notifications"]}
-      notifications={{ unreadCount, items: recent, href: `/w/${workspace.slug}/notifications`, workspaceId: workspace.id }}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Notifications"]} />
       <NotificationsClient items={items} workspaceId={workspace.id} />
-    </AppFrame>
+    </>
   );
 }

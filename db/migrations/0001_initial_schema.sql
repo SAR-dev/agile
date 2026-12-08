@@ -1,7 +1,5 @@
-CREATE TYPE "public"."ai_feature" AS ENUM('smart_create', 'writing_help', 'summary', 'field_suggestions', 'duplicates', 'breakdown', 'nl_filter', 'ask', 'estimate_hint', 'sprint_plan', 'sprint_report', 'meeting_actions', 'page_helper');--> statement-breakpoint
 CREATE TYPE "public"."attachment_status" AS ENUM('pending', 'ready');--> statement-breakpoint
 CREATE TYPE "public"."digest_frequency" AS ENUM('off', 'daily');--> statement-breakpoint
-CREATE TYPE "public"."embedding_source" AS ENUM('issue', 'page');--> statement-breakpoint
 CREATE TYPE "public"."issue_event_type" AS ENUM('created', 'field_changed', 'status_changed', 'assigned', 'sprint_changed', 'parent_changed', 'label_added', 'label_removed', 'link_added', 'link_removed', 'comment_added', 'attachment_added');--> statement-breakpoint
 CREATE TYPE "public"."issue_priority" AS ENUM('highest', 'high', 'medium', 'low', 'lowest');--> statement-breakpoint
 CREATE TYPE "public"."issue_status" AS ENUM('todo', 'in_progress', 'done');--> statement-breakpoint
@@ -14,62 +12,6 @@ CREATE TYPE "public"."sprint_outcome" AS ENUM('completed', 'incomplete_to_backlo
 CREATE TYPE "public"."sprint_state" AS ENUM('planned', 'active', 'completed');--> statement-breakpoint
 CREATE TYPE "public"."star_target" AS ENUM('project', 'space');--> statement-breakpoint
 CREATE TYPE "public"."workspace_role" AS ENUM('owner', 'member');--> statement-breakpoint
-CREATE TABLE "ai_settings" (
-	"workspace_id" uuid PRIMARY KEY NOT NULL,
-	"enabled" boolean DEFAULT false NOT NULL,
-	"embeddings_enabled" boolean DEFAULT false NOT NULL,
-	"disabled_features" "ai_feature"[] DEFAULT '{}' NOT NULL,
-	"monthly_token_budget" bigint,
-	"updated_by" uuid,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "ai_requests" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"workspace_id" uuid NOT NULL,
-	"user_id" uuid NOT NULL,
-	"feature" "ai_feature" NOT NULL,
-	"model" text NOT NULL,
-	"input_tokens" integer NOT NULL,
-	"output_tokens" integer NOT NULL,
-	"latency_ms" integer NOT NULL,
-	"status" text NOT NULL,
-	"issue_id" uuid,
-	"page_id" uuid,
-	"accepted" boolean,
-	"rating" smallint,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "ai_summaries" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"workspace_id" uuid NOT NULL,
-	"target_type" text NOT NULL,
-	"target_id" uuid NOT NULL,
-	"kind" text NOT NULL,
-	"content_text" text NOT NULL,
-	"source_hash" text NOT NULL,
-	"model" text,
-	"created_by" uuid,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "ai_summaries_target_kind_uq" UNIQUE("target_type","target_id","kind")
-);
---> statement-breakpoint
-CREATE TABLE "embeddings" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"workspace_id" uuid NOT NULL,
-	"source_type" "embedding_source" NOT NULL,
-	"source_id" uuid NOT NULL,
-	"chunk_index" smallint DEFAULT 0 NOT NULL,
-	"content_hash" text NOT NULL,
-	"embedding" vector(1024) NOT NULL,
-	"model" text NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "embeddings_source_chunk_uq" UNIQUE("source_type","source_id","chunk_index")
-);
---> statement-breakpoint
 CREATE TABLE "attachments" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"workspace_id" uuid NOT NULL,
@@ -451,13 +393,6 @@ CREATE TABLE "workspaces" (
 	CONSTRAINT "workspaces_slug_unique" UNIQUE("slug")
 );
 --> statement-breakpoint
-ALTER TABLE "ai_settings" ADD CONSTRAINT "ai_settings_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "ai_settings" ADD CONSTRAINT "ai_settings_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "ai_requests" ADD CONSTRAINT "ai_requests_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "ai_requests" ADD CONSTRAINT "ai_requests_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "ai_summaries" ADD CONSTRAINT "ai_summaries_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "ai_summaries" ADD CONSTRAINT "ai_summaries_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "embeddings" ADD CONSTRAINT "embeddings_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_uploader_id_users_id_fk" FOREIGN KEY ("uploader_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_issue_id_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -525,9 +460,6 @@ ALTER TABLE "memberships" ADD CONSTRAINT "memberships_workspace_id_workspaces_id
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_invited_by_users_id_fk" FOREIGN KEY ("invited_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "workspaces" ADD CONSTRAINT "workspaces_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "ai_requests_workspace_created_idx" ON "ai_requests" USING btree ("workspace_id","created_at");--> statement-breakpoint
-CREATE INDEX "ai_requests_user_created_idx" ON "ai_requests" USING btree ("user_id","created_at");--> statement-breakpoint
-CREATE INDEX "embeddings_workspace_idx" ON "embeddings" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "attachments_issue_idx" ON "attachments" USING btree ("issue_id");--> statement-breakpoint
 CREATE INDEX "attachments_comment_idx" ON "attachments" USING btree ("comment_id");--> statement-breakpoint
 CREATE INDEX "attachments_page_idx" ON "attachments" USING btree ("page_id");--> statement-breakpoint

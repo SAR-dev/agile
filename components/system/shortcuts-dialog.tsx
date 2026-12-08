@@ -14,25 +14,19 @@ const GROUPS: ShortcutGroup[] = [
     title: "General",
     shortcuts: [
       { label: "Show keyboard shortcuts", keys: ["?"] },
-      { label: "Search everything", keys: ["⌘", "K"] },
+      { label: "Search or jump to", keys: ["⌘", "K"] },
+      { label: "Search or jump to", keys: ["/"] },
       { label: "Create issue", keys: ["C"] },
+      { label: "Edit page or description", keys: ["E"] },
+      { label: "Close dialog or palette", keys: ["Esc"] },
     ],
   },
   {
     title: "Navigation",
     shortcuts: [
       { label: "Go to board", keys: ["G", "B"] },
-      { label: "Go to my issues", keys: ["G", "I"] },
+      { label: "Go to issues", keys: ["G", "I"] },
       { label: "Go to wiki", keys: ["G", "W"] },
-    ],
-  },
-  {
-    title: "Issue actions",
-    shortcuts: [
-      { label: "Assign to me", keys: ["A"] },
-      { label: "Change status", keys: ["S"] },
-      { label: "Copy issue key", keys: ["Y"] },
-      { label: "Close panel", keys: ["Esc"] },
     ],
   },
 ];
@@ -42,7 +36,7 @@ function isTypingTarget(target: EventTarget | null) {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-function ShortcutsDialog({ className }: { className?: string }) {
+function ShortcutsDialog({ className, hideTrigger = false }: { className?: string; hideTrigger?: boolean }) {
   const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -57,11 +51,13 @@ function ShortcutsDialog({ className }: { className?: string }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" className={className}>
-          <Keyboard className="size-4" />
-        </Button>
-      </DialogTrigger>
+      {hideTrigger ? null : (
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" className={className}>
+            <Keyboard className="size-4" />
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
@@ -74,7 +70,10 @@ function ShortcutsDialog({ className }: { className?: string }) {
             <div key={group.title} data-slot="shortcuts-group" className="flex flex-col gap-1">
               <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.title}</h3>
               {group.shortcuts.map((shortcut) => (
-                <div key={shortcut.label} className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-0">
+                <div
+                  key={`${shortcut.label}:${shortcut.keys.join("+")}`}
+                  className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-0"
+                >
                   <span className="text-sm">{shortcut.label}</span>
                   <span className="flex shrink-0 items-center gap-1">
                     {shortcut.keys.map((key) => (

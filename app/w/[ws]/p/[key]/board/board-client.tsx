@@ -292,7 +292,7 @@ export function BoardContent({
         projectKey={projectKey}
         createStatus={createStatus}
         onCloseCreate={() => setCreateStatus(null)}
-        detail={selectedDetail}
+        selectedKey={selectedDetail ? formatIssueKey(selectedDetail.projectKey, selectedDetail.number) : null}
         onCloseIssue={closeIssue}
       />
     </DndContext>

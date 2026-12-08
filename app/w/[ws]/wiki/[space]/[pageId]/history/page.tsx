@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
-import { formatDateTime } from "@/lib/mock/api";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { formatDateTime } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -39,17 +39,8 @@ export default async function WikiPageHistory({
   }));
 
   return (
-    <AppFrame
-      workspace={{
-        slug: workspace.slug,
-        name: workspace.name,
-        initials: workspace.name.slice(0, 2).toUpperCase(),
-        role: workspace.role,
-      }}
-      section="wiki-space"
-      spaceKey={space.key}
-      breadcrumb={[workspace.name, "Wiki", space.name, page.title, "History"]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name, page.title, "History"]} />
       <HistoryClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -61,6 +52,6 @@ export default async function WikiPageHistory({
         currentContentJson={page.contentJson}
         versions={history}
       />
-    </AppFrame>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import type { WikiTemplate } from "@/components/wiki/template-picker";
-import { formatDate } from "@/lib/mock/api";
+import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -48,12 +48,8 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
   }));
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="wiki-space"
-      spaceKey={space.key}
-      breadcrumb={[workspace.name, "Wiki", space.name]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name]} />
       <SpaceOverviewClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -65,6 +61,6 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
         canEdit={space.access === "edit" || space.access === "admin"}
         canManage={space.access === "admin"}
       />
-    </AppFrame>
+    </>
   );
 }

@@ -1,14 +1,17 @@
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  GetBucketCorsCommand,
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
 
 /**
  * Thin S3 client for RustFS (S3-compatible). All object storage goes through
@@ -17,15 +20,65 @@ import { env } from "@/lib/env";
  * Objects are private: the bucket has no public access and the app only ever
  * hands out short-lived presigned URLs after a permission check.
  */
-export const s3 = new S3Client({
-  endpoint: env.RUSTFS_ENDPOINT,
-  credentials: {
-    accessKeyId: env.RUSTFS_ACCESS_KEY,
-    secretAccessKey: env.RUSTFS_SECRET_KEY,
-  },
-  forcePathStyle: true,
-  region: "us-east-1",
-});
+function clientFor(endpoint: string): S3Client {
+  return new S3Client({
+    endpoint,
+    credentials: {
+      accessKeyId: env.RUSTFS_ACCESS_KEY,
+      secretAccessKey: env.RUSTFS_SECRET_KEY,
+    },
+    forcePathStyle: true,
+    region: "us-east-1",
+  });
+}
+
+export const s3 = clientFor(env.RUSTFS_ENDPOINT);
+
+/**
+ * Used only to presign. A signature covers the host and path the browser will
+ * request, so the URL handed to the browser must be built from the endpoint the
+ * browser can actually reach — `RUSTFS_ENDPOINT` is a Compose-internal address
+ * (`http://rustfs:9000`) that no browser can resolve. In production this is the
+ * `files.` subdomain, proxied with the path intact.
+ */
+const publicS3 = env.RUSTFS_PUBLIC_ENDPOINT === env.RUSTFS_ENDPOINT ? s3 : clientFor(env.RUSTFS_PUBLIC_ENDPOINT);
+
+/**
+ * Browser uploads are cross-origin once files live on their own host, so the bucket
+ * needs a CORS rule for the app's origin. Applied best-effort: an S3-compatible
+ * store that refuses the call must not stop the app from starting.
+ */
+const BUCKET_CORS = {
+  CORSRules: [
+    {
+      AllowedHeaders: ["*"],
+      AllowedMethods: ["GET", "PUT", "HEAD"],
+      AllowedOrigins: [env.APP_URL],
+      ExposeHeaders: ["ETag", "Content-Length"],
+      MaxAgeSeconds: 3600,
+    },
+  ],
+};
+
+async function ensureBucketCors(): Promise<void> {
+  // Reading first: "no configuration yet" is the normal case for a new bucket, not
+  // a failure, and it must not skip the write.
+  let outdated = true;
+  try {
+    const existing = await s3.send(new GetBucketCorsCommand({ Bucket: BUCKET }));
+    outdated =
+      existing.CORSRules?.length !== BUCKET_CORS.CORSRules.length ||
+      existing.CORSRules?.[0]?.AllowedOrigins?.join(",") !== BUCKET_CORS.CORSRules[0]?.AllowedOrigins?.join(",");
+  } catch {
+    outdated = true;
+  }
+  if (!outdated) return;
+  try {
+    await s3.send(new PutBucketCorsCommand({ Bucket: BUCKET, CORSConfiguration: BUCKET_CORS }));
+  } catch (error) {
+    logger.warn({ err: error }, "Could not configure bucket CORS; browser uploads may be blocked cross-origin");
+  }
+}
 
 export const BUCKET = env.RUSTFS_BUCKET;
 
@@ -36,6 +89,7 @@ export async function ensureBucket(): Promise<void> {
   } catch {
     await s3.send(new CreateBucketCommand({ Bucket: BUCKET }));
   }
+  await ensureBucketCors();
 }
 
 export type HeadResult = {
@@ -70,9 +124,13 @@ export async function deleteObject(key: string): Promise<void> {
  * one the server approved.
  */
 export async function presignPut(key: string, contentType: string, contentLength: number, expiresInSeconds = 600): Promise<string> {
-  return getSignedUrl(s3, new PutObjectCommand({ Bucket: BUCKET, Key: key, ContentType: contentType, ContentLength: contentLength }), {
-    expiresIn: expiresInSeconds,
-  });
+  return getSignedUrl(
+    publicS3,
+    new PutObjectCommand({ Bucket: BUCKET, Key: key, ContentType: contentType, ContentLength: contentLength }),
+    {
+      expiresIn: expiresInSeconds,
+    },
+  );
 }
 
 export async function presignGet(
@@ -82,7 +140,7 @@ export async function presignGet(
   const { filename, inline = false, expiresInSeconds = 300 } = options;
   const quoted = filename.replace(/"/g, "");
   return getSignedUrl(
-    s3,
+    publicS3,
     new GetObjectCommand({
       Bucket: BUCKET,
       Key: key,

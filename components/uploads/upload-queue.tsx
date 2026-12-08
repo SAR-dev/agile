@@ -1,0 +1,240 @@
+"use client";
+
+import { FileImage, FileText, RotateCcw, X } from "lucide-react";
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { BLOCKED_EXTENSIONS, MAX_ATTACHMENT_BYTES } from "@/lib/attachments/limits";
+import type { AttachmentView } from "@/lib/attachments/service";
+import { startUpload, type UploadParent } from "@/lib/attachments/upload-client";
+import { formatBytes } from "@/lib/format/bytes";
+import { cn } from "@/lib/utils";
+
+export type UploadItem = {
+  localId: string;
+  file: File;
+  status: "queued" | "uploading" | "done" | "error";
+  /** 0–100 while uploading. */
+  progress: number;
+  error?: string;
+  attachment?: AttachmentView;
+};
+
+/** Three at a time: fast enough, and still leaves room for the UI to breathe. */
+const CONCURRENCY = 3;
+
+let sequence = 0;
+function nextLocalId(): string {
+  sequence += 1;
+  return `upload-${Date.now().toString(36)}-${sequence}`;
+}
+
+/** Client-side pre-flight so an empty or oversized file fails before a round trip. */
+export function validateFile(file: File): string | null {
+  if (file.size === 0) return `"${file.name}" is empty`;
+  if (file.size > MAX_ATTACHMENT_BYTES) return `"${file.name}" is over the ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB limit`;
+  const extension = file.name.includes(".") ? (file.name.split(".").pop() ?? "").toLowerCase() : "";
+  if (BLOCKED_EXTENSIONS.has(extension)) return `"${file.name}" is not an allowed file type`;
+  return null;
+}
+
+export type UploadQueue = {
+  items: UploadItem[];
+  /** Files that finished and are ready to reference. */
+  done: AttachmentView[];
+  /** True while anything is queued or in flight — use it to block Save/Submit. */
+  uploading: boolean;
+  add: (files: File[] | FileList) => void;
+  cancel: (localId: string) => void;
+  retry: (localId: string) => void;
+  remove: (localId: string) => void;
+  reset: () => void;
+};
+
+/**
+ * One upload queue for every surface that takes files: create dialog, issue page,
+ * comments and the editor. Validates up front, uploads three at a time with real
+ * progress, and supports cancel and retry without re-selecting the file.
+ *
+ * The list lives in a ref so `add()` can start work in the same tick it is called;
+ * `force()` just asks React to re-read it.
+ */
+export function useUploadQueue(parent: UploadParent | null): UploadQueue {
+  const itemsRef = React.useRef<UploadItem[]>([]);
+  const [, force] = React.useReducer((count: number) => count + 1, 0);
+  const pendingRef = React.useRef<string[]>([]);
+  const activeRef = React.useRef(0);
+  const abortsRef = React.useRef(new Map<string, () => void>());
+  const parentRef = React.useRef(parent);
+  parentRef.current = parent;
+  const runRef = React.useRef<(localId: string) => void>(() => {});
+
+  const replace = (localId: string, next: Partial<UploadItem>) => {
+    itemsRef.current = itemsRef.current.map((item) => (item.localId === localId ? { ...item, ...next } : item));
+    force();
+  };
+
+  const drop = (localId: string) => {
+    abortsRef.current.get(localId)?.();
+    abortsRef.current.delete(localId);
+    pendingRef.current = pendingRef.current.filter((id) => id !== localId);
+    itemsRef.current = itemsRef.current.filter((item) => item.localId !== localId);
+    force();
+  };
+
+  const pump = () => {
+    while (activeRef.current < CONCURRENCY && pendingRef.current.length > 0) {
+      const localId = pendingRef.current.shift();
+      if (localId) runRef.current(localId);
+    }
+  };
+
+  const run = (localId: string) => {
+    const item = itemsRef.current.find((entry) => entry.localId === localId);
+    const parent = parentRef.current;
+    if (!item) return;
+    if (!parent) {
+      replace(localId, { status: "error", error: "Attachments need an issue context" });
+      return;
+    }
+    activeRef.current += 1;
+    replace(localId, { status: "uploading", progress: 0, error: undefined });
+    const handle = startUpload(parent, item.file, (percent) => replace(localId, { progress: percent }));
+    abortsRef.current.set(localId, handle.abort);
+    handle.promise
+      .then((attachment) => replace(localId, { status: "done", progress: 100, attachment, error: undefined }))
+      .catch((error: unknown) => replace(localId, { status: "error", error: error instanceof Error ? error.message : "Upload failed" }))
+      .finally(() => {
+        abortsRef.current.delete(localId);
+        activeRef.current -= 1;
+        pump();
+      });
+  };
+  runRef.current = run;
+
+  const add = (files: File[] | FileList) => {
+    const added: UploadItem[] = Array.from(files).map((file) => {
+      const problem = validateFile(file);
+      return {
+        localId: nextLocalId(),
+        file,
+        status: problem ? "error" : "queued",
+        progress: 0,
+        error: problem ?? undefined,
+      };
+    });
+    if (added.length === 0) return;
+    itemsRef.current = [...itemsRef.current, ...added];
+    for (const item of added) if (item.status === "queued") pendingRef.current.push(item.localId);
+    force();
+    pump();
+  };
+
+  const retry = (localId: string) => {
+    const item = itemsRef.current.find((entry) => entry.localId === localId);
+    if (item?.status !== "error") return;
+    if (item.attachment) {
+      // Already on the server; retrying would upload it twice.
+      replace(localId, { status: "done", progress: 100, error: undefined });
+      return;
+    }
+    replace(localId, { status: "queued", progress: 0, error: undefined });
+    pendingRef.current.push(localId);
+    pump();
+  };
+
+  const reset = () => {
+    for (const localId of abortsRef.current.keys()) abortsRef.current.get(localId)?.();
+    abortsRef.current.clear();
+    itemsRef.current = [];
+    pendingRef.current = [];
+    force();
+  };
+
+  const items = itemsRef.current;
+  return {
+    items,
+    done: items.flatMap((item) => (item.status === "done" && item.attachment ? [item.attachment] : [])),
+    uploading: items.some((item) => item.status === "queued" || item.status === "uploading"),
+    add,
+    cancel: drop,
+    retry,
+    remove: drop,
+    reset,
+  };
+}
+
+type UploadListProps = {
+  items: UploadItem[];
+  onCancel?: (localId: string) => void;
+  onRetry?: (localId: string) => void;
+  onRemove?: (localId: string) => void;
+  className?: string;
+};
+
+/** Per-file progress with cancel and retry; hidden entirely when there is nothing to show. */
+export function UploadList({ items, onCancel, onRetry, onRemove, className }: UploadListProps) {
+  if (items.length === 0) return null;
+  return (
+    <ul data-slot="upload-list" className={cn("flex flex-col gap-2", className)}>
+      {items.map((item) => {
+        const Icon = item.file.type.startsWith("image/") ? FileImage : FileText;
+        return (
+          <li key={item.localId} className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-2">
+            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="truncate text-sm">{item.file.name}</span>
+                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{formatBytes(item.file.size)}</span>
+              </div>
+              {item.status === "uploading" ? (
+                <div className="flex items-center gap-2">
+                  <Progress value={item.progress} className="h-1" />
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{item.progress}%</span>
+                </div>
+              ) : null}
+              {item.status === "error" ? (
+                <p role="alert" className="truncate text-xs text-destructive">
+                  {item.error}
+                </p>
+              ) : null}
+              {item.status === "done" ? <p className="text-xs text-muted-foreground">Uploaded</p> : null}
+            </div>
+            {item.status === "uploading" || item.status === "queued" ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => onCancel?.(item.localId)}>
+                Cancel
+              </Button>
+            ) : null}
+            {item.status === "error" ? (
+              <>
+                <Button type="button" size="sm" variant="ghost" onClick={() => onRetry?.(item.localId)}>
+                  <RotateCcw className="size-3.5" /> Retry
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Remove ${item.file.name}`}
+                  onClick={() => onRemove?.(item.localId)}
+                >
+                  <X className="size-4" />
+                </Button>
+              </>
+            ) : null}
+            {item.status === "done" ? (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Remove ${item.file.name}`}
+                onClick={() => onRemove?.(item.localId)}
+              >
+                <X className="size-4" />
+              </Button>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

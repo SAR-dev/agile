@@ -6,7 +6,7 @@ description: Rules and implementation details for authentication in the lightwei
 
 # Authentication and sessions
 
-Auth is the highest-risk code in the project. Follow these rules exactly, keep the code small and readable, and flag every change in this area for human review. Design source: `docs/project-plan.md` section 4 ("Access Model: Invitation Only") and Phase 1.
+Auth is the highest-risk code in the project. Follow these rules exactly, keep the code small and readable, and flag every change in this area for human review. Design source: `docs/architecture.md` (Authentication and sessions) and `docs/decisions.md`.
 
 ## Principles
 
@@ -55,13 +55,17 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 
 ## Rate limits (Postgres-backed, `rate_limits` table)
 
-| Action                                                                                                         | Limit                                         |
-| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Request login code                                                                                             | 5 per hour per email, 20 per hour per IP      |
-| Verify code                                                                                                    | 5 attempts per code, 10 per 15 minutes per IP |
-| TOTP verify                                                                                                    | 5 per 5 minutes per session                   |
-| Send invite                                                                                                    | per owner and per workspace daily cap         |
-| Return a generic "too many attempts, try again later" message that does not reveal whether the account exists. |
+| Action                                                                                                                                                                                                                  | Limit                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Request login code                                                                                                                                                                                                      | 5 per hour per email, 20 per hour per IP      |
+| Verify code                                                                                                                                                                                                             | 5 attempts per code, 10 per 15 minutes per IP |
+| TOTP verify                                                                                                                                                                                                             | 5 per 5 minutes per session                   |
+| Send invite                                                                                                                                                                                                             | per owner and per workspace daily cap         |
+| 2FA setup / confirm / regenerate / disable, recovery code                                                                                                                                                               | 10 per 15 minutes per session                 |
+| Resend login code                                                                                                                                                                                                       | 10 per hour per IP (plus the send cooldown)   |
+| Session revoke (one or all)                                                                                                                                                                                             | 30 per 15 minutes per user                    |
+| Invite resend                                                                                                                                                                                                           | 20 per day per owner                          |
+| Return a generic "too many attempts, try again later" message that does not reveal whether the account exists. Route handlers call `rateLimitGuard()` from `lib/auth/http.ts`, which turns `RateLimitError` into a 429. |
 
 ## Request protection
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -56,7 +57,7 @@ function CodeForm({ email }: { email: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ResendButton onResend={resend} cooldownSeconds={60} />
         <Button variant="link" asChild>
-          <a href="/login">Use a different email</a>
+          <Link href="/login">Use a different email</Link>
         </Button>
       </div>
     </div>

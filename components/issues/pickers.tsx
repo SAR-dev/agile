@@ -1,42 +1,34 @@
 "use client";
 
-import { CalendarDays, Check, ChevronDown, CircleDot, Tag, UserRound } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, CircleDot, Plus, Search, Tag, UserRound } from "lucide-react";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ISSUES, PEOPLE, PROJECTS } from "@/lib/mock/data";
 import { cn } from "@/lib/utils";
 
 export type IssuePerson = { id: string; name: string; avatarUrl?: string | null };
-export type SprintOption = { id: string; name: string; state?: "active" | "future" | "completed" };
+/** The database sprint states; `planned` was previously called `future` here. */
+export type SprintOption = { id: string; name: string; state?: "planned" | "active" | "completed" };
 export type LabelOption = { id: string; name: string };
 export type ParentOption = { id: string; projectKey: string; number: number; title: string };
 
-const demoProject = PROJECTS[0];
-export const DEMO_PEOPLE: IssuePerson[] = PEOPLE.map(({ id, name }) => ({ id, name }));
-export const DEMO_SPRINTS: SprintOption[] = (demoProject?.sprints ?? []).map(({ id, name }) => ({ id, name }));
-export const DEMO_LABELS: LabelOption[] = (demoProject?.labels ?? []).map(({ id, name }) => ({ id, name }));
-const demoEpic = ISSUES.find((issue) => issue.type === "epic");
-export const DEMO_PARENTS: ParentOption[] = demoEpic
-  ? [{ id: demoEpic.id, projectKey: demoEpic.projectKey, number: demoEpic.number, title: demoEpic.title }]
-  : [];
-
 /** The database enums are wider than the visual set; narrow them before rendering. */
 export function toIssueType(value: string): IssueType {
-  return value === "story" || value === "bug" || value === "epic" ? value : "task";
+  return value === "story" || value === "bug" || value === "epic" || value === "subtask" ? value : "task";
 }
 export function toPriority(value: string): Priority {
-  return value === "highest" || value === "high" || value === "low" ? value : "medium";
+  return value === "highest" || value === "high" || value === "low" || value === "lowest" ? value : "medium";
 }
 export function toStatus(value: string): StatusKey {
   return value === "in_progress" || value === "done" ? value : "todo";
 }
 
-type Option<T extends string | number> = { value: T; label: string; icon?: React.ReactNode; badge?: React.ReactNode };
-type PickerProps<T extends string | number | string[]> = {
+type Option<T extends string | number | null> = { value: T; label: string; icon?: React.ReactNode; badge?: React.ReactNode };
+type PickerProps<T extends string | number | null | string[]> = {
   value?: T;
   defaultValue?: T;
   onValueChange?: (value: T) => void;
@@ -44,7 +36,7 @@ type PickerProps<T extends string | number | string[]> = {
 };
 
 /** Shared popover shell for every single-select field picker. Calls back with the real id. */
-function OptionPicker<T extends string | number>({
+function OptionPicker<T extends string | number | null>({
   label,
   options,
   value,
@@ -54,8 +46,16 @@ function OptionPicker<T extends string | number>({
 }: PickerProps<T> & { label: string; options: Option<T>[] }) {
   const [internal, setInternal] = React.useState<T | undefined>(defaultValue);
   const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  React.useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
   const current = value !== undefined ? value : internal;
   const selected = options.find((option) => option.value === current);
+  // Short lists are quicker to scan; anything longer gets type-to-search.
+  const searchable = options.length > 6;
+  const needle = query.trim().toLowerCase();
+  const visible = searchable && needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -76,8 +76,30 @@ function OptionPicker<T extends string | number>({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-1.5">
         <p className="px-1.5 pb-1 text-[11px] font-semibold uppercase text-muted-foreground">{label}</p>
-        <div data-slot="picker-options" role="menu" aria-label={label} className="flex flex-col">
-          {options.map((option) => {
+        {searchable ? (
+          <div className="relative mb-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Search ${label.toLowerCase()}…`}
+              aria-label={`Search ${label}`}
+              className="h-7 pl-7 text-xs"
+            />
+          </div>
+        ) : null}
+        <div
+          data-slot="picker-options"
+          role="menu"
+          aria-label={label}
+          className="flex max-h-64 flex-col overflow-y-auto overscroll-contain"
+        >
+          {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">No matches.</p> : null}
+          {visible.map((option) => {
             const active = option.value === current;
             return (
               <button
@@ -114,17 +136,26 @@ const PRIORITY_OPTIONS: Option<Priority>[] = [
   { value: "high", label: "High", icon: <PriorityIcon priority="high" /> },
   { value: "medium", label: "Medium", icon: <PriorityIcon priority="medium" /> },
   { value: "low", label: "Low", icon: <PriorityIcon priority="low" /> },
+  { value: "lowest", label: "Lowest", icon: <PriorityIcon priority="lowest" /> },
 ];
 const TYPE_OPTIONS: Option<IssueType>[] = [
   { value: "story", label: "Story", icon: <TypeDot type="story" /> },
   { value: "bug", label: "Bug", icon: <TypeDot type="bug" /> },
   { value: "task", label: "Task", icon: <TypeDot type="task" /> },
   { value: "epic", label: "Epic", icon: <TypeDot type="epic" /> },
+  { value: "subtask", label: "Subtask", icon: <TypeDot type="subtask" /> },
 ];
-const ESTIMATE_OPTIONS: Option<number>[] = [0, 1, 2, 3, 5, 8, 13].map((points) => ({
-  value: points,
-  label: `${points} points`,
-  badge: <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 font-mono text-xs">{points}</span>,
+const ESTIMATE_OPTIONS: Option<number | null>[] = [
+  { value: null, label: "None" },
+  ...[0, 1, 2, 3, 5, 8, 13].map((points) => ({ value: points, label: `${points} points` })),
+].map((points) => ({
+  value: points.value,
+  label: points.label,
+  badge: (
+    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 font-mono text-xs">
+      {points.value ?? "—"}
+    </span>
+  ),
 }));
 
 function StatusPicker(props: PickerProps<StatusKey>) {
@@ -136,7 +167,7 @@ function PriorityPicker(props: PickerProps<Priority>) {
 function TypePicker(props: PickerProps<IssueType>) {
   return <OptionPicker label="Issue type" options={TYPE_OPTIONS} {...props} />;
 }
-function EstimatePicker(props: PickerProps<number>) {
+function EstimatePicker(props: PickerProps<number | null>) {
   return <OptionPicker label="Estimate (points)" options={ESTIMATE_OPTIONS} {...props} />;
 }
 
@@ -189,15 +220,26 @@ function ParentPicker({ parents = [], ...props }: PickerProps<string> & { parent
   return <OptionPicker label="Parent" options={[{ value: "", label: "No parent" }, ...options]} {...props} />;
 }
 
-function LabelsPicker({ labels = [], ...props }: PickerProps<string[]> & { labels?: LabelOption[] }) {
+function LabelsPicker({
+  labels = [],
+  onCreate,
+  ...props
+}: PickerProps<string[]> & { labels?: LabelOption[]; onCreate?: (name: string) => void }) {
   const [internal, setInternal] = React.useState<string[]>(props.defaultValue ?? []);
   const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  React.useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
   const current = props.value ?? internal;
   const toggle = (id: string) => {
     const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
     if (props.value === undefined) setInternal(next);
     props.onValueChange?.(next);
   };
+  const needle = query.trim();
+  const visible = needle ? labels.filter((label) => label.name.toLowerCase().includes(needle.toLowerCase())) : labels;
+  const exists = labels.some((label) => label.name.toLowerCase() === needle.toLowerCase());
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -224,9 +266,24 @@ function LabelsPicker({ labels = [], ...props }: PickerProps<string[]> & { label
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-52 p-1.5">
+      <PopoverContent align="start" className="w-56 p-1.5">
         <p className="px-1.5 pb-1 text-[11px] font-semibold uppercase text-muted-foreground">Labels</p>
-        {labels.map((label) => (
+        <div className="relative mb-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search labels…"
+            aria-label="Search labels"
+            className="h-7 pl-7 text-xs"
+          />
+        </div>
+        {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">No matches.</p> : null}
+        {visible.map((label) => (
           <button
             key={label.id}
             type="button"
@@ -240,23 +297,62 @@ function LabelsPicker({ labels = [], ...props }: PickerProps<string[]> & { label
             <span className="truncate">{label.name}</span>
           </button>
         ))}
+        {onCreate && needle && !exists ? (
+          <button
+            type="button"
+            onClick={() => {
+              onCreate(needle);
+              setQuery("");
+            }}
+            className="mt-1 flex h-8 w-full items-center gap-2 rounded-md border border-dashed border-border-strong px-1.5 text-left text-sm outline-none hover:bg-accent"
+          >
+            <Plus className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="truncate">Create “{needle}”</span>
+          </button>
+        ) : null}
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * A date input emits intermediate values while the year is still being typed
+ * (`0002-12-15` for a half-typed 2026), so the value is only committed from a local
+ * draft on Enter or Apply — never on each keystroke.
+ */
+function plausibleIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < 1900 || year > 2999) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function DueDatePicker(props: PickerProps<string>) {
   const [internal, setInternal] = React.useState(props.defaultValue ?? "");
   const [open, setOpen] = React.useState(false);
   const current = props.value ?? internal;
-  const setDate = (iso: string) => {
+  const [draft, setDraft] = React.useState(current);
+  React.useEffect(() => setDraft(current), [current]);
+  const commit = (iso: string) => {
     if (props.value === undefined) setInternal(iso);
     props.onValueChange?.(iso);
-    if (iso) setOpen(false);
+  };
+  const apply = () => {
+    if (!plausibleIsoDate(draft)) return;
+    commit(draft);
+    setOpen(false);
   };
   const label = current || "Set due date";
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // Closing without applying throws the half-typed draft away.
+        if (!next) setDraft(current);
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -272,11 +368,33 @@ function DueDatePicker(props: PickerProps<string>) {
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-60 p-2">
-        <Input type="date" aria-label="Due date" value={current} onChange={(event) => setDate(event.target.value)} />
-        <div className="mt-2 flex justify-end">
-          <button type="button" onClick={() => setDate("")} className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent">
+        <Input
+          type="date"
+          aria-label="Due date"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              apply();
+            }
+          }}
+        />
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDraft("");
+              commit("");
+              setOpen(false);
+            }}
+            className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent"
+          >
             Clear
           </button>
+          <Button type="button" size="sm" disabled={!plausibleIsoDate(draft)} onClick={apply}>
+            Apply
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

@@ -1,0 +1,38 @@
+/** Shared client-side events for global shortcuts. */
+
+const EDIT_REQUEST_EVENT = "agile:edit-request";
+const OPEN_PALETTE_EVENT = "agile:open-palette";
+const OPEN_CREATE_EVENT = "agile:open-create";
+
+/** Ask the current page to enter edit mode (issue description, and similar). */
+export function requestEdit(): void {
+  window.dispatchEvent(new Event(EDIT_REQUEST_EVENT));
+}
+
+/** Subscribe to edit requests; returns an unsubscribe function. */
+export function onEditRequest(handler: () => void): () => void {
+  window.addEventListener(EDIT_REQUEST_EVENT, handler);
+  return () => window.removeEventListener(EDIT_REQUEST_EVENT, handler);
+}
+
+/** Open the command palette (top-bar search button). */
+export function openPalette(): void {
+  window.dispatchEvent(new Event(OPEN_PALETTE_EVENT));
+}
+
+/** Subscribe to palette open requests; returns an unsubscribe function. */
+export function onOpenPalette(handler: () => void): () => void {
+  window.addEventListener(OPEN_PALETTE_EVENT, handler);
+  return () => window.removeEventListener(OPEN_PALETTE_EVENT, handler);
+}
+
+/** Open the global create-issue dialog (top-bar + Create button). */
+export function openCreate(): void {
+  window.dispatchEvent(new Event(OPEN_CREATE_EVENT));
+}
+
+/** Subscribe to create-dialog open requests; returns an unsubscribe function. */
+export function onOpenCreate(handler: () => void): () => void {
+  window.addEventListener(OPEN_CREATE_EVENT, handler);
+  return () => window.removeEventListener(OPEN_CREATE_EVENT, handler);
+}

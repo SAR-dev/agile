@@ -9,3 +9,10 @@ export function cn(...inputs: ClassValue[]) {
 export function formatIssueKey(projectKey: string, number: number) {
   return `${projectKey}-${number}`;
 }
+
+/** Parse `ENG-42` without building issue keys by hand. Returns null for malformed input. */
+export function parseIssueKey(value: string): { projectKey: string; number: number } | null {
+  const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(value.trim().toUpperCase());
+  if (!match) return null;
+  return { projectKey: match[1], number: Number(match[2]) };
+}

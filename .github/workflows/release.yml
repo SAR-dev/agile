@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish-image:
+    name: Publish Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish image
+        env:
+          VERSION: ${{ github.event.release.tag_name }}
+        run: |
+          chmod +x scripts/release.sh
+          LATEST_FLAG=""
+          if [ "${{ github.event.release.prerelease }}" != "true" ]; then
+            LATEST_FLAG="--latest"
+          fi
+          scripts/release.sh --version "$VERSION" --push $LATEST_FLAG

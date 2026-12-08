@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
-import { formatDate } from "@/lib/mock/api";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -37,12 +37,8 @@ export default async function WikiPageEditor({
   const baseVersionId = draft?.baseVersionId ?? page.currentVersionId;
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="wiki-space"
-      spaceKey={space.key}
-      breadcrumb={[workspace.name, "Wiki", space.name, page.title, "Edit"]}
-    >
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name, page.title, "Edit"]} />
       <PageEditorClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -59,6 +55,6 @@ export default async function WikiPageEditor({
         hasDraft={Boolean(draft)}
         pages={tree.map((node) => ({ id: node.id, title: node.title, parentId: node.parentId ?? undefined, archived: node.archived }))}
       />
-    </AppFrame>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requestLoginCode } from "@/lib/auth/codes";
-import { clientIp, GENERIC_CODE_MESSAGE, jsonOk, originGuard, parseBody } from "@/lib/auth/http";
+import { authError, clientIp, GENERIC_CODE_MESSAGE, jsonOk, originGuard, parseBody } from "@/lib/auth/http";
+import { RateLimitError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 const schema = z.object({ email: z.email() });
@@ -15,6 +16,10 @@ export async function POST(request: Request) {
     try {
       await requestLoginCode(body.data.email, clientIp(request));
     } catch (error) {
+      // A rate limit is safe to surface (it is checked before the user lookup,
+      // keyed on the email the client itself sent) and the client needs it to
+      // explain the failure; any other error stays generic.
+      if (error instanceof RateLimitError) return authError(error);
       logger.error({ err: error }, "login code request failed");
     }
   }

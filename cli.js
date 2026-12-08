@@ -13,7 +13,7 @@ const logger = pino({
 });
 
 const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
-const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
 const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
 const smtpPort = Number(process.env.SMTP_PORT || 11025);
 const pool = new Pool({ connectionString: databaseUrl, max: 1 });

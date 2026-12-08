@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: postgres:16
         env:
           POSTGRES_PASSWORD: dev
           POSTGRES_DB: app
@@ -68,3 +68,102 @@ jobs:
 
       - name: Verify Docker build
         run: docker build -f docker/Dockerfile -t jira-wiki:ci .
+
+  e2e:
+    name: Playwright e2e
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: app
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+      rustfs:
+        image: rustfs/rustfs:1.0.7
+        env:
+          RUSTFS_ROOT_USER: dev
+          RUSTFS_ROOT_PASSWORD: dev-secret-change-me
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "wget -qO- http://localhost:9000/minio/health/live" --health-interval 10s --health-timeout 5s --health-retries 5
+      mailpit:
+        image: axllent/mailpit
+        ports:
+          - 11125:8025
+          - 11025:1025
+    env:
+      DATABASE_URL: postgres://postgres:dev@localhost:55432/app
+      APP_URL: http://localhost:4000
+      RUSTFS_ENDPOINT: http://localhost:9000
+      RUSTFS_PUBLIC_ENDPOINT: http://localhost:9000
+      SMTP_HOST: localhost
+      SMTP_PORT: "11025"
+      MAILPIT_URL: http://127.0.0.1:11125
+      PORT: "4000"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Apply migrations
+        run: pnpm migrate
+
+      - name: Seed demo workspace
+        run: pnpm seed
+
+      - name: Ensure attachment bucket
+        run: pnpm storage:ensure
+
+      - name: Production build
+        run: pnpm build
+
+      - name: Start app and worker
+        run: |
+          nohup pnpm start > /tmp/agile-app.log 2>&1 &
+          nohup pnpm worker > /tmp/agile-worker.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:4000/api/health > /dev/null; then
+              echo "App is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "App did not become healthy"
+          cat /tmp/agile-app.log /tmp/agile-worker.log
+          exit 1
+
+      - name: Run Playwright specs
+        run: pnpm e2e
+
+      - name: Server logs
+        if: failure()
+        run: cat /tmp/agile-app.log /tmp/agile-worker.log
+
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn

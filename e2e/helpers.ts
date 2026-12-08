@@ -1,0 +1,121 @@
+import { randomInt } from "node:crypto";
+import { Client } from "pg";
+import type { BrowserContext } from "playwright/test";
+import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
+import { now } from "../lib/time";
+
+const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:55432/app";
+export const LOGIN_EMAIL = "owner@example.test";
+const LOGIN_CODE = "424242";
+
+/**
+ * Signs in by writing a login code straight into the dev database and redeeming it,
+ * so these specs need the app and the database but not Mailpit. Dev database only.
+ */
+export async function signInAs(context: BrowserContext, baseURL: string, email: string): Promise<void> {
+  const client = new Client({ connectionString: DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("DELETE FROM login_codes WHERE email = $1", [email]);
+    // Issue the fixture code a while ago so it does not block a later real
+    // login-code request from the login spec via the 60-second resend cooldown.
+    const issuedAt = new Date(now().getTime() - 2 * 60 * 1000);
+    await client.query(
+      `INSERT INTO login_codes (email, code_hash, token_hash, expires_at, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [email, codeHash(email, LOGIN_CODE), sha256Hex(newToken()), new Date(now().getTime() + 10 * 60 * 1000), issuedAt],
+    );
+  } finally {
+    await client.end();
+  }
+
+  // A distinct test IP per session keeps the shared verify-code limit from
+  // failing unrelated specs that sign in during the same run.
+  const ip = `203.0.113.${randomInt(2, 254)}`;
+  const response = await context.request.post(`${baseURL}/api/auth/verify-code`, {
+    data: { email, code: LOGIN_CODE },
+    headers: { Origin: baseURL, "x-forwarded-for": ip },
+  });
+  if (!response.ok()) throw new Error(`Could not start a session as ${email}: ${await response.text()}`);
+}
+
+export async function signIn(context: BrowserContext, baseURL: string): Promise<void> {
+  await signInAs(context, baseURL, LOGIN_EMAIL);
+}
+
+/**
+ * Finish any active sprint left by an earlier run so this spec can start its own.
+ * Dev database only; does not touch other workspaces.
+ */
+export async function clearActiveSprints(): Promise<void> {
+  const client = new Client({ connectionString: DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(
+      `UPDATE sprints SET state = 'completed', completed_at = now()
+       WHERE state = 'active' AND project_id IN (SELECT id FROM projects WHERE key = 'DEMO')`,
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+/** Give a seeded user a specific access level on the demo wiki space. */
+export async function setWikiAccess(email: string, access: "none" | "view" | "edit" | "admin"): Promise<void> {
+  const client = new Client({ connectionString: DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(
+      `INSERT INTO space_members (space_id, user_id, access)
+       SELECT '00000000-0000-4000-8000-000000000070', id, $2 FROM users WHERE email = $1
+       ON CONFLICT (space_id, user_id) DO UPDATE SET access = EXCLUDED.access`,
+      [email, access],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+/** Create a user who belongs to a different workspace, to test cross-workspace access. */
+export async function createForeignMember(email: string): Promise<void> {
+  const slug = `other-${Date.now()}`;
+  const client = new Client({ connectionString: DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("INSERT INTO users (email, name) VALUES ($1, 'E2E Outsider') ON CONFLICT (email) DO NOTHING", [email]);
+    await client.query("INSERT INTO user_settings (user_id) SELECT id FROM users WHERE email = $1 ON CONFLICT DO NOTHING", [email]);
+    await client.query(
+      `INSERT INTO workspaces (id, slug, name, created_by)
+       SELECT gen_random_uuid(), $2, 'Other Workspace', id FROM users WHERE email = $1
+       ON CONFLICT (slug) DO NOTHING`,
+      [email, slug],
+    );
+    await client.query(
+      `INSERT INTO memberships (workspace_id, user_id, role, joined_at)
+       SELECT w.id, u.id, 'owner', now() FROM workspaces w JOIN users u ON u.email = $1 WHERE w.slug = $2
+       ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+      [email, slug],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+/** Create an issue with `C`, a summary and Enter; returns the new key. */
+export async function createIssueWithKeyboard(page: import("playwright/test").Page, summary: string): Promise<string> {
+  await page.goto("/w/demo/p/DEMO/board");
+  // The shortcut listener attaches during hydration; wait for the shell to be live.
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("c");
+
+  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  await dialog.waitFor({ state: "visible" });
+  await page.getByLabel("Summary").fill(summary);
+  await page.keyboard.press("Enter");
+  await dialog.waitFor({ state: "hidden" });
+
+  const toast = (await page.getByText(/DEMO-\d+ created/).textContent()) ?? "";
+  const key = toast.match(/DEMO-\d+/)?.[0];
+  if (!key) throw new Error(`No issue key in "${toast}"`);
+  return key;
+}

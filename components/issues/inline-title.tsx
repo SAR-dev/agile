@@ -47,7 +47,7 @@ function InlineTitle({ value, onSave, placeholder = "Issue title", className, he
           if (event.key === "Escape") setEditing(false);
         }}
         className={cn(
-          "h-9 w-full rounded-lg border border-border bg-card px-2 text-lg font-semibold outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/25",
+          "h-8 w-full rounded-lg border border-border bg-card px-2 text-lg font-semibold outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/25",
           className,
         )}
       />

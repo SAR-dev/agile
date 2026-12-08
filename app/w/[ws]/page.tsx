@@ -5,19 +5,26 @@ import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card"
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
 import { NotificationItem } from "@/components/notifications/notification-item";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
+import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
-import { formatDate, type Issue, mockApi, parseIssueKey } from "@/lib/mock/api";
+import { findUserById } from "@/lib/auth/user";
+import { formatDate } from "@/lib/format/date";
+import * as issueService from "@/lib/issues/service";
+import * as notificationService from "@/lib/notifications/service";
+import { notificationSentence } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
-import { formatIssueKey } from "@/lib/utils";
+import * as projectService from "@/lib/projects/service";
+import * as sprintService from "@/lib/sprints/service";
+import { formatIssueKey, parseIssueKey } from "@/lib/utils";
+import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { HomeActions } from "./home-actions-client";
 
-const PRIORITY_ORDER: Record<Issue["priority"], number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
+const PRIORITY_ORDER: Record<Priority, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
 export const instant = false;
 
@@ -25,33 +32,35 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const { ws } = await params;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
-  const realWorkspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  // Issue/wiki sections are still on the mock API until phases 3-7 replace them.
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [user, projects, issues, notifications, spaces, pages] = await Promise.all([
-    mockApi.currentUser(),
-    mockApi.projects(workspace.id),
-    mockApi.issues(workspace.id),
-    mockApi.notifications(workspace.id),
-    mockApi.spaces(workspace.id),
-    mockApi.pages(workspace.id),
+  const [user, projectRows, issues, notifications, spaces, pages, starredProjectIds, starredSpaceIds, activeSprints] = await Promise.all([
+    findUserById(ctx.userId),
+    projectService.listForWorkspace(ctx, workspace.id),
+    issueService.listIssues(ctx, workspace.id),
+    notificationService.listForWorkspace(ctx, workspace.id),
+    wikiService.listSpaces(ctx, workspace.id),
+    wikiService.recentPages(ctx, workspace.id, 6),
+    projectService.starredProjectIds(ctx, workspace.id),
+    wikiService.starredSpaceIds(ctx, workspace.id),
+    sprintService.listActiveForWorkspace(ctx, workspace.id),
   ]);
 
   const base = `/w/${workspace.slug}`;
-  const activeProjects = projects.filter((project) => !project.archived);
-  const sprintNames = new Map(projects.flatMap((project) => project.sprints.map((sprint) => [sprint.id, sprint.name] as const)));
-  const spaceNames = new Map(spaces.map((space) => [space.key, space.name] as const));
+  const activeProjects = projectRows.filter((project) => project.archivedAt === null);
+  const visibleSpaces = spaces.filter((space) => space.access !== "none");
+  const spaceNames = new Map(visibleSpaces.map((space) => [space.key, space.name] as const));
+  const starredProjects = new Set(starredProjectIds);
+  const starredSpaces = new Set(starredSpaceIds);
 
   const assigned = issues
-    .filter((issue) => issue.status !== "done" && issue.assignee?.id === user.id)
-    .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
-  const assignedGroups = projects
+    .filter((issue) => issue.status !== "done" && issue.assignee?.id === (user?.id ?? ""))
+    .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+  const assignedGroups = activeProjects
     .map((project) => ({ project, issues: assigned.filter((issue) => issue.projectKey === project.key) }))
     .filter((group) => group.issues.length > 0);
 
-  const mentions = notifications.filter((notification) => notification.kind === "mention" || notification.kind === "reply").slice(0, 4);
+  const mentions = notifications.filter((item) => item.kind === "mention" || item.kind === "reply").slice(0, 4);
 
   const recentIssues: IssueListRow[] = [...issues]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -65,29 +74,21 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
       type: issue.type,
       meta: formatDate(issue.updatedAt),
     }));
-  const recentPages = [...pages].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
-  const wikiUpdates = [...pages].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
-  const starredProjects = activeProjects.filter((project) => project.starred);
-  const starredSpaces = spaces.filter((space) => space.starred);
+  const recentPages = pages.slice(0, 3);
+  const wikiUpdates = pages.slice(0, 4);
+  const starredProjectRows = activeProjects.filter((project) => starredProjects.has(project.id));
+  const starredSpaceRows = visibleSpaces.filter((space) => starredSpaces.has(space.id));
 
   return (
-    <AppFrame
-      workspace={{
-        slug: realWorkspace.slug,
-        name: realWorkspace.name,
-        initials: realWorkspace.name.slice(0, 2).toUpperCase(),
-        role: realWorkspace.role,
-      }}
-      section="home"
-      breadcrumb={[workspace.name, "Home"]}
-    >
-      <main className="flex flex-col gap-4 p-5">
-        <PageHeader title="For you" meta={`Welcome back, ${user.name.split(" ")[0] ?? user.name}`} actions={<HomeActions />} />
+    <>
+      <ShellBreadcrumb items={[workspace.name, "Home"]} />
+      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+        <PageHeader title="For you" meta={`Welcome back, ${user?.name.split(" ")[0] ?? user?.name ?? "there"}`} actions={<HomeActions />} />
 
         {activeProjects.length === 0 ? (
           <EmptyState
             title={
-              realWorkspace.role === "owner"
+              workspace.role === "owner"
                 ? "No projects yet. Create your first project to get started."
                 : "No projects yet. Ask an owner to create a project."
             }
@@ -106,7 +107,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                   </p>
                   <div className="divide-y divide-border">
                     {groupIssues.map((issue) => {
-                      const sprint = issue.sprintId ? sprintNames.get(issue.sprintId) : undefined;
+                      const sprint = issue.sprintName;
                       return (
                         <Link
                           key={issue.id}
@@ -132,22 +133,22 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
         <div className="grid gap-4 md:grid-cols-2">
           <HomeSectionCard title="Mentions and replies" meta={`${mentions.length} recent`}>
             {mentions.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">No mentions or replies need a response.</p>
+              <EmptyState title="No mentions or replies need a response." />
             ) : (
               <div className="divide-y divide-border">
                 {mentions.map((notification) => {
-                  const parsed = parseIssueKey(notification.target);
+                  const parsed = notification.issueKey ? parseIssueKey(notification.issueKey) : null;
                   if (!parsed) return null;
                   return (
                     <NotificationItem
                       key={notification.id}
                       id={notification.id}
                       actor={notification.actor}
-                      action={notification.sentence}
+                      action={notificationSentence(notification.type)}
                       projectKey={parsed.projectKey}
                       number={parsed.number}
-                      issueTitle={notification.targetTitle}
-                      excerpt={notification.excerpt}
+                      issueTitle={notification.issueTitle ?? ""}
+                      excerpt={notification.excerpt ?? undefined}
                       time={formatDate(notification.createdAt)}
                       unread={!notification.read}
                     />
@@ -157,22 +158,19 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             )}
           </HomeSectionCard>
 
-          <HomeSectionCard
-            title="Active sprints"
-            meta={`${activeProjects.filter((p) => p.sprints.some((s) => s.state === "active")).length} in progress`}
-          >
-            {activeProjects.every((project) => project.sprints.every((sprint) => sprint.state !== "active")) ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">No active sprints right now.</p>
+          <HomeSectionCard title="Active sprints" meta={`${activeSprints.length} in progress`}>
+            {activeSprints.length === 0 ? (
+              <EmptyState title="No active sprints right now." />
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
-                {activeProjects.map((project) => {
-                  const sprint = project.sprints.find((item) => item.state === "active");
-                  if (!sprint) return null;
+                {activeSprints.map((sprint) => {
+                  const project = projectRows.find((row) => row.id === sprint.projectId);
+                  if (!project) return null;
                   return (
-                    <Link key={project.id} href={`${base}/p/${project.key}/board`}>
+                    <Link key={sprint.id} href={`${base}/p/${project.key}/board`}>
                       <ActiveSprintMiniCard
                         name={sprint.name}
-                        daysLeft={sprint.daysLeft}
+                        daysLeft={sprint.daysLeft ?? 0}
                         completed={sprint.pointsCompleted}
                         total={sprint.pointsCommitted}
                       />
@@ -211,11 +209,11 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
           </HomeSectionCard>
 
           <HomeSectionCard title="Starred" meta="Projects and spaces">
-            {starredProjects.length === 0 && starredSpaces.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">No starred projects or spaces yet.</p>
+            {starredProjectRows.length === 0 && starredSpaceRows.length === 0 ? (
+              <EmptyState title="No starred projects or spaces yet." />
             ) : (
               <div className="divide-y divide-border">
-                {starredProjects.map((project) => (
+                {starredProjectRows.map((project) => (
                   <Link
                     key={project.id}
                     href={`${base}/p/${project.key}/board`}
@@ -226,7 +224,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                     <span className="font-mono text-xs text-muted-foreground">{project.key}</span>
                   </Link>
                 ))}
-                {starredSpaces.map((space) => (
+                {starredSpaceRows.map((space) => (
                   <Link
                     key={space.id}
                     href={`${base}/wiki/${space.key}`}
@@ -243,7 +241,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
 
           <HomeSectionCard title="Recent wiki updates">
             {wikiUpdates.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">No wiki pages updated recently.</p>
+              <EmptyState title="No wiki pages updated recently." />
             ) : (
               <div className="divide-y divide-border">
                 {wikiUpdates.map((page) => (
@@ -254,11 +252,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm">{page.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {spaceNames.get(page.spaceKey) ?? page.spaceKey} · {page.path}
-                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{spaceNames.get(page.spaceKey) ?? page.spaceName}</p>
                     </div>
-                    <UserAvatar name={page.lastEditor.name} id={page.lastEditor.id} className="size-6" />
+                    <UserAvatar name={page.editorName ?? "Unknown"} id={page.editorId ?? ""} className="size-6" />
                     <span className="shrink-0 text-xs text-muted-foreground">{formatDate(page.updatedAt)}</span>
                   </Link>
                 ))}
@@ -267,6 +263,6 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
           </HomeSectionCard>
         </div>
       </main>
-    </AppFrame>
+    </>
   );
 }

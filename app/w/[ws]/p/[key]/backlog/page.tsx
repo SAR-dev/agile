@@ -1,9 +1,12 @@
 import { notFound, redirect } from "next/navigation";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { formatDate } from "@/lib/format/date";
+import { pluralize } from "@/lib/format/plural";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import * as sprintService from "@/lib/sprints/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BacklogActions } from "./backlog-actions-client";
 import { BacklogContent, type IssueView } from "./backlog-client";
@@ -57,22 +60,10 @@ function toView(issue: IssueSummary, sprintId: string | null): IssueView {
     labels,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId,
+    rank: typeof r.rank === "string" ? r.rank : null,
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
 }
-
-// Phase 8: sprint metadata is still mocked. The id is the seeded demo sprint so
-// drag-to-sprint works in the demo workspace; a sprints service will replace it.
-const MOCK_SPRINTS = [
-  {
-    id: "00000000-0000-4000-8000-000000000050",
-    name: "Demo Sprint 1",
-    startsOn: "Dec 7",
-    endsOn: "Dec 21",
-    goal: "Get the demo ready",
-    state: "planned" as const,
-  },
-];
 
 export const instant = false;
 
@@ -83,44 +74,64 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
+  // Same source as the Sprints table, so dates and state never disagree between the two views.
   // Summaries expose the sprint name, not its id, so load each section by filter.
-  // Phase 8 replaces the mocked sprint descriptor with a real sprint service.
-  const [unscheduledRows, scheduledRows] = await Promise.all([
+  const sprintRows = (await sprintService.listForProject(ctx, workspace.id, project.key)).filter((sprint) => sprint.state !== "completed");
+  const [unscheduledRows, ...sprintIssueRows] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, { sprintId: null }),
-    listIssues(ctx, workspace.id, project.key, { sprintId: MOCK_SPRINTS[0]?.id ?? "" }),
+    ...sprintRows.map((sprint) => listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id })),
   ]);
+  const sprints = sprintRows.map((sprint) => ({
+    id: sprint.id,
+    name: sprint.name,
+    startsOn: formatDate(sprint.startDate),
+    endsOn: formatDate(sprint.endDate),
+    goal: sprint.goal ?? "",
+    state: sprint.state === "active" ? ("active" as const) : ("planned" as const),
+  }));
   const issues = [
     ...unscheduledRows.map((issue) => toView(issue, null)),
-    ...scheduledRows.map((issue) => toView(issue, MOCK_SPRINTS[0]?.id ?? null)),
+    ...sprintIssueRows.flatMap((rows, index) => rows.map((issue) => toView(issue, sprintRows[index]?.id ?? null))),
   ];
+  // The sprint the header's incomplete count applies to: the active one, else the first planned.
+  const currentIndex = Math.max(
+    0,
+    sprintRows.findIndex((sprint) => sprint.state === "active"),
+  );
 
   const selectedParam = first(query.selected);
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
   const selectedDetail: IssueDetail | null = selectedKey ? await getByKey(ctx, workspace.id, selectedKey).catch(() => null) : null;
-  const incomplete = scheduledRows.filter((issue) => issue.status !== "done").length;
+  const incomplete = (sprintIssueRows[currentIndex] ?? []).filter((issue) => issue.status !== "done").length;
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="backlog"
-      breadcrumb={[workspace.name, project.key, "Backlog"]}
-      projectKey={project.key}
-    >
-      <div className="flex flex-col gap-4 p-5">
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, "Backlog"]} />
+      <div className="flex flex-col gap-5 p-5">
         <PageHeader
           title="Backlog"
-          meta={`${unscheduledRows.length} unscheduled issues · ${unscheduledRows.reduce((sum, issue) => sum + (issue.points ?? 0), 0)} points`}
-          actions={<BacklogActions activeSprintName={MOCK_SPRINTS[0]?.name ?? null} incompleteCount={incomplete} />}
+          meta={`${pluralize(unscheduledRows.length, "unscheduled issue")} · ${pluralize(
+            unscheduledRows.reduce((sum, issue) => sum + (issue.points ?? 0), 0),
+            "point",
+          )}`}
+          actions={
+            <BacklogActions
+              workspaceId={workspace.id}
+              projectKey={project.key}
+              sprints={sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state }))}
+              incompleteCount={incomplete}
+            />
+          }
         />
         <BacklogContent
           workspaceId={workspace.id}
           projectKey={project.key}
-          sprints={MOCK_SPRINTS}
+          sprints={sprints}
           issues={issues}
           selectedDetail={selectedDetail}
           initialEpic={first(query.epic)}
         />
       </div>
-    </AppFrame>
+    </>
   );
 }

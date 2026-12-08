@@ -7,15 +7,17 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4000:4000"
     env_file:
       - path: ../.env.production
         required: false
     depends_on:
       postgres:
         condition: service_healthy
+    # The server binds to $HOSTNAME (the container IP in Docker), so probe the
+    # container interface, not loopback.
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      test: ["CMD-SHELL", 'wget -qO- "http://$(hostname -i):4000/api/health" || exit 1']
       interval: 30s
       timeout: 5s
       retries: 3
@@ -26,6 +28,22 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+  # The only service with public ports. HTTPS and the security headers in
+  # docker/Caddyfile are not deployed unless this service is started.
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+    logging: *logging
 
   worker:
     image: ${APP_IMAGE:-jira-wiki:dev}
@@ -43,7 +61,7 @@ services:
     logging: *logging
 
   postgres:
-    image: pgvector/pgvector:pg16
+    image: postgres:16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -83,6 +101,8 @@ services:
     logging: *logging
 
 volumes:
+  caddy_data: {}
+  caddy_config: {}
   pg_data: {}
   rustfs_data: {}
 

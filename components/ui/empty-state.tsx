@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** Empty state: one sentence plus one action (see pages-plan conventions). */
+/** Empty state: one sentence plus one action (see the design-system skill). */
 function EmptyState({
   title,
   action,

@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageCard } from "@/components/wiki/page-card";
 import { SpaceCard } from "@/components/wiki/space-card";
+import { pluralize } from "@/lib/format/plural";
 import { cn } from "@/lib/utils";
 import { type PageItem, type SpaceItem, WikiHomeActions } from "./wiki-home-actions";
 
@@ -61,10 +62,10 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
   const recentPages = [...pages].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 4);
 
   return (
-    <div className="flex flex-col gap-6 p-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
         title="Wiki"
-        meta={`${spaces.length} spaces`}
+        meta={pluralize(spaces.length, "space")}
         actions={
           <WikiHomeActions workspaceSlug={workspaceSlug} workspaceId={workspaceId} spaces={spaces} pages={pages} isOwner={isOwner} />
         }

@@ -1,24 +1,39 @@
-import { AppFrame } from "@/components/shell/app-frame";
+import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
-import { mockApi } from "@/lib/mock/api";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { findUserById } from "@/lib/auth/user";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 import { ProfileForm } from "./profile-form";
 
-export default async function ProfilePage() {
-  const [user, workspaces] = await Promise.all([mockApi.currentUser(), mockApi.workspaces()]);
-  const frameWorkspace = workspaces[0] ?? { slug: "acme", name: "Workspace", initials: "WS" };
+export const instant = false;
 
-  const ownerCounts: Record<string, number> = {};
-  for (const workspace of workspaces) {
-    const members = await mockApi.members(workspace.id);
-    ownerCounts[workspace.id] = members.filter((member) => member.role === "owner").length;
-  }
+export default async function ProfilePage() {
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+
+  const user = await findUserById(ctx.userId);
+  if (!user) notFound();
+
+  const rows = await workspaceService.listForUser(ctx);
+  const ownerCounts = await workspaceService.ownerCounts(
+    ctx,
+    rows.map((row) => row.id),
+  );
+  const workspaces = rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    initials: row.name.slice(0, 2).toUpperCase(),
+    role: row.role,
+  }));
 
   return (
-    <AppFrame workspace={frameWorkspace} section="account" accountPage="profile" breadcrumb={["Account", "Profile"]}>
+    <>
+      <ShellBreadcrumb items={["Account", "Profile"]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title="Profile" meta="Your account details" />
-        <ProfileForm user={user} workspaces={workspaces} ownerCounts={ownerCounts} />
+        <ProfileForm user={{ id: user.id, name: user.name, email: user.email }} workspaces={workspaces} ownerCounts={ownerCounts} />
       </div>
-    </AppFrame>
+    </>
   );
 }

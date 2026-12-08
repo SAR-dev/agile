@@ -1,11 +1,11 @@
 # Project: lightweight Jira + wiki (invitation-only, self-hosted)
 
-Plan: `docs/project-plan.md` is the source of truth. The current phase and its tasks are in `docs/phase.md`.
-Read the plan section named in the task before writing code. If code and plan disagree, stop and ask.
+Docs: `docs/architecture.md` describes how the app works; `docs/decisions.md` explains why.
+Read the relevant doc before writing code. If code and docs disagree, update the docs in the same change.
 
 ## Stack
 
-Next.js (App Router) + TypeScript (strict), PostgreSQL 16 + pgvector, Drizzle ORM, Tailwind + shadcn/ui,
+Next.js (App Router) + TypeScript (strict), PostgreSQL 16, Drizzle ORM, Tailwind + shadcn/ui,
 TipTap editor, dnd-kit, Zod, pg-boss (jobs), RustFS (S3 files), Nodemailer (SMTP), Biome, Vitest, Playwright.
 
 ## Commands
@@ -26,28 +26,33 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 2. Every query is scoped by workspace. Authorize with `can()` from `lib/permissions`. Never trust ids from the client.
 3. Validate all input with Zod at the boundary (server actions, route handlers, env).
 4. Light theme only. No `dark:` classes. Use design tokens, never raw hex colors in components.
-5. Rich text, uploads, and AI output are untrusted: sanitize, check type and size, validate structure.
+5. Rich text and uploads are untrusted: sanitize, check type and size, validate structure.
 6. Secrets only come from environment variables. Never log codes, tokens, or secrets.
 7. Migrations are reviewed by a human before they are applied anywhere except the local dev database.
-8. AI features only suggest. Nothing the model produces is saved without a user action.
-9. Work on the dev database only. Production credentials never enter this session.
-10. Ask before: adding a dependency, deleting data, destructive shell commands, changing the schema design.
+8. Work on the dev database only. Production credentials never enter this session.
+9. Ask before: adding a dependency, deleting data, destructive shell commands, changing the schema design.
 
 ## Project skills (in `.claude/skills/`)
 
-`project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `design-system`.
+`project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `sprints-and-ranking`, `design-system`.
 Use `design-system` (Warm Paper tokens, components, patterns) for every UI change, with `frontend-design` for new screens.
 
-## Where to look in docs/project-plan.md
+## Documentation map
 
-Access model and AI design: section 4 | Database: section 5 | Phases: section 6 | Design tokens: `design-system` skill (supersedes section 7 colors)
-Security checklist: section 8 | Hosting: section 9 | AI-assisted workflow: section 13
+Runtime and request lifecycle, auth, permissions, data model, core flows: `docs/architecture.md`
+Design tokens and component rules: `design-system` skill | End-user flows: `docs/user-guide.md`
+Rationale and non-goals: `docs/decisions.md` | Deployment, backup and restore: `docs/runbook.md`
 
 ## Tools
 
 - Library docs: use Context7 for Next.js, Drizzle, shadcn/ui, TipTap, Zod and other library APIs instead of relying on memory.
-- If `graphify-out/` exists, query the graph (`graphify query`, `graphify path`, `graphify explain`) and read `graphify-out/GRAPH_REPORT.md`
-  before opening many files to understand how parts connect.
+- Use graphify for any structural question about the codebase ("where is X defined", "what calls Y", how two
+  parts connect, what a change affects). Query the graph before opening many files: `graphify query "..."`,
+  `graphify path "A" "B"`, `graphify explain "X"`, `graphify affected "X"`, and read `graphify-out/GRAPH_REPORT.md`
+  for the community overview.
+- Keep the graph current: after any structural change (adding, renaming or deleting files/modules, refactors)
+  run `graphify update .` (fast, no LLM). Use `graphify . --force` after deleting files.
+  `graphify-out/` is a local, regenerable artifact (gitignored and biome-ignored); it is not committed.
 - If Serena is available, prefer symbol-level search and edits over reading whole files.
 
 ## Working loop

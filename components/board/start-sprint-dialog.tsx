@@ -15,6 +15,10 @@ type StartSprintDialogProps = {
   defaultName?: string;
   defaultStartDate?: string;
   defaultEndDate?: string;
+  defaultGoal?: string;
+  /** The same form serves create, start and edit; only the wording changes. */
+  title?: string;
+  submitLabel?: string;
   onStart?: (data: SprintFormData) => void;
 };
 
@@ -28,6 +32,9 @@ function StartSprintDialog({
   defaultName,
   defaultStartDate,
   defaultEndDate,
+  defaultGoal,
+  title = "Start sprint",
+  submitLabel,
   onStart,
 }: StartSprintDialogProps) {
   const [internalOpen, setInternalOpen] = useState(false);
@@ -38,7 +45,7 @@ function StartSprintDialog({
     name: defaultName ?? BASE_FORM.name,
     startDate: defaultStartDate ?? BASE_FORM.startDate,
     endDate: defaultEndDate ?? BASE_FORM.endDate,
-    goal: "",
+    goal: defaultGoal ?? "",
   });
 
   const handleOpenChange = (next: boolean) => {
@@ -63,7 +70,7 @@ function StartSprintDialog({
       <DialogContent>
         <div data-slot="start-sprint-dialog" className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>Start sprint</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogDescription>Choose a name, timeframe and goal for this sprint.</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid gap-3">
@@ -101,7 +108,7 @@ function StartSprintDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={!form.name.trim()}>
-                Start sprint
+                {submitLabel ?? title}
               </Button>
             </DialogFooter>
           </form>

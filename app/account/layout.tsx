@@ -1,0 +1,32 @@
+import type * as React from "react";
+import { WorkspaceShell } from "@/components/shell/workspace-shell";
+import { findUserById } from "@/lib/auth/user";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
+
+/** Account pages render the same shell; they are request-specific too. */
+export const instant = false;
+
+/**
+ * Profile, security and notification preferences live outside `/w/[ws]` but get the
+ * same rail and sidebar. The workspace tile points at the caller's first workspace
+ * (or the workspace picker when they have none) — signed-out visitors still reach
+ * the security page's "sign in" state.
+ */
+export default async function AccountLayout({ children }: { children: React.ReactNode }) {
+  const ctx = await getCtx();
+  const [user, workspaces] = await Promise.all([
+    ctx ? findUserById(ctx.userId) : Promise.resolve(null),
+    ctx ? workspaceService.listForUser(ctx) : Promise.resolve([]),
+  ]);
+  const first = workspaces[0];
+  const workspace = first
+    ? { slug: first.slug, name: first.name, initials: first.name.slice(0, 2).toUpperCase() }
+    : { slug: "", name: "Account", initials: user?.name.slice(0, 2).toUpperCase() ?? "··" };
+
+  return (
+    <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? "Guest" }}>
+      {children}
+    </WorkspaceShell>
+  );
+}

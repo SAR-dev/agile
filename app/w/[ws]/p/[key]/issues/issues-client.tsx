@@ -5,13 +5,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { createIssueAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
-import { ActivityLog } from "@/components/issues/activity-log";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
-import { ChildIssues } from "@/components/issues/child-issues";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter } from "@/components/issues/filter-bar";
-import { IssuePanel, panelFromDetail } from "@/components/issues/issue-panel";
-import { LinkedIssues } from "@/components/issues/linked-issues";
+import { IssueSheet } from "@/components/issues/issue-sheet";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers";
 import { toIssueType, toPriority, toStatus } from "@/components/issues/pickers";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -46,7 +43,6 @@ export type IssueRow = {
 
 type Props = {
   workspaceId: string;
-  ws: string;
   projectKey: string;
   rows: IssueRow[];
   selectedDetail: IssueDetail | null;
@@ -64,7 +60,7 @@ const SAVED: SavedFilter[] = [
 const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
 /** Filterable, sortable issue table backed by the real issue list. */
-export function IssuesContent({ workspaceId, ws, projectKey, rows, selectedDetail, people, sprints, labels }: Props) {
+export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, people, sprints, labels }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
@@ -132,8 +128,6 @@ export function IssuesContent({ workspaceId, ws, projectKey, rows, selectedDetai
   const parents: ParentOption[] = rows
     .filter((issue) => issue.type === "epic")
     .map((issue) => ({ id: issue.id, projectKey: issue.projectKey, number: issue.number, title: issue.title }));
-  const panel = selectedDetail ? panelFromDetail(selectedDetail, { people, sprints, labels, parents }) : null;
-
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -158,6 +152,11 @@ export function IssuesContent({ workspaceId, ws, projectKey, rows, selectedDetai
         }
         savedFilters={SAVED}
         onApplySaved={(id) => setActive(id === "mine" ? ["mine", "open"] : [id])}
+        onApplyFilterState={({ chips, query: savedQuery }) => {
+          setActive(chips);
+          setQuery(savedQuery);
+        }}
+        storageKey={`agile:saved-filters:${projectKey}`}
       />
       {sorted.length === 0 ? (
         <EmptyState
@@ -282,18 +281,15 @@ export function IssuesContent({ workspaceId, ws, projectKey, rows, selectedDetai
         labels={labels}
         parents={parents}
       />
-      {panel ? (
-        <IssuePanel issue={{ ...panel, workspaceId, ws }} open onOpenChange={(open) => (open ? undefined : closeIssue())}>
-          <ChildIssues
-            issues={panel.children ?? []}
-            onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
-          />
-          <LinkedIssues
-            groups={panel.linked ?? []}
-            onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
-          />
-          <ActivityLog events={panel.events ?? []} />
-        </IssuePanel>
+      {selectedDetail ? (
+        <IssueSheet
+          workspaceId={workspaceId}
+          issueKey={formatIssueKey(selectedDetail.projectKey, selectedDetail.number)}
+          open
+          onOpenChange={(open) => {
+            if (!open) closeIssue();
+          }}
+        />
       ) : null}
     </div>
   );

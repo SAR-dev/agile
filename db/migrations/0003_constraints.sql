@@ -10,9 +10,6 @@ ALTER TABLE "issue_links" ADD CONSTRAINT "issue_links_no_self_check" CHECK ("sou
 ALTER TABLE "issue_links" ADD CONSTRAINT "issue_links_relates_canonical_check" CHECK ("type" <> 'relates' OR "source_issue_id" < "target_issue_id");--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_single_parent_check" CHECK (num_nonnulls("issue_id", "comment_id", "page_id") <= 1);--> statement-breakpoint
 ALTER TABLE "attachments" ADD CONSTRAINT "attachments_size_cap_check" CHECK ("size_bytes" <= 26214400);--> statement-breakpoint
-ALTER TABLE "ai_requests" ADD CONSTRAINT "ai_requests_status_check" CHECK ("status" IN ('ok', 'error', 'blocked_budget', 'blocked_rate'));--> statement-breakpoint
-ALTER TABLE "ai_requests" ADD CONSTRAINT "ai_requests_rating_check" CHECK ("rating" IS NULL OR "rating" IN (-1, 1));--> statement-breakpoint
-ALTER TABLE "ai_summaries" ADD CONSTRAINT "ai_summaries_target_type_check" CHECK ("target_type" IN ('issue', 'page', 'sprint'));--> statement-breakpoint
 -- pages.current_version_id is a deferrable FK so a page and its first version can be published together.
 ALTER TABLE "pages" ADD CONSTRAINT "pages_current_version_id_page_versions_id_fk" FOREIGN KEY ("current_version_id") REFERENCES "public"."page_versions"("id") ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;--> statement-breakpoint
 -- Shared updated_at maintenance (section 5.5)
@@ -29,8 +26,6 @@ CREATE TRIGGER "sprints_set_updated_at" BEFORE UPDATE ON "sprints" FOR EACH ROW 
 CREATE TRIGGER "issues_set_updated_at" BEFORE UPDATE ON "issues" FOR EACH ROW EXECUTE FUNCTION set_updated_at();--> statement-breakpoint
 CREATE TRIGGER "pages_set_updated_at" BEFORE UPDATE ON "pages" FOR EACH ROW EXECUTE FUNCTION set_updated_at();--> statement-breakpoint
 CREATE TRIGGER "page_drafts_set_updated_at" BEFORE UPDATE ON "page_drafts" FOR EACH ROW EXECUTE FUNCTION set_updated_at();--> statement-breakpoint
-CREATE TRIGGER "ai_settings_set_updated_at" BEFORE UPDATE ON "ai_settings" FOR EACH ROW EXECUTE FUNCTION set_updated_at();--> statement-breakpoint
-CREATE TRIGGER "embeddings_set_updated_at" BEFORE UPDATE ON "embeddings" FOR EACH ROW EXECUTE FUNCTION set_updated_at();--> statement-breakpoint
 -- Parent type and project rules for issues
 CREATE OR REPLACE FUNCTION issues_validate_parent() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE

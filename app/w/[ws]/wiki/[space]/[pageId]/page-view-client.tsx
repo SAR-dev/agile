@@ -186,7 +186,7 @@ function CommentThread({
               variant="ghost"
               size="sm"
               disabled={busy}
-              className="h-6 px-1.5 text-xs"
+              className="px-1.5 text-xs"
               onClick={() =>
                 run(
                   () => resolvePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id, resolved: !comment.resolved }),
@@ -203,7 +203,7 @@ function CommentThread({
               variant="ghost"
               size="sm"
               disabled={busy}
-              className="h-6 px-1.5 text-xs text-muted-foreground"
+              className="px-1.5 text-xs text-muted-foreground"
               onClick={() =>
                 run(() => deletePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id }), "Comment deleted")
               }
@@ -429,7 +429,7 @@ export function PageViewClient(props: PageViewClientProps) {
   };
 
   return (
-    <div className="flex gap-6 p-5">
+    <div className="flex gap-5 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
         <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Pages</p>
         <SpaceTreeClient
@@ -531,7 +531,7 @@ export function PageViewClient(props: PageViewClientProps) {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">No issues referenced in this page yet.</p>
+              <EmptyState title="No issues referenced in this page yet." />
             )}
           </section>
 
@@ -594,7 +594,7 @@ export function PageViewClient(props: PageViewClientProps) {
                 canManage={canManage}
               />
             ))}
-            {comments.length === 0 ? <p className="text-sm text-muted-foreground">No comments yet.</p> : null}
+            {comments.length === 0 ? <EmptyState title="No comments yet." /> : null}
             <form className="flex flex-col gap-2" onSubmit={addComment}>
               <Textarea
                 aria-label="Write a comment"
