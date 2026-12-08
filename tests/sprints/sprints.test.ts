@@ -108,6 +108,7 @@ describe("getSprintScoped: sprint report", () => {
     expect((await getSprintScoped(ownerCtx, workspace.id, "ENG", sprint?.id ?? ""))?.name).toBe("Sprint 4");
     expect(await getSprintScoped(ownerCtx, workspace.id, "NOPE", sprint?.id ?? "")).toBeNull();
     expect(await getSprintScoped(ownerCtx, workspace.id, "ENG", "00000000-0000-4000-8000-000000000099")).toBeNull();
+    expect(await getSprintScoped(ownerCtx, workspace.id, "ENG", "s12")).toBeNull();
     // A sprint that exists, but in another workspace's project.
     expect(await getSprintScoped(ownerCtx, workspace.id, "ENG", foreign?.id ?? "")).toBeNull();
   });

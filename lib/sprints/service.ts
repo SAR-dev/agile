@@ -1,4 +1,5 @@
 import { and, asc, count, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db/index";
 import { issues as I, issueEvents as IE } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
@@ -170,6 +171,8 @@ export async function getSprintScoped(
   sprintId: string,
 ): Promise<typeof S.$inferSelect | null> {
   assertCan(ctx, "issue:view", { workspaceId });
+  // Route params are untrusted: a non-UUID id must be a 404, not a Postgres error.
+  if (!z.uuid().safeParse(sprintId).success) return null;
   const [row] = await db
     .select({ sprint: S })
     .from(S)

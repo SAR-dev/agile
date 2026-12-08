@@ -92,7 +92,12 @@ function OptionPicker<T extends string | number | null>({
             />
           </div>
         ) : null}
-        <div data-slot="picker-options" role="menu" aria-label={label} className="flex flex-col">
+        <div
+          data-slot="picker-options"
+          role="menu"
+          aria-label={label}
+          className="flex max-h-64 flex-col overflow-y-auto overscroll-contain"
+        >
           {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">No matches.</p> : null}
           {visible.map((option) => {
             const active = option.value === current;

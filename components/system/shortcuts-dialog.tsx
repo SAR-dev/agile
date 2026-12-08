@@ -70,7 +70,10 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
             <div key={group.title} data-slot="shortcuts-group" className="flex flex-col gap-1">
               <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.title}</h3>
               {group.shortcuts.map((shortcut) => (
-                <div key={shortcut.label} className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-0">
+                <div
+                  key={`${shortcut.label}:${shortcut.keys.join("+")}`}
+                  className="flex h-8 items-center justify-between gap-3 border-b border-border last:border-0"
+                >
                   <span className="text-sm">{shortcut.label}</span>
                   <span className="flex shrink-0 items-center gap-1">
                     {shortcut.keys.map((key) => (

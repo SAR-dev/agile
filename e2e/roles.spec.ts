@@ -1,0 +1,76 @@
+import { expect, test } from "playwright/test";
+import { createForeignMember, setWikiAccess, signInAs } from "./helpers";
+
+/**
+ * Role coverage: workspace owner/member/outsider and wiki space access.
+ * The seeded demo workspace supplies owner@example.test, member@example.test
+ * and viewer@example.test; the outsider belongs to another workspace.
+ */
+
+test("an owner manages workspace settings and the wiki space", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  await signInAs(context, url, "owner@example.test");
+
+  await page.goto("/w/demo/settings/members");
+  await expect(page.getByRole("link", { name: "Invite people" })).toBeVisible();
+  await expect(page.getByText(/Only owners can change workspace settings/)).toHaveCount(0);
+
+  await page.goto("/w/demo/wiki/DOCS/settings");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Documentation")).toBeVisible();
+});
+
+test("a member can work on issues but cannot change workspace settings", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  await signInAs(context, url, "member@example.test");
+
+  await page.goto("/w/demo/issues/DEMO-1");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: /^Status:/ }).first()).toBeVisible();
+  await page.getByLabel("Write a comment").fill(`member comment ${Date.now()}`);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText(/member comment \d+/).last()).toBeVisible();
+
+  await page.goto("/w/demo/settings/members");
+  await expect(page.getByText(/Only owners can change workspace settings/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Invite people" })).toHaveCount(0);
+});
+
+test("a member with view-only space access can read but not edit a page", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  await setWikiAccess("member@example.test", "view");
+  await signInAs(context, url, "member@example.test");
+
+  await page.goto("/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Welcome to the demo wiki.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
+});
+
+test("a user denied space access cannot open its pages but can still use issues", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  await setWikiAccess("viewer@example.test", "none");
+  await signInAs(context, url, "viewer@example.test");
+
+  await page.goto("/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Welcome to the demo wiki.")).toHaveCount(0);
+
+  await page.goto("/w/demo/p/DEMO/issues");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("table")).toBeVisible();
+});
+
+test("an outsider from another workspace cannot see the demo workspace", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const email = `outsider-${Date.now()}@example.test`;
+  await createForeignMember(email);
+  await signInAs(context, url, email);
+
+  await page.goto("/w/demo");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+
+  await page.goto("/w");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Demo Workspace")).toHaveCount(0);
+});

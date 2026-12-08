@@ -51,7 +51,7 @@ test("sign in with an email code and land on the workspace list", async ({ page 
   await page.goto("/login");
   await page.fill("#login-email", LOGIN_EMAIL);
   await page.click('button[type="submit"]');
-  await page.waitForURL("**/login/code**");
+  await page.waitForURL(/\/login\/code/);
 
   // The code travels through the worker (pg-boss → SMTP → Mailpit); allow up to 30s.
   let code: string | null = null;
@@ -76,7 +76,7 @@ test("an unknown email reaches the same code page and sends no email", async ({ 
   await page.fill("#login-email", address);
   await page.click('button[type="submit"]');
   // The flow is identical whether or not the address exists: no error, same page.
-  await page.waitForURL("**/login/code**");
+  await page.waitForURL(/\/login\/code/);
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 
   await expect.poll(() => newestMessageMatches("nobody-"), { timeout: 5_000, intervals: [500] }).toBeFalsy();
