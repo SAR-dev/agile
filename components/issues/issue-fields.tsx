@@ -49,7 +49,7 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
   const labelIds = issue.labels.map((label) => label.id);
   const parentId = parents.find((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)?.id ?? "";
   const sprintId = issue.sprintId ?? "";
-  const createdAt = issue.events.find((event) => event.type === "created")?.createdAt;
+  const createdAt = issue.createdAt;
 
   // Fields update optimistically: the picker moves immediately, the row shows a
   // spinner while the write is in flight, and a failure rolls the value back.

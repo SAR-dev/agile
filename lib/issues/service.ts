@@ -16,6 +16,7 @@ import type { CreateIssueInput, UpdateIssueInput } from "./schemas";
 const LIST = {
   id: I.id,
   projectId: I.projectId,
+  createdAt: I.createdAt,
   number: I.number,
   type: I.type,
   parentId: I.parentId,
@@ -62,6 +63,7 @@ export type IssueFilters = {
 type Base = {
   id: string;
   key: string;
+  createdAt: string;
   projectKey: string;
   number: number;
   title: string;
@@ -210,6 +212,7 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
   return {
     id: row.id,
     key: formatIssueKey(projectKey, row.number),
+    createdAt: row.createdAt.toISOString(),
     projectKey,
     number: row.number,
     title: row.title,
