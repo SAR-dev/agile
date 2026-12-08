@@ -82,7 +82,7 @@ export function accountPageFromPath(pathname: string): "profile" | "security" | 
 export function settingsNavFromPath(pathname: string): string {
   const parts = segments(pathname);
   if (parts[0] !== "w" || parts[2] !== "settings") return "general";
-  const [first, second] = [parts[3], parts[4]];
+  const first = parts[3];
   if (first === "members" || first === "invites" || first === "storage") return first;
   return "general";
 }

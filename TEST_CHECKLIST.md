@@ -66,5 +66,5 @@ Status: `[ ]` not run · `[x]` passed · `[!]` defect found (see findings).
 
 ## Findings
 
-| # | Scenario | Symptom | Fix | Re-check |
-| - | -------- | ------- | --- | -------- |
+| #   | Scenario | Symptom | Fix | Re-check |
+| --- | -------- | ------- | --- | -------- |
