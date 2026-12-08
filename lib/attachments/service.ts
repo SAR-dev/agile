@@ -8,6 +8,7 @@ import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pageVersions as PV, pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
+import { workspaces } from "@/db/schema/workspaces";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isVisibleWorkspace, type Resource } from "@/lib/permissions/can";
 import { deleteObject, fetchPrefix, headObject, presignGet, presignPut } from "@/lib/storage/s3";
@@ -76,8 +77,14 @@ async function validateUpload(filename: string, sizeBytes: number, workspaceId: 
   if (sizeBytes > MAX_ATTACHMENT_BYTES) {
     throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
   }
+  const [workspace] = await db
+    .select({ quota: workspaces.attachmentQuotaBytes })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1);
+  const limit = workspace?.quota ?? WORKSPACE_STORAGE_QUOTA_BYTES;
   const used = await usedBytes(workspaceId);
-  if (used + sizeBytes > WORKSPACE_STORAGE_QUOTA_BYTES) {
+  if (used + sizeBytes > limit) {
     throw new ValidationError("The workspace storage quota is full");
   }
 }
