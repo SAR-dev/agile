@@ -9,8 +9,8 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		Cross-Origin-Opener-Policy same-origin
 		Cross-Origin-Resource-Policy same-origin
-		# The full nonce-based CSP is set by the app; this one only pins framing.
-		Content-Security-Policy "frame-ancestors 'none'"
+		# Content-Security-Policy (including frame-ancestors) is set by the app's
+		# proxy.ts; never set a second one here, browsers enforce both.
 	}
 
 	handle {
