@@ -14,7 +14,7 @@ import { invites } from "@/db/schema/workspaces";
 import { sha256Hex } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import { setNow } from "@/lib/time";
-import { createActiveUser, insertInvite, insertRecoveryCode, insertSession, randomEmail, resetAuthDb } from "./helpers";
+import { createActiveUser, insertInvite, insertLoginCode, insertRecoveryCode, insertSession, randomEmail, resetAuthDb } from "./helpers";
 
 const state = vi.hoisted(() => ({
   jar: new Map<string, string>(),
@@ -117,6 +117,16 @@ describe("auth route handlers", () => {
     }
     const limited = await setupTotpRoute(request("/api/auth/2fa/setup", {}));
     expect(limited.status).toBe(429);
+  });
+
+  it("returns a client error when a system admin has not configured 2FA", async () => {
+    const { user } = await createActiveUser();
+    await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
+    await insertLoginCode(user.email, "424242");
+    const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: "424242" }));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.message).toMatch(/two-factor/i);
+    expect(state.jar.size).toBe(0);
   });
 
   it("revokes the session on logout and clears the cookie", async () => {
