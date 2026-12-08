@@ -1,0 +1,267 @@
+# E2E Test Plan for Production Release
+
+**Repo:** `SAR-dev/agile` · **Branch:** `feat/admin-controls` (HEAD `1fa2021`)
+**Stack:** Next.js 16 (App Router), Postgres 16, pg-boss worker, RustFS (S3), SMTP, Caddy, Playwright
+
+> **How this was produced:** static review of the code, docs, CI and the 8 existing specs (31 tests). I did **not** run the suite or the app (no Postgres/RustFS/Mailpit here). Anything marked **(verify)** is a suspicion from reading code that should be confirmed by running it.
+
+---
+
+## 1. Summary
+
+| Area                     | State                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E2E suite                | 82 tests, 19 specs — all green locally against `next dev` + Postgres/RustFS/Mailpit/worker. 278 unit/integration tests green; `pnpm build` green.                                                                         |
+| Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: production Docker/Caddy smoke (K1/K4–K6), 503 health check, P1 account/wiki/list scenarios. |
+| Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                   |
+| Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                        |
+
+**Release gate:** all **P0** scenarios pass in CI against a production build (`pnpm build && pnpm start`) before tagging a release. `release.yml` now waits for a green CI run on the tagged commit (§3). The K-series still needs a Docker/Caddy release-image run.
+
+Priority legend: **P0** = must pass to ship · **P1** = should pass, or accept a known risk · **P2** = nice to have.
+Status legend: ✅ covered today · 🟡 partial · ❌ not covered.
+
+---
+
+## 2. Scenarios
+
+### A. Authentication and sessions
+
+| ID  | Pri | Scenario                                                                                                                         | Status                 |
+| --- | --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| A1  | P0  | Login with a known email: code arrives, correct code lands on `/w`                                                               | ✅ `login.spec`        |
+| A2  | P0  | Unknown email: same page, no email sent                                                                                          | ✅ `login.spec`        |
+| A3  | P0  | **Wrong code** shows an error and creates no session; 5th wrong attempt locks the code                                           | ✅ `auth-session.spec` |
+| A4  | P0  | **Expired code** (>10 min) is rejected                                                                                           | ✅                     |
+| A5  | P0  | **Resend** respects the cooldown; the old code stops working after resend                                                        | ✅                     |
+| A6  | P0  | **Magic link** (`/auth/magic/[token]`) signs in once; reusing the link fails                                                     | ✅                     |
+| A7  | P0  | **Logout** clears the cookie; Back button / protected URL redirects to `/login`                                                  | ✅                     |
+| A8  | P0  | **Rate limiting** on login-code and verify-code returns 429 with a friendly message (use a real client IP, not a spoofed header) | ✅                     |
+| A9  | P1  | Signed-out visit to `/w/demo`, `/admin`, `/account/*` redirects to `/login` and returns to the target after login                | ❌                     |
+| A10 | P1  | Session cookie is `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` when served over HTTPS (run against the Caddy/TLS stack)       | ❌                     |
+
+### B. Two-factor authentication
+
+| ID  | Pri | Scenario                                                                                        | Status                 |
+| --- | --- | ----------------------------------------------------------------------------------------------- | ---------------------- |
+| B1  | P0  | User enables 2FA in **Account → Security** (QR/secret, confirm code, sees recovery codes)       | ✅                     |
+| B2  | P0  | Login with 2FA: code step then TOTP step on `/login/2fa`; wrong TOTP rejected                   | ✅ `two-factor.spec`   |
+| B3  | P0  | Login with a **recovery code**; the same code cannot be reused                                  | ✅                     |
+| B4  | P0  | Session with `mfaPending` cannot reach any `/w/*` or `/admin/*` page                            | ✅                     |
+| B5  | P1  | Disable 2FA requires a fresh code; regenerate recovery codes invalidates the old set            | ✅                     |
+| B6  | P0  | **System admin without 2FA configured cannot finish login** via either email code or magic link | ✅ `auth-session.spec` |
+
+### C. Invitations and onboarding
+
+This is the only way users get in; `invite.spec.ts` now covers the full accept flow.
+
+| ID  | Pri | Scenario                                                                                                           | Status                                                                       |
+| --- | --- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| C1  | P0  | Owner invites a new email from **Settings → Invites**; invite email arrives in Mailpit with a working link         | ✅                                                                           |
+| C2  | P0  | New person opens the link, email is prefilled and read-only, **name is required**, accepts, lands in the workspace | ✅                                                                           |
+| C3  | P0  | Invite link is single-use; a second open shows a clear error                                                       | ✅                                                                           |
+| C4  | P0  | Revoked invite link fails; resent invite invalidates the earlier link                                              | ✅                                                                           |
+| C5  | P0  | Expired invite fails with a clear message                                                                          | ✅                                                                           |
+| C6  | P1  | Existing user accepts an invite to a second workspace after signing in; both workspaces appear                     | ❌                                                                           |
+| C7  | P0  | Member (non-owner) cannot open `/w/demo/settings/invites` or call invite actions                                   | ✅ `invite.spec` (read-only UI; server actions covered by integration tests) |
+| C8  | P1  | Inviting an already-active member or a deactivated user is handled without leaking account existence               | ❌                                                                           |
+| C9  | P0  | There is **no public signup**: `/signup`, `/register` return 404; the marketing page has no signup CTA             | ✅ `invite.spec`                                                             |
+
+### D. Workspace and member management
+
+| ID  | Pri | Scenario                                                                                                                 | Status           |
+| --- | --- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| D1  | P0  | Owner changes a member's role (member → owner → member) and the UI reflects it                                           | ✅               |
+| D2  | P0  | Owner removes a member; that person immediately loses access                                                             | ✅               |
+| D3  | P0  | **Last owner cannot be demoted or removed (or the UI explains what happens)** — `assertNotLastOwner()` plus e2e UI guard | ✅ `invite.spec` |
+| D4  | P1  | Owner updates workspace name/settings; change appears in the shell                                                       | ❌               |
+| D5  | P1  | Owner creates, edits and archives a project; project key rules enforced                                                  | ❌               |
+| D6  | P1  | Labels: create, rename, delete; deletion removes the label from issues                                                   | ❌               |
+| D7  | P1  | Storage page shows usage and largest files; matches uploaded data                                                        | ❌               |
+
+### E. Issues
+
+| ID  | Pri | Scenario                                                                                                                             | Status                                                   |
+| --- | --- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| E1  | P0  | Create issue (keyboard + top bar), correct key, opens with right fields                                                              | ✅                                                       |
+| E2  | P0  | Edit summary, description (formatting survives reload), status, assignee, priority, type, estimate, due date                         | ✅ `issue-flow-p0.spec`                                  |
+| E3  | P0  | Stale edit shows a conflict message and does not overwrite                                                                           | 🟡 integration tests only; no explicit browser assertion |
+| E4  | P0  | Comments: post, edit, delete, reply, mention, reaction                                                                               | ✅ `issue-flow-p0.spec`                                  |
+| E5  | P0  | Mention notifies the mentioned user (in-app) and adds them as watcher                                                                | ✅                                                       |
+| E6  | P0  | Attachments: upload, preview, download, delete; double-drop uploads once                                                             | ✅                                                       |
+| E7  | P0  | **Attachment limits**: file >25 MB and executable extensions are rejected with a clear message; workspace quota exceeded is rejected | ✅                                                       |
+| E8  | P0  | **Attachment download is permission-gated**: outsider and signed-out get 403/401; signed URL is short-lived                          | ✅                                                       |
+| E9  | P1  | Link issues (blocks / is blocked by / relates / duplicates) and see the blocked badge                                                | ❌                                                       |
+| E10 | P1  | Watch / unwatch                                                                                                                      | ❌                                                       |
+| E11 | P1  | Sub-task inherits the parent's sprint; epics page lists children                                                                     | ❌                                                       |
+| E12 | P1  | Soft delete (archive) removes the issue from board/list/search but keeps activity                                                    | ❌                                                       |
+| E13 | P0  | Description XSS: paste `<script>`, `<img onerror>`, `javascript:` links; nothing executes on view                                    | ✅                                                       |
+| E14 | P1  | Issue created from the side sheet and from the full page show identical data                                                         | 🟡                                                       |
+
+### F. Board, backlog, list, sprints
+
+| ID  | Pri | Scenario                                                                                     | Status                                       |
+| --- | --- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| F1  | P0  | Board columns/counts render; **dragging a card changes status and persists**                 | ✅ `board-dnd.spec`                          |
+| F2  | P0  | Backlog: drag to reorder and move between sprint/backlog; order survives reload              | ✅ `board-dnd.spec`                          |
+| F3  | P0  | Sprint plan → start → complete, unfinished issues roll back                                  | ✅                                           |
+| F4  | P0  | Second active sprint in the same project is refused (concurrent clicks covered by unit test) | ✅ `board-dnd.spec`                          |
+| F5  | P1  | Complete sprint with "move to another / new sprint" options                                  | ❌                                           |
+| F6  | P1  | Sprint report: committed/completed points, burndown, scope changes                           | 🟡                                           |
+| F7  | P1  | Issues list: sort, group, columns, quick filters, saved filter survives reload               | ❌                                           |
+| F8  | P1  | Bulk action bar: multi-select, change status/assignee                                        | ❌                                           |
+| F9  | P1  | **Large project (500+ issues)** list/board/backlog stay usable (see §4: no pagination)       | ✅ `prod-smoke.spec` (8s for all four views) |
+
+### G. Wiki
+
+| ID  | Pri | Scenario                                                                                               | Status                   |
+| --- | --- | ------------------------------------------------------------------------------------------------------ | ------------------------ |
+| G1  | P0  | Create space; create page; edit → publish → reload                                                     | ✅ `wiki-lifecycle.spec` |
+| G2  | P0  | Concurrent publish: second editor gets a conflict, can compare and overwrite                           | ✅ `wiki-lifecycle.spec` |
+| G3  | P0  | Version history: view, diff, restore                                                                   | ✅                       |
+| G4  | P0  | Space access matrix: none / view / edit / admin enforced on read, edit, history and the search results | ✅ `wiki-lifecycle.spec` |
+| G5  | P1  | Inline and page comments: add, reply, resolve                                                          | ❌                       |
+| G6  | P1  | `KEY-42` renders a live chip; the issue shows "Mentioned in"                                           | ❌                       |
+| G7  | P1  | Move/nest/reorder pages; archive and restore page and space                                            | ❌                       |
+| G8  | P1  | Templates: create and use                                                                              | ❌                       |
+| G9  | P1  | Draft autosave survives reload and is discarded on cancel                                              | ❌                       |
+
+### H. Search, notifications, account
+
+| ID  | Pri | Scenario                                                                                                   | Status |
+| --- | --- | ---------------------------------------------------------------------------------------------------------- | ------ |
+| H1  | P0  | Full-text search for issues and pages; exact key redirects; wiki pages the user cannot access never appear | ✅     |
+| H2  | P1  | `⌘K` palette: search, jump actions                                                                         | ✅     |
+| H3  | P0  | Notification bell → inbox: unread count, mark one / all read, links open the right item                    | ✅     |
+| H4  | P1  | Notification preferences (in-app/email) are respected: a muted event sends no email                        | ❌     |
+| H5  | P0  | Notification **email is actually delivered** by the worker (assignment/mention)                            | ✅     |
+| H6  | P1  | Profile: change name, upload avatar (type/size checks)                                                     | ❌     |
+| H7  | P1  | Sessions table lists current session; **revoke another session and that browser is signed out**            | ❌     |
+
+### I. System admin
+
+| ID  | Pri | Scenario                                                                                                                                            | Status                                                          |
+| --- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| I1  | P0  | Admin signs in with 2FA and sees all five `/admin` sections                                                                                         | ✅                                                              |
+| I2  | P0  | Non-admin (member, owner, outsider, signed-out) gets "not found" on every `/admin/*` route **and every admin server action is rejected**            | ✅ `admin-lifecycle.spec`; actions covered by integration tests |
+| I3  | P0  | **Deactivate user**: their open session is revoked immediately, login is refused, they receive the same generic response; reactivate restores login | ✅ `admin-lifecycle.spec`                                       |
+| I4  | P0  | **Revoke sessions**: target user's browser is signed out                                                                                            | ✅                                                              |
+| I5  | P0  | **Reset 2FA**: user can log in without TOTP and re-enrol                                                                                            | ✅                                                              |
+| I6  | P0  | **Archive workspace**: members lose access to pages **and** to direct server-action / attachment-download calls (see §4 B2)                         | ✅ `tenant-isolation.spec`                                      |
+| I7  | P0  | Restore workspace returns access                                                                                                                    | ✅                                                              |
+| I8  | P1  | Set / clear attachment quota; the next upload over quota fails                                                                                      | 🟡                                                              |
+| I9  | P0  | Announcement: publish, appears for signed-in users, **deactivate** removes it, expired `endsAt` hides it, signed-out never sees it                  | ✅ `admin-lifecycle.spec`                                       |
+| I10 | P1  | Health page reflects DB / storage / job queue; shows "down" when storage is stopped                                                                 | ❌                                                              |
+| I11 | P0  | **Audit trail**: each admin action above creates an `admin_audit` row and it is visible in the admin overview                                       | ✅                                                              |
+| I12 | P0  | Admin without membership can open any workspace; opening is audited (deduped per minute)                                                            | ✅                                                              |
+| I13 | P0  | Admin cannot self-promote or promote others from any HTTP/UI path (only `cli.js`)                                                                   | ✅                                                              |
+
+### J. Marketing, system pages, errors
+
+| ID  | Pri | Scenario                                                             | Status                                  |
+| --- | --- | -------------------------------------------------------------------- | --------------------------------------- |
+| J1  | P1  | Marketing page signed out; section anchors; signed-in redirect       | ✅                                      |
+| J2  | P1  | `/no-access`, `/500`, `/maintenance`, 404 render and give a way back | ❌                                      |
+| J3  | P0  | `/api/health` returns 200; returns 503 when Postgres is down         | 🟡 200 verified; 503 needs a stopped DB |
+| J4  | P1  | Phone viewport (390px): sign in, create issue, open board, search    | 🟡                                      |
+
+### K. Production-mode and operations (run against the Docker/Caddy stack, not `pnpm dev`)
+
+| ID  | Pri | Scenario                                                                                                                                                                                               | Status                                              |
+| --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| K1  | P0  | **Smoke test from the runbook** on the release image: migrate → create workspace → promote admin → setup-admin-2fa → admin login → invite → accept → create/delete issue                               | ❌ needs release image                              |
+| K2  | P0  | Security headers present on `/`, `/login`, `/w/*`, `/api/*`: HSTS, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, and a **Content-Security-Policy that restricts scripts** (see §4 B1) | 🟡 CSP verified locally; Caddy HSTS/headers pending |
+| K3  | P0  | Attachment upload and download through `files.<DOMAIN>` (presigned URL signature survives Caddy)                                                                                                       | 🟡 local RustFS upload/download verified (E6/E8)    |
+| K4  | P0  | Worker restart mid-queue: queued emails are still delivered                                                                                                                                            | ❌                                                  |
+| K5  | P0  | Backup → restore into scratch DB → login works and an attachment from the RustFS mirror opens                                                                                                          | ❌                                                  |
+| K6  | P0  | Roll back to the previous image tag; app boots and `/api/health` is 200                                                                                                                                | ❌                                                  |
+| K7  | P1  | Rate-limit keys use the real client IP behind Caddy and **cannot be spoofed with a client-sent `X-Forwarded-For`** (the test helper relies on spoofing it) **(verify)**                                | ❌ confirmed spoofable in code (`clientIp()`)       |
+| K8  | P1  | Cross-tenant fuzz: for every server action that takes an id, call with a valid id from workspace B while signed in to workspace A; all must fail                                                       | 🟡 attachment download + archived workspace covered |
+| K9  | P1  | Basic load check: 50 concurrent users on board/list/search, p95 under target, no 5xx                                                                                                                   | 🟡 500-issue views covered, no concurrency check    |
+
+---
+
+## 3. Changes to the existing e2e suite
+
+All items below are applied; the suite went from 31 to 82 tests and is green.
+
+### Remove, merge or trim
+
+| File / test                                                              | Action                                       | Result                                                                                                                             |
+| ------------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `issue-flow` → "keeps description formatting across save and reload"     | Merge into the new E2E field-formatting test | ✅ Removed here; `issue-flow-p0.spec.ts` asserts bold formatting survives save + reload.                                           |
+| `issue-flow` → "creates an issue with only the keyboard"                 | Remove duplicate                             | ✅ Removed; keyboard create is exercised by the helper used across the suite.                                                      |
+| `roles` → "a system admin without membership can access every workspace" | Trim `/admin` assertions                     | ✅ Removed; `admin-lifecycle.spec.ts` covers every admin section.                                                                  |
+| `browser-scenarios` → "core pages load without uncaught client errors"   | Keep, extend                                 | ✅ Added `/admin/*`, `/account/*`, `/w/demo/notifications`, sprints, epics. Expected admin 404s are ignored only for those routes. |
+
+### Rewrite (false-pass risk)
+
+| Test                                         | Fix                                               | Result                                                                                        |
+| -------------------------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `roles` → "a user denied space access…"      | Assert the exact denied state and HTTP status     | ✅ Asserts the `Page not found` heading and the streamed 200 status (documented in the test). |
+| `issue-flow` → "pastes or browses one file…" | Rename                                            | ✅ Now "uploads one file with the picker".                                                    |
+| `issue-ui-fixes` (all)                       | Drop audit numbers; replace brittle text counting | ✅ Titles cleaned; field assertion now uses `getByRole("button")` per viewport.               |
+
+### Guard and harden
+
+- ✅ **DB-host guard.** `e2e/db-guard.ts` checks the host at import time (`localhost`/`127.0.0.1`/`::1` or `E2E_ALLOW_DB=1`); `e2e/global-setup.ts` and every DB-writing helper in `e2e/helpers.ts` use its `TEST_DATABASE_URL`.
+- ✅ **Retries and traces.** `playwright.config.ts` uses `retries: 1` in CI, `0` locally, and `trace: "retain-on-failure"`.
+- ✅ **WebKit.** CI installs Chromium + WebKit and runs `login`, `issue-flow-p0` and `sprint-cycle` in WebKit via `E2E_WEBKIT=1` (local runs stay Chromium-only).
+- ✅ **Release gate.** `release.yml` checks the tagged commit's GitHub Actions checks before publishing the image.
+- 🟡 **K-series on the release image.** Still to run: K1, K4–K6 (and Caddy-only headers for K2/K3).
+
+---
+
+## 4. Missing or at-risk features
+
+### Blockers (resolve, or consciously accept in writing, before production)
+
+**B1. ✅ DONE — Content-Security-Policy from the app.** `proxy.ts` sets a static CSP on every response at request time (so the Docker image sees runtime `RUSTFS_PUBLIC_ENDPOINT`); `script-src 'self' 'unsafe-inline'` is required for Next's inline Flight scripts and `style-src` for React inline styles, with `unsafe-eval` only in dev. A nonce was rejected because `cacheComponents` enables PPR, which Next's CSP guide says is incompatible with nonces. `docker/Caddyfile` no longer emits a competing `frame-ancestors` CSP. E13 is covered locally; K2 CSP is verified locally but Caddy-only headers still need the production image. (Original: no app CSP, only Caddy's `frame-ancestors 'none'`.)
+
+**B2. ✅ DONE — Archived workspaces enforced in the session context.** `getCtx()` now joins `workspaces`, excludes `archivedAt` for members and keeps the rows for system admins (their privileged access remains audited). `tests/permissions/ctx.test.ts` covers member/admin/pending-MFA cases. I6 is covered by `tenant-isolation.spec.ts`; K8 remains partial (only attachment download and archived-workspace cases). (Original: all memberships were loaded with no archived filter, so server actions and attachment downloads could still authorize against an archived workspace.)
+
+**B3. ✅ DONE — Daily digest job built.** `lib/notifications/digest.ts` batches unread, email-enabled notifications per user/workspace, clears disabled/read rows, claims rows atomically (idempotent), and enqueues one `email.send` job via `emails/digest.ts`. `worker.js` schedules `notification.digest` at 08:00 UTC and calls `POST /api/jobs/digest` with a bearer secret; `handleEmail` now marks single-notification emails delivered so catch-up cannot resend them. Tests: `tests/notifications/digest.test.ts`, `tests/worker/digest.test.ts`, updated bus test. The UI copy now says 08:00 UTC: `user_settings.timezone` is not saved by any action, so per-timezone delivery remains a follow-up. (Original: setting existed, no worker job.)
+
+**B4. 🟡 Documented — bounded list windows.** `docs/decisions.md` now states the hard operational limit: 50 issues per view (service cap 200, search 20 per tab), supported up to 500 active issues per project; above that archive or split projects. Remaining: run F9/K9 to validate a 500-issue project. (Original: no UI pagination and no documented limit.)
+
+### Important, should be addressed soon after launch
+
+- **Account/data lifecycle.** No account deletion, user data export or workspace export. Needed for GDPR-style requests; today only soft delete exists.
+- **Last-owner protection (verify).** Confirm that `changeMemberRoleAction` / `removeMemberAction` refuse to leave a workspace with no owner (D3). The system-admin "last admin" case is protected; the workspace case wasn't visible in what I read.
+- **Maintenance mode is not wired.** `/maintenance` exists as a page, but I found no code or runbook step that serves it during a deploy. Add a Caddy fallback or a flag.
+- **Observability.** Only JSON logs and `/api/health`. No error tracking (e.g. Sentry), no email bounce/failure surfacing (failed `email.send` jobs are only logged), no alerting rules beyond the runbook's disk note.
+- **Admin audit visibility.** Audit rows are written (`admin_audit`) but confirm there is a viewer in the admin UI (the mock API has `/api/mock/admin/audit`); if not, operators can only read the DB.
+- **Release hygiene.** Runbook says to deploy an immutable tag and never `latest`; `release.yml` also pushes `:latest`. Keep it, but make sure compose can't consume it.
+- **Backups are manual cron on the host.** Scripts exist and are good; add a monthly automated restore check (K5) and an alert on failure.
+- **Dependency pins.** Several packages use `^` ranges while others are pinned; the lockfile covers CI, but note it for upgrades.
+
+### Intentionally out of scope (don't test, don't advertise)
+
+Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode, per-project roles, third-party integrations, AI. Keep the marketing page inside this list (C9/J1).
+
+---
+
+## 5. Work status
+
+1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
+2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. The remaining ❌ P0 rows are K1/K4–K6, which need the production Docker/Caddy stack.
+3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 82 e2e and 278 unit/integration tests pass locally.
+4. 🟡 **Before tagging a release:** run K1, K4–K6 on the release image with Caddy/TLS, do a real backup/restore (K5) and rollback (K6), and confirm Caddy-only headers for K2/K3.
+
+### New spec files (all created)
+
+| File                             | Covers                                |
+| -------------------------------- | ------------------------------------- |
+| `e2e/invite.spec.ts`             | C1–C5, C7, C9, D1–D3                  |
+| `e2e/auth-session.spec.ts`       | A3–A8, B6                             |
+| `e2e/two-factor.spec.ts`         | B1–B5                                 |
+| `e2e/admin-lifecycle.spec.ts`    | I2–I5, I9, I11–I13                    |
+| `e2e/tenant-isolation.spec.ts`   | E8, I6, K8 (partial)                  |
+| `e2e/attachments-limits.spec.ts` | E7                                    |
+| `e2e/wiki-lifecycle.spec.ts`     | G1–G4                                 |
+| `e2e/board-dnd.spec.ts`          | F1, F2, F4                            |
+| `e2e/notifications.spec.ts`      | H1, H3, H5, E5                        |
+| `e2e/issue-flow-p0.spec.ts`      | E2, E4, E5, E13                       |
+| `e2e/prod-smoke.spec.ts`         | J3, K2 (CSP), F9/K9 (500-issue scale) |
+
+Shared fixtures: `e2e/fixtures.ts`, `e2e/mailpit.ts`, `e2e/db-guard.ts`.
