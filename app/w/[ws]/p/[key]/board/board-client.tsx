@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  type CollisionDetection,
   closestCorners,
   DndContext,
   type DragEndEvent,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -52,6 +54,12 @@ type Props = {
   selectedKey: string | null;
   selectedDetail: IssueDetail | null;
   initialEpic: string | null;
+};
+
+/** Pointer position decides the target column; corners are only a fallback. */
+const collisionDetection: CollisionDetection = (args) => {
+  const pointer = pointerWithin(args);
+  return pointer.length > 0 ? pointer : closestCorners(args);
 };
 
 const COLUMNS: { status: StatusKey; name: string }[] = [
@@ -241,8 +249,9 @@ export function BoardContent({
   return (
     <DndContext
       id="board-dnd"
+      autoScroll={false}
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={collisionDetection}
       onDragStart={({ active }) => setActiveId(String(active.id))}
       onDragCancel={() => setActiveId(null)}
       onDragEnd={endDrag}

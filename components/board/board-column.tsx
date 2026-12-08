@@ -35,7 +35,11 @@ function BoardColumn({ id, name, status, count, points, children, onCreate, clas
         <div className="flex-1" />
         <span className="text-muted-foreground">{points ?? 0} pts</span>
       </div>
-      <div ref={setNodeRef} className={cn("-m-1 flex flex-1 flex-col gap-2.5 rounded-lg p-1 transition-colors", isOver && "bg-accent/60")}>
+      <div
+        ref={setNodeRef}
+        data-slot="board-column-dropzone"
+        className={cn("-m-1 flex flex-1 flex-col gap-2.5 rounded-lg p-1 transition-colors", isOver && "bg-accent/60")}
+      >
         {children}
       </div>
       <Button
