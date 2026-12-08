@@ -15,9 +15,11 @@ import type { StatusKey } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { validateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
-import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { formatBytes } from "@/lib/format/bytes";
+import { isEmptyDescription } from "@/lib/issues/description";
 import { cn, formatIssueKey } from "@/lib/utils";
+import { useIssueRefresh } from "./issue-refresh";
 import {
   AssigneePicker,
   EstimatePicker,
@@ -157,6 +159,7 @@ function CreateIssueDialog({
   className,
 }: CreateIssueDialogProps) {
   const router = useRouter();
+  const refresh = useIssueRefresh();
   const id = React.useId();
   const summaryRef = React.useRef<HTMLInputElement>(null);
   const editorRef = React.useRef<{ getJSON: () => Record<string, unknown>; getText: () => string } | null>(null);
@@ -173,7 +176,11 @@ function CreateIssueDialog({
   const [parentId, setParentId] = React.useState("");
   const [labelIds, setLabelIds] = React.useState<string[]>([]);
   const [estimate, setEstimate] = React.useState<number | null>(null);
+  // The live document, updated on every keystroke (for the draft). Kept apart from the
+  // editor's seed so typing never feeds back into `setContent`.
   const [descriptionJson, setDescriptionJson] = React.useState<Record<string, unknown> | null>(null);
+  // What the editor is (re)loaded with: a restored draft, or nothing.
+  const [descriptionSeed, setDescriptionSeed] = React.useState<Record<string, unknown> | null>(null);
   const [staged, setStaged] = React.useState<{ id: number; file: File }[]>([]);
   const stagedSeq = React.useRef(0);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
@@ -218,6 +225,7 @@ function CreateIssueDialog({
     const draft = readDraft(workspaceId, key);
     setTitle(draft.title);
     setDescriptionJson(draft.descriptionJson);
+    setDescriptionSeed(draft.descriptionJson);
     setType(defaultType ?? draft.type);
     setPriority(draft.priority);
     setAssigneeId(draft.assigneeId);
@@ -230,11 +238,33 @@ function CreateIssueDialog({
     setStaged([]);
   }, [isOpen, workspaceId, key]);
 
-  const changeOpen = (next: boolean) => {
-    if (!next && !createdRef.current && workspaceId && key && (title.trim() || descriptionJson)) {
+  const hasContent = Boolean(title.trim()) || !isEmptyDescription(descriptionJson);
+
+  // Write the draft shortly after each change too, so a reload with the dialog still
+  // open does not lose it. An empty form is never written, and closing still saves.
+  React.useEffect(() => {
+    if (!isOpen || !workspaceId || !key || createdRef.current || !hasContent) return;
+    const timer = window.setTimeout(() => {
       writeDraft(workspaceId, key, {
         title,
-        descriptionJson,
+        descriptionJson: isEmptyDescription(descriptionJson) ? null : descriptionJson,
+        type,
+        priority,
+        assigneeId,
+        sprintId,
+        parentId,
+        labelIds,
+        estimate,
+      });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, workspaceId, key, hasContent, title, descriptionJson, type, priority, assigneeId, sprintId, parentId, labelIds, estimate]);
+
+  const changeOpen = (next: boolean) => {
+    if (!next && !createdRef.current && workspaceId && key && hasContent) {
+      writeDraft(workspaceId, key, {
+        title,
+        descriptionJson: isEmptyDescription(descriptionJson) ? null : descriptionJson,
         type,
         priority,
         assigneeId,
@@ -252,6 +282,7 @@ function CreateIssueDialog({
   const reset = () => {
     setTitle("");
     setDescriptionJson(null);
+    setDescriptionSeed(null);
     setErrors({});
     setFormError("");
     setEstimate(null);
@@ -264,15 +295,22 @@ function CreateIssueDialog({
     setStaged([]);
   };
 
+  /** Keeps every valid file and names the ones that were turned away. */
   const addFiles = (picked: File[]) => {
-    const problem = picked.map((file) => validateFile(file)).find((value): value is string => value !== null);
-    if (problem) {
-      toast.error(problem);
-      return;
+    const valid: File[] = [];
+    const problems: string[] = [];
+    for (const file of picked) {
+      const problem = validateFile(file);
+      if (problem) problems.push(problem);
+      else valid.push(file);
     }
+    if (problems.length > 0) {
+      toast.error(problems.length === 1 ? (problems[0] ?? "A file was not added") : `Not added: ${problems.join("; ")}`);
+    }
+    if (valid.length === 0) return;
     setStaged((current) => [
       ...current,
-      ...picked.map((file) => {
+      ...valid.map((file) => {
         stagedSeq.current += 1;
         return { id: stagedSeq.current, file };
       }),
@@ -360,7 +398,7 @@ function CreateIssueDialog({
         result.data.id,
         staged.map((entry) => entry.file),
       );
-    router.refresh();
+    refresh();
     showCreated(createdKey);
   };
 
@@ -411,6 +449,22 @@ function CreateIssueDialog({
       {trigger || children ? <DialogTrigger asChild>{trigger ?? children}</DialogTrigger> : null}
       <DialogContent
         data-slot="create-issue-dialog"
+        // The issue does not exist yet, so dropped and pasted files are staged and
+        // uploaded after it is created. A child that already took the event (the
+        // editor claiming a pasted image) has called preventDefault.
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+        }}
+        onDrop={(event) => {
+          if (event.defaultPrevented || event.dataTransfer.files.length === 0) return;
+          event.preventDefault();
+          addFiles(Array.from(event.dataTransfer.files));
+        }}
+        onPaste={(event) => {
+          if (event.defaultPrevented || event.clipboardData.files.length === 0) return;
+          event.preventDefault();
+          addFiles(Array.from(event.clipboardData.files));
+        }}
         onOpenAutoFocus={(event) => {
           // Summary is the one field every issue needs; start there, not on Project.
           event.preventDefault();
@@ -501,13 +555,19 @@ function CreateIssueDialog({
           <div className="mt-3 grid gap-1.5">
             <Label htmlFor={`${id}-description`}>Description</Label>
             <DescriptionEditor
-              content={descriptionJson ?? undefined}
+              content={descriptionSeed ?? undefined}
               placeholder="Add context, acceptance criteria, links…"
               onReady={(editor) => {
                 editorRef.current = editor;
               }}
-              onChange={() => undefined}
+              onChange={() => setDescriptionJson(editorRef.current?.getJSON() ?? null)}
+              onUploadImage={async (file) => {
+                // No issue yet to upload to: the image becomes a staged attachment.
+                addFiles([namedCopy(file, screenshotFileName(new Date()))]);
+                return null;
+              }}
             />
+            <p className="text-[11px] text-muted-foreground">Pasted images are attached to the issue, not placed inline.</p>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3">

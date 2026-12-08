@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { IssueViewData } from "@/lib/issues/view-data";
+import { IssueRefreshContext } from "./issue-refresh";
 import { IssueView } from "./issue-view";
 
 type IssueSheetProps = {
@@ -27,15 +28,21 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
   const [failed, setFailed] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
 
+  // Bumped for every request; a response only applies if it is still the latest one
+  // and the sheet is still showing the same issue.
+  const requestRef = React.useRef(0);
+  const issueKeyRef = React.useRef(issueKey);
+  issueKeyRef.current = issueKey;
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the retry trigger
   React.useEffect(() => {
     if (!open || !issueKey) return;
-    let cancelled = false;
+    const request = ++requestRef.current;
     setFailed(false);
     setData(null);
     getIssueViewAction({ workspaceId, key: issueKey })
       .then((result) => {
-        if (cancelled) return;
+        if (request !== requestRef.current) return;
         if (!result.ok) {
           setFailed(true);
           return;
@@ -43,12 +50,31 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
         setData(result.data);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (request === requestRef.current) setFailed(true);
       });
     return () => {
-      cancelled = true;
+      // Invalidate in-flight responses when the issue, workspace or open state changes.
+      requestRef.current += 1;
     };
   }, [open, issueKey, workspaceId, attempt]);
+
+  /**
+   * Re-fetch the issue after a comment, upload or save. `data` is replaced in place
+   * (never set to null first) so the view does not remount and lose typed text.
+   */
+  const reload = React.useCallback(() => {
+    const key = issueKeyRef.current;
+    if (!key) return;
+    const request = ++requestRef.current;
+    getIssueViewAction({ workspaceId, key })
+      .then((result) => {
+        if (request !== requestRef.current || key !== issueKeyRef.current) return;
+        if (result.ok) setData(result.data);
+      })
+      .catch(() => {
+        // Keep showing what we have; the next change will try again.
+      });
+  }, [workspaceId]);
 
   return (
     <Sheet open={open && Boolean(issueKey)} onOpenChange={onOpenChange}>
@@ -66,7 +92,9 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
           </div>
         ) : data ? (
           <div className="px-5 pt-4 pb-8 pr-14">
-            <IssueView {...data} />
+            <IssueRefreshContext.Provider value={reload}>
+              <IssueView {...data} />
+            </IssueRefreshContext.Provider>
           </div>
         ) : (
           <div aria-busy="true" className="flex flex-col gap-3 px-5 pt-4">

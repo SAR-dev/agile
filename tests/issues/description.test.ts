@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createIssueAction, updateIssueAction } from "@/app/actions/issues";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import { checkDescriptionJson, descriptionContent, plainTextToHtml } from "@/lib/issues/description";
+import { checkDescriptionJson, descriptionContent, isEmptyDescription, plainTextToHtml } from "@/lib/issues/description";
 import * as service from "@/lib/issues/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
@@ -145,6 +145,21 @@ describe("checkDescriptionJson: golden rule 5", () => {
     expect(checkDescriptionJson(badImage)).toMatch(/not an attachment/);
   });
 
+  it("accepts an image whose alt, title, width and height are null, as the editor produces them", () => {
+    const pasted = {
+      type: "doc",
+      content: [{ type: "image", attrs: { src: ATTACHMENT, alt: null, title: null, width: null, height: null } }],
+    };
+    expect(checkDescriptionJson(pasted)).toBeNull();
+  });
+
+  it("still rejects an image label that is not a string or is too long", () => {
+    const numeric = { type: "doc", content: [{ type: "image", attrs: { src: ATTACHMENT, alt: 5 } }] };
+    expect(checkDescriptionJson(numeric)).toBe("Description contains an invalid image label");
+    const long = { type: "doc", content: [{ type: "image", attrs: { src: ATTACHMENT, title: "x".repeat(2001) } }] };
+    expect(checkDescriptionJson(long)).toBe("Description contains an invalid image label");
+  });
+
   it("rejects an invalid heading level", () => {
     expect(checkDescriptionJson({ type: "doc", content: [{ type: "heading", attrs: { level: 9 }, content: [] }] })).toMatch(
       /heading level/,
@@ -218,5 +233,19 @@ describe("description round trip through the database", () => {
 
     const good = await updateIssueAction({ workspaceId: workspace.id, key: created.data.key, dueDate: "2026-12-15" });
     expect(good.ok).toBe(true);
+  });
+});
+
+describe("isEmptyDescription: a cleared editor is not a draft", () => {
+  it("treats an empty paragraph and a missing document as empty", () => {
+    expect(isEmptyDescription(null)).toBe(true);
+    expect(isEmptyDescription({ type: "doc", content: [{ type: "paragraph" }] })).toBe(true);
+    expect(isEmptyDescription({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "   " }] }] })).toBe(true);
+  });
+
+  it("treats text, an image or a rule as content", () => {
+    expect(isEmptyDescription({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }] })).toBe(false);
+    expect(isEmptyDescription({ type: "doc", content: [{ type: "image", attrs: { src: ATTACHMENT } }] })).toBe(false);
+    expect(isEmptyDescription({ type: "doc", content: [{ type: "horizontalRule" }] })).toBe(false);
   });
 });

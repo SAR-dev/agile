@@ -74,7 +74,7 @@ function checkAttrs(type: string, attrs: Record<string, unknown>): string | null
     if (typeof src !== "string" || !ATTACHMENT_SRC.test(src)) return "Description contains an image that is not an attachment";
     for (const key of ["alt", "title"] as const) {
       const value = attrs[key];
-      if (value !== undefined && (typeof value !== "string" || value.length > MAX_ATTR_STRING)) {
+      if (value !== undefined && value !== null && (typeof value !== "string" || value.length > MAX_ATTR_STRING)) {
         return "Description contains an invalid image label";
       }
     }
@@ -184,26 +184,58 @@ export function descriptionContent(issue: {
   return plainTextToHtml(issue.description);
 }
 
+/**
+ * True when a document holds nothing a person would want to keep: no text, image or
+ * rule. An editor that was typed into and cleared still produces `{type:"doc",
+ * content:[{type:"paragraph"}]}`, which must not count as a draft.
+ */
+export function isEmptyDescription(doc: unknown): boolean {
+  if (!isPlainObject(doc)) return true;
+  if (doc.type === "image" || doc.type === "horizontalRule") return false;
+  if (typeof doc.text === "string" && doc.text.trim() !== "") return false;
+  if (Array.isArray(doc.content)) return doc.content.every((child) => isEmptyDescription(child));
+  return true;
+}
+
 const draftKey = (issueId: string) => `agile:issue-desc:${issueId}`;
+
+/**
+ * A draft remembers the version of the issue it was started from. Without it, a
+ * restored draft would be saved against the *current* version, so the conflict check
+ * would pass even if somebody else changed the description in the meantime.
+ */
+export type DescriptionDraft = {
+  /** `updatedAt` of the issue when editing started; null for drafts saved before versions existed. */
+  baseUpdatedAt: string | null;
+  doc: Record<string, unknown>;
+};
 
 /**
  * Keep an unsaved description on the machine. A navigation, a crash or a closed tab
  * must not silently discard what somebody wrote (P0-5).
  */
-export function saveDescriptionDraft(issueId: string, json: Record<string, unknown>): void {
+export function saveDescriptionDraft(issueId: string, doc: Record<string, unknown>, baseUpdatedAt: string): void {
   try {
-    window.localStorage.setItem(draftKey(issueId), JSON.stringify(json));
+    const draft: DescriptionDraft = { baseUpdatedAt, doc };
+    window.localStorage.setItem(draftKey(issueId), JSON.stringify(draft));
   } catch {
     // Storage can be full or blocked; the warnings still apply.
   }
 }
 
-export function readDescriptionDraft(issueId: string): Record<string, unknown> | null {
+export function readDescriptionDraft(issueId: string): DescriptionDraft | null {
   try {
     const raw = window.localStorage.getItem(draftKey(issueId));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return parsed !== null && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+    if (!isPlainObject(parsed)) return null;
+    if (isPlainObject(parsed.doc)) {
+      const base = typeof parsed.baseUpdatedAt === "string" ? parsed.baseUpdatedAt : null;
+      return { baseUpdatedAt: base, doc: parsed.doc };
+    }
+    // Older drafts were the bare document, with no version to compare against.
+    if (parsed.type === "doc") return { baseUpdatedAt: null, doc: parsed };
+    return null;
   } catch {
     return null;
   }

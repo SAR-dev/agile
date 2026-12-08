@@ -1,10 +1,10 @@
 "use client";
 
 import { CornerUpLeft, FileImage, FileText, Pencil, SmilePlus, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
+import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import * as Menu from "@/components/ui/dropdown-menu";
@@ -63,7 +63,7 @@ function CommentItem({
   onReact,
   className,
 }: CommentItemProps) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [body, setBody] = React.useState(comment.body);
   const [removed, setRemoved] = React.useState(false);
   const [edited, setEdited] = React.useState(false);
@@ -106,7 +106,7 @@ function CommentItem({
     setEdited(true);
     setEditOpen(false);
     toast.success("Comment updated");
-    router.refresh();
+    refresh();
   };
   const remove = async () => {
     setConfirmOpen(false);
@@ -121,13 +121,13 @@ function CommentItem({
     if (!result.ok) return toast.error(result.error.message);
     setRemoved(true);
     toast.success("Comment deleted");
-    router.refresh();
+    refresh();
   };
   const react = async (emoji: string) => {
     if (!live || !workspaceId || !issueKey) return onReact?.(emoji);
     const result = await toggleReactionAction({ workspaceId, key: issueKey, commentId: comment.id, emoji });
     if (!result.ok) return toast.error(result.error.message);
-    router.refresh();
+    refresh();
   };
 
   return (
@@ -290,12 +290,12 @@ function CommentThread({
   canModerate = false,
   className,
 }: CommentThreadProps) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const context = { workspaceId, issueKey, members };
   const ordered = [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
-      <CommentComposer {...context} issueId={issueId} onSuccess={() => router.refresh()} />
+      <CommentComposer {...context} issueId={issueId} onSuccess={() => refresh()} />
       {ordered.length === 0 ? <EmptyState title="No comments yet. Start the conversation." /> : null}
       {ordered.length > 0 ? (
         <div className="flex flex-col rounded-lg border border-border bg-card px-3">

@@ -24,6 +24,7 @@ import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
 import { type CommentData, CommentThread } from "@/components/issues/comment-item";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { InlineTitle } from "@/components/issues/inline-title";
+import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
@@ -64,6 +65,9 @@ import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
 import { onEditRequest } from "@/lib/shortcuts";
 import { cn, formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields";
+
+/** A draft saved before versions existed has no known base; this never matches, so it always asks. */
+const UNKNOWN_BASE = "1970-01-01T00:00:00.000Z";
 
 const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
   ssr: false,
@@ -172,12 +176,18 @@ export function IssueView({
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
   const router = useRouter();
+  const refresh = useIssueRefresh();
   const editorRef = useRef<Editor | null>(null);
   const leavingRef = useRef(false);
   const draftTimerRef = useRef<number | null>(null);
   const [watching, setWatching] = useState(issue.watching);
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState(false);
+  // The issue version this description edit started from. It is what a save is checked
+  // against, so a restored draft is compared with the version it was written on.
+  const baseUpdatedAtRef = useRef(issue.updatedAt);
+  // True when a restored draft was written on an older version of the issue.
+  const [draftStale, setDraftStale] = useState(false);
   const [saving, setSaving] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [childOpen, setChildOpen] = useState(false);
@@ -190,6 +200,14 @@ export function IssueView({
   const [linkOpen, setLinkOpen] = useState(false);
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events, people);
+
+  // While there are no unsaved changes the edit base follows the server version
+  // (after a reload). It only ever moves forward: right after one's own save the base is
+  // the version that save returned, and the sheet may still hold the older copy until its
+  // reload lands. Once the text is dirty it stays put.
+  useEffect(() => {
+    if (!dirty && issue.updatedAt > baseUpdatedAtRef.current) baseUpdatedAtRef.current = issue.updatedAt;
+  }, [dirty, issue.updatedAt]);
 
   // Global `E` shortcut: open the description for editing and put the caret in it.
   useEffect(
@@ -235,7 +253,7 @@ export function IssueView({
   const done = (result: ActionResult<unknown>, message: string) => {
     if (!result.ok) return toast.error(result.error.message);
     toast.success(message);
-    router.refresh();
+    refresh();
   };
   const copy = (value: string, message: string) => {
     void navigator.clipboard?.writeText(value);
@@ -254,7 +272,7 @@ export function IssueView({
         return;
       }
       toast.success(next ? "Watching issue" : "Stopped watching");
-      router.refresh();
+      refresh();
     });
   };
   const saveDescription = async () => {
@@ -268,24 +286,31 @@ export function IssueView({
       key,
       description: editor.getText(),
       descriptionJson,
-      expectedUpdatedAt: issue.updatedAt,
+      expectedUpdatedAt: baseUpdatedAtRef.current,
     });
     setSaving(false);
     if (!result.ok) {
       // Deliberately do not clear `dirty`: the user's wording is still on screen.
-      toast.error(result.error.message);
+      // Say what was wrong with the description instead of a bare "Invalid input".
+      toast.error(result.error.fields?.descriptionJson ?? result.error.message);
       return;
     }
+    // The save returns the new version: a second save before the reload finishes must
+    // be checked against it, not against the copy the sheet still holds.
+    baseUpdatedAtRef.current = result.data.updatedAt;
     setDirty(false);
+    setDraftStale(false);
     clearDescriptionDraft(issue.id);
     setEditing(false);
     toast.success("Description saved");
-    router.refresh();
+    refresh();
   };
   const cancelDescription = () => {
     const editor = editorRef.current;
     if (editor) editor.commands.setContent(descriptionContent, { emitUpdate: false });
     clearDescriptionDraft(issue.id);
+    baseUpdatedAtRef.current = issue.updatedAt;
+    setDraftStale(false);
     setDirty(false);
     setEditing(false);
   };
@@ -320,8 +345,8 @@ export function IssueView({
 
   // A finished upload means the stored list is stale; refresh once per new file.
   const uploadedCount = uploads.done.length;
-  const refreshRef = useRef(router.refresh);
-  refreshRef.current = router.refresh;
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   useEffect(() => {
     if (uploadedCount > 0) refreshRef.current();
   }, [uploadedCount]);
@@ -330,11 +355,12 @@ export function IssueView({
   const dropDepth = useRef(0);
 
   const onDrop = (event: React.DragEvent) => {
+    dropDepth.current = 0;
+    setDropActive(false); // always clear the overlay
+    if (event.defaultPrevented) return; // a child (the attachment box) already took the files
     const files = event.dataTransfer?.files;
     if (!files?.length || inEditor(event.target)) return;
     event.preventDefault();
-    dropDepth.current = 0;
-    setDropActive(false);
     uploadsRef.current.add(files);
   };
 
@@ -351,6 +377,7 @@ export function IssueView({
     return () => window.removeEventListener("paste", onPaste);
   }, []);
 
+  const canDeleteAttachment = (attachment: Attachment) => attachment.uploadedBy.id === viewerId || canModerate;
   const openPreview = (attachment: Attachment) => {
     const index = lightboxItems.findIndex((item) => item.id === attachment.id);
     if (index >= 0) setLightboxIndex(index);
@@ -365,7 +392,7 @@ export function IssueView({
     setDeleting(false);
     if (!result.ok) return toast.error(result.error.message);
     toast.success("Attachment deleted");
-    router.refresh();
+    refresh();
   };
 
   const children: ChildIssue[] = issue.children.map((child) => ({
@@ -497,6 +524,37 @@ export function IssueView({
                 </Button>
               )}
             </div>
+            {draftStale && editing ? (
+              <div role="alert" className="flex flex-col gap-2 rounded-lg border border-border bg-muted p-3 text-sm">
+                <p>
+                  This issue was changed after you started this draft. Your draft is kept below. Compare it with the current description,
+                  then choose.
+                </p>
+                {issue.description ? (
+                  <details>
+                    <summary className="cursor-pointer text-xs text-muted-foreground">Show the current description</summary>
+                    <p className="mt-1 whitespace-pre-wrap text-xs">{issue.description}</p>
+                  </details>
+                ) : null}
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" variant="secondary" onClick={cancelDescription}>
+                    Discard my draft
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      // A deliberate choice: the draft now replaces the current version on Save.
+                      baseUpdatedAtRef.current = issue.updatedAt;
+                      setDraftStale(false);
+                    }}
+                  >
+                    Overwrite with my draft
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg border border-border" />}>
               <DescriptionEditor
                 content={descriptionContent}
@@ -508,11 +566,20 @@ export function IssueView({
                 onReady={(editor) => {
                   editorRef.current = editor;
                   const draft = readDescriptionDraft(issue.id);
-                  if (draft && JSON.stringify(draft) !== JSON.stringify(descriptionContent)) {
-                    editor.commands.setContent(draft, { emitUpdate: false });
+                  if (draft && JSON.stringify(draft.doc) !== JSON.stringify(descriptionContent)) {
+                    editor.commands.setContent(draft.doc, { emitUpdate: false });
                     setEditing(true);
                     setDirty(true);
-                    toast.info("Restored the description you were writing");
+                    if (draft.baseUpdatedAt === issue.updatedAt) {
+                      baseUpdatedAtRef.current = issue.updatedAt;
+                      toast.info("Restored the description you were writing");
+                    } else {
+                      // Keep the draft against the version it was written on, so saving it
+                      // hits the conflict check instead of silently replacing a newer edit.
+                      baseUpdatedAtRef.current = draft.baseUpdatedAt ?? UNKNOWN_BASE;
+                      setDraftStale(true);
+                      toast.warning("This issue changed after you started this draft. Your draft is kept; review before saving.");
+                    }
                   }
                 }}
                 onChange={() => {
@@ -520,7 +587,8 @@ export function IssueView({
                   const editor = editorRef.current;
                   if (!editor) return;
                   if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
-                  draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, editor.getJSON()), 400);
+                  const base = baseUpdatedAtRef.current;
+                  draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, editor.getJSON(), base), 400);
                 }}
                 onUploadImage={(file) =>
                   uploadIssueFile(issue.id, file)
@@ -547,7 +615,7 @@ export function IssueView({
               void removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation }).then((result) => {
                 if (!result.ok) return toast.error(result.error.message);
                 toast.success("Link removed");
-                router.refresh();
+                refresh();
               })
             }
           />
@@ -577,7 +645,7 @@ export function IssueView({
                   return false;
                 }
                 toast.success("Issues linked");
-                router.refresh();
+                refresh();
                 return true;
               })
             }
@@ -591,7 +659,12 @@ export function IssueView({
             ) : (
               <div className="flex flex-col gap-2">
                 {lightboxItems.length > 0 ? (
-                  <AttachmentGrid attachments={attachmentList.filter((attachment) => attachment.kind === "image")} onOpen={openPreview} />
+                  <AttachmentGrid
+                    attachments={attachmentList.filter((attachment) => attachment.kind === "image")}
+                    onOpen={openPreview}
+                    onDelete={(item) => setDeleteTarget(item)}
+                    canDelete={canDeleteAttachment}
+                  />
                 ) : null}
                 <div
                   className={cn(
@@ -607,7 +680,7 @@ export function IssueView({
                         attachment={attachment}
                         onOpen={openPreview}
                         onDownload={(item) => item.previewUrl && window.open(item.previewUrl, "_blank", "noopener")}
-                        canDelete={attachment.uploadedBy.id === viewerId || canModerate}
+                        canDelete={canDeleteAttachment(attachment)}
                         onDelete={(item) => setDeleteTarget(item)}
                       />
                     ))}
@@ -627,7 +700,10 @@ export function IssueView({
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete this attachment?</AlertDialogTitle>
-                  <AlertDialogDescription>“{deleteTarget?.name ?? ""}” will be removed from the issue.</AlertDialogDescription>
+                  <AlertDialogDescription>
+                    “{deleteTarget?.name ?? ""}” will be removed from the issue.
+                    {deleteTarget?.kind === "image" ? " If the description uses this image, it will stop showing there." : ""}
+                  </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>

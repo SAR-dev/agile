@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction, updateIssueAction } from "@/app/actions/issues";
 import { createLabelAction } from "@/app/actions/projects";
 import { FieldRow } from "@/components/issues/field-row";
+import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import {
   AssigneePicker,
   DueDatePicker,
@@ -44,7 +44,7 @@ type Props = {
 
 /** Right-hand editable field column shared by the full issue page and panel. */
 export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels, parents, compact }: Props) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const key = formatIssueKey(issue.projectKey, issue.number);
   const labelIds = issue.labels.map((label) => label.id);
   const parentId = parents.find((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)?.id ?? "";
@@ -80,7 +80,7 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
         toast.error(result.error.message);
         return;
       }
-      router.refresh();
+      refresh();
     });
   };
 
@@ -96,7 +96,7 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
       }
       toast.success(`Label “${name}” created`);
       changeLabels([...pick("labelIds", labelIds), result.data.id]);
-      router.refresh();
+      refresh();
     });
   };
 
@@ -114,7 +114,7 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
               toast.error(result.error.message);
               return;
             }
-            router.refresh();
+            refresh();
           });
         }}
       />
@@ -147,9 +147,12 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
   return (
     <aside data-slot="issue-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4">
       <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">Details</h2>
-      {statusRow}
-      {assigneeRow}
-      {priorityRow}
+      {/* Below `lg` these three already show under the title (compact); keep one copy. */}
+      <div className="hidden lg:contents">
+        {statusRow}
+        {assigneeRow}
+        {priorityRow}
+      </div>
       <FieldRow label="Reporter" inset>
         <span className="flex min-w-0 items-center gap-1.5 text-sm">
           <UserAvatar id={issue.reporter.id} name={issue.reporter.name} className="size-5" />
