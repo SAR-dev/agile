@@ -19,7 +19,7 @@ The app runs on one server with Docker Compose. Keep it boring and recoverable: 
 | `rustfs`   | `rustfs/rustfs` (pin a version tag)           | S3-compatible object store; private bucket for attachments; not exposed publicly |
 | `mailpit`  | `axllent/mailpit`                             | **Development only**                                                             |
 
-Internal services talk over the Compose network; only Caddy publishes ports.
+Internal services talk over the Compose network; Caddy is the only service with public interface ports. The app binds loopback and dev Mailpit publishes loopback ports.
 
 ## Compose skeleton (production)
 
@@ -81,7 +81,7 @@ app.example.com {
   encode zstd gzip
   reverse_proxy app:4000
   header {
-    Strict-Transport-Security "max-age=31536000"
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
     X-Content-Type-Options nosniff
     Referrer-Policy strict-origin-when-cross-origin
   }
@@ -97,10 +97,10 @@ Caddy also sets `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Po
 
 ## Release procedure
 
-1. Publishing a GitHub release runs `scripts/release.sh --push`, which builds and pushes `ghcr.io/<owner>/<repo>:<tag>` (and `:latest` for stable releases). Locally use `scripts/release.sh --version <tag> --push` after `docker login ghcr.io`. Keep the previous tag. CI also runs the full Playwright suite against Postgres, RustFS and Mailpit before release.
+1. Publishing a GitHub release runs `scripts/release.sh --push`, which builds and pushes `ghcr.io/<owner>/<repo>:<tag>` (and `:latest` for stable releases). Locally use `scripts/release.sh --version <tag> --push` after `docker login ghcr.io`. Keep the previous tag. CI runs the full Playwright suite on push/PR to `main`/`develop`; the release workflow does not gate on it, so confirm CI is green before publishing.
 2. On the server: take a database backup (`scripts/backup.sh`).
-3. Pull the new image, run migrations as a one-off container: `docker compose run --rm app node migrate.js`.
-4. `docker compose up -d app worker`; wait for the health check to pass.
+3. Pull the new image, run migrations as a one-off container: `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
+4. `docker compose -f docker/docker-compose.yml up -d app worker`; wait for the health check to pass.
 5. Smoke test: log in, open the board, create and delete a test issue.
 6. If it fails: set `APP_IMAGE` back to the previous tag and `up -d`. If a migration was destructive, restore from the backup instead.
 
@@ -125,5 +125,5 @@ Migrations must be backward compatible with the previous app version when possib
 - Run `docker compose down -v`, `docker volume rm`, `DROP`, or `TRUNCATE` on a server without explicit approval from the user.
 - Expose Postgres or RustFS ports publicly.
 - Put secrets in the Dockerfile, the image, or the compose file.
-- Use `latest` tags for production images.
+- Deploy `latest` to production; it is published for convenience, but pin `APP_IMAGE` to an immutable tag.
 - Run migrations automatically on app start in production.

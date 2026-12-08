@@ -44,7 +44,8 @@ test("archives a workspace so members lose access and admins can restore it", as
   await page.waitForLoadState("networkidle");
   const row = page.locator(`[data-workspace-slug="${slug}"]`);
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "Archive" }).click();
+  await row.getByRole("button", { name: "Archive", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Archive workspace" }).click();
   await expect(row.getByText("Archived")).toBeVisible();
 
   const memberContext = await browser.newContext({ baseURL: url });
@@ -64,7 +65,7 @@ test("deactivates and reactivates a user", async ({ page }) => {
 
   await page.goto("/admin/users");
   await page.getByLabel("Search users").fill(email);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
   await page.waitForLoadState("networkidle");
   const row = page.locator(`[data-user-email="${email}"]`);
   await expect(row).toBeVisible();

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { type AnnouncementKind, announcementToneClass } from "@/components/system/announcement-tone";
+import { cn } from "@/lib/utils";
 
-type Announcement = { message: string; kind: "info" | "warning" | "maintenance" };
+type Announcement = { message: string; kind: AnnouncementKind };
 
 /** Instance-wide strip; must not block or dismiss itself. */
 export function AnnouncementBanner() {
@@ -22,15 +24,8 @@ export function AnnouncementBanner() {
   }, []);
 
   if (!announcement) return null;
-  const tone =
-    announcement.kind === "maintenance"
-      ? "bg-muted text-muted-foreground"
-      : announcement.kind === "warning"
-        ? "bg-danger-subtle text-danger-strong"
-        : "bg-primary-subtle text-primary-strong";
-
   return (
-    <div role="status" className={`px-4 py-2 text-center text-sm ${tone}`}>
+    <div role="status" className={cn("px-4 py-2 text-center text-sm", announcementToneClass(announcement.kind))}>
       {announcement.message}
     </div>
   );

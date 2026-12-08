@@ -7,13 +7,13 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 - **Invitation only.** Accounts are created by accepting an invite or by the bootstrap CLI. No public signup, no self-service workspace creation. This keeps the app safe on a public server without an approval workflow.
 - **Public marketing page at `/`, still no signup.** Signed-out visitors see a static page that describes the product and links to `/login`; signed-in people are redirected to `/w` as before. The page never offers account creation. Its claims must stay inside the scope listed under "Deferred / explicitly out".
 - **One workspace role (`owner`, `member`), plus a system role.** All members see all projects. Wiki spaces add their own access levels. A system admin (`users.system_role = admin`) can access every workspace without a membership, but can only be promoted/demoted by a server operator through `cli.js`; there is no HTTP or UI path to grant it. Per-project roles were deferred as unnecessary for the MVP.
-- **No AI assistant.** It was planned and then removed from scope; no AI tables, provider keys or generation UI exist. The AI-assisted _development_ tools (skills, Repomix, graphify) are unrelated.
+- **No AI assistant.** It was planned and then removed from scope; no AI tables, provider keys or generation UI exist. An unused `ai:use` action remains in `can.ts` and should be cleaned up. The AI-assisted _development_ tools (skills, Repomix, graphify) are unrelated.
 - **Light theme only**, Warm Paper tokens, dense 32px controls. Color is reserved for status, priority and type; no `dark:` variants.
 
 ## Application structure
 
 - **Server components read, server actions write.** Route handlers are used for auth (cookie/JSON semantics), file endpoints and health checks. Every boundary parses with Zod and returns a typed `ActionResult`.
-- **One `can()` helper.** Permissions live in `lib/permissions/can.ts`; no inline role checks. Every query is scoped through the session context and joins to the workspace from the resource, not from client input. System admins bypass the membership check in `can()`/`assertCan()` through `roleIn()`/`isVisibleWorkspace()`; admin role changes are recorded in `admin_audit`.
+- **One `can()` helper.** Permissions live in `lib/permissions/can.ts`; no inline role checks. Every tenant query is scoped through the session context and joins to the workspace from the resource, not from client input. System admins bypass the membership check directly in `can()`/`assertCan()` and receive `admin` space access; services use `roleIn()`/`isOwnerIn()`/`isVisibleWorkspace()` for role and visibility decisions. Admin role changes are recorded in `admin_audit`.
 - **Shared `IssueView`.** The full page and the side sheet are fed by the same `lib/issues/view-data.ts` loader and render the same component, so the two surfaces cannot drift.
 - **Descriptions are TipTap JSON.** Storing validated JSON instead of rendered HTML avoids lossy round-trips; images point at attachment download paths and are validated at the boundary. Plain text is only a fallback for pre-JSON data.
 - **Explicit Save with local drafts.** Editor text is kept in `localStorage` and saved on demand. Sends `expectedUpdatedAt` so stale edits conflict instead of silently overwriting another person's work.
@@ -23,7 +23,7 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 
 - **Postgres 16 + Drizzle.** Generated `tsvector` columns with GIN/trigram indexes implement search; no separate search service and no vector embeddings.
 - **Fractional ranking.** `rank text COLLATE 'C'` with `rankBetween()` means moving an issue inserts between neighbours without renumbering the whole list.
-- **Soft delete** for issues, comments, pages and attachments; `deleted_at` is filtered in read helpers. Activity is kept in `issue_events`.
+- **Soft delete** for issues, comments, pages and attachments; reads filter with `isNull(deletedAt)`. Activity is kept in `issue_events`.
 - **Sprint history is written on every move.** `sprint_issue_history` closes a row when an issue leaves a sprint, so completion and burndown are computed from history plus status events rather than guesses.
 - **Two-phase presigned uploads.** Bytes go browser → RustFS directly; the server validates before the presign and again on confirmation (size, MIME sniff, blocked executables, quota). Downloads are permission-gated and use short-lived signed URLs.
 - **Attachments by path.** Description images reference `/api/attachments/<id>/download`, never a signed URL or external host, so stored documents stay valid and safe.
@@ -39,11 +39,11 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 
 ## System admin controls
 
-- **Mandatory 2FA for system admins.** A system admin cannot finish sign-in until `cli.js setup-admin-2fa` has stored an encrypted TOTP secret and recovery codes. The server operator hands the OTP URI and codes to the admin; there is no self-service bypass.
+- **Mandatory 2FA for system admins.** A system admin cannot finish sign-in through either the email-code or magic-link path until `cli.js setup-admin-2fa` has stored an encrypted TOTP secret and recovery codes. The server operator hands the OTP URI and codes to the admin; there is no self-service bypass.
 - **Full audit for privileged actions.** Role changes, cross-workspace reads, user controls, workspace archive/quota changes and announcements are recorded in `admin_audit`. Repeated workspace reads are deduplicated per minute.
 - **Archived workspaces are hidden.** Members cannot list or open an archived workspace; system admins can still open and restore it. Quota overrides live on the workspace row.
-- **Announcements are instance-wide.** The newest active announcement is rendered in the root layout for signed-in users; only system admins can create or deactivate them.
+- **Announcements are instance-wide.** A client component fetches the newest active announcement from `/api/announcements/active` for signed-in users; `startsAt`/`endsAt` control the window and kinds are `info`, `warning` or `maintenance`. Only system admins can create or deactivate them.
 
 ## Deferred / explicitly out
 
-Real-time co-editing, custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; pagination cursors exist in the service layer but not yet in every UI list.
+Real-time co-editing, custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; list pagination is not implemented in the UI.

@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { attachments } from "@/db/schema/attachments";
@@ -35,7 +35,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       .select({ n: sql<number>`coalesce(sum(${attachments.sizeBytes}), 0)` })
       .from(attachments)
       .where(and(eq(attachments.status, "ready"), isNull(attachments.deletedAt))),
-    db.select({ action: adminAudit.action }).from(adminAudit).orderBy(adminAudit.createdAt).limit(1),
+    db.select({ action: adminAudit.action }).from(adminAudit).orderBy(desc(adminAudit.createdAt)).limit(1),
   ]);
 
   let jobs: { state: string; count: number }[] = [];

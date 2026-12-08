@@ -2,10 +2,13 @@
 
 ## Setup
 
-This project uses **pnpm** (`pnpm@10.28.0`, pinned in `package.json`) and Node with Corepack enabled.
+This project uses pnpm (`pnpm@10.28.0`, pinned in `package.json`) and Node 22 with Corepack enabled.
 
 ```bash
 pnpm install
+bash scripts/dev-up.sh
+pnpm migrate
+pnpm seed
 pnpm dev
 ```
 
@@ -13,20 +16,24 @@ The app runs at http://localhost:4000. The component review page is `/showcase`.
 
 ## Before you open a PR
 
-Run the same checks the project uses locally:
+Run the same checks CI runs:
 
 ```bash
 pnpm biome check --write .
+pnpm exec next typegen
 pnpm tsc --noEmit
 pnpm test
 pnpm build
+pnpm e2e   # with the dev stack running and seeded
 ```
 
-Follow the repository skills in `.claude/skills/` — especially `project-conventions` (structure, naming, validation, errors) and `design-system` (Warm Paper tokens, density, component patterns). UI changes should appear on `/showcase`.
+`pnpm test` needs the local `app_test` database. `pnpm e2e` needs a running app on `localhost:4000`, seeded data and Mailpit (override its URL with `MAILPIT_URL`); CI starts all of these itself.
+
+Follow the repository skills in `.claude/skills/`. Use `project-conventions` for structure, validation, errors and commits, `design-system` for every UI change, and `permissions`, `auth-and-sessions` and `testing` when touching auth, authorization, admin controls or tests. Auth and admin changes need manual security review. UI changes should be reviewed on `/showcase`.
 
 ## Branches and commits
 
-Use short, task-scoped branches (for example `develop` or `phase-3-issues`) and conventional commit messages:
+Use short, task-scoped branches (for example `feat/admin-controls` or `fix/admin-2fa`) and conventional commit messages:
 
 ```
 feat(issues): add create issue dialog
@@ -35,15 +42,18 @@ chore(deps): pin TipTap extensions
 test(sprints): cover completion rollover
 ```
 
-Keep one task per commit. Do not commit secrets, `.env*` files, or generated build output.
+Keep one task per commit. Do not commit secrets, `.env*` files or generated build output.
 
 ## Documentation map
 
-- `README.md` — quick start
+- `README.md` — quick start and CI/release overview
 - `CONTRIBUTING.md` — this file
-- `UI_CHECKLIST.md` — UI confirmation checklist
 - `docs/architecture.md` — how the app works (source of truth for the current design)
-- `docs/user-guide.md` — end-user workflows and page inventory
+- `docs/user-guide.md` — end-user workflows, including admin surfaces
 - `docs/decisions.md` — why the app is built this way
+- `docs/runbook.md` — deployment, backup, restore, rollback, admin bootstrap
+- `env.md` — app and operational environment variables
+- `UI_CHECKLIST.md`, `TEST_CHECKLIST.md` — manual UI and browser-scenario checklists
+- `.claude/skills/*/SKILL.md` — project rules for agents
 
-`AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the root.
+`AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the repository root.

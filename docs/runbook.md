@@ -1,6 +1,6 @@
 # Runbook
 
-Self-hosted deployment on one Docker host. Only Caddy is public; Postgres and RustFS stay on the Compose network.
+Self-hosted deployment on one Docker host. Caddy is the only service with public interface ports; the app binds loopback and Postgres/RustFS stay on the Compose network. The dev profile also publishes Mailpit on loopback.
 
 ## First setup
 
@@ -17,14 +17,14 @@ For local development use `scripts/dev-up.sh`. It generates development-only `.e
 
 ## Release
 
-Publishing a GitHub release runs `.github/workflows/release.yml`, which calls `scripts/release.sh --push` and publishes `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v1.0.0 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite on every push/PR to `main` or `develop`. It does **not** gate releases. Publishing a GitHub release runs `.github/workflows/release.yml`, which calls `scripts/release.sh --push` and publishes `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository.
 
 On the server:
 
 1. `scripts/backup.sh` (copy the dump off the server).
 2. Pull the new image tag, set `APP_IMAGE` to it.
-3. Run migrations as a one-off container (never on app start): `docker compose run --rm app node migrate.js`.
-4. `docker compose up -d app worker`; wait for `/api/health` to return 200.
+3. Run migrations as a one-off container (never on app start): `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
+4. `docker compose -f docker/docker-compose.yml up -d app worker`; wait for `/api/health` to return 200.
 5. Smoke test: sign in, open a board, create and delete a test issue.
 6. Verify email with `EMAIL_TEST_TO=<your address> pnpm email:test` (or `node cli.js test-email --to <address>` in the container).
 
@@ -39,7 +39,7 @@ On the server:
 
 ## Rollback
 
-Set `APP_IMAGE` back to the previous tag and `docker compose up -d app worker`. Only restore a backup if a migration changed data destructively; afterward re-run migrations and the health check. Never run `docker compose down -v` or remove volumes without explicit approval.
+Set `APP_IMAGE` back to the previous tag and `docker compose -f docker/docker-compose.yml up -d app worker`. Only restore a backup if a migration changed data destructively; afterward re-run migrations and the health check. Never run `docker compose down -v` or remove volumes without explicit approval.
 
 ## Operations
 

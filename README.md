@@ -1,6 +1,6 @@
 # Agile — Jira + wiki workspace
 
-A self-hosted, invitation-only workspace with issues, sprints and a wiki. The UI follows the "Warm Paper" design system; see `/showcase` for the component catalogue.
+A self-hosted, invitation-only workspace with issues, sprints and a wiki. Signed-out visitors see a public marketing page at `/`; signed-in users are redirected to their workspaces. The UI follows the Warm Paper design system (`/showcase` is the component catalogue).
 
 ## Quick start
 
@@ -11,30 +11,44 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:4000 (the marketing page for signed-out visitors; signed-in people are redirected to their workspaces). The component showcase is at http://localhost:4000/showcase.
+Open http://localhost:4000. The component showcase is at http://localhost:4000/showcase.
 
 Other commands:
 
 ```bash
 pnpm tsc --noEmit     # type check
-pnpm test             # unit + integration tests (needs local Postgres)
+pnpm test             # unit + integration tests (needs local Postgres and app_test)
+pnpm e2e              # Playwright specs (needs a running app with seeded data)
 pnpm build            # production build
 pnpm start            # serve the production build
 ```
 
-## Mock server / mock data
+`pnpm test` expects the dedicated `app_test` database on the local Postgres container; CI creates it before running the suite.
 
-Issues, board, wiki and later screens still use an in-memory mock API while their real backends are phased in. There is no separate mock-server process: it is served by the Next app at `/api/mock/[...path]`.
+## Data and mock fixtures
+
+All product screens read and write Postgres through server components, server actions and route handlers. The in-memory fixtures are only served by the read-only mock endpoint `/api/mock/[...path]` for demos and screenshot smoke tests — there is no separate mock-server process.
 
 ```bash
-pnpm dev
-# example endpoints:
-# http://localhost:4000/api/mock/workspaces
-# http://localhost:4000/api/mock/workspaces/demo/projects
-# http://localhost:4000/api/mock/workspaces/demo/issues?project=DEMO
+# examples (with pnpm dev running):
+# /api/mock/workspaces
+# /api/mock/workspaces/demo
+# /api/mock/me
+# /api/mock/workspaces/demo/projects
+# /api/mock/workspaces/demo/issues?project=DEMO
+# /api/mock/workspaces/demo/issue/ENG-42
+# /api/mock/workspaces/demo/spaces
+# /api/mock/workspaces/demo/pages/DOCS
+# /api/mock/workspaces/demo/notifications
+# /api/mock/admin
+# /api/mock/admin/users
+# /api/mock/admin/workspaces
+# /api/mock/admin/audit
+# /api/mock/admin/health
+# /api/mock/announcements
 ```
 
-The seeded local workspace is `demo`, project `DEMO`, user `owner@example.test`. Invitation-only login uses a six-digit email code; the local Mailpit catcher shows those emails.
+The seeded local workspace is `demo`, project `DEMO`, users `owner@example.test`, `member@example.test` and `viewer@example.test`. Login is invitation-only with a six-digit email code; the local Mailpit catcher holds those emails.
 
 ## Local services
 
@@ -45,33 +59,35 @@ bash scripts/dev-up.sh
 # Mailpit UI: http://localhost:11125
 ```
 
-To run the app directly against local containers instead, `lib/env.ts` defaults to Postgres on `localhost:55432` and SMTP on `localhost:11025`.
-
-Apply migrations and seed demo data:
-
-```bash
-pnpm migrate
-pnpm seed
-```
+To run the app directly against local containers instead, `lib/env.ts` defaults to Postgres on `localhost:55432` and SMTP on `localhost:11025`. Apply migrations and seed demo data with `pnpm migrate` and `pnpm seed`.
 
 ## Screenshots
 
-Capture every route (desktop, 1280x900) with a deterministic seeded session:
+Capture the documented member/account/auth/sprint/wiki routes (desktop, 1280x900) with a deterministic seeded session:
 
 ```bash
 pnpm screenshots
 ```
 
-The script seeds demo data, starts a temporary dev server on port 3100, logs in with a generated one-time code, visits every route (see `docs/user-guide.md`), and writes PNGs plus a `report.json` to `screenshots/` (gitignored). Override the port with `SCREENSHOT_PORT=3200 pnpm screenshots`. Playwright's Chromium must be installed once with `pnpm exec playwright install chromium`.
+The script seeds demo data, starts a temporary dev server on port 3100, logs in with a generated one-time code, writes PNGs plus `report.json` to `screenshots/` (gitignored). Admin pages are not currently screenshotted because they need a system-admin session. Override the port with `SCREENSHOT_PORT=3200 pnpm screenshots`; install Chromium once with `pnpm exec playwright install chromium`.
 
-The same command runs in the **Mock server smoke** CI workflow on every push and PR, with a temporary Postgres service; any failing route fails the job, and the screenshots are uploaded as a build artifact.
+The same command runs in the **Mock server smoke** CI workflow. `pnpm e2e` needs the running dev stack (`DATABASE_URL`, optional `MAILPIT_URL`); CI starts its own Postgres, RustFS, Mailpit, app and worker for that job.
+
+## CI and releases
+
+- `.github/workflows/ci.yml` runs Biome, typegen/typecheck, unit tests, build and Docker build, then a Playwright job with Postgres, RustFS and Mailpit services.
+- `.github/workflows/mock-server.yml` captures all screenshot routes.
+- Publishing a GitHub release runs `.github/workflows/release.yml`, which uses `scripts/release.sh` to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases).
 
 ## Documentation
 
-- `docs/architecture.md` — how the app works: runtime shape, request lifecycle, data model and core flows
-- `docs/user-guide.md` — how to use the app as a workspace member or owner
+- `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations
+- `docs/user-guide.md` — how to use the app as a member, owner or system admin
 - `docs/decisions.md` — design choices and their rationale
+- `docs/runbook.md` — deployment, backup, restore, rollback and admin bootstrap
+- `env.md` — app and operational environment variables
+- `UI_CHECKLIST.md`, `TEST_CHECKLIST.md` — manual UI and browser-scenario checklists
 - `CONTRIBUTING.md` — setup, checks and commit conventions
-- `docs/runbook.md` — deployment, backup, restore and rollback
+- `.claude/skills/*/SKILL.md` — project rules for agents
 
 `AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the repository root.

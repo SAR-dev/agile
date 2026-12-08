@@ -52,8 +52,7 @@ Source of truth: `docs/architecture.md` (Sprints and backlog) and `docs/decision
 
 One transaction: close the old open history row (if any) → update `issues.sprint_id` (and `rank`)
 → insert the new open history row (if any) → move subtasks → write `issue_events`. On unique
-violation or permission error, roll back. Authorization: `can(ctx, "issue", "update", ...)` from
-`lib/permissions` — sprint assignment is part of updating an issue.
+violation or permission error, roll back. Authorization uses `assertCan(ctx, "issue:move" | "issue:edit", { workspaceId, ownerId })` from `lib/permissions/can.ts` — sprint assignment is part of updating an issue.
 
 ## Ranking (fractional index)
 
@@ -80,13 +79,13 @@ violation or permission error, roll back. Authorization: `can(ctx, "issue", "upd
 - **Complete sprint flow:** lists unfinished issues in the active sprint; for each, choose
   "move to backlog" or "move to <next planned sprint>"; confirm completes the sprint, performs
   all moves in one transaction, closes history rows with `estimate_at_end`, and writes a
-  `sprint_report` event. The report page then shows the finished sprint.
+  `sprint_changed` events and notifications as appropriate. The report page then shows the finished sprint.
 
 ## Sprint report (completed sprint page)
 
 - Summary: completed vs incomplete issue counts and points (`StatTile`), scope changes
   (`ScopeChangeList` from history rows whose outcome differs from "completed"), burndown
-  (`BurndownChart`, computed from `sprint_issue_history` day buckets; can slip to post-MVP).
+  (`BurndownChart`, computed from `sprint_issue_history` day buckets; implemented and asserted in `e2e/browser-scenarios.spec.ts`).
 - Read-only: a completed sprint's issues are no longer editable from the report; they live in
   the backlog or the next sprint.
 

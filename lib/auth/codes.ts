@@ -114,6 +114,7 @@ export async function verifyMagicToken(token: string, ip: string): Promise<Login
 
   const user = await findLoginUserByEmail(row.email);
   if (!user) return INVALID;
+  assertAdminTotpReady(user);
 
   const consumed = await db
     .update(loginCodes)

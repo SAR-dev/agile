@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, FileText, Home, KanbanSquare, Search } from "lucide-react";
+import { Bell, FileText, Home, KanbanSquare, Search, ShieldCheck } from "lucide-react";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 import { notificationBellAction } from "@/app/actions/notifications";
@@ -10,7 +10,9 @@ import { AppShell, Rail, type RailItem, Sidebar, type SidebarItem, Topbar } from
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import {
+  type AdminPage,
   accountPageFromPath,
+  adminPageFromPath,
   type FrameSection,
   projectKeyFromPath,
   sectionFromPath,
@@ -46,6 +48,13 @@ export function ShellBreadcrumb({ items }: { items: string[] }) {
 }
 
 function railItems(workspace: ShellWorkspace, section: FrameSection, unread: boolean): RailItem[] {
+  // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
+  if (section === "admin") {
+    return [
+      { id: "workspaces", label: "Your workspaces", href: "/w", icon: <Home />, active: false },
+      { id: "admin", label: "System admin", href: "/admin", icon: <ShieldCheck />, active: true },
+    ];
+  }
   const base = `/w/${workspace.slug}`;
   const isProject = ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "project-settings", "issue"].includes(section);
   return [
@@ -71,6 +80,7 @@ function sidebarFor({
   spaceKey,
   accountPage,
   settingsItem,
+  adminPage,
 }: {
   workspace: ShellWorkspace;
   section: FrameSection;
@@ -78,8 +88,22 @@ function sidebarFor({
   spaceKey?: string;
   accountPage?: string;
   settingsItem: string;
+  adminPage: AdminPage;
 }): { title: string; titleKey?: string; items: SidebarItem[] } {
   const base = `/w/${workspace.slug}`;
+  if (section === "admin") {
+    const item = (id: AdminPage, label: string, href: string) => ({ id, label, href, active: adminPage === id });
+    return {
+      title: "System admin",
+      items: [
+        item("overview", "Overview", "/admin"),
+        item("users", "Users", "/admin/users"),
+        item("workspaces", "Workspaces", "/admin/workspaces"),
+        item("health", "Health", "/admin/health"),
+        item("announcements", "Announcements", "/admin/announcements"),
+      ],
+    };
+  }
   if (["board", "backlog", "issues", "epics", "sprints", "sprint-report", "project-settings", "issue"].includes(section)) {
     const project = `${base}/p/${projectKey ?? ""}`;
     return {
@@ -159,6 +183,7 @@ export function WorkspaceShell({
   const spaceKey = spaceKeyFromPath(pathname);
   const accountPage = accountPageFromPath(pathname);
   const settingsItem = settingsNavFromPath(pathname);
+  const adminPage = adminPageFromPath(pathname);
 
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
   const [starred, setStarred] = React.useState<SidebarItem[]>([]);
@@ -187,7 +212,7 @@ export function WorkspaceShell({
     };
   }, [workspace.slug]);
 
-  const sidebar = sidebarFor({ workspace, section, projectKey, spaceKey, accountPage, settingsItem });
+  const sidebar = sidebarFor({ workspace, section, projectKey, spaceKey, accountPage, settingsItem, adminPage });
   const unread = (bell?.unreadCount ?? 0) > 0;
 
   return (
@@ -208,7 +233,11 @@ export function WorkspaceShell({
             breadcrumb={breadcrumb}
             onSearch={openPalette}
             onCreate={openCreate}
-            actions={<NotificationBell data={bell ?? { unreadCount: 0, items: [], href: `/w/${workspace.slug}/notifications` }} />}
+            actions={
+              <NotificationBell
+                data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+              />
+            }
           />
         }
       >

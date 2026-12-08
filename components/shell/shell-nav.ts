@@ -20,7 +20,8 @@ export type FrameSection =
   | "wiki"
   | "wiki-space"
   | "settings"
-  | "account";
+  | "account"
+  | "admin";
 
 function segments(pathname: string): string[] {
   return pathname.split("/").filter(Boolean);
@@ -30,6 +31,7 @@ function segments(pathname: string): string[] {
 export function sectionFromPath(pathname: string): FrameSection {
   const parts = segments(pathname);
   if (parts[0] === "account") return "account";
+  if (parts[0] === "admin") return "admin";
   if (parts[0] !== "w" || !parts[1]) return "home";
 
   const [area, second, third] = parts.slice(2);
@@ -85,4 +87,14 @@ export function settingsNavFromPath(pathname: string): string {
   const first = parts[3];
   if (first === "members" || first === "invites" || first === "storage") return first;
   return "general";
+}
+
+export type AdminPage = "overview" | "users" | "workspaces" | "health" | "announcements";
+
+/** `/admin/users` → `users` (which admin nav item is active). */
+export function adminPageFromPath(pathname: string): AdminPage {
+  const parts = segments(pathname);
+  if (parts[0] !== "admin") return "overview";
+  const page = parts[1];
+  return page === "users" || page === "workspaces" || page === "health" || page === "announcements" ? page : "overview";
 }

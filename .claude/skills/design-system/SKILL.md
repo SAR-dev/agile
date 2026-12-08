@@ -6,7 +6,7 @@ description: The "Warm Paper" design system for the Jira + wiki app (tokens, den
 
 # Design system: Warm Paper
 
-Warm Paper is the only visual system: this skill wins on color, font, radius and density. Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
+Warm Paper is the only visual system: this skill wins on color, font, radius and density. Reference screens: the Board at `/w/[ws]/p/[key]/board` and the section demos on `/showcase`. Change a component on `/showcase` first, then use it in pages.
 
 ## Principles
 
@@ -69,7 +69,7 @@ Rules:
 
 52px light rail (`bg-rail`): workspace tile (primary), Home, Issues, Wiki, Notifications (red dot when unread), account avatar at the bottom. 220px sidebar (`bg-sidebar`): area title with mono key, nav items 30px, active item `bg-primary-subtle` + 600 weight, `STARRED` label at 11px. 44px top bar: breadcrumb (last part 600), search button opening the command palette, primary `+ Create`. Under 768px the sidebar is hidden (`hidden md:flex`); the board scrolls horizontally.
 
-The shell is rendered once by `app/w/[ws]/layout.tsx` (account pages by `app/account/layout.tsx`) through `WorkspaceShell`, so the rail, sidebar, top bar, bell and command palette survive navigation.
+The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` and `app/admin/layout.tsx` through `WorkspaceShell`, so the rail, sidebar, top bar, bell and command palette survive navigation. Admin pages use the `admin` section with Overview/Users/Workspaces/Health/Announcements.
 
 ## Navigation and loading
 
@@ -92,9 +92,9 @@ The shell is rendered once by `app/w/[ws]/layout.tsx` (account pages by `app/acc
 - **Forms:** label above field (`text-xs font-medium`), inline error text in `text-destructive text-xs`, single primary button right-aligned in the footer.
 - **Auth pages:** `AuthLayout` + one `AuthCard` (380px max, `rounded-xl`, border, no shadow): app tile and name, `text-2xl` title as the only `h1`, description, form, footer note. No signup or "Create account" link. The OTP boxes are 40px tall (`h-10`, mono `text-xl`), the one deliberate exception to the 32px control height, because the code is the page's only task. Code errors use a generic message in `text-destructive text-xs` with `role="alert"`; the countdown lives in `ResendButton`.
 - **Two-factor wizard:** `TwoFactorStepper` (Scan, Confirm, Save codes), then `QrCodeBox` (white box; setup key with copy), `OtpInput`, `RecoveryCodes` (copy and download, shown once) plus an "I have saved my recovery codes" checkbox that enables Done.
-- **Marketing page (`/`, `components/marketing/landing-page.tsx`):** the one place that is not dense app UI. Same tokens, fonts and components, but a 1120px container, the hero headline at 32px (mobile) / 48px, section titles at 20px / 28px, and `py-12` / `py-16` section rhythm. Sections are separated by hairline borders and alternate `bg-background` and `bg-muted`. The only call to action is `Sign in` (`/login`); never add signup. The board sketch is decorative and `aria-hidden`.
-- **Empty, loading, error:** `EmptyState` (one sentence, one action), `Skeleton` rows at 32px, error message with a Retry button.
-- **Announcement banner:** a full-width `role="status"` strip above the app, using `bg-primary-subtle`, `bg-danger-subtle` or `bg-muted` by kind. Never add a second banner or a dismiss action.
+- **Marketing page (`/`, `components/marketing/landing-page.tsx`):** the one place that is not dense app UI. Same tokens, fonts and components, but a 1120px container, the hero headline at 32px (mobile) / 48px, section titles at 20px / 28px, and `py-12` / `py-16` section rhythm. Sections are separated by hairline borders and alternate `bg-background` and `bg-muted`. The only call to action is `Sign in` (`/login`); never add signup. The board sketch is decorative and `aria-hidden`. This page is the one approved exception to "review on `/showcase`" — it has no showcase demo.
+- **Admin pages (`/admin/*`):** rendered by `app/admin/layout.tsx` inside the shell with the `admin` section (sidebar: Overview, Users, Workspaces, Health, Announcements). Lists are `Table` inside a `rounded-lg border bg-card` wrapper, with one primary row action as a `Button size="sm"` and the rest in a `MoreHorizontal` `DropdownMenu`. Actions that lock people out or remove credentials (archive, revoke sessions, reset 2FA) use `AlertDialog`; reversible ones act directly with a toast. Stats use `StatTile`; service state uses `Lozenge` plus a word. User and workspace rows are `h-12` because they carry a two-line cell.
+- **Announcement banner:** a full-width `role="status"` strip above the app, client-fetched from `/api/announcements/active` for signed-in users, with info/warning/maintenance tones (`bg-primary-subtle`, `bg-danger-subtle`, `bg-muted`) and an optional end time. Never add a second banner or a dismiss action.
 - **Toasts:** `toast.success/error` from `sonner`, with an Undo action where the change can be reverted.
 
 ## Before you finish a UI task

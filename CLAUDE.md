@@ -1,6 +1,6 @@
 # Project: lightweight Jira + wiki (invitation-only, self-hosted)
 
-Docs: `docs/architecture.md` describes how the app works; `docs/decisions.md` explains why.
+Docs: `docs/architecture.md` describes how the app works; `docs/decisions.md` explains why; `docs/user-guide.md` documents end-user flows and `docs/runbook.md` operations.
 Read the relevant doc before writing code. If code and docs disagree, update the docs in the same change.
 
 ## Stack
@@ -13,9 +13,9 @@ TipTap editor, dnd-kit, Zod, pg-boss (jobs), RustFS (S3 files), Nodemailer (SMTP
 - `pnpm biome ci .` lint + format check (use `pnpm biome check --write .` to fix)
 - `pnpm tsc --noEmit` typecheck
 - `pnpm vitest run` unit + integration tests (needs the test database)
-- `pnpm playwright test` end-to-end tests
+- `pnpm e2e` end-to-end tests (needs a running, seeded dev stack; see `playwright.config.ts`)
 - `pnpm drizzle-kit generate` create a migration (review it, never edit one that was applied)
-- `docker compose up -d` start Postgres, RustFS, Mailpit for development
+- `bash scripts/dev-up.sh` start Postgres, RustFS and Mailpit for development
 
 A task is finished only when biome, tsc and the relevant tests all pass.
 
@@ -23,7 +23,7 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 
 1. Invitation only. There is no public signup route. A user is created only by accepting an invite
    (or the bootstrap CLI). Name is required at registration; the invited email cannot be changed.
-2. Every query is scoped by workspace. Authorize with `can()` from `lib/permissions`. Never trust ids from the client.
+2. Every tenant query is scoped by workspace. Authorize with `can()` from `lib/permissions`. Never trust ids from the client. Admin-only services (`lib/admin/`) are the explicit exception; they must still be gated by `isSystemAdmin(ctx)`.
 3. Validate all input with Zod at the boundary (server actions, route handlers, env).
 4. Light theme only. No `dark:` classes. Use design tokens, never raw hex colors in components.
 5. Rich text and uploads are untrusted: sanitize, check type and size, validate structure.
@@ -35,13 +35,16 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 ## Project skills (in `.claude/skills/`)
 
 `project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `sprints-and-ranking`, `design-system`.
-Use `design-system` (Warm Paper tokens, components, patterns) for every UI change, with `frontend-design` for new screens.
+Use `design-system` (Warm Paper tokens, components, patterns) for every UI change, including the marketing page and `/admin/*` screens. Auth and admin changes also need `auth-and-sessions`, `permissions` and `testing`, plus manual security review.
 
 ## Documentation map
 
 Runtime and request lifecycle, auth, permissions, data model, core flows: `docs/architecture.md`
 Design tokens and component rules: `design-system` skill | End-user flows: `docs/user-guide.md`
-Rationale and non-goals: `docs/decisions.md` | Deployment, backup and restore: `docs/runbook.md`
+Rationale and non-goals: `docs/decisions.md` | Deployment, backup, release and admin bootstrap: `docs/runbook.md`
+Environment variables: `env.md` | Mock fixture endpoints: `README.md` | UI/browser checklists: `UI_CHECKLIST.md`, `TEST_CHECKLIST.md`
+Admin surfaces: `/admin/*`, `lib/admin/`, `app/actions/admin.ts` | Announcements: `app/api/announcements/active`, `components/system/announcement-banner.tsx`
+CI: `.github/workflows/ci.yml` (verify + Playwright) | Release/image: `.github/workflows/release.yml`, `scripts/release.sh`
 
 ## Tools
 

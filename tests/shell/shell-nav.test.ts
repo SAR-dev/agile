@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectKeyFromPath } from "@/components/shell/shell-nav";
+import { adminPageFromPath, projectKeyFromPath, sectionFromPath } from "@/components/shell/shell-nav";
 
 describe("projectKeyFromPath", () => {
   it("reads the key from project routes", () => {
@@ -15,5 +15,22 @@ describe("projectKeyFromPath", () => {
     expect(projectKeyFromPath("/w/demo/projects")).toBeUndefined();
     expect(projectKeyFromPath("/w/demo/issues/not-a-key")).toBeUndefined();
     expect(projectKeyFromPath("/account/profile")).toBeUndefined();
+  });
+});
+
+describe("admin navigation", () => {
+  it("maps /admin routes to the admin section", () => {
+    expect(sectionFromPath("/admin")).toBe("admin");
+    expect(sectionFromPath("/admin/users")).toBe("admin");
+  });
+
+  it("picks the active admin page from the path", () => {
+    expect(adminPageFromPath("/admin")).toBe("overview");
+    expect(adminPageFromPath("/admin/users")).toBe("users");
+    expect(adminPageFromPath("/admin/workspaces")).toBe("workspaces");
+    expect(adminPageFromPath("/admin/health")).toBe("health");
+    expect(adminPageFromPath("/admin/announcements")).toBe("announcements");
+    expect(adminPageFromPath("/admin/unknown")).toBe("overview");
+    expect(adminPageFromPath("/w/acme")).toBe("overview");
   });
 });

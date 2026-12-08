@@ -1,0 +1,30 @@
+/** Plain-language names for `admin_audit.action` values. Unknown actions fall back to the raw value. */
+const ACTION_LABELS: Record<string, string> = {
+  "user:deactivate": "Deactivated a user",
+  "user:reactivate": "Reactivated a user",
+  "user:sessions-revoke": "Revoked sessions",
+  "user:totp-reset": "Reset two-factor",
+  "workspace:archive": "Archived a workspace",
+  "workspace:restore": "Restored a workspace",
+  "workspace:quota": "Changed attachment quota",
+  "workspace:view": "Opened a workspace",
+  "announcement:create": "Published an announcement",
+  "announcement:activate": "Activated an announcement",
+  "announcement:deactivate": "Deactivated an announcement",
+  "admin:promote": "Promoted a system admin",
+  "admin:demote": "Demoted a system admin",
+  "admin:2fa-setup": "Set up two-factor",
+};
+
+export function auditActionLabel(action: string): string {
+  return ACTION_LABELS[action] ?? action;
+}
+
+/** The thing the action was done to: an email or slug from the audit detail, else the target type. */
+export function auditTarget(targetType: string, detail: Record<string, unknown> | null): string {
+  const email = detail?.email;
+  if (typeof email === "string") return email;
+  const slug = detail?.slug;
+  if (typeof slug === "string") return slug;
+  return targetType;
+}

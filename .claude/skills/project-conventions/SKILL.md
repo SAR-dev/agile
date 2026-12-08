@@ -16,9 +16,10 @@ components/ui/  shadcn/ui components (owned by the repo, tuned for density)
 components/     feature components
 lib/            auth, permissions, email, storage, search, env, utils
 db/             schema (one file per domain), migrations, seed
-jobs/           pg-boss job handlers
+worker.js       pg-boss job handlers (no jobs/ directory)
 emails/         email templates
-tests/          unit, integration, e2e, factories
+tests/          unit, integration and factories
+e2e/            Playwright browser specs
 docker/         Dockerfile, compose, Caddyfile
 ```
 Put business logic in `lib/` (plain functions that take a context and input). Server actions and route handlers stay thin: parse, authorize, call the function, return.
@@ -43,7 +44,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 ## Validation and env
 
 - Zod schemas live next to the feature (`lib/issues/schemas.ts`) and are shared by client forms and server code.
-- All environment variables are parsed once in `lib/env.ts` with Zod. Never read `process.env` anywhere else.
+- App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, the worker and e2e helpers read their own operational variables from `process.env`; see `env.md`.
 
 ## UI rules
 
@@ -51,7 +52,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 - Light theme only: never write `dark:` classes. Use token classes (`bg-background`, `text-muted-foreground`, `border`), not raw hex or arbitrary values.
 - Compact density: 13px body text, 28-32px controls, 8px radius (Warm Paper). The `design-system` skill is the source of truth for tokens, sizes and components; copy sizes from existing components in `components/ui`.
 - Use shadcn/ui components before creating new ones. Icons come from `lucide-react` at 16px.
-- Do not use `localStorage` as the source of truth for application data. Server state wins; use TanStack Query for client caching. Editor drafts and saved filters are the explicit exceptions (see `docs/architecture.md`).
+- Do not use `localStorage` as the source of truth for application data. Server components own state; refresh with `router.refresh()` and keep local UI state in `useState`. Editor drafts and saved filters are the explicit exceptions (see `docs/architecture.md`).
 - Wiki and issue content is stored as TipTap JSON plus a plain-text twin column; never render stored HTML directly.
 
 ## TypeScript and Biome

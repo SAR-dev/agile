@@ -1,51 +1,64 @@
 # UI confirmation checklist
 
-Board, list views, search and command palette. Reviewed at **1280px**; tick when the layout, labels, states and interactions are correct. `Data` shows whether a screen reads real Postgres data.
+Manual-only checklist for a human reviewer at 1280px and 390px. The automated e2e suite (`TEST_CHECKLIST.md`) covers behavior; this file is for visual and interaction review. Tick a row only after checking it yourself.
 
-## Board
+## Public marketing page (`/`)
 
-| Done | Page / surface       | Route / location        | Data | Notes                                                                                                 |
-| ---- | -------------------- | ----------------------- | ---- | ----------------------------------------------------------------------------------------------------- |
-| [ ]  | Active sprint header | `/w/[ws]/p/[key]/board` | real | Real sprint name, dates, days left, goal, points; "No active sprint" state when none; Complete sprint |
-| [ ]  | Kanban columns       | Board page              | real | To do / In progress / Done columns with counts, drag between columns with optimistic update           |
-| [ ]  | Issue cards          | Board columns           | real | ~64px cards: type dot, key, title, labels, blocked badge, priority, points, assignee avatar           |
-| [ ]  | Quick filters        | Board toolbar           | real | Assignee, label, type, epic and text filters narrow the board                                         |
-| [ ]  | Inline create        | Column `+ Create`       | real | Row expands in place and adds the issue to the column's status                                        |
-| [ ]  | Selected issue panel | `?selected=ENG-42`      | real | Slide-over with detail, status/assignee editing, close with Esc                                       |
+| Done | Surface                                       | Notes                                                                    |
+| ---- | --------------------------------------------- | ------------------------------------------------------------------------ |
+| [ ]  | Hero and board sketch                         | Signed-out visitor sees the overview; decorative sketch is `aria-hidden` |
+| [ ]  | Feature/shortcut/self-hosting/access sections | Anchors scroll within the page; no signup CTA anywhere                   |
+| [ ]  | Sign-in CTA                                   | Only `Sign in` (`/login`); signed-in visitors are redirected to `/w`     |
 
-## List view
+## Board, list and shell
 
-| Done | Page / surface         | Route / location           | Data | Notes                                                                                              |
-| ---- | ---------------------- | -------------------------- | ---- | -------------------------------------------------------------------------------------------------- |
-| [ ]  | Issue table            | `/w/[ws]/p/[key]/issues`   | real | Sortable columns, row click opens the panel, key/status/priority/assignee/points/labels/updated    |
-| [ ]  | Sort and group by      | Filter bar                 | real | Sort by priority; group by status, assignee or epic renders section headers                        |
-| [ ]  | Column visibility      | Filter bar → Columns       | real | Toggle columns; table col-span follows                                                             |
-| [ ]  | Built-in saved filters | Filter bar → Saved         | real | My open issues / Blocked / Bugs apply their chip sets                                              |
-| [ ]  | Save current filter    | Filter bar → Saved → Save… | real | Dialog names the active chips + search; persists per project in this browser and restores on click |
-| [ ]  | Filter chips           | Filter bar                 | real | Open, Only my issues, Blocked, High priority, Bugs toggle                                          |
+| Done | Surface              | Notes                                                                        |
+| ---- | -------------------- | ---------------------------------------------------------------------------- |
+| [ ]  | Active sprint header | Real name, dates, days left, goal, points; "No active sprint" state          |
+| [ ]  | Kanban columns       | To do / In progress / Done with counts and drag between columns              |
+| [ ]  | Issue cards          | ~68px: type dot, key, title, labels, blocked badge, priority, points, avatar |
+| [ ]  | Quick filters        | Assignee, label, type, epic and text narrow the board                        |
+| [ ]  | Issue list           | Sortable columns, group by, column visibility, built-in/saved filters        |
+| [ ]  | Command palette      | `⌘K` groups issues/pages/actions; jump actions and `C` create work           |
+| [ ]  | Global shortcuts     | `C`, `/`, `G B`, `G I`, `G W`, `E`, `?`, `Esc`; no phantom keys              |
+| [ ]  | Sidebar and STARRED  | Starred projects/spaces, active state follows URL, empty section hidden      |
+| [ ]  | Notification bell    | Unread count, recent items, mark read, link to inbox                         |
 
-## Search and command palette
+## Issues, attachments and wiki
 
-| Done | Page / surface      | Route / location              | Data | Notes                                                                                                 |
-| ---- | ------------------- | ----------------------------- | ---- | ----------------------------------------------------------------------------------------------------- |
-| [ ]  | Search page         | `/w/[ws]/search`              | real | FTS across issues + pages, tabs (All/Issues/Pages), filters by project/space/type/status/assignee     |
-| [ ]  | Exact key redirect  | `/w/[ws]/search?q=ENG-42`     | real | Typing a full issue key jumps straight to the issue                                                   |
-| [ ]  | Issue results       | Search results                | real | Key, title, snippet, status lozenge, assignee, project                                                |
-| [ ]  | Page results        | Search results                | real | Title, path, snippet, space, editor, date; spaces you cannot view are excluded                        |
-| [ ]  | Empty state         | Search results                | real | "No results" wording when nothing matches                                                             |
-| [ ]  | Command palette     | `⌘K` or `/` or top-bar search | real | FTS groups (Issues, Pages, Projects) plus jump actions (New issue, Go to board/backlog/issues/wiki/…) |
-| [ ]  | Create from palette | Palette → New issue (`C`)     | real | Global create dialog pre-set to the current project, workspace people as assignees                    |
+| Done | Surface                         | Notes                                                                       |
+| ---- | ------------------------------- | --------------------------------------------------------------------------- |
+| [ ]  | Issue sheet and full page       | Same fields and content; status/assignee edited inline; Esc closes          |
+| [ ]  | Description editor              | Formatting, image paste/drop, draft warning, explicit Save, conflict banner |
+| [ ]  | Attachments                     | Grid, preview, delete, progress/cancel/retry on uploads                     |
+| [ ]  | Comments                        | One-level replies, mentions, reactions, attached files, `Ctrl/⌘+Enter`      |
+| [ ]  | Wiki tree and editor            | Nested pages, drag order, autosave draft, publish, history/restore          |
+| [ ]  | Inline comments and issue chips | Anchored comments resolve; `KEY-N` chips show live status and backlinks     |
 
-## Shortcuts and shell
+## Account and notifications
 
-| Done | Page / surface     | Route / location   | Data | Notes                                                                                       |
-| ---- | ------------------ | ------------------ | ---- | ------------------------------------------------------------------------------------------- |
-| [ ]  | Global shortcuts   | Any `/w/[ws]` page | real | `⌘K`/`/` palette, `C` create, `G B` board, `G I` issues, `G W` wiki, `E` edit, `Esc` close  |
-| [ ]  | Shortcuts dialog   | `?` anywhere       | real | Lists exactly the shortcuts that exist (no phantom `A`/`S`/`Y`)                             |
-| [ ]  | Top-bar search     | Top bar            | real | Search button and `+ Create` open the palette/dialog                                        |
-| [ ]  | STARRED sidebar    | Sidebar            | real | Starred projects and spaces appear with links; empty section hidden when nothing is starred |
-| [ ]  | Notifications bell | Top bar            | real | Unread count, recent items, mark read, link to inbox (extracted to its own component)       |
+| Done | Surface                  | Notes                                                      |
+| ---- | ------------------------ | ---------------------------------------------------------- |
+| [ ]  | Profile                  | Name and avatar save with a toast                          |
+| [ ]  | Security                 | 2FA setup/confirm, recovery codes, session list and revoke |
+| [ ]  | Notification preferences | Per-type in-app/email toggles, daily digest, timezone      |
+| [ ]  | System pages             | `/no-access`, `/maintenance`, `/500` and not-found states  |
 
-## Notes
+## System admin (`/admin/*`)
 
-- Board drag, quick-filter interactions, palette keyboard navigation and the save-filter dialog need a manual pass — they are behavior, not layout.
+| Done | Surface       | Notes                                                                              |
+| ---- | ------------- | ---------------------------------------------------------------------------------- |
+| [ ]  | Admin shell   | Admin section in the sidebar, breadcrumbs and loading state                        |
+| [ ]  | Overview      | Workspace/user counts and newest audit entries with readable labels                |
+| [ ]  | Users         | Search, deactivate/reactivate, revoke sessions, reset 2FA; self-deactivate blocked |
+| [ ]  | Workspaces    | Counts, archive/restore confirmation, quota edit dialog                            |
+| [ ]  | Health        | DB latency, storage reachability, jobs and record counts                           |
+| [ ]  | Announcements | Create/deactivate info/warning/maintenance banners; strip appears app-wide         |
+| [ ]  | Audit         | Actor and readable action labels; newest first                                     |
+
+## Announcement banner
+
+| Done | Surface  | Notes                                                                         |
+| ---- | -------- | ----------------------------------------------------------------------------- |
+| [ ]  | Tone     | `info` = primary-subtle, `warning` = danger-subtle, `maintenance` = muted     |
+| [ ]  | Behavior | One non-dismissable `role="status"` strip above the app, signed-in users only |

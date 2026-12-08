@@ -1,5 +1,7 @@
 import {
+  Activity,
   Bell,
+  Building2,
   CircleDot,
   Columns3,
   FileText,
@@ -8,9 +10,11 @@ import {
   HardDrive,
   Home,
   KanbanSquare,
+  LayoutDashboard,
   LayoutGrid,
   ListTodo,
   Mail,
+  Megaphone,
   Search,
   Settings,
   ShieldCheck,
@@ -117,6 +121,11 @@ const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>>
   storage: HardDrive,
   profile: User,
   security: ShieldCheck,
+  overview: LayoutDashboard,
+  users: Users,
+  workspaces: Building2,
+  health: Activity,
+  announcements: Megaphone,
 };
 
 /** Context sidebar: 220px from 1280px up, a 52px icon strip from 768px. Content changes by area (issues, wiki, settings). */

@@ -17,7 +17,7 @@ Unknown email addresses get the same response as known ones — the app delibera
 
 ## Finding your way around
 
-The left rail switches between Home, Issues (projects), Wiki and Notifications. The second sidebar changes with the area and shows starred projects/spaces, project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the notification bell and your avatar.
+The left rail switches between Home, Issues (projects), Wiki and Notifications, with a **System admin** section shown only to admins. The second sidebar changes with the area and shows starred projects/spaces, project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the notification bell and your avatar.
 
 Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel.
 
@@ -54,9 +54,13 @@ The search page and the `⌘K` palette find issues and pages with Postgres full-
 
 ## Notifications and settings
 
-The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications, with email delivery where configured. Under **Settings** (owners only) you manage members, invites and storage. **Account → Profile** holds your name and avatar.
+The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest and pick your timezone. Under **Settings** (owners only) you manage members, invites and storage. **Account → Profile** holds your name and avatar.
 
-Project settings cover the project key/name and related configuration; workspace settings are owner-only. A **system admin** sees every workspace under "Your workspaces", can open any of them, and has an overview at `/admin` with sections for Users, Workspaces, Health and Announcements. There they can deactivate users, revoke sessions, reset 2FA, archive/restore workspaces, set attachment quotas and publish a banner. Admin roles and 2FA setup are performed on the server with `cli.js promote-admin` and `cli.js setup-admin-2fa`, never in the UI.
+Project settings cover the project key/name and related configuration; workspace settings are owner-only.
+
+A **system admin** sees every workspace under "Your workspaces", can open any of them, and has five `/admin` sections: Overview, Users, Workspaces, Health and Announcements. There they can deactivate/reactivate users, revoke sessions, reset 2FA (which disables it so the user re-enrolls), archive/restore workspaces, set attachment quotas and publish banner messages. Announcements are `info`, `warning` or `maintenance`, can have an end time, appear only to signed-in users and cannot be dismissed.
+
+Admin roles and 2FA are server-only: `cli.js promote-admin`, `cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`. A system admin cannot sign in until 2FA has been configured, and cannot demote the last admin.
 
 ## Common questions
 

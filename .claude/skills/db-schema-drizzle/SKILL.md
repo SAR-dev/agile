@@ -12,7 +12,8 @@ The live schema is described in `docs/architecture.md` (Data model) and defined 
 
 ```
 db/schema/        one file per domain: identity.ts, workspaces.ts, projects.ts, issues.ts, sprints.ts,
-                  comments.ts, attachments.ts, wiki.ts, notifications.ts, enums.ts
+                  comments.ts, attachments.ts, wiki.ts, notifications.ts, enums.ts,
+                  admin.ts, announcements.ts
 db/migrations/    generated SQL plus hand-written custom SQL
 db/index.ts       drizzle client
 db/seed.ts        demo data (never real people)
@@ -26,7 +27,7 @@ db/seed.ts        demo data (never real people)
 - Enums: `pgEnum` in `enums.ts`, matching the values created in `db/migrations/`.
 - Rich text: `jsonb` plus a plain-text twin column (`description_text`, `body_text`, `content_text`) written in the same transaction.
 - Ordering: `rank text COLLATE "C"` (fractional indexing). Use one helper `rankBetween(a, b)` from `lib/rank.ts` (built on the `fractional-indexing` package). Never renumber a whole list on a normal move.
-- Soft delete: issues, comments, pages, page comments, attachments use `deleted_at`. Every read goes through `notDeleted(table)`; never hard-delete these rows in app code.
+- Soft delete: issues, comments, pages, page comments, attachments use `deleted_at`. Read paths filter with `isNull(table.deletedAt)`; never hard-delete these rows in app code.
 - Foreign keys: author and actor references are `ON DELETE RESTRICT`; workspace and project children cascade. Users are deactivated, never deleted.
 
 ## Migrations
@@ -44,7 +45,7 @@ Partial unique index for one active sprint per project; CHECK constraints for ep
 
 ## Query rules
 
-- **Workspace scope on every query.** Use the helpers in `lib/db/scope.ts` (for example `issuesInWorkspace(ctx)`), which join through `projects.workspace_id`. Never fetch by id alone.
+- **Workspace scope on every query.** Join tenant tables through `projects.workspace_id` and call `assertCan()` from `lib/permissions/can.ts` (see `lib/wiki/service.ts` for the pattern). There is no `lib/db/scope.ts` helper; never fetch by id alone.
 - Use a transaction for any operation that writes more than one row or must read-then-write.
 - Avoid N+1 queries: use joins or Drizzle relational queries with `with`. List endpoints are always paginated (cursor on `created_at, id` or on `rank`).
 - Select only needed columns for lists (no `description_json` in list queries).

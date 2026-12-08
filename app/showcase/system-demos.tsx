@@ -48,7 +48,7 @@ export default function SystemShowcase() {
 
       <Section title="System: notices">
         <div className="grid gap-4 lg:grid-cols-2">
-          <InfoBox>Data sharing: when AI is on, issue titles and wiki text you ask about are sent to the configured provider.</InfoBox>
+          <InfoBox>Announcements and read-only notices use the same muted box so system messages never compete with app content.</InfoBox>
           <ReadOnlyNotice />
         </div>
       </Section>

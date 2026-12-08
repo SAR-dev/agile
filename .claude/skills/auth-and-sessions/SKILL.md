@@ -21,7 +21,7 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 - Store `HMAC-SHA256(AUTH_SECRET, email + ":" + code)` in `login_codes.code_hash`. Store the magic-link token separately as a SHA-256 hash in `token_hash`.
 - Expires after 10 minutes; usable once (`used_at`); at most 5 verification attempts (`attempts`), then the code is dead.
 - Resend cooldown 60 seconds. A new code invalidates earlier unused codes for that email.
-- Only create codes for users that exist, are not deactivated, and have at least one membership — or are a system admin (`users.system_role = admin`), who may sign in with no membership. Admins are promoted only by `cli.js promote-admin` on the server; never add an HTTP route for it. System admins must also run `cli.js setup-admin-2fa --email <address>` before they can finish sign-in; the CLI prints the OTP URI and recovery codes for the operator to hand over.
+- Only create codes for users that exist, are not deactivated, and have at least one membership — or are a system admin (`users.system_role = admin`), who may sign in with no membership. Admins are promoted only by `cli.js promote-admin` on the server; never add an HTTP route for it. System admins must also run `cli.js setup-admin-2fa --email <address>` before they can finish sign-in; the CLI prints the OTP URI and recovery codes for the operator to hand over. Both the email-code and magic-link paths call `assertAdminTotpReady()` — never add a new login path that skips it.
 - Compare hashes with `crypto.timingSafeEqual`.
 
 ## Sessions
@@ -31,7 +31,7 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 - After a correct email code for a user with 2FA enabled, create the session with `mfa_pending = true`. A pending session may only call the 2FA verification endpoint; every other check treats it as logged out. After a correct TOTP or recovery code, set `mfa_pending = false`.
 - Session list in settings shows user agent, IP, last seen; allow revoking one or all (`revoked_at`).
 - Logout revokes the session row and clears the cookie.
-- Rotate the session id after login and after enabling or disabling 2FA.
+- Login creates a new session. The session id rotates when 2FA is disabled; enabling 2FA and verifying TOTP/recovery codes only clear `mfa_pending`.
 
 ## TOTP and recovery codes
 
@@ -47,7 +47,7 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 - `/invite/[token]` shows the workspace name, inviter and the invited email (read-only). A new person enters a name and submits.
 - Accepting runs in **one transaction**: check invite is valid (not expired, revoked, or accepted) and the email has no deactivated account; create the user (new person) or find the existing one; create the membership; set `accepted_at` and `accepted_by`; create the session. Any failure rolls back everything.
 - An existing user opening an invite signs in with an email code first, then the membership is added.
-- Rate limit invite sending per owner and per workspace per day.
+- Rate limit invite sending per workspace per day; invite resend is capped per owner at 20/day.
 
 ## Bootstrap CLI
 
@@ -60,7 +60,7 @@ Auth is the highest-risk code in the project. Follow these rules exactly, keep t
 | Request login code                                                                                                                                                                                                      | 5 per hour per email, 20 per hour per IP      |
 | Verify code                                                                                                                                                                                                             | 5 attempts per code, 10 per 15 minutes per IP |
 | TOTP verify                                                                                                                                                                                                             | 5 per 5 minutes per session                   |
-| Send invite                                                                                                                                                                                                             | per owner and per workspace daily cap         |
+| Send invite                                                                                                                                                                                                             | per workspace/day; resend per owner 20/day    |
 | 2FA setup / confirm / regenerate / disable, recovery code                                                                                                                                                               | 10 per 15 minutes per session                 |
 | Resend login code                                                                                                                                                                                                       | 10 per hour per IP (plus the send cooldown)   |
 | Session revoke (one or all)                                                                                                                                                                                             | 30 per 15 minutes per user                    |

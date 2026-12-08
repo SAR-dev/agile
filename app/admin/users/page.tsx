@@ -10,7 +10,7 @@ import { AdminUsersClient } from "./admin-users-client";
 export const instant = false;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requireAdminPage();
+  const ctx = await requireAdminPage();
   const { q = "" } = await searchParams;
   const needle = q.trim().toLowerCase();
 
@@ -30,17 +30,24 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   ]);
 
   const visible = rows.filter((row) => !needle || row.name.toLowerCase().includes(needle) || row.email.toLowerCase().includes(needle));
+  const workspaceCounts = new Map(membershipCounts.map((item) => [item.userId, item.n]));
 
   return (
     <>
       <ShellBreadcrumb items={["System admin", "Users"]} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Users" meta={`${rows.length} accounts`} />
+        <PageHeader title="Users" meta={needle ? `${visible.length} of ${rows.length} accounts match` : `${rows.length} accounts`} />
         <AdminUsersClient
+          query={q}
+          currentUserId={ctx.userId}
           users={visible.map((row) => ({
-            ...row,
+            id: row.id,
+            name: row.name,
+            email: row.email,
+            systemRole: row.systemRole,
+            totpEnabled: row.totpEnabled,
             deactivated: Boolean(row.deactivatedAt),
-            workspaces: membershipCounts.find((item) => item.userId === row.id)?.n ?? 0,
+            workspaces: workspaceCounts.get(row.id) ?? 0,
           }))}
         />
       </main>

@@ -18,7 +18,11 @@ Most serious bugs in multi-tenant apps are missing authorization checks. This pr
 ## Core helpers (`lib/permissions`)
 
 ```ts
-type Ctx = { userId: string; memberships: Map<workspaceId, "owner" | "member"> };
+type Ctx = {
+  userId: string;
+  memberships: Map<workspaceId, "owner" | "member">;
+  systemRole?: "user" | "admin"; // getCtx() always sets it
+};
 
 can(ctx, action, resource): boolean
 assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenError (see below)
@@ -44,6 +48,8 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 | View pages                                                     | per space access | per space access         |
 | Edit pages and page comments                                   | per space access | per space access         |
 
+A system admin passes every action in this matrix (`can()` returns `true` early) and gets `admin` space access everywhere. Admin-only UI is gated by `app/admin/_guard.ts`, not by a `can()` action.
+
 ## The access flow for every action
 
 1. Parse input (Zod).
@@ -59,7 +65,7 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 
 ## Scoping queries
 
-- Use the scoped helpers (`issuesInWorkspace(ctx)`, `pagesVisibleTo(ctx)`); do not write a bare `where id = ?` on tenant tables.
+- Join tenant tables through `projects.workspace_id` and call `assertCan()` before returning data (see `lib/wiki/service.ts`); do not write a bare `where id = ?` on tenant tables. There are no `issuesInWorkspace()`/`pagesVisibleTo()` helpers.
 - Lists, search, notifications, mentions autocomplete, activity feeds, the command palette must all be filtered by workspace and, for the wiki, by space access.
 - Pre-signed file URLs are issued only after an access check on the parent issue or page, and expire in minutes.
 - Background jobs carry the ids they need and re-check access (or use a scope stored when the job was created) rather than trusting stale payloads.

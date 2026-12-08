@@ -3,8 +3,8 @@ import { defineConfig } from "playwright/test";
 /**
  * End-to-end tests run against the running local dev stack
  * (`scripts/dev-up.sh` / docker compose): the app on localhost:4000 and
- * Mailpit on 11125, with the seeded demo workspace. CI does not run them
- * yet (it would need Mailpit and a seeded database in CI).
+ * Mailpit on 11125 (override with MAILPIT_URL), with the seeded demo workspace.
+ * CI starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
  */
 export default defineConfig({
   testDir: "e2e",
