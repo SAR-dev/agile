@@ -62,7 +62,7 @@ function toView(issue: IssueSummary): IssueView {
 }
 
 // The header reads the project's active sprint; start and complete are wired
-// through SprintActions (Phase 8).
+// through SprintActions.
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function formatDay(value: string | null): string | null {

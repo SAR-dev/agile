@@ -223,7 +223,7 @@ export function Topbar({
   );
 }
 
-/** Full shell: rail | sidebar | (topbar over content). Phone layouts collapse the sidebar (see pages-plan section 12). */
+/** Full shell: rail | sidebar | (topbar over content). Phone layouts collapse the sidebar (see docs/architecture.md). */
 export function AppShell({
   rail,
   sidebar,

@@ -1,7 +1,7 @@
 # Project: lightweight Jira + wiki (invitation-only, self-hosted)
 
-Plan: `docs/project-plan.md` is the source of truth. The current phase and its tasks are in `docs/phase.md`.
-Read the plan section named in the task before writing code. If code and plan disagree, stop and ask.
+Docs: `docs/architecture.md` describes how the app works; `docs/decisions.md` explains why.
+Read the relevant doc before writing code. If code and docs disagree, update the docs in the same change.
 
 ## Stack
 
@@ -37,10 +37,11 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 `project-conventions`, `testing`, `deploy-selfhost`, `db-schema-drizzle`, `auth-and-sessions`, `permissions`, `sprints-and-ranking`, `design-system`.
 Use `design-system` (Warm Paper tokens, components, patterns) for every UI change, with `frontend-design` for new screens.
 
-## Where to look in docs/project-plan.md
+## Documentation map
 
-Access model: section 4 | Database: section 5 | Phases: section 6 | Design tokens: `design-system` skill (supersedes section 7 colors)
-Security checklist: section 8 | Hosting: section 9 | AI-assisted workflow: section 13
+Runtime and request lifecycle, auth, permissions, data model, core flows: `docs/architecture.md`
+Design tokens and component rules: `design-system` skill | End-user flows: `docs/user-guide.md`
+Rationale and non-goals: `docs/decisions.md` | Deployment, backup and restore: `docs/runbook.md`
 
 ## Tools
 

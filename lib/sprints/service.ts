@@ -22,7 +22,7 @@ export type ActiveSprintView = {
 
 /**
  * The project's active sprint with board summary stats, or null when the
- * project has no active sprint. Read-only: start/complete belong to Phase 8.
+ * project has no active sprint. Read-only; lifecycle changes live in this service.
  */
 export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey: string): Promise<ActiveSprintView | null> {
   assertCan(ctx, "issue:view", { workspaceId });

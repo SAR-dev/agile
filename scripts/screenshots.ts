@@ -19,7 +19,7 @@ const email = "owner@example.test";
 const loginCode = "424242";
 const inviteToken = "screenshot-invite-token";
 
-/** Every page in docs/pages-plan.md, plus the component showcase. */
+/** Every app route (see docs/user-guide.md), plus the component showcase. */
 const ROUTES: readonly string[] = [
   "/",
   "/showcase",

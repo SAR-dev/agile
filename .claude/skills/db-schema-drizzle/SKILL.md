@@ -6,7 +6,7 @@ description: Database rules and Drizzle ORM patterns for the lightweight Jira + 
 
 # Database and Drizzle
 
-The schema is designed and finalized in `docs/project-plan.md` section 5. Implement it as written; if something there looks wrong, stop and ask rather than quietly changing it.
+The live schema is described in `docs/architecture.md` (Data model) and defined in `db/schema/*.ts`. If the docs and the schema disagree, stop and ask rather than quietly changing it.
 
 ## Layout
 
@@ -18,12 +18,12 @@ db/index.ts       drizzle client
 db/seed.ts        demo data (never real people)
 ```
 
-## Conventions (match section 5.1)
+## Conventions
 
 - Primary keys: `uuid("id").primaryKey().defaultRandom()`. Join tables use composite primary keys.
 - Timestamps: `timestamp("created_at", { withTimezone: true }).notNull().defaultNow()`. Mutable tables also have `updated_at`, kept by the shared `set_updated_at()` trigger.
 - Emails: `citext` via a Drizzle `customType`; always stored lowercase.
-- Enums: `pgEnum` in `enums.ts`, exactly the values from section 5.2.
+- Enums: `pgEnum` in `enums.ts`, matching the values created in `db/migrations/`.
 - Rich text: `jsonb` plus a plain-text twin column (`description_text`, `body_text`, `content_text`) written in the same transaction.
 - Ordering: `rank text COLLATE "C"` (fractional indexing). Use one helper `rankBetween(a, b)` from `lib/rank.ts` (built on the `fractional-indexing` package). Never renumber a whole list on a normal move.
 - Soft delete: issues, comments, pages, page comments, attachments use `deleted_at`. Every read goes through `notDeleted(table)`; never hard-delete these rows in app code.
@@ -38,7 +38,7 @@ db/seed.ts        demo data (never real people)
 5. A human reviews every migration before it is applied anywhere else.
    Never edit a migration that has already been applied; add a new one.
 
-## Rules that live in the database (section 5.5)
+## Rules that live in the database
 
 Partial unique index for one active sprint per project; CHECK constraints for epic and subtask parents; trigger `issues_validate_parent`; trigger setting `resolved_at`; reply-depth triggers on `comments` and `page_comments`; page parent same-space trigger; canonical ordering CHECK for `relates` links; attachment single-parent CHECK. When you implement one, also write a test that tries to break it with raw SQL.
 
@@ -64,7 +64,7 @@ The returned value is the number to use. Add a test that creates issues concurre
 
 ## Search columns
 
-`search_vector` columns are generated in SQL (section 5.6, `simple` configuration). Do not maintain them in application code. Issue keys such as `ENG-42` are resolved by direct lookup (project key and number), not by full-text search.
+`search_vector` columns are generated in SQL (`simple` configuration; see `docs/architecture.md`). Do not maintain them in application code. Issue keys such as `ENG-42` are resolved by direct lookup (project key and number), not by full-text search.
 
 ## Adding a table: checklist
 

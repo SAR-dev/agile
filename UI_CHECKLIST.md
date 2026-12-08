@@ -1,4 +1,4 @@
-# Phase 9 UI confirmation checklist
+# UI confirmation checklist
 
 Board, list views, search and command palette. Reviewed at **1280px**; tick when the layout, labels, states and interactions are correct. `Data` shows whether a screen reads real Postgres data.
 

@@ -51,7 +51,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 - Light theme only: never write `dark:` classes. Use token classes (`bg-background`, `text-muted-foreground`, `border`), not raw hex or arbitrary values.
 - Compact density: 13px body text, 28-32px controls, 8px radius (Warm Paper). The `design-system` skill is the source of truth for tokens, sizes and components; copy sizes from existing components in `components/ui`.
 - Use shadcn/ui components before creating new ones. Icons come from `lucide-react` at 16px.
-- Do not use `localStorage` for application data. Server state is the source of truth; use TanStack Query for client caching.
+- Do not use `localStorage` as the source of truth for application data. Server state wins; use TanStack Query for client caching. Editor drafts and saved filters are the explicit exceptions (see `docs/architecture.md`).
 - Wiki and issue content is stored as TipTap JSON plus a plain-text twin column; never render stored HTML directly.
 
 ## TypeScript and Biome
@@ -84,4 +84,4 @@ Conventional commits, one task per commit: `feat(issues): add create issue actio
 - Query a workspace-owned table without a workspace condition.
 - Put secrets, real emails, or production URLs in code, tests, or fixtures.
 - Disable a Biome rule or TypeScript check to make something pass; fix the cause or ask.
-- Leave TODO comments without an issue key or a note in `docs/phase.md`.
+- Leave TODO comments without an issue key or a note in `docs/decisions.md`.

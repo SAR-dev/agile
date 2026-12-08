@@ -6,21 +6,16 @@ description: Sprint lifecycle and backlog ranking rules for the lightweight Jira
 
 # Sprints and Ranking
 
-Source of truth: `docs/project-plan.md` section 6 (Phase 8) and section 5 (schema). The schema is
-already built (`db/schema/sprints.ts`, migration 0002 partial unique index). Phase 8 replaces the
-mocked sprint descriptors with a real service.
+Source of truth: `docs/architecture.md` (Sprints and backlog) and `docs/decisions.md`.
 
-## Current state (what is mock, what is real)
+## Current state
 
 - **Real:** `sprints` and `sprint_issue_history` tables, `issues.sprint_id` + `issues.rank`,
   `sprints_one_active_per_project_idx` (partial unique index, `state = 'active'`),
-  `lib/rank.ts` (`rankBetween`), `listIssues` with a `sprintId` filter, the backlog page layout
-  (`app/w/[ws]/p/[key]/backlog/page.tsx` — real issues, mock sprint metadata),
-  `BurndownChart`, `ScopeChangeList`, `StatTile` components.
-- **Mock (replace in Phase 8):** `MOCK_SPRINTS` in `backlog/page.tsx`, the sprints list page
-  (`app/w/[ws]/p/[key]/sprints/page.tsx` uses `mockApi`), the sprint report page
-  (`app/w/[ws]/p/[key]/sprints/[id]/page.tsx` uses `mockApi`), and the "toast-only" sprint planning
-  note in `backlog-actions-client.tsx`.
+  `lib/rank.ts` (`rankBetween`), `lib/sprints/service.ts` (create, update, delete, start,
+  complete, rollover and burndown), `app/actions/sprints.ts`, and the board, backlog, sprints
+  list and sprint report pages reading Postgres.
+- No sprint UI mocks remain; `SprintActions` replaces the earlier toast-only placeholders.
 
 ## Sprint lifecycle
 
@@ -53,7 +48,7 @@ mocked sprint descriptors with a real service.
 - Every membership change writes an `issue_events` row (`sprint_changed`) and keeps
   `updated_at` current via the trigger.
 
-## The move transaction (plan section 5.6, rule 3)
+## The move transaction (see `docs/architecture.md`)
 
 One transaction: close the old open history row (if any) → update `issues.sprint_id` (and `rank`)
 → insert the new open history row (if any) → move subtasks → write `issue_events`. On unique
@@ -101,5 +96,5 @@ violation or permission error, roll back. Authorization: `can(ctx, "issue", "upd
   complete with rollover; assert exactly one open history row per issue, correct outcomes,
   `estimate_at_add`/`estimate_at_end`, subtask follow, one-active enforcement (second start
   rejected with a friendly error), rank ordering stable across moves.
-- No UI mocks for sprints after Phase 8: delete `MOCK_SPRINTS` and the `mockApi` usage from the
+- No UI mocks for sprints: do not reintroduce `MOCK_SPRINTS` or `mockApi` on the
   sprints list/report pages; the seeded demo workspace gets its sprints from the seed if useful.

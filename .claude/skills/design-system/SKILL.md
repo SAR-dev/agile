@@ -6,7 +6,7 @@ description: The "Warm Paper" design system for the Jira + wiki app (tokens, den
 
 # Design system: Warm Paper
 
-Warm Paper replaces the Jira-blue tokens in `docs/project-plan.md` section 7 (section 7 still defines the density idea and layout; this skill wins on color, font, and radius). Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
+Warm Paper is the only visual system: this skill wins on color, font, radius and density. Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
 
 ## Principles
 

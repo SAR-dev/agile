@@ -6,7 +6,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 /**
- * The Phase 8 acceptance path: plan a sprint, start it, put an issue in it, complete
+ * The sprint acceptance path: plan a sprint, start it, put an issue in it, complete
  * it and watch the unfinished issue roll back to the backlog.
  */
 test("plans, starts and completes a sprint", async ({ page }) => {
