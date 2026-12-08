@@ -1,0 +1,113 @@
+import { expect, type Page, test } from "playwright/test";
+import { createIssueWithKeyboard, signIn } from "./helpers";
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await signIn(context, baseURL ?? "http://localhost:4000");
+});
+
+async function pasteHtml(page: Page, html: string): Promise<void> {
+  await page.locator(".ProseMirror").evaluate((element, markup) => {
+    const data = new DataTransfer();
+    data.setData("text/html", markup);
+    data.setData("text/plain", markup);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, html);
+}
+
+async function choose(page: Page, field: RegExp, option: string): Promise<void> {
+  await page.getByRole("button", { name: field }).first().click();
+  const matcher = new RegExp(`\\b${option}\\b`);
+  await page
+    .getByRole("menuitemradio", { name: matcher })
+    .or(page.getByRole("option", { name: matcher }))
+    .first()
+    .click();
+}
+
+test("E2: issue fields and formatted description persist after reload", async ({ page }) => {
+  const summary = `Fields ${Date.now()}`;
+  const key = await createIssueWithKeyboard(page, summary);
+  await page.goto(`/w/demo/issues/${key}`);
+  await page.waitForLoadState("networkidle");
+
+  await page.getByRole("button", { name: /^Edit title:/ }).click();
+  await page.getByLabel("Issue title").fill(`${summary} renamed`);
+  await page.getByLabel("Issue title").press("Enter");
+  await expect(page.getByRole("heading", { name: `${summary} renamed` })).toBeVisible();
+
+  await choose(page, /^Status:/, "In progress");
+  await choose(page, /^Priority:/, "High");
+  await choose(page, /^Issue type:/, "Bug");
+  await choose(page, /^Assignee:/, "Demo Member");
+  await choose(page, /^Estimate \(points\):/, "3");
+  await page.getByRole("button", { name: /^Due date:/ }).click();
+  await page.getByRole("textbox", { name: "Due date" }).fill("2026-12-24");
+  await expect(page.getByRole("button", { name: /^Status: In progress/ }).first()).toBeVisible();
+
+  // Reload so the editor's expectedUpdatedAt matches all field changes above.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /^Edit$/ })
+    .first()
+    .click();
+  await pasteHtml(page, "<p>Description with <strong>bold</strong> text.</p>");
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { name: `${summary} renamed` })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Status: In progress/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Priority: High/ }).first()).toBeVisible();
+  await expect(page.locator("strong", { hasText: "bold" }).first()).toBeVisible();
+});
+
+test("E4/E5: comments support reply, edit, delete, reaction and mention notifications", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Comments ${Date.now()}`);
+  await page.goto(`/w/demo/issues/${key}`);
+  const comment = `mention @member@example.test ${Date.now()}`;
+  await page.getByLabel("Write a comment").fill(comment);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText(comment).last()).toBeVisible();
+
+  const item = page.getByRole("article").filter({ hasText: comment }).last();
+  await item.getByRole("button", { name: "Reply to comment" }).click();
+  await item.getByLabel("Write a reply").fill("a reply");
+  await item.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.getByText("a reply")).toBeVisible();
+
+  await item.getByRole("button", { name: "Edit comment" }).click();
+  await item.getByRole("textbox", { name: "Edit comment" }).fill(`${comment} edited`);
+  await item.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(`${comment} edited`)).toBeVisible();
+
+  await page.getByRole("button", { name: "React to comment" }).first().click();
+  await page.locator('[role="menuitem"]').first().click();
+  await item.getByRole("button", { name: "Delete comment" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText(`${comment} edited`)).toHaveCount(0);
+});
+
+test("E13: pasted scripts and javascript links never execute on the issue view", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __xssHit: boolean }).__xssHit = false;
+  });
+  const key = await createIssueWithKeyboard(page, `XSS ${Date.now()}`);
+  await page.goto(`/w/demo/issues/${key}`);
+  await page
+    .getByRole("button", { name: /^Edit$/ })
+    .first()
+    .click();
+  await pasteHtml(
+    page,
+    '<script>window.__xssHit=true</script><img src=x onerror="window.__xssHit=true"><a href="javascript:window.__xssHit=true">click</a>',
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).first().click();
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+
+  await expect(page.locator(".ProseMirror script")).toHaveCount(0);
+  await expect(page.locator(".ProseMirror img[onerror]")).toHaveCount(0);
+  await expect(page.locator('.ProseMirror a[href^="javascript:"]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __xssHit: boolean }).__xssHit)).toBe(false);
+});

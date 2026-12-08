@@ -1,0 +1,266 @@
+import { authenticator } from "otplib";
+import { Client } from "pg";
+import { codeHash, encryptSecret, newToken, randomRecoveryCode, recoveryHash, sha256Hex } from "../lib/auth/crypto";
+import { TEST_DATABASE_URL } from "./db-guard";
+
+type Db = Client;
+
+async function withDb<T>(work: (client: Db) => Promise<T>): Promise<T> {
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Insert a deterministic login code (defaults to a valid, unused code). */
+export async function insertLoginCode(
+  email: string,
+  options: { code?: string; expiresInMinutes?: number; ageMinutes?: number; attempts?: number } = {},
+): Promise<string> {
+  const code = options.code ?? "424242";
+  const token = newToken();
+  return withDb(async (client) => {
+    await client.query("DELETE FROM login_codes WHERE email = $1", [email]);
+    await client.query(
+      `INSERT INTO login_codes (email, code_hash, token_hash, expires_at, created_at, attempts)
+       VALUES ($1, $2, $3, now() + ($4 * interval '1 minute'), now() - ($5 * interval '1 minute'), $6)`,
+      [email, codeHash(email, code), sha256Hex(token), options.expiresInMinutes ?? 10, options.ageMinutes ?? 0, options.attempts ?? 0],
+    );
+    return token;
+  });
+}
+
+/** Insert a magic-link code with a known raw token. */
+export async function insertMagicToken(email: string, options: { expire?: boolean } = {}): Promise<string> {
+  const token = newToken();
+  await withDb(async (client) => {
+    await client.query("DELETE FROM login_codes WHERE email = $1", [email]);
+    await client.query(
+      `INSERT INTO login_codes (email, code_hash, token_hash, expires_at, created_at)
+       VALUES ($1, $2, $3, now() + CASE WHEN $4 THEN interval '-1 minute' ELSE interval '10 minutes' END, now())`,
+      [email, codeHash(email, "000000"), sha256Hex(token), options.expire ?? false],
+    );
+  });
+  return token;
+}
+
+export type InviteOptions = {
+  token?: string;
+  expiresInDays?: number;
+  revoked?: boolean;
+  accepted?: boolean;
+  role?: "owner" | "member";
+  email?: string;
+};
+
+/** Insert an invite with a known link; expiresAt/revokedAt can simulate bad links. */
+export async function insertInvite(slug: string, options: InviteOptions = {}): Promise<string> {
+  const token = options.token ?? newToken();
+  const email = options.email ?? `invited-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.test`;
+  await withDb(async (client) => {
+    const inviter = await client.query<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.test' LIMIT 1");
+    const workspace = await client.query<{ id: string }>("SELECT id FROM workspaces WHERE slug = $1 LIMIT 1", [slug]);
+    const invitedBy = inviter.rows[0]?.id;
+    const workspaceId = workspace.rows[0]?.id;
+    if (!invitedBy || !workspaceId) throw new Error(`Cannot create invite fixture for ${slug}`);
+    await client.query(
+      `INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at, accepted_at, revoked_at)
+       VALUES ($1, $2, $3, $4, $5, now() + ($6 * interval '1 day'), $7, $8)`,
+      [
+        workspaceId,
+        email,
+        options.role ?? "member",
+        sha256Hex(token),
+        invitedBy,
+        options.expiresInDays ?? 7,
+        options.accepted ? new Date() : null,
+        options.revoked ? new Date() : null,
+      ],
+    );
+  });
+  return token;
+}
+
+/** A user with no system role and a workspace membership. */
+export async function createPlainUser(email: string, name: string, slug = "demo"): Promise<void> {
+  await addMember(email, name, slug);
+  await withDb(async (client) => {
+    await client.query("UPDATE users SET system_role = 'user', totp_enabled = false WHERE email = $1", [email]);
+  });
+}
+
+/** Add a plain user to a workspace, for member/outsider browser contexts. */
+export async function addMember(email: string, name: string, slug: string, role: "owner" | "member" = "member"): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING", [email, name]);
+    await client.query("INSERT INTO user_settings (user_id) SELECT id FROM users WHERE email = $1 ON CONFLICT DO NOTHING", [email]);
+    await client.query(
+      `INSERT INTO memberships (workspace_id, user_id, role, joined_at)
+       SELECT w.id, u.id, $3, now() FROM workspaces w JOIN users u ON u.email = $1 WHERE w.slug = $2
+       ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+      [email, slug, role],
+    );
+  });
+}
+
+/** Enable 2FA for a regular user without going through their browser session. */
+export async function enableTotpForUser(email: string): Promise<string> {
+  const secret = authenticator.generateSecret();
+  await withDb(async (client) => {
+    const user = await client.query<{ id: string }>("SELECT id FROM users WHERE email = $1 LIMIT 1", [email]);
+    const id = user.rows[0]?.id;
+    if (!id) throw new Error(`No user ${email}`);
+    await client.query("UPDATE users SET totp_secret_enc = $1, totp_enabled = true, totp_last_used_step = NULL WHERE id = $2", [
+      encryptSecret(secret),
+      id,
+    ]);
+    await client.query("DELETE FROM recovery_codes WHERE user_id = $1", [id]);
+    for (let i = 0; i < 10; i += 1) {
+      const code = randomRecoveryCode();
+      await client.query("INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1, $2)", [id, recoveryHash(id, code)]);
+    }
+  });
+  return secret;
+}
+
+/** Test-only: clear a rate-limit key prefix (e.g. `totp:`). */
+export async function clearRateLimits(prefix: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("DELETE FROM rate_limits WHERE key LIKE $1", [`${prefix}%`]);
+  });
+}
+
+/** Test-only: allow a fresh TOTP step to be reused immediately after setup. */
+export async function clearTotpLastUsedStep(email: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("UPDATE users SET totp_last_used_step = NULL WHERE email = $1", [email]);
+  });
+}
+
+/** 500 issues in a dedicated project for the documented scale limit check. */
+export async function seedScaleProject(key: string): Promise<void> {
+  await withDb(async (client) => {
+    const workspace = await client.query<{ id: string }>("SELECT id FROM workspaces WHERE slug = 'demo' LIMIT 1");
+    const owner = await client.query<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.test' LIMIT 1");
+    const workspaceId = workspace.rows[0]?.id;
+    const reporterId = owner.rows[0]?.id;
+    if (!workspaceId || !reporterId) throw new Error("Missing demo workspace/owner for scale fixture");
+    const project = await client.query<{ id: string }>(
+      `INSERT INTO projects (workspace_id, key, name, next_issue_number)
+       VALUES ($1, $2, 'Scale project', 501)
+       ON CONFLICT (workspace_id, key) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
+      [workspaceId, key],
+    );
+    const projectId = project.rows[0]?.id;
+    if (!projectId) throw new Error("Scale project fixture failed");
+    await client.query("DELETE FROM issues WHERE project_id = $1", [projectId]);
+    await client.query(
+      `INSERT INTO issues (project_id, number, title, reporter_id, rank)
+       SELECT $1, i, 'Scale issue ' || i, $2, 'r' || lpad(i::text, 6, '0')
+       FROM generate_series(1, 500) AS i`,
+      [projectId, reporterId],
+    );
+  });
+}
+
+export async function deleteScaleProject(key: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("DELETE FROM projects WHERE key = $1 AND workspace_id = (SELECT id FROM workspaces WHERE slug = 'demo')", [key]);
+  });
+}
+
+export async function setAnnouncementEndsAt(message: string, past: boolean): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      "UPDATE announcements SET ends_at = CASE WHEN $2 THEN now() - interval '1 hour' ELSE now() + interval '1 day' END WHERE message = $1",
+      [message, past],
+    );
+  });
+}
+
+export async function countAdminAudit(action: string, slug: string): Promise<number> {
+  return withDb(async (client) => {
+    const rows = await client.query<{ total: string }>(
+      `SELECT count(*)::text AS total FROM admin_audit
+       WHERE action = $1 AND (detail->>'slug') = $2 AND created_at > now() - interval '10 minutes'`,
+      [action, slug],
+    );
+    return Number(rows.rows[0]?.total ?? 0);
+  });
+}
+
+/** A workspace with exactly one owner, for last-owner guard checks. */
+export async function createSingleOwnerWorkspace(slug: string, ownerEmail: string): Promise<void> {
+  await withDb(async (client) => {
+    const owner = await client.query<{ id: string }>("SELECT id FROM users WHERE email = $1 LIMIT 1", [ownerEmail]);
+    const id = owner.rows[0]?.id;
+    if (!id) throw new Error(`No user ${ownerEmail}`);
+    await client.query(`INSERT INTO workspaces (slug, name, created_by) VALUES ($1, $2, $3) ON CONFLICT (slug) DO NOTHING`, [
+      slug,
+      "Single Owner Workspace",
+      id,
+    ]);
+    await client.query(
+      `INSERT INTO memberships (workspace_id, user_id, role, joined_at)
+       SELECT id, $2, 'owner', now() FROM workspaces WHERE slug = $1 ON CONFLICT DO NOTHING`,
+      [slug, id],
+    );
+  });
+}
+
+/** A system admin with no TOTP secret, to verify the mandatory-2FA gate. */
+export async function createAdminWithoutTotp(email: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO users (email, name, system_role) VALUES ($1, 'E2E Admin No TOTP', 'admin') ON CONFLICT (email) DO NOTHING`,
+      [email],
+    );
+    await client.query("UPDATE users SET system_role = 'admin', totp_enabled = false, totp_secret_enc = NULL WHERE email = $1", [email]);
+    await client.query("INSERT INTO user_settings (user_id) SELECT id FROM users WHERE email = $1 ON CONFLICT DO NOTHING", [email]);
+  });
+}
+
+export async function setEmailDigest(email: string, digest: "off" | "daily"): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO user_settings (user_id, email_digest) SELECT id, $2 FROM users WHERE email = $1
+       ON CONFLICT (user_id) DO UPDATE SET email_digest = EXCLUDED.email_digest`,
+      [email, digest],
+    );
+  });
+}
+
+/** A ready attachment row for authorization checks (no object is uploaded). */
+export async function createAttachment(slug: string, uploaderEmail: string, filename: string): Promise<string> {
+  return withDb(async (client) => {
+    const owner = await client.query<{ id: string }>("SELECT id FROM users WHERE email = $1 LIMIT 1", [uploaderEmail]);
+    const workspace = await client.query<{ id: string }>("SELECT id FROM workspaces WHERE slug = $1 LIMIT 1", [slug]);
+    const uploaderId = owner.rows[0]?.id;
+    const workspaceId = workspace.rows[0]?.id;
+    if (!uploaderId || !workspaceId) throw new Error(`Cannot create attachment fixture for ${slug}`);
+    const storageKey = `fixtures/${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+    const row = await client.query<{ id: string }>(
+      `INSERT INTO attachments (workspace_id, uploader_id, filename, mime_type, size_bytes, storage_key, status)
+       VALUES ($1, $2, $3, 'text/plain', 12, $4, 'ready') RETURNING id`,
+      [workspaceId, uploaderId, filename, storageKey],
+    );
+    const id = row.rows[0]?.id;
+    if (!id) throw new Error("Attachment fixture failed");
+    return id;
+  });
+}
+
+export async function archiveWorkspace(slug: string, archived: boolean): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("UPDATE workspaces SET archived_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE slug = $1", [slug, archived]);
+  });
+}
+
+export async function setAttachmentQuota(slug: string, bytes: number | null): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("UPDATE workspaces SET attachment_quota_bytes = $2 WHERE slug = $1", [slug, bytes]);
+  });
+}

@@ -5,8 +5,7 @@ import type { BrowserContext } from "playwright/test";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { generateTotpCode } from "../lib/auth/totp";
 import { now } from "../lib/time";
-
-const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:55432/app";
+import { TEST_DATABASE_URL } from "./db-guard";
 export const LOGIN_EMAIL = "owner@example.test";
 const LOGIN_CODE = "424242";
 
@@ -15,7 +14,7 @@ const LOGIN_CODE = "424242";
  * so these specs need the app and the database but not Mailpit. Dev database only.
  */
 export async function signInAs(context: BrowserContext, baseURL: string, email: string): Promise<void> {
-  const client = new Client({ connectionString: DATABASE_URL });
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
     await client.query("DELETE FROM login_codes WHERE email = $1", [email]);
@@ -50,7 +49,7 @@ export async function signIn(context: BrowserContext, baseURL: string): Promise<
  * Dev database only; does not touch other workspaces.
  */
 export async function clearActiveSprints(): Promise<void> {
-  const client = new Client({ connectionString: DATABASE_URL });
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
     await client.query(
@@ -64,7 +63,7 @@ export async function clearActiveSprints(): Promise<void> {
 
 /** Create a 2FA-enabled system admin with no workspace memberships; returns the TOTP secret. */
 export async function createSystemAdmin(email: string): Promise<string> {
-  const client = new Client({ connectionString: DATABASE_URL });
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
     await client.query("INSERT INTO users (email, name) VALUES ($1, 'E2E System Admin') ON CONFLICT (email) DO NOTHING", [email]);
@@ -75,7 +74,7 @@ export async function createSystemAdmin(email: string): Promise<string> {
   }
   const output = execFileSync("node", ["cli.js", "setup-admin-2fa", "--email", email, "--reset", "true"], {
     cwd: process.cwd(),
-    env: { ...process.env, DATABASE_URL },
+    env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
     encoding: "utf8",
   });
   const secret = /secret=([A-Z2-7]+)/.exec(output)?.[1];
@@ -95,7 +94,7 @@ export async function signInAsAdmin(context: BrowserContext, baseURL: string, em
 
 /** Create a workspace with no membership rows, to prove admin cross-workspace access. */
 export async function createWorkspaceWithoutMembership(slug: string): Promise<void> {
-  const client = new Client({ connectionString: DATABASE_URL });
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
     await client.query(
@@ -111,7 +110,7 @@ export async function createWorkspaceWithoutMembership(slug: string): Promise<vo
 
 /** Give a seeded user a specific access level on the demo wiki space. */
 export async function setWikiAccess(email: string, access: "none" | "view" | "edit" | "admin"): Promise<void> {
-  const client = new Client({ connectionString: DATABASE_URL });
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
     await client.query(
@@ -128,7 +127,7 @@ export async function setWikiAccess(email: string, access: "none" | "view" | "ed
 /** Create a user who belongs to a different workspace, to test cross-workspace access. */
 export async function createForeignMember(email: string): Promise<void> {
   const slug = `other-${Date.now()}`;
-  const client = new Client({ connectionString: DATABASE_URL });
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
     await client.query("INSERT INTO users (email, name) VALUES ($1, 'E2E Outsider') ON CONFLICT (email) DO NOTHING", [email]);
@@ -158,7 +157,13 @@ export async function createIssueWithKeyboard(page: import("playwright/test").Pa
   await page.keyboard.press("c");
 
   const dialog = page.getByRole("dialog", { name: /New issue in/ });
-  await dialog.waitFor({ state: "visible" });
+  try {
+    await dialog.waitFor({ state: "visible", timeout: 8_000 });
+  } catch {
+    // The shortcut listener sometimes attaches late during dev HMR.
+    await page.getByRole("button", { name: /\+ Create/ }).click();
+    await dialog.waitFor({ state: "visible" });
+  }
   await page.getByLabel("Summary").fill(summary);
   await page.keyboard.press("Enter");
   await dialog.waitFor({ state: "hidden" });

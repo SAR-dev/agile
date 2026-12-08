@@ -42,7 +42,7 @@ async function openIssuePage(page: Page, summary: string): Promise<string> {
   return key;
 }
 
-test("saves a description that contains a pasted image (1)", async ({ page }) => {
+test("saves a description that contains a pasted image", async ({ page }) => {
   await openIssuePage(page, `Image description ${Date.now()}`);
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -61,7 +61,7 @@ test("saves a description that contains a pasted image (1)", async ({ page }) =>
   await expect(page.locator(".ProseMirror", { hasText: marker })).toBeVisible();
 });
 
-test("the side sheet reflects a comment, an upload and repeated saves without a reload (2)", async ({ page }) => {
+test("the side sheet reflects a comment, an upload and repeated saves without a reload", async ({ page }) => {
   const key = await createIssueWithKeyboard(page, `Sheet freshness ${Date.now()}`);
   await page.goto(`/w/demo/p/DEMO/issues?selected=${key}`);
   await page.waitForLoadState("networkidle");
@@ -96,7 +96,7 @@ test("the side sheet reflects a comment, an upload and repeated saves without a 
   await expect(page.getByText(/changed while you were editing/)).toHaveCount(0);
 });
 
-test("a file dropped on the attachment box is uploaded once, and one dropped elsewhere once (4)", async ({ page }) => {
+test("a file dropped on the attachment box is uploaded once, and one dropped elsewhere once", async ({ page }) => {
   await openIssuePage(page, `Drop twice ${Date.now()}`);
 
   const onBox = `drop-box-${Date.now()}.txt`;
@@ -113,7 +113,7 @@ test("a file dropped on the attachment box is uploaded once, and one dropped els
   await expect(page.getByRole("button", { name: `Delete ${elsewhere}` })).toHaveCount(1);
 });
 
-test("the create dialog keeps the description draft across Esc and a reload (5)", async ({ page }) => {
+test("the create dialog keeps the description draft across Esc and a reload", async ({ page }) => {
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   await page.keyboard.press("c");
@@ -144,7 +144,7 @@ test("the create dialog keeps the description draft across Esc and a reload (5)"
   await expect(dialog.locator(".ProseMirror")).toContainText(body);
 });
 
-test("the create dialog stages pasted and dropped files and attaches them on create (6)", async ({ page }) => {
+test("the create dialog stages pasted and dropped files and attaches them on create", async ({ page }) => {
   await page.goto("/w/demo/p/DEMO/board");
   await page.waitForLoadState("networkidle");
   await page.keyboard.press("c");
@@ -172,7 +172,7 @@ test("the create dialog stages pasted and dropped files and attaches them on cre
   await expect(page.getByRole("button", { name: /Delete screenshot-.*\.png/ })).toBeVisible();
 });
 
-test("shows each of Status, Assignee and Priority once on a phone and on a desktop (8)", async ({ page }) => {
+test("shows each of Status, Assignee and Priority once on a phone and on a desktop", async ({ page }) => {
   const key = await createIssueWithKeyboard(page, `Pickers once ${Date.now()}`);
   for (const size of [
     { width: 390, height: 844 },
@@ -181,8 +181,9 @@ test("shows each of Status, Assignee and Priority once on a phone and on a deskt
     await page.setViewportSize(size);
     await page.goto(`/w/demo/issues/${key}`);
     await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: /^(Status|Assignee|Priority):/ })).toHaveCount(3);
     for (const label of ["Status", "Assignee", "Priority"]) {
-      await expect(page.getByText(label, { exact: true }).locator("visible=true")).toHaveCount(1);
+      await expect(page.getByRole("button", { name: new RegExp(`^${label}:`) })).toHaveCount(1);
     }
   }
 });

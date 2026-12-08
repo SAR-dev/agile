@@ -97,24 +97,43 @@ test("the sprint report rejects a bad id and renders a real one", async ({ page 
 
 test("core pages load without uncaught client errors", async ({ page }) => {
   const errors: string[] = [];
+  let currentRoute = "";
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => {
     // Chrome blocks beforeunload dialogs for script-driven navigation; the app's
     // unsaved-change warning is exercised separately and is not a page error.
-    if (message.type() === "error" && !message.text().includes("beforeunload")) errors.push(message.text());
+    // Admin routes return an intentional 404 for this non-admin session.
+    const expectedAdmin404 = currentRoute.startsWith("/admin") && message.text().includes("404");
+    if (message.type() === "error" && !message.text().includes("beforeunload") && !expectedAdmin404) {
+      errors.push(message.text());
+    }
   });
-  for (const route of [
-    "/w/demo",
-    "/w/demo/p/DEMO/board",
-    "/w/demo/p/DEMO/backlog",
-    "/w/demo/p/DEMO/issues",
-    "/w/demo/issues/DEMO-1",
-    "/w/demo/wiki/DOCS",
-    "/w/demo/search?q=DEMO-1",
-    "/w/demo/settings/members",
-  ]) {
+  // Admin routes are deliberately checked as 404 for this non-admin session;
+  // the admin-lifecycle spec covers the signed-in admin view.
+  for (const [route, status] of [
+    ["/w/demo", 200],
+    ["/w/demo/p/DEMO/board", 200],
+    ["/w/demo/p/DEMO/backlog", 200],
+    ["/w/demo/p/DEMO/issues", 200],
+    ["/w/demo/issues/DEMO-1", 200],
+    ["/w/demo/wiki/DOCS", 200],
+    ["/w/demo/search?q=DEMO-1", 200],
+    ["/w/demo/notifications", 200],
+    ["/w/demo/p/DEMO/sprints", 200],
+    ["/w/demo/p/DEMO/epics", 200],
+    ["/w/demo/settings/members", 200],
+    ["/account/profile", 200],
+    ["/account/security", 200],
+    ["/account/notifications", 200],
+    ["/admin", 404],
+    ["/admin/users", 404],
+    ["/admin/workspaces", 404],
+    ["/admin/health", 404],
+    ["/admin/announcements", 404],
+  ] as const) {
+    currentRoute = route;
     const response = await page.goto(route);
-    expect(response?.ok(), `${route} returned ${response?.status()}`).toBe(true);
+    expect(response?.status(), `${route} returned ${response?.status()}`).toBe(status);
     await page.waitForLoadState("networkidle");
   }
   expect(errors).toEqual([]);

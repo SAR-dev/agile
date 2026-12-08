@@ -1,0 +1,98 @@
+import { Client } from "pg";
+import { expect, type Locator, test } from "playwright/test";
+import { TEST_DATABASE_URL } from "./db-guard";
+import { clearActiveSprints, createIssueWithKeyboard, signIn } from "./helpers";
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await signIn(context, baseURL ?? "http://localhost:4000");
+});
+
+const column = (page: import("playwright/test").Page, name: string) => page.locator('[data-slot="board-column"]').filter({ hasText: name });
+
+async function drag(page: import("playwright/test").Page, handle: Locator, target: Locator): Promise<void> {
+  await handle.scrollIntoViewIfNeeded();
+  await target.scrollIntoViewIfNeeded();
+  await handle.hover();
+  const source = await handle.boundingBox();
+  const destination = await target.boundingBox();
+  if (!source || !destination) throw new Error("Drag source or target has no bounding box");
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  // dnd-kit's activation constraint needs a small move before the real drag.
+  await page.mouse.move(source.x + source.width / 2 + 12, source.y + source.height / 2 + 12, { steps: 3 });
+  await page.waitForTimeout(300);
+  await page.mouse.move((source.x + destination.x) / 2, destination.y + 80, { steps: 10 });
+  await page.waitForTimeout(150);
+  await page.mouse.move(destination.x + destination.width / 2, destination.y + 40, { steps: 40 });
+  await page.waitForTimeout(500);
+  await page.mouse.up();
+}
+
+test("F1: board columns render and dragging a card changes and persists its status", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `DnD ${Date.now()}`);
+  await expect(column(page, "To do")).toBeVisible();
+  await expect(column(page, "In progress")).toBeVisible();
+  await expect(column(page, "Done")).toBeVisible();
+
+  const card = column(page, "To do").locator('[data-slot="sortable-board-card"]').filter({ hasText: key });
+  await expect(card).toBeVisible();
+  const dropzone = column(page, "In progress").locator('[data-slot="board-column-dropzone"]');
+  await drag(page, card.getByRole("button", { name: /^Drag / }), dropzone);
+  await expect(page.getByText(`${key} moved to In progress`)).toBeVisible({ timeout: 10_000 });
+
+  await page.reload();
+  await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: key })).toBeVisible();
+});
+
+test("F2: backlog drag reorders issues and survives reload", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Backlog DnD ${Date.now()}`);
+  await page.goto("/w/demo/p/DEMO/backlog");
+  await page.waitForLoadState("networkidle");
+  const rows = page.locator('[data-slot="backlog-row"]');
+  const before = await rows.allTextContents();
+  const indexBefore = before.findIndex((text) => text.includes(key));
+
+  const handle = page.getByRole("button", { name: `Drag ${key}` });
+  await drag(page, handle, rows.first());
+  await expect(page.getByText(/Moved to backlog|Moved into sprint/).first()).toBeVisible();
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const after = await page.locator('[data-slot="backlog-row"]').allTextContents();
+  const indexAfter = after.findIndex((text) => text.includes(key));
+  expect(indexAfter).not.toBe(indexBefore);
+});
+
+test("F4: a project cannot have two active sprints", async ({ page }) => {
+  await clearActiveSprints();
+  try {
+    const first = `First sprint ${Date.now()}`;
+    await page.goto("/w/demo/p/DEMO/sprints");
+    await page.getByRole("button", { name: "Create sprint" }).click();
+    await page.getByLabel("Name").fill(first);
+    await page.getByRole("button", { name: "Create sprint" }).click();
+    await expect(page.getByText(`${first} planned`)).toBeVisible();
+    await page.getByRole("row").filter({ hasText: first }).getByRole("button", { name: "Start" }).click();
+    await expect(page.getByText(`${first} started`)).toBeVisible();
+
+    const second = `Second sprint ${Date.now()}`;
+    await page.getByRole("button", { name: "Create sprint" }).click();
+    await page.getByLabel("Name").fill(second);
+    await page.getByRole("button", { name: "Create sprint" }).click();
+    await expect(page.getByText(`${second} planned`)).toBeVisible();
+    await page.getByRole("row").filter({ hasText: second }).getByRole("button", { name: "Start" }).click();
+    await expect(page.getByText(/"[^"]+" is already active\. Complete it first\./)).toBeVisible();
+
+    const client = new Client({ connectionString: TEST_DATABASE_URL });
+    await client.connect();
+    try {
+      const active = await client.query<{ total: string }>(
+        "SELECT count(*)::text AS total FROM sprints WHERE project_id = '00000000-0000-4000-8000-000000000020' AND state = 'active'",
+      );
+      expect(Number(active.rows[0]?.total)).toBe(1);
+    } finally {
+      await client.end();
+    }
+  } finally {
+    await clearActiveSprints();
+  }
+});

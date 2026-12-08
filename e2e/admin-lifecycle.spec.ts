@@ -1,0 +1,239 @@
+import { type Browser, type BrowserContext, expect, test } from "playwright/test";
+import { countAdminAudit, createPlainUser, enableTotpForUser, setAnnouncementEndsAt } from "./fixtures";
+import { createSystemAdmin, createWorkspaceWithoutMembership, signIn, signInAs, signInAsAdmin } from "./helpers";
+
+const ADMIN_PATHS = ["/admin", "/admin/users", "/admin/workspaces", "/admin/health", "/admin/announcements"];
+
+async function adminSession(browser: Browser, url: string): Promise<{ context: BrowserContext; email: string }> {
+  const email = `lifecycle-admin-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.test`;
+  const secret = await createSystemAdmin(email);
+  const context = await browser.newContext({ baseURL: url });
+  await signInAsAdmin(context, url, email, secret);
+  return { context, email };
+}
+
+async function searchUser(page: import("playwright/test").Page, email: string) {
+  await page.goto("/admin/users");
+  await page.getByLabel("Search users").fill(email);
+  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
+  const row = page.locator(`[data-user-email="${email}"]`);
+  await expect(row).toBeVisible();
+  return row;
+}
+
+test("I2: non-admins get 404 on every admin route and promotion has no HTTP path", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const member = await browser.newContext({ baseURL: url });
+  try {
+    await signInAs(member, url, "member@example.test");
+    const page = await member.newPage();
+    for (const route of ADMIN_PATHS) {
+      const response = await page.goto(route);
+      expect(response?.status(), `${route} returned ${response?.status()}`).toBe(404);
+      await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    }
+    expect((await member.request.post(`${url}/api/admin/promote`)).status()).toBe(404);
+  } finally {
+    await member.close();
+  }
+  const anonymous = await browser.newContext({ baseURL: url });
+  try {
+    const response = await anonymous.request.get("/admin", { maxRedirects: 0 });
+    expect([302, 307]).toContain(response.status());
+    expect(response.headers().location).toMatch(/\/login$/);
+  } finally {
+    await anonymous.close();
+  }
+});
+
+test("I3: deactivating a user revokes sessions and blocks login; reactivating restores it", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const email = `deactivate-${Date.now()}@example.test`;
+  await createPlainUser(email, "Deactivate Target");
+  const target = await browser.newContext({ baseURL: url });
+  try {
+    await signInAs(target, url, email);
+    const targetPage = await target.newPage();
+    await targetPage.goto("/w/demo");
+    await expect(targetPage.getByRole("heading", { name: "For you" })).toBeVisible();
+
+    const { context: adminContext } = await adminSession(browser, url);
+    try {
+      const adminPage = await adminContext.newPage();
+      const row = await searchUser(adminPage, email);
+      await row.getByRole("button", { name: "Deactivate", exact: true }).click();
+      await expect(row.getByText("Deactivated")).toBeVisible();
+
+      await targetPage.goto("/w/demo");
+      await expect(targetPage).toHaveURL(/\/login$/);
+
+      await adminPage.goto("/admin");
+      await expect(adminPage.getByRole("heading", { name: "Recent admin activity" })).toBeVisible();
+      await expect(adminPage.getByText("Deactivated a user").first()).toBeVisible();
+
+      await adminPage.goto("/admin/users");
+      const reactivated = await searchUser(adminPage, email);
+      await reactivated.getByRole("button", { name: "Reactivate", exact: true }).click();
+      await expect(reactivated.getByText("Active")).toBeVisible();
+    } finally {
+      await adminContext.close();
+    }
+
+    const fresh = await browser.newContext({ baseURL: url });
+    try {
+      await signInAs(fresh, url, email);
+      const page = await fresh.newPage();
+      await page.goto("/w/demo");
+      await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
+    } finally {
+      await fresh.close();
+    }
+  } finally {
+    await target.close();
+  }
+});
+
+test("I4: an admin can revoke another user's sessions", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const email = `revoke-sessions-${Date.now()}@example.test`;
+  await createPlainUser(email, "Session Target");
+  const target = await browser.newContext({ baseURL: url });
+  try {
+    await signInAs(target, url, email);
+    const targetPage = await target.newPage();
+    await targetPage.goto("/w/demo");
+    await expect(targetPage.getByRole("heading", { name: "For you" })).toBeVisible();
+
+    const { context: adminContext } = await adminSession(browser, url);
+    try {
+      const page = await adminContext.newPage();
+      const row = await searchUser(page, email);
+      await row.getByRole("button", { name: /More actions for/ }).click();
+      await page.getByRole("menuitem", { name: "Revoke sessions" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Revoke sessions" }).click();
+      await expect(page.getByText(/Signed .* out everywhere/).first()).toBeVisible();
+    } finally {
+      await adminContext.close();
+    }
+
+    await targetPage.goto("/w/demo");
+    await expect(targetPage).toHaveURL(/\/login$/);
+  } finally {
+    await target.close();
+  }
+});
+
+test("I5: resetting 2FA lets the user sign in with only an email code", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const targetEmail = `reset-2fa-${Date.now()}@example.test`;
+  await createPlainUser(targetEmail, "Reset 2FA Target");
+  await enableTotpForUser(targetEmail);
+  const { context: adminContext } = await adminSession(browser, url);
+  try {
+    const page = await adminContext.newPage();
+    const row = await searchUser(page, targetEmail);
+    await expect(row.getByText("On", { exact: true })).toBeVisible();
+    await row.getByRole("button", { name: /More actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Reset 2FA" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Reset 2FA" }).click();
+    await expect(row.getByText("Off", { exact: true })).toBeVisible();
+  } finally {
+    await adminContext.close();
+  }
+
+  const fresh = await browser.newContext({ baseURL: url });
+  try {
+    await signInAs(fresh, url, targetEmail);
+    const page = await fresh.newPage();
+    await page.goto("/w/demo");
+    await expect(page).not.toHaveURL(/\/login\/2fa/);
+    await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("I9: announcements are signed-in only and respect deactivation and end time", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const message = `Admin notice ${Date.now()}`;
+  const { context: adminContext } = await adminSession(browser, url);
+  try {
+    const page = await adminContext.newPage();
+    await page.goto("/admin/announcements");
+    await page.getByLabel("Announcement message").fill(message);
+    await page.getByRole("button", { name: "Publish" }).click();
+    await expect(page.getByRole("table").getByText(message)).toBeVisible();
+
+    const signedIn = await browser.newContext({ baseURL: url });
+    try {
+      await signIn(signedIn, url);
+      const appPage = await signedIn.newPage();
+      await appPage.goto("/w/demo");
+      await expect(appPage.getByRole("status").filter({ hasText: message })).toBeVisible();
+    } finally {
+      await signedIn.close();
+    }
+
+    const signedOut = await browser.newContext({ baseURL: url });
+    try {
+      const outPage = await signedOut.newPage();
+      await outPage.goto("/w/demo");
+      await expect(outPage.getByRole("status").filter({ hasText: message })).toHaveCount(0);
+    } finally {
+      await signedOut.close();
+    }
+
+    await setAnnouncementEndsAt(message, true);
+    const signedInAgain = await browser.newContext({ baseURL: url });
+    try {
+      await signIn(signedInAgain, url);
+      const expiredPage = await signedInAgain.newPage();
+      await expiredPage.goto("/w/demo");
+      await expect(expiredPage.getByRole("status").filter({ hasText: message })).toHaveCount(0);
+    } finally {
+      await signedInAgain.close();
+    }
+
+    await setAnnouncementEndsAt(message, false);
+    await page.goto("/admin/announcements");
+    const row = page.getByRole("table").getByRole("row").filter({ hasText: message });
+    await row.getByRole("button", { name: "Deactivate", exact: true }).click();
+    await expect(row.getByText("Inactive")).toBeVisible();
+  } finally {
+    await adminContext.close();
+  }
+});
+
+test("I11/I12: workspace opens and privileged actions are audited and deduped", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const slug = `audit-${Date.now()}`;
+  await createWorkspaceWithoutMembership(slug);
+  const { context: adminContext } = await adminSession(browser, url);
+  try {
+    const page = await adminContext.newPage();
+    for (let i = 0; i < 2; i += 1) {
+      await page.goto(`/w/${slug}`);
+      await page.waitForLoadState("networkidle");
+    }
+    expect(await countAdminAudit("workspace:view", slug)).toBe(1);
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "Recent admin activity" })).toBeVisible();
+    await expect(page.getByText("Opened a workspace").first()).toBeVisible();
+  } finally {
+    await adminContext.close();
+  }
+});
+
+test("I13: the admin UI has no promotion path", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const { context } = await adminSession(browser, url);
+  try {
+    const page = await context.newPage();
+    await page.goto("/admin/users");
+    await expect(page.getByRole("button", { name: /promote/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /demote/i })).toHaveCount(0);
+    expect((await context.request.post(`${url}/api/admin/promote`)).status()).toBe(404);
+  } finally {
+    await context.close();
+  }
+});

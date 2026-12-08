@@ -59,9 +59,11 @@ test("a user denied space access cannot open its pages but can still use issues"
   await setWikiAccess("viewer@example.test", "none");
   await signInAs(context, url, "viewer@example.test");
 
-  await page.goto("/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByText("Welcome to the demo wiki.")).toHaveCount(0);
+  const denied = await page.goto("/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
+  // The page streams its not-found UI inside a 200 shell (unlike /admin, which
+  // returns a real 404); assert both the status and the exact denied state.
+  expect(denied?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
   await page.goto("/w/demo/p/DEMO/issues");
   await page.waitForLoadState("networkidle");
@@ -87,11 +89,6 @@ test("a system admin without membership can access every workspace", async ({ co
   await page.goto(`/w/${slug}`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("Unowned Workspace").first()).toBeVisible();
-
-  await page.goto("/admin");
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { name: "System admin" })).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
 });
 
 test("a member cannot open the admin overview", async ({ context, page, baseURL }) => {

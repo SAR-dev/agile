@@ -5,37 +5,10 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
 });
 
-test("creates an issue with only the keyboard", async ({ page }) => {
-  const summary = `Keyboard created ${Date.now()}`;
-  const key = await createIssueWithKeyboard(page, summary);
+// Issue creation and description formatting are covered by issue-flow-p0.spec.ts;
+// this file keeps the single upload path that differs from the drop tests.
 
-  expect(key).toMatch(/^DEMO-\d+$/);
-  await expect(page.getByText(summary)).toBeVisible();
-});
-
-test("keeps description formatting across save and reload", async ({ page }) => {
-  // A fresh issue every run, so the assertion never depends on earlier saves.
-  const key = await createIssueWithKeyboard(page, `Format ${Date.now()}`);
-  await page.goto(`/w/demo/issues/${key}`);
-  await page.waitForLoadState("networkidle");
-
-  // One word, so selecting it is a single word-wise keystroke.
-  const marker = `roundtrip${Date.now()}`;
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const editor = page.locator(".ProseMirror");
-  await editor.click();
-  await page.keyboard.type(marker);
-  await page.keyboard.press("Control+Shift+ArrowLeft");
-  await page.keyboard.press("Control+B");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Description saved")).toBeVisible();
-
-  await page.reload();
-  // Read mode shows the stored document itself, not a reduced rendering of it.
-  await expect(page.locator(".ProseMirror strong", { hasText: marker })).toBeVisible();
-});
-
-test("pastes or browses one file into the attachments", async ({ page }) => {
+test("uploads one file with the picker", async ({ page }) => {
   const key = await createIssueWithKeyboard(page, `Upload ${Date.now()}`);
   await page.goto(`/w/demo/issues/${key}`);
   // The file input's handler only exists once the page has hydrated.

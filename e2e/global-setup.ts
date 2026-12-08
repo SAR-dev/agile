@@ -1,13 +1,12 @@
 import { Client } from "pg";
-
-const databaseUrl = process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:55432/app";
+import { TEST_DATABASE_URL } from "./db-guard";
 
 /**
  * Clears the sign-in rate-limit counters before the run so repeated local
  * runs never exhaust the 5-per-hour login-code budget. The dev database only.
  */
 export default async function globalSetup() {
-  const client = new Client({ connectionString: databaseUrl });
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
     await client.query("DELETE FROM rate_limits WHERE key LIKE 'login:%' OR key LIKE 'verify:%'");
