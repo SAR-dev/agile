@@ -9,8 +9,37 @@ permissions:
   packages: write
 
 jobs:
+  verify-ci:
+    name: Require green CI for the released commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Wait for CI checks on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          for i in $(seq 1 60); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] as $checks |
+                    if ($checks | length) == 0 then "pending"
+                    elif ($checks | all(.status == "completed")) then
+                      (if ($checks | all(.conclusion == "success")) then "success" else "failure" end)
+                    else "pending" end')
+            if [ "$state" = "success" ]; then echo "CI is green for $sha"; exit 0; fi
+            if [ "$state" = "failure" ]; then echo "CI failed for $sha"; exit 1; fi
+            sleep 10
+          done
+          echo "Timed out waiting for CI on $sha"
+          exit 1
+
   publish-image:
     name: Publish Docker image
+    needs: verify-ci
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
