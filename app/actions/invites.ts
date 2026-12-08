@@ -1,10 +1,30 @@
 "use server";
 
+import { eq } from "drizzle-orm";
+import { db } from "@/db/index";
+import { users } from "@/db/schema/identity";
+import { workspaces } from "@/db/schema/workspaces";
 import type { ActionResult } from "@/lib/action-result";
+import { sendInviteEmail } from "@/lib/email";
+import { env } from "@/lib/env";
 import { assertCan } from "@/lib/permissions/can";
 import { inviteIdSchema, inviteMembersSchema } from "@/lib/workspaces/schemas";
 import * as service from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
+
+async function inviterName(userId: string): Promise<string> {
+  const [row] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
+  return row?.name ?? "A teammate";
+}
+
+function sendInvite(to: string, token: string, workspaceName: string, inviter: string): Promise<void> {
+  return sendInviteEmail(to, {
+    workspaceName,
+    inviterName: inviter,
+    inviteUrl: `${env.APP_URL}/invite/${token}`,
+    expiresInDays: 7,
+  });
+}
 
 export async function inviteMembersAction(input: unknown): Promise<ActionResult<service.SentInvite[]>> {
   return runAction(async () => {
@@ -13,6 +33,9 @@ export async function inviteMembersAction(input: unknown): Promise<ActionResult<
     const workspace = await service.getBySlugScoped(ctx, data.slug);
     assertCan(ctx, "member:invite", { workspaceId: workspace.id });
     const invites = await service.invite(ctx, data.slug, data.emails, data.role);
+    const inviter = await inviterName(ctx.userId);
+    // The raw token exists only here; the database stores its hash.
+    for (const invite of invites) await sendInvite(invite.email, invite.token, workspace.name, inviter);
     refreshWorkspacePages();
     return invites;
   });
@@ -25,6 +48,9 @@ export async function resendInviteAction(input: unknown): Promise<ActionResult<s
     const invite = await service.getInviteScoped(ctx, data.id);
     assertCan(ctx, "member:invite", { workspaceId: invite.workspaceId });
     const resent = await service.resendInvite(ctx, data.id);
+    const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, invite.workspaceId)).limit(1);
+    const inviter = await inviterName(ctx.userId);
+    await sendInvite(resent.email, resent.token, workspace?.name ?? "your workspace", inviter);
     refreshWorkspacePages();
     return resent;
   });

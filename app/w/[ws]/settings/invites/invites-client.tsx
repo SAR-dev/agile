@@ -1,12 +1,10 @@
 "use client";
 
-import { Link2 } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 import { inviteMembersAction, resendInviteAction, revokeInviteAction } from "@/app/actions/invites";
 import { InviteDialog } from "@/components/settings/invite-dialog";
 import { type PendingInvite, PendingInvitesTable } from "@/components/settings/pending-invites-table";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,7 +31,6 @@ export function InvitesClient({
   history,
   dailyUsed,
   dailyLimit,
-  demoLink,
   readOnly,
   slug,
 }: {
@@ -41,20 +38,10 @@ export function InvitesClient({
   history: readonly HistoryInvite[];
   dailyUsed: number;
   dailyLimit: number;
-  demoLink: string;
   readOnly: boolean;
   slug: string;
 }) {
   const [rows, setRows] = React.useState<readonly PendingInvite[]>(pending);
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${demoLink}`);
-      toast.success("Invite link copied");
-    } catch {
-      toast.error("Could not copy the invite link");
-    }
-  };
 
   const sendInvites = async (emails: string[], role: "owner" | "member") => {
     const result = await inviteMembersAction({ slug, emails, role });
@@ -96,15 +83,7 @@ export function InvitesClient({
         <p className="text-xs text-muted-foreground">
           Daily invite cap: {dailyUsed} of {dailyLimit} used · {dailyLimit - dailyUsed} left today
         </p>
-        {!readOnly ? (
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" onClick={copyLink}>
-              <Link2 className="size-4" />
-              Copy invite link
-            </Button>
-            <InviteDialog onInvite={sendInvites} />
-          </div>
-        ) : null}
+        {!readOnly ? <InviteDialog onInvite={sendInvites} /> : null}
       </div>
 
       <Tabs defaultValue="pending">

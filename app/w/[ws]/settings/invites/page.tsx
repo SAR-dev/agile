@@ -67,7 +67,6 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
           history={historyRows}
           dailyUsed={pendingRows.length}
           dailyLimit={DAILY_LIMIT}
-          demoLink={pending.length > 0 ? `/invite/${pending[0].id}` : "/login"}
           readOnly={!isOwner}
           slug={ws}
         />
