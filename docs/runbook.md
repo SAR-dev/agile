@@ -15,6 +15,10 @@ For local development use `scripts/dev-up.sh`. It generates development-only `.e
 
 ## Release
 
+Publishing a GitHub release runs `.github/workflows/release.yml`, which calls `scripts/release.sh --push` and publishes `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v1.0.0 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository.
+
+On the server:
+
 1. `scripts/backup.sh` (copy the dump off the server).
 2. Pull the new image tag, set `APP_IMAGE` to it.
 3. Run migrations as a one-off container (never on app start): `docker compose run --rm app node migrate.js`.

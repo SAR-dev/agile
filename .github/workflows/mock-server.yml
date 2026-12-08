@@ -2,7 +2,7 @@ name: Mock server smoke
 
 on:
   push:
-    branches: [main, develop, project-plan]
+    branches: [main, develop]
   pull_request:
 
 jobs:

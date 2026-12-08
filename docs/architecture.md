@@ -120,7 +120,7 @@ All environment access goes through `lib/env.ts` (Zod). Defaults point to local 
 
 ## Deployment and operations
 
-See `runbook.md` for first setup, releases, rollback, nightly Postgres/RustFS backups, monthly restore tests, health checks and secret rotation. The production image is built from `docker/Dockerfile`; migrations are applied as a one-off command, never on app start.
+See `runbook.md` for first setup, releases, rollback, nightly Postgres/RustFS backups, monthly restore tests, health checks and secret rotation. The production image is built from `docker/Dockerfile` and published to `ghcr.io/<owner>/<repo>` by `scripts/release.sh` when a GitHub release is published; CI runs the full Playwright suite first. Migrations are applied as a one-off command, never on app start.
 
 ## Where to make a change
 

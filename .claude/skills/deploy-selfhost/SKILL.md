@@ -97,7 +97,7 @@ Caddy also sets `X-Frame-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Po
 
 ## Release procedure
 
-1. CI builds and tags the image (`app:<git-sha>`); keep the previous tag.
+1. Publishing a GitHub release runs `scripts/release.sh --push`, which builds and pushes `ghcr.io/<owner>/<repo>:<tag>` (and `:latest` for stable releases). Locally use `scripts/release.sh --version <tag> --push` after `docker login ghcr.io`. Keep the previous tag. CI also runs the full Playwright suite against Postgres, RustFS and Mailpit before release.
 2. On the server: take a database backup (`scripts/backup.sh`).
 3. Pull the new image, run migrations as a one-off container: `docker compose run --rm app node migrate.js`.
 4. `docker compose up -d app worker`; wait for the health check to pass.
