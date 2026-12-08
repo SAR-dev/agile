@@ -9,12 +9,12 @@
 
 ## 1. Summary
 
-| Area                     | State                                                                                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E2E suite                | 82 tests, 19 specs — all green locally against `next dev` + Postgres/RustFS/Mailpit/worker. 278 unit/integration tests green; `pnpm build` green.                                                                         |
-| Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: production Docker/Caddy smoke (K1/K4–K6), 503 health check, P1 account/wiki/list scenarios. |
-| Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                   |
-| Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                        |
+| Area                     | State                                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| E2E suite                | 81 tests, 19 specs — all green locally against `next dev` + Postgres/RustFS/Mailpit/worker. 283 unit/integration tests green; `pnpm build` green.                                                                                                                                                                                    |
+| Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: production Docker/Caddy smoke (K1/K4–K6), 503 health check, P1 account/wiki/list scenarios. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
+| Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                                              |
+| Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                                                   |
 
 **Release gate:** all **P0** scenarios pass in CI against a production build (`pnpm build && pnpm start`) before tagging a release. `release.yml` now waits for a green CI run on the tagged commit (§3). The K-series still needs a Docker/Caddy release-image run.
 
@@ -175,7 +175,7 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | K4  | P0  | Worker restart mid-queue: queued emails are still delivered                                                                                                                                            | ❌                                                  |
 | K5  | P0  | Backup → restore into scratch DB → login works and an attachment from the RustFS mirror opens                                                                                                          | ❌                                                  |
 | K6  | P0  | Roll back to the previous image tag; app boots and `/api/health` is 200                                                                                                                                | ❌                                                  |
-| K7  | P1  | Rate-limit keys use the real client IP behind Caddy and **cannot be spoofed with a client-sent `X-Forwarded-For`** (the test helper relies on spoofing it) **(verify)**                                | ❌ confirmed spoofable in code (`clientIp()`)       |
+| K7  | P1  | Rate-limit keys use the real client IP behind Caddy and **cannot be spoofed with a client-sent `X-Forwarded-For`** (Caddy overwrites the header; the app trusts it only with `TRUST_PROXY=1`)          | ✅ `auth-session.spec` + `http.test` (unit)         |
 | K8  | P1  | Cross-tenant fuzz: for every server action that takes an id, call with a valid id from workspace B while signed in to workspace A; all must fail                                                       | 🟡 attachment download + archived workspace covered |
 | K9  | P1  | Basic load check: 50 concurrent users on board/list/search, p95 under target, no 5xx                                                                                                                   | 🟡 500-issue views covered, no concurrency check    |
 
@@ -246,7 +246,8 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
 2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. The remaining ❌ P0 rows are K1/K4–K6, which need the production Docker/Caddy stack.
 3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 82 e2e and 278 unit/integration tests pass locally.
-4. 🟡 **Before tagging a release:** run K1, K4–K6 on the release image with Caddy/TLS, do a real backup/restore (K5) and rollback (K6), and confirm Caddy-only headers for K2/K3.
+4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
+5. 🟡 **Before tagging a release:** run K1, K4–K6 on the release image with Caddy/TLS, do a real backup/restore (K5) and rollback (K6), and confirm Caddy-only headers for K2/K3.
 
 ### New spec files (all created)
 
