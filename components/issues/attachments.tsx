@@ -71,32 +71,61 @@ function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
   );
 }
 
-type GridProps = { attachments: Attachment[]; onOpen?: (attachment: Attachment) => void; className?: string };
+type GridProps = {
+  attachments: Attachment[];
+  onOpen?: (attachment: Attachment) => void;
+  onDelete?: (attachment: Attachment) => void;
+  /** Same permission rule as the file rows; omit to allow deleting every tile. */
+  canDelete?: (attachment: Attachment) => boolean;
+  className?: string;
+};
 
-/** Thumbnail grid for image attachments. */
-function AttachmentGrid({ attachments, onOpen, className }: GridProps) {
+/**
+ * Thumbnail grid for image attachments. Each tile is a div holding two sibling
+ * buttons (preview and delete); buttons are never nested.
+ */
+function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, className }: GridProps) {
   return (
     <div data-slot="attachment-grid" className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4", className)}>
       {attachments.map((attachment) => {
         const Icon = attachment.kind === "image" ? FileImage : FileText;
+        const deletable = Boolean(onDelete) && (canDelete ? canDelete(attachment) : true);
         return (
-          <button
+          <div
             key={attachment.id}
-            type="button"
-            aria-label={`Preview ${attachment.name}`}
-            onClick={() => onOpen?.(attachment)}
-            className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-1 text-left outline-none hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring/30"
+            data-slot="attachment-tile"
+            className="group relative flex min-w-0 flex-col rounded-lg border border-border bg-card hover:border-border-strong"
           >
-            <span className="relative flex h-20 items-center justify-center overflow-hidden rounded-md bg-muted">
-              {attachment.previewUrl ? (
-                <Image src={attachment.previewUrl} alt={attachment.name} fill unoptimized sizes="160px" className="object-cover" />
-              ) : (
-                <Icon className="size-4 text-muted-foreground" />
-              )}
-            </span>
-            <span className="truncate px-1 text-xs">{attachment.name}</span>
-            <span className="px-1 text-[11px] text-muted-foreground">{formatBytes(attachment.size)}</span>
-          </button>
+            <button
+              type="button"
+              aria-label={`Preview ${attachment.name}`}
+              onClick={() => onOpen?.(attachment)}
+              className="flex min-w-0 flex-col gap-1 rounded-lg p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+            >
+              <span className="relative flex h-20 items-center justify-center overflow-hidden rounded-md bg-muted">
+                {attachment.previewUrl ? (
+                  <Image src={attachment.previewUrl} alt={attachment.name} fill unoptimized sizes="160px" className="object-cover" />
+                ) : (
+                  <Icon className="size-4 text-muted-foreground" />
+                )}
+              </span>
+              <span className="truncate px-1 text-xs">{attachment.name}</span>
+              <span className="px-1 text-[11px] text-muted-foreground">{formatBytes(attachment.size)}</span>
+            </button>
+            {deletable ? (
+              // Always visible (touch screens have no hover) and reachable by keyboard.
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon-sm"
+                aria-label={`Delete ${attachment.name}`}
+                onClick={() => onDelete?.(attachment)}
+                className="absolute top-2 right-2 size-7 text-destructive"
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            ) : null}
+          </div>
         );
       })}
     </div>

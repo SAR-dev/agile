@@ -20,7 +20,7 @@ function BlockedBadge({ count = 1, onOpen, className }: BlockedBadgeProps) {
     </>
   );
   const classes = cn(
-    "inline-flex h-6 items-center gap-1 rounded-md outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring/30",
+    "inline-flex h-7 items-center gap-1 rounded-md outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring/30",
     className,
   );
   if (onOpen) {

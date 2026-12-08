@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { db, pool } from "./index";
 import {
-  aiSettings,
   comments,
   issueLabels,
   issues,
@@ -248,8 +247,6 @@ export async function seed(): Promise<void> {
       payload: { issueKey: "DEMO-2" },
     })
     .onConflictDoNothing();
-
-  await db.insert(aiSettings).values({ workspaceId: ids.workspace, enabled: false }).onConflictDoNothing();
 
   logger.info("Seed complete");
 }

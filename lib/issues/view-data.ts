@@ -1,0 +1,130 @@
+import { eq } from "drizzle-orm";
+import type { CommentData } from "@/components/issues/comment-item";
+import type { MentionMember } from "@/components/issues/mention-popover";
+import { db } from "@/db/index";
+import { sprints } from "@/db/schema/sprints";
+import * as attachmentService from "@/lib/attachments/service";
+import { type CommentNode, listForIssue } from "@/lib/comments/service";
+import { descriptionContent, type EditorJson } from "@/lib/issues/description";
+import * as issueService from "@/lib/issues/service";
+import type { Ctx } from "@/lib/permissions/can";
+import * as projectService from "@/lib/projects/service";
+import { formatIssueKey } from "@/lib/utils";
+import * as wikiService from "@/lib/wiki/service";
+import * as workspaceService from "@/lib/workspaces/service";
+
+/**
+ * Everything the issue view needs, for both the full page and the side sheet.
+ * One loader keeps the two containers honest: whatever the page shows, the panel
+ * shows too, because they are handed the same data.
+ */
+export type IssueViewData = {
+  ws: string;
+  workspaceId: string;
+  canModerate: boolean;
+  issue: issueService.IssueDetail;
+  descriptionContent: string | EditorJson;
+  attachments: attachmentService.AttachmentView[];
+  people: { id: string; name: string }[];
+  sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
+  labels: { id: string; name: string }[];
+  parents: { id: string; projectKey: string; number: number; title: string }[];
+  mentionedIn: { pageId: string; spaceKey: string; title: string }[];
+  discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
+  breadcrumb: string[];
+};
+
+function asString(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value instanceof Date) return value.toISOString();
+  return "";
+}
+
+function reactionsFrom(record: Record<string, string[]>, viewerId: string) {
+  return Object.entries(record ?? {}).map(([emoji, ids]) => ({
+    emoji,
+    count: ids.length,
+    reacted: ids.includes(viewerId),
+  }));
+}
+
+/** Turn service rows into plain, serializable data for the client discussion. */
+function commentDataFrom(node: CommentNode, viewerId: string): CommentData {
+  return {
+    id: node.id,
+    author: { id: node.author.id, name: node.author.name },
+    body: node.body,
+    createdAt: asString(node.createdAt),
+    editedAt: node.editedAt ? asString(node.editedAt) : null,
+    deletedAt: node.deletedAt ? asString(node.deletedAt) : null,
+    reactions: reactionsFrom(node.reactions, viewerId),
+    attachments: (node.attachments ?? []).map((file) => ({
+      id: file.id,
+      name: file.name,
+      size: file.sizeBytes,
+      kind: file.kind,
+      downloadUrl: file.downloadUrl,
+    })),
+    replies: node.replies.map((reply) => commentDataFrom(reply, viewerId)),
+  };
+}
+
+export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: string): Promise<IssueViewData> {
+  const workspace = await workspaceService.getByIdScoped(ctx, workspaceId);
+  const ws = workspace.slug;
+  const parsed = key.split("-");
+  const projectKey = parsed[0] ?? "";
+  const project = await projectService.getScoped(ctx, workspace.id, projectKey);
+  const issue = await issueService.getByKey(ctx, workspace.id, key);
+
+  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn] = await Promise.all([
+    workspaceService.listMembers(ctx, ws),
+    projectService.listLabels(ctx, workspace.id, project.key),
+    db
+      .select({ id: sprints.id, name: sprints.name, state: sprints.state })
+      .from(sprints)
+      .where(eq(sprints.projectId, project.id))
+      .orderBy(sprints.name),
+    issueService.listIssues(ctx, workspace.id, project.key),
+    listForIssue(ctx, workspace.id, key).catch(() => []),
+    attachmentService.listForIssue(ctx, issue.id).catch(() => []),
+    wikiService.issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as wikiService.PageBacklinkView[]),
+  ]);
+
+  const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  // The real parent, even when it falls outside the candidate list the picker gets.
+  const parents = candidates
+    .filter((candidate) => candidate.id !== issue.id && (candidate.type === "epic" || issue.type === "subtask"))
+    .map((candidate) => ({
+      id: candidate.id,
+      projectKey: candidate.projectKey,
+      number: candidate.number,
+      title: candidate.title,
+    }));
+  if (issue.parentKey && !parents.some((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)) {
+    const parent = await issueService.getByKey(ctx, workspace.id, issue.parentKey).catch(() => null);
+    if (parent) parents.unshift({ id: parent.id, projectKey: parent.projectKey, number: parent.number, title: parent.title });
+  }
+
+  return {
+    ws,
+    workspaceId: workspace.id,
+    canModerate: workspace.role === "owner",
+    issue,
+    descriptionContent: descriptionContent(issue),
+    attachments: attachmentViews,
+    people: members.map((member) => ({ id: member.id, name: member.name })),
+    sprints: sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state })),
+    labels: labels.map(({ id, name }) => ({ id, name })),
+    parents,
+    mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
+    discussion: {
+      comments: threadComments,
+      members: members.map(({ id, name, email }) => ({ id, name, email })),
+      viewerId: ctx.userId,
+      canModerate: workspace.role === "owner",
+    },
+    breadcrumb: [workspace.name, project.key, issue.epicTitle ?? "Issue", formatIssueKey(project.key, issue.number)],
+  };
+}

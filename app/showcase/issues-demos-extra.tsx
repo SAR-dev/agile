@@ -8,8 +8,8 @@ import { CommentComposer } from "@/components/issues/comment-composer";
 import { type CommentData, CommentItem } from "@/components/issues/comment-item";
 import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
 import { MentionPopover } from "@/components/issues/mention-popover";
-import { DEMO_PEOPLE } from "@/components/issues/pickers";
 import { Button } from "@/components/ui/button";
+import { DEMO_PEOPLE } from "./demo-issue-data";
 import { Section } from "./section";
 
 const rafi = DEMO_PEOPLE[0];

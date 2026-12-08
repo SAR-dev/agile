@@ -9,6 +9,7 @@ import * as Dialog from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
+import { validateFile } from "@/components/uploads/upload-queue";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import { cn } from "@/lib/utils";
 import { type MentionMember, MentionPopover } from "./mention-popover";
@@ -37,7 +38,7 @@ type CommentComposerProps = {
 type Range = { start: number; end: number };
 type PendingFile = { id: number; file: File };
 const CHIP =
-  "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
+  "inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
 const DESTRUCTIVE = "bg-destructive text-destructive-foreground hover:bg-destructive/90";
 
 /** Small shared building blocks for comment controls, kept here so every comment surface looks the same. */
@@ -150,6 +151,8 @@ function CommentComposer({
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
   const [files, setFiles] = React.useState<PendingFile[]>([]);
+  // A retry after a partial failure must not upload the files that already succeeded.
+  const uploadedRef = React.useRef(new Map<number, string>());
   const nextFileId = React.useRef(0);
   const [mentionOpen, setMentionOpen] = React.useState(false);
   const [mentionQuery, setMentionQuery] = React.useState("");
@@ -203,6 +206,11 @@ function CommentComposer({
       onAttach?.(picked);
       return;
     }
+    const rejected = picked.map((file) => validateFile(file)).filter((problem): problem is string => problem !== null);
+    if (rejected.length > 0) {
+      toast.error(rejected[0]);
+      return;
+    }
     const added: PendingFile[] = picked.map((file) => {
       nextFileId.current += 1;
       return { id: nextFileId.current, file };
@@ -221,6 +229,7 @@ function CommentComposer({
   const cancel = () => {
     setText("");
     setFiles([]);
+    uploadedRef.current.clear();
     setError(null);
     setMentionOpen(false);
     onCancel?.();
@@ -251,14 +260,22 @@ function CommentComposer({
         setError("Attachments need an issue context");
         return;
       }
-      let firstError = "";
-      for (const { file } of files) {
+      const failures: string[] = [];
+      for (const pending of files) {
+        const already = uploadedRef.current.get(pending.id);
+        if (already) {
+          attachmentIds.push(already);
+          continue;
+        }
         try {
-          attachmentIds.push((await uploadIssueFile(issueId, file)).id);
+          const view = await uploadIssueFile(issueId, pending.file);
+          uploadedRef.current.set(pending.id, view.id);
+          attachmentIds.push(view.id);
         } catch (uploadError) {
-          if (!firstError) firstError = uploadError instanceof Error ? uploadError.message : "Upload failed";
+          failures.push(uploadError instanceof Error ? uploadError.message : "Upload failed");
         }
       }
+      const firstError = failures[0];
       if (attachmentIds.length < files.length) {
         setSending(false);
         setError(firstError || "Upload failed");
@@ -277,6 +294,7 @@ function CommentComposer({
     }
     setText("");
     setFiles([]);
+    uploadedRef.current.clear();
     onSuccess?.();
     toast.success(parentId ? "Reply added" : "Comment added");
   };

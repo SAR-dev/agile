@@ -1,6 +1,4 @@
 import {
-  AI_SETTINGS,
-  AI_USAGE,
   CURRENT_USER,
   INVITES,
   ISSUES,
@@ -17,8 +15,6 @@ import {
   WORKSPACES,
 } from "@/lib/mock/data";
 import type {
-  AiSettings,
-  AiUsageDay,
   Invite,
   Issue,
   Member,
@@ -34,40 +30,13 @@ import type {
   Workspace,
 } from "@/lib/mock/types";
 
+// Formatting and key parsing live with the real code (`lib/format/date`, `lib/utils`);
+// the demo re-exports them so fixtures and screens share one implementation.
+export { formatDate, formatDateTime } from "@/lib/format/date";
 export type { Issue, Person, Project, Space, WikiPage, Workspace } from "@/lib/mock/types";
+export { parseIssueKey } from "@/lib/utils";
 
-const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const longDate = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
-
-function parseDate(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-export function formatDate(value: string | null | undefined) {
-  const date = parseDate(value);
-  return date ? shortDate.format(date) : "—";
-}
-
-export function formatDateTime(value: string | null | undefined) {
-  const date = parseDate(value);
-  return date ? longDate.format(date) : "—";
-}
-
-/** Parse `ENG-42` without building issue keys by hand. Returns null for malformed input. */
-export function parseIssueKey(value: string): { projectKey: string; number: number } | null {
-  const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(value.trim().toUpperCase());
-  if (!match) return null;
-  return { projectKey: match[1], number: Number(match[2]) };
-}
+import { parseIssueKey } from "@/lib/utils";
 
 function byWorkspace<T extends { workspaceId: string }>(items: T[], workspaceId: string) {
   return items.filter((item) => item.workspaceId === workspaceId);
@@ -136,13 +105,7 @@ export const mockApi = {
 
   storageFiles: async (_workspaceId: string): Promise<StorageFile[]> => STORAGE_FILES,
 
-  aiUsage: async (_workspaceId: string): Promise<AiUsageDay[]> => AI_USAGE,
-
-  aiSettings: async (_workspaceId: string): Promise<AiSettings> => AI_SETTINGS,
-
   pendingInvite: async (token: string): Promise<PendingInvite | undefined> => PENDING_INVITES[token],
-
-  tokensUsed: async (_workspaceId: string): Promise<number> => AI_USAGE.reduce((sum, day) => sum + day.tokens, 0),
 
   storageUsed: async (_workspaceId: string): Promise<number> => STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
 };

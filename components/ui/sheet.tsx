@@ -18,11 +18,14 @@ function SheetContent({
 }: React.ComponentProps<typeof SheetPrimitive.Content> & { side?: "right" | "left" }) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-foreground/20" />
+      <SheetPrimitive.Overlay
+        data-slot="sheet-overlay"
+        className="fixed inset-0 z-50 bg-foreground/20 data-[state=open]:overlay-in data-[state=closed]:overlay-out"
+      />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-y-0 z-50 flex w-full flex-col gap-0 border-border bg-card shadow-lg outline-none sm:max-w-[60%]",
+          "fixed inset-y-0 z-50 flex w-full flex-col gap-0 border-border bg-card shadow-lg outline-none sm:max-w-[60%] data-[state=open]:sheet-in data-[state=closed]:sheet-out",
           side === "right" ? "right-0 border-l" : "left-0 border-r",
           className,
         )}

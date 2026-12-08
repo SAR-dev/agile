@@ -21,7 +21,7 @@ function IssueChip({ projectKey, number, title, status, onClick, className }: Is
     </>
   );
   const classes = cn(
-    "inline-flex h-6 max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
+    "inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
     onClick && "cursor-pointer",
     className,
   );

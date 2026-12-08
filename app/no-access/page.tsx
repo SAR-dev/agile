@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { NoAccessPage } from "@/components/system/no-access-page";
 import { Button } from "@/components/ui/button";
 
@@ -10,7 +11,7 @@ export default function NoAccess() {
         className="w-full max-w-lg"
       />
       <Button variant="link" asChild>
-        <a href="/login">Sign out</a>
+        <Link href="/login">Sign out</Link>
       </Button>
     </main>
   );

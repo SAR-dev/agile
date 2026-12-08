@@ -34,19 +34,3 @@ export const notificationType = pgEnum("notification_type", [
 export const starTarget = pgEnum("star_target", ["project", "space"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);
 export const digestFrequency = pgEnum("digest_frequency", ["off", "daily"]);
-export const aiFeature = pgEnum("ai_feature", [
-  "smart_create",
-  "writing_help",
-  "summary",
-  "field_suggestions",
-  "duplicates",
-  "breakdown",
-  "nl_filter",
-  "ask",
-  "estimate_hint",
-  "sprint_plan",
-  "sprint_report",
-  "meeting_actions",
-  "page_helper",
-]);
-export const embeddingSource = pgEnum("embedding_source", ["issue", "page"]);

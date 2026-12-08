@@ -37,6 +37,24 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
   }
 }
 
+/** Short phrase that completes "Ada …" in an inbox row or the bell dropdown. */
+export function notificationSentence(type: NotificationView["type"]): string {
+  switch (type) {
+    case "assigned":
+      return "assigned you an issue";
+    case "mentioned":
+      return "mentioned you";
+    case "replied":
+      return "replied to your comment";
+    case "commented":
+      return "commented on an issue you follow";
+    case "status_changed":
+      return "changed an issue status";
+    case "page_commented":
+      return "commented on a page";
+  }
+}
+
 /** Issue and wiki deep links use the same routes as the app shell. */
 export function notificationHref(input: {
   workspaceSlug: string;

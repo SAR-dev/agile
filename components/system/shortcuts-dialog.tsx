@@ -14,25 +14,19 @@ const GROUPS: ShortcutGroup[] = [
     title: "General",
     shortcuts: [
       { label: "Show keyboard shortcuts", keys: ["?"] },
-      { label: "Search everything", keys: ["⌘", "K"] },
+      { label: "Search or jump to", keys: ["⌘", "K"] },
+      { label: "Search or jump to", keys: ["/"] },
       { label: "Create issue", keys: ["C"] },
+      { label: "Edit page or description", keys: ["E"] },
+      { label: "Close dialog or palette", keys: ["Esc"] },
     ],
   },
   {
     title: "Navigation",
     shortcuts: [
       { label: "Go to board", keys: ["G", "B"] },
-      { label: "Go to my issues", keys: ["G", "I"] },
+      { label: "Go to issues", keys: ["G", "I"] },
       { label: "Go to wiki", keys: ["G", "W"] },
-    ],
-  },
-  {
-    title: "Issue actions",
-    shortcuts: [
-      { label: "Assign to me", keys: ["A"] },
-      { label: "Change status", keys: ["S"] },
-      { label: "Copy issue key", keys: ["Y"] },
-      { label: "Close panel", keys: ["Esc"] },
     ],
   },
 ];
@@ -42,7 +36,7 @@ function isTypingTarget(target: EventTarget | null) {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-function ShortcutsDialog({ className }: { className?: string }) {
+function ShortcutsDialog({ className, hideTrigger = false }: { className?: string; hideTrigger?: boolean }) {
   const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -57,11 +51,13 @@ function ShortcutsDialog({ className }: { className?: string }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" className={className}>
-          <Keyboard className="size-4" />
-        </Button>
-      </DialogTrigger>
+      {hideTrigger ? null : (
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" className={className}>
+            <Keyboard className="size-4" />
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>

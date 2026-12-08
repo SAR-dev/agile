@@ -10,19 +10,22 @@ const schema = z.object({
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
   AUTH_SECRET: z.string().min(16).default("dev-only-auth-secret-change-me"),
   TOTP_ENC_KEY: z.string().min(32).default("dev-only-totp-encryption-key-change-me-000000"),
-  APP_URL: z.string().url().default("http://localhost:3000"),
+  APP_URL: z.string().url().default("http://localhost:4000"),
   SMTP_HOST: z.string().default("localhost"),
   SMTP_PORT: z.coerce.number().int().positive().default(11025),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().default("Agile <no-reply@example.test>"),
   RUSTFS_ENDPOINT: z.string().default("http://localhost:9000"),
+  // What the browser is handed in a presigned URL. Same as the server endpoint
+  // unless a public one is configured (the `files.` subdomain in production); it
+  // must be reachable from the client and must forward the path unchanged.
+  RUSTFS_PUBLIC_ENDPOINT: z.string().default(process.env.RUSTFS_PUBLIC_ENDPOINT ?? process.env.RUSTFS_ENDPOINT ?? "http://localhost:9000"),
   // Tests run against the dev RustFS but in a dedicated bucket so they never
   // touch real attachments.
   RUSTFS_BUCKET: z.string().default(process.env.NODE_ENV === "test" ? "attachments-test" : "attachments"),
   RUSTFS_ACCESS_KEY: z.string().default("dev"),
   RUSTFS_SECRET_KEY: z.string().default("dev-secret-change-me"),
-  AI_PROVIDER_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;

@@ -1,22 +1,37 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { AiPreviewCard } from "@/components/ai/ai-preview-card";
-import { BurndownChart, type BurndownPoint } from "@/components/board/burndown-chart";
+import { notFound, redirect } from "next/navigation";
+import { BurndownChart } from "@/components/board/burndown-chart";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { IssueKey } from "@/components/ui/issue-meta";
+import type { StatusKey } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { StatTile } from "@/components/ui/stat-tile";
-import { formatDate, mockApi } from "@/lib/mock/api";
-import type { Issue } from "@/lib/mock/types";
+import { formatDate } from "@/lib/format/date";
+import * as issueService from "@/lib/issues/service";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as projectService from "@/lib/projects/service";
+import { getSprintScoped, sprintBurndown } from "@/lib/sprints/service";
 import { formatIssueKey } from "@/lib/utils";
+import * as workspaceService from "@/lib/workspaces/service";
 import { SprintReportActions } from "./sprint-report-actions-client";
 
 type Props = { params: Promise<{ ws: string; key: string; id: string }> };
 
-function IssueList({ issues, ws, empty }: { issues: Issue[]; ws: string; empty: string }) {
+/** The subset of an issue row this report renders. */
+type ReportIssue = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  points: number | null;
+  status: StatusKey;
+  blocked: boolean;
+};
+
+function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: string; empty: string }) {
   if (issues.length === 0) return <p className="py-2 text-sm text-muted-foreground">{empty}</p>;
   return (
     <ul className="divide-y divide-border rounded-lg border border-border">
@@ -37,38 +52,27 @@ function IssueList({ issues, ws, empty }: { issues: Issue[]; ws: string; empty: 
   );
 }
 
-/** Weekday labels (Dec 1, Dec 2, ...) with a linear ideal line; actual stops at today's remaining work. */
-function buildBurndown(committed: number, completed: number, startsOn: string, endsOn: string, state: string): BurndownPoint[] {
-  const days: string[] = [];
-  for (let d = new Date(`${startsOn}T00:00:00Z`); d <= new Date(`${endsOn}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
-    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) days.push(d.toISOString().slice(0, 10));
-  }
-  const elapsed = state === "completed" ? days.length : state === "active" ? Math.max(1, Math.ceil(days.length / 2)) : 0;
-  return days.map((day, index) => ({
-    day: formatDate(day),
-    ideal: Math.round(committed * (1 - index / Math.max(1, days.length - 1)) * 10) / 10,
-    actual: index < elapsed ? Math.round((committed - (completed * index) / Math.max(1, elapsed - 1)) * 10) / 10 : null,
-  }));
-}
-
 export const instant = false;
 
 export default async function SprintReportPage({ params }: Props) {
   const { ws, key, id } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
-  const project = await mockApi.project(workspace.id, key);
-  if (!project) notFound();
-  const sprint = project.sprints.find((item) => item.id === id);
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
+  const sprint = await getSprintScoped(ctx, workspace.id, project.key, id);
   if (!sprint) notFound();
 
-  const allIssues = await mockApi.issues(workspace.id, project.key);
-  const issues = allIssues.filter((issue) => issue.sprintId === sprint.id);
+  const [issues, projectIssues] = await Promise.all([
+    issueService.listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
+    issueService.listIssues(ctx, workspace.id, project.key),
+  ]);
   const completed = issues.filter((issue) => issue.status === "done");
   const remaining = issues.filter((issue) => issue.status !== "done");
-  const carried = allIssues.filter(
-    (issue) => issue.sprintId !== sprint.id && issue.createdAt.slice(0, 10) <= sprint.endsOn && issue.status !== "done",
-  ).length;
+  const carried = projectIssues.filter((issue) => issue.sprintId === null && issue.status !== "done").length;
+  const pointsCommitted = issues.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
+  const pointsCompleted = completed.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
+
   const scopeChanges: ScopeChange[] = issues.slice(0, 3).map(
     (issue): ScopeChange => ({
       id: `scope-${issue.id}`,
@@ -76,27 +80,22 @@ export default async function SprintReportPage({ params }: Props) {
       number: issue.number,
       title: issue.title,
       change: issue.blocked ? "removed" : "added",
-      points: issue.points,
+      points: issue.points ?? undefined,
       when: issue.blocked ? "Mid-sprint" : "Start",
     }),
   );
-  const burndown = buildBurndown(sprint.pointsCommitted, sprint.pointsCompleted, sprint.startsOn, sprint.endsOn, sprint.state);
-  const summary = `${sprint.name} delivered ${sprint.pointsCompleted} of ${sprint.pointsCommitted} committed points across ${completed.length} completed issues. ${remaining.length} issues remain open; the team carried ${carried} into the backlog.`;
+  const burndown = await sprintBurndown(ctx, workspace.id, project.key, sprint.id);
 
   return (
-    <AppFrame
-      workspace={workspace}
-      section="sprint-report"
-      breadcrumb={[workspace.name, project.key, sprint.name, "Report"]}
-      projectKey={project.key}
-    >
-      <div className="flex flex-col gap-4 p-5">
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, sprint.name, "Report"]} />
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title={sprint.name}
           meta={
             <span className="flex flex-wrap items-center gap-x-2">
               <span>
-                {formatDate(sprint.startsOn)} – {formatDate(sprint.endsOn)}
+                {formatDate(sprint.startDate)} – {formatDate(sprint.endDate)}
               </span>
               <span>· {sprint.goal}</span>
             </span>
@@ -104,12 +103,12 @@ export default async function SprintReportPage({ params }: Props) {
           actions={<SprintReportActions />}
         />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Committed points" value={sprint.pointsCommitted} hint={`${sprint.pointsCompleted} completed`} />
+          <StatTile label="Committed points" value={pointsCommitted} hint={`${pointsCompleted} completed`} />
           <StatTile label="Completed issues" value={completed.length} hint={`of ${issues.length} in sprint`} />
           <StatTile label="Not completed" value={remaining.length} hint="carried to backlog or next sprint" />
           <StatTile label="Carried over" value={carried} hint="issues without a sprint" />
         </div>
-        <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+        <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
           <h2 className="text-base font-semibold">Burndown</h2>
           <BurndownChart data={burndown} />
         </section>
@@ -131,11 +130,7 @@ export default async function SprintReportPage({ params }: Props) {
           <h2 className="text-base font-semibold">Scope changes</h2>
           <ScopeChangeList changes={scopeChanges} />
         </section>
-        <section className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">AI summary</h2>
-          <AiPreviewCard text={summary} title="Sprint retrospective draft" />
-        </section>
       </div>
-    </AppFrame>
+    </>
   );
 }

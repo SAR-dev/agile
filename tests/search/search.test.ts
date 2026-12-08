@@ -1,0 +1,304 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { paletteSearchAction } from "@/app/actions/search";
+import { db } from "@/db/index";
+import { issues } from "@/db/schema/issues";
+import { stars } from "@/db/schema/projects";
+import { sprints } from "@/db/schema/sprints";
+import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import type { Ctx } from "@/lib/permissions/can";
+import { globalSearch } from "@/lib/search/service";
+import { getActiveSprint } from "@/lib/sprints/service";
+import * as wikiService from "@/lib/wiki/service";
+import { createIssue } from "../factories/issues";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+const state = vi.hoisted(() => ({ jar: new Map<string, string>() }));
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (state.jar.has(name) ? { name, value: state.jar.get(name) } : undefined),
+    set: (name: string, value: string) => state.jar.set(name, value),
+    delete: (name: string) => state.jar.delete(name),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+async function setup() {
+  const owner = await createUser({ name: "Ada Owner" });
+  const member = await createUser({ name: "Mo Member" });
+  const outsider = await createUser({ name: "Ot Outsider" });
+  const workspace = await createWorkspace({ ownerId: owner.id, slug: "acme" });
+  await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG", name: "Engineering" });
+  const otherWorkspace = await createWorkspace({ ownerId: outsider.id, slug: "other" });
+  const otherProject = await createProject({ workspaceId: otherWorkspace.id, key: "EXT", name: "External" });
+  const ctx = (user: typeof owner, role: "owner" | "member", ws = workspace.id): Ctx => ({
+    userId: user.id,
+    memberships: new Map([[ws, role]]),
+  });
+  return {
+    owner,
+    member,
+    outsider,
+    workspace,
+    otherWorkspace,
+    project,
+    otherProject,
+    ownerCtx: ctx(owner, "owner"),
+    memberCtx: ctx(member, "member"),
+    outsiderCtx: ctx(outsider, "owner", otherWorkspace.id),
+    strangerCtx: { userId: outsider.id, memberships: new Map() } as Ctx,
+  };
+}
+
+async function login(user: { id: string }) {
+  const { token } = await createSession(user.id);
+  state.jar.set(SESSION_COOKIE, token);
+}
+
+beforeEach(async () => {
+  state.jar.clear();
+  await resetTestDb();
+});
+
+describe("globalSearch: workspace scoping", () => {
+  it("finds issues by title, description and key but never crosses workspaces", async () => {
+    const { ownerCtx, strangerCtx, project, otherProject, workspace } = await setup();
+    const mine = await createIssue({ projectId: project.id, title: "Deployment checklist" });
+    await db.update(issues).set({ descriptionText: "Roll out the caching layer" }).where(eq(issues.id, mine.id));
+    await createIssue({ projectId: otherProject.id, title: "Deployment elsewhere" });
+
+    const hits = await globalSearch(ownerCtx, workspace.id, { q: "deploy" });
+    expect(hits.issues.map((hit) => hit.key)).toContain(`ENG-${mine.number}`);
+    expect(hits.issues.every((hit) => hit.projectKey === "ENG")).toBe(true);
+
+    // Partial-word match through the description column (weight B).
+    const byBody = await globalSearch(ownerCtx, workspace.id, { q: "caching" });
+    expect(byBody.issues.map((hit) => hit.id)).toEqual([mine.id]);
+    expect(byBody.issues[0]?.snippet).toContain("caching");
+
+    // Exact rendered key (`ENG-1`) ranks and matches.
+    const byKey = await globalSearch(ownerCtx, workspace.id, { q: `ENG-${mine.number}` });
+    expect(byKey.issues[0]?.id).toBe(mine.id);
+
+    // No membership at all: NotFound, not a leak.
+    await expect(globalSearch(strangerCtx, workspace.id, { q: "deploy" })).rejects.toThrow("Not found");
+  });
+
+  it("applies project, type and status filters", async () => {
+    const { ownerCtx, project, workspace } = await setup();
+    const bug = await createIssue({ projectId: project.id, title: "Login form breaks", type: "bug", status: "in_progress" });
+    await createIssue({ projectId: project.id, title: "Login form polish", type: "task" });
+
+    const bugs = await globalSearch(ownerCtx, workspace.id, { q: "login", filters: { type: "bug", status: "in_progress" } });
+    expect(bugs.issues.map((hit) => hit.id)).toEqual([bug.id]);
+
+    const otherProject = await createProject({ workspaceId: workspace.id, key: "OPS" });
+    const scoped = await globalSearch(ownerCtx, workspace.id, { filters: { project: "OPS" } });
+    expect(scoped.issues.every((hit) => hit.projectKey === "OPS")).toBe(true);
+    expect(otherProject.key).toBe("OPS");
+  });
+
+  it("returns recent issues and pages when the query is empty", async () => {
+    const { ownerCtx, project, workspace } = await setup();
+    await createIssue({ projectId: project.id, title: "Anything at all" });
+    const hits = await globalSearch(ownerCtx, workspace.id, {});
+    expect(hits.issues).toHaveLength(1);
+    expect(hits.pages).toHaveLength(0);
+  });
+});
+
+describe("globalSearch: page visibility", () => {
+  it("hides pages from spaces the caller cannot view, but owners see them all", async () => {
+    const { ownerCtx, memberCtx, workspace } = await setup();
+    const open = await wikiService.createSpace(ownerCtx, workspace.id, { key: "OPEN", name: "Open" });
+    const secret = await wikiService.createSpace(ownerCtx, workspace.id, { key: "SEC", name: "Secret" });
+    await wikiService.updateSpace(ownerCtx, workspace.id, secret.key, { defaultAccess: "none" });
+
+    const openPage = await wikiService.createPage(ownerCtx, workspace.id, open.key, { title: "Roadmap notes", parentId: null });
+    const secretPage = await wikiService.createPage(ownerCtx, workspace.id, secret.key, { title: "Secret roadmap", parentId: null });
+    await wikiService.publish(ownerCtx, workspace.id, open.key, openPage.id, {
+      title: "Roadmap notes",
+      contentJson: doc("Quarterly planning for the roadmap"),
+      baseVersionId: null,
+    });
+    await wikiService.publish(ownerCtx, workspace.id, secret.key, secretPage.id, {
+      title: "Secret roadmap",
+      contentJson: doc("Confidential roadmap planning"),
+      baseVersionId: null,
+    });
+
+    const asOwner = await globalSearch(ownerCtx, workspace.id, { q: "roadmap" });
+    expect(asOwner.pages.map((hit) => hit.id).sort()).toEqual([openPage.id, secretPage.id].sort());
+
+    // A plain member gets `none` on the secret space: only the open page.
+    const asMember = await globalSearch(memberCtx, workspace.id, { q: "roadmap" });
+    expect(asMember.pages.map((hit) => hit.id)).toEqual([openPage.id]);
+    expect(asMember.pages[0]?.path).toBe("");
+    expect(asMember.pages[0]?.snippet).toContain("roadmap");
+
+    // Explicit membership restores access.
+    await wikiService.setSpaceMember(ownerCtx, workspace.id, secret.key, memberCtx.userId, "view");
+    const granted = await globalSearch(memberCtx, workspace.id, { q: "confidential" });
+    expect(granted.pages.map((hit) => hit.id)).toEqual([secretPage.id]);
+  });
+
+  it("never returns archived spaces or deleted pages", async () => {
+    const { ownerCtx, workspace } = await setup();
+    const space = await wikiService.createSpace(ownerCtx, workspace.id, { key: "TMP", name: "Temp" });
+    const page = await wikiService.createPage(ownerCtx, workspace.id, space.key, { title: "Doomed page", parentId: null });
+    await wikiService.publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doomed page",
+      contentJson: doc("This page will be archived"),
+      baseVersionId: null,
+    });
+    expect((await globalSearch(ownerCtx, workspace.id, { q: "archived" })).pages).toHaveLength(1);
+
+    await wikiService.archiveSpace(ownerCtx, workspace.id, space.key);
+    expect((await globalSearch(ownerCtx, workspace.id, { q: "archived" })).pages).toHaveLength(0);
+    expect(page.id).toBeTruthy();
+  });
+});
+
+describe("paletteSearchAction: five cases", () => {
+  it("rejects an unauthenticated caller", async () => {
+    await setup();
+    const result = await paletteSearchAction({ ws: "acme", q: "anything" });
+    expect(result).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+  });
+
+  it("returns not found for a workspace the caller does not belong to", async () => {
+    const { outsider } = await setup();
+    await login(outsider);
+    const result = await paletteSearchAction({ ws: "acme", q: "" });
+    expect(result).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("validates the query length", async () => {
+    const { owner } = await setup();
+    await login(owner);
+    const result = await paletteSearchAction({ ws: "acme", q: "x".repeat(201) });
+    expect(result).toMatchObject({ ok: false, error: { code: "validation" } });
+  });
+
+  it("returns workspace-scoped hits plus the palette boot data", async () => {
+    const { owner, project, workspace } = await setup();
+    await login(owner);
+    const issue = await createIssue({ projectId: project.id, title: "Searchable issue" });
+    const space = await wikiService.createSpace(
+      { userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) },
+      workspace.id,
+      { key: "DOC", name: "Docs" },
+    );
+    const page = await wikiService.createPage(
+      { userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) },
+      workspace.id,
+      space.key,
+      { title: "Searchable page", parentId: null },
+    );
+
+    const result = await paletteSearchAction({ ws: "acme", q: "searchable" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.workspaceId).toBe(workspace.id);
+    expect(result.data.issues.map((hit) => hit.id)).toContain(issue.id);
+    expect(result.data.pages.map((hit) => hit.id)).toContain(page.id);
+    expect(result.data.projects).toEqual([{ key: "ENG", name: "Engineering" }]);
+    expect(result.data.firstProjectKey).toBe("ENG");
+    expect(result.data.people.map((person) => person.name).sort()).toEqual(["Ada Owner", "Mo Member"]);
+  });
+
+  it("caps results so the palette never renders an unbounded list", async () => {
+    const { ownerCtx, project, workspace } = await setup();
+    for (let index = 0; index < 12; index += 1) {
+      await createIssue({ projectId: project.id, title: `Bulk item ${index}` });
+    }
+    const hits = await globalSearch(ownerCtx, workspace.id, { q: "bulk", issueLimit: 6, pageLimit: 6 });
+    expect(hits.issues).toHaveLength(6);
+  });
+});
+
+describe("getActiveSprint: read-only board header", () => {
+  it("returns null when the project has no active sprint", async () => {
+    const { ownerCtx, project, workspace } = await setup();
+    expect(await getActiveSprint(ownerCtx, workspace.id, project.key)).toBeNull();
+    expect(await getActiveSprint(ownerCtx, workspace.id, "NOPE")).toBeNull();
+  });
+
+  it("ignores planned sprints and summarizes the active one", async () => {
+    const { ownerCtx, owner, project, workspace } = await setup();
+    const [planned, active] = await db
+      .insert(sprints)
+      .values([
+        { projectId: project.id, name: "Planned", state: "planned" },
+        { projectId: project.id, name: "Sprint 3", state: "active", goal: "Ship it", startDate: "2026-12-01", endDate: "2026-12-14" },
+      ])
+      .returning();
+    await createIssue({ projectId: project.id, sprintId: active?.id ?? null, title: "Done already", status: "done", estimate: 3 });
+    await createIssue({
+      projectId: project.id,
+      sprintId: active?.id ?? null,
+      title: "Still open",
+      estimate: 2,
+      assigneeId: owner.id,
+    });
+
+    const sprint = await getActiveSprint(ownerCtx, workspace.id, project.key);
+    expect(sprint).toMatchObject({
+      name: "Sprint 3",
+      goal: "Ship it",
+      startDate: "2026-12-01",
+      endDate: "2026-12-14",
+      incompleteCount: 1,
+      totalPoints: 5,
+      completedPoints: 3,
+    });
+    expect(planned?.state).toBe("planned");
+  });
+
+  it("refuses callers outside the workspace", async () => {
+    const { strangerCtx, project, workspace } = await setup();
+    await expect(getActiveSprint(strangerCtx, workspace.id, project.key)).rejects.toThrow("Not found");
+  });
+});
+
+describe("starredNavAction", () => {
+  it("lists the caller's starred projects and spaces for this workspace only", async () => {
+    const { owner, outsider, ownerCtx, project, workspace } = await setup();
+    const space = await wikiService.createSpace(ownerCtx, workspace.id, { key: "ENG", name: "Engineering space" });
+    await db.insert(stars).values([
+      { userId: owner.id, targetType: "project", targetId: project.id },
+      { userId: owner.id, targetType: "space", targetId: space.id },
+    ]);
+
+    const { starredNavAction } = await import("@/app/actions/projects");
+    await login(owner);
+    const result = await starredNavAction({ ws: workspace.slug });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.items).toEqual([
+      { id: `project:${project.id}`, label: "Engineering", href: `/w/${workspace.slug}/p/ENG/board`, kind: "project" },
+      { id: `space:${space.id}`, label: "Engineering space", href: `/w/${workspace.slug}/wiki/ENG`, kind: "space" },
+    ]);
+
+    // A non-member gets not_found rather than someone else's nav.
+    await login(outsider);
+    const denied = await starredNavAction({ ws: workspace.slug });
+    expect(denied).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+
+  it("rejects an unauthenticated caller", async () => {
+    const { workspace } = await setup();
+    const { starredNavAction } = await import("@/app/actions/projects");
+    const result = await starredNavAction({ ws: workspace.slug });
+    expect(result).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+  });
+});

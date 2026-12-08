@@ -44,7 +44,7 @@ function WatcherAvatars({ watchers, max = 3 }: { watchers: IssuePerson[]; max?: 
         <UserAvatar key={watcher.id} id={watcher.id} name={watcher.name} src={watcher.avatarUrl} className="size-6 ring-2 ring-card" />
       ))}
       {extra > 0 ? (
-        <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] text-muted-foreground ring-2 ring-card">
+        <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[11px] text-muted-foreground ring-2 ring-card">
           +{extra}
         </span>
       ) : null}

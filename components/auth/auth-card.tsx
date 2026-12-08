@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -37,12 +38,7 @@ function AuthCard({
     >
       <header className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="flex size-6 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground"
-          >
-            {appName.trim().charAt(0).toUpperCase()}
-          </span>
+          <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" />
           <span className="text-sm font-semibold">{appName}</span>
         </div>
         <div className="flex flex-col gap-1">

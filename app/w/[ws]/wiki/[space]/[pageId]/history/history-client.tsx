@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Spinner } from "@/components/ui/spinner";
 import { DiffViewer } from "@/components/wiki/diff-viewer";
 import { VersionList } from "@/components/wiki/version-list";
 import { jsonToPlainText } from "@/lib/wiki/content-text";
@@ -105,7 +106,7 @@ export function HistoryClient({
   };
 
   return (
-    <div className="flex flex-col gap-5 p-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
         title="Version history"
         meta={pageTitle}
@@ -138,7 +139,9 @@ export function HistoryClient({
           {selectedText !== null ? (
             <DiffViewer before={selectedText} after={currentText} title={`${selected.label} → ${current.label}`} />
           ) : (
-            <p className="text-sm text-muted-foreground">Loading version…</p>
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner /> Loading version…
+            </span>
           )}
         </>
       ) : (

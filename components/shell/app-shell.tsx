@@ -1,6 +1,5 @@
 import {
   Bell,
-  ChartColumn,
   CircleDot,
   Columns3,
   FileText,
@@ -16,13 +15,14 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Timer,
   User,
   Users,
   Zap,
 } from "lucide-react";
+import Link from "next/link";
 import type * as React from "react";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -54,30 +54,32 @@ export function Rail({
 }) {
   return (
     <nav aria-label="Areas" className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5">
-      <a
+      <Link
         href={workspaceHref}
         aria-label="Switch workspace"
         className="mb-2.5 flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
       >
         {workspaceInitials}
-      </a>
+      </Link>
       {items.map((item) => (
-        <a
+        <Link
           key={item.id}
           href={item.href}
           aria-label={item.label}
+          title={item.label}
           aria-current={item.active ? "page" : undefined}
           className={cn(
             "relative flex size-[34px] items-center justify-center rounded-lg text-rail-foreground transition-colors hover:bg-card/70 [&_svg]:size-4",
             item.active && "bg-card text-primary shadow-sm",
           )}
         >
+          <NavProgress />
           {item.icon}
           {item.dot ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-priority-high ring-2 ring-rail" /> : null}
-        </a>
+        </Link>
       ))}
       <div className="flex-1" />
-      <a
+      <Link
         href={accountHref}
         aria-label={`Account: ${user.name}`}
         aria-current={accountActive ? "page" : undefined}
@@ -87,7 +89,7 @@ export function Rail({
         )}
       >
         <UserAvatar id={user.id} name={user.name} className="size-[26px]" />
-      </a>
+      </Link>
     </nav>
   );
 }
@@ -112,8 +114,6 @@ const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>>
   general: SlidersHorizontal,
   members: Users,
   invites: Mail,
-  ai: Sparkles,
-  usage: ChartColumn,
   storage: HardDrive,
   profile: User,
   security: ShieldCheck,
@@ -134,7 +134,7 @@ export function Sidebar({
   const link = (item: SidebarItem) => {
     const Icon = SIDEBAR_ICONS[item.id];
     return (
-      <a
+      <Link
         key={item.id}
         href={item.href}
         title={item.label}
@@ -148,7 +148,8 @@ export function Sidebar({
           {Icon ? <Icon className="size-4" /> : item.label.charAt(0).toUpperCase()}
         </span>
         <span className="max-xl:sr-only">{item.label}</span>
-      </a>
+        <NavProgress />
+      </Link>
     );
   };
   return (
@@ -172,7 +173,17 @@ export function Sidebar({
 }
 
 /** 44px top bar: breadcrumb, search (opens the command palette), + Create, optional actions. Compact under 1024px so it never overflows. */
-export function Topbar({ breadcrumb, onSearch, actions }: { breadcrumb: string[]; onSearch?: () => void; actions?: React.ReactNode }) {
+export function Topbar({
+  breadcrumb,
+  onSearch,
+  onCreate,
+  actions,
+}: {
+  breadcrumb: string[];
+  onSearch?: () => void;
+  onCreate?: () => void;
+  actions?: React.ReactNode;
+}) {
   const last = breadcrumb.length - 1;
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 md:gap-3 md:px-5">
@@ -204,13 +215,15 @@ export function Topbar({ breadcrumb, onSearch, actions }: { breadcrumb: string[]
         </span>
         <kbd className="hidden font-mono text-[11px] lg:inline">⌘K</kbd>
       </button>
-      <Button size="default">+ Create</Button>
+      <Button size="default" onClick={onCreate}>
+        + Create
+      </Button>
       {actions}
     </header>
   );
 }
 
-/** Full shell: rail | sidebar | (topbar over content). Phone layouts collapse the sidebar (see pages-plan section 12). */
+/** Full shell: rail | sidebar | (topbar over content). Phone layouts collapse the sidebar (see docs/architecture.md). */
 export function AppShell({
   rail,
   sidebar,

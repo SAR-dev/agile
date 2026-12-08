@@ -10,16 +10,27 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { Person, Workspace } from "@/lib/mock/types";
+
+/** The account screen only needs these three fields; no mock types here. */
+type ProfileUser = { id: string; name: string; email: string };
+type ProfileWorkspace = { id: string; name: string; initials: string; role: "owner" | "member" };
 
 const TIMEZONES = ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", "Asia/Tokyo"] as const;
 
-function ProfileForm({ user, workspaces, ownerCounts }: { user: Person; workspaces: Workspace[]; ownerCounts: Record<string, number> }) {
+function ProfileForm({
+  user,
+  workspaces,
+  ownerCounts,
+}: {
+  user: ProfileUser;
+  workspaces: ProfileWorkspace[];
+  ownerCounts: Record<string, number>;
+}) {
   const [name, setName] = React.useState(user.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState<string>("UTC");
   const [src, setSrc] = React.useState<string | null>(null);
-  const [joined, setJoined] = React.useState<Workspace[]>(workspaces);
+  const [joined, setJoined] = React.useState<ProfileWorkspace[]>(workspaces);
 
   const save = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

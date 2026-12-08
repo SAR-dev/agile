@@ -1,31 +1,32 @@
 import { eq } from "drizzle-orm";
-import { AppFrame } from "@/components/shell/app-frame";
+import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { getSession, listSessions } from "@/lib/auth/session";
-import { formatDateTime, mockApi } from "@/lib/mock/api";
+import { formatDateTime } from "@/lib/format/date";
 import { describeDevice } from "@/lib/user-agent";
 import { SecurityClient } from "./security-client";
 
 export const instant = false;
 
 export default async function SecurityPage() {
-  const [workspaces, session] = await Promise.all([mockApi.workspaces(), getSession()]);
-  const frameWorkspace = workspaces[0] ?? { slug: "acme", name: "Workspace", initials: "WS" };
+  const session = await getSession();
 
   if (!session) {
     return (
-      <AppFrame workspace={frameWorkspace} section="account" accountPage="security" breadcrumb={["Account", "Security"]}>
+      <>
+        <ShellBreadcrumb items={["Account", "Security"]} />
         <div className="flex flex-col gap-5 p-5">
           <PageHeader title="Security" meta="Two-factor authentication and active sessions" />
           <p className="text-sm text-muted-foreground">Sign in to manage your security settings.</p>
           <Button asChild className="w-fit">
-            <a href="/login">Sign in</a>
+            <Link href="/login">Sign in</Link>
           </Button>
         </div>
-      </AppFrame>
+      </>
     );
   }
 
@@ -44,11 +45,12 @@ export default async function SecurityPage() {
   }));
 
   return (
-    <AppFrame workspace={frameWorkspace} section="account" accountPage="security" breadcrumb={["Account", "Security"]}>
+    <>
+      <ShellBreadcrumb items={["Account", "Security"]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title="Security" meta="Two-factor authentication and active sessions" />
         <SecurityClient sessions={rows} currentSessionId={session.id} totpEnabled={userRows[0]?.totpEnabled ?? false} />
       </div>
-    </AppFrame>
+    </>
   );
 }

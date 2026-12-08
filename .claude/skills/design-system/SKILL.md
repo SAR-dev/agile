@@ -6,7 +6,7 @@ description: The "Warm Paper" design system for the Jira + wiki app (tokens, den
 
 # Design system: Warm Paper
 
-Warm Paper replaces the Jira-blue tokens in `docs/project-plan.md` section 7 (section 7 still defines the density idea and layout; this skill wins on color, font, and radius). Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
+Warm Paper is the only visual system: this skill wins on color, font, radius and density. Reference screen: the Board at `/` (`app/board-demo.tsx`). Review page for every component: `/showcase`. Change a component there first, then use it in pages.
 
 ## Principles
 
@@ -50,13 +50,13 @@ Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`
 - Controls: `h-8` (32px) default, `h-7` (28px) small; sidebar items 30px; table rows `h-8`; command items `h-8`.
 - Radius: controls and cards `rounded-lg` (8px), menu items and small chips `rounded-md` (6px), lozenges and filter chips `rounded-full`, dialogs `rounded-xl` (12px).
 - Spacing steps: 2, 4, 8, 12, 16, 20, 24 (`gap-0.5` to `p-6`). Page padding `p-5`. Board column gap 16, card gap 10.
-- Icons: `lucide-react`, `size-4` (16px), stroke 1.5 (rail) or 2 (priority). AI actions use `Sparkles`.
+- Icons: `lucide-react`, `size-4` (16px), stroke 1.5 (rail) or 2 (priority).
 
 ## Components (`components/ui`, shadcn-style, hand-maintained)
 
-button (variants `default`, `secondary`, `subtle`, `ghost`, `destructive`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`), input and textarea, label, select, checkbox, separator, avatar (`UserAvatar` picks a soft tint from the user id), tooltip, popover, dialog, sheet (right panel at 60% for the issue panel), dropdown-menu, tabs (underline), table (dense), command (palette), sonner (toasts), skeleton, lozenge (`Lozenge`, `StatusLozenge`, `AiDraftLozenge`), issue-meta (`PriorityIcon`, `TypeDot`, `IssueKey`), empty-state.
+button (variants `default`, `secondary`, `subtle`, `ghost`, `destructive`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`), input and textarea, label, select, checkbox, separator, avatar (`UserAvatar` picks a soft tint from the user id), tooltip, popover, dialog, sheet (right panel at 60% for the issue panel), dropdown-menu, tabs (underline), table (dense), command (palette), sonner (toasts), skeleton, lozenge (`Lozenge`, `StatusLozenge`), issue-meta (`PriorityIcon`, `TypeDot`, `IssueKey`), empty-state.
 Auth primitives: `otp-input` (`OtpInput`), `resend-button` (`ResendButton`), `stepper` (`Stepper`), `copy-button` (`CopyButton`).
-Feature pieces: `components/issues/issue-card.tsx` (board card); `components/auth/` (`AuthLayout`, `AuthCard`, `TwoFactorStepper`, `QrCodeBox`, `RecoveryCodes`, `SessionsTable`/`SessionRow`, `AvatarUploader`). Shell: `components/shell/app-shell.tsx` (`Rail`, `Sidebar`, `Topbar`, `AppShell`).
+Feature pieces: `components/issues/issue-card.tsx` (board card); `components/auth/` (`AuthLayout`, `AuthCard`, `TwoFactorStepper`, `QrCodeBox`, `RecoveryCodes`, `SessionsTable`/`SessionRow`, `AvatarUploader`). Shell: `components/shell/app-shell.tsx` (`Rail`, `Sidebar`, `Topbar`, `AppShell`), `components/shell/workspace-shell.tsx` (`WorkspaceShell`, `ShellBreadcrumb`), `components/shell/nav-progress.tsx` (`NavProgress`). System: `components/system/info-box.tsx` (`InfoBox`, `ReadOnlyNotice`) for the muted read-only and scope notice.
 
 Rules:
 
@@ -69,6 +69,18 @@ Rules:
 
 52px light rail (`bg-rail`): workspace tile (primary), Home, Issues, Wiki, Notifications (red dot when unread), account avatar at the bottom. 220px sidebar (`bg-sidebar`): area title with mono key, nav items 30px, active item `bg-primary-subtle` + 600 weight, `STARRED` label at 11px. 44px top bar: breadcrumb (last part 600), search button opening the command palette, primary `+ Create`. Under 768px the sidebar is hidden (`hidden md:flex`); the board scrolls horizontally.
 
+The shell is rendered once by `app/w/[ws]/layout.tsx` (account pages by `app/account/layout.tsx`) through `WorkspaceShell`, so the rail, sidebar, top bar, bell and command palette survive navigation.
+
+## Navigation and loading
+
+- **Pages are content only.** Never render a frame inside a page: start it with `<ShellBreadcrumb items={[workspace.name, project.key, "Board"]} />` and put the content in its own `p-5` wrapper. Section, project key, space key and settings item are derived from the URL in `components/shell/shell-nav.ts`; the breadcrumb carries what the URL cannot know (page, sprint and space titles).
+- **Links, not loads.** Navigate with `<Link>` (the shell's nav items already are). Never a raw `<a href>` and never `router.push` for plain navigation — a full document load remounts the shell. Nav links mount `NavProgress`, the 2px top bar shown while that route is pending.
+- **Every streaming segment has `loading.tsx`.** Build it from `components/system/skeleton-variants.tsx` inside the standard page wrapper, with `aria-busy` and an `sr-only` "Loading…". It sits inside the shell, so only the page area is replaced.
+- **Overlay motion is CSS only.** Dialog, sheet, popover, dropdown and tooltip use `overlay-in` / `overlay-out` (120ms fade) and side sheets use `sheet-in` / `sheet-out`; the keyframes and `@utility` rules live in `app/globals.css`. No `animate-in` classes (the plugin is not installed) and nothing longer than 120ms.
+- **Reduced motion wins.** `app/globals.css` ends with a `prefers-reduced-motion` block that neutralises every animation and transition; keep new motion inside those utilities so it is covered.
+- **Page geometry.** Page padding is `p-5`. List and form pages use `mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5`; workspace settings forms use `max-w-4xl`; board, backlog, issue detail and the wiki reading views run full width. Card padding: `p-4` for a section card with a heading, `p-3` for compact tiles (stat tile, mini card), `p-2` for a dense list inside a card.
+- **Empty, loading, error:** one `EmptyState` per empty section (a popover or palette result list may stay plain text), `Spinner` plus text for an inline wait, and a shared `InfoBox` for read-only and scope notices — do not hand-write the muted box.
+
 ## Patterns
 
 - **Page header:** title `text-2xl font-semibold`, meta in muted text on the same baseline, actions right-aligned (`Button variant="secondary"`).
@@ -78,7 +90,6 @@ Rules:
 - **List/table:** `Table` with 11px header labels, 32px rows, hairline separators, hover `bg-accent/60`.
 - **Issue panel:** `Sheet` at 60% width; left content, right field list.
 - **Forms:** label above field (`text-xs font-medium`), inline error text in `text-destructive text-xs`, single primary button right-aligned in the footer.
-- **AI output:** bordered block (`border-border bg-muted`) with an `AiDraftLozenge`, `Sparkles` icon, and Accept / Edit / Discard buttons; accepted text becomes normal content. AI never takes a permanent sidebar.
 - **Auth pages:** `AuthLayout` + one `AuthCard` (380px max, `rounded-xl`, border, no shadow): app tile and name, `text-2xl` title as the only `h1`, description, form, footer note. No signup or "Create account" link. The OTP boxes are 40px tall (`h-10`, mono `text-xl`), the one deliberate exception to the 32px control height, because the code is the page's only task. Code errors use a generic message in `text-destructive text-xs` with `role="alert"`; the countdown lives in `ResendButton`.
 - **Two-factor wizard:** `TwoFactorStepper` (Scan, Confirm, Save codes), then `QrCodeBox` (white box; setup key with copy), `OtpInput`, `RecoveryCodes` (copy and download, shown once) plus an "I have saved my recovery codes" checkbox that enables Done.
 - **Empty, loading, error:** `EmptyState` (one sentence, one action), `Skeleton` rows at 32px, error message with a Retry button.

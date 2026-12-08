@@ -24,14 +24,14 @@ export default async function WorkspacePickerPage() {
   const workspaces = ctx ? await workspaceService.listForUser(ctx) : [];
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 p-6">
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 p-5">
       <PageHeader title="Your workspaces" meta={workspaces.length === 1 ? undefined : "Choose a workspace to continue"} />
       {!ctx ? (
         <EmptyState
           title="Sign in to see your workspaces"
           action={
             <Button asChild>
-              <a href="/login">Sign in</a>
+              <Link href="/login">Sign in</Link>
             </Button>
           }
         />

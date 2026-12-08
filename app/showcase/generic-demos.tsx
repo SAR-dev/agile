@@ -30,7 +30,8 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { BarChartCard, CHART_COLORS, LineChartCard } from "@/components/ui/chart";
+import { BarChartCard, LineChartCard } from "@/components/ui/chart";
+import { CHART_COLORS } from "@/components/ui/chart-colors";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Combobox } from "@/components/ui/combobox";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";

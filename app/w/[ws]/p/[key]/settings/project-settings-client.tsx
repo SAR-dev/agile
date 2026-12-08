@@ -27,10 +27,20 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Person, Project, ProjectLabel } from "@/lib/mock/types";
 import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
 
-type Props = { project: Project; people: Person[]; canArchive: boolean; workspaceId: string };
+/** Plain view types for this screen — the settings form never needs the mock models. */
+type PersonOption = { id: string; name: string; email: string };
+type ProjectLabelView = { id: string; name: string; tone?: "neutral" };
+type ProjectView = {
+  key: string;
+  name: string;
+  description: string;
+  lead: { id: string };
+  labels: ProjectLabelView[];
+};
+
+type Props = { project: ProjectView; people: PersonOption[]; canArchive: boolean; workspaceId: string };
 
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
@@ -49,7 +59,7 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [lead, setLead] = useState(project.lead.id);
-  const [labels, setLabels] = useState<ProjectLabel[]>(project.labels);
+  const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
   const [defaultLength, setDefaultLength] = useState("2 weeks");
 

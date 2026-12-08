@@ -1,5 +1,10 @@
 "use server";
 
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/index";
+import { projects as P, stars } from "@/db/schema/projects";
+import { spaces as SP } from "@/db/schema/wiki";
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
 import {
@@ -13,7 +18,10 @@ import {
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
 import { getScoped } from "@/lib/projects/service";
+import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
+
+const starredNavSchema = z.object({ ws: z.string().min(1).max(64) });
 
 export async function createProjectAction(input: unknown): Promise<ActionResult<service.ProjectRow>> {
   return runAction(async () => {
@@ -94,5 +102,46 @@ export async function toggleStarAction(input: unknown): Promise<ActionResult<{ s
     const result = await service.toggleStar(ctx, data.workspaceId, data.targetType, data.targetId);
     refreshWorkspacePages();
     return result;
+  });
+}
+
+/** Starred projects and spaces for the sidebar's STARRED section, scoped to the caller's workspace. */
+export async function starredNavAction(
+  input: unknown,
+): Promise<ActionResult<{ items: { id: string; label: string; href: string; kind: "project" | "space" }[] }>> {
+  return runAction(async () => {
+    const data = starredNavSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
+    const [projects, spaces] = await Promise.all([
+      db
+        .select({ id: P.id, key: P.key, name: P.name })
+        .from(stars)
+        .innerJoin(P, eq(stars.targetId, P.id))
+        .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, "project"), eq(P.workspaceId, workspace.id), isNull(P.archivedAt)))
+        .orderBy(P.name),
+      db
+        .select({ id: SP.id, key: SP.key, name: SP.name })
+        .from(stars)
+        .innerJoin(SP, eq(stars.targetId, SP.id))
+        .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, "space"), eq(SP.workspaceId, workspace.id), isNull(SP.archivedAt)))
+        .orderBy(SP.name),
+    ]);
+    return {
+      items: [
+        ...projects.map((project) => ({
+          id: `project:${project.id}`,
+          label: project.name,
+          href: `/w/${workspace.slug}/p/${project.key}/board`,
+          kind: "project" as const,
+        })),
+        ...spaces.map((space) => ({
+          id: `space:${space.id}`,
+          label: space.name,
+          href: `/w/${workspace.slug}/wiki/${space.key}`,
+          kind: "space" as const,
+        })),
+      ],
+    };
   });
 }

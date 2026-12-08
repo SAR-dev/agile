@@ -1,11 +1,13 @@
-import { Info } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { type LargestFile, LargestFilesList } from "@/components/settings/largest-files-list";
 import { StorageBreakdownBar, type StorageSegment } from "@/components/settings/storage-breakdown-bar";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { ReadOnlyNotice } from "@/components/system/info-box";
 import { StatTile } from "@/components/ui/stat-tile";
-import { mockApi } from "@/lib/mock/api";
+import * as attachmentService from "@/lib/attachments/service";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
 import { type ManageFile, StorageFilesTable } from "./storage-client";
 
 type FileKind = "image" | "document" | "archive";
@@ -28,11 +30,11 @@ export const instant = false;
 
 export default async function StorageSettingsPage({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await params;
-  const workspace = await mockApi.workspace(ws);
-  if (!workspace) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const files = await mockApi.storageFiles(workspace.id);
-  const used = await mockApi.storageUsed(workspace.id);
+  const { files, totalBytes: used } = await attachmentService.listForWorkspace(ctx, workspace.id);
 
   const segments: readonly StorageSegment[] = (Object.keys(KIND_META) as FileKind[]).map((kind) => ({
     key: KIND_META[kind].key,
@@ -60,21 +62,12 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
     href: parentHref(`/w/${workspace.slug}`, file.attachedTo),
   }));
 
-  const base = `/w/${workspace.slug}`;
-  const sidebarItems = [
-    { id: "general", label: "General", href: `${base}/settings` },
-    { id: "members", label: "Members", href: `${base}/settings/members` },
-    { id: "invites", label: "Invites", href: `${base}/settings/invites` },
-    { id: "ai", label: "AI settings", href: `${base}/settings/ai` },
-    { id: "usage", label: "AI usage", href: `${base}/settings/ai/usage` },
-    { id: "storage", label: "Storage", href: `${base}/settings/storage` },
-  ].map((item) => ({ ...item, active: item.id === "storage" }));
-
   return (
-    <AppFrame workspace={workspace} section="settings" breadcrumb={["Settings", "Storage"]} sidebarItems={sidebarItems}>
-      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-5">
+    <>
+      <ShellBreadcrumb items={["Settings", "Storage"]} />
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title="Storage" meta={`${files.length} attachments`} />
-        {workspace.role === "member" ? <ReadOnlyBanner /> : null}
+        {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <StatTile label="Total storage used" value={formatSize(used)} hint="Across all attachments in this workspace" />
@@ -85,15 +78,6 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
         <LargestFilesList files={largest} />
         {workspace.role === "owner" ? <StorageFilesTable files={manageable} /> : null}
       </div>
-    </AppFrame>
-  );
-}
-
-function ReadOnlyBanner() {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground" role="status">
-      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <span>Only owners can change workspace settings. You can read everything here, but nothing can be saved.</span>
-    </div>
+    </>
   );
 }

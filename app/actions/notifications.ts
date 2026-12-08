@@ -1,14 +1,28 @@
 "use server";
 
 import { z } from "zod";
+import type { NotificationBellData } from "@/components/notifications/notification-bell";
 import type { ActionResult } from "@/lib/action-result";
 import * as service from "@/lib/notifications/service";
 import type { NotificationView } from "@/lib/notifications/types";
 import { assertCan } from "@/lib/permissions/can";
+import * as workspaceService from "@/lib/workspaces/service";
 import { requireCtx, runAction } from "./_result";
 
 const markSchema = z.object({ workspaceId: z.uuid(), id: z.uuid() });
 const allSchema = z.object({ workspaceId: z.uuid() });
+const bellSchema = z.object({ ws: z.string().min(1).max(64) });
+
+/** Top-bar bell data for the shared shell: unread count plus the most recent items. */
+export async function notificationBellAction(input: unknown): Promise<ActionResult<NotificationBellData>> {
+  return runAction(async () => {
+    const data = bellSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
+    const [unreadCount, items] = await Promise.all([service.unreadCount(ctx, workspace.id), service.listRecent(ctx, workspace.id, 6)]);
+    return { unreadCount, items, href: `/w/${workspace.slug}/notifications`, workspaceId: workspace.id };
+  });
+}
 
 export async function markNotificationReadAction(input: unknown): Promise<ActionResult<NotificationView>> {
   return runAction(async () => {

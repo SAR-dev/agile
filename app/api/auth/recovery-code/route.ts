@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { authError, jsonFail, jsonOk, originGuard, parseBody, sessionFor } from "@/lib/auth/http";
+import { authError, jsonFail, jsonOk, originGuard, parseBody, rateLimitGuard, sessionFor } from "@/lib/auth/http";
 import { clearMfaPending } from "@/lib/auth/session";
 import { verifyRecoveryCode } from "@/lib/auth/totp";
 
@@ -12,6 +12,8 @@ export async function POST(request: Request) {
 
   const session = await sessionFor("pending");
   if (!session) return jsonFail("unauthorized", "Two-factor verification is required", 401);
+  const limited = await rateLimitGuard(`2fa:recovery:${session.id}`, 10, 15 * 60 * 1000);
+  if (limited) return limited;
 
   const body = await parseBody(request, schema);
   if (!body.ok) return jsonFail("validation", BAD);

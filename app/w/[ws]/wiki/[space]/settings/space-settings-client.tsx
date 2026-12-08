@@ -123,7 +123,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
   };
 
   return (
-    <div className="flex flex-col gap-6 p-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader title="Space settings" meta={spaceKey} />
 
       {!canManage ? (

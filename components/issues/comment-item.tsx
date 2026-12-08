@@ -1,16 +1,17 @@
 "use client";
 
-import { CornerUpLeft, Pencil, SmilePlus, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { CornerUpLeft, FileImage, FileText, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
+import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import * as Menu from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatDateTime } from "@/lib/mock/api";
+import { formatDateTime } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { type ActivityEvent, ActivityLog } from "./activity-log";
 import { CommentComposer, DeleteConfirm, InlineError, ReactionChip, SmallButton, ToolButton } from "./comment-composer";
@@ -19,10 +20,14 @@ import type { IssuePerson } from "./pickers";
 
 export type CommentReaction = { emoji: string; count: number; reacted?: boolean };
 export type CommentReply = { id: string; author: IssuePerson; body: string; createdAt: string; edited?: boolean; deleted?: boolean };
+export type CommentAttachment = { id: string; name: string; size: number; kind: "image" | "file"; downloadUrl: string };
+
 export type CommentData = CommentReply & {
   editedAt?: string | null;
   deletedAt?: string | null;
   reactions?: CommentReaction[];
+  /** Files linked to the comment; they are stored under the comment, not the issue. */
+  attachments?: CommentAttachment[];
   replies?: CommentData[];
 };
 
@@ -58,7 +63,7 @@ function CommentItem({
   onReact,
   className,
 }: CommentItemProps) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const [body, setBody] = React.useState(comment.body);
   const [removed, setRemoved] = React.useState(false);
   const [edited, setEdited] = React.useState(false);
@@ -101,7 +106,7 @@ function CommentItem({
     setEdited(true);
     setEditOpen(false);
     toast.success("Comment updated");
-    router.refresh();
+    refresh();
   };
   const remove = async () => {
     setConfirmOpen(false);
@@ -116,13 +121,13 @@ function CommentItem({
     if (!result.ok) return toast.error(result.error.message);
     setRemoved(true);
     toast.success("Comment deleted");
-    router.refresh();
+    refresh();
   };
   const react = async (emoji: string) => {
     if (!live || !workspaceId || !issueKey) return onReact?.(emoji);
     const result = await toggleReactionAction({ workspaceId, key: issueKey, commentId: comment.id, emoji });
     if (!result.ok) return toast.error(result.error.message);
-    router.refresh();
+    refresh();
   };
 
   return (
@@ -156,6 +161,20 @@ function CommentItem({
             ) : (
               <p className="mt-1 text-sm break-words whitespace-pre-wrap">{body}</p>
             )}
+            {comment.attachments?.length ? (
+              <div data-slot="comment-attachments" className="mt-2 flex flex-wrap gap-1.5">
+                {comment.attachments.map((file) => (
+                  <a
+                    key={file.id}
+                    href={file.downloadUrl}
+                    className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+                  >
+                    {file.kind === "image" ? <FileImage className="size-3.5 shrink-0" /> : <FileText className="size-3.5 shrink-0" />}
+                    <span className="truncate">{file.name}</span>
+                  </a>
+                ))}
+              </div>
+            ) : null}
             {comment.reactions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {comment.reactions.map((reaction) => (
@@ -198,6 +217,24 @@ function CommentItem({
                       {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
                     </div>
                     <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? "This reply was deleted." : reply.body}</p>
+                    {reply.attachments?.length ? (
+                      <div data-slot="comment-attachments" className="mt-1.5 flex flex-wrap gap-1.5">
+                        {reply.attachments.map((file) => (
+                          <a
+                            key={file.id}
+                            href={file.downloadUrl}
+                            className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+                          >
+                            {file.kind === "image" ? (
+                              <FileImage className="size-3.5 shrink-0" />
+                            ) : (
+                              <FileText className="size-3.5 shrink-0" />
+                            )}
+                            <span className="truncate">{file.name}</span>
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               );
@@ -253,13 +290,13 @@ function CommentThread({
   canModerate = false,
   className,
 }: CommentThreadProps) {
-  const router = useRouter();
+  const refresh = useIssueRefresh();
   const context = { workspaceId, issueKey, members };
   const ordered = [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
-      <CommentComposer {...context} issueId={issueId} onSuccess={() => router.refresh()} />
-      {ordered.length === 0 ? <p className="text-sm text-muted-foreground">No comments yet. Start the conversation.</p> : null}
+      <CommentComposer {...context} issueId={issueId} onSuccess={() => refresh()} />
+      {ordered.length === 0 ? <EmptyState title="No comments yet. Start the conversation." /> : null}
       {ordered.length > 0 ? (
         <div className="flex flex-col rounded-lg border border-border bg-card px-3">
           {ordered.map((comment) => {

@@ -5,6 +5,7 @@ import { users } from "@/db/schema/identity";
 import { issues, issueWatchers } from "@/db/schema/issues";
 import { mentions } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
+import { type AttachmentView, listForComments } from "@/lib/attachments/service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -23,6 +24,8 @@ export type CommentNode = {
   editedAt: string | null;
   deletedAt: string | null;
   reactions: Record<string, string[]>;
+  /** Files linked to this comment; only populated by `listForIssue`. */
+  attachments?: AttachmentView[];
   replies: CommentNode[];
 };
 
@@ -171,7 +174,27 @@ async function notifyAll(workspaceId: string, actorId: string, issueId: string, 
 export async function listForIssue(ctx: Ctx, workspaceId: string, key: string): Promise<CommentNode[]> {
   const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
   const rows = await rowsForIssue(issue.id);
-  return buildTree(rows, await reactionsFor(rows.map((row) => row.id)));
+  const tree = buildTree(rows, await reactionsFor(rows.map((row) => row.id)));
+
+  // Files uploaded to a comment live under `commentId`, so an issue-level attachment
+  // list never returns them; attach them here or they are invisible everywhere.
+  const ids: string[] = [];
+  const walk = (nodes: CommentNode[]) => {
+    for (const node of nodes) {
+      ids.push(node.id);
+      walk(node.replies);
+    }
+  };
+  walk(tree);
+  const grouped = await listForComments(ctx, workspaceId, ids);
+  const attach = (nodes: CommentNode[]) => {
+    for (const node of nodes) {
+      node.attachments = grouped.get(node.id) ?? [];
+      attach(node.replies);
+    }
+  };
+  attach(tree);
+  return tree;
 }
 
 export async function create(

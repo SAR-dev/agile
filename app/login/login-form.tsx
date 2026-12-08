@@ -22,10 +22,15 @@ function LoginForm({ notice }: { notice?: string }) {
     const result = await postJson<{ message: string }>("/api/auth/login-code", { email: value });
     setPending(false);
     if (!result.ok) {
-      setMessage("We couldn't send a code. Try again.");
+      setMessage(
+        result.error.code === "rate_limited"
+          ? "Too many sign-in codes requested. Wait a moment and try again."
+          : "We couldn't send a code. Try again.",
+      );
       return;
     }
-    setMessage(result.data.message);
+    // Success is silent: the code page is the feedback, and showing whether an
+    // address exists would defeat the API's generic response.
     router.push(`/login/code?email=${encodeURIComponent(value)}`);
   };
 

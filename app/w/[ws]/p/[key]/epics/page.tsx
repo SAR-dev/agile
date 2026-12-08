@@ -2,12 +2,13 @@ import { ExternalLink, ListFilter } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EpicRow } from "@/components/board/epic-row";
-import { AppFrame } from "@/components/shell/app-frame";
 import { PageHeader } from "@/components/shell/page-header";
+import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
+import { pluralize } from "@/lib/format/plural";
 import { type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -54,6 +55,7 @@ function toView(issue: IssueSummary): IssueView {
     labels: [],
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId: str(r.sprintId) || null,
+    rank: typeof r.rank === "string" ? r.rank : null,
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
 }
@@ -84,16 +86,12 @@ export default async function EpicsPage({ params }: Props) {
   }));
 
   return (
-    <AppFrame
-      workspace={{ slug: workspace.slug, name: workspace.name, initials: workspace.name.slice(0, 2).toUpperCase(), role: workspace.role }}
-      section="epics"
-      breadcrumb={[workspace.name, project.key, "Epics"]}
-      projectKey={project.key}
-    >
-      <div className="flex flex-col gap-4 p-5">
+    <>
+      <ShellBreadcrumb items={[workspace.name, project.key, "Epics"]} />
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title="Epics"
-          meta={`${epics.length} epics`}
+          meta={pluralize(epics.length, "epic")}
           actions={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />}
         />
         {epics.length === 0 ? (
@@ -143,6 +141,6 @@ export default async function EpicsPage({ params }: Props) {
           </div>
         )}
       </div>
-    </AppFrame>
+    </>
   );
 }

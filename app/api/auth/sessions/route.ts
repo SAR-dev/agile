@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { jsonFail, jsonOk, originGuard, parseBody, sessionFor } from "@/lib/auth/http";
+import { jsonFail, jsonOk, originGuard, parseBody, rateLimitGuard, sessionFor } from "@/lib/auth/http";
 import { listSessions, revokeAllExcept, revokeSession } from "@/lib/auth/session";
 
 const schema = z.object({ id: z.uuid() });
@@ -16,6 +16,8 @@ export async function POST(request: Request) {
   if (forbidden) return forbidden;
   const session = await sessionFor("verified");
   if (!session) return unauthorized();
+  const limited = await rateLimitGuard(`sessions:mutate:${session.userId}`, 30, 15 * 60 * 1000);
+  if (limited) return limited;
 
   const body = await parseBody(request, schema);
   if (!body.ok) return jsonFail("validation", "Invalid session id");
@@ -32,6 +34,8 @@ export async function DELETE(request: Request) {
   if (forbidden) return forbidden;
   const session = await sessionFor("verified");
   if (!session) return unauthorized();
+  const limited = await rateLimitGuard(`sessions:mutate:${session.userId}`, 30, 15 * 60 * 1000);
+  if (limited) return limited;
 
   await revokeAllExcept(session.userId, session.id);
   return jsonOk({ ok: true });
