@@ -73,7 +73,7 @@ People can install the workspace on their computer or phone (see `user-guide.md`
 
 ## Migrating from Jira and Confluence
 
-The importer and its design are documented in `jira-confluence-migration.md`. It runs on the server like `create-workspace`, never over HTTP.
+The importer lives in `lib/import`. It runs on the server like `create-workspace`, never over HTTP.
 
 **Prerequisites**
 
