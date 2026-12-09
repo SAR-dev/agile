@@ -1,4 +1,5 @@
 import { Info } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,8 @@ function InfoBox({ className, children, ...props }: InfoBoxProps) {
 
 /** The standard notice on owner-only settings screens, shown to members. */
 function ReadOnlyNotice() {
-  return <InfoBox>Only owners can change workspace settings. You can read everything here, but nothing can be saved.</InfoBox>;
+  const t = useTranslations("common");
+  return <InfoBox>{t("readOnlyNotice")}</InfoBox>;
 }
 
 export { InfoBox, ReadOnlyNotice };

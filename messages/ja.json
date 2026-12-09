@@ -10,7 +10,8 @@
       "en": "English",
       "ja": "日本語"
     },
-    "loading": "読み込み中…"
+    "loading": "読み込み中…",
+    "readOnlyNotice": "ワークスペース設定を変更できるのはオーナーだけです。閲覧はできますが、保存はできません。"
   },
   "nav": {
     "home": "ホーム",
@@ -49,7 +50,8 @@
     "searchOrJump": "検索またはジャンプ…",
     "create": "+ 作成",
     "starred": "スター付き",
-    "commandKey": "⌘K"
+    "commandKey": "⌘K",
+    "ai": "AI"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -436,5 +438,37 @@
     "storagePercentAria": "ストレージ使用率 {percent}パーセント",
     "segmentTitle": "{label}: {size}",
     "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
+  },
+  "ai": {
+    "title": "AI",
+    "subtitle": "OpenAI互換のAIサーバーを接続します",
+    "notConfigured": "このワークスペースにはまだAIサーバーが設定されていません。",
+    "notConfiguredState": "未設定",
+    "status": "状態",
+    "baseUrl": "ベースURL",
+    "baseUrlPlaceholder": "https://api.openai.com/v1",
+    "model": "モデル",
+    "modelPlaceholder": "gpt-4o-mini",
+    "apiKey": "APIキー",
+    "apiKeyHint": "空欄のままにすると保存済みのキーを保持します",
+    "apiKeyOptional": "ローカルサーバーでは不要です",
+    "storedKey": "保存済みのキー",
+    "removeKey": "保存済みのキーを削除",
+    "keepKey": "キーを保持",
+    "keyWillBeRemoved": "保存するとキーが削除されます。",
+    "enabled": "有効",
+    "enableHint": "有効にする前にベースURLとモデルを保存してください。",
+    "enabledState": "有効",
+    "disabledState": "無効",
+    "save": "変更を保存",
+    "saved": "AI設定を保存しました",
+    "removed": "AI設定を削除しました",
+    "remove": "設定を削除",
+    "removeTitle": "AI設定を削除しますか?",
+    "removeDescription": "サーバーのURL、モデル、保存済みキーが削除されます。課題やページには影響しません。",
+    "cancel": "キャンセル",
+    "privacyNote": "課題やページの内容は、設定したAIサーバーに送信されます。",
+    "baseUrlRequired": "ベースURLを入力してください。",
+    "modelRequired": "モデル名を入力してください。"
   }
 }

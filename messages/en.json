@@ -10,7 +10,8 @@
       "en": "English",
       "ja": "日本語"
     },
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "readOnlyNotice": "Only owners can change workspace settings. You can read everything here, but nothing can be saved."
   },
   "nav": {
     "home": "Home",
@@ -49,7 +50,8 @@
     "searchOrJump": "Search or jump to…",
     "create": "+ Create",
     "starred": "STARRED",
-    "commandKey": "⌘K"
+    "commandKey": "⌘K",
+    "ai": "AI"
   },
   "shell": {
     "newIssue": "New issue",
@@ -436,5 +438,37 @@
     "storagePercentAria": "Storage {percent} percent used",
     "segmentTitle": "{label}: {size}",
     "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
+  },
+  "ai": {
+    "title": "AI",
+    "subtitle": "Bring your own OpenAI-compatible server",
+    "notConfigured": "No AI server is configured for this workspace yet.",
+    "notConfiguredState": "Not configured",
+    "status": "Status",
+    "baseUrl": "Base URL",
+    "baseUrlPlaceholder": "https://api.openai.com/v1",
+    "model": "Model",
+    "modelPlaceholder": "gpt-4o-mini",
+    "apiKey": "API key",
+    "apiKeyHint": "Leave empty to keep the saved key",
+    "apiKeyOptional": "Optional for local servers",
+    "storedKey": "Stored key",
+    "removeKey": "Remove saved key",
+    "keepKey": "Keep key",
+    "keyWillBeRemoved": "The saved key will be removed when you save.",
+    "enabled": "Enabled",
+    "enableHint": "Save a base URL and model before enabling.",
+    "enabledState": "Enabled",
+    "disabledState": "Disabled",
+    "save": "Save changes",
+    "saved": "AI settings saved",
+    "removed": "AI configuration removed",
+    "remove": "Remove configuration",
+    "removeTitle": "Remove the AI configuration?",
+    "removeDescription": "The server URL, model and saved key are deleted. Issues and pages are not affected.",
+    "cancel": "Cancel",
+    "privacyNote": "Issue and page content is sent to your AI server.",
+    "baseUrlRequired": "Enter the base URL.",
+    "modelRequired": "Enter the model name."
   }
 }
