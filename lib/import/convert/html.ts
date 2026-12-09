@@ -40,10 +40,16 @@ const NAMED_ENTITIES: Record<string, string> = {
   copy: "©",
 };
 
+/** HTML5: out-of-range and surrogate code points decode to U+FFFD, never throw. */
+function codePoint(value: number): string {
+  const valid = Number.isInteger(value) && value > 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff);
+  return valid ? String.fromCodePoint(value) : "\uFFFD";
+}
+
 export function decodeEntities(value: string): string {
   return value.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (match, entity: string) => {
-    if (entity.startsWith("#x") || entity.startsWith("#X")) return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
-    if (entity.startsWith("#")) return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
+    if (entity.startsWith("#x") || entity.startsWith("#X")) return codePoint(Number.parseInt(entity.slice(2), 16));
+    if (entity.startsWith("#")) return codePoint(Number.parseInt(entity.slice(1), 10));
     return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
   });
 }
@@ -131,7 +137,11 @@ export function parseHtml(input: string): HtmlElement {
       attrs[(match[1] ?? "").toLowerCase()] = decodeEntities(match[2] ?? match[3] ?? match[4] ?? "");
     }
 
-    for (const autoClose of AUTO_CLOSE[tag] ?? []) close(autoClose);
+    // Only close an implicitly ended element when it is the current node:
+    // <li> inside a nested <ul> must not close the outer item.
+    for (const autoClose of AUTO_CLOSE[tag] ?? []) {
+      if (current().tag === autoClose) stack.pop();
+    }
     const element: HtmlElement = { type: "element", tag, attrs, children: [] };
     current().children.push(element);
     if (VOID_ELEMENTS.has(tag) || selfClosing) continue;
