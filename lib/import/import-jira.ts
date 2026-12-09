@@ -84,11 +84,11 @@ function richText(source: string): { json: unknown; text: string } {
   return { json, text };
 }
 
-async function refFor(source: string, externalId: string): Promise<string | null> {
+async function refFor(workspaceId: string, source: string, externalId: string): Promise<string | null> {
   const [row] = await db
     .select({ entityId: importRefs.entityId })
     .from(importRefs)
-    .where(and(eq(importRefs.source, source), eq(importRefs.externalId, externalId)))
+    .where(and(eq(importRefs.workspaceId, workspaceId), eq(importRefs.source, source), eq(importRefs.externalId, externalId)))
     .limit(1);
   return row?.entityId ?? null;
 }
@@ -113,7 +113,7 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
 
   for (const [sourceKey, projectIssues] of byProject) {
     // --- project -----------------------------------------------------------------
-    let projectId = await refFor("jira", `project:${sourceKey}`);
+    let projectId = await refFor(context.workspace.id, "jira", `project:${sourceKey}`);
     if (!projectId) {
       const [existing] = await db
         .select({ id: projects.id })
@@ -131,7 +131,13 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
       if (projectId) {
         await db
           .insert(importRefs)
-          .values({ source: "jira", externalId: `project:${sourceKey}`, entityType: "project", entityId: projectId })
+          .values({
+            workspaceId: context.workspace.id,
+            source: "jira",
+            externalId: `project:${sourceKey}`,
+            entityType: "project",
+            entityId: projectId,
+          })
           .onConflictDoNothing();
       }
     }
@@ -148,7 +154,7 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
     );
     for (const source of ordered) {
       // --- issue -----------------------------------------------------------------
-      if (await refFor("jira", `issue:${source.key}`)) {
+      if (await refFor(context.workspace.id, "jira", `issue:${source.key}`)) {
         outcome.skipped += 1;
         continue;
       }
@@ -176,7 +182,7 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
           let type = TYPE[source.typeName.toLowerCase()] ?? "task";
           let parentId: string | null = null;
           if (type === "subtask") {
-            parentId = source.parentKey ? await refFor("jira", `issue:${source.parentKey}`) : null;
+            parentId = source.parentKey ? await refFor(context.workspace.id, "jira", `issue:${source.parentKey}`) : null;
             const [parent] = parentId ? await tx.select({ type: issues.type }).from(issues).where(eq(issues.id, parentId)).limit(1) : [];
             if (!parent || !["story", "task", "bug"].includes(parent.type)) {
               warn({
@@ -244,7 +250,13 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
 
           await tx
             .insert(importRefs)
-            .values({ source: "jira", externalId: `issue:${source.key}`, entityType: "issue", entityId: issueId })
+            .values({
+              workspaceId: context.workspace.id,
+              source: "jira",
+              externalId: `issue:${source.key}`,
+              entityType: "issue",
+              entityId: issueId,
+            })
             .onConflictDoNothing();
         });
         outcome.created += 1;
@@ -256,11 +268,11 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
 
     // --- second pass: parents and sprints ---------------------------------------
     for (const source of ordered) {
-      const issueId = await refFor("jira", `issue:${source.key}`);
+      const issueId = await refFor(context.workspace.id, "jira", `issue:${source.key}`);
       if (!issueId) continue;
       const [existingParent] = await db.select({ parentId: issues.parentId }).from(issues).where(eq(issues.id, issueId)).limit(1);
       if (source.parentKey && !existingParent?.parentId) {
-        const parentId = await refFor("jira", `issue:${source.parentKey}`);
+        const parentId = await refFor(context.workspace.id, "jira", `issue:${source.parentKey}`);
         if (!parentId) warn({ code: "parent.missing", message: `Parent ${source.parentKey} was not imported`, item: source.key });
         else {
           try {
@@ -275,7 +287,7 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
         }
       }
       if (source.sprintName) {
-        let sprintId = await refFor("jira", `sprint:${sourceKey}:${source.sprintName}`);
+        let sprintId = await refFor(context.workspace.id, "jira", `sprint:${sourceKey}:${source.sprintName}`);
         if (!sprintId) {
           const [sprint] = await db
             .insert(sprints)
@@ -285,7 +297,13 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
           if (sprintId) {
             await db
               .insert(importRefs)
-              .values({ source: "jira", externalId: `sprint:${sourceKey}:${source.sprintName}`, entityType: "sprint", entityId: sprintId })
+              .values({
+                workspaceId: context.workspace.id,
+                source: "jira",
+                externalId: `sprint:${sourceKey}:${source.sprintName}`,
+                entityType: "sprint",
+                entityId: sprintId,
+              })
               .onConflictDoNothing();
             outcome.counts.sprints = (outcome.counts.sprints ?? 0) + 1;
           }

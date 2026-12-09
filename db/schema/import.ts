@@ -2,13 +2,18 @@ import { index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-or
 import { workspaces } from "./workspaces";
 
 /**
- * Maps an external Atlassian object to the row it was imported as.
- * `entityId` is polymorphic (user, project, issue, comment, page, attachment,
- * sprint), so there is no foreign key; the importer is the only writer.
+ * Maps an external Atlassian object to the row it was imported as, per
+ * workspace: the same source issue may be imported into a rehearsal workspace
+ * and later into the final one. `entityId` is polymorphic (user, project,
+ * issue, comment, page, attachment, sprint), so there is no foreign key on it;
+ * the importer is the only writer.
  */
 export const importRefs = pgTable(
   "import_refs",
   {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     source: text("source").notNull(),
     externalId: text("external_id").notNull(),
     entityType: text("entity_type").notNull(),
@@ -16,8 +21,8 @@ export const importRefs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    // (source, external_id) is the natural key of an imported object.
-    unique("import_refs_source_external_uq").on(t.source, t.externalId),
+    // The natural key of an imported object within one workspace.
+    unique("import_refs_workspace_source_external_uq").on(t.workspaceId, t.source, t.externalId),
     index("import_refs_entity_idx").on(t.entityId),
   ],
 );

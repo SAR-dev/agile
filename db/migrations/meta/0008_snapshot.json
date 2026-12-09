@@ -1,5 +1,5 @@
 {
-  "id": "7ed5e7f9-ada0-4c6f-9342-3dc31c453a0d",
+  "id": "d3317d4f-277b-47f1-8e0e-e5d0f3044528",
   "prevId": "794ef9ab-0a32-4d64-938a-29686c26ae93",
   "version": "7",
   "dialect": "postgresql",
@@ -1242,6 +1242,12 @@
       "name": "import_refs",
       "schema": "",
       "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "source": {
           "name": "source",
           "type": "text",
@@ -1291,13 +1297,28 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "import_refs_workspace_id_workspaces_id_fk": {
+          "name": "import_refs_workspace_id_workspaces_id_fk",
+          "tableFrom": "import_refs",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "import_refs_source_external_uq": {
-          "name": "import_refs_source_external_uq",
+        "import_refs_workspace_source_external_uq": {
+          "name": "import_refs_workspace_source_external_uq",
           "nullsNotDistinct": false,
           "columns": [
+            "workspace_id",
             "source",
             "external_id"
           ]

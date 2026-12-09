@@ -233,16 +233,17 @@ A new table maps each source object to its target row:
 
 ```sql
 create table import_refs (
+  workspace_id uuid not null references workspaces(id) on delete cascade,
   source text not null,          -- 'jira' | 'confluence'
   external_id text not null,     -- issue id, comment id, page id, attachment id
   entity_type text not null,     -- 'user' | 'project' | 'issue' | 'comment' | 'page' | 'attachment' | 'sprint'
   entity_id uuid not null,
   created_at timestamptz not null default now(),
-  primary key (source, external_id)
+  unique (workspace_id, source, external_id)
 );
 ```
 
-Every write checks it first; `--update` re-applies changed fields instead of skipping. Source `created/updated` plus a payload checksum decide whether a re-apply is needed.
+Scoping by workspace lets a rehearsal import the same source into a scratch workspace and then into the final one. Every write checks it first; `--update` re-applies changed fields instead of skipping. Source `created/updated` plus a payload checksum decide whether a re-apply is needed.
 
 ### 6.2 Attachments
 

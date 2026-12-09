@@ -5,17 +5,22 @@ import { importRefs } from "@/db/schema/import";
 import type { ImportSource } from "./types";
 
 export type ImportRefInput = {
+  workspaceId: string;
   source: ImportSource;
   externalId: string;
   entityType: string;
   entityId: string;
 };
 
-export async function findImportRef(source: ImportSource, externalId: string): Promise<{ entityType: string; entityId: string } | null> {
+export async function findImportRef(
+  workspaceId: string,
+  source: ImportSource,
+  externalId: string,
+): Promise<{ entityType: string; entityId: string } | null> {
   const [row] = await db
     .select({ entityType: importRefs.entityType, entityId: importRefs.entityId })
     .from(importRefs)
-    .where(and(eq(importRefs.source, source), eq(importRefs.externalId, externalId)))
+    .where(and(eq(importRefs.workspaceId, workspaceId), eq(importRefs.source, source), eq(importRefs.externalId, externalId)))
     .limit(1);
   return row ?? null;
 }

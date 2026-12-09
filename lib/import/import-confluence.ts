@@ -35,11 +35,11 @@ function safeName(filename: string): string {
   return filename.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
 }
 
-async function refFor(externalId: string): Promise<string | null> {
+async function refFor(workspaceId: string, externalId: string): Promise<string | null> {
   const [row] = await db
     .select({ entityId: importRefs.entityId })
     .from(importRefs)
-    .where(and(eq(importRefs.source, "confluence"), eq(importRefs.externalId, externalId)))
+    .where(and(eq(importRefs.workspaceId, workspaceId), eq(importRefs.source, "confluence"), eq(importRefs.externalId, externalId)))
     .limit(1);
   return row?.entityId ?? null;
 }
@@ -68,7 +68,7 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
 
   // --- space -------------------------------------------------------------------
   const spaceExternalId = `space:${context.spaceKey}`;
-  let spaceId = await refFor(spaceExternalId);
+  let spaceId = await refFor(context.workspace.id, spaceExternalId);
   if (!spaceId) {
     const [existing] = await db
       .select({ id: SP.id })
@@ -86,7 +86,13 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
     if (spaceId) {
       await db
         .insert(importRefs)
-        .values({ source: "confluence", externalId: spaceExternalId, entityType: "space", entityId: spaceId })
+        .values({
+          workspaceId: context.workspace.id,
+          source: "confluence",
+          externalId: spaceExternalId,
+          entityType: "space",
+          entityId: spaceId,
+        })
         .onConflictDoNothing();
     }
   }
@@ -98,11 +104,11 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
 
   // Index order is depth-first, so parents are always imported before children.
   for (const page of data.pages) {
-    if (await refFor(`page:${page.id}`)) {
+    if (await refFor(context.workspace.id, `page:${page.id}`)) {
       outcome.skipped += 1;
       continue;
     }
-    const parentId = page.parentId ? await refFor(`page:${page.parentId}`) : null;
+    const parentId = page.parentId ? await refFor(context.workspace.id, `page:${page.parentId}`) : null;
     if (page.parentId && !parentId) {
       warn({ code: "page.orphan", message: `Parent ${page.parentId} was not imported; using the space root`, item: page.id });
     }
@@ -206,7 +212,13 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
 
         await tx
           .insert(importRefs)
-          .values({ source: "confluence", externalId: `page:${page.id}`, entityType: "page", entityId: pageId })
+          .values({
+            workspaceId: context.workspace.id,
+            source: "confluence",
+            externalId: `page:${page.id}`,
+            entityType: "page",
+            entityId: pageId,
+          })
           .onConflictDoNothing();
       });
 
