@@ -8,9 +8,10 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { getCtx } from "@/lib/permissions/ctx";
+import { getCtx, loadCtxForUser } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 import { importConfluenceHtml } from "./import-confluence";
 import { importJiraCsv, verifyJiraImport } from "./import-jira";
@@ -32,12 +33,13 @@ const USAGE = [
   "  --verify                  Reconcile against the fixture manifest after importing",
   "  --report-dir <dir>        Where to write import-report-<timestamp>.json (default: cwd)",
   "  --space-key <key>         Confluence space key for HTML exports (default: DOCS)",
+  "  --user <email>            Run as this user (the CLI has no session); must be a workspace owner",
 ].join("\n");
 
-export type ParsedArgs = Partial<ImportOptions> & { help?: boolean; reportDir?: string; spaceKey?: string };
+export type ParsedArgs = Partial<ImportOptions> & { help?: boolean; reportDir?: string; spaceKey?: string; user?: string };
 
 const FLAGS = new Set(["--dry-run", "--create-users", "--update", "--verify", "--help", "-h"]);
-const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir", "--space-key"]);
+const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir", "--space-key", "--user"]);
 
 /** Strict `--flag value` parsing, same style as cli.js. */
 export function parseImportArgs(argv: string[]): ParsedArgs {
@@ -65,6 +67,7 @@ export function parseImportArgs(argv: string[]): ParsedArgs {
     if (token === "--fallback-user") parsed.fallbackUser = value;
     if (token === "--report-dir") parsed.reportDir = value;
     if (token === "--space-key") parsed.spaceKey = value;
+    if (token === "--user") parsed.user = value;
   }
   return parsed;
 }
@@ -80,6 +83,12 @@ async function manifestAt(inputDir: string): Promise<{ jira?: Record<string, num
   return readFile(path.join(inputDir, "manifest.json"), "utf8")
     .then((raw) => JSON.parse(raw) as { jira?: Record<string, number> })
     .catch(() => null);
+}
+
+async function userIdFor(email: string): Promise<string> {
+  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email.trim().toLowerCase())).limit(1);
+  if (!user) throw new Error(`No user with email ${email}`);
+  return user.id;
 }
 
 export async function runImport(argv: string[]): Promise<number> {
@@ -126,12 +135,13 @@ export async function runImport(argv: string[]): Promise<number> {
     return 0;
   }
 
+  const ctx = args.user ? await loadCtxForUser(await userIdFor(args.user)) : await getCtx();
+  if (!ctx) {
+    console.error("No identity: pass --user <email> (CLI) or sign in (web).");
+    return 2;
+  }
+
   if (args.source === "confluence") {
-    const ctx = await getCtx();
-    if (!ctx) {
-      console.error("Sign in first: the import runs with the session of a workspace owner.");
-      return 2;
-    }
     const workspace = await workspaceService.getBySlugScoped(ctx, args.workspace).catch(() => null);
     if (!workspace) {
       console.error(`Workspace "${args.workspace}" not found for this user.`);
@@ -170,11 +180,6 @@ export async function runImport(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const ctx = await getCtx();
-  if (!ctx) {
-    console.error("Sign in first: the import runs with the session of a workspace owner.");
-    return 2;
-  }
   const workspace = await workspaceService.getBySlugScoped(ctx, args.workspace).catch(() => null);
   if (!workspace) {
     console.error(`Workspace "${args.workspace}" not found for this user.`);
