@@ -1,0 +1,176 @@
+import { expect, type Page, test } from "playwright/test";
+import { createSingleOwnerWorkspace } from "./fixtures";
+import { createIssueWithKeyboard, signIn } from "./helpers";
+
+const OWNER = "owner@example.test";
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await signIn(context, baseURL ?? "http://localhost:4000");
+});
+
+async function createProject(page: Page, name: string, key: string): Promise<void> {
+  await page.goto("/w/demo/projects");
+  await page.getByRole("button", { name: "Create project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create project" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByLabel("Key").fill(key);
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText("Project created")).toBeVisible();
+}
+
+test("D4: an owner renames a workspace and the shell reflects it", async ({ page }) => {
+  const slug = `rename-${Date.now()}`;
+  await createSingleOwnerWorkspace(slug, OWNER);
+  const renamed = `Renamed Workspace ${Date.now()}`;
+
+  await page.goto(`/w/${slug}/settings`);
+  await page.getByLabel("Workspace name").fill(renamed);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Workspace settings saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Workspace name")).toHaveValue(renamed);
+  await page.goto(`/w/${slug}`);
+  await expect(page.getByText(renamed).first()).toBeVisible();
+});
+
+test("D5: project key rules are enforced, and a project can be edited and archived", async ({ page }) => {
+  const key = `P${Date.now().toString().slice(-5)}`;
+  const name = `Project ${Date.now()}`;
+  await createProject(page, name, key);
+
+  // The client uppercases the key; a leading digit is still rejected by the schema.
+  await page.goto("/w/demo/projects");
+  await page.getByRole("button", { name: "Create project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create project" });
+  await dialog.getByLabel("Name").fill("Bad key");
+  await dialog.getByLabel("Key").fill("1BAD");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText(/Invalid input|Invalid project key/i).first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await page.goto(`/w/demo/p/${key}/settings`);
+  const renamed = `${name} edited`;
+  await page.getByLabel("Name").fill(renamed);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Project settings saved")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Name")).toHaveValue(renamed);
+
+  await page.getByRole("tab", { name: "Danger zone" }).click();
+  await page.getByRole("button", { name: "Archive project" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.getByText("Project archived")).toBeVisible();
+});
+
+test("D6: labels can be created, renamed and deleted, and deletion removes them from issues", async ({ page }) => {
+  const label = `label-${Date.now()}`;
+  const renamed = `${label}-renamed`;
+  const key = await createIssueWithKeyboard(page, `Labelled ${Date.now()}`);
+
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.getByRole("tab", { name: "Labels" }).click();
+  await page.getByLabel("New label name").fill(label);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(`Label "${label}" added`)).toBeVisible();
+
+  await page.getByLabel(`Rename ${label}`).fill(renamed);
+  await page
+    .getByRole("listitem")
+    .filter({ has: page.getByLabel(`Rename ${label}`) })
+    .getByRole("button", { name: "Rename", exact: true })
+    .click();
+  await expect(page.getByText("Label renamed")).toBeVisible();
+
+  await page.goto(`/w/demo/issues/${key}`);
+  await page.getByRole("button", { name: /^Labels:/ }).click();
+  await page.getByRole("button", { name: renamed, exact: true }).click();
+  // The trigger's accessible name lists ids; the visible lozenge shows the label name.
+  await expect(page.getByRole("button", { name: /^Labels:/ })).toContainText(renamed);
+
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.getByRole("tab", { name: "Labels" }).click();
+  await page.getByRole("button", { name: `Delete ${renamed}` }).click();
+  await expect(page.getByText("Label deleted")).toBeVisible();
+  await page.goto(`/w/demo/issues/${key}`);
+  await expect(page.getByRole("button", { name: /^Labels:/ })).not.toContainText(renamed);
+});
+
+test("D7: the storage page reflects an uploaded attachment", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Storage ${Date.now()}`);
+  await page.goto(`/w/demo/issues/${key}`);
+  await page.waitForLoadState("networkidle");
+  const filename = `storage-${Date.now()}.txt`;
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({
+      name: filename,
+      mimeType: "text/plain",
+      buffer: Buffer.from("storage page check"),
+    });
+  await expect(page.getByText("Uploaded").first()).toBeVisible();
+
+  await page.goto("/w/demo/settings/storage");
+  await expect(page.getByRole("heading", { name: "Storage", level: 1 })).toBeVisible();
+  await expect(page.getByText("Total storage used")).toBeVisible();
+  await expect(page.getByText("Manage attachments")).toBeVisible();
+  await expect(page.getByRole("table").getByText(filename)).toBeVisible();
+});
+
+test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ page }) => {
+  await page.goto("/w/demo/p/DEMO/issues");
+  await page.waitForLoadState("networkidle");
+
+  await page.getByRole("button", { name: /^Sort: Updated/ }).click();
+  await page.getByRole("menuitem", { name: "Priority", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sort: Priority" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Group: None/ }).click();
+  await page.getByRole("menuitem", { name: "Status", exact: true }).click();
+  await expect(page.getByText("To do", { exact: false }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Updated" }).click();
+  await expect(page.getByRole("columnheader", { name: "Updated" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Bugs", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  const savedName = `Saved ${Date.now()}`;
+  await page.getByRole("button", { name: "Saved" }).click();
+  await page.getByRole("menuitem", { name: "Save current filter…" }).click();
+  await page.getByLabel("Filter name").fill(savedName);
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Saved" }).click();
+  await page.getByRole("menuitem", { name: savedName }).click();
+  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
+  const one = await createIssueWithKeyboard(page, `Bulk one ${Date.now()}`);
+  const two = await createIssueWithKeyboard(page, `Bulk two ${Date.now()}`);
+  await page.goto("/w/demo/p/DEMO/issues");
+  await page.waitForLoadState("networkidle");
+
+  await page.getByRole("checkbox", { name: `Select ${one}` }).check();
+  await page.getByRole("checkbox", { name: `Select ${two}` }).check();
+  const bar = page.locator('[data-slot="bulk-action-bar"]');
+  await expect(bar).toContainText("2 selected");
+
+  await bar.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Status changed on 2 issues")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: one }).getByText("Done")).toBeVisible();
+
+  await page.getByRole("checkbox", { name: `Select ${one}` }).check();
+  await bar.getByRole("button", { name: "Assign" }).click();
+  const assigneeDialog = page.getByRole("dialog");
+  await assigneeDialog.getByLabel("Search people").fill("Demo Member");
+  await assigneeDialog.getByRole("button", { name: "Demo Member" }).click();
+  await expect(page.getByText("Assignee changed on 1 issues")).toBeVisible();
+  await page.goto(`/w/demo/issues/${one}`);
+  await expect(page.getByRole("button", { name: /^Assignee: Demo Member/ })).toBeVisible();
+});
