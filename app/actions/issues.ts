@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -94,6 +95,8 @@ export async function toggleWatcherAction(input: unknown): Promise<ActionResult<
     const ctx = await requireCtx();
     assertCan(ctx, "issue:view", { workspaceId: data.workspaceId });
     const updated = await service.toggleWatcher(ctx, data.workspaceId, data.key);
+    revalidatePath("/w/[ws]/issues/[KEY-N]", "page");
+    revalidatePath("/w/[ws]/p/[key]/board", "page");
     refreshWorkspacePages();
     return updated;
   });
