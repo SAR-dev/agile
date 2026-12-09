@@ -1,8 +1,10 @@
 import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
+import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { labels, projects, stars } from "@/db/schema/projects";
 import { spaces } from "@/db/schema/wiki";
+import { memberships } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -50,6 +52,18 @@ export async function openIssueCounts(ctx: Ctx, workspaceId: string): Promise<Ma
   return new Map(rows.map((row) => [row.key, row.open]));
 }
 
+/** A project lead must be an active member of the project's own workspace. */
+async function assertLead(workspaceId: string, leadId?: string | null): Promise<void> {
+  if (!leadId) return;
+  const [member] = await db
+    .select({ id: memberships.userId })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, leadId), isNull(users.deactivatedAt)))
+    .limit(1);
+  if (!member) throw new ValidationError("Project lead must belong to this workspace", { leadId: "foreign" });
+}
+
 export async function create(
   ctx: Ctx,
   workspaceId: string,
@@ -57,6 +71,7 @@ export async function create(
 ) {
   assertCan(ctx, "project:create", { workspaceId });
   if (!validKey(input.key)) throw new ValidationError("Invalid project key", { key: "format" });
+  await assertLead(workspaceId, input.leadId);
   const [row] = await db
     .insert(projects)
     .values({
@@ -86,6 +101,7 @@ export async function getScoped(ctx: Ctx, workspaceId: string, key: string): Pro
 export async function updateSettings(ctx: Ctx, workspaceId: string, key: string, input: ProjectSettingsInput) {
   const project = await getScoped(ctx, workspaceId, key);
   assertCan(ctx, "project:update", { workspaceId });
+  await assertLead(workspaceId, input.leadId);
   const [updated] = await db
     .update(projects)
     .set({
