@@ -263,6 +263,17 @@ export async function issueDescriptionText(key: string): Promise<string | null> 
   });
 }
 
+/** Target row recorded for a source object by the importer, e.g. `page:250`. */
+export async function importRefEntity(source: string, externalId: string): Promise<string | null> {
+  return withDb(async (client) => {
+    const rows = await client.query<{ entity_id: string }>(
+      "select entity_id from import_refs where source = $1 and external_id = $2 order by created_at desc limit 1",
+      [source, externalId],
+    );
+    return rows.rows[0]?.entity_id ?? null;
+  });
+}
+
 /** Distinct session tokens for concurrent load probes. */
 export async function createSessions(email: string, count: number): Promise<string[]> {
   return withDb(async (client) => {
