@@ -1,0 +1,150 @@
+import { expect, test } from "playwright/test";
+import { linkPageToIssue, setPageIssueLink } from "./fixtures";
+import { createIssueWithKeyboard, signIn } from "./helpers";
+
+const PAGE_ID = "00000000-0000-4000-8000-000000000071";
+const PAGE_URL = `/w/demo/wiki/DOCS/${PAGE_ID}`;
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await signIn(context, baseURL ?? "http://localhost:4000");
+});
+
+test("G5: wiki page comments can be added, replied to and resolved", async ({ page }) => {
+  await page.goto(PAGE_URL);
+  const comment = `Page comment ${Date.now()}`;
+  await page.getByLabel("Write a comment").fill(comment);
+  await page.locator("#comments").getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(page.getByText("Comment added")).toBeVisible();
+
+  const thread = page.locator("#comments").getByText(comment).locator("..");
+  await thread.getByLabel("Reply to comment").fill("A reply");
+  await thread.getByLabel("Send reply").click();
+  await expect(page.getByText("Reply added")).toBeVisible();
+
+  await thread.getByRole("button", { name: "Resolve" }).click();
+  await expect(page.getByText("Thread resolved")).toBeVisible();
+});
+
+test("G6: a linked issue shows Mentioned in and the wiki page shows a live chip", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Mentioned ${Date.now()}`);
+  const title = `Ref page ${Date.now()}`;
+  await page.goto("/w/demo/wiki/DOCS");
+  await page.getByRole("button", { name: "Create page" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Create a page" });
+  await dialog.getByLabel("Name").fill(title);
+  await dialog.getByRole("button", { name: "Create page" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  const pageId = /\/wiki\/[A-Z0-9]+\/([0-9a-f-]+)\/edit/.exec(page.url())?.[1] ?? "";
+  // Chip authoring is prototype-only; publish the page, then record the ref
+  // that publishing a KEY-42 link would create.
+  await page.getByRole("button", { name: "Publish" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+  await expect(page).not.toHaveURL(/\/edit/);
+  await setPageIssueLink(pageId, key);
+  await linkPageToIssue(pageId, key);
+  await page.goto(`/w/demo/wiki/DOCS/${pageId}?fresh=${Date.now()}`);
+  await page.reload();
+
+  await expect(page.getByRole("heading", { name: "Related issues" })).toBeVisible();
+  const related = page.getByRole("heading", { name: "Related issues" }).locator("..");
+  await expect(related.getByText(key).first()).toBeVisible();
+
+  await page.goto(`/w/demo/issues/${key}`);
+  await expect(page.getByRole("heading", { name: "Mentioned in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+});
+
+test("G9: a wiki draft autosaves, survives reload and can be discarded", async ({ page }) => {
+  await page.goto(`${PAGE_URL}/edit`);
+  const title = `Draft title ${Date.now()}`;
+  await page.getByLabel("Page title").fill(title);
+  const indicator = page.locator('[data-slot="draft-saved-indicator"]');
+  await expect(indicator).toHaveAttribute("data-state", "unsaved");
+  await expect(indicator).toContainText("Saved", { timeout: 10_000 });
+
+  await page.reload();
+  await expect(page.getByText("You resumed an unsaved draft")).toBeVisible();
+  await expect(page.getByLabel("Page title")).toHaveValue(title);
+
+  await page.getByRole("button", { name: "Discard draft" }).first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard draft" }).click();
+  await expect(page.getByText("Draft discarded")).toBeVisible();
+  await page.goto(`${PAGE_URL}/edit?fresh=${Date.now()}`);
+  await expect(page.getByLabel("Page title")).not.toHaveValue(title);
+});
+
+async function createSpace(page: import("playwright/test").Page): Promise<string> {
+  const key = `W${Date.now().toString().slice(-5)}`;
+  await page.goto("/w/demo/wiki");
+  await page.getByRole("button", { name: "Create space" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create space" });
+  await dialog.getByLabel("Name").fill("P1 Space");
+  await dialog.getByLabel("Key").fill(key);
+  await dialog.getByRole("button", { name: "Create space" }).click();
+  await expect(page.getByText(`Space ${key} created`)).toBeVisible();
+  return key;
+}
+
+test("G7: pages can be moved, archived and restored, and a space can be archived and restored", async ({ page }) => {
+  const key = await createSpace(page);
+  const spaceUrl = `/w/demo/wiki/${key}`;
+
+  await page.goto(spaceUrl);
+  await page.getByRole("button", { name: "Create page" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Create a page" });
+  await dialog.getByLabel("Name").fill("Child page");
+  await dialog.getByRole("button", { name: "Create page" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  const pageId = /\/wiki\/[A-Z0-9]+\/([0-9a-f-]+)\/edit/.exec(page.url())?.[1] ?? "";
+
+  await page.goto(spaceUrl);
+  await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Child page", exact: true })).toBeVisible();
+
+  // Page actions live on the page view, not the overview.
+  await page.goto(`${spaceUrl}/${pageId}`);
+  await page.getByLabel("More page actions").first().click();
+  await page.getByRole("menuitem", { name: "Move page…" }).click();
+  const move = page.getByRole("dialog", { name: "Move page" });
+  await move.getByLabel("Target parent page").click();
+  await page.getByRole("option", { name: "No parent (top level)" }).click();
+  await move.getByRole("button", { name: "Move page" }).click();
+  await expect(page.getByText("Page moved")).toBeVisible();
+
+  await page.getByLabel("More page actions").first().click();
+  await page.getByRole("menuitem", { name: "Archive page" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Page archived")).toBeVisible();
+
+  await page.goto(`${spaceUrl}/settings`);
+  const archivedRow = page.getByRole("button", { name: "Restore" }).first();
+  await archivedRow.click();
+  await expect(page.getByText(/Restored/).first()).toBeVisible();
+
+  await page.goto(`${spaceUrl}/settings`);
+  await page.getByRole("button", { name: "Archive space" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Archive space" }).click();
+  await expect(page).toHaveURL(/\/wiki$/);
+
+  await page.goto(`${spaceUrl}/settings`);
+  await page.getByRole("button", { name: "Restore space" }).click();
+  await expect(page.getByText("Space restored")).toBeVisible();
+});
+
+test("G8: a custom template can be created and used for a new page", async ({ page }) => {
+  const key = await createSpace(page);
+  const spaceUrl = `/w/demo/wiki/${key}`;
+  const name = `Test template ${Date.now()}`;
+
+  await page.goto(`${spaceUrl}/settings`);
+  await page.getByLabel("Template name").fill(name);
+  await page.getByRole("button", { name: "Create template" }).click();
+  await expect(page.getByText(`Template “${name}” created`)).toBeVisible();
+
+  await page.goto(spaceUrl);
+  await page.getByRole("button", { name: "Create page" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Create a page" });
+  await dialog.getByLabel("Name").fill("From template");
+  await dialog.getByRole("button", { name: new RegExp(name) }).click();
+  await dialog.getByRole("button", { name: "Create page" }).click();
+  await expect(page).toHaveURL(/edit\?template=/);
+});

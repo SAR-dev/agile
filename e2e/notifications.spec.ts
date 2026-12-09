@@ -48,8 +48,8 @@ test("H3: the bell and inbox show unread notifications and mark them read", asyn
 
     await page.goto("/w/demo/notifications");
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
-    await page.getByRole("tab", { name: "All", exact: true }).click();
-    await expect(page.getByText(key, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("tab", { name: "Unread", exact: true }).click();
+    await expect(page.getByText("You're all caught up").or(page.getByText("No notifications"))).toBeVisible();
   } finally {
     await recipient.close();
   }

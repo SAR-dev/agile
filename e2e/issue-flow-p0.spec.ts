@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
+import { addMember } from "./fixtures";
 import { createIssueWithKeyboard, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -17,11 +18,12 @@ async function pasteHtml(page: Page, html: string): Promise<void> {
 async function choose(page: Page, field: RegExp, option: string): Promise<void> {
   await page.getByRole("button", { name: field }).first().click();
   const matcher = new RegExp(`\\b${option}\\b`);
-  await page
+  const target = page
     .getByRole("menuitemradio", { name: matcher })
     .or(page.getByRole("option", { name: matcher }))
-    .first()
-    .click();
+    .first();
+  await target.scrollIntoViewIfNeeded();
+  await target.click();
 }
 
 test("E2: issue fields and formatted description persist after reload", async ({ page }) => {
@@ -38,7 +40,22 @@ test("E2: issue fields and formatted description persist after reload", async ({
   await choose(page, /^Status:/, "In progress");
   await choose(page, /^Priority:/, "High");
   await choose(page, /^Issue type:/, "Bug");
-  await choose(page, /^Assignee:/, "Demo Member");
+  const assigneeName = `Assignee ${Date.now()}`;
+  await addMember(`assignee-${Date.now()}@example.test`, assigneeName, "demo", "member");
+  // The compact and details pickers both exist at desktop width; only one is visible.
+  await page
+    .getByRole("button", { name: /^Assignee:/ })
+    .locator("visible=true")
+    .first()
+    .click();
+  const menu = page.getByRole("menu", { name: "Assignee" });
+  await menu.waitFor();
+  const search = menu.getByLabel("Search Assignee");
+  if ((await search.count()) > 0) await search.fill(assigneeName);
+  const memberOption = menu.getByRole("menuitemradio", { name: new RegExp(assigneeName) });
+  await memberOption.waitFor();
+  await memberOption.scrollIntoViewIfNeeded();
+  await memberOption.click();
   await choose(page, /^Estimate \(points\):/, "3");
   await page.getByRole("button", { name: /^Due date:/ }).click();
   await page.getByRole("textbox", { name: "Due date" }).fill("2026-12-24");
