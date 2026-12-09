@@ -1,6 +1,27 @@
 # Agile — Jira + wiki workspace
 
-A self-hosted, invitation-only workspace with issues, sprints and a wiki. Signed-out visitors see a public marketing page at `/`; signed-in users are redirected to their workspaces. The UI follows the Warm Paper design system (`/showcase` is the component catalogue).
+A self-hosted, invitation-only workspace where teams plan work and keep their knowledge in one place. It is a lightweight alternative to combining a Jira-style issue tracker with a wiki, and you run it on your own server so your data stays with you.
+
+## What it does
+
+- **Issues and projects.** Create tasks, bugs and stories, assign them, comment, attach files and link related work.
+- **Boards, backlog and sprints.** Plan sprints, drag cards between To do, In progress and Done, and review sprint reports with a burndown chart.
+- **Wiki.** Write pages in shared spaces with version history, inline comments and live links to issues (type `ENG-42`).
+- **Search and notifications.** Find issues and pages quickly (`⌘K`), and get notified about mentions, assignments and replies, in the app and by email.
+- **Controlled access.** There is no public sign-up. People join by invitation, sign in with an emailed code, and system admins must use two-factor authentication.
+- **System admin area.** Operators manage users, workspaces, storage limits and site-wide announcements.
+- **Installable.** The app can be installed on a computer or phone like a native app. It still needs an internet connection.
+
+Signed-out visitors see a public overview page at `/`; signed-in users go straight to their workspaces. The look and feel follows the Warm Paper design system (`/showcase` is the component catalogue). New to the terminology? See `docs/glossary.md`.
+
+## Who should read what
+
+| If you are...                                   | Start here                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| A team member or workspace owner using the app  | `docs/user-guide.md`, then `docs/glossary.md` for unfamiliar words                   |
+| An operator deploying or maintaining the server | `docs/runbook.md` and `env.md`                                                       |
+| A developer changing the code                   | `CONTRIBUTING.md`, then `docs/architecture.md` and `docs/decisions.md`               |
+| Deciding whether the product fits               | The "What it does" list above and "Deferred / explicitly out" in `docs/decisions.md` |
 
 ## Quick start
 
@@ -48,7 +69,7 @@ All product screens read and write Postgres through server components, server ac
 # /api/mock/announcements
 ```
 
-The seeded local workspace is `demo`, project `DEMO`, users `owner@example.test`, `member@example.test` and `viewer@example.test`. Login is invitation-only with a six-digit email code; the local Mailpit catcher holds those emails.
+The seeded local workspace is `demo`, project `DEMO`, with three demo users: `owner@example.test` (workspace owner), and `member@example.test` and `viewer@example.test` (both ordinary members; "viewer" is only a name, not a separate role). Login is invitation-only with a six-digit email code; the local Mailpit catcher holds those emails.
 
 ## Local services
 
@@ -81,10 +102,11 @@ The same command runs in the **Mock server smoke** CI workflow. `pnpm e2e` needs
 
 ## Documentation
 
-- `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations
-- `docs/user-guide.md` — how to use the app as a member, owner or system admin
+- `docs/user-guide.md` — how to use the app as a member, owner or system admin, including installing it on a device (written for non-developers)
+- `docs/glossary.md` — plain-language definitions of the terms used across the docs
+- `docs/runbook.md` — deployment, releases, installable-app checks, backup, restore, rollback and admin bootstrap
+- `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
-- `docs/runbook.md` — deployment, backup, restore, rollback and admin bootstrap
 - `env.md` — app and operational environment variables
 - `UI_CHECKLIST.md`, `TEST_CHECKLIST.md` — manual UI and browser-scenario checklists
 - `CONTRIBUTING.md` — setup, checks and commit conventions

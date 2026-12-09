@@ -37,7 +37,7 @@ if [ -z "$VERSION" ] || [[ "$VERSION" == *[[:space:]]* ]]; then
 fi
 
 echo "Building $IMAGE:$VERSION from docker/Dockerfile"
-docker build -f "$ROOT/docker/Dockerfile" -t "$IMAGE:$VERSION" "$ROOT"
+docker build -f "$ROOT/docker/Dockerfile" --build-arg "APP_VERSION=$VERSION" -t "$IMAGE:$VERSION" "$ROOT"
 
 if [ "$LATEST" = true ]; then
   docker tag "$IMAGE:$VERSION" "$IMAGE:latest"

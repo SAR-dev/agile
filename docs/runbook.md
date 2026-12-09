@@ -1,6 +1,17 @@
 # Runbook
 
-Self-hosted deployment on one Docker host. Caddy is the only service with public interface ports; the app binds loopback and Postgres/RustFS stay on the Compose network. The dev profile also publishes Mailpit on loopback.
+This guide covers self-hosted deployment on one Docker host. It is for whoever operates the server and assumes basic comfort with a terminal; unfamiliar terms are in `glossary.md`.
+
+| I want to...                              | Go to                 |
+| ----------------------------------------- | --------------------- |
+| Set up the app for the first time         | First setup           |
+| Publish a new version                     | Release               |
+| Check the installable app after a release | Installable app (PWA) |
+| Protect or recover data                   | Backup and restore    |
+| Undo a bad release                        | Rollback              |
+| Monitor the running app                   | Operations            |
+
+Caddy is the only service with public interface ports; the app binds loopback and Postgres/RustFS stay on the Compose network. The dev profile also publishes Mailpit on loopback.
 
 ## First setup
 
@@ -17,7 +28,7 @@ For local development use `scripts/dev-up.sh`. It generates development-only `.e
 
 ## Release
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite (Chromium plus WebKit smoke specs) on every push/PR to `main` or `develop`. Publishing a GitHub release runs `.github/workflows/release.yml`, which first waits for a green CI run on the tagged commit and then calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite (Chromium plus WebKit smoke specs) on every push/PR to `main` or `develop`. Publishing a GitHub release runs `.github/workflows/release.yml`, which first waits for a green CI run on the tagged commit and then calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository. The release version is also built into the installable app's service worker, so no manual version bump is needed (see "Installable app" below).
 
 On the server:
 
@@ -27,6 +38,38 @@ On the server:
 4. `docker compose -f docker/docker-compose.yml up -d app worker`; wait for `/api/health` to return 200.
 5. Smoke test: sign in, open a board, create and delete a test issue.
 6. Verify email with `EMAIL_TEST_TO=<your address> pnpm email:test` (or `node cli.js test-email --to <address>` in the container).
+
+## Installable app (PWA)
+
+People can install the workspace on their computer or phone (see `user-guide.md`). There is nothing extra to deploy or configure: the pieces ship inside the normal image. This section covers what to know as an operator.
+
+**Requirements**
+
+- The site must be served over HTTPS. Caddy already does this. Browsers refuse to install or run the service worker over plain `http://` (except on `localhost`).
+- Caddy must pass `/sw.js`, `/manifest.webmanifest`, `/offline.html` and `/icons/*` to the app unchanged. The default Compose setup does. Do not add a long cache lifetime for `/sw.js`; the app sets `no-cache` on it deliberately.
+
+**How updates reach people.** Every release is stamped with its version (the tag you pass to `scripts/release.sh --version`). The next time someone opens the app, their browser notices the new version, installs it in the background and removes the old cached files. No action is needed from users or from you, and no version number is edited by hand. Builds made without `release.sh` are stamped `dev`.
+
+**After a release, check (about two minutes)**
+
+1. Open `https://<domain>/manifest.webmanifest`. It should show the app name "Agile Workspace" and three icons.
+2. Open `https://<domain>/sw.js`. The first lines should show your release tag in `const VERSION = "..."`, **not** `__APP_VERSION__` or `dev`.
+3. In Chrome, open Developer Tools → **Application**. Under **Manifest** there should be no errors, and under **Service Workers** the worker should be "activated and running".
+4. Turn on **Offline** in the Network tab and reload. You should see the "You're offline" page, not workspace content.
+
+**Troubleshooting**
+
+| Symptom                           | Likely cause and fix                                                                                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No install option in the browser  | Page is not on HTTPS, the user is in a private window, or the manifest or icons returned an error. Repeat check 1.                                               |
+| `sw.js` shows `__APP_VERSION__`   | The image was not built from `docker/Dockerfile` (the build step stamps it). Rebuild with `scripts/release.sh`.                                                  |
+| `sw.js` shows `dev` in production | The image was built without `APP_VERSION`. Rebuild with `scripts/release.sh --version <tag>`.                                                                    |
+| Users still see an old version    | Check that `/sw.js` is not cached by a proxy or CDN (it should answer with `Cache-Control: no-cache`). Users can close and reopen the app to pick up the update. |
+| A user reports stale data         | The worker never stores pages or data, so this is not the cause. Check the usual suspects: an outdated tab, or a failed save (see `user-guide.md`).              |
+
+**Rollback.** Roll back the app as usual (see Rollback below). The older image carries its own version stamp, so browsers switch back to that worker and clear the newer one's cache automatically.
+
+**Removing the feature.** If it ever has to be disabled in an emergency, deploy an image whose `public/sw.js` unregisters itself (call `self.registration.unregister()` in `activate`). Merely deleting the file leaves already-installed workers running.
 
 ## Backup and restore
 

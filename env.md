@@ -1,5 +1,7 @@
 # Environment variables
 
+Environment variables are settings that live outside the code, such as the public web address, database location and secret keys. Operators set them when deploying; developers rely on safe defaults locally. Variables marked **Required** or **secret** must be set deliberately in production. See `docs/glossary.md` for other terms.
+
 App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, the worker, migrations and e2e helpers read their own operational variables directly from `process.env` (listed below). Copy `.env.example` to `.env` for host development or `.env.production` for Docker Compose; both are gitignored.
 
 ## App variables (`lib/env.ts`)
@@ -24,18 +26,19 @@ App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, 
 
 ## Operational variables (read by scripts)
 
-| Variable                                 | Used by                                         | Purpose                                                                                       |
-| ---------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `MAILPIT_URL`                            | `e2e/login.spec.ts`                             | Mailpit HTTP API for the login spec; default `http://127.0.0.1:11125`.                        |
-| `E2E_BASE_URL`                           | `playwright.config.ts`                          | Override the app origin for Playwright; default `http://localhost:4000`.                      |
-| `E2E_LOAD`                               | `e2e/load.spec.ts`                              | Set to `1` to run the K9 50-user probe (CI does this against the production build).           |
-| `K9_P95_MS`                              | `e2e/load.spec.ts`                              | p95 target for K9; default `5000` ms.                                                         |
-| `SCREENSHOT_PORT`                        | `scripts/screenshots.ts`                        | Temporary screenshot server port; default `3100`.                                             |
-| `PORT`                                   | Next server / Compose                           | App listen port; `4000`.                                                                      |
-| `DOMAIN`, `POSTGRES_DB`, `POSTGRES_USER` | `docker/docker-compose.yml`, Caddy              | Compose/Caddy configuration; defaults are provided.                                           |
-| `BACKUP_DIR`                             | `scripts/backup.sh`, `scripts/backup-rustfs.sh` | Where dumps and bucket mirrors are written.                                                   |
-| `REGISTRY`, `IMAGE_NAME`, `VERSION`      | `scripts/release.sh`                            | Docker image target; defaults to `ghcr.io/<lowercase GITHUB_REPOSITORY>` and the git tag/sha. |
-| `EMAIL_TEST_TO`                          | `pnpm email:test`                               | Recipient for the manual email smoke test.                                                    |
+| Variable                                 | Used by                                         | Purpose                                                                                          |
+| ---------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `MAILPIT_URL`                            | `e2e/login.spec.ts`                             | Mailpit HTTP API for the login spec; default `http://127.0.0.1:11125`.                           |
+| `E2E_BASE_URL`                           | `playwright.config.ts`                          | Override the app origin for Playwright; default `http://localhost:4000`.                         |
+| `E2E_LOAD`                               | `e2e/load.spec.ts`                              | Set to `1` to run the K9 50-user probe (CI does this against the production build).              |
+| `K9_P95_MS`                              | `e2e/load.spec.ts`                              | p95 target for K9; default `5000` ms.                                                            |
+| `SCREENSHOT_PORT`                        | `scripts/screenshots.ts`                        | Temporary screenshot server port; default `3100`.                                                |
+| `PORT`                                   | Next server / Compose                           | App listen port; `4000`.                                                                         |
+| `DOMAIN`, `POSTGRES_DB`, `POSTGRES_USER` | `docker/docker-compose.yml`, Caddy              | Compose/Caddy configuration; defaults are provided.                                              |
+| `BACKUP_DIR`                             | `scripts/backup.sh`, `scripts/backup-rustfs.sh` | Where dumps and bucket mirrors are written.                                                      |
+| `REGISTRY`, `IMAGE_NAME`, `VERSION`      | `scripts/release.sh`                            | Docker image target; defaults to `ghcr.io/<lowercase GITHUB_REPOSITORY>` and the git tag/sha.    |
+| `APP_VERSION` (Docker build argument)    | `docker/Dockerfile`                             | Set by `scripts/release.sh` from `VERSION`; stamped into the PWA service worker. `dev` if unset. |
+| `EMAIL_TEST_TO`                          | `pnpm email:test`                               | Recipient for the manual email smoke test.                                                       |
 
 `.env.example` intentionally omits secrets; it includes placeholders for the app variables above.
 
@@ -48,6 +51,8 @@ App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, 
 The Neon marketplace integration also injects `POSTGRES_URL`, `PGHOST`, `NEON_*` and `AWS_*` variables. The app does **not** read them — only `DATABASE_URL` matters.
 
 ## Current deployment state
+
+> **Snapshot, not a live check.** This section records how one particular deployment was set up when it was last reviewed. It can be out of date, and `runbook.md` describes the standard self-hosted (Docker + Caddy) setup, which differs from the Vercel/Neon notes below. Confirm the real state of your environment before relying on any line here, and update this section whenever the deployment changes.
 
 - `DATABASE_URL` points at the Neon database `neondb` (us-east-1); migrations through `0007_admin_controls` are applied when the release procedure is followed.
 - `AUTH_SECRET`, `TOTP_ENC_KEY` and `APP_URL` are set as Vercel variables.

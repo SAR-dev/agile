@@ -2,6 +2,10 @@
 
 How this app is built and how a request flows through it. This is the source of truth for the code as it exists today. Operational steps live in `runbook.md`, configuration in `../env.md`, and end-user workflows in `user-guide.md`.
 
+## At a glance
+
+This is a web application (written with Next.js and TypeScript) backed by a PostgreSQL database and an S3-compatible file store. A separate background process sends email and does housekeeping. Everything runs from one Docker image behind the Caddy web server, which handles HTTPS. People reach it with a normal browser or by installing it as an app on their device. The sections below go from the big picture (runtime shape) to the details (request lifecycle, data model, flows). If you only need to use or operate the app, `user-guide.md` and `runbook.md` are the better starting points, and `glossary.md` explains the terms.
+
 ## Runtime shape
 
 ```
@@ -25,6 +29,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 | `app/account/…`, `app/admin/…`                                                                      | Account settings and the five system-admin pages                                                                                                                                                      |
 | `app/api/…`, `app/actions/…`                                                                        | Route handlers and server actions                                                                                                                                                                     |
 | `app/page.tsx`, `app/showcase/`                                                                     | Public marketing page and component catalogue                                                                                                                                                         |
+| `app/manifest.ts`, `public/sw.js`, `public/offline.html`, `public/icons/`                           | Installable-app (PWA) manifest, service worker, offline page and icons; see "Installable app (PWA)"                                                                                                   |
 | `components/`                                                                                       | Feature components (`issues/`, `wiki/`, `board/`, `shell/`, `settings/`, `auth/`, `notifications/`, `home/`, `system/`, `uploads/`, `marketing/`)                                                     |
 | `components/ui/`                                                                                    | Hand-maintained shadcn-style primitives tuned for Warm Paper density                                                                                                                                  |
 | `lib/`                                                                                              | Domain logic: `auth`, `permissions`, `admin`, `issues`, `wiki`, `sprints`, `attachments`, `search`, `email`, `env`, `mock`, `notifications`, `preferences`, `storage`, `workspaces`, `format`, `time` |
@@ -32,7 +37,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 | `worker.js`, `migrate.js`, `cli.js`                                                                 | Background jobs, migrations, admin/bootstrap commands                                                                                                                                                 |
 | `scripts/`                                                                                          | `dev-up.sh`, `screenshots.ts`, `backup.sh`, `backup-rustfs.sh`, `restore.sh`, `release.sh`, `ensure-bucket.ts`                                                                                        |
 | `tests/`, `e2e/`                                                                                    | Vitest (real Postgres) and Playwright specs                                                                                                                                                           |
-| `docs/`                                                                                             | This architecture doc, user guide, decisions, runbook                                                                                                                                                 |
+| `docs/`                                                                                             | This architecture doc, user guide, glossary, decisions, runbook                                                                                                                                       |
 
 ## Request lifecycle
 
@@ -112,6 +117,26 @@ Mentions, assignments and comments create notifications and may queue email via 
 - `components/system/announcement-banner.tsx` fetches `/api/announcements/active` on mount and renders the newest active announcement for signed-in users as a non-dismissable `role="status"` strip. Kinds are `info`, `warning` and `maintenance`; `startsAt`/`endsAt` control scheduling.
 - Client state (editor drafts, staged files, upload queues, saved filters) stays local; server state is refreshed with `router.refresh()`.
 - Visual rules, tokens and density live in `.claude/skills/design-system/SKILL.md`.
+
+## Installable app (PWA)
+
+**In plain words.** The web app can be installed on a computer or phone so that it opens in its own window with its own icon. This is called a progressive web app (PWA). Nothing about how the app works changes: it is the same website, the same sign-in and the same data. Because every page contains private, per-workspace information, the app is deliberately **online only**. When the network is down it shows a friendly "You're offline" page instead of old data.
+
+**Why it is built this way.** Saving pages for offline use is what makes many PWAs fast, but here it would mean private workspace content kept on a device, possibly after the person signs out or loses access. Instead the service worker only remembers files that contain no personal data: the app's own code and styles (their file names change with every build, so they can never be out of date) and the offline page. Everything else always goes to the server.
+
+| Piece          | File                                            | What it does                                                                                                                                                                                                                 |
+| -------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Manifest       | `app/manifest.ts`                               | Describes the app to the browser: name, colours, icons, start page. Served at `/manifest.webmanifest` and linked automatically.                                                                                              |
+| Icons          | `public/icons/*.png`, `app/apple-icon.png`      | Standard, maskable (for Android's adaptive shapes) and Apple home-screen icons, drawn from the logo.                                                                                                                         |
+| Service worker | `public/sw.js`                                  | Small script the browser runs in the background. Caches `/_next/static/*` and the offline page, and shows the offline page when a page load fails. It never touches `POST` requests, server actions, API calls or page HTML. |
+| Offline page   | `public/offline.html`                           | Static page with a **Try again** button (it simply reloads). Contains no workspace data.                                                                                                                                     |
+| Registration   | `components/system/service-worker-register.tsx` | Starts the service worker in production only, so development stays simple. Failure is silent and harmless.                                                                                                                   |
+| Page metadata  | `app/layout.tsx`                                | Theme colour, viewport and iOS "web app" settings.                                                                                                                                                                           |
+| Headers        | `next.config.ts`                                | Serves `/sw.js` with `Cache-Control: no-cache` so browsers always check for a new version.                                                                                                                                   |
+
+**Versioning.** In the source, `public/sw.js` contains the placeholder `__APP_VERSION__`. When the image is built, `docker/Dockerfile` replaces it with the `APP_VERSION` build argument, which `scripts/release.sh` sets from `--version` (the release tag). Each release therefore has a unique cache name; the browser sees a changed worker, installs it, and the new worker deletes the old caches. Builds that do not go through `release.sh` are stamped `dev`. Nobody needs to edit a version number by hand.
+
+**Security notes.** The content security policy in `proxy.ts` already covers the worker (`script-src 'self'`), the manifest and the icons. The worker is limited to same-origin `GET` requests. Installing the app does not create any new account, token or stored credential.
 
 ## Configuration and secrets
 

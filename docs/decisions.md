@@ -10,6 +10,12 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 - **No AI assistant.** It was planned and then removed from scope; no AI tables, provider keys or generation UI exist. An unused `ai:use` action remains in `can.ts` and should be cleaned up. The AI-assisted _development_ tools (skills, Repomix, graphify) are unrelated.
 - **Light theme only**, Warm Paper tokens, dense 32px controls. Color is reserved for status, priority and type; no `dark:` variants.
 
+## Installable app (PWA)
+
+- **Installable, but online only.** The app ships a manifest, icons and a minimal service worker so people can install it on a computer or phone. The worker never caches pages, data, server actions or API responses: workspace content is private and per-user, and offline copies could outlive a sign-out or a removed membership. Only content-hashed build files and a static offline page are cached. Real offline editing would need its own design (conflict handling, encryption, wipe on sign-out) and is out of scope.
+- **Version comes from the release.** `scripts/release.sh --version` is the single source of truth. It is passed to the Docker build and stamped into `public/sw.js`, so every release gets a new cache name and clients update by themselves. There is no separate version file to keep in sync.
+- **No new dependency.** The feature uses Next.js's built-in manifest support and about 60 lines of plain JavaScript instead of a PWA plugin, which keeps the worker easy to audit.
+
 ## Application structure
 
 - **Server components read, server actions write.** Route handlers are used for auth (cookie/JSON semantics), file endpoints and health checks. Every boundary parses with Zod and returns a typed `ActionResult`.
@@ -47,4 +53,4 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 
 ## Deferred / explicitly out
 
-Real-time co-editing, custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; list pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).
+Real-time co-editing, offline use and offline editing (the installable app is online only), custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; list pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).

@@ -44,12 +44,23 @@ test(sprints): cover completion rollover
 
 Keep one task per commit. Do not commit secrets, `.env*` files or generated build output.
 
+## Writing and updating documentation
+
+Documentation is part of the change. If code and docs disagree, update the docs in the same commit.
+
+- **Know your reader.** `docs/user-guide.md`, `README.md` and `docs/glossary.md` are for non-developers: use everyday words, explain any term the first time, and prefer short steps over paragraphs of detail. `docs/runbook.md` is for operators. `docs/architecture.md`, `docs/decisions.md` and this file are for developers.
+- **Lead with the outcome.** Say what something is for before how it works, and put the most common task first.
+- **Be exact about commands, paths and names.** Check them against the code or by running them; never document behaviour you have not verified.
+- **Keep one source of truth.** Link to another document instead of copying its content. New terms go in `docs/glossary.md`.
+- **Mark what is out of date.** Snapshots (such as the deployment state in `env.md`) should say they are snapshots and when to re-check them.
+
 ## Documentation map
 
 - `README.md` — quick start and CI/release overview
 - `CONTRIBUTING.md` — this file
 - `docs/architecture.md` — how the app works (source of truth for the current design)
-- `docs/user-guide.md` — end-user workflows, including admin surfaces
+- `docs/user-guide.md` — end-user workflows, including admin surfaces and installing the app
+- `docs/glossary.md` — plain-language definitions of terms
 - `docs/decisions.md` — why the app is built this way
 - `docs/runbook.md` — deployment, backup, restore, rollback, admin bootstrap
 - `env.md` — app and operational environment variables

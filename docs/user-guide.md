@@ -1,6 +1,16 @@
 # User guide
 
-A short walkthrough of the app for people invited to a workspace. For internals, see `architecture.md`; for server setup, see `runbook.md`.
+A short walkthrough of the app for people invited to a workspace. No technical background is needed. Unfamiliar words are explained in `glossary.md`. For internals, see `architecture.md`; for server setup, see `runbook.md`.
+
+## Who can do what
+
+| Role             | What it means                                | Typical abilities                                                                                                                         |
+| ---------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Member**       | Anyone invited to a workspace.               | See every project in the workspace; create and edit issues, comments and sprints; use the wiki according to each space's access level.    |
+| **Owner**        | A member with extra rights in one workspace. | Everything a member can do, plus manage members, invites and storage in **Settings**, and create wiki spaces and set who can access them. |
+| **System admin** | An operator of the whole installation.       | Open any workspace and use the **System admin** area (users, workspaces, health, announcements). Granted only by whoever runs the server. |
+
+If you cannot see or do something, ask a workspace owner. Most gaps are about membership or wiki space access.
 
 ## Getting access
 
@@ -8,9 +18,9 @@ The home page at `/` is a public overview of the product with a **Sign in** butt
 
 ## Signing in and security
 
-1. On `/login`, enter the email address on your invite. A six-digit code is sent by email (or use the magic link).
-2. Enter the code on `/login/code`. Codes expire after 10 minutes and allow five attempts; use **Resend** after the cooldown if needed.
-3. If two-factor authentication is enabled, enter the TOTP code or a recovery code on `/login/2fa`.
+1. On the sign-in page (`/login`), enter the email address on your invite. A six-digit code is sent by email (or use the magic link).
+2. Enter the code on the next screen. Codes expire after 10 minutes and allow five attempts; use **Resend** after the cooldown if needed.
+3. If two-factor authentication is enabled, enter the six-digit code from your authenticator app, or one of your recovery codes, on the next screen.
 4. Under **Account → Security** you can set up 2FA, regenerate recovery codes, review active sessions and sign out other devices. Disabling 2FA requires a fresh code.
 
 Unknown email addresses get the same response as known ones — the app deliberately does not reveal who has an account.
@@ -36,7 +46,7 @@ Subtasks inherit their parent's sprint unless you choose another. Deleting an is
 ## Boards, backlog and sprints
 
 - **Board** shows the active sprint in three columns (To do, In progress, Done). Drag a card to change its status; cards show key, title, assignee, priority, points and a blocked badge. Quick filters narrow by assignee, label, type, epic and text.
-- **Issues list** is sortable and groupable; use **Columns** to hide fields and **Saved** for built-in filters (My open issues, Blocked, Bugs) or to save your current filter in this browser.
+- **Issues list** is sortable and groupable; use **Columns** to hide fields and **Saved** for built-in filters (My open issues, Blocked, Bugs) or to save your current filter in this browser. To change several issues at once, tick the checkboxes at the start of their rows (or the box in the header to select the whole list); a bar appears where you can change their status or assignee in one step. If some issues cannot be updated, a message tells you how many.
 - **Backlog** shows collapsible sprint sections plus the backlog. Drag rows to reorder or move them; fractional ranks keep the order stable.
 - **Sprints**: owners and members can create, start and complete sprints. Starting a sprint sets its dates and goal; only one sprint per project can be active. Completion lists unfinished issues and moves them to the backlog, another sprint or a new one, and records sprint history. The sprint report shows committed/completed points, carried-over work, scope changes and a burndown chart.
 
@@ -50,11 +60,11 @@ Subtasks inherit their parent's sprint unless you choose another. Deleting an is
 
 ## Search and shortcuts
 
-The search page and the `⌘K` palette find issues and pages with Postgres full-text search. Typing a full issue key (`ENG-42`) jumps straight to that issue. Filter by project, space, type, status and assignee; wiki pages you cannot access are never shown. The palette also offers jump actions for projects, spaces and boards.
+The search page and the `⌘K` palette find issues and pages by the words they contain. Typing a full issue key (`ENG-42`) jumps straight to that issue. Filter by project, space, type, status and assignee; wiki pages you cannot access are never shown. The palette also offers jump actions for projects, spaces and boards.
 
 ## Notifications and settings
 
-The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 UTC; the timezone field is not yet used for delivery). Under **Settings** (owners only) you manage members, invites and storage. **Account → Profile** holds your name and avatar.
+The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 UTC; the timezone field is not yet used for delivery). Under **Settings** (owners only) you rename the workspace and manage members, invites and storage; other members see the workspace name but cannot edit it. **Account → Profile** holds your name and avatar.
 
 Project settings cover the project key/name and related configuration; workspace settings are owner-only.
 
@@ -62,9 +72,41 @@ A **system admin** sees every workspace under "Your workspaces", can open any of
 
 Admin roles and 2FA are server-only: `cli.js promote-admin`, `cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`. A system admin cannot sign in until 2FA has been configured, and cannot demote the last admin.
 
+## Installing the app on your device
+
+You can add the workspace to your computer, phone or tablet so it opens in its own window with its own icon, like any other app. This is optional. The website works the same either way, and an installed copy is not a separate account or a separate set of data.
+
+**What you get**
+
+- An **Agile** icon on your desktop, dock, taskbar or home screen.
+- A clean window without browser tabs or an address bar.
+- The same sign-in, the same workspaces and the same data you see in the browser.
+- Updates arrive on their own. You never download or update anything by hand.
+
+**What to expect**
+
+- You still need an internet connection. Your issues and wiki live on the server, and nothing from your workspace is saved on your device for offline use. If your connection drops, the app shows a short "You're offline" page with a **Try again** button, and you can carry on once you are back online.
+- Installing does not change your security. You still sign in with the emailed code, and two-factor authentication if it is on. Use **Account → Security** to sign out other devices at any time.
+
+**How to install**
+
+| Where you are                           | Steps                                                                                                                                                                                                                                                           |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome or Edge on Windows, Mac or Linux | Open the workspace and click the **Install** icon at the right end of the address bar, then choose **Install**. If you do not see the icon, open the browser menu (⋮) and look for **Install Agile** (Chrome) or **Apps → Install this site as an app** (Edge). |
+| Chrome on Android                       | Open the browser menu (⋮) and choose **Install app** (or **Add to Home screen**), then confirm.                                                                                                                                                                 |
+| Safari on iPhone or iPad                | Tap the **Share** button, scroll down and choose **Add to Home Screen**, then tap **Add**. This only works in Safari, not in other browsers' in-app views.                                                                                                      |
+| Safari on Mac (version 17 or later)     | Open the **File** menu and choose **Add to Dock**.                                                                                                                                                                                                              |
+
+After installing, open the app from its icon. To remove it, uninstall it the way you would any other app (on a computer, open the installed app, click the ⋮ or menu in its window and choose **Uninstall**; on a phone, press and hold the icon and choose **Remove**).
+
+If you cannot find the install option, see the questions below. Your workspace needs to be opened over `https://`, and some managed work devices turn installing off.
+
 ## Common questions
 
 - **I didn't get a code.** Check spam, wait for the resend cooldown, then use Resend. If 2FA is enabled you will need a second step after the code.
 - **A save says the item changed.** Someone edited it after you started. Reload or compare the draft; the app keeps your text rather than silently overwriting.
 - **An upload failed.** Retry it from the progress row, or re-drop the file. Files over 25 MB and executable extensions are rejected.
+- **I cannot find the Install option.** Make sure you opened the workspace at its normal `https://` address in a current version of Chrome, Edge or Safari, and that you are not in a private or incognito window. If it is still missing, your organisation may block installing apps; the website works fine in the browser instead.
+- **The installed app says I am offline.** Check your Wi-Fi or mobile data and press **Try again**. The app cannot show workspace content without a connection.
+- **The installed app looks out of date.** Close it completely and open it again. New versions are picked up the next time it starts.
 - **A page or space is missing.** Access is filtered by workspace membership and space access; ask an owner if you need access.

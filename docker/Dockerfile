@@ -11,6 +11,12 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# Release version (scripts/release.sh --version) stamped into the service worker so each
+# release gets a new cache name and the browser installs the updated worker.
+ARG APP_VERSION=dev
+RUN v="$(printf '%s' "$APP_VERSION" | tr -c 'A-Za-z0-9._-' '-')" \
+ && sed -i "s/__APP_VERSION__/${v}/" public/sw.js \
+ && grep -q "const VERSION = \"${v}\"" public/sw.js
 RUN pnpm build
 
 FROM base AS runner

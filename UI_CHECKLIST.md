@@ -62,3 +62,11 @@ Manual-only checklist for a human reviewer at 1280px and 390px. The automated e2
 | ---- | -------- | ----------------------------------------------------------------------------- |
 | [ ]  | Tone     | `info` = primary-subtle, `warning` = danger-subtle, `maintenance` = muted     |
 | [ ]  | Behavior | One non-dismissable `role="status"` strip above the app, signed-in users only |
+
+## Installable app
+
+| Done | Surface         | Notes                                                                                          |
+| ---- | --------------- | ---------------------------------------------------------------------------------------------- |
+| [ ]  | App icon        | Flag icon on teal looks right on the home screen/dock; maskable icon is not clipped on Android |
+| [ ]  | Offline page    | `/offline.html` is centered and readable at 1280px and 390px; **Try again** is visible         |
+| [ ]  | Installed shell | Opens in a standalone window; theme color (teal) matches the status bar on mobile              |

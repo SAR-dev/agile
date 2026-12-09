@@ -71,6 +71,17 @@ Specs: `admin-controls` (4), `browser-scenarios` (5), `issue-flow` (3), `issue-u
 - [x] H2 No failed API/server-action requests during the scenarios above (expected 404s noted).
 - [x] H3 Repeated actions do not create duplicate uploads/rows (double-drop and sprint concurrency covered).
 
+## I. Installable app (PWA)
+
+Check against a production build (`pnpm build && pnpm start`) served over HTTPS or `localhost`; the service worker is disabled in `pnpm dev`.
+
+- [ ] I1 `/manifest.webmanifest` returns the app name and three icons; DevTools → Application → Manifest shows no errors.
+- [ ] I2 `/sw.js` is served with `Cache-Control: no-cache` and registers; the worker reaches "activated and running".
+- [ ] I3 With the network switched to Offline, reloading a page shows the "You're offline" page and no workspace content; **Try again** reloads once back online.
+- [ ] I4 After signing out, no page, API response or workspace data appears in Cache Storage (only `/_next/static/*` files and the offline page).
+- [ ] I5 The browser offers to install the app; the installed app opens signed in or at the sign-in page, as in the browser.
+- [ ] I6 A release image's `sw.js` shows the release tag in `const VERSION`, not `__APP_VERSION__`.
+
 ## Findings
 
 | #   | Scenario         | Symptom                                                     | Fix                                          | Re-check                             |
