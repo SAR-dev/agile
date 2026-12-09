@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import { postJson } from "@/lib/client/api";
 
 function InviteForm({ token, email, homeHref }: { token: string; email: string; homeHref: string }) {
   const router = useRouter();
+  const t = useTranslations("auth");
   const [name, setName] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
@@ -17,7 +19,7 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
     event.preventDefault();
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
-      setError("Enter your name (1–80 characters).");
+      setError(t("nameError"));
       return;
     }
     setPending(true);
@@ -34,14 +36,14 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
   return (
     <form className="flex flex-col gap-3" onSubmit={submit}>
       <div className="grid gap-1.5">
-        <Label htmlFor="invite-email">Email</Label>
+        <Label htmlFor="invite-email">{t("email")}</Label>
         <Input id="invite-email" value={email} readOnly aria-describedby="invite-email-note" />
         <p id="invite-email-note" className="text-xs text-muted-foreground">
-          Your email comes from the invitation and cannot be changed.
+          {t("inviteEmailNote")}
         </p>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="invite-name">Your name</Label>
+        <Label htmlFor="invite-name">{t("yourName")}</Label>
         <Input
           id="invite-name"
           value={name}
@@ -49,7 +51,7 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
             setName(event.target.value);
             setError(null);
           }}
-          placeholder="Full name"
+          placeholder={t("fullName")}
           maxLength={80}
           required
           autoComplete="name"
@@ -61,14 +63,16 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
         </p>
       </div>
       <Button type="submit" className="w-full" disabled={pending}>
-        Join workspace
+        {t("joinWorkspace")}
       </Button>
       <p className="text-center text-xs text-muted-foreground">
-        Already have an account?{" "}
-        <a className="text-primary underline-offset-4 hover:underline" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>
-          Sign in with an email code
-        </a>{" "}
-        to join.
+        {t.rich("alreadyHaveAccount", {
+          a: (chunks) => (
+            <a className="text-primary underline-offset-4 hover:underline" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>
+              {chunks}
+            </a>
+          ),
+        })}
       </p>
     </form>
   );

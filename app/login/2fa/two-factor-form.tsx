@@ -2,6 +2,7 @@
 
 import { ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { postJson } from "@/lib/client/api";
 
 function TwoFactorForm({ homeHref }: { homeHref: string }) {
   const router = useRouter();
+  const t = useTranslations("auth");
   const [mode, setMode] = React.useState<"totp" | "recovery">("totp");
   const [code, setCode] = React.useState("");
   const [invalid, setInvalid] = React.useState(false);
@@ -52,19 +54,21 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
         <Alert>
           <ShieldCheck className="size-4" aria-hidden="true" />
           <div className="flex flex-col gap-1">
-            <AlertTitle>Recovery code accepted</AlertTitle>
+            <AlertTitle>{t("recoveryAccepted")}</AlertTitle>
             <AlertDescription>
-              That code works once. Regenerate your recovery codes in{" "}
-              <a className="text-primary underline-offset-4 hover:underline" href="/account/security">
-                Account &gt; Security
-              </a>
-              .
+              {t.rich("recoveryAcceptedBody", {
+                a: (chunks) => (
+                  <a className="text-primary underline-offset-4 hover:underline" href="/account/security">
+                    {chunks}
+                  </a>
+                ),
+              })}
             </AlertDescription>
           </div>
         </Alert>
       ) : mode === "totp" ? (
         <OtpInput
-          aria-label="Authenticator code"
+          aria-label={t("authenticatorCode")}
           aria-describedby="two-factor-error"
           invalid={invalid}
           value={code}
@@ -77,7 +81,7 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
       ) : (
         <form className="flex flex-col gap-2" onSubmit={submitRecovery}>
           <div className="grid gap-1.5">
-            <Label htmlFor="recovery-code">Recovery code</Label>
+            <Label htmlFor="recovery-code">{t("recoveryCode")}</Label>
             <Input
               id="recovery-code"
               value={code}
@@ -85,7 +89,7 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
                 setCode(event.target.value);
                 setInvalid(false);
               }}
-              placeholder="10-character code"
+              placeholder={t("recoveryPlaceholder")}
               autoComplete="one-time-code"
               spellCheck={false}
               required
@@ -93,14 +97,14 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
               aria-describedby="two-factor-error"
             />
           </div>
-          <Button type="submit">Verify recovery code</Button>
+          <Button type="submit">{t("verifyRecovery")}</Button>
         </form>
       )}
       <p id="two-factor-error" role={invalid ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-        {invalid ? "That code wasn't valid. Check it and try again." : ""}
+        {invalid ? t("codeNotValid") : ""}
       </p>
       <Button type="button" variant="link" onClick={switchMode} className="self-start">
-        {mode === "totp" ? "Use a recovery code" : "Use an authenticator code"}
+        {mode === "totp" ? t("useRecovery") : t("useAuthenticator")}
       </Button>
     </div>
   );

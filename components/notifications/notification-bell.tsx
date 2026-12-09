@@ -3,6 +3,7 @@
 import { Bell, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { markAllNotificationsReadAction, markNotificationReadAction } from "@/app/actions/notifications";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -14,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { formatDate } from "@/lib/format/date";
 import { type NotificationView, notificationSentence } from "@/lib/notifications/types";
 
 export type NotificationBellData = {
@@ -24,20 +26,17 @@ export type NotificationBellData = {
   workspaceId?: string;
 };
 
-const bellDateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-
-function bellTime(value: unknown): string {
-  if (typeof value === "string") {
-    const timestamp = Date.parse(value);
-    return Number.isFinite(timestamp) ? bellDateFormatter.format(timestamp) : "";
-  }
-  if (value instanceof Date) return bellDateFormatter.format(value.getTime());
-  return "";
+function bellTime(value: unknown, locale: string): string {
+  const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return formatDate(date.toISOString(), locale);
 }
 
 /** Top-bar bell: unread count, recent items, mark-read and a link to the full inbox. */
 export function NotificationBell({ data }: { data: NotificationBellData }) {
   const router = useRouter();
+  const t = useTranslations("shell");
+  const locale = useLocale();
 
   async function markRead(id: string) {
     if (!data.workspaceId) return;
@@ -64,7 +63,7 @@ export function NotificationBell({ data }: { data: NotificationBellData }) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={data.unreadCount > 0 ? `Notifications, ${data.unreadCount} unread` : "Notifications"}
+          aria-label={data.unreadCount > 0 ? t("notificationsUnread", { count: data.unreadCount }) : t("notifications")}
           className="relative flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground"
         >
           <Bell className="size-4" aria-hidden="true" />
@@ -81,22 +80,22 @@ export function NotificationBell({ data }: { data: NotificationBellData }) {
       <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-1rem)] p-0">
         <div className="flex items-center justify-between gap-2 px-3 py-2">
           <span className="text-sm font-semibold">
-            Notifications
+            {t("notifications")}
             {data.unreadCount > 0 ? (
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">{data.unreadCount} unread</span>
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("unread", { count: data.unreadCount })}</span>
             ) : null}
           </span>
           {data.unreadCount > 0 && data.workspaceId ? (
             <Button variant="link" size="sm" onClick={() => void markAllRead()}>
               <Check className="size-4" aria-hidden="true" />
-              Mark all read
+              {t("markAllRead")}
             </Button>
           ) : null}
         </div>
         <DropdownMenuSeparator />
         <div className="max-h-80 overflow-y-auto">
           {data.items.length === 0 ? (
-            <p className="px-3 py-4 text-xs text-muted-foreground">You&apos;re all caught up</p>
+            <p className="px-3 py-4 text-xs text-muted-foreground">{t("allCaughtUp")}</p>
           ) : (
             data.items.slice(0, 5).map((item) => (
               <DropdownMenuItem
@@ -114,16 +113,18 @@ export function NotificationBell({ data }: { data: NotificationBellData }) {
                     {item.issueKey || item.pageTitle}
                   </span>
                   {item.excerpt ? <span className="block truncate text-xs text-muted-foreground">{item.excerpt}</span> : null}
-                  <span className="block text-xs text-muted-foreground">{bellTime(item.createdAt)}</span>
+                  <span className="block text-xs text-muted-foreground">{bellTime(item.createdAt, locale)}</span>
                 </span>
-                {!item.read ? <span role="img" aria-label="Unread" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" /> : null}
+                {!item.read ? (
+                  <span role="img" aria-label={t("unreadDot")} className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
+                ) : null}
               </DropdownMenuItem>
             ))
           )}
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href={data.href}>View all</Link>
+          <Link href={data.href}>{t("viewAll")}</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

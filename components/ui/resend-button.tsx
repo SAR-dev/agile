@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,9 @@ type ResendButtonProps = {
 };
 
 /** "Resend code" that stays disabled for 60 seconds and shows the countdown. The server enforces the cooldown too. */
-function ResendButton({ onResend, cooldownSeconds = 60, startCoolingDown = true, label = "Resend code", className }: ResendButtonProps) {
+function ResendButton({ onResend, cooldownSeconds = 60, startCoolingDown = true, label, className }: ResendButtonProps) {
+  const t = useTranslations("auth");
+  const text = label ?? t("resendCode");
   const [deadline, setDeadline] = React.useState<number | null>(null);
   // Start from the full count so server and client render the same text.
   const [remaining, setRemaining] = React.useState(startCoolingDown ? cooldownSeconds : 0);
@@ -66,7 +69,7 @@ function ResendButton({ onResend, cooldownSeconds = 60, startCoolingDown = true,
       onClick={handleClick}
       className={cn("tabular-nums", className)}
     >
-      {cooling ? `${label} in ${remaining}s` : pending ? "Sending…" : label}
+      {cooling ? t("resendIn", { label: text, seconds: remaining }) : pending ? t("sending") : text}
     </Button>
   );
 }

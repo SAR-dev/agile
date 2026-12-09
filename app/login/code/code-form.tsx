@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { postJson } from "@/lib/client/api";
 
 function CodeForm({ email, next }: { email: string; next?: string | null }) {
   const router = useRouter();
+  const t = useTranslations("auth");
   const [code, setCode] = React.useState("");
   const [invalid, setInvalid] = React.useState(false);
   const [locked, setLocked] = React.useState(false);
@@ -33,14 +35,14 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
 
   const resend = async () => {
     const result = await postJson<{ message: string }>("/api/auth/resend", { email });
-    toast[result.ok ? "success" : "error"](result.ok ? result.data.message : "We couldn't resend the code. Try again.");
+    toast[result.ok ? "success" : "error"](result.ok ? result.data.message : t("resendFailed"));
   };
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         <OtpInput
-          aria-label={`Sign-in code for ${email}`}
+          aria-label={t("signInCodeFor", { email })}
           aria-describedby="login-code-error"
           invalid={invalid}
           disabled={locked || pending}
@@ -52,13 +54,13 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
           onComplete={complete}
         />
         <p id="login-code-error" role={invalid || locked ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-          {locked ? "Too many attempts. Ask for a new code." : invalid ? "That code is not valid or has expired." : ""}
+          {locked ? t("codeLocked") : invalid ? t("codeInvalid") : ""}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ResendButton onResend={resend} cooldownSeconds={60} />
+        <ResendButton onResend={resend} cooldownSeconds={60} label={t("resendCode")} />
         <Button variant="link" asChild>
-          <Link href="/login">Use a different email</Link>
+          <Link href="/login">{t("differentEmail")}</Link>
         </Button>
       </div>
     </div>

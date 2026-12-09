@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { safeNext } from "@/lib/auth/redirect";
 import { CodeForm } from "./code-form";
@@ -21,18 +22,18 @@ export default async function LoginCodePage({
 }) {
   const { email, next } = await searchParams;
   const address = safeEmail(email);
+  const t = await getTranslations("auth");
 
   return (
     <AuthLayout>
       <AuthCard
-        appName="Workspace"
-        title="Check your email"
-        description={
-          <>
-            Enter the 6-digit code we sent to <span className="font-medium text-foreground">{address}</span>.
-          </>
-        }
-        footer="Access is by invitation only"
+        appName={t("appName")}
+        title={t("checkEmail")}
+        description={t.rich("codeSentTo", {
+          email: address,
+          strong: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
+        })}
+        footer={t("inviteOnly")}
       >
         <CodeForm email={address} next={safeNext(next)} />
       </AuthCard>
