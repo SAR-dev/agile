@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
@@ -14,6 +15,7 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const [t, nav, locale] = await Promise.all([getTranslations("workspace"), getTranslations("nav"), getLocale()]);
   const members = await workspaceService.listMembers(ctx, ws);
 
   const owners = members.filter((member) => member.role === "owner");
@@ -30,9 +32,9 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
 
   return (
     <>
-      <ShellBreadcrumb items={["Settings", "Members"]} />
+      <ShellBreadcrumb items={[nav("settings"), nav("members")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Members" meta={`${members.length} people`} />
+        <PageHeader title={nav("members")} meta={t("peopleCount", { count: members.length })} />
         {!isOwner ? <ReadOnlyNotice /> : null}
 
         {isOwner ? (
@@ -44,14 +46,12 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
               name: member.name,
               email: member.email,
               role: member.role,
-              joined: member.joinedAt ? formatDate(member.joinedAt.toISOString()) : "—",
+              joined: member.joinedAt ? formatDate(member.joinedAt.toISOString(), locale) : "—",
             }))}
           />
         )}
 
-        <p className="text-xs text-muted-foreground">
-          Removing a member also ends their active sessions for this workspace. The last owner cannot be removed or demoted.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("memberNote")}</p>
       </div>
     </>
   );

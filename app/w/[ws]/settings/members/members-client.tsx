@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { changeMemberRoleAction, removeMemberAction } from "@/app/actions/workspaces";
@@ -15,12 +16,6 @@ import { cn } from "@/lib/utils";
 type Filter = "all" | "owner" | "member";
 
 const PAGE_SIZE = 25;
-
-const FILTERS: readonly { id: Filter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "owner", label: "Owners" },
-  { id: "member", label: "Members" },
-];
 
 function matches(member: { name: string; email: string }, query: string) {
   return `${member.name} ${member.email}`.toLowerCase().includes(query.trim().toLowerCase());
@@ -38,10 +33,18 @@ export function MembersClient({
   invitesHref: string;
   slug: string;
 }) {
+  const t = useTranslations("workspace");
+  const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly Member[]>(members);
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [resetKey, setResetKey] = React.useState(0);
+  const filters: readonly { id: Filter; label: string }[] = [
+    { id: "all", label: t("filterAll") },
+    { id: "owner", label: t("filterOwners") },
+    { id: "member", label: t("filterMembers") },
+  ];
+  const roleLabel = (role: MemberRole) => (role === "owner" ? e("workspaceRole.owner") : e("workspaceRole.member"));
 
   const visible = React.useMemo(
     () => rows.filter((member) => matches(member, query) && (filter === "all" || member.role === filter)),
@@ -54,7 +57,7 @@ export function MembersClient({
 
   const onRoleChange = async (id: string, role: MemberRole) => {
     if (id === lastOwnerId && role !== "owner") {
-      toast.error("The last owner cannot be demoted.");
+      toast.error(t("lastOwnerDemote"));
       reject();
       return;
     }
@@ -65,12 +68,12 @@ export function MembersClient({
       return;
     }
     setRows((current) => current.map((row) => (row.id === id ? { ...row, role } : row)));
-    toast.success(`Role changed to ${result.data.role}`);
+    toast.success(t("roleChanged", { role: roleLabel(result.data.role) }));
   };
 
   const onRemove = async (id: string) => {
     if (id === lastOwnerId) {
-      toast.error("The last owner cannot be removed.");
+      toast.error(t("lastOwnerRemove"));
       reject();
       return;
     }
@@ -81,7 +84,7 @@ export function MembersClient({
       return;
     }
     setRows((current) => current.filter((row) => row.id !== id));
-    toast.success("Member removed");
+    toast.success(t("memberRemoved"));
   };
 
   const clearFilters = () => {
@@ -94,8 +97,8 @@ export function MembersClient({
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="max-w-64"
-          placeholder="Search by name or email"
-          aria-label="Search members"
+          placeholder={t("searchByNameOrEmail")}
+          aria-label={t("searchMembers")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -103,8 +106,8 @@ export function MembersClient({
           }}
         />
         <fieldset className="flex items-center gap-0.5 rounded-full border border-border bg-card p-0.5">
-          <legend className="sr-only">Filter by role</legend>
-          {FILTERS.map((item) => (
+          <legend className="sr-only">{t("filterByRole")}</legend>
+          {filters.map((item) => (
             <Button
               key={item.id}
               type="button"
@@ -122,16 +125,16 @@ export function MembersClient({
           ))}
         </fieldset>
         <Button asChild variant="secondary" className="ml-auto">
-          <Link href={invitesHref}>Invite people</Link>
+          <Link href={invitesHref}>{t("invitePeople")}</Link>
         </Button>
       </div>
 
       {visible.length === 0 ? (
         <EmptyState
-          title="No members match these filters."
+          title={t("noMembersMatchFilters")}
           action={
             <Button type="button" variant="secondary" size="sm" onClick={clearFilters}>
-              Clear filters
+              {t("clearFilters")}
             </Button>
           }
         />
@@ -141,7 +144,7 @@ export function MembersClient({
           members={paging.pageItems}
           onRoleChange={onRoleChange}
           onRemove={onRemove}
-          footer={<Pagination {...paging} label="members" onPageChange={paging.setPage} />}
+          footer={<Pagination {...paging} label={t("membersLabel")} onPageChange={paging.setPage} />}
         />
       )}
     </div>
@@ -152,6 +155,8 @@ export type ReadOnlyMember = { id: string; name: string; email: string; role: Me
 
 /** Member view for non-owners: the same search and paging, no role or removal controls. */
 export function ReadOnlyMembers({ members }: { members: readonly ReadOnlyMember[] }) {
+  const t = useTranslations("workspace");
+  const e = useTranslations("enums");
   const [query, setQuery] = React.useState("");
   const visible = React.useMemo(() => members.filter((member) => matches(member, query)), [members, query]);
   const paging = usePagination(visible, PAGE_SIZE);
@@ -160,8 +165,8 @@ export function ReadOnlyMembers({ members }: { members: readonly ReadOnlyMember[
     <div className="flex flex-col gap-3">
       <Input
         className="max-w-64"
-        placeholder="Search by name or email"
-        aria-label="Search members"
+        placeholder={t("searchByNameOrEmail")}
+        aria-label={t("searchMembers")}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -169,15 +174,15 @@ export function ReadOnlyMembers({ members }: { members: readonly ReadOnlyMember[
         }}
       />
       {visible.length === 0 ? (
-        <EmptyState title="No members match this search." />
+        <EmptyState title={t("noMembersMatchSearch")} />
       ) : (
         <div className="rounded-lg border border-border bg-card">
           <Table containerClassName="max-h-[640px] overflow-y-auto">
             <TableHeader sticky>
               <TableRow className="hover:bg-transparent">
-                <TableHead>MEMBER</TableHead>
-                <TableHead>ROLE</TableHead>
-                <TableHead>JOINED</TableHead>
+                <TableHead>{t("columnMember")}</TableHead>
+                <TableHead>{t("columnRole")}</TableHead>
+                <TableHead>{t("columnJoined")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -189,13 +194,15 @@ export function ReadOnlyMembers({ members }: { members: readonly ReadOnlyMember[
                       <span className="text-xs text-muted-foreground">{member.email}</span>
                     </span>
                   </TableCell>
-                  <TableCell className="capitalize text-muted-foreground">{member.role}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {member.role === "owner" ? e("workspaceRole.owner") : e("workspaceRole.member")}
+                  </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{member.joined}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          <Pagination {...paging} label="members" onPageChange={paging.setPage} />
+          <Pagination {...paging} label={t("membersLabel")} onPageChange={paging.setPage} />
         </div>
       )}
     </div>

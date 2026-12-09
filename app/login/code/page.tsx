@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { safeNext } from "@/lib/auth/redirect";
@@ -31,7 +32,7 @@ export default async function LoginCodePage({
         title={t("checkEmail")}
         description={t.rich("codeSentTo", {
           email: address,
-          strong: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
+          strong: (chunks: ReactNode) => <span className="font-medium text-foreground">{chunks}</span>,
         })}
         footer={t("inviteOnly")}
       >

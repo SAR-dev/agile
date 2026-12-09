@@ -67,7 +67,7 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
       </Button>
       <p className="text-center text-xs text-muted-foreground">
         {t.rich("alreadyHaveAccount", {
-          a: (chunks) => (
+          a: (chunks: React.ReactNode) => (
             <a className="text-primary underline-offset-4 hover:underline" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>
               {chunks}
             </a>

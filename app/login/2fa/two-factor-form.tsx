@@ -57,7 +57,7 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
             <AlertTitle>{t("recoveryAccepted")}</AlertTitle>
             <AlertDescription>
               {t.rich("recoveryAcceptedBody", {
-                a: (chunks) => (
+                a: (chunks: React.ReactNode) => (
                   <a className="text-primary underline-offset-4 hover:underline" href="/account/security">
                     {chunks}
                   </a>
