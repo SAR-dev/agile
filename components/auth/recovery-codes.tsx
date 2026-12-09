@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, Info } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
@@ -20,8 +21,9 @@ function RecoveryCodes({
   filename?: string;
   className?: string;
 }) {
+  const t = useTranslations("account");
   const download = () => {
-    const header = `${appName ? `${appName} ` : ""}recovery codes\nEach code works once. Keep this file somewhere safe.\n\n`;
+    const header = `${appName ? `${appName} ` : ""}${t("recoveryFileHeader")}\n\n`;
     const blob = new Blob([`${header}${codes.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -33,7 +35,7 @@ function RecoveryCodes({
 
   return (
     <div data-slot="recovery-codes" className={cn("flex flex-col gap-3 rounded-lg border border-border bg-muted p-4", className)}>
-      <ul aria-label="Recovery codes" className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+      <ul aria-label={t("recoveryCodes")} className="grid grid-cols-2 gap-x-6 gap-y-1.5">
         {codes.map((code) => (
           <li key={code} className="font-mono text-base tracking-wider">
             {code}
@@ -41,15 +43,15 @@ function RecoveryCodes({
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
-        <CopyButton value={codes.join("\n")} label="Copy codes" copiedLabel="Copied" />
+        <CopyButton value={codes.join("\n")} label={t("copyCodes")} copiedLabel={t("copied")} />
         <Button type="button" variant="secondary" size="sm" onClick={download}>
           <Download />
-          Download
+          {t("download")}
         </Button>
       </div>
       <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        Each code works once. They are shown only now, so save them somewhere safe before you continue.
+        {t("recoveryNote")}
       </p>
     </div>
   );
