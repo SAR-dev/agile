@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createIssueAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
+import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
@@ -13,6 +14,7 @@ import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/com
 import { toIssueType, toPriority, toStatus } from "@/components/issues/pickers";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
@@ -69,6 +71,7 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
   const [groupBy, setGroupBy] = useState("None");
   const [hidden, setHidden] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const currentUserId = people[0]?.id ?? "";
 
   const chips: FilterChip[] = [
@@ -158,6 +161,13 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
         }}
         storageKey={`agile:saved-filters:${projectKey}`}
       />
+      <BulkSelectionBar
+        workspaceId={workspaceId}
+        projectKey={projectKey}
+        selected={sorted.filter((issue) => selected.includes(issue.id))}
+        people={people}
+        onClear={() => setSelected([])}
+      />
       {sorted.length === 0 ? (
         <EmptyState
           title="No issues match these filters"
@@ -177,6 +187,13 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-8">
+                <Checkbox
+                  aria-label="Select all issues"
+                  checked={sorted.length > 0 && selected.length === sorted.length}
+                  onCheckedChange={(value) => setSelected(value === true ? sorted.map((issue) => issue.id) : [])}
+                />
+              </TableHead>
               {show("Key") ? <TableHead>Key</TableHead> : null}
               {show("Title") ? <TableHead>Summary</TableHead> : null}
               {show("Type") ? <TableHead>Type</TableHead> : null}
@@ -209,6 +226,15 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
                   aria-label={`Open ${issue.key}: ${issue.title}`}
                   className="cursor-pointer"
                 >
+                  <TableCell onClick={(event) => event.stopPropagation()}>
+                    <Checkbox
+                      aria-label={`Select ${issue.key}`}
+                      checked={selected.includes(issue.id)}
+                      onCheckedChange={(value) =>
+                        setSelected((current) => (value === true ? [...current, issue.id] : current.filter((id) => id !== issue.id)))
+                      }
+                    />
+                  </TableCell>
                   {show("Key") ? (
                     <TableCell>
                       <button type="button" onClick={() => openIssue(issue)} className="text-left hover:text-primary">
