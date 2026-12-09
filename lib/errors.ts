@@ -79,6 +79,20 @@ export class ConflictError extends Error {
   }
 }
 
+/** The AI provider (or the network in front of it) failed; maps to the `upstream` code. */
+export class UpstreamError extends Error {
+  readonly code = "upstream";
+  readonly key?: string;
+  readonly values?: Record<string, string | number>;
+  constructor(input: ErrorInput = "The AI server is unavailable. Try again later.") {
+    const { message, key, values } = normalise(input, "The AI server is unavailable. Try again later.");
+    super(message);
+    this.name = "UpstreamError";
+    this.key = key;
+    this.values = values;
+  }
+}
+
 export class RateLimitError extends Error {
   readonly code = "rate_limited";
   readonly key?: string;

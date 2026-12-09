@@ -60,6 +60,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/settings/members",
   "/w/demo/settings/invites",
   "/w/demo/settings/storage",
+  "/w/demo/settings/ai",
 ];
 
 const EXPECTED_ERRORS: Record<string, number> = { "/500": 500 };

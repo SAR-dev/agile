@@ -312,7 +312,20 @@
       "timeout": "AIサーバーの応答に時間がかかりすぎました。",
       "redirected": "AIサーバーがリダイレクトしました。最終的なURLを設定してください。",
       "badResponse": "AIサーバーから予期しない応答が返されました。",
-      "notConfigured": "先にAIサーバーを設定してください。"
+      "notConfigured": "先にAIサーバーを設定してください。",
+      "url": {
+        "invalid": "有効なURLを入力してください。",
+        "scheme": "http と https のURLのみ使用できます。",
+        "userinfo": "URLからユーザー名とパスワードを削除してください。",
+        "query": "URLからクエリ文字列を削除してください。",
+        "fragment": "URLからフラグメントを削除してください。",
+        "host": "ホスト名を含むURLを入力してください。",
+        "endpoint": "APIのルートを入力してください（/chat/completions は不要です）。",
+        "blocked": "このアドレスは使用できません。",
+        "privateNetwork": "このサーバーではプライベートまたはローカルのアドレスは使用できません。",
+        "cleartextPublic": "公開サーバーには https を使用してください。",
+        "unresolved": "ホスト名を解決できませんでした。"
+      }
     },
     "validation": {
       "invalidType": "値が正しくありません",
@@ -469,6 +482,8 @@
     "cancel": "キャンセル",
     "privacyNote": "課題やページの内容は、設定したAIサーバーに送信されます。",
     "baseUrlRequired": "ベースURLを入力してください。",
-    "modelRequired": "モデル名を入力してください。"
+    "modelRequired": "モデル名を入力してください。",
+    "test": "接続をテスト",
+    "testOk": "接続できました"
   }
 }

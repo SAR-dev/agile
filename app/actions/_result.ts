@@ -2,7 +2,15 @@ import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { ZodError, type ZodIssue } from "zod";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
-import { ConflictError, englishErrorText, ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
+import {
+  ConflictError,
+  englishErrorText,
+  ForbiddenError,
+  NotFoundError,
+  RateLimitError,
+  UpstreamError,
+  ValidationError,
+} from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -92,6 +100,7 @@ export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T
     if (error instanceof NotFoundError) return fail(error.code, await translateError(error), undefined, error.key);
     if (error instanceof ForbiddenError) return fail(error.code, await translateError(error), undefined, error.key);
     if (error instanceof RateLimitError) return fail(error.code, await translateError(error), undefined, error.key);
+    if (error instanceof UpstreamError) return fail(error.code, await translateError(error), undefined, error.key);
     if (error instanceof ZodError) return zodFailure(error);
     logger.error({ err: error }, "Unexpected server action failure");
     return fail("internal", await translateError({ key: "internal", message: "Something went wrong" }));

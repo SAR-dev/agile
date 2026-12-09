@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { removeAiSettingsAction, saveAiSettingsAction, setAiEnabledAction } from "@/app/actions/ai";
+import { removeAiSettingsAction, saveAiSettingsAction, setAiEnabledAction, testAiConnectionAction } from "@/app/actions/ai";
 import { InfoBox } from "@/components/system/info-box";
 import {
   AlertDialog,
@@ -36,6 +36,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const configured = view.baseUrl !== null;
+  const dirty = baseUrl !== (view.baseUrl ?? "") || model !== (view.model ?? "") || apiKey.trim() !== "" || clearApiKey;
 
   const apply = (next: AiSettingsView) => {
     setView(next);
@@ -71,6 +72,17 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     setError(null);
     apply(result.data);
     toast.success(t("saved"));
+  };
+
+  const test = async () => {
+    setPending(true);
+    const result = await testAiConnectionAction({ slug });
+    setPending(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(t("testOk"));
   };
 
   const toggle = async (enabled: boolean) => {
@@ -189,9 +201,14 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
 
       {canManage ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-          <Button type="button" onClick={() => void save()} disabled={pending}>
-            {t("save")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="secondary" onClick={() => void test()} disabled={!configured || dirty || pending}>
+              {t("test")}
+            </Button>
+            <Button type="button" onClick={() => void save()} disabled={pending}>
+              {t("save")}
+            </Button>
+          </div>
           {configured ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>

@@ -7,6 +7,7 @@ import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { AI_RATE_LIMITS } from "./constants";
 import type { AiSettingsSaveInput } from "./schemas";
 import { decryptAiKey, encryptAiKey } from "./secret";
 
@@ -28,8 +29,6 @@ export type AiSettingsInternal = {
   apiKey: string | null;
   enabled: boolean;
 };
-
-const SAVE_LIMIT = { limit: 30, windowMs: 60 * 60 * 1000 } as const;
 
 const EMPTY_VIEW: AiSettingsView = {
   baseUrl: null,
@@ -102,7 +101,7 @@ export async function getInternalSettings(workspaceId: string): Promise<AiSettin
 }
 
 export async function save(ctx: Ctx, workspaceId: string, input: AiSettingsSaveInput): Promise<AiSettingsView> {
-  await checkRateLimit(`ai:save:${workspaceId}`, SAVE_LIMIT.limit, SAVE_LIMIT.windowMs);
+  await checkRateLimit(`ai:save:${workspaceId}`, AI_RATE_LIMITS.save.limit, AI_RATE_LIMITS.save.windowMs);
   const existing = await internalRow(workspaceId);
   if (input.expectedUpdatedAt && existing && existing.updatedAt.toISOString() !== input.expectedUpdatedAt) {
     throw new ConflictError();
@@ -143,7 +142,7 @@ export async function save(ctx: Ctx, workspaceId: string, input: AiSettingsSaveI
 }
 
 export async function setEnabled(ctx: Ctx, workspaceId: string, enabled: boolean): Promise<AiSettingsView> {
-  await checkRateLimit(`ai:save:${workspaceId}`, SAVE_LIMIT.limit, SAVE_LIMIT.windowMs);
+  await checkRateLimit(`ai:save:${workspaceId}`, AI_RATE_LIMITS.save.limit, AI_RATE_LIMITS.save.windowMs);
   const existing = await internalRow(workspaceId);
   if (!existing) throw new ValidationError({ key: "ai.notConfigured" });
   await db
@@ -158,9 +157,18 @@ export async function setEnabled(ctx: Ctx, workspaceId: string, enabled: boolean
 }
 
 export async function remove(ctx: Ctx, workspaceId: string): Promise<void> {
-  await checkRateLimit(`ai:save:${workspaceId}`, SAVE_LIMIT.limit, SAVE_LIMIT.windowMs);
+  await checkRateLimit(`ai:save:${workspaceId}`, AI_RATE_LIMITS.save.limit, AI_RATE_LIMITS.save.windowMs);
   const existing = await internalRow(workspaceId);
   if (!existing) return;
   await db.delete(workspaceAiSettings).where(eq(workspaceAiSettings.workspaceId, workspaceId));
   await logAiSettingsChange(ctx, "ai_settings:delete", workspaceId, { host: hostOf(existing.baseUrl), model: existing.model });
+}
+
+/** Records a Test connection attempt: outcome and status only, never the key or a body. */
+export async function auditConnectionTest(ctx: Ctx, settings: AiSettingsInternal, detail: { ok: boolean; status?: number }): Promise<void> {
+  await logAiSettingsChange(ctx, "ai_settings:test", settings.workspaceId, {
+    host: hostOf(settings.baseUrl),
+    model: settings.model,
+    ...detail,
+  });
 }

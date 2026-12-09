@@ -312,7 +312,20 @@
       "timeout": "The AI server took too long to answer.",
       "redirected": "The AI server redirected. Configure its final URL.",
       "badResponse": "The AI server returned an unexpected response.",
-      "notConfigured": "Configure the AI server first."
+      "notConfigured": "Configure the AI server first.",
+      "url": {
+        "invalid": "Enter a valid URL.",
+        "scheme": "Only http and https URLs are supported.",
+        "userinfo": "Remove the username and password from the URL.",
+        "query": "Remove the query string from the URL.",
+        "fragment": "Remove the fragment from the URL.",
+        "host": "Enter a URL with a host name.",
+        "endpoint": "Enter the API root, not the /chat/completions endpoint.",
+        "blocked": "That address is not allowed.",
+        "privateNetwork": "Private or local addresses are not allowed on this server.",
+        "cleartextPublic": "Use https for a public server.",
+        "unresolved": "The host name could not be resolved."
+      }
     },
     "validation": {
       "invalidType": "Invalid value",
@@ -469,6 +482,8 @@
     "cancel": "Cancel",
     "privacyNote": "Issue and page content is sent to your AI server.",
     "baseUrlRequired": "Enter the base URL.",
-    "modelRequired": "Enter the model name."
+    "modelRequired": "Enter the model name.",
+    "test": "Test connection",
+    "testOk": "Connection works"
   }
 }

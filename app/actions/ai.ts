@@ -1,8 +1,12 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { testConnection } from "@/lib/ai/client";
+import { AI_RATE_LIMITS } from "@/lib/ai/constants";
 import { aiEnabledSchema, aiSettingsSaveSchema, aiSettingsSlugSchema } from "@/lib/ai/schemas";
 import * as service from "@/lib/ai/settings-service";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { ValidationError } from "@/lib/errors";
 import { assertCan } from "@/lib/permissions/can";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -39,6 +43,26 @@ export async function setAiEnabledAction(input: unknown): Promise<ActionResult<s
     const view = await service.setEnabled(ctx, workspace.id, data.enabled);
     refreshWorkspacePages();
     return view;
+  });
+}
+
+export async function testAiConnectionAction(input: unknown): Promise<ActionResult<{ status: number }>> {
+  return runAction(async () => {
+    const data = aiSettingsSlugSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    assertCan(ctx, "workspace:manage", { workspaceId: workspace.id });
+    await checkRateLimit(`ai:test:${workspace.id}`, AI_RATE_LIMITS.test.limit, AI_RATE_LIMITS.test.windowMs);
+    const settings = await service.getInternalSettings(workspace.id);
+    if (!settings) throw new ValidationError({ key: "ai.notConfigured" });
+    try {
+      const result = await testConnection(settings);
+      await service.auditConnectionTest(ctx, settings, { ok: true, status: result.status });
+      return result;
+    } catch (error) {
+      await service.auditConnectionTest(ctx, settings, { ok: false });
+      throw error;
+    }
   });
 }
 
