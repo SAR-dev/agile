@@ -23,7 +23,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sha=$(git rev-parse HEAD)
-          for i in $(seq 1 60); do
+          # Full CI (verify + Playwright) takes well over 10 minutes.
+          for i in $(seq 1 180); do
             state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
               --jq '[.check_runs[] | select(.app.slug == "github-actions")] as $checks |
                     if ($checks | length) == 0 then "pending"
