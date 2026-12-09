@@ -21,7 +21,7 @@ The home page at `/` is a public overview of the product with a **Sign in** butt
 1. On the sign-in page (`/login`), enter the email address on your invite. A six-digit code is sent by email (or use the magic link).
 2. Enter the code on the next screen. Codes expire after 10 minutes and allow five attempts; use **Resend** after the cooldown if needed.
 3. If two-factor authentication is enabled, enter the six-digit code from your authenticator app, or one of your recovery codes, on the next screen.
-4. Under **Account → Security** you can set up 2FA, regenerate recovery codes, review active sessions and sign out other devices. Disabling 2FA requires a fresh code.
+4. Under **Account → Security** you can set up 2FA, regenerate recovery codes, review active sessions and sign out other devices. Disabling 2FA requires a fresh code. Sessions show when they were created, list this device first and are paged. **Account → Workspaces** lists the workspaces you belong to (searchable and paged); leaving one is in the row menu and asks for confirmation. A sign-in link that is expired or already used lands on a "This sign-in link isn't valid" page with a way to request a new one.
 
 Unknown email addresses get the same response as known ones — the app deliberately does not reveal who has an account.
 

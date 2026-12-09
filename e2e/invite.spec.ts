@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 import { addMember, clearInvites, createSingleOwnerWorkspace, insertInvite } from "./fixtures";
-import { signIn, signInAs } from "./helpers";
+import { gotoReady, signIn, signInAs } from "./helpers";
 import { inviteTokenFrom, waitForMessage } from "./mailpit";
 
 const OWNER = "owner@example.test";
@@ -118,12 +118,15 @@ test("D1: an owner can change a member's role both ways and it persists", async 
   const url = baseURL ?? "http://localhost:4000";
   try {
     await signIn(context, url);
-    await page.goto("/w/demo/settings/members");
+    await gotoReady(page, "/w/demo/settings/members");
+    // The table is paginated: narrow it to the seeded member first.
+    await page.getByLabel("Search members").fill(MEMBER);
     const row = page.locator('[data-slot="members-table"]').getByRole("row").filter({ hasText: MEMBER });
     await row.getByRole("combobox", { name: /Role for/ }).click();
     await page.getByRole("option", { name: "Owner" }).click();
     await expect(page.getByText("Role changed to owner")).toBeVisible();
-    await page.reload();
+    await gotoReady(page, "/w/demo/settings/members");
+    await page.getByLabel("Search members").fill(MEMBER);
     const reloaded = page.locator('[data-slot="members-table"]').getByRole("row").filter({ hasText: MEMBER });
     await expect(reloaded).toContainText("Owner");
     await reloaded.getByRole("combobox", { name: /Role for/ }).click();
@@ -148,7 +151,8 @@ test("D2: removing a member immediately signs out that browser", async ({ browse
     try {
       await signIn(ownerContext, url);
       const ownerPage = await ownerContext.newPage();
-      await ownerPage.goto("/w/demo/settings/members");
+      await gotoReady(ownerPage, "/w/demo/settings/members");
+      await ownerPage.getByLabel("Search members").fill(MEMBER);
       const row = ownerPage.locator('[data-slot="members-table"]').getByRole("row").filter({ hasText: MEMBER });
       await row.getByRole("button", { name: /^Remove / }).click();
       await expect(ownerPage.getByText("Member removed")).toBeVisible();

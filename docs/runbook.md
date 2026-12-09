@@ -13,6 +13,43 @@ This guide covers self-hosted deployment on one Docker host. It is for whoever o
 
 Caddy is the only service with public interface ports; the app binds loopback and Postgres/RustFS stay on the Compose network. The dev profile also publishes Mailpit on loopback.
 
+## Quick start with the published image
+
+Every release publishes `ghcr.io/sar-dev/agile:<tag>` (and `:latest` for stable releases). Pin an immutable tag; `:latest` is only for trying it out. This is the short version of "First setup" below.
+
+```bash
+# 1. Files: .env.production and the database password.
+cp .env.example .env.production          # fill in real values (see env.md)
+mkdir -p secrets && printf '%s\n' '<db password>' > secrets/pg_password
+# In .env.production set at least:
+#   APP_IMAGE=ghcr.io/sar-dev/agile:v0.0.3
+#   DATABASE_URL=postgres://postgres:<db password>@postgres:5432/app
+#   APP_URL=https://<domain>  DOMAIN=<domain>
+#   AUTH_SECRET=... TOTP_ENC_KEY=... SMTP_* RUSTFS_* (RUSTFS_PUBLIC_ENDPOINT=https://files.<domain>)
+
+# 2. Pull and use the image (compose substitutes APP_IMAGE from --env-file).
+docker pull "$(grep '^APP_IMAGE=' .env.production | cut -d= -f2-)"
+COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml"
+
+# 3. Database and object storage, then migrations.
+$COMPOSE up -d postgres rustfs
+$COMPOSE run --rm app node migrate.js
+
+# 4. First workspace and system admin.
+$COMPOSE run --rm app node cli.js create-workspace --name "My Workspace" --owner-email you@example.com --owner-name "You"
+$COMPOSE run --rm app node cli.js promote-admin --email you@example.com
+$COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com   # hand the URI and codes to the admin
+
+# 5. Serve it.
+$COMPOSE up -d app worker caddy
+```
+
+Open `https://<domain>` (Caddy gets a certificate automatically once DNS points at the server). Without `DOMAIN` it serves `localhost` over plain HTTP.
+
+The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bundled `import.js` (see the migration section below). Attachments need `RUSTFS_PUBLIC_ENDPOINT` reachable from browsers, normally `https://files.<domain>` through the same Caddy instance.
+
+**Upgrade**: run `scripts/backup.sh`, pull the new tag, set `APP_IMAGE`, `$COMPOSE run --rm app node migrate.js`, then `$COMPOSE up -d app worker`. **Rollback**: set `APP_IMAGE` back and `$COMPOSE up -d app worker` (see "Rollback" below). Never deploy `:latest` to production.
+
 ## First setup
 
 1. Copy `.env.example` to `.env.production` and replace every placeholder (secrets, domain, SMTP). Caddy must be the only public ingress: Compose sets `TRUST_PROXY=1` on the app so rate limits trust `X-Forwarded-For`, which Caddy overwrites with the real client IP.

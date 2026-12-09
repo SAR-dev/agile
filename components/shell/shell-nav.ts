@@ -73,11 +73,11 @@ export function spaceKeyFromPath(pathname: string): string | undefined {
 }
 
 /** `/account/security` → `security` (which account nav item is active). */
-export function accountPageFromPath(pathname: string): "profile" | "security" | "notifications" | undefined {
+export function accountPageFromPath(pathname: string): "profile" | "security" | "workspaces" | "notifications" | undefined {
   const parts = segments(pathname);
   if (parts[0] !== "account") return undefined;
   const page = parts[1];
-  return page === "profile" || page === "security" || page === "notifications" ? page : undefined;
+  return page === "profile" || page === "security" || page === "workspaces" || page === "notifications" ? page : undefined;
 }
 
 /** `/w/acme/settings/invites` → `invites` (which workspace-settings nav item is active). */

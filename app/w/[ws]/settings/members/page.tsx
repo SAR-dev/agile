@@ -2,11 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
-import { MembersClient } from "./members-client";
+import { MembersClient, ReadOnlyMembers } from "./members-client";
 
 export const instant = false;
 
@@ -39,33 +38,15 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
         {isOwner ? (
           <MembersClient members={rows} lastOwnerId={lastOwnerId} invitesHref={`${base}/settings/invites`} slug={ws} />
         ) : (
-          <div className="rounded-lg border border-border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>MEMBER</TableHead>
-                  <TableHead>ROLE</TableHead>
-                  <TableHead>JOINED</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {members.map((member) => (
-                  <TableRow key={member.id}>
-                    <TableCell>
-                      <span className="flex flex-col">
-                        <span className="font-medium">{member.name}</span>
-                        <span className="text-xs text-muted-foreground">{member.email}</span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="capitalize text-muted-foreground">{member.role}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {member.joinedAt ? formatDate(member.joinedAt.toISOString()) : "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <ReadOnlyMembers
+            members={members.map((member) => ({
+              id: member.id,
+              name: member.name,
+              email: member.email,
+              role: member.role,
+              joined: member.joinedAt ? formatDate(member.joinedAt.toISOString()) : "—",
+            }))}
+          />
         )}
 
         <p className="text-xs text-muted-foreground">

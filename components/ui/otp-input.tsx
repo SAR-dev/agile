@@ -162,7 +162,7 @@ function OtpInput({
   };
 
   return (
-    <fieldset data-slot="otp-input" aria-describedby={describedBy} className={cn("m-0 flex min-w-0 gap-2 border-0 p-0", className)}>
+    <fieldset data-slot="otp-input" aria-describedby={describedBy} className={cn("m-0 flex w-full min-w-0 gap-2 border-0 p-0", className)}>
       <legend className="sr-only">{ariaLabel}</legend>
       {slots.map((slot, i) => (
         <input
@@ -186,7 +186,7 @@ function OtpInput({
           onKeyDown={(e) => handleKeyDown(i, e)}
           onPaste={(e) => handlePaste(i, e)}
           onFocus={(e) => handleFocus(i, e)}
-          className="h-10 w-10 min-w-0 rounded-lg border border-border bg-card text-center font-mono text-xl font-medium text-foreground caret-transparent outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-card text-center font-mono text-xl font-medium text-foreground caret-transparent outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
         />
       ))}
       {name ? <input type="hidden" name={name} value={value} /> : null}

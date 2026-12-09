@@ -3,19 +3,10 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Lozenge } from "@/components/ui/lozenge";
 import { isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .toUpperCase();
-}
+import { WorkspaceList } from "./workspace-list";
 
 /** Workspace picker. Workspaces are created by the CLI, so there is no create action. */
 export const instant = false;
@@ -47,30 +38,15 @@ export default async function WorkspacePickerPage() {
       ) : workspaces.length === 0 ? (
         <EmptyState title="You're not a member of any workspace. Ask an owner for an invite." />
       ) : (
-        <div className="flex flex-col gap-2">
-          {workspaces.map((workspace) => (
-            <Link
-              key={workspace.id}
-              href={`/w/${workspace.slug}`}
-              className="flex h-14 items-center gap-3 rounded-lg border border-border bg-card px-3 transition-colors hover:bg-accent"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
-              >
-                {initials(workspace.name)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{workspace.name}</span>
-                <span className="block truncate font-mono text-xs text-muted-foreground">{workspace.slug}</span>
-              </span>
-              <Lozenge tone="neutral" className="capitalize">
-                {admin ? "System admin" : workspace.role}
-              </Lozenge>
-              <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
+        <WorkspaceList
+          admin={admin}
+          workspaces={workspaces.map((workspace) => ({
+            id: workspace.id,
+            slug: workspace.slug,
+            name: workspace.name,
+            role: workspace.role === "owner" ? "owner" : "member",
+          }))}
+        />
       )}
     </main>
   );

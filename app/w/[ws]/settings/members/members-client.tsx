@@ -8,9 +8,13 @@ import { type Member, type MemberRole, MembersTable } from "@/components/setting
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Pagination, usePagination } from "@/components/ui/pagination";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | "owner" | "member";
+
+const PAGE_SIZE = 25;
 
 const FILTERS: readonly { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
@@ -18,7 +22,11 @@ const FILTERS: readonly { id: Filter; label: string }[] = [
   { id: "member", label: "Members" },
 ];
 
-/** Owner-only members view: search, role filter, guarded role changes and removals. */
+function matches(member: { name: string; email: string }, query: string) {
+  return `${member.name} ${member.email}`.toLowerCase().includes(query.trim().toLowerCase());
+}
+
+/** Owner-only members view: search, role filter, paging, guarded role changes and removals. */
 export function MembersClient({
   members,
   lastOwnerId,
@@ -30,14 +38,16 @@ export function MembersClient({
   invitesHref: string;
   slug: string;
 }) {
+  const [rows, setRows] = React.useState<readonly Member[]>(members);
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [resetKey, setResetKey] = React.useState(0);
 
-  const visible = members.filter((member) => {
-    const matchesQuery = `${member.name} ${member.email}`.toLowerCase().includes(query.trim().toLowerCase());
-    return matchesQuery && (filter === "all" || member.role === filter);
-  });
+  const visible = React.useMemo(
+    () => rows.filter((member) => matches(member, query) && (filter === "all" || member.role === filter)),
+    [rows, query, filter],
+  );
+  const paging = usePagination(visible, PAGE_SIZE);
 
   // MembersTable owns its rows locally. A guarded action remounts it so the rejected change is discarded.
   const reject = () => setResetKey((key) => key + 1);
@@ -54,6 +64,7 @@ export function MembersClient({
       reject();
       return;
     }
+    setRows((current) => current.map((row) => (row.id === id ? { ...row, role } : row)));
     toast.success(`Role changed to ${result.data.role}`);
   };
 
@@ -69,7 +80,13 @@ export function MembersClient({
       reject();
       return;
     }
+    setRows((current) => current.filter((row) => row.id !== id));
     toast.success("Member removed");
+  };
+
+  const clearFilters = () => {
+    setQuery("");
+    setFilter("all");
   };
 
   return (
@@ -80,7 +97,10 @@ export function MembersClient({
           placeholder="Search by name or email"
           aria-label="Search members"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            paging.setPage(0);
+          }}
         />
         <fieldset className="flex items-center gap-0.5 rounded-full border border-border bg-card p-0.5">
           <legend className="sr-only">Filter by role</legend>
@@ -92,7 +112,10 @@ export function MembersClient({
               variant="ghost"
               aria-pressed={filter === item.id}
               className={cn("h-7 rounded-full px-2.5 text-xs", filter === item.id && "bg-primary-subtle text-primary-strong")}
-              onClick={() => setFilter(item.id)}
+              onClick={() => {
+                setFilter(item.id);
+                paging.setPage(0);
+              }}
             >
               {item.label}
             </Button>
@@ -107,21 +130,73 @@ export function MembersClient({
         <EmptyState
           title="No members match these filters."
           action={
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setQuery("");
-                setFilter("all");
-              }}
-            >
+            <Button type="button" variant="secondary" size="sm" onClick={clearFilters}>
               Clear filters
             </Button>
           }
         />
       ) : (
-        <MembersTable key={`${resetKey}-${filter}-${query}`} members={visible} onRoleChange={onRoleChange} onRemove={onRemove} />
+        <MembersTable
+          key={`${resetKey}-${paging.page}-${filter}-${query}-${rows.length}`}
+          members={paging.pageItems}
+          onRoleChange={onRoleChange}
+          onRemove={onRemove}
+          footer={<Pagination {...paging} label="members" onPageChange={paging.setPage} />}
+        />
+      )}
+    </div>
+  );
+}
+
+export type ReadOnlyMember = { id: string; name: string; email: string; role: MemberRole; joined: string };
+
+/** Member view for non-owners: the same search and paging, no role or removal controls. */
+export function ReadOnlyMembers({ members }: { members: readonly ReadOnlyMember[] }) {
+  const [query, setQuery] = React.useState("");
+  const visible = React.useMemo(() => members.filter((member) => matches(member, query)), [members, query]);
+  const paging = usePagination(visible, PAGE_SIZE);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Input
+        className="max-w-64"
+        placeholder="Search by name or email"
+        aria-label="Search members"
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          paging.setPage(0);
+        }}
+      />
+      {visible.length === 0 ? (
+        <EmptyState title="No members match this search." />
+      ) : (
+        <div className="rounded-lg border border-border bg-card">
+          <Table containerClassName="max-h-[640px] overflow-y-auto">
+            <TableHeader sticky>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>MEMBER</TableHead>
+                <TableHead>ROLE</TableHead>
+                <TableHead>JOINED</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paging.pageItems.map((member) => (
+                <TableRow key={member.id}>
+                  <TableCell>
+                    <span className="flex flex-col py-1">
+                      <span className="font-medium">{member.name}</span>
+                      <span className="text-xs text-muted-foreground">{member.email}</span>
+                    </span>
+                  </TableCell>
+                  <TableCell className="capitalize text-muted-foreground">{member.role}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{member.joined}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <Pagination {...paging} label="members" onPageChange={paging.setPage} />
+        </div>
       )}
     </div>
   );

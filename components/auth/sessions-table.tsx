@@ -11,6 +11,8 @@ type SessionInfo = {
   ip: string;
   /** Already formatted for display (the page converts to the user's timezone), e.g. "2 minutes ago". */
   lastActive: string;
+  /** When the session was created, already formatted. Tells otherwise identical rows apart. */
+  signedIn?: string;
   /** The session making this request. It has no Revoke button (use sign out). */
   current?: boolean;
 };
@@ -22,12 +24,13 @@ function SessionRow({ session, onRevoke, pending }: { session: SessionInfo; onRe
       <TableCell>
         <span className="flex items-center gap-2 py-1">
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="flex flex-col sm:block">
+          <span className="flex flex-col">
             <span className="block max-w-64 truncate font-medium" title={session.device}>
               {session.device}
             </span>
+            {session.signedIn ? <span className="block text-xs text-muted-foreground">Signed in {session.signedIn}</span> : null}
             {/* On phones the Last active column is hidden, so the time moves under the device name. */}
-            <span className="text-xs text-muted-foreground sm:hidden">{session.lastActive}</span>
+            <span className="text-xs text-muted-foreground sm:hidden">Active {session.lastActive}</span>
           </span>
           {session.current ? <Lozenge>This device</Lozenge> : null}
         </span>
@@ -57,14 +60,17 @@ function SessionsTable({
   sessions,
   onRevoke,
   pendingId,
+  scroll,
 }: {
   sessions: readonly SessionInfo[];
   onRevoke?: (id: string) => void;
   pendingId?: string | null;
+  /** Bound the table height and keep the header in view. Use it when the list is paged or can be long. */
+  scroll?: boolean;
 }) {
   return (
-    <Table>
-      <TableHeader>
+    <Table containerClassName={scroll ? "max-h-[640px] overflow-y-auto" : undefined}>
+      <TableHeader sticky={scroll}>
         <TableRow className="hover:bg-transparent">
           <TableHead>DEVICE</TableHead>
           <TableHead className="hidden sm:table-cell">IP ADDRESS</TableHead>

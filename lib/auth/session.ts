@@ -21,6 +21,7 @@ type SessionRow = {
   revokedAt: Date | null;
   userAgent: string | null;
   ip: string | null;
+  createdAt: Date;
 };
 
 function hashToken(token: string): string {
@@ -141,6 +142,7 @@ export async function listSessions(userId: string): Promise<SessionRow[]> {
       revokedAt: sessions.revokedAt,
       userAgent: sessions.userAgent,
       ip: sessions.ip,
+      createdAt: sessions.createdAt,
     })
     .from(sessions)
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt), gt(sessions.expiresAt, now())))

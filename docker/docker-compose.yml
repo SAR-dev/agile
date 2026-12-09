@@ -36,6 +36,9 @@ services:
   # docker/Caddyfile are not deployed unless this service is started.
   caddy:
     image: caddy:2
+    environment:
+      # Caddyfile uses {$DOMAIN:localhost}; set DOMAIN in .env.production.
+      DOMAIN: ${DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"

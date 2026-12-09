@@ -30,10 +30,13 @@ export function MembersTable({
   members = SAMPLE_MEMBERS,
   onRoleChange,
   onRemove,
+  footer,
 }: {
   members?: readonly Member[];
   onRoleChange?: (id: string, role: MemberRole) => void;
   onRemove?: (id: string) => void;
+  /** Rendered inside the card under the rows, e.g. `Pagination`. */
+  footer?: React.ReactNode;
 }) {
   const [rows, setRows] = React.useState<readonly Member[]>(members);
 
@@ -50,8 +53,8 @@ export function MembersTable({
 
   return (
     <div data-slot="members-table" className="rounded-lg border border-border bg-card">
-      <Table>
-        <TableHeader>
+      <Table containerClassName="max-h-[640px] overflow-y-auto">
+        <TableHeader sticky>
           <TableRow className="hover:bg-transparent">
             <TableHead>MEMBER</TableHead>
             <TableHead>ROLE</TableHead>
@@ -95,6 +98,7 @@ export function MembersTable({
           ))}
         </TableBody>
       </Table>
+      {footer}
     </div>
   );
 }

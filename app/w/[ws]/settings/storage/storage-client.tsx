@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export type ManageFile = {
@@ -29,10 +31,20 @@ export type ManageFile = {
   href: string;
 };
 
+const PAGE_SIZE = 25;
+
 /** Attachment actions for the storage page: open the parent, or delete with confirmation. */
 export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
   const [rows, setRows] = React.useState<readonly ManageFile[]>(files);
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
+  const [query, setQuery] = React.useState("");
+
+  const visible = React.useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return rows;
+    return rows.filter((row) => `${row.name} ${row.attachedTo} ${row.uploader}`.toLowerCase().includes(needle));
+  }, [rows, query]);
+  const paging = usePagination(visible, PAGE_SIZE);
 
   const remove = async (id: string) => {
     const file = rows.find((row) => row.id === id);
@@ -52,11 +64,27 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
         <h2 className="text-base font-semibold">Manage attachments</h2>
         <span className="text-xs tabular-nums text-muted-foreground">{rows.length} files</span>
       </div>
+      {rows.length > PAGE_SIZE ? (
+        <div className="px-3 pb-3">
+          <Input
+            className="max-w-64"
+            placeholder="Search by file, issue or person"
+            aria-label="Search attachments"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              paging.setPage(0);
+            }}
+          />
+        </div>
+      ) : null}
       {rows.length === 0 ? (
         <EmptyState className="border-0" title="No attachments in this workspace." />
+      ) : visible.length === 0 ? (
+        <EmptyState className="border-0" title="No attachments match this search." />
       ) : (
-        <Table>
-          <TableHeader>
+        <Table containerClassName="max-h-[640px] overflow-y-auto">
+          <TableHeader sticky>
             <TableRow className="hover:bg-transparent">
               <TableHead>FILE</TableHead>
               <TableHead>ATTACHED TO</TableHead>
@@ -68,7 +96,7 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((file) => (
+            {paging.pageItems.map((file) => (
               <TableRow key={file.id}>
                 <TableCell className="font-medium">{file.name}</TableCell>
                 <TableCell className="text-muted-foreground">{file.attachedTo}</TableCell>
@@ -119,6 +147,7 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
           </TableBody>
         </Table>
       )}
+      <Pagination {...paging} label="files" onPageChange={paging.setPage} />
     </div>
   );
 }

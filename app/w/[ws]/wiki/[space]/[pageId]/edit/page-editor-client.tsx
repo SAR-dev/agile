@@ -219,9 +219,10 @@ export function PageEditorClient(props: PageEditorClientProps) {
         </Breadcrumb>
 
         <PageHeader
-          title="Edit page"
+          title={title.trim() || "Untitled page"}
           meta={
             <span className="flex items-center gap-2">
+              <span>Editing</span>
               <DraftSavedIndicator state={saveState} savedAt="just now" />
               <span>· v{props.version}</span>
             </span>

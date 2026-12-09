@@ -75,7 +75,7 @@ test("A6: a magic link signs in once and cannot be reused", async ({ context, pa
     await clearRateLimits("verify:ip:");
     const response = await fresh.request.get(`${url}/api/auth/magic?token=${token}`, { maxRedirects: 0 });
     expect([302, 307]).toContain(response.status());
-    expect(response.headers().location).toMatch(/\/login$/);
+    expect(response.headers().location).toMatch(/\/auth\/magic\/expired$/);
   } finally {
     await fresh?.close();
   }

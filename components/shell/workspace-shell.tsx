@@ -135,6 +135,7 @@ function sidebarFor({
       items: [
         { id: "profile", label: "Profile", href: "/account/profile", active: accountPage === "profile" },
         { id: "security", label: "Security", href: "/account/security", active: accountPage === "security" },
+        { id: "workspaces", label: "Workspaces", href: "/account/workspaces", active: accountPage === "workspaces" },
         { id: "notifications", label: "Notifications", href: "/account/notifications", active: accountPage === "notifications" },
       ],
     };

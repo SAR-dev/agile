@@ -35,14 +35,22 @@ export default async function SecurityPage() {
     db.select({ totpEnabled: users.totpEnabled }).from(users).where(eq(users.id, session.userId)).limit(1),
   ]);
 
-  const rows = dbSessions.map((row) => ({
-    id: row.id,
-    device: describeDevice(row.userAgent),
-    kind: /iphone|android|mobile/i.test(row.userAgent ?? "") ? ("mobile" as const) : ("desktop" as const),
-    ip: row.ip ?? "—",
-    lastActive: formatDateTime((row.lastSeenAt ?? row.expiresAt).toISOString()),
-    current: row.id === session.id,
-  }));
+  // This device first, then the most recently active sessions.
+  const rows = [...dbSessions]
+    .sort((a, b) => {
+      if (a.id === session.id) return -1;
+      if (b.id === session.id) return 1;
+      return (b.lastSeenAt ?? b.createdAt).getTime() - (a.lastSeenAt ?? a.createdAt).getTime();
+    })
+    .map((row) => ({
+      id: row.id,
+      device: describeDevice(row.userAgent),
+      kind: /iphone|android|mobile/i.test(row.userAgent ?? "") ? ("mobile" as const) : ("desktop" as const),
+      ip: row.ip ?? "—",
+      lastActive: formatDateTime((row.lastSeenAt ?? row.createdAt).toISOString()),
+      signedIn: formatDateTime(row.createdAt.toISOString()),
+      current: row.id === session.id,
+    }));
 
   return (
     <>
