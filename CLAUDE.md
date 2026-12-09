@@ -42,9 +42,9 @@ Use `design-system` (Warm Paper tokens, components, patterns) for every UI chang
 Runtime and request lifecycle, auth, permissions, data model, core flows: `docs/architecture.md`
 Design tokens and component rules: `design-system` skill | End-user flows: `docs/user-guide.md`
 Rationale and non-goals: `docs/decisions.md` | Deployment, backup, release and admin bootstrap: `docs/runbook.md`
-Environment variables: `docs/env.md` | Mock fixture endpoints: `README.md` | UI checklist: `docs/ui-checklist.md` | E2E plan: `docs/e2e-production-test-plan.md`
+Environment variables: `docs/env.md` | Mock fixture endpoints: `README.md` | UI checklist: `docs/ui-checklist.md` | Migration plan: `docs/jira-confluence-migration.md`
 Admin surfaces: `/admin/*`, `lib/admin/`, `app/actions/admin.ts` | Announcements: `app/api/announcements/active`, `components/system/announcement-banner.tsx`
-CI: `.github/workflows/ci.yml` (verify + Playwright) | Release/image: `.github/workflows/release.yml`, `scripts/release.sh`
+CI and releases: `.github/workflows/ci.yml` (one workflow: checks, then the release jobs on a published release), `scripts/release.sh`
 
 ## Tools
 

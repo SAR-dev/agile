@@ -1,13 +1,67 @@
 name: CI
 
+# One workflow for everything: checks run on every push and pull request, and
+# publishing a GitHub release runs the same checks on the tagged commit and
+# then publishes the image. Branch protection only needs the "CI passed" job.
 on:
   push:
     branches: [main, develop]
   pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
 
+# Least privilege by default; the publish job asks for more.
+permissions:
+  contents: read
+
+# A new push to a pull request supersedes the previous run. Pushes to main and
+# develop and releases always run to completion.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+# Third-party actions are pinned to a commit SHA (the comment names the release);
+# Dependabot (.github/dependabot.yml) proposes updates.
 jobs:
-  verify:
+  static:
+    name: Lint and typecheck
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting and lint
+        run: pnpm biome ci .
+
+      - name: Generate Next.js route types
+        run: pnpm exec next typegen
+
+      - name: Type check
+        run: pnpm tsc --noEmit
+
+  unit:
+    name: Unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -34,13 +88,15 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:dev@localhost:55432/app_test
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -48,30 +104,134 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check formatting and lint
-        run: pnpm biome ci .
-
-      - name: Generate Next.js route types
-        run: pnpm exec next typegen
-
-      - name: Type check
-        run: pnpm tsc --noEmit
-
       - name: Create test database
         run: PGPASSWORD=dev psql -h localhost -p 55432 -U postgres -d app -c 'CREATE DATABASE app_test'
 
       - name: Unit and integration tests
         run: pnpm test
 
-      - name: Production build
-        run: pnpm build
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: app
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      IMAGE: jira-wiki:ci
+      DATABASE_URL: postgres://postgres:dev@localhost:55432/app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - name: Verify Docker build
-        run: docker build -f docker/Dockerfile -t jira-wiki:ci .
+      # The Dockerfile runs `pnpm build`, so this also covers the production build.
+      - name: Build image
+        run: docker build -f docker/Dockerfile --build-arg APP_VERSION=ci -t "$IMAGE" .
+
+      # Test the artifact that ships, not just that it builds: the entrypoints the
+      # runbook relies on exist and work, and the app boots and serves.
+      - name: Smoke test the image
+        run: |
+          set -euo pipefail
+          docker run --rm --network host -e DATABASE_URL "$IMAGE" node migrate.js
+          usage="$(docker run --rm "$IMAGE" node cli.js help)"
+          grep -q "Usage:" <<< "$usage"
+          docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 "$IMAGE"
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:4000/api/health; then echo; break; fi
+            if [ "$i" = 30 ]; then echo "App did not become healthy" >&2; exit 1; fi
+            sleep 2
+          done
+          headers="$(curl -sS -D - -o /dev/null http://localhost:4000/)"
+          grep -qi '^content-security-policy:' <<< "$headers"
+
+      - name: Container logs
+        if: failure()
+        run: docker logs app || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f app || true
+
+  screenshots:
+    name: Mock server smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: app
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:dev@localhost:55432/app
+      APP_URL: http://localhost:3100
+      SCREENSHOT_PORT: 3100
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Chromium and system dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install system dependencies for cached Chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Apply migrations
+        run: pnpm migrate
+
+      - name: Start mock server and capture all pages
+        run: pnpm screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mock-server-screenshots
+          path: screenshots/
+          retention-days: 7
+          if-no-files-found: warn
 
   e2e:
     name: Playwright e2e
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -108,13 +268,15 @@ jobs:
       E2E_LOAD: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -122,8 +284,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Chromium
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Chromium and system dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install system dependencies for cached Chromium
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
 
       - name: Apply migrations
         run: pnpm migrate
@@ -133,6 +307,14 @@ jobs:
 
       - name: Ensure attachment bucket
         run: pnpm storage:ensure
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'components/**', 'lib/**', 'db/**', 'public/**', 'next.config.ts', 'tsconfig.json') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Production build
         run: pnpm build
@@ -161,10 +343,89 @@ jobs:
 
       - name: Upload Playwright artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-results
           path: |
             test-results/
             playwright-report/
+            /tmp/agile-app.log
+            /tmp/agile-worker.log
+          retention-days: 7
           if-no-files-found: warn
+
+  # The one check branch protection needs: it fails unless every job above
+  # succeeded, and the release publish job depends on it.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [static, unit, docker, screenshots, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+
+  release-guard:
+    name: Release guard
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Require a version tag on a commit that is on main
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Release tags look like v1.2.3 or v1.2.3-rc.1; got '$TAG'." >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "Releases must be cut from a commit on main; $TAG is not." >&2
+            exit 1
+          fi
+
+  publish-image:
+    name: Publish Docker image
+    if: github.event_name == 'release'
+    needs: [release-guard, ci-ok]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish image
+        run: |
+          args=(--version "$VERSION" --push)
+          if [ "$PRERELEASE" != "true" ]; then
+            args+=(--latest)
+          fi
+          chmod +x scripts/release.sh
+          scripts/release.sh "${args[@]}"

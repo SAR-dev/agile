@@ -1,10 +1,26 @@
 # Migrating from Jira and Confluence
 
-Status: design proposal. Audience: maintainers and operators preparing a self-hosted instance.
+Status: phase plan with a design reference. Nothing in this document is implemented yet. Audience: maintainers and operators preparing a self-hosted instance.
 
-This document describes how to import an existing Jira project and Confluence space into one Agile workspace. It covers the source formats, the mapping onto our schema, the conversion of rich text, the import pipeline and the invariants an importer must respect.
+This document describes how to import an existing Jira project and Confluence space into one Agile workspace. It starts with the phase-by-phase plan and the demo-data test strategy (sections 9 to 11), and keeps the design reference the plan depends on: source formats, the mapping onto our schema, rich-text conversion, the import pipeline and the invariants an importer must respect (sections 2 to 8).
 
 It describes a one-off, offline importer run from the CLI. It is not a live integration, so the "third-party integrations" non-goal in `docs/decisions.md` still holds.
+
+## Plan at a glance
+
+| Phase | Theme                                              | Size | Demo-data tiers used | Merge gate (summary)                                                          |
+| ----- | -------------------------------------------------- | ---- | -------------------- | ----------------------------------------------------------------------------- |
+| 0     | Decisions, spikes, fixture and mock foundation     | S    | T0, T1 (skeleton)    | Decision log signed off; fixtures validate against Atlassian's API schemas    |
+| 1     | Importer foundations (schema, CLI, staging, report) | M    | T0, T1-small         | Dry-run on demo data writes nothing; `import_refs` migration reviewed         |
+| 2     | Rich-text converters (ADF, storage, wiki → TipTap)  | M    | T0 (+ fuzz)          | Every converter output passes `descriptionJsonSchema`; no script survives     |
+| 3     | Offline import: Confluence HTML export, Jira CSV    | M    | T1-small/medium      | Import twice = zero diff; imported demo data browsable in e2e                 |
+| 4     | Confluence via REST (versions, comments, files)     | M    | T1, T2               | Version history and attachments reconcile with the manifest                   |
+| 5     | Jira via REST (issues, ADF, comments, links, files) | L    | T1, T2               | Issues reconcile; resume-after-crash equals uninterrupted run                 |
+| 6     | Jira sprints, history, large-project policy         | M    | T1-medium/large, T2  | Closed-sprint reports match the manifest; the 500-issue question is resolved  |
+| 7     | Full site: users, many projects/spaces, incremental | M    | T1-large, T2, T3     | Cross-project links resolve; `--update` applies only source changes           |
+| 8     | Rehearsal, cutover and rollback                     | M    | T3 + a production-shaped copy | Two clean rehearsals; sign-off on the verification report            |
+
+Phases 1 and 2 can run in parallel after Phase 0. Phase 3 is deliberately the first end-to-end slice: it needs no Atlassian credentials, so the whole pipeline (convert → write → verify → browse) is proven on demo data before any network code exists.
 
 ## 1. Goals and non-goals
 
@@ -53,8 +69,8 @@ Facts that shape the design:
 | REST v1/v2 (Cloud)       | Content with `body.storage` (XHTML-based XML) or `body.atlas_doc_format` (ADF), versions, children, comments, attachments | Primary structured import                              |
 | REST API (Server/DC)     | Same v1-style content model; PAT auth                                                                                     | Primary import on DC                                   |
 | HTML space export        | One rendered HTML file per page plus attachment folders; page tree in `index.html`                                        | Simplest first import; loses history                   |
-| XML space/site export    | `entities.xml` (storage-format bodies), `exportDescriptor.properties`, attachments                                        | Full fidelity on DC; **EOL on Cloud since 1 Dec 2026** |
-| CSV space export (Cloud) | Everything visible, incl. attachments and comments                                                                        | Cloud alternative to XML                               |
+| XML space/site export    | `entities.xml` (storage-format bodies), `exportDescriptor.properties`, attachments                                        | Full fidelity on DC; **on Cloud it still works but Atlassian has not supported it since 1 Dec 2026** |
+| CSV space export (Cloud) | Atlassian's recommended Cloud export now that XML is unsupported; what it contains (page bodies, history, attachments) is confirmed in the Phase 0 spike                                                                        | Cloud alternative to XML                               |
 
 Facts that shape the design:
 
@@ -109,7 +125,7 @@ Mentions inside bodies (`ADF mention.attrs.id`, `ri:user`) are rewritten through
 | Sprint                                 | `sprints` + `issues.sprint_id`            | Board sprints via the Agile API: `active → active` (**at most one per project**), `closed → completed`, `future → planned`; dates and goal copied; `sprint_issue_history` gets one open row per issue.                                                           |
 | Parent / epic link / subtask           | `issues.parent_id`                        | After the first pass. Invalid combinations (e.g. a subtask whose parent is a subtask) become top-level with a warning.                                                                                                                                           |
 | Issue links                            | `issue_links`                             | `blocks` keeps direction (blocker → blocked); `is blocked by` swaps; `relates to` normalised to sorted UUIDs; `duplicates` keeps direction (dup → original); `clones/cloned by` → `relates`; both sides of a symmetric link are stored once. Self-links dropped. |
-| Watchers                               | `issue_watchers`                          | Mapped users; the importer adds itself? No — only mapped watchers plus reporter/assignee (service rules).                                                                                                                                                        |
+| Watchers                               | `issue_watchers`                          | Mapped watchers plus reporter and assignee (service rules); the importing operator is not added.                                                                                                                                                        |
 | Comments                               | `comments`                                | Body converted, `author_id` mapped, `created_at` preserved; replies flattened to one level (reply to the root) with a warning.                                                                                                                                   |
 | Attachments                            | `attachments`                             | See §6.2. Comment attachments use `comment_id`; in v3 attachments are issue-level, so the importer heuristically re-links files named in the comment body only with `--link-comment-attachments`.                                                                |
 | Worklogs / time tracking               | not imported                              | Reported as skipped; `estimate` can optionally come from story points.                                                                                                                                                                                           |
@@ -131,7 +147,7 @@ Mentions inside bodies (`ADF mention.attrs.id`, `ri:user`) are rewritten through
 | Attachments                          | `attachments`                                              | `page_id` parent; `ri:attachment` references in bodies are rewritten to `/api/attachments/<id>/download`.                                                                                                       |
 | Inline Jira macro / issue links      | `page_issue_refs`                                          | `KEY-42` links and `jira` macros become issue refs (TipTap `issue` nodes) after the issues exist; `syncIssueRefs` can rebuild them.                                                                             |
 | Blog posts                           | not imported                                               | Out of scope; reported.                                                                                                                                                                                         |
-| Page history beyond versions         | `page_versions` covers content; audit metadata is dropped. |
+| Page history beyond versions | not imported | `page_versions` covers content; audit metadata is dropped. |
 
 ### 4.4 Field summary
 
@@ -174,7 +190,7 @@ Strategy: convert each source to a sanitised HTML intermediate, then run one sha
 | `ac:link` + `ri:page ri:content-title`                                          | `a href="/w/<ws>/wiki/<space>/<pageId>"` or plain text | Pages resolve after import; unresolved becomes text + warning. |
 | `ac:link` + `ri:user`                                                           | `@name`                                                |                                                                |
 | `ac:structured-macro ac:name="code"`                                            | `pre><code` with `ac:parameter language`               |                                                                |
-| `info                                                                           | note                                                   | tip                                                            | warning | panel` | `blockquote` with a label |     |
+| `info`, `note`, `tip`, `warning` and `panel` macros | `blockquote` with a bold type label | |
 | `expand`                                                                        | `blockquote` + title                                   |                                                                |
 | `ac:task-list`                                                                  | `ul` `[x]`/`[ ]`                                       |                                                                |
 | `toc`, `children`, `include`, `excerpt-include`, `anchor`, other dynamic macros | a paragraph with `[macro: name]` + warning             | Never silently dropped.                                        |
@@ -247,6 +263,10 @@ Every write checks it first; `--update` re-applies changed fields instead of ski
 
 The importer uses services where they add value (numbering, ranks, events, sprint history) and direct SQL where history must be preserved, deciding per entity in §4.
 
+### 6.4 Packaging
+
+`cli.js` is plain JavaScript copied into the Docker image next to `migrate.js` and `worker.js`, while the importer shares TypeScript with the app (schema, `descriptionJsonSchema`, services). The importer is therefore bundled into a single `import.js` during the image build, and `cli.js import` loads it. A CI job runs the built image's `import --dry-run` against the mock server (see section 9.5). Decision D6 in section 11.
+
 ## 7. Invariants the importer must respect
 
 From the database (`db/migrations`):
@@ -262,6 +282,13 @@ From the database (`db/migrations`):
 
 Application rules: last-owner protection, link canonicalisation/dedup, attachment single-parent rule, assignee must be a workspace member.
 
+Product limits and history (from `docs/decisions.md` and the schema):
+
+- A project is supported up to **500 active issues**, and board, backlog, issues and epics views load at most 50 issues with no pagination UI. A large Jira project cannot simply be imported and used; see decision D5.
+- `issue_events.actor_id` is `NOT NULL` with `ON DELETE RESTRICT`, so every imported event, including those from deleted Jira users, needs a real or placeholder user.
+- `resolved_at` is set by the `issues_resolved_at` trigger to `now()` on insert or update when the status is done. It cannot be preserved. Velocity and burndown read `sprint_issue_history` and status events, which can be preserved with their original timestamps.
+- Archiving an issue is a soft delete and hides it from boards, lists and search, so it is not a way to keep "old" Jira issues visible while staying under the limit.
+
 ## 8. Security
 
 - Credentials (API tokens) come from environment variables, are never logged, and are redacted by pino as in `cli.js`.
@@ -270,24 +297,291 @@ Application rules: last-owner protection, link canonicalisation/dedup, attachmen
 - Attachment checks reuse `lib/attachments/limits.ts`.
 - The command runs on the server like `create-workspace`, never over HTTP.
 
-## 9. Testing
+## 9. Demo data and automated testing
 
-- Unit: ADF→HTML and storage→HTML fixtures for every construct in §5, sanitising of malicious input, truncation at limits.
-- Integration (Vitest + real Postgres): import a synthetic export twice into `app_test` and assert counts, idempotency, preserved authors/timestamps, attachment rows, the report, and constraints (one active sprint, canonical links, reply depth).
-- End to end: import a tiny synthetic export into the demo stack, then browse the imported project and space (board, issue, wiki page with history).
-- Fixtures are synthetic; no customer data.
+The importer is only trustworthy if every claim in §4–§7 is checked by a test that runs on every merge. That needs realistic Jira and Confluence data that is safe to commit, deterministic, and shaped like the real thing. No customer data is ever used.
+
+### 9.1 Four tiers of demo data
+
+| Tier | What it is                                                                                                   | Where it lives                                         | Runs                         | Catches                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ---------------------------- | ---------------------------------------------------------- |
+| T0   | **Micro fixtures**: one construct per file (an ADF `panel`, a `ac:structured-macro`, a 12k-char description) with a hand-written `*.expected.json` | `tests/import/fixtures/micro/`                         | Every `pnpm test`            | Converter and mapper regressions, one construct at a time  |
+| T1   | **"Demo Corp" dataset**: a coherent, generated Jira project and Confluence space in source-native shapes, plus a `manifest.json` of expected results | generator in `scripts/import-fixtures/`; output in `tests/import/fixtures/demo/<size>/` | Every merge (small, medium)  | Mapping, idempotency, constraints, reconciliation          |
+| T2   | **Mock Atlassian server** serving T1 over the real REST paths, with fault injection                          | `tests/import/mock-atlassian/`                         | Every merge                  | Paging, auth, retries, resume, attachment download, SSRF   |
+| T3   | **Live demo sites**: a throwaway Atlassian Cloud site seeded from T1 by script                              | `scripts/import-fixtures/seed-atlassian.ts`            | Nightly and before releases (opt-in, needs secrets) | Drift between the mock and the real APIs         |
+
+**T1 generator.** `pnpm import:fixtures --size small|medium|large --seed 42` is deterministic: a seeded PRNG, fixed "now", no network. Output formats, all derived from one in-memory model so they cannot disagree:
+
+- Jira Cloud REST v3 response pages: `search/jql` pages with `nextPageToken`, issues with ADF bodies, comments, links, watchers, attachment metadata, `/issue/{key}/changelog`, and the Agile API (`/rest/agile/1.0` boards, sprints, sprint issues).
+- A Jira CSV export (including repeated `Comment` columns).
+- Confluence REST content: `body.storage` and `body.atlas_doc_format`, versions, children, comments, attachments.
+- A Confluence HTML space export directory (`index.html`, rendered pages, attachment folders).
+- Attachment binaries, generated at run time from seeded bytes (tiny PNG, text, PDF, a blocked `.exe`, a file just over 25 MB) so the repository stays small.
+- `manifest.json`: expected counts per entity, expected field values for a sample of items, expected warnings and drops. This is the oracle.
+
+| Size   | Jira                         | Confluence                  | Committed? | Used by                         |
+| ------ | ---------------------------- | --------------------------- | ---------- | ------------------------------- |
+| small  | 1 project, ~25 issues        | 1 space, ~8 pages           | Yes (golden) | Unit, integration, e2e smoke  |
+| medium | 2 projects, ~300 issues      | 2 spaces, ~80 pages         | No, generated in CI | Integration, e2e         |
+| large  | 3 projects, ~2,500 issues, one with >500 active | 3 spaces, ~400 pages | No, generated nightly | Limits, performance |
+
+Committing `small` means a generator change shows up as a reviewable diff. A test regenerates it and fails on any byte difference, which also proves determinism.
+
+**Trap catalogue.** Every size includes the cases that break importers. Each trap has a manifest entry stating the expected outcome:
+
+- People: user without a visible email, deleted user, two accounts differing only in email case, assignee who is not a member.
+- Issues: moved between projects (key changed), subtask under a subtask, epic with a parent, self-link, the same link stored from both sides, title over 255 characters, unknown priority ("Blocker"), custom issue type ("Incident"), story-points custom field, due date at a timezone boundary, emoji / RTL / CJK text, 40+ changelog entries.
+- Sprints: two sprints marked active, a closed sprint with unfinished issues, an issue that moved sprint twice.
+- Comments: a reply to a reply, a comment whose attachment is named only in its body.
+- Rich text: unknown ADF node, unknown Confluence macro, `ri:page` pointing at a missing page, `ri:attachment` with no file, a 5,000-node table, 400k-character body.
+- Hostile input: `<script>`, `onerror=`, `javascript:` and `data:` links in titles, descriptions, comments, page bodies and attachment names; an export entry that points at an internal URL; path-traversal names in the HTML export.
+- Pages: orphan parent, three same-titled siblings, a page with 25 versions, a version whose author left.
+- Files: the same filename uploaded three times, a zero-byte file, a file whose MIME type does not match its extension.
+- Transport: `Retry-After`, 5xx flakes, expired page token, a truncated download.
+
+**T2 mock server.** A small Node `http` server (no new dependency) that reads a T1 directory and answers the exact paths and shapes the importer calls. The importer is pointed at it with `--base-url`. Fault injection is declared per test (`mock.failNext("GET", /search\/jql/, 429, { retryAfter: 1 })`): 429 with `Retry-After`, intermittent 5xx, 401/403, a 410 on the removed `/rest/api/3/search`, page-token expiry, an issue missing from the first page (eventual consistency), slow responses, and a download cut off mid-stream. The server logs every request so tests can assert which hosts were and were not contacted.
+
+**Keeping the mock honest.** A mock only proves the importer matches the mock. Two safeguards:
+
+1. *Contract tests.* Fixture payloads are validated against Zod schemas derived from Atlassian's published OpenAPI descriptions for Jira Cloud and Confluence Cloud (confirm the current download locations in Phase 0). A fixture that stops matching the published shape fails CI.
+2. *T3 live runs.* The same assertions run against a real site, so any divergence between the mock and reality is found within a day rather than at cutover.
+
+**T3 live sites.** `seed-atlassian.ts` creates a project, issues (ADF bodies are accepted directly by REST v3), sprints, a space, pages (storage format) and attachments from T1, and `teardown-atlassian.ts` removes them. Credentials come from CI secrets (`ATLASSIAN_DEMO_BASE_URL`, `ATLASSIAN_DEMO_EMAIL`, `ATLASSIAN_DEMO_TOKEN`) and are never printed. The site must be dedicated to testing. Check the current free-plan limits, terms and API rate limits before relying on it. Live sites assign `created` timestamps themselves, so T3 verifies shape and contract but not timestamp or history preservation; those are verified in T1/T2. If Data Center is in scope (decision D1), add an evaluation instance in Docker as a fourth source and check its licence terms first.
+
+### 9.2 Test layers
+
+| Layer                  | Tool                          | Location                                  | What it asserts                                                                                                                                                                                                                                   |
+| ---------------------- | ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Converter golden tests | Vitest                        | `tests/import/convert/*.test.ts`          | Each T0 input produces exactly its `expected.json`; every output passes `descriptionJsonSchema`; unknown constructs appear in the warnings.                                                                                                        |
+| Property / fuzz        | Vitest (seeded generator, no new dependency unless approved) | `tests/import/convert/fuzz.test.ts` | For thousands of random ADF, storage and HTML trees: never throws, output always valid, no `script`/handler/`javascript:` survives, converting the output again changes nothing.                                                                   |
+| Mapper unit tests      | Vitest                        | `tests/import/map/*.test.ts`              | Status, priority and type tables; link direction and canonical ordering; key sanitising and collision suffixes; rank generation; mention rewriting; estimate rules.                                                                                |
+| Integration            | Vitest + real Postgres (`app_test`) | `tests/import/pipeline/*.test.ts`   | See 9.3.                                                                                                                                                                                                                                          |
+| Mock-server tests      | Vitest + T2                   | `tests/import/pipeline/http.test.ts`      | Paging, backoff on 429, token-expiry restart, resumable downloads, auth failure messages, no requests outside `--base-url`.                                                                                                                         |
+| Security               | Vitest                        | `tests/import/security/*.test.ts`         | SSRF, credential redaction in logs, zip-slip, zip bombs, XML external entities, oversized and mismatched files.                                                                                                                                   |
+| End to end             | Playwright                    | `e2e/import-demo.spec.ts` (tag `@import`) | A person can browse everything that was imported (9.4).                                                                                                                                                                                           |
+| Packaging              | CI job                        | `.github/workflows/ci.yml`                | The built Docker image runs `node cli.js import --dry-run` against the mock.                                                                                                                                                                       |
+
+New test tables must be added to the reset lists: `tests/factories/test-db.ts` truncates a fixed table list, and `import_refs` (which has no foreign key to the polymorphic `entity_id`) would otherwise survive between tests.
+
+### 9.3 Integration assertions (the contract every phase must keep green)
+
+Run against `tests/import/fixtures/demo/small` into a fresh workspace in `app_test`:
+
+1. **Reconciliation.** Row counts per entity equal `manifest.json`; sampled items match field by field (title, status, priority, type, assignee, reporter, estimate, due date, `created_at`, `updated_at`).
+2. **Idempotency.** A second run creates zero rows and changes zero rows. The test compares a hash of all imported tables before and after.
+3. **Dry run.** `--dry-run` leaves every table and the object store untouched (row counts, plus zero `putObject` calls) and prints the same counts as the real run.
+4. **Crash and resume.** A fault hook throws at the Nth write for several values of N, the run is restarted, and the final database hash equals that of an uninterrupted run.
+5. **Constraints.** At most one active sprint per project; `relates` links stored once, sorted, with no self-links; replies one level deep; parent rules hold (`issues_validate_parent`); `projects.next_issue_number` is past the highest imported number.
+6. **Authorship and time.** Reporters, comment authors and version authors are preserved; `created_at`/`updated_at` are preserved; `resolved_at` is the documented loss and the report says so.
+7. **Attachments.** Each file is `ready`, with the sniffed MIME type, real size and matching sha256; blocked and oversized files are in the report as failures and nothing was uploaded for them.
+8. **Report.** `import-report-<timestamp>.json` lists every warning and drop in the manifest and nothing else; exit code is non-zero if any item failed.
+9. **Tenant scope.** Nothing was written outside the target workspace; a user of another workspace cannot read any imported row (reuses `tests/factories/cross-tenant.ts`).
+10. **Search.** Imported issues and pages are findable by text, and `search_vector` is populated without the importer writing it.
+
+### 9.4 End-to-end tests on imported demo data
+
+A new script `pnpm import:demo` generates `medium`, starts the mock server, imports into a dedicated workspace `import-demo`, and runs `--verify`. Playwright global setup calls it once. The existing `demo` workspace and its specs are untouched (the e2e helpers assume `demo`), and the existing database guard in `e2e/db-guard.ts` applies to this setup too.
+
+`e2e/import-demo.spec.ts` covers, each checked against `manifest.json` rather than hard-coded numbers:
+
+- The imported board, backlog and issues list show the expected counts and order; backlog order follows the source ranking.
+- An imported issue shows its converted description (headings, lists, table, code), its imported images load through `/api/attachments/<id>/download`, comments show the right authors and dates, links and the blocked badge appear, and the old Jira key is shown or resolvable (decision D3).
+- A closed sprint's report and burndown match the manifest's committed/completed points.
+- The imported wiki tree matches the source tree; a page with 25 versions shows 25 in history and diffs two of them; page comments and issue chips work; chips resolve to imported issues.
+- Search finds an imported issue and an imported page by body text.
+- A placeholder (deactivated) user appears as an author but cannot sign in and does not appear in assignee or mention pickers.
+- **Hostile content is inert:** pages and issues carrying the XSS payloads render as text, and the test fails on any `dialog` event or console error.
+- A member of another workspace gets "Page not found" for every imported URL.
+- Performance: the board and issues list for the largest imported project meet the budget in `e2e/load.spec.ts`.
+
+### 9.5 Commands and CI
+
+```bash
+pnpm import:fixtures --size medium --seed 42   # generate T1 into tests/import/fixtures/demo/medium
+pnpm import:mock --fixtures <dir> --port 4010  # run the T2 mock Atlassian server
+pnpm import:demo                               # generate, mock, import into 'import-demo', verify
+pnpm test tests/import                         # T0 + T1-small + T2 (Vitest)
+pnpm e2e --grep @import                        # browse the imported data (Playwright)
+node cli.js import --verify --workspace import-demo   # reconcile a finished import against its manifest
+```
+
+| Where                        | What runs                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `ci.yml` → `verify`          | T0, T1-small and T2 tests, including fuzz with a fixed seed and the determinism check       |
+| `ci.yml` → `e2e`             | `pnpm import:demo` (medium) before Playwright, then `@import` specs                         |
+| `ci.yml` → `import-image`    | Build the Docker image and run the packaging test                                           |
+| `import-nightly.yml` (new)   | T1-large (limits and performance), fuzz with a random seed, T3 live run when secrets exist; uploads the report, manifest diff and logs on failure |
+
+The importer phases below are merged only when the checks named in each phase's gate are required status checks. A failing nightly run opens an issue; it does not block merges but must be green before Phase 8.
+
+### 9.6 What "verified" means for a real migration
+
+The same reconciliation runs against production-shaped data during rehearsals (Phase 8). A migration is accepted when all hold:
+
+- Counts per entity equal the source counts minus the documented drops, with the difference itemised in the report.
+- Zero failed items; every warning reviewed and either fixed or accepted by name.
+- 100% of attachments verified by size and sha256; every inline image resolves.
+- A sample of at least 5% of issues and pages (and every item flagged by a warning) compared side by side with the source by a person.
+- Every closed sprint report matches the source's own report within the documented rounding.
 
 ## 10. Phases
 
-1. **Jira CSV + Confluence HTML export** (no auth): issues, comments, pages, attachments. Lowest risk, proves conversion and mapping.
-2. **Confluence XML/API import**: page versions, comments, storage-format macros.
-3. **Jira REST import**: ADF descriptions, changelog, links, watchers, sprints, attachment binaries.
-4. **Full site import**: users, multiple projects/spaces, cross-project links, incremental re-runs.
+Conventions for every phase:
 
-## 11. Open questions
+- Each phase is one or more small pull requests with conventional commits (`feat(import): ...`) and the usual `biome ci`, `tsc` and `vitest` checks.
+- Schema changes are generated with `drizzle-kit`, reviewed by a human and never edited after they have been applied (project rule 7).
+- Adding a dependency, deleting data and changing schema design need approval first (project rule 9). Expected candidates are an XML parser, a zip reader and an HTML parser; each needs a short justification and a check that DTDs and external entities are disabled.
+- `docs/` is updated in the same change as the code: `env.md` (Atlassian variables), `runbook.md` (the migration procedure), `architecture.md` and `user-guide.md` (what an owner sees after an import).
+- Each phase ends with its exit criteria met, and the manifest updated if the demo dataset grew.
 
-- Jira Cloud or Data Center, and Confluence Cloud or Data Center? The API and export formats differ (§2).
-- Should unmatched users become invites, placeholder users, or be folded into `--fallback-user`?
-- Should the original Jira key be kept as an alias so old links (`PROJ-123`) still resolve? A `KEY-42` chip in wiki text already parses project key + number, so an alias table would need to feed `issueRefsFromJson`.
-- Which custom fields map onto our fixed fields, and which go into the description as a table?
-- Do we import permissions (page restrictions, issue security) as space member rows or deliberately flatten them into workspace-wide access? Flattening is the current proposal and must be stated in the import report.
+### Phase 0. Decisions, spikes and the fixture foundation
+
+**Goal.** Settle the questions that change the design, and put the demo-data machinery in place so every later phase starts with tests.
+
+**Build**
+
+- Decision log (section 11) filled in and agreed, especially D1 (Cloud or Data Center) and D5 (large projects).
+- Spike A: export a real small Confluence space as CSV and as HTML from a test site, and record exactly what CSV contains (page bodies, versions, comments, attachments). Atlassian recommends CSV on Cloud now that XML export is unsupported, so §2.2 must state what it really holds.
+- Spike B: confirm the current download location and coverage of Atlassian's OpenAPI descriptions, and derive the Zod contract schemas from them.
+- Spike C: confirm how `resolved_at` and `issue_events.actor_id` (not null, restrict) constrain history import (section 7), and whether a session-scoped trigger bypass is acceptable or the loss is accepted.
+- Generator skeleton producing `small` with a first `manifest.json`; mock server skeleton answering two endpoints; `tests/import/` layout and Vitest wiring.
+
+**Automated tests.** Fixtures validate against the contract schemas; the generator is deterministic (regenerate and diff); the mock serves a fixture page that passes its schema.
+
+**Exit criteria.** Decisions recorded in this document; spikes A–C written up; `pnpm import:fixtures --size small` and `pnpm import:mock` run in CI.
+
+### Phase 1. Importer foundations
+
+**Goal.** A CLI command that can plan an import, write nothing, and report, with all the plumbing later phases reuse.
+
+**Build**
+
+- Migration for `import_refs` (section 6.1) with an index on `entity_id`, plus `import_runs` (id, source, started/finished, counts) if per-run reporting needs it. Reviewed by a human before it is applied anywhere but local dev.
+- `lib/import/` core: staging cache, run id, user mapping (section 4.1), report writer, `--dry-run` planner, per-item transactions, backoff helper, redacting logger.
+- A server-side `putObject` helper in `lib/storage/s3.ts` (today only presigned PUT, `headObject` and `deleteObject` exist).
+- Packaging decision (D6): `cli.js` is plain JavaScript copied into the Docker image, while the importer shares TypeScript with the app. Bundle the importer to a single `import.js` at image build time and copy it next to `cli.js`, and register `import` as a `cli.js` command that loads it. Add the `import-image` CI job.
+- Update `tests/factories/test-db.ts` to reset the new tables.
+
+**Automated tests.** User-mapping unit tests (case-insensitive email, placeholder users, fallback user); integration test that a dry run on `small` writes nothing; `import_refs` uniqueness; the packaging test.
+
+**Exit criteria.** Dry run on demo data prints a plan matching the manifest counts; image test green; migration reviewed.
+
+### Phase 2. Rich-text converters
+
+**Goal.** Pure functions that turn any supported source body into valid, safe TipTap JSON, with nothing silently dropped.
+
+**Build**
+
+- ADF → HTML visitor (section 5.1), Confluence storage → HTML (5.2), Jira wiki markup → HTML (only if Data Center is in scope), shared HTML → TipTap (5.3), and the sanitiser (5.4, reusing the policy in `lib/wiki/sanitize-html.ts`).
+- Warning model: each warning has a code, source location and the original construct, so the report is actionable.
+- Truncation at a block boundary with a recorded warning when a document exceeds the limits.
+- Mention rewriting through the user map; placeholders for images and page links resolved later.
+
+**Automated tests.** A T0 file for every row in the tables of §5.1 and §5.2, golden outputs, the fuzz suite, a corpus of the XSS payloads, limit-boundary tests (depth 20, 4,000 nodes, 20,000 text characters, 400,000 JSON characters), and a round-trip check that stored output re-renders in the TipTap editor test harness without changes.
+
+**Exit criteria.** Every output validates with `descriptionJsonSchema`; fuzz run of at least 10,000 documents has no failure; every unknown construct is present in the warnings.
+
+### Phase 3. Offline import: Confluence HTML export and Jira CSV
+
+**Goal.** The first complete vertical slice, with no credentials and no network: input files in, browsable data out.
+
+**Build**
+
+- Confluence HTML export reader: page tree from `index.html`, rendered bodies via the converters, attachment folders; rejects path traversal and zip bombs. No version history (documented).
+- Jira CSV reader: issues, labels, sprints by name, parent links, comments from the repeated `Comment` columns; custom fields reported as dropped except story points.
+- The write stage for projects, issues, comments, labels, spaces, pages and attachments, following section 7 and the ordering in section 6.
+- `--verify` reconciliation against a manifest.
+
+**Automated tests.** Integration assertions 1–10 (9.3) on `small`, then on `medium`; zip-slip and zip-bomb tests; first `e2e/import-demo.spec.ts` covering the board, an issue, the wiki tree and search.
+
+**Exit criteria.** Import twice yields zero diff; `pnpm import:demo` runs in CI; e2e browses imported data with no console errors.
+
+### Phase 4. Confluence via REST
+
+**Goal.** Full-fidelity Confluence import: versions, comments, links and attachments straight from the API.
+
+**Build**
+
+- Authenticated client (Cloud basic with API token; DC personal access token) restricted to the configured base URL, with paging, `Retry-After` backoff and checkpointing.
+- Pages with `body.storage` (or `atlas_doc_format`), every version as a `page_versions` row with number, author, message and timestamp, `current_version_id` set to the latest.
+- Page comments (flattened), attachments with resume and checksum verification, `ri:page` links resolved after all pages exist, `KEY-42` and Jira macros turned into issue chips once Phase 5 data exists (re-run with `--update`).
+
+**Automated tests.** T2 tests for paging, 429, 5xx, 401, truncated downloads; a space with a 25-version page checked version by version; unresolved links appear as text plus warning; SSRF test (a body containing an internal URL causes zero requests); credential redaction test; first T3 run for Confluence.
+
+**Exit criteria.** Version history and attachments reconcile with the manifest on `medium`; T3 passes against the live demo site for Confluence.
+
+### Phase 5. Jira via REST
+
+**Goal.** Full-fidelity issue import from the API.
+
+**Build**
+
+- Client for `search/jql` (`nextPageToken`, only issue IDs unless `fields` is requested, restart when a token expires), per-issue changelog beyond the 40-entry cap, comments, links, watchers, labels, attachments.
+- ADF descriptions and comments through the Phase 2 converters; fields mapped per section 4.2 including status by `statusCategory`, priority and type tables with warnings for unknown values.
+- Two-pass write: issues first, then parents, links, watchers and comments, because parent rules are validated (`issues_validate_parent`).
+- Key sanitising and collision handling; `import_refs` stores the old key and id.
+
+**Automated tests.** Mapper unit tests for every table row; the issue traps from 9.1 (moved issue, subtask of subtask, self-link, duplicate links, long title, unknown priority); T2 fault injection including a token that expires mid-run and an issue missing from the first page; crash-and-resume (9.3 item 4) at many points; first T3 run for Jira.
+
+**Exit criteria.** Issues reconcile on `medium`; resume equals an uninterrupted run; T3 passes for Jira.
+
+### Phase 6. Sprints, history and the large-project question
+
+**Goal.** Make completed sprints, burndown and big projects behave correctly.
+
+**Build**
+
+- Agile API import: boards, sprints (`active`, `closed`, `future`), sprint membership; keep at most one active sprint per project and demote extras with a warning.
+- History: write `sprint_issue_history` and status-change `issue_events` with their original timestamps, so velocity and burndown for completed sprints read correctly. `issue_events.actor_id` is required, so every event needs a mapped or placeholder user.
+- Estimate rules (story points first, hours as fallback, cap 9,999.9).
+- **Large projects.** `docs/decisions.md` supports up to 500 active issues per project and shows at most 50 per view with no pagination. A real Jira project is often bigger. Resolve decision D5 here, and re-run the scale checks (F9/K9 style) on the 2,500-issue demo project.
+- Old Jira keys resolvable (decision D3), if accepted: `import_refs` feeds the exact-key redirect in search and `issueRefsFromJson`.
+
+**Automated tests.** Closed-sprint report and burndown equal manifest values; the two-active-sprints trap; a project over the limit behaves as decided (imports with a clear warning, or pagination exists and the e2e passes); old-key lookup test; performance budget on large.
+
+**Exit criteria.** D5 closed with a recorded decision; sprint reports reconcile; nightly large run is green.
+
+### Phase 7. Full site
+
+**Goal.** Move a whole instance, repeatedly, not a single project.
+
+**Build**
+
+- Multiple projects and spaces in one run; cross-project issue links; Confluence↔Jira references across spaces and projects.
+- Users: matching, placeholder creation, invite list for people who should be invited afterwards (the app is invitation-only; no passwords or 2FA are imported).
+- Incremental re-runs: `--update` re-applies only items whose source `updated` or payload checksum changed; deletions in the source are reported, not applied.
+- Worklogs, custom fields, restrictions, page labels and blog posts appear in the report with counts (section 4.4).
+
+**Automated tests.** A mutation test: change the mock source (edit an issue, add a comment, delete a page, add an attachment), re-run with `--update`, and assert that exactly those changes arrive and nothing else is touched; cross-project link resolution; the placeholder-user behaviour in the e2e; nightly T3 run with multiple projects.
+
+**Exit criteria.** Incremental runs are exact on the mutation test; the full-site demo imports with zero failed items.
+
+### Phase 8. Rehearsal, cutover and rollback
+
+**Goal.** Do it for real, safely, with a way back.
+
+**Build**
+
+- Runbook section for the migration: prerequisites, credentials handling, the exact commands, and the verification report format (9.6).
+- Always import into a **fresh, empty workspace** for rehearsals. A bad rehearsal is undone by archiving that workspace as a system admin (the admin controls already support archive and restore) and a new run starts from scratch. Cutover repeats the same commands into the final workspace.
+- Rehearsal environment: restore a production-shaped backup with `scripts/restore.sh` into a scratch database and run the import there, including the time it takes and the object-store size.
+- Cutover plan: announce with an admin announcement (kind `maintenance`), make Jira and Confluence read-only, run a final delta with `--update`, verify, invite people, switch links.
+- Rollback: the pre-cutover backup (`scripts/backup.sh`) and restore procedure from the runbook; the Atlassian sites stay read-only and untouched for an agreed period.
+
+**Automated tests.** The nightly pipeline run end to end on the large dataset including `--verify`; a restore-and-import rehearsal script run in CI on `medium`; the full e2e suite (existing specs plus `@import`) against the imported database.
+
+**Exit criteria.** Two consecutive clean rehearsals; the verification report (9.6) signed off by the workspace owners; rollback exercised once.
+
+## 11. Decisions to settle in Phase 0
+
+| ID | Question                                                                                           | Recommended default                                                                                                        | Blocks  |
+| -- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------- |
+| D1 | Jira and Confluence **Cloud or Data Center**? The APIs, rich-text formats and auth differ (§2).    | Build Cloud first (ADF, `search/jql`, API token); add Data Center (wiki markup, PAT, classic paging) only if confirmed in scope. | Phase 0 |
+| D2 | Unmatched users: invite, placeholder, or fold into `--fallback-user`?                              | Matched by email: real user. Unmatched: deactivated placeholder user with a membership, so authorship and history are kept and nobody can sign in as them. Print the list so owners can invite real people. | Phase 1 |
+| D3 | Keep old Jira keys resolvable (`PROJ-123` links in other tools and chat)?                          | Yes: store in `import_refs` and add an exact-key lookup that redirects to the new issue.                                   | Phase 6 |
+| D4 | Custom fields: which map to fixed fields, which are kept?                                          | Story points → `estimate`; every other custom field is appended to the description as a collapsed "Imported fields" table and counted in the report. | Phase 5 |
+| D5 | Projects over the 500-active-issue limit, with 50 shown per view and no pagination.                | Measure first (Phase 6). Either add pagination before migrating, or split large projects by JQL; do not import and hope.   | Phase 6 |
+| D6 | How is the importer shipped, given `cli.js` is plain JavaScript in the image and the importer is TypeScript? | Bundle to `import.js` during the image build and load it from `cli.js`; covered by the `import-image` CI job.              | Phase 1 |
+| D7 | Permissions (page restrictions, issue security): import as space members or flatten to workspace-wide access? | Flatten and say so loudly in the report (current proposal); revisit only if a space contains restricted pages.             | Phase 4 |
+| D8 | `resolved_at` is trigger-controlled and cannot be preserved on insert.                             | Accept and document, because sprint and burndown history are read from `issue_events` and `sprint_issue_history`, which can be preserved. Reconsider only if Spike C shows a safe bypass. | Phase 0 |
+| D9 | Does T3 (live demo site) run on every merge or nightly?                                            | Nightly and before releases, to respect rate limits and keep secrets out of fork pull requests.                            | Phase 4 |

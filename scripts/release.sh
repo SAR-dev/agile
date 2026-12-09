@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build (and optionally publish) the production app image.
-# Used locally and by .github/workflows/release.yml on a GitHub release.
+# Used locally and by the publish-image job in .github/workflows/ci.yml on a GitHub release.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
