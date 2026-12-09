@@ -85,7 +85,9 @@ test("A7: logout clears the session cookie and protected pages redirect to /logi
   await signIn(context, url);
 
   const cookie = (await context.cookies()).find((item) => item.name === "__Host-session");
-  expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
+  // A10: the __Host- prefix requires Secure + Path=/ with no Domain attribute.
+  expect(cookie).toMatchObject({ name: "__Host-session", httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
+  expect(cookie?.domain).toBe("localhost");
 
   await page.goto("/w/demo");
   await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
@@ -98,9 +100,9 @@ test("A7: logout clears the session cookie and protected pages redirect to /logi
   expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeUndefined();
 
   await page.goto("/w/demo");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login(\?|$)/);
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login(\?|$)/);
 });
 
 test("A8: login-code requests return a friendly 429 after the hourly limit", async ({ context, baseURL }) => {

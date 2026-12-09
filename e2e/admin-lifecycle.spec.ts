@@ -40,7 +40,7 @@ test("I2: non-admins get 404 on every admin route and promotion has no HTTP path
   try {
     const response = await anonymous.request.get("/admin", { maxRedirects: 0 });
     expect([302, 307]).toContain(response.status());
-    expect(response.headers().location).toMatch(/\/login$/);
+    expect(response.headers().location).toMatch(/\/login(\?|$)/);
   } finally {
     await anonymous.close();
   }

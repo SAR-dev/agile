@@ -135,6 +135,27 @@ export async function enableTotpForUser(email: string): Promise<string> {
   return secret;
 }
 
+/** Name of the sprint an issue currently belongs to, read from the database. */
+export async function sprintNameForIssue(key: string): Promise<string | null> {
+  return withDb(async (client) => {
+    const [projectKey, number] = key.split("-");
+    const rows = await client.query<{ name: string | null }>(
+      `select s.name from issues i
+       join projects p on p.id = i.project_id
+       left join sprints s on s.id = i.sprint_id
+       where p.key = $1 and i.number = $2`,
+      [projectKey, Number(number)],
+    );
+    return rows.rows[0]?.name ?? null;
+  });
+}
+
+export async function setUserDeactivated(email: string, deactivated: boolean): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("UPDATE users SET deactivated_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE email = $1", [email, deactivated]);
+  });
+}
+
 /** Test-only: clear a rate-limit key prefix (e.g. `totp:`). */
 export async function clearRateLimits(prefix: string): Promise<void> {
   await withDb(async (client) => {
