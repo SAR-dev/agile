@@ -309,7 +309,8 @@
       "unreachable": "AIサーバーに接続できませんでした。",
       "timeout": "AIサーバーの応答に時間がかかりすぎました。",
       "redirected": "AIサーバーがリダイレクトしました。最終的なURLを設定してください。",
-      "badResponse": "AIサーバーから予期しない応答が返されました。"
+      "badResponse": "AIサーバーから予期しない応答が返されました。",
+      "notConfigured": "先にAIサーバーを設定してください。"
     },
     "validation": {
       "invalidType": "値が正しくありません",

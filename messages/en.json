@@ -309,7 +309,8 @@
       "unreachable": "Could not reach the AI server.",
       "timeout": "The AI server took too long to answer.",
       "redirected": "The AI server redirected. Configure its final URL.",
-      "badResponse": "The AI server returned an unexpected response."
+      "badResponse": "The AI server returned an unexpected response.",
+      "notConfigured": "Configure the AI server first."
     },
     "validation": {
       "invalidType": "Invalid value",

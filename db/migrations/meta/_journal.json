@@ -71,6 +71,13 @@
       "when": 1796850463658,
       "tag": "0009_user_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796858175762,
+      "tag": "0010_workspace_ai_settings",
+      "breakpoints": true
     }
   ]
 }
