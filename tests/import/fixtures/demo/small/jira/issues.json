@@ -1,0 +1,3340 @@
+[
+  {
+    "id": "10001",
+    "key": "ENG-1",
+    "fields": {
+      "summary": "Epic 1: migrate demo data",
+      "issuetype": {
+        "name": "Epic"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "High"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-07T10:00:00.000Z",
+      "updated": "2026-11-08T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Field"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "owner"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "team-a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Thanks "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "id": "acc-dev",
+                  "text": "@Demo Dev"
+                }
+              },
+              {
+                "type": "text",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 1,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10002",
+    "key": "ENG-2",
+    "fields": {
+      "summary": "Task 2: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "Blocker"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-08T11:00:00.000Z",
+      "updated": "2026-11-09T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "mediaSingle",
+            "attrs": {
+              "layout": "center"
+            },
+            "content": [
+              {
+                "type": "media",
+                "attrs": {
+                  "type": "file",
+                  "id": "att-1",
+                  "collection": "content-1",
+                  "alt": "diagram.png"
+                }
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "See "
+              },
+              {
+                "type": "inlineCard",
+                "attrs": {
+                  "url": "https://example.test/ENG-1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 2,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10003",
+    "key": "ENG-3",
+    "fields": {
+      "summary": "Trap: trap-issue with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "issuetype": {
+        "name": "Bug"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "Low"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-09T12:00:00.000Z",
+      "updated": "2026-11-10T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Field"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "owner"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "team-a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Thanks "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "id": "acc-dev",
+                  "text": "@Demo Dev"
+                }
+              },
+              {
+                "type": "text",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 3,
+      "duedate": null,
+      "comment": {
+        "comments": [
+          {
+            "id": "c-3-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 3"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-11-24T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10004",
+    "key": "ENG-4",
+    "fields": {
+      "summary": "Task 4: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "Lowest"
+      },
+      "assignee": {
+        "accountId": "acc-gone",
+        "displayName": "Former Colleague"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-10T13:00:00.000Z",
+      "updated": "2026-11-11T12:00:00.000Z",
+      "labels": [
+        "imported",
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Run the query below."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "sql"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "select 1 from issues;"
+              }
+            ]
+          },
+          {
+            "type": "panel",
+            "attrs": {
+              "panelType": "warning"
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "This panel becomes a blockquote."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 4,
+      "duedate": null,
+      "attachment": [
+        {
+          "id": "a-4-1",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 68,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-10T13:00:00.000Z"
+        },
+        {
+          "id": "a-4-2",
+          "filename": "notes.txt",
+          "mimeType": "text/plain",
+          "size": 24,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-10T13:00:00.000Z"
+        },
+        {
+          "id": "a-4-3",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 80,
+          "author": {
+            "accountId": "acc-admin",
+            "displayName": "Demo Admin",
+            "emailAddress": "admin@example.test"
+          },
+          "created": "2026-11-10T13:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "id": "10005",
+    "key": "ENG-5",
+    "fields": {
+      "summary": "Task 5: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "Highest"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-11T14:00:00.000Z",
+      "updated": "2026-11-12T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "taskList",
+            "content": [
+              {
+                "type": "taskItem",
+                "attrs": {
+                  "state": "TODO"
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "migrate me"
+                  }
+                ]
+              },
+              {
+                "type": "taskItem",
+                "attrs": {
+                  "state": "DONE"
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "already done"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "blockquote",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Quoted text with <script>alert(1)</script> inside."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 5,
+      "duedate": null,
+      "issuelinks": [
+        {
+          "id": "l-1",
+          "type": {
+            "name": "Blocks",
+            "inward": "is blocked by",
+            "outward": "blocks"
+          },
+          "outwardIssue": {
+            "key": "ENG-1"
+          }
+        },
+        {
+          "id": "l-2",
+          "type": {
+            "name": "Blocks",
+            "inward": "is blocked by",
+            "outward": "blocks"
+          },
+          "inwardIssue": {
+            "key": "ENG-1"
+          }
+        },
+        {
+          "id": "l-3",
+          "type": {
+            "name": "Relates",
+            "inward": "relates to",
+            "outward": "relates to"
+          },
+          "outwardIssue": {
+            "key": "ENG-5"
+          }
+        },
+        {
+          "id": "l-4",
+          "type": {
+            "name": "Blocks",
+            "inward": "is blocked by",
+            "outward": "blocks"
+          },
+          "outwardIssue": {
+            "key": "ENG-5"
+          }
+        }
+      ],
+      "comment": {
+        "comments": [
+          {
+            "id": "c-5-2",
+            "author": {
+              "accountId": "acc-admin",
+              "displayName": "Demo Admin",
+              "emailAddress": "admin@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply 5"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-11-27T09:00:00.000Z"
+          },
+          {
+            "id": "c-5-3",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply to reply 5"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-11-28T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10006",
+    "key": "ENG-6",
+    "fields": {
+      "summary": "Sub-task 6: migrate demo data",
+      "issuetype": {
+        "name": "Sub-task"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "High"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-12T15:00:00.000Z",
+      "updated": "2026-11-13T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Run the query below."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "sql"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "select 1 from issues;"
+              }
+            ]
+          },
+          {
+            "type": "panel",
+            "attrs": {
+              "panelType": "warning"
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "This panel becomes a blockquote."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "parent": {
+        "key": "ENG-4"
+      },
+      "customfield_10016": 0,
+      "duedate": null,
+      "comment": {
+        "comments": [
+          {
+            "id": "c-6-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 6"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-11-27T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10007",
+    "key": "ENG-7",
+    "fields": {
+      "summary": "Epic 7: migrate demo data",
+      "issuetype": {
+        "name": "Epic"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "Medium"
+      },
+      "assignee": null,
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-13T16:00:00.000Z",
+      "updated": "2026-11-14T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "mediaSingle",
+            "attrs": {
+              "layout": "center"
+            },
+            "content": [
+              {
+                "type": "media",
+                "attrs": {
+                  "type": "file",
+                  "id": "att-1",
+                  "collection": "content-1",
+                  "alt": "diagram.png"
+                }
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "See "
+              },
+              {
+                "type": "inlineCard",
+                "attrs": {
+                  "url": "https://example.test/ENG-1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 1,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10008",
+    "key": "ENG-8",
+    "fields": {
+      "summary": "Story 8: migrate demo data",
+      "issuetype": {
+        "name": "Story"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "Low"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-14T09:00:00.000Z",
+      "updated": "2026-11-15T12:00:00.000Z",
+      "labels": [
+        "imported",
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Context"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The import must keep "
+              },
+              {
+                "type": "text",
+                "text": "formatting",
+                "marks": [
+                  {
+                    "type": "strong"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " and "
+              },
+              {
+                "type": "text",
+                "text": "links",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "https://example.test/docs"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "first point"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "second point"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 2,
+      "duedate": null,
+      "attachment": [
+        {
+          "id": "a-8-1",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 68,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-14T09:00:00.000Z"
+        },
+        {
+          "id": "a-8-2",
+          "filename": "notes.txt",
+          "mimeType": "text/plain",
+          "size": 24,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-14T09:00:00.000Z"
+        },
+        {
+          "id": "a-8-3",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 80,
+          "author": {
+            "accountId": "acc-admin",
+            "displayName": "Demo Admin",
+            "emailAddress": "admin@example.test"
+          },
+          "created": "2026-11-14T09:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "id": "10009",
+    "key": "ENG-9",
+    "fields": {
+      "summary": "Task 9: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "Lowest"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-15T10:00:00.000Z",
+      "updated": "2026-11-16T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "mediaSingle",
+            "attrs": {
+              "layout": "center"
+            },
+            "content": [
+              {
+                "type": "media",
+                "attrs": {
+                  "type": "file",
+                  "id": "att-1",
+                  "collection": "content-1",
+                  "alt": "diagram.png"
+                }
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "See "
+              },
+              {
+                "type": "inlineCard",
+                "attrs": {
+                  "url": "https://example.test/ENG-1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 3,
+      "duedate": "2026-12-24",
+      "comment": {
+        "comments": [
+          {
+            "id": "c-9-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 9"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-11-30T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10010",
+    "key": "ENG-10",
+    "fields": {
+      "summary": "Bug 10: migrate demo data",
+      "issuetype": {
+        "name": "Bug"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "Highest"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-16T11:00:00.000Z",
+      "updated": "2026-11-17T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Context"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The import must keep "
+              },
+              {
+                "type": "text",
+                "text": "formatting",
+                "marks": [
+                  {
+                    "type": "strong"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " and "
+              },
+              {
+                "type": "text",
+                "text": "links",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "https://example.test/docs"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "first point"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "second point"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 4,
+      "duedate": null,
+      "comment": {
+        "comments": [
+          {
+            "id": "c-10-2",
+            "author": {
+              "accountId": "acc-admin",
+              "displayName": "Demo Admin",
+              "emailAddress": "admin@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply 10"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-02T09:00:00.000Z"
+          },
+          {
+            "id": "c-10-3",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply to reply 10"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-03T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10011",
+    "key": "ENG-11",
+    "fields": {
+      "summary": "Task 11: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "High"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-17T12:00:00.000Z",
+      "updated": "2026-11-18T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "taskList",
+            "content": [
+              {
+                "type": "taskItem",
+                "attrs": {
+                  "state": "TODO"
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "migrate me"
+                  }
+                ]
+              },
+              {
+                "type": "taskItem",
+                "attrs": {
+                  "state": "DONE"
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "already done"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "blockquote",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Quoted text with <script>alert(1)</script> inside."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 5,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10012",
+    "key": "ENG-12",
+    "fields": {
+      "summary": "Task 12: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "Medium"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-18T13:00:00.000Z",
+      "updated": "2026-11-19T12:00:00.000Z",
+      "labels": [
+        "imported",
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Field"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "owner"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "team-a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Thanks "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "id": "acc-dev",
+                  "text": "@Demo Dev"
+                }
+              },
+              {
+                "type": "text",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 0,
+      "duedate": null,
+      "attachment": [
+        {
+          "id": "a-12-1",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 68,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-18T13:00:00.000Z"
+        },
+        {
+          "id": "a-12-2",
+          "filename": "notes.txt",
+          "mimeType": "text/plain",
+          "size": 24,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-18T13:00:00.000Z"
+        },
+        {
+          "id": "a-12-3",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 80,
+          "author": {
+            "accountId": "acc-admin",
+            "displayName": "Demo Admin",
+            "emailAddress": "admin@example.test"
+          },
+          "created": "2026-11-18T13:00:00.000Z"
+        }
+      ],
+      "comment": {
+        "comments": [
+          {
+            "id": "c-12-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 12"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-03T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10013",
+    "key": "ENG-13",
+    "fields": {
+      "summary": "Sub-task 13: migrate demo data",
+      "issuetype": {
+        "name": "Sub-task"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "Low"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-19T14:00:00.000Z",
+      "updated": "2026-11-20T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Run the query below."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "sql"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "select 1 from issues;"
+              }
+            ]
+          },
+          {
+            "type": "panel",
+            "attrs": {
+              "panelType": "warning"
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "This panel becomes a blockquote."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "parent": {
+        "key": "ENG-11"
+      },
+      "customfield_10016": 1,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10014",
+    "key": "ENG-14",
+    "fields": {
+      "summary": "Epic 14: migrate demo data",
+      "issuetype": {
+        "name": "Epic"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "Lowest"
+      },
+      "assignee": null,
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-20T15:00:00.000Z",
+      "updated": "2026-11-21T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Context"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The import must keep "
+              },
+              {
+                "type": "text",
+                "text": "formatting",
+                "marks": [
+                  {
+                    "type": "strong"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " and "
+              },
+              {
+                "type": "text",
+                "text": "links",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "https://example.test/docs"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "first point"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "second point"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 2,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10015",
+    "key": "ENG-15",
+    "fields": {
+      "summary": "Story 15: migrate demo data",
+      "issuetype": {
+        "name": "Story"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "Highest"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-21T16:00:00.000Z",
+      "updated": "2026-11-22T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Field"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "owner"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "team-a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Thanks "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "id": "acc-dev",
+                  "text": "@Demo Dev"
+                }
+              },
+              {
+                "type": "text",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 3,
+      "duedate": null,
+      "comment": {
+        "comments": [
+          {
+            "id": "c-15-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 15"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-06T09:00:00.000Z"
+          },
+          {
+            "id": "c-15-2",
+            "author": {
+              "accountId": "acc-admin",
+              "displayName": "Demo Admin",
+              "emailAddress": "admin@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply 15"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-07T09:00:00.000Z"
+          },
+          {
+            "id": "c-15-3",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply to reply 15"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-08T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10016",
+    "key": "ENG-16",
+    "fields": {
+      "summary": "Task 16: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "High"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-22T09:00:00.000Z",
+      "updated": "2026-11-23T12:00:00.000Z",
+      "labels": [
+        "imported",
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Context"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The import must keep "
+              },
+              {
+                "type": "text",
+                "text": "formatting",
+                "marks": [
+                  {
+                    "type": "strong"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " and "
+              },
+              {
+                "type": "text",
+                "text": "links",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "https://example.test/docs"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "first point"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "second point"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 4,
+      "duedate": null,
+      "attachment": [
+        {
+          "id": "a-16-1",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 68,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-22T09:00:00.000Z"
+        },
+        {
+          "id": "a-16-2",
+          "filename": "notes.txt",
+          "mimeType": "text/plain",
+          "size": 24,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-22T09:00:00.000Z"
+        },
+        {
+          "id": "a-16-3",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 80,
+          "author": {
+            "accountId": "acc-admin",
+            "displayName": "Demo Admin",
+            "emailAddress": "admin@example.test"
+          },
+          "created": "2026-11-22T09:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "id": "10017",
+    "key": "ENG-17",
+    "fields": {
+      "summary": "Bug 17: migrate demo data",
+      "issuetype": {
+        "name": "Bug"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "Medium"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-23T10:00:00.000Z",
+      "updated": "2026-11-24T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Field"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "owner"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "team-a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Thanks "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "id": "acc-dev",
+                  "text": "@Demo Dev"
+                }
+              },
+              {
+                "type": "text",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 5,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10018",
+    "key": "ENG-18",
+    "fields": {
+      "summary": "Task 18: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "Low"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-24T11:00:00.000Z",
+      "updated": "2026-11-25T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Run the query below."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "sql"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "select 1 from issues;"
+              }
+            ]
+          },
+          {
+            "type": "panel",
+            "attrs": {
+              "panelType": "warning"
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "This panel becomes a blockquote."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 0,
+      "duedate": "2026-12-24",
+      "comment": {
+        "comments": [
+          {
+            "id": "c-18-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 18"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-09T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10019",
+    "key": "ENG-19",
+    "fields": {
+      "summary": "Task 19: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "Lowest"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-25T12:00:00.000Z",
+      "updated": "2026-11-26T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Context"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The import must keep "
+              },
+              {
+                "type": "text",
+                "text": "formatting",
+                "marks": [
+                  {
+                    "type": "strong"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " and "
+              },
+              {
+                "type": "text",
+                "text": "links",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "https://example.test/docs"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "first point"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "second point"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 1,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10020",
+    "key": "ENG-20",
+    "fields": {
+      "summary": "Sub-task 20: migrate demo data",
+      "issuetype": {
+        "name": "Sub-task"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "Highest"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-26T13:00:00.000Z",
+      "updated": "2026-11-27T12:00:00.000Z",
+      "labels": [
+        "imported",
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Field"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "owner"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "team-a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Thanks "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "id": "acc-dev",
+                  "text": "@Demo Dev"
+                }
+              },
+              {
+                "type": "text",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      },
+      "parent": {
+        "key": "ENG-18"
+      },
+      "customfield_10016": 2,
+      "duedate": null,
+      "attachment": [
+        {
+          "id": "a-20-1",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 68,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-26T13:00:00.000Z"
+        },
+        {
+          "id": "a-20-2",
+          "filename": "notes.txt",
+          "mimeType": "text/plain",
+          "size": 24,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-26T13:00:00.000Z"
+        },
+        {
+          "id": "a-20-3",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 80,
+          "author": {
+            "accountId": "acc-admin",
+            "displayName": "Demo Admin",
+            "emailAddress": "admin@example.test"
+          },
+          "created": "2026-11-26T13:00:00.000Z"
+        }
+      ],
+      "comment": {
+        "comments": [
+          {
+            "id": "c-20-2",
+            "author": {
+              "accountId": "acc-admin",
+              "displayName": "Demo Admin",
+              "emailAddress": "admin@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply 20"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-12T09:00:00.000Z"
+          },
+          {
+            "id": "c-20-3",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply to reply 20"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-13T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10021",
+    "key": "ENG-21",
+    "fields": {
+      "summary": "Epic 21: migrate demo data",
+      "issuetype": {
+        "name": "Epic"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "High"
+      },
+      "assignee": null,
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-27T14:00:00.000Z",
+      "updated": "2026-11-28T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Run the query below."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "sql"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "select 1 from issues;"
+              }
+            ]
+          },
+          {
+            "type": "panel",
+            "attrs": {
+              "panelType": "warning"
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "This panel becomes a blockquote."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 3,
+      "duedate": null,
+      "comment": {
+        "comments": [
+          {
+            "id": "c-21-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 21"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-12T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10022",
+    "key": "ENG-22",
+    "fields": {
+      "summary": "Story 22: migrate demo data",
+      "issuetype": {
+        "name": "Story"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "Medium"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-28T15:00:00.000Z",
+      "updated": "2026-11-29T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Run the query below."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "sql"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "select 1 from issues;"
+              }
+            ]
+          },
+          {
+            "type": "panel",
+            "attrs": {
+              "panelType": "warning"
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "This panel becomes a blockquote."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 4,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10023",
+    "key": "ENG-23",
+    "fields": {
+      "summary": "Task 23: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "Done",
+        "statusCategory": {
+          "key": "done"
+        }
+      },
+      "priority": {
+        "name": "Low"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-29T16:00:00.000Z",
+      "updated": "2026-11-30T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "mediaSingle",
+            "attrs": {
+              "layout": "center"
+            },
+            "content": [
+              {
+                "type": "media",
+                "attrs": {
+                  "type": "file",
+                  "id": "att-1",
+                  "collection": "content-1",
+                  "alt": "diagram.png"
+                }
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "See "
+              },
+              {
+                "type": "inlineCard",
+                "attrs": {
+                  "url": "https://example.test/ENG-1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 5,
+      "duedate": null
+    }
+  },
+  {
+    "id": "10024",
+    "key": "ENG-24",
+    "fields": {
+      "summary": "Bug 24: migrate demo data",
+      "issuetype": {
+        "name": "Bug"
+      },
+      "status": {
+        "name": "To Do",
+        "statusCategory": {
+          "key": "new"
+        }
+      },
+      "priority": {
+        "name": "Lowest"
+      },
+      "assignee": {
+        "accountId": "acc-dev",
+        "displayName": "Demo Dev",
+        "emailAddress": "dev@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-11-30T09:00:00.000Z",
+      "updated": "2026-12-01T12:00:00.000Z",
+      "labels": [
+        "imported",
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "table",
+            "content": [
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Field"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableHeader",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Value"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableRow",
+                "content": [
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "owner"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "tableCell",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "team-a"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Thanks "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "id": "acc-dev",
+                  "text": "@Demo Dev"
+                }
+              },
+              {
+                "type": "text",
+                "text": "!"
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 0,
+      "duedate": null,
+      "attachment": [
+        {
+          "id": "a-24-1",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 68,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-30T09:00:00.000Z"
+        },
+        {
+          "id": "a-24-2",
+          "filename": "notes.txt",
+          "mimeType": "text/plain",
+          "size": 24,
+          "author": {
+            "accountId": "acc-dev",
+            "displayName": "Demo Dev",
+            "emailAddress": "dev@example.test"
+          },
+          "created": "2026-11-30T09:00:00.000Z"
+        },
+        {
+          "id": "a-24-3",
+          "filename": "diagram.png",
+          "mimeType": "image/png",
+          "size": 80,
+          "author": {
+            "accountId": "acc-admin",
+            "displayName": "Demo Admin",
+            "emailAddress": "admin@example.test"
+          },
+          "created": "2026-11-30T09:00:00.000Z"
+        }
+      ],
+      "comment": {
+        "comments": [
+          {
+            "id": "c-24-1",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comment 24"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-15T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "10025",
+    "key": "ENG-25",
+    "fields": {
+      "summary": "Task 25: migrate demo data",
+      "issuetype": {
+        "name": "Task"
+      },
+      "status": {
+        "name": "In Progress",
+        "statusCategory": {
+          "key": "indeterminate"
+        }
+      },
+      "priority": {
+        "name": "Highest"
+      },
+      "assignee": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "reporter": {
+        "accountId": "acc-admin",
+        "displayName": "Demo Admin",
+        "emailAddress": "admin@example.test"
+      },
+      "created": "2026-12-01T10:00:00.000Z",
+      "updated": "2026-12-02T12:00:00.000Z",
+      "labels": [
+        "demo"
+      ],
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Run the query below."
+              }
+            ]
+          },
+          {
+            "type": "codeBlock",
+            "attrs": {
+              "language": "sql"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "select 1 from issues;"
+              }
+            ]
+          },
+          {
+            "type": "panel",
+            "attrs": {
+              "panelType": "warning"
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "This panel becomes a blockquote."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "customfield_10016": 1,
+      "duedate": null,
+      "comment": {
+        "comments": [
+          {
+            "id": "c-25-2",
+            "author": {
+              "accountId": "acc-admin",
+              "displayName": "Demo Admin",
+              "emailAddress": "admin@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply 25"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-17T09:00:00.000Z"
+          },
+          {
+            "id": "c-25-3",
+            "author": {
+              "accountId": "acc-dev",
+              "displayName": "Demo Dev",
+              "emailAddress": "dev@example.test"
+            },
+            "body": {
+              "version": 1,
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Reply to reply 25"
+                    }
+                  ]
+                }
+              ]
+            },
+            "created": "2026-12-18T09:00:00.000Z"
+          }
+        ]
+      }
+    }
+  }
+]

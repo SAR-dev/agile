@@ -1,0 +1,42 @@
+{
+  "generator": "scripts/import-fixtures",
+  "seed": 42,
+  "size": "small",
+  "jira": {
+    "projects": 1,
+    "issues": 25,
+    "comments": 18,
+    "attachments": 18,
+    "sprints": 2
+  },
+  "confluence": {
+    "spaces": 1,
+    "pages": 8,
+    "versions": 16,
+    "comments": 8,
+    "attachments": 2
+  },
+  "samples": {
+    "jiraIssue": {
+      "key": "ENG-1",
+      "summary": "Epic 1: migrate demo data"
+    },
+    "confluencePage": {
+      "id": "210",
+      "title": "Home"
+    }
+  },
+  "traps": [
+    "unknown priority 'Blocker'",
+    "title over 255 characters",
+    "issue whose assignee has no visible email",
+    "sub-task under a sub-task",
+    "self link and the same link stored from both sides",
+    "reply to a reply",
+    "emoji, RTL and CJK text",
+    "duplicate attachment filenames",
+    "hostile HTML in a page body",
+    "unknown Confluence macro (toc)",
+    "page body over the description limits"
+  ]
+}

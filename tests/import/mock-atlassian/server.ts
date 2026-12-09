@@ -1,0 +1,132 @@
+/**
+ * Mock Atlassian server for importer tests (T2 in docs/jira-confluence-migration.md).
+ *
+ * Serves the committed demo fixtures over the real REST paths, so the importer
+ * can be pointed at it with --base-url. Fault injection is declared per test.
+ *
+ *   pnpm import:mock --fixtures tests/import/fixtures/demo/small --port 4010
+ */
+
+import { readFile } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import path from "node:path";
+
+type Fixtures = {
+  project: { key: string };
+  issues: Array<{ key: string; id: string; fields: Record<string, unknown> }>;
+  space: { key: string };
+  pages: Array<{ id: string; title: string; spaceKey: string }>;
+};
+
+export type Fault = { method: string; path: RegExp; status: number; retryAfter?: number; times?: number };
+
+export type MockOptions = {
+  fixturesDir: string;
+  /** Every request the server received, for assertions like SSRF checks. */
+  onRequest?: (method: string, url: string) => void;
+  /** Deterministic faults (429 with Retry-After, 5xx, 401...). */
+  faults?: Fault[];
+};
+
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) => ({
+  status,
+  headers: { "content-type": "application/json", ...headers },
+  body: JSON.stringify(body),
+});
+
+const errorBody = (message: string) => ({ errorMessages: [message], errors: {} });
+
+async function loadFixtures(fixturesDir: string): Promise<Fixtures> {
+  const read = async (file: string) => JSON.parse(await readFile(path.join(fixturesDir, file), "utf8"));
+  return {
+    project: await read("jira/project.json"),
+    issues: await read("jira/issues.json"),
+    space: await read("confluence/space.json"),
+    pages: await read("confluence/pages.json"),
+  };
+}
+
+export async function createMockAtlassianServer(options: MockOptions): Promise<Server> {
+  const fixtures = await loadFixtures(options.fixturesDir);
+  const faults = [...(options.faults ?? [])];
+
+  return createServer((request, response) => {
+    const method = request.method ?? "GET";
+    const url = new URL(request.url ?? "/", "http://localhost");
+    options.onRequest?.(method, url.pathname + url.search);
+
+    const send = ({ status, headers, body }: { status: number; headers: Record<string, string>; body: string }) => {
+      response.writeHead(status, headers);
+      response.end(body);
+    };
+
+    const fault = faults.find((item) => item.method === method && item.path.test(url.pathname));
+    if (fault) {
+      if (fault.times !== undefined) {
+        fault.times -= 1;
+        if (fault.times <= 0) faults.splice(faults.indexOf(fault), 1);
+      }
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (fault.retryAfter !== undefined) headers["retry-after"] = String(fault.retryAfter);
+      send({ ...json(fault.status, errorBody("Injected fault")), headers: { ...headers, "content-type": "application/json" } });
+      return;
+    }
+
+    const parts = url.pathname.split("/").filter(Boolean);
+    // Jira
+    if (parts[0] === "rest" && parts[1] === "api" && parts[2] === "3") {
+      if (parts[3] === "project" && parts[4] === fixtures.project.key) return send(json(200, fixtures.project));
+      if (parts[3] === "search" && parts[4] === "jql") {
+        const startAt = Number(url.searchParams.get("startAt") ?? 0);
+        const maxResults = Number(url.searchParams.get("maxResults") ?? 50);
+        const slice = fixtures.issues.slice(startAt, startAt + maxResults);
+        return send(
+          json(200, {
+            issues: slice,
+            startAt,
+            maxResults,
+            total: fixtures.issues.length,
+            ...(startAt + maxResults < fixtures.issues.length ? {} : { isLast: true }),
+          }),
+        );
+      }
+      if (parts[3] === "issue" && parts[4]) {
+        const issue = fixtures.issues.find((item) => item.key === parts[4] || item.id === parts[4]);
+        return issue ? send(json(200, issue)) : send(json(404, errorBody("Issue does not exist")));
+      }
+      return send(json(404, errorBody(`Unknown Jira path ${url.pathname}`)));
+    }
+    // Confluence
+    if (parts[0] === "wiki" && parts[1] === "rest" && parts[2] === "api") {
+      if (parts[3] === "space" && parts[4] === fixtures.space.key) return send(json(200, fixtures.space));
+      if (parts[3] === "content" && parts[4]) {
+        const page = fixtures.pages.find((item) => item.id === parts[4]);
+        return page ? send(json(200, page)) : send(json(404, errorBody("Content not found")));
+      }
+      if (parts[3] === "content") {
+        return send(json(200, { results: fixtures.pages, start: 0, limit: fixtures.pages.length, size: fixtures.pages.length }));
+      }
+      return send(json(404, errorBody(`Unknown Confluence path ${url.pathname}`)));
+    }
+    return send(json(404, errorBody(`Unknown path ${url.pathname}`)));
+  });
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const value = (flag: string): string | undefined => {
+    const index = args.indexOf(flag);
+    return index >= 0 ? args[index + 1] : undefined;
+  };
+  const fixturesDir = path.resolve(value("--fixtures") ?? "tests/import/fixtures/demo/small");
+  const port = Number(value("--port") ?? 4010);
+  const server = await createMockAtlassianServer({ fixturesDir });
+  server.listen(port, () => console.log(`Mock Atlassian server on http://localhost:${port} (fixtures: ${fixturesDir})`));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
