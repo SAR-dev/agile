@@ -11,6 +11,7 @@ import { labels, projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { memberships } from "@/db/schema/workspaces";
 import { importJiraIssues, verifyJiraImport } from "@/lib/import/import-jira";
+import { resolveImportedKey } from "@/lib/import/old-keys";
 import type { CsvIssue } from "@/lib/import/sources/jira-csv";
 import { readJiraCsv } from "@/lib/import/sources/jira-csv";
 import type { Ctx } from "@/lib/permissions/can";
@@ -167,6 +168,20 @@ describe("Jira CSV import", () => {
       .from(issues)
       .where(eq(issues.projectId, project?.id ?? ""));
     expect(row?.title).toBe("Updated summary");
+  });
+
+  it("resolves old Jira keys to the imported issue", async () => {
+    const { ctx, target, workspace } = await setup();
+    const csv = readJiraCsv(["Issue key,Summary,Issue Type", "ENG-777,Old key,Task"].join("\n"));
+    await importJiraIssues({ ctx, workspace: target, update: false }, csv);
+    const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
+    const [row] = await db
+      .select()
+      .from(issues)
+      .where(eq(issues.projectId, project?.id ?? ""));
+    expect(await resolveImportedKey(workspace.id, "eng-777")).toBe(`${project?.key}-${row?.number}`);
+    expect(await resolveImportedKey(workspace.id, "ENG-999")).toBeNull();
+    expect(await resolveImportedKey(crypto.randomUUID(), "ENG-777")).toBeNull();
   });
 
   it("keeps the historical created/updated timestamps", async () => {

@@ -336,6 +336,17 @@ export async function importJiraIssues(context: ImportContext, csv: JiraReadResu
           await tx
             .insert(issueEvents)
             .values({ issueId, actorId: reporterId, type: "created", payload: { source: "jira", key: source.key } });
+          const status = STATUS[source.statusName.toLowerCase()] ?? "todo";
+          if (status !== "todo") {
+            // Burndown reads status events, so keep the source timestamp.
+            await tx.insert(issueEvents).values({
+              issueId,
+              actorId: reporterId,
+              type: "status_changed",
+              payload: { from: "todo", to: status, source: "jira" },
+              createdAt: source.updated ? new Date(source.updated) : now(),
+            });
+          }
 
           for (const labelName of [...new Set(source.labels)]) {
             let [label] = await tx
@@ -489,6 +500,25 @@ export async function importJiraIssues(context: ImportContext, csv: JiraReadResu
           }
         }
         if (sprintId) await db.update(issues).set({ sprintId }).where(eq(issues.id, issueId));
+      }
+    }
+
+    if (context.update) {
+      // Source deletions are reported, never applied.
+      const refs = await db
+        .select({ externalId: importRefs.externalId })
+        .from(importRefs)
+        .innerJoin(issues, eq(issues.id, importRefs.entityId))
+        .where(and(eq(importRefs.workspaceId, context.workspace.id), eq(importRefs.source, "jira"), eq(issues.projectId, projectId)));
+      const sourceKeys = new Set(projectIssues.map((issue) => `issue:${issue.key}`));
+      for (const ref of refs) {
+        if (ref.externalId.startsWith("issue:") && !sourceKeys.has(ref.externalId)) {
+          warn({
+            code: "issue.missing-in-source",
+            message: `${ref.externalId.slice(6)} is no longer in the source; not deleted`,
+            item: ref.externalId.slice(6),
+          });
+        }
       }
     }
 
