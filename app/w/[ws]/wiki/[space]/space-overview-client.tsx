@@ -120,7 +120,7 @@ export function SpaceOverviewClient({
                   <DialogTrigger asChild>
                     <Button>Create page</Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-xl">
+                  <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle>Create a page</DialogTitle>
                       <DialogDescription>Start blank or pick a template to set the structure.</DialogDescription>

@@ -99,6 +99,13 @@ export function PageEditorClient(props: PageEditorClientProps) {
 
   React.useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  // markChanged captures saveNow when the user types; a state-closed title
+  // would save the previous value. Read the current title through a ref.
+  const titleRef = React.useRef(title);
+  React.useEffect(() => {
+    titleRef.current = title;
+  }, [title]);
+
   const saveNow = React.useCallback(async () => {
     const current = editorRef.current;
     if (!current) return;
@@ -107,7 +114,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
       workspaceId,
       spaceKey,
       pageId,
-      title: title.trim() || "Untitled page",
+      title: titleRef.current.trim() || "Untitled page",
       contentJson: current.getJSON(),
       baseVersionId: props.baseVersionId,
     });
@@ -117,7 +124,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
       return;
     }
     setSaveState("saved");
-  }, [workspaceId, spaceKey, pageId, title, props.baseVersionId]);
+  }, [workspaceId, spaceKey, pageId, props.baseVersionId]);
 
   const markChanged = React.useCallback(() => {
     window.clearTimeout(timer.current);
@@ -170,6 +177,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
     }
     window.clearTimeout(timer.current);
     editorRef.current?.commands.setContent(publishedHtml);
+    setTitle(props.title);
     setSaveState("saved");
     toast.success("Draft discarded");
     router.refresh();
