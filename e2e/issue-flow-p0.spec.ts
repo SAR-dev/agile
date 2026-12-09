@@ -88,6 +88,52 @@ test("E4/E5: comments support reply, edit, delete, reaction and mention notifica
   await expect(page.getByText(`${comment} edited`)).toHaveCount(0);
 });
 
+test("E3: a stale description edit conflicts without overwriting the newer text", async ({ browser, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const key = await createIssueWithKeyboard(page, `Conflict ${Date.now()}`);
+  const path = `/w/demo/issues/${key}`;
+
+  const other = await browser.newContext({ baseURL: url });
+  try {
+    await signIn(other, url);
+    const otherPage = await other.newPage();
+    await page.goto(path);
+    await otherPage.goto(path);
+    await page
+      .getByRole("button", { name: /^Edit$/ })
+      .first()
+      .click();
+    await otherPage
+      .getByRole("button", { name: /^Edit$/ })
+      .first()
+      .click();
+
+    const first = `first-writer-${Date.now()}`;
+    const stale = `stale-writer-${Date.now()}`;
+    await page.locator(".ProseMirror").click();
+    await page.keyboard.type(first);
+    await otherPage.locator(".ProseMirror").click();
+    await otherPage.keyboard.type(stale);
+
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
+    await expect(page.getByText("Description saved")).toBeVisible();
+
+    await otherPage.getByRole("button", { name: "Save", exact: true }).first().click();
+    await expect(otherPage.getByText(/This issue changed while you were editing/)).toBeVisible();
+    // The conflict keeps the second writer's text on screen, but does not persist it.
+    await expect(otherPage.locator(".ProseMirror")).toContainText(stale);
+
+    await otherPage.reload();
+    await otherPage.waitForLoadState("networkidle");
+    await expect(otherPage.getByText(first)).toHaveCount(1);
+    await expect(otherPage.getByRole("alert").filter({ hasText: "This issue was changed after you started this draft" })).toBeVisible();
+    await otherPage.getByRole("button", { name: "Discard my draft" }).click();
+    await expect(otherPage.locator(".ProseMirror")).not.toContainText(stale);
+  } finally {
+    await other.close();
+  }
+});
+
 test("E13: pasted scripts and javascript links never execute on the issue view", async ({ page }) => {
   await page.addInitScript(() => {
     (window as unknown as { __xssHit: boolean }).__xssHit = false;

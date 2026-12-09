@@ -11,7 +11,7 @@
 
 | Area                     | State                                                                                                                                                                                                                                                                                                           |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E2E suite                | 81 tests, 19 specs — all green locally against `next dev` + Postgres/RustFS/Mailpit/worker. 284 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.                                                                                             |
+| E2E suite                | 82 tests, 19 specs — all green locally against `next dev` + Postgres/RustFS/Mailpit/worker. 284 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.                                                                                             |
 | Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: P1 account/wiki/list scenarios and the broader K8/K9 fuzz/load checks. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
 | Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                         |
 | Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                              |
@@ -81,22 +81,22 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 
 ### E. Issues
 
-| ID  | Pri | Scenario                                                                                                                             | Status                                                   |
-| --- | --- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| E1  | P0  | Create issue (keyboard + top bar), correct key, opens with right fields                                                              | ✅                                                       |
-| E2  | P0  | Edit summary, description (formatting survives reload), status, assignee, priority, type, estimate, due date                         | ✅ `issue-flow-p0.spec`                                  |
-| E3  | P0  | Stale edit shows a conflict message and does not overwrite                                                                           | 🟡 integration tests only; no explicit browser assertion |
-| E4  | P0  | Comments: post, edit, delete, reply, mention, reaction                                                                               | ✅ `issue-flow-p0.spec`                                  |
-| E5  | P0  | Mention notifies the mentioned user (in-app) and adds them as watcher                                                                | ✅                                                       |
-| E6  | P0  | Attachments: upload, preview, download, delete; double-drop uploads once                                                             | ✅                                                       |
-| E7  | P0  | **Attachment limits**: file >25 MB and executable extensions are rejected with a clear message; workspace quota exceeded is rejected | ✅                                                       |
-| E8  | P0  | **Attachment download is permission-gated**: outsider and signed-out get 403/401; signed URL is short-lived                          | ✅                                                       |
-| E9  | P1  | Link issues (blocks / is blocked by / relates / duplicates) and see the blocked badge                                                | ❌                                                       |
-| E10 | P1  | Watch / unwatch                                                                                                                      | ❌                                                       |
-| E11 | P1  | Sub-task inherits the parent's sprint; epics page lists children                                                                     | ❌                                                       |
-| E12 | P1  | Soft delete (archive) removes the issue from board/list/search but keeps activity                                                    | ❌                                                       |
-| E13 | P0  | Description XSS: paste `<script>`, `<img onerror>`, `javascript:` links; nothing executes on view                                    | ✅                                                       |
-| E14 | P1  | Issue created from the side sheet and from the full page show identical data                                                         | 🟡                                                       |
+| ID  | Pri | Scenario                                                                                                                             | Status                  |
+| --- | --- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| E1  | P0  | Create issue (keyboard + top bar), correct key, opens with right fields                                                              | ✅                      |
+| E2  | P0  | Edit summary, description (formatting survives reload), status, assignee, priority, type, estimate, due date                         | ✅ `issue-flow-p0.spec` |
+| E3  | P0  | Stale edit shows a conflict message and does not overwrite                                                                           | ✅ `issue-flow-p0.spec` |
+| E4  | P0  | Comments: post, edit, delete, reply, mention, reaction                                                                               | ✅ `issue-flow-p0.spec` |
+| E5  | P0  | Mention notifies the mentioned user (in-app) and adds them as watcher                                                                | ✅                      |
+| E6  | P0  | Attachments: upload, preview, download, delete; double-drop uploads once                                                             | ✅                      |
+| E7  | P0  | **Attachment limits**: file >25 MB and executable extensions are rejected with a clear message; workspace quota exceeded is rejected | ✅                      |
+| E8  | P0  | **Attachment download is permission-gated**: outsider and signed-out get 403/401; signed URL is short-lived                          | ✅                      |
+| E9  | P1  | Link issues (blocks / is blocked by / relates / duplicates) and see the blocked badge                                                | ❌                      |
+| E10 | P1  | Watch / unwatch                                                                                                                      | ❌                      |
+| E11 | P1  | Sub-task inherits the parent's sprint; epics page lists children                                                                     | ❌                      |
+| E12 | P1  | Soft delete (archive) removes the issue from board/list/search but keeps activity                                                    | ❌                      |
+| E13 | P0  | Description XSS: paste `<script>`, `<img onerror>`, `javascript:` links; nothing executes on view                                    | ✅                      |
+| E14 | P1  | Issue created from the side sheet and from the full page show identical data                                                         | 🟡                      |
 
 ### F. Board, backlog, list, sprints
 
@@ -244,8 +244,8 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 ## 5. Work status
 
 1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
-2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. All P0 scenarios are covered; E3 remains 🟡 with integration-only conflict coverage.
-3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 81 e2e and 284 unit/integration tests pass locally.
+2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. All P0 scenarios are covered, including the browser conflict check for E3.
+3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 82 e2e and 284 unit/integration tests pass locally.
 4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
 5. ✅ **Production verification.** K1–K6, K7 and the 503 health check passed on an isolated release-image stack behind Caddy/TLS (see below). K8/K9 remain partial.
 
