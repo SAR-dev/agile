@@ -6,7 +6,14 @@ const nodemailer = require("nodemailer");
 const pino = require("pino");
 const PgBoss = require("pg-boss");
 const { Pool } = require("pg");
-const { CreateBucketCommand, DeleteObjectCommand, HeadBucketCommand, S3Client } = require("@aws-sdk/client-s3");
+const {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetBucketCorsCommand,
+  HeadBucketCommand,
+  PutBucketCorsCommand,
+  S3Client,
+} = require("@aws-sdk/client-s3");
 
 /**
  * RustFS (S3) access for the attachment jobs. The worker only ever touches
@@ -23,11 +30,37 @@ const s3 = new S3Client({
 });
 const BUCKET = process.env.RUSTFS_BUCKET || "attachments";
 
+const APP_URL = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
+
+/** Browser uploads are cross-origin once files live on files.<DOMAIN>. */
 async function ensureBucket() {
   try {
     await s3.send(new HeadBucketCommand({ Bucket: BUCKET }));
   } catch {
     await s3.send(new CreateBucketCommand({ Bucket: BUCKET }));
+  }
+  try {
+    const cors = {
+      CORSRules: [
+        {
+          AllowedHeaders: ["*"],
+          AllowedMethods: ["GET", "PUT", "HEAD"],
+          AllowedOrigins: [APP_URL],
+          ExposeHeaders: ["ETag", "Content-Length"],
+          MaxAgeSeconds: 3600,
+        },
+      ],
+    };
+    let outdated = true;
+    try {
+      const existing = await s3.send(new GetBucketCorsCommand({ Bucket: BUCKET }));
+      outdated = existing.CORSRules?.length !== 1 || existing.CORSRules?.[0]?.AllowedOrigins?.join(",") !== APP_URL;
+    } catch {
+      outdated = true;
+    }
+    if (outdated) await s3.send(new PutBucketCorsCommand({ Bucket: BUCKET, CORSConfiguration: cors }));
+  } catch (error) {
+    logger.warn({ err: error }, "could not configure attachment bucket CORS; browser uploads may be blocked");
   }
 }
 
