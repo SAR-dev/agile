@@ -2,10 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
+import { WorkspaceSettingsForm } from "./workspace-settings-form";
 
 export const instant = false;
 
@@ -32,19 +31,7 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
               <span className="text-xs text-muted-foreground">Shown in the workspace switcher and on invites.</span>
             </span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="workspace-name">Workspace name</Label>
-              <Input id="workspace-name" value={workspace.name} readOnly />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="workspace-slug">Slug</Label>
-              <Input id="workspace-slug" value={workspace.slug} readOnly />
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Details come from the workspace record. There is nothing to save on this page.
-          </p>
+          <WorkspaceSettingsForm slug={workspace.slug} name={workspace.name} readOnly={workspace.role !== "owner"} />
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
