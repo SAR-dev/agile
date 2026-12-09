@@ -1,6 +1,7 @@
 "use client";
 
 import { RotateCw, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,20 +31,22 @@ export function PendingInvitesTable({
   onResend?: (id: string) => void;
   onRevoke?: (id: string) => void;
 }) {
+  const t = useTranslations("workspace");
+  const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly PendingInvite[]>(invites);
   const [resentId, setResentId] = React.useState<string | null>(null);
 
   const resend = (id: string) => {
     setResentId(id);
     onResend?.(id);
-    toast.success("Invitation resent");
+    toast.success(t("invitationResent"));
   };
 
   const revoke = (id: string) => {
     setRows((current) => current.filter((row) => row.id !== id));
     if (resentId === id) setResentId(null);
     onRevoke?.(id);
-    toast.success("Invitation revoked");
+    toast.success(t("invitationRevoked"));
   };
 
   return (
@@ -51,11 +54,11 @@ export function PendingInvitesTable({
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead>EMAIL</TableHead>
-            <TableHead>ROLE</TableHead>
-            <TableHead>INVITED</TableHead>
+            <TableHead>{t("columnEmail")}</TableHead>
+            <TableHead>{t("columnRole")}</TableHead>
+            <TableHead>{t("columnInvited")}</TableHead>
             <TableHead>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t("actions")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -63,9 +66,9 @@ export function PendingInvitesTable({
           {rows.map((invite) => (
             <TableRow key={invite.id}>
               <TableCell className="font-medium">{invite.email}</TableCell>
-              <TableCell className="capitalize text-muted-foreground">{invite.role}</TableCell>
+              <TableCell className="text-muted-foreground">{e(`workspaceRole.${invite.role}`)}</TableCell>
               <TableCell className="text-xs text-muted-foreground">
-                {resentId === invite.id ? "Resent just now" : invite.invitedAt}
+                {resentId === invite.id ? t("resentJustNow") : invite.invitedAt}
               </TableCell>
               <TableCell>
                 <span className="flex items-center justify-end gap-1">
@@ -73,18 +76,18 @@ export function PendingInvitesTable({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    aria-label={`Resend invitation to ${invite.email}`}
+                    aria-label={t("resendInvitationTo", { email: invite.email })}
                     onClick={() => resend(invite.id)}
                   >
                     <RotateCw className="size-4" />
-                    Resend
+                    {t("resend")}
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={`Revoke invitation for ${invite.email}`}
+                    aria-label={t("revokeInvitationFor", { email: invite.email })}
                     onClick={() => revoke(invite.id)}
                   >
                     <X className="size-4" />
