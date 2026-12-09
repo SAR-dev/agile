@@ -145,7 +145,9 @@ jobs:
           docker run --rm --network host -e DATABASE_URL "$IMAGE" node migrate.js
           usage="$(docker run --rm "$IMAGE" node cli.js help)"
           grep -q "Usage:" <<< "$usage"
-          docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 "$IMAGE"
+          # The standalone server binds to $HOSTNAME; with host networking that is
+          # the runner's hostname, not loopback, so pin it for the curl checks.
+          docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 -e HOSTNAME=127.0.0.1 "$IMAGE"
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:4000/api/health; then echo; break; fi
             if [ "$i" = 30 ]; then echo "App did not become healthy" >&2; exit 1; fi
