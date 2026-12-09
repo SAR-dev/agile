@@ -13,7 +13,7 @@
     "spaces": 1,
     "pages": 8,
     "versions": 16,
-    "comments": 8,
+    "comments": 10,
     "attachments": 2
   },
   "samples": {
@@ -36,7 +36,7 @@
     "emoji, RTL and CJK text",
     "duplicate attachment filenames",
     "hostile HTML in a page body",
-    "unknown Confluence macro (toc)",
+    "unknown Confluence macro (widget)",
     "page body over the description limits"
   ]
 }

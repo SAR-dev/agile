@@ -186,11 +186,11 @@ const STORAGE_BODIES = [
   `<ac:task-list><ac:task><ac:task-status>incomplete</ac:task-status><ac:task-body>do it</ac:task-body></ac:task></ac:task-list>`,
   `<p>Hostile: <script>alert(1)</script><a href="javascript:alert(1)">click</a><img src=x onerror="alert(1)" /></p>`,
   `<table><tbody><tr><th>Field</th><th>Value</th></tr><tr><td>owner</td><td>team-a</td></tr></tbody></table>`,
-  `<p>Unknown macro follows:</p><ac:structured-macro ac:name="toc" />`,
+  `<p>Unknown macro follows:</p><ac:structured-macro ac:name="widget" />`,
 ];
 
 const TRAP_SUMMARY = `Trap: trap-issue with an emoji 🚀, RTL שלום, CJK 漢字 and a very long title ${"x".repeat(240)}`;
-const TRAP_BODY = `<p>Long page body: ${"lorem ipsum ".repeat(500)}</p>`;
+const TRAP_BODY = `<p>Long page body: ${"lorem ipsum ".repeat(2000)}</p>`;
 
 export function buildModel(size: Size, seed: number): DemoModel {
   const random = rng(seed);
@@ -209,7 +209,9 @@ export function buildModel(size: Size, seed: number): DemoModel {
   for (let i = 1; i <= count.jiraIssues; i += 1) {
     const type = i === 1 ? "Epic" : types[i % types.length];
     const isSubtask = type === "Sub-task";
-    const parentKey = isSubtask ? `ENG-${Math.max(1, i - 2)}` : undefined;
+    // One sub-task deliberately has another sub-task as its parent (a trap).
+    const parentIndex = i % 14 === 6 && i > 7 ? i - 7 : i - 2;
+    const parentKey = isSubtask ? `ENG-${Math.max(1, parentIndex)}` : undefined;
     // Deliberate traps in the first few issues.
     const priority = i === 2 ? "Blocker" : priorities[i % priorities.length];
     const summary = i === 3 ? TRAP_SUMMARY : `${type} ${i}: migrate demo data`;
@@ -246,7 +248,15 @@ export function buildModel(size: Size, seed: number): DemoModel {
                 { id: "l-3", type: { name: "Relates", inward: "relates to", outward: "relates to" }, outwardIssue: { key: "ENG-5" } },
                 { id: "l-4", type: { name: "Blocks", inward: "is blocked by", outward: "blocks" }, outwardIssue: { key: "ENG-5" } },
               ]
-            : undefined,
+            : i === 6
+              ? [
+                  {
+                    id: "l-self",
+                    type: { name: "Relates", inward: "relates to", outward: "relates to" },
+                    outwardIssue: { key: `ENG-${i}` },
+                  },
+                ]
+              : undefined,
         attachment:
           i % 4 === 0
             ? [
@@ -264,7 +274,15 @@ export function buildModel(size: Size, seed: number): DemoModel {
   for (let i = 1; i <= count.confluencePages; i += 1) {
     const id = String(200 + i * 10);
     const parentId = i === 1 ? null : String(200 + Math.max(1, i - 2) * 10);
-    const body = i === count.confluencePages ? TRAP_BODY : pick(STORAGE_BODIES);
+    // Force the traps: hostile HTML, an unknown macro and an over-limit body.
+    const body =
+      i === count.confluencePages
+        ? TRAP_BODY
+        : i === 5
+          ? (STORAGE_BODIES[5] as string)
+          : i === 6
+            ? (STORAGE_BODIES[7] as string)
+            : pick(STORAGE_BODIES);
     const versions = [
       { number: 1, message: "Initial", by: CONFLUENCE_USERS.writer, when: iso(-30 + i), body: `<p>First version of page ${i}.</p>` },
       { number: 2, message: "Update", by: CONFLUENCE_USERS.admin, when: iso(-20 + i), body },
@@ -281,6 +299,18 @@ export function buildModel(size: Size, seed: number): DemoModel {
           ? [
               { id: `pc-${i}-1`, author: CONFLUENCE_USERS.writer, body: `<p>Page comment ${i}</p>`, created: iso(-10 + i), parentId: null },
               { id: `pc-${i}-2`, author: CONFLUENCE_USERS.admin, body: `<p>Reply ${i}</p>`, created: iso(-9 + i), parentId: `pc-${i}-1` },
+              // Every fourth page has a reply to a reply (a trap).
+              ...(i % 4 === 0
+                ? [
+                    {
+                      id: `pc-${i}-3`,
+                      author: CONFLUENCE_USERS.writer,
+                      body: `<p>Reply to reply ${i}</p>`,
+                      created: iso(-8 + i),
+                      parentId: `pc-${i}-2`,
+                    },
+                  ]
+                : []),
             ]
           : [],
       attachments: i % 3 === 0 ? [{ id: `pa-${i}`, filename: "diagram.png", mediaType: "image/png", size: 68, version: 1 }] : [],
@@ -369,7 +399,7 @@ export function renderFixtures(model: DemoModel): Record<string, string> {
       "emoji, RTL and CJK text",
       "duplicate attachment filenames",
       "hostile HTML in a page body",
-      "unknown Confluence macro (toc)",
+      "unknown Confluence macro (widget)",
       "page body over the description limits",
     ],
   };

@@ -749,6 +749,19 @@
       },
       "customfield_10016": 0,
       "duedate": null,
+      "issuelinks": [
+        {
+          "id": "l-self",
+          "type": {
+            "name": "Relates",
+            "inward": "relates to",
+            "outward": "relates to"
+          },
+          "outwardIssue": {
+            "key": "ENG-6"
+          }
+        }
+      ],
       "comment": {
         "comments": [
           {
@@ -2651,7 +2664,7 @@
         ]
       },
       "parent": {
-        "key": "ENG-18"
+        "key": "ENG-13"
       },
       "customfield_10016": 2,
       "duedate": null,

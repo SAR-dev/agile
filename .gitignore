@@ -48,3 +48,4 @@ next-env.d.ts
 /graphify-out/
 tests/import/fixtures/demo/medium/
 tests/import/fixtures/demo/large/
+import.js

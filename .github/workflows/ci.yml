@@ -145,6 +145,8 @@ jobs:
           docker run --rm --network host -e DATABASE_URL "$IMAGE" node migrate.js
           usage="$(docker run --rm "$IMAGE" node cli.js help)"
           grep -q "Usage:" <<< "$usage"
+          # The importer is a TypeScript bundle loaded by the plain-JS CLI.
+          docker run --rm "$IMAGE" node cli.js import --help | grep -q "node cli.js import"
           # The standalone server binds to $HOSTNAME; with host networking that is
           # the runner's hostname, not loopback, so pin it for the curl checks.
           docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 -e HOSTNAME=127.0.0.1 "$IMAGE"
