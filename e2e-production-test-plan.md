@@ -11,7 +11,7 @@
 
 | Area                     | State                                                                                                                                                                                                                                                                                                             |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E2E suite                | 82 tests passing + 1 load test skipped locally, 20 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 295 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.             |
+| E2E suite                | 87 tests passing + 1 load test skipped locally, 21 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 298 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.             |
 | Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: P1 account/wiki/list scenarios. K8 fuzz and K9 load checks are complete. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
 | Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                           |
 | Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                                |
@@ -128,15 +128,15 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 
 ### H. Search, notifications, account
 
-| ID  | Pri | Scenario                                                                                                   | Status |
-| --- | --- | ---------------------------------------------------------------------------------------------------------- | ------ |
-| H1  | P0  | Full-text search for issues and pages; exact key redirects; wiki pages the user cannot access never appear | ✅     |
-| H2  | P1  | `⌘K` palette: search, jump actions                                                                         | ✅     |
-| H3  | P0  | Notification bell → inbox: unread count, mark one / all read, links open the right item                    | ✅     |
-| H4  | P1  | Notification preferences (in-app/email) are respected: a muted event sends no email                        | ❌     |
-| H5  | P0  | Notification **email is actually delivered** by the worker (assignment/mention)                            | ✅     |
-| H6  | P1  | Profile: change name, upload avatar (type/size checks)                                                     | ❌     |
-| H7  | P1  | Sessions table lists current session; **revoke another session and that browser is signed out**            | ❌     |
+| ID  | Pri | Scenario                                                                                                   | Status                                           |
+| --- | --- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| H1  | P0  | Full-text search for issues and pages; exact key redirects; wiki pages the user cannot access never appear | ✅                                               |
+| H2  | P1  | `⌘K` palette: search, jump actions                                                                         | ✅                                               |
+| H3  | P0  | Notification bell → inbox: unread count, mark one / all read, links open the right item                    | ✅                                               |
+| H4  | P1  | Notification preferences (in-app/email) are respected: a muted event sends no email                        | ✅ `account-admin-p1.spec`                       |
+| H5  | P0  | Notification **email is actually delivered** by the worker (assignment/mention)                            | ✅                                               |
+| H6  | P1  | Profile: change name, upload avatar (type/size checks)                                                     | ✅ name/timezone persist; avatar validation only |
+| H7  | P1  | Sessions table lists current session; **revoke another session and that browser is signed out**            | ✅ `account-admin-p1.spec`                       |
 
 ### I. System admin
 
@@ -149,9 +149,9 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | I5  | P0  | **Reset 2FA**: user can log in without TOTP and re-enrol                                                                                            | ✅                                                              |
 | I6  | P0  | **Archive workspace**: members lose access to pages **and** to direct server-action / attachment-download calls (see §4 B2)                         | ✅ `tenant-isolation.spec`                                      |
 | I7  | P0  | Restore workspace returns access                                                                                                                    | ✅                                                              |
-| I8  | P1  | Set / clear attachment quota; the next upload over quota fails                                                                                      | 🟡                                                              |
+| I8  | P1  | Set / clear attachment quota; the next upload over quota fails                                                                                      | ✅ UI + upload enforcement                                      |
 | I9  | P0  | Announcement: publish, appears for signed-in users, **deactivate** removes it, expired `endsAt` hides it, signed-out never sees it                  | ✅ `admin-lifecycle.spec`                                       |
-| I10 | P1  | Health page reflects DB / storage / job queue; shows "down" when storage is stopped                                                                 | ❌                                                              |
+| I10 | P1  | Health page reflects DB / storage / job queue; shows "down" when storage is stopped                                                                 | ✅ page + service down-state tests                              |
 | I11 | P0  | **Audit trail**: each admin action above creates an `admin_audit` row and it is visible in the admin overview                                       | ✅                                                              |
 | I12 | P0  | Admin without membership can open any workspace; opening is audited (deduped per minute)                                                            | ✅                                                              |
 | I13 | P0  | Admin cannot self-promote or promote others from any HTTP/UI path (only `cli.js`)                                                                   | ✅                                                              |
@@ -245,7 +245,7 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 
 1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
 2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. All P0 scenarios are covered, including the browser conflict check for E3.
-3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 82 e2e tests pass locally (load test skipped outside CI) and 295 unit/integration tests pass.
+3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 87 e2e tests pass locally (load test skipped outside CI) and 298 unit/integration tests pass.
 4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
 5. ✅ **Production verification.** K1–K6, K7 and the 503 health check passed on an isolated release-image stack behind Caddy/TLS (see below). K8 and K9 are complete.
 
@@ -262,6 +262,7 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 | `e2e/wiki-lifecycle.spec.ts`     | G1–G4                               |
 | `e2e/board-dnd.spec.ts`          | F1, F2, F4                          |
 | `e2e/notifications.spec.ts`      | H1, H3, H5, E5                      |
+| `e2e/account-admin-p1.spec.ts`   | H4, H6, H7, I8, I10                 |
 | `e2e/issue-flow-p0.spec.ts`      | E2, E4, E5, E13                     |
 | `e2e/prod-smoke.spec.ts`         | J3, K2 (CSP), F9 (500-issue scale)  |
 | `e2e/load.spec.ts`               | K9 (50 concurrent users)            |
@@ -292,3 +293,11 @@ Two production-only defects were found and fixed during these checks: `cli.js cr
 ### K9 result
 
 `e2e/load.spec.ts` seeds a 500-issue project, creates 50 distinct sessions and fires 50 concurrent GETs at board, issue list and search. Against `pnpm start` the measured p95 was 1.8–3.3 s with zero 5xx; the assertion requires < 5 s by default (`K9_P95_MS` overrides it). The test is opt-in via `E2E_LOAD=1` (set in CI) because `next dev` is substantially slower.
+
+### Account/admin P1 result
+
+`e2e/account-admin-p1.spec.ts` covers H4 (muted email channel keeps the in-app notification without mail), H6 (persisted name/timezone plus avatar type/size checks), H7 (current-session marker and remote revoke), I8 (admin quota set/clear UI) and I10 (health page sections). `tests/admin/health.test.ts` covers down-state branches of `getSystemHealth`. Two product fixes were needed: profile name/timezone now persist via `updateProfileAction`, and notification preference actions revalidate `/account/notifications` so toggles survive a reload.
+
+### Account/admin P1 result
+
+`e2e/account-admin-p1.spec.ts` covers H4 (muted email channel keeps the in-app notification without mail), H6 (persisted name/timezone plus avatar type/size checks), H7 (current-session marker and remote revoke), I8 (admin quota set/clear UI) and I10 (health page sections). `tests/admin/health.test.ts` covers down-state branches of `getSystemHealth`. Two product fixes were needed: profile name/timezone now persist via `updateProfileAction`, and notification preference actions revalidate `/account/notifications` so toggles survive a reload.
