@@ -18,6 +18,9 @@ RUN v="$(printf '%s' "$APP_VERSION" | tr -c 'A-Za-z0-9._-' '-')" \
  && sed -i "s/__APP_VERSION__/${v}/" public/sw.js \
  && grep -q "const VERSION = \"${v}\"" public/sw.js
 RUN pnpm build
+# The importer shares TypeScript with the app but cli.js is plain CommonJS in the
+# image, so bundle it into one import.js that cli.js can require.
+RUN pnpm import:build
 
 FROM base AS runner
 ENV NODE_ENV=production PORT=4000
@@ -29,7 +32,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 # Standalone tracing omits modules used only by the plain-JS CLI/migrate/worker entrypoints.
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
+COPY --chown=nextjs:nodejs migrate.js worker.js cli.js import.js ./
 COPY --chown=nextjs:nodejs db/migrations ./db/migrations
 
 USER nextjs

@@ -33,7 +33,19 @@ const usage = `Usage:
   node cli.js test-email --to <email>
   node cli.js promote-admin --email <email>
   node cli.js demote-admin --email <email>
-  node cli.js setup-admin-2fa --email <email> [--reset true]`;
+  node cli.js setup-admin-2fa --email <email> [--reset true]
+  node cli.js import --source jira|confluence --input <dir> --workspace <slug> [--dry-run]`;
+
+/** The importer is TypeScript; the image ships it as a single bundled import.js. */
+async function runImportCommand(argv) {
+  let runImport;
+  try {
+    ({ runImport } = require("./import.js"));
+  } catch {
+    throw new Error("The import bundle is missing. Build it with `pnpm import:build` (the Docker image includes it).");
+  }
+  process.exitCode = await runImport(argv);
+}
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -254,7 +266,10 @@ async function setupAdmin2fa(args) {
 }
 
 async function main() {
-  const { command, args } = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  // The importer has boolean flags, so it parses its own arguments.
+  if (argv[0] === "import") return runImportCommand(argv.slice(1));
+  const { command, args } = parseArgs(argv);
   if (command === "--help" || command === "help") {
     process.stdout.write(`${usage}\n`);
     return;

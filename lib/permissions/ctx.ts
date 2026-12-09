@@ -5,12 +5,13 @@ import { memberships, workspaces } from "@/db/schema/workspaces";
 import { getSession } from "@/lib/auth/session";
 import type { Ctx, WorkspaceRole } from "./can";
 
-/** Loads the session and the user's memberships once per request. */
-export async function getCtx(): Promise<Ctx | null> {
-  const session = await getSession();
-  if (!session || session.mfaPending) return null;
-
-  const [account] = await db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, session.userId)).limit(1);
+/**
+ * Builds the request context for a user: their role per workspace, with
+ * archived workspaces excluded unless they are a system admin. Shared by the
+ * web session path and the CLI, which has no session.
+ */
+export async function loadCtxForUser(userId: string): Promise<Ctx> {
+  const [account] = await db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, userId)).limit(1);
   const isAdmin = account?.systemRole === "admin";
 
   // Archived workspaces must disappear from every query that goes through the
@@ -21,7 +22,7 @@ export async function getCtx(): Promise<Ctx | null> {
     .select({ workspaceId: memberships.workspaceId, role: memberships.role })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(isAdmin ? eq(memberships.userId, session.userId) : and(eq(memberships.userId, session.userId), isNull(workspaces.archivedAt)));
+    .where(isAdmin ? eq(memberships.userId, userId) : and(eq(memberships.userId, userId), isNull(workspaces.archivedAt)));
 
   const map = new Map<string, WorkspaceRole>();
   for (const row of rows) {
@@ -29,5 +30,12 @@ export async function getCtx(): Promise<Ctx | null> {
       map.set(row.workspaceId, row.role);
     }
   }
-  return { userId: session.userId, memberships: map, systemRole: account?.systemRole ?? "user" };
+  return { userId, memberships: map, systemRole: account?.systemRole ?? "user" };
+}
+
+/** Loads the session and the user's memberships once per request. */
+export async function getCtx(): Promise<Ctx | null> {
+  const session = await getSession();
+  if (!session || session.mfaPending) return null;
+  return loadCtxForUser(session.userId);
 }

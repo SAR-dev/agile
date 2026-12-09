@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "name": "Demo Sprint 1",
+    "state": "closed",
+    "startDate": "2026-11-11T09:00:00.000Z",
+    "endDate": "2026-11-25T09:00:00.000Z",
+    "goal": "Finish the demo import"
+  },
+  {
+    "id": 2,
+    "name": "Demo Sprint 2",
+    "state": "active",
+    "startDate": "2026-11-26T09:00:00.000Z",
+    "endDate": "2026-12-10T09:00:00.000Z",
+    "goal": "Ship it"
+  }
+]

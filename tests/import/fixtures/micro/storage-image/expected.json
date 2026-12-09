@@ -1,0 +1,39 @@
+{
+  "json": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "See the image "
+          },
+          {
+            "type": "text",
+            "text": " and the "
+          },
+          {
+            "type": "text",
+            "text": "Other page",
+            "marks": [
+              {
+                "type": "link",
+                "attrs": {
+                  "href": "#"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      }
+    ]
+  },
+  "warnings": [
+    "image.unresolved"
+  ]
+}

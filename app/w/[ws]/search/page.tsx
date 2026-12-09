@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
+import { resolveImportedKey } from "@/lib/import/old-keys";
 import * as issueService from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -51,6 +52,9 @@ export default async function SearchPage({
   if (parseIssueKey(q)) {
     const exact = await issueService.getByKey(ctx, workspace.id, q).catch(() => null);
     if (exact) redirect(`/w/${workspace.slug}/issues/${formatIssueKey(exact.projectKey, exact.number)}`);
+    // An old Jira key from a migration resolves to the imported issue.
+    const imported = await resolveImportedKey(workspace.id, q);
+    if (imported) redirect(`/w/${workspace.slug}/issues/${imported}`);
   }
 
   const [hits, projects, spaces, members] = await Promise.all([

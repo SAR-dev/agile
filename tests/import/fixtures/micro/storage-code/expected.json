@@ -1,0 +1,20 @@
+{
+  "json": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "codeBlock",
+        "attrs": {
+          "language": "js"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "const a = 1 < 2;"
+          }
+        ]
+      }
+    ]
+  },
+  "warnings": []
+}

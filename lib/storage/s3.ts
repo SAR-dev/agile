@@ -118,6 +118,11 @@ export async function deleteObject(key: string): Promise<void> {
   await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
 }
 
+/** Server-side upload, used by the importer for bytes it fetched itself. */
+export async function putObject(key: string, body: Buffer, contentType: string): Promise<void> {
+  await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: body, ContentType: contentType, ContentLength: body.length }));
+}
+
 /**
  * Presigned PUT for the browser. `contentLength` and `contentType` are signed
  * as conditions, so a browser cannot upload a different size or type than the

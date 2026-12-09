@@ -34,7 +34,7 @@ export async function resetTestDb(): Promise<void> {
     throw new Error(`Refusing to reset: connected to ${String(actual)}, expected ${expected}`);
   }
   await testDb.execute(
-    sql`TRUNCATE TABLE invites, memberships, workspaces, labels, projects, stars, space_members, spaces, sessions, users RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE TABLE import_refs, import_runs, invites, memberships, workspaces, labels, projects, stars, space_members, spaces, sessions, users RESTART IDENTITY CASCADE`,
   );
   // Built-in templates are global seed data (workspace_id = null); the TRUNCATE above
   // cascades to page_templates, so reseed them (the statement is idempotent).
