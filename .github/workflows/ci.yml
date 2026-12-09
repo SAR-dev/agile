@@ -25,7 +25,7 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 # Third-party actions are pinned to a commit SHA (the comment names the release);
-# Dependabot (.github/dependabot.yml) proposes updates.
+# Bump a pin by hand when a release needs it.
 jobs:
   static:
     name: Lint and typecheck

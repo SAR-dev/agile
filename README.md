@@ -98,7 +98,7 @@ The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e` ne
 
 - `.github/workflows/ci.yml` is the only workflow. On every push to `main`/`develop` and every pull request it runs, in parallel: `static` (Biome, typegen, typecheck), `unit` (Vitest with Postgres and RustFS), `docker` (build the image, then run its migration, CLI and app boot as a smoke test), `screenshots` (capture all routes against the mock endpoints) and `e2e` (production build, then Playwright with Postgres, RustFS and Mailpit). The `CI passed` job fails unless all of them succeeded; it is the one check branch protection needs.
 - Publishing a GitHub release runs the same workflow on the tagged commit. `release-guard` requires a `vX.Y.Z[-suffix]` tag on a commit that is on `main`; once `CI passed` is green, `publish-image` uses `scripts/release.sh` to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases).
-- Actions are pinned to commit SHAs; `.github/dependabot.yml` proposes updates weekly.
+- Actions are pinned to commit SHAs; bump a pin by hand when a release needs it.
 
 ## Documentation
 
