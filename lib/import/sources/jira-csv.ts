@@ -7,29 +7,11 @@
  * case-insensitively; anything unmapped is reported, never guessed.
  */
 import { parseCsv } from "@/lib/import/csv";
+import type { JiraReadResult, JiraSourceIssue } from "@/lib/import/jira-model";
 import type { ImportWarning } from "@/lib/import/types";
 
-export type CsvIssue = {
-  key: string;
-  projectKey: string;
-  number: number;
-  summary: string;
-  typeName: string;
-  statusName: string;
-  priorityName: string;
-  assigneeName: string | null;
-  reporterName: string | null;
-  created: string | null;
-  updated: string | null;
-  labels: string[];
-  comments: string[];
-  sprintName: string | null;
-  parentKey: string | null;
-  description: string | null;
-  storyPoints: number | null;
-};
-
-export type CsvReadResult = { projectKey: string; issues: CsvIssue[]; warnings: ImportWarning[] };
+export type CsvIssue = JiraSourceIssue;
+export type CsvReadResult = JiraReadResult & { warnings: ImportWarning[] };
 
 const KNOWN_COLUMNS = new Set([
   "issue key",
@@ -108,8 +90,8 @@ export function readJiraCsv(text: string): CsvReadResult {
       typeName: column(record, ["issue type"])?.trim() ?? "Task",
       statusName: column(record, ["status"])?.trim() ?? "To Do",
       priorityName: column(record, ["priority"])?.trim() ?? "Medium",
-      assigneeName: column(record, ["assignee"])?.trim() || null,
-      reporterName: column(record, ["reporter"])?.trim() || null,
+      assignee: column(record, ["assignee"])?.trim() ? { displayName: column(record, ["assignee"])?.trim() ?? "" } : null,
+      reporter: column(record, ["reporter"])?.trim() ? { displayName: column(record, ["reporter"])?.trim() ?? "" } : null,
       created: parseDate(column(record, ["created"])),
       updated: parseDate(column(record, ["updated"])),
       labels: (column(record, ["labels"]) ?? "")

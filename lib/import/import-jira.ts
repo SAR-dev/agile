@@ -6,19 +6,26 @@
  * run. Historical authors/timestamps are kept with direct inserts; the service
  * layer always stamps the caller and `now()`.
  */
-import { and, desc, eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
+import { attachments as attachmentTable } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
+import { users } from "@/db/schema/identity";
 import { importRefs } from "@/db/schema/import";
-import { issueEvents, issueLabels, issues, issueWatchers } from "@/db/schema/issues";
+import { issueEvents, issueLabels, issueLinks, issues, issueWatchers } from "@/db/schema/issues";
 import { labels, projects } from "@/db/schema/projects";
-import { sprints } from "@/db/schema/sprints";
+import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
+import { memberships } from "@/db/schema/workspaces";
+import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
 import { wikiMarkupToHtml } from "@/lib/import/convert/wiki-markup";
-import type { CsvIssue, CsvReadResult } from "@/lib/import/sources/jira-csv";
+import type { JiraReadResult, JiraSourceIssue } from "@/lib/import/jira-model";
 import type { ImportWarning } from "@/lib/import/types";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
+import { putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
 
 type IssueStatus = "todo" | "in_progress" | "done";
@@ -64,6 +71,8 @@ export type ImportContext = {
   workspace: { id: string; slug: string; name: string };
   update: boolean;
   fallbackUserEmail?: string;
+  /** Create deactivated placeholder users for unknown authors (decision D2). */
+  createUsers?: boolean;
 };
 
 export type ImportOutcome = {
@@ -84,6 +93,36 @@ function richText(source: string): { json: unknown; text: string } {
   return { json, text };
 }
 
+/**
+ * Existing account for an email; with --create-users, a deactivated
+ * placeholder account with a membership (decision D2); otherwise the operator.
+ */
+async function resolveAuthor(
+  email: string | undefined,
+  displayName: string,
+  fallbackId: string,
+  options: { createUsers: boolean; workspaceId: string },
+): Promise<string> {
+  const normalised = email?.trim().toLowerCase();
+  if (!normalised) return fallbackId;
+  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, normalised)).limit(1);
+  if (user) return user.id;
+  if (!options.createUsers) return fallbackId;
+
+  const [created] = await db
+    .insert(users)
+    .values({ email: normalised, name: displayName.slice(0, 80) || "Imported user", deactivatedAt: now() })
+    .onConflictDoNothing()
+    .returning({ id: users.id });
+  const id = created?.id ?? (await db.select({ id: users.id }).from(users).where(eq(users.email, normalised)).limit(1))[0]?.id;
+  if (!id) return fallbackId;
+  await db
+    .insert(memberships)
+    .values({ workspaceId: options.workspaceId, userId: id, role: "member", joinedAt: now() })
+    .onConflictDoNothing();
+  return id;
+}
+
 async function refFor(workspaceId: string, source: string, externalId: string): Promise<string | null> {
   const [row] = await db
     .select({ entityId: importRefs.entityId })
@@ -93,7 +132,7 @@ async function refFor(workspaceId: string, source: string, externalId: string): 
   return row?.entityId ?? null;
 }
 
-export async function importJiraCsv(context: ImportContext, csv: CsvReadResult): Promise<ImportOutcome> {
+export async function importJiraIssues(context: ImportContext, csv: JiraReadResult): Promise<ImportOutcome> {
   const outcome: ImportOutcome = {
     created: 0,
     skipped: 0,
@@ -104,7 +143,7 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
   const reporterId = context.ctx.userId;
   const warn = (warning: ImportWarning) => outcome.warnings.push(warning);
 
-  const byProject = new Map<string, CsvIssue[]>();
+  const byProject = new Map<string, JiraSourceIssue[]>();
   for (const issue of csv.issues) {
     const list = byProject.get(issue.projectKey) ?? [];
     list.push(issue);
@@ -147,15 +186,91 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
       continue;
     }
 
+    // --- sprints from the source (Agile API) ------------------------------------
+    const sprintById = new Map<string, typeof sprints.$inferSelect>();
+    let activeSeen = false;
+    for (const source of csv.sprints ?? []) {
+      const externalId = `sprint:${sourceKey}:${source.externalId}`;
+      let sprintId = await refFor(context.workspace.id, "jira", externalId);
+      if (!sprintId) {
+        let state: "planned" | "active" | "completed" =
+          source.state === "closed" ? "completed" : source.state === "active" ? "active" : "planned";
+        if (state === "active" && activeSeen) {
+          state = "planned";
+          warn({
+            code: "sprint.multiple-active",
+            message: `"${source.name}" is a second active sprint; imported as planned`,
+            item: source.name,
+          });
+        }
+        if (state === "active") activeSeen = true;
+        const [sprint] = await db
+          .insert(sprints)
+          .values({
+            projectId,
+            name: source.name,
+            goal: source.goal ?? null,
+            startDate: source.startDate ? source.startDate.slice(0, 10) : null,
+            endDate: source.endDate ? source.endDate.slice(0, 10) : null,
+            state,
+            startedAt: source.startDate ? new Date(source.startDate) : null,
+            completedAt: source.completeDate ? new Date(source.completeDate) : null,
+          })
+          .returning();
+        if (sprint) {
+          sprintId = sprint.id;
+          await db
+            .insert(importRefs)
+            .values({ workspaceId: context.workspace.id, source: "jira", externalId, entityType: "sprint", entityId: sprintId })
+            .onConflictDoNothing();
+          outcome.counts.sprints = (outcome.counts.sprints ?? 0) + 1;
+        }
+      }
+      if (sprintId) {
+        const [row] = await db.select().from(sprints).where(eq(sprints.id, sprintId)).limit(1);
+        if (row) sprintById.set(sprintId, row);
+      }
+    }
+
     // Sub-tasks need their parent at insert time (a DB check), so they go last.
-    const isSubtask = (issue: CsvIssue) => (TYPE[issue.typeName.toLowerCase()] ?? "task") === "subtask";
+    const isSubtask = (issue: JiraSourceIssue) => (TYPE[issue.typeName.toLowerCase()] ?? "task") === "subtask";
     const ordered = [...projectIssues].sort(
       (a, b) => Number(isSubtask(a)) - Number(isSubtask(b)) || (a.created ?? "").localeCompare(b.created ?? "") || a.number - b.number,
     );
+    const authorOptions = { createUsers: context.createUsers ?? false, workspaceId: context.workspace.id };
     for (const source of ordered) {
+      const description = source.descriptionJson
+        ? { json: source.descriptionJson, text: source.descriptionText ?? "" }
+        : source.description
+          ? richText(source.description)
+          : null;
+      const issueReporterId = await resolveAuthor(
+        source.reporter?.email,
+        source.reporter?.displayName ?? "Unknown",
+        reporterId,
+        authorOptions,
+      );
       // --- issue -----------------------------------------------------------------
-      if (await refFor(context.workspace.id, "jira", `issue:${source.key}`)) {
-        outcome.skipped += 1;
+      const existingIssueId = await refFor(context.workspace.id, "jira", `issue:${source.key}`);
+      if (existingIssueId) {
+        if (!context.update) {
+          outcome.skipped += 1;
+          continue;
+        }
+        // --update re-applies the source fields; history rows stay as they are.
+        await db
+          .update(issues)
+          .set({
+            title: source.summary.slice(0, 255),
+            status: STATUS[source.statusName.toLowerCase()] ?? "todo",
+            priority: PRIORITY[source.priorityName.toLowerCase()] ?? "medium",
+            descriptionJson: description?.json as Record<string, unknown> | null,
+            descriptionText: description?.text ?? null,
+            estimate: source.storyPoints === null ? null : source.storyPoints.toFixed(1),
+            reporterId: issueReporterId,
+          })
+          .where(eq(issues.id, existingIssueId));
+        outcome.counts.updated = (outcome.counts.updated ?? 0) + 1;
         continue;
       }
       try {
@@ -178,7 +293,6 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
             .set({ nextIssueNumber: allocated + 1 })
             .where(eq(projects.id, projectId));
 
-          const description = source.description ? richText(source.description) : null;
           let type = TYPE[source.typeName.toLowerCase()] ?? "task";
           let parentId: string | null = null;
           if (type === "subtask") {
@@ -207,7 +321,7 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
               status: STATUS[source.statusName.toLowerCase()] ?? "todo",
               priority: PRIORITY[source.priorityName.toLowerCase()] ?? "medium",
               assigneeId: null,
-              reporterId,
+              reporterId: issueReporterId,
               estimate: source.storyPoints === null ? null : source.storyPoints.toFixed(1),
               rank,
               createdAt: source.created ? new Date(source.created) : now(),
@@ -236,16 +350,63 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
             if (label) await tx.insert(issueLabels).values({ issueId, labelId: label.id }).onConflictDoNothing();
           }
 
-          for (const body of source.comments) {
-            const rich = richText(body);
+          const commentRows = source.commentDetails?.length
+            ? source.commentDetails.map((comment) => ({
+                bodyJson: comment.bodyJson,
+                bodyText: comment.bodyText,
+                authorEmail: comment.author?.email,
+                authorName: comment.author?.displayName,
+                createdAt: comment.createdAt ? new Date(comment.createdAt) : now(),
+              }))
+            : source.comments.map((body) => {
+                const rich = richText(body);
+                return {
+                  bodyJson: rich.json as Record<string, unknown>,
+                  bodyText: rich.text || body,
+                  authorEmail: undefined,
+                  authorName: undefined,
+                  createdAt: source.updated ? new Date(source.updated) : now(),
+                };
+              });
+          for (const comment of commentRows) {
+            const authorId = await resolveAuthor(comment.authorEmail, comment.authorName ?? "Unknown", reporterId, authorOptions);
             await tx.insert(comments).values({
               issueId,
-              authorId: reporterId,
-              bodyJson: rich.json as Record<string, unknown>,
-              bodyText: rich.text || body,
-              createdAt: source.updated ? new Date(source.updated) : now(),
+              authorId,
+              bodyJson: comment.bodyJson,
+              bodyText: comment.bodyText,
+              createdAt: comment.createdAt,
             });
             outcome.counts.comments = (outcome.counts.comments ?? 0) + 1;
+          }
+
+          for (const attachment of source.attachments ?? []) {
+            try {
+              const sniffed = await fileTypeFromBuffer(attachment.bytes);
+              if (sniffed && SNIFFED_BLOCKED_EXTENSIONS.has(sniffed.ext)) {
+                warn({ code: "attachment.blocked", message: `${attachment.filename} is an executable file`, item: source.key });
+                continue;
+              }
+              const id = randomUUID();
+              const storageKey = `${context.workspace.id}/${issueId}/${id}-${attachment.filename.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120)}`;
+              const mime =
+                sniffed?.mime ?? EXTENSION_MIME[attachment.filename.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
+              await putObject(storageKey, attachment.bytes, mime);
+              await tx.insert(attachmentTable).values({
+                id,
+                workspaceId: context.workspace.id,
+                uploaderId: reporterId,
+                issueId,
+                filename: attachment.filename,
+                mimeType: mime,
+                sizeBytes: attachment.bytes.length,
+                storageKey,
+                status: "ready",
+              });
+              outcome.counts.attachments = (outcome.counts.attachments ?? 0) + 1;
+            } catch (error) {
+              warn({ code: "attachment.failed", message: (error as Error).message.slice(0, 120), item: source.key });
+            }
           }
 
           await tx
@@ -286,7 +447,26 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
           }
         }
       }
-      if (source.sprintName) {
+      if (source.sprintExternalId) {
+        const sprintId = await refFor(context.workspace.id, "jira", `sprint:${sourceKey}:${source.sprintExternalId}`);
+        const sprint = sprintId ? sprintById.get(sprintId) : undefined;
+        if (sprintId && sprint) {
+          await db.update(issues).set({ sprintId }).where(eq(issues.id, issueId));
+          const done = sprint.state === "completed";
+          await db
+            .insert(sprintIssueHistory)
+            .values({
+              sprintId,
+              issueId,
+              addedAt: sprint.startedAt ?? new Date(source.created ?? Date.now()),
+              removedAt: done ? (sprint.completedAt ?? sprint.updatedAt) : null,
+              outcome: done ? "incomplete_to_backlog" : null,
+              estimateAtAdd: source.storyPoints === null ? null : source.storyPoints.toFixed(1),
+            })
+            .onConflictDoNothing();
+          outcome.counts.sprintHistory = (outcome.counts.sprintHistory ?? 0) + 1;
+        }
+      } else if (source.sprintName) {
         let sprintId = await refFor(context.workspace.id, "jira", `sprint:${sourceKey}:${source.sprintName}`);
         if (!sprintId) {
           const [sprint] = await db
@@ -309,6 +489,48 @@ export async function importJiraCsv(context: ImportContext, csv: CsvReadResult):
           }
         }
         if (sprintId) await db.update(issues).set({ sprintId }).where(eq(issues.id, issueId));
+      }
+    }
+
+    // Decision D5: views show 50 issues and there is no pagination UI.
+    const [active] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(issues)
+      .where(and(eq(issues.projectId, projectId), isNull(issues.deletedAt), ne(issues.status, "done")));
+    if ((active?.n ?? 0) > 500) {
+      warn({
+        code: "project.large",
+        message: `Project ${sourceKey} has ${active?.n} active issues; views are limited to 50 without pagination. Split the project or archive old work (decision D5).`,
+      });
+    }
+
+    for (const source of ordered) {
+      const issueId = await refFor(context.workspace.id, "jira", `issue:${source.key}`);
+      if (!issueId) continue;
+      for (const link of source.links ?? []) {
+        const targetId = await refFor(context.workspace.id, "jira", `issue:${link.targetKey}`);
+        if (!targetId) {
+          warn({ code: "link.missing", message: `Linked issue ${link.targetKey} was not imported`, item: source.key });
+          continue;
+        }
+        const [from, to] = link.reverse ? [targetId, issueId] : [issueId, targetId];
+        try {
+          if (link.type === "relates") {
+            const [first, second] = [from, to].sort();
+            await db
+              .insert(issueLinks)
+              .values({ sourceIssueId: first, targetIssueId: second, type: "relates", createdBy: reporterId })
+              .onConflictDoNothing();
+          } else {
+            await db
+              .insert(issueLinks)
+              .values({ sourceIssueId: from, targetIssueId: to, type: link.type, createdBy: reporterId })
+              .onConflictDoNothing();
+          }
+          outcome.counts.links = (outcome.counts.links ?? 0) + 1;
+        } catch (error) {
+          warn({ code: "link.failed", message: (error as Error).message.slice(0, 120), item: source.key });
+        }
       }
     }
   }

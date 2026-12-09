@@ -29,6 +29,7 @@ type FixturePage = {
 type Fixtures = {
   project: { key: string };
   issues: Array<{ key: string; id: string; fields: Record<string, unknown> }>;
+  sprints: Array<{ id: number; name: string; state: string; startDate?: string; endDate?: string; goal?: string }>;
   space: { key: string; name: string };
   pages: FixturePage[];
 };
@@ -58,6 +59,7 @@ async function loadFixtures(fixturesDir: string): Promise<Fixtures> {
   return {
     project: await read("jira/project.json"),
     issues: await read("jira/issues.json"),
+    sprints: await read("jira/sprints.json"),
     space: await read("confluence/space.json"),
     pages: await read("confluence/pages.json"),
   };
@@ -67,6 +69,16 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
   const fixtures = await loadFixtures(options.fixturesDir);
   const faults = [...(options.faults ?? [])];
   const pageSize = options.pageSize ?? 2;
+  const serveIssue = (issue: Fixtures["issues"][number]) => ({
+    ...issue,
+    fields: {
+      ...issue.fields,
+      attachment: ((issue.fields as { attachment?: { id: string }[] }).attachment ?? []).map((attachment) => ({
+        ...attachment,
+        content: `/rest/api/3/attachment/content/${attachment.id}`,
+      })),
+    },
+  });
   const ancestorsOf = (page: FixturePage): { id: string; title: string }[] => {
     const chain: { id: string; title: string }[] = [];
     let current = page;
@@ -109,7 +121,7 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
       if (parts[3] === "search" && parts[4] === "jql") {
         const startAt = Number(url.searchParams.get("startAt") ?? 0);
         const maxResults = Number(url.searchParams.get("maxResults") ?? 50);
-        const slice = fixtures.issues.slice(startAt, startAt + maxResults);
+        const slice = fixtures.issues.slice(startAt, startAt + maxResults).map(serveIssue);
         return send(
           json(200, {
             issues: slice,
@@ -122,9 +134,40 @@ export async function createMockAtlassianServer(options: MockOptions): Promise<S
       }
       if (parts[3] === "issue" && parts[4]) {
         const issue = fixtures.issues.find((item) => item.key === parts[4] || item.id === parts[4]);
-        return issue ? send(json(200, issue)) : send(json(404, errorBody("Issue does not exist")));
+        return issue ? send(json(200, serveIssue(issue))) : send(json(404, errorBody("Issue does not exist")));
+      }
+      if (parts[3] === "attachment" && parts[4] === "content" && parts[5]) {
+        const attachment = fixtures.issues
+          .flatMap((issue) => (issue.fields as { attachment?: { id: string; filename: string }[] }).attachment ?? [])
+          .find((item) => item.id === parts[5]);
+        if (!attachment) return send(json(404, errorBody("Attachment does not exist")));
+        const body = attachment.filename.endsWith(".png") ? TINY_PNG : Buffer.from(`attachment ${attachment.filename}\n`);
+        response.writeHead(200, {
+          "content-type": attachment.filename.endsWith(".png") ? "image/png" : "text/plain",
+          "content-length": body.length,
+        });
+        response.end(body);
+        return;
       }
       return send(json(404, errorBody(`Unknown Jira path ${url.pathname}`)));
+    }
+
+    // --- Jira Agile (Jira Software) -------------------------------------------
+    if (parts[0] === "rest" && parts[1] === "agile" && parts[2] === "1.0") {
+      if (parts[3] === "board" && !parts[4]) return send(json(200, { values: [{ id: 1 }] }));
+      if (parts[3] === "board" && parts[5] === "sprint") {
+        return send(json(200, { values: fixtures.sprints, isLast: true }));
+      }
+      if (parts[3] === "sprint" && parts[4] && parts[5] === "issue") {
+        const sprintId = Number(parts[4]);
+        // Deterministic membership: first sprint gets the first half, the second the rest.
+        const half = Math.ceil(fixtures.issues.length / 2);
+        const keys = (sprintId === fixtures.sprints[0]?.id ? fixtures.issues.slice(0, half) : fixtures.issues.slice(half)).map((issue) => ({
+          key: issue.key,
+        }));
+        return send(json(200, { issues: keys }));
+      }
+      return send(json(404, errorBody(`Unknown Agile path ${url.pathname}`)));
     }
 
     // --- Confluence -----------------------------------------------------------

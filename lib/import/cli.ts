@@ -14,7 +14,8 @@ import { users } from "@/db/schema/identity";
 import { getCtx, loadCtxForUser } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 import { importConfluence } from "./import-confluence";
-import { importJiraCsv, verifyJiraImport } from "./import-jira";
+import { importJiraIssues, verifyJiraImport } from "./import-jira";
+import type { JiraReadResult } from "./jira-model";
 import type { NormalizedPage, NormalizedSpace } from "./normalized";
 import { planSource } from "./plan";
 import { formatPlan, writeReport } from "./report";
@@ -22,6 +23,7 @@ import { createAtlassianClient } from "./sources/atlassian";
 import { htmlExportToNormalized, readConfluenceHtmlExport } from "./sources/confluence-html";
 import { readConfluenceRest } from "./sources/confluence-rest";
 import { readJiraCsv } from "./sources/jira-csv";
+import { readJiraRest } from "./sources/jira-rest";
 import type { ImportOptions, ImportPlan, ImportReport, ImportSource, ImportWarning } from "./types";
 import { matchUsers, summariseMatches } from "./users";
 
@@ -37,7 +39,8 @@ const USAGE = [
   "  --report-dir <dir>        Where to write import-report-<timestamp>.json (default: cwd)",
   "  --space-key <key>         Confluence space key for HTML exports (default: DOCS)",
   "  --user <email>            Run as this user (the CLI has no session); must be a workspace owner",
-  "  --base-url <url>          Confluence REST base URL (default: read the HTML export in --input)",
+  "  --base-url <url>          Atlassian REST base URL (default: read the export in --input)",
+  "  --project <KEY>           Jira project key (required with --base-url for Jira)",
 ].join("\n");
 
 export type ParsedArgs = Partial<ImportOptions> & {
@@ -46,10 +49,21 @@ export type ParsedArgs = Partial<ImportOptions> & {
   spaceKey?: string;
   user?: string;
   baseUrl?: string;
+  project?: string;
 };
 
 const FLAGS = new Set(["--dry-run", "--create-users", "--update", "--verify", "--help", "-h"]);
-const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir", "--space-key", "--user", "--base-url"]);
+const VALUED = new Set([
+  "--source",
+  "--input",
+  "--workspace",
+  "--fallback-user",
+  "--report-dir",
+  "--space-key",
+  "--user",
+  "--base-url",
+  "--project",
+]);
 
 /** Strict `--flag value` parsing, same style as cli.js. */
 export function parseImportArgs(argv: string[]): ParsedArgs {
@@ -79,6 +93,7 @@ export function parseImportArgs(argv: string[]): ParsedArgs {
     if (token === "--space-key") parsed.spaceKey = value;
     if (token === "--user") parsed.user = value;
     if (token === "--base-url") parsed.baseUrl = value;
+    if (token === "--project") parsed.project = value;
   }
   return parsed;
 }
@@ -193,30 +208,44 @@ export async function runImport(argv: string[]): Promise<number> {
     console.log(`Created ${outcome.created}, skipped ${outcome.skipped}, failed ${outcome.failed}. Report: ${file}`);
     return outcome.failed > 0 ? 1 : 0;
   }
-  const csvText = await csvInput(inputDir);
-  if (!csvText) {
-    console.error(`No Jira CSV found at ${args.inputDir}. Export issues as CSV or pass a .csv file.`);
-    return 2;
-  }
-
   const workspace = await workspaceService.getBySlugScoped(ctx, args.workspace).catch(() => null);
   if (!workspace) {
     console.error(`Workspace "${args.workspace}" not found for this user.`);
     return 2;
   }
 
-  const csv = readJiraCsv(csvText);
-  console.log(`Read ${csv.issues.length} issues from CSV (${csv.warnings.length} warnings).`);
-  const outcome = await importJiraCsv(
+  let sourceResult: JiraReadResult;
+  if (args.baseUrl) {
+    if (!args.project) {
+      console.error("--project <KEY> is required when importing Jira over REST.");
+      return 2;
+    }
+    const client = createAtlassianClient({
+      baseUrl: args.baseUrl,
+      email: process.env.ATLASSIAN_EMAIL,
+      token: process.env.ATLASSIAN_TOKEN,
+    });
+    sourceResult = await readJiraRest(client, args.project, { storyPointsField: process.env.JIRA_STORY_POINTS_FIELD });
+  } else {
+    const csvText = await csvInput(inputDir);
+    if (!csvText) {
+      console.error(`No Jira CSV found at ${inputDir}. Export issues as CSV, pass a .csv file, or use --base-url.`);
+      return 2;
+    }
+    sourceResult = readJiraCsv(csvText);
+  }
+  console.log(`Read ${sourceResult.issues.length} issues (${sourceResult.warnings.length} warnings).`);
+
+  const outcome = await importJiraIssues(
     {
       ctx,
       workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name },
       update: args.update ?? false,
       fallbackUserEmail: args.fallbackUser,
+      createUsers: args.createUsers ?? false,
     },
-    csv,
+    sourceResult,
   );
-
   const report: ImportReport = {
     source: "jira",
     workspace: workspace.slug,
@@ -234,8 +263,8 @@ export async function runImport(argv: string[]): Promise<number> {
 
   if (args.verify) {
     const manifest = await manifestAt(inputDir);
-    const verified = await verifyJiraImport(workspace.id, csv.projectKey);
-    console.log(`Verify: ${verified.issues} issues and ${verified.comments} comments in ${csv.projectKey}.`);
+    const verified = await verifyJiraImport(workspace.id, sourceResult.projectKey);
+    console.log(`Verify: ${verified.issues} issues and ${verified.comments} comments in ${sourceResult.projectKey}.`);
     if (manifest?.jira?.issues !== undefined && verified.issues < manifest.jira.issues) {
       console.error(`Verify failed: expected at least ${manifest.jira.issues} issues.`);
       return 1;

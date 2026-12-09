@@ -71,6 +71,48 @@ People can install the workspace on their computer or phone (see `user-guide.md`
 
 **Removing the feature.** If it ever has to be disabled in an emergency, deploy an image whose `public/sw.js` unregisters itself (call `self.registration.unregister()` in `activate`). Merely deleting the file leaves already-installed workers running.
 
+## Migrating from Jira and Confluence
+
+The importer and its design are documented in `jira-confluence-migration.md`. It runs on the server like `create-workspace`, never over HTTP.
+
+**Prerequisites**
+
+- Source credentials in the environment only: `ATLASSIAN_BASE_URL`, `ATLASSIAN_EMAIL`, `ATLASSIAN_TOKEN` (Cloud) or a personal access token (Data Center).
+- A **fresh, empty workspace** for every rehearsal and for cutover: `node cli.js create-workspace --name "Imported" --owner-email <you> --owner-name <you>`.
+- A copy of the source export or API access, and enough disk for `import-cache/` plus attachments.
+
+**Commands**
+
+```bash
+# Plan first (writes nothing)
+node cli.js import --source jira --input <dir|csv> --workspace <slug> --dry-run
+node cli.js import --source confluence --input <dir> --workspace <slug> --dry-run
+
+# Import (idempotent; re-running skips what exists)
+node cli.js import --source jira --input <dir|csv> --workspace <slug> --user <owner-email> --verify
+node cli.js import --source confluence --input <dir> --space-key DOCS --workspace <slug> --user <owner-email>
+node cli.js import --source confluence --base-url https://site.atlassian.net --space-key DOCS --workspace <slug> --user <owner-email>
+node cli.js import --source jira --base-url https://site.atlassian.net --project ENG --workspace <slug> --user <owner-email> --create-users
+```
+
+**Rehearsal**
+
+1. Restore a production-shaped backup into a scratch database (`scripts/restore.sh <dump>`), point a test instance at it.
+2. Run the full import into a fresh workspace; record wall time, object-store growth and the report (`import-report-<timestamp>.json`).
+3. Verify: counts against the source, every warning reviewed, attachments spot-checked, a sample of issues and pages opened in the browser.
+4. Repeat from scratch at least twice; a rehearsal is only clean when two runs agree.
+
+**Cutover**
+
+1. Announce with an admin announcement (kind `maintenance`) and set the source sites read-only.
+2. Take a backup (`scripts/backup.sh`) and keep the source read-only and untouched.
+3. Run the final import (or `--update` for a delta) into the final workspace and run the verification report.
+4. Invite people through the normal invite flow; no Atlassian passwords or 2FA are imported.
+
+**Rollback**
+
+The imported data lives in its own workspace: archive it from `/admin/workspaces` (system admin) and keep using the Atlassian sites. If a migration touched shared data, restore the pre-cutover backup with `scripts/restore.sh <dump> --replace`. Never run `docker compose down -v` or drop volumes.
+
 ## Backup and restore
 
 - Nightly: `scripts/backup.sh` writes `pg_dump -Fc` files to `BACKUP_DIR` (default `backups/`), outside the Docker volume. Copy them to a second location. `scripts/backup.sh --prune` deletes local dumps older than 14 days; keep 8 weekly copies off-site.
