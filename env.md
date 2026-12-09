@@ -28,6 +28,8 @@ App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, 
 | ---------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `MAILPIT_URL`                            | `e2e/login.spec.ts`                             | Mailpit HTTP API for the login spec; default `http://127.0.0.1:11125`.                        |
 | `E2E_BASE_URL`                           | `playwright.config.ts`                          | Override the app origin for Playwright; default `http://localhost:4000`.                      |
+| `E2E_LOAD`                               | `e2e/load.spec.ts`                              | Set to `1` to run the K9 50-user probe (CI does this against the production build).           |
+| `K9_P95_MS`                              | `e2e/load.spec.ts`                              | p95 target for K9; default `5000` ms.                                                         |
 | `SCREENSHOT_PORT`                        | `scripts/screenshots.ts`                        | Temporary screenshot server port; default `3100`.                                             |
 | `PORT`                                   | Next server / Compose                           | App listen port; `4000`.                                                                      |
 | `DOMAIN`, `POSTGRES_DB`, `POSTGRES_USER` | `docker/docker-compose.yml`, Caddy              | Compose/Caddy configuration; defaults are provided.                                           |
