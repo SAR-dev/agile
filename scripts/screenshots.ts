@@ -20,7 +20,7 @@ const loginCode = "424242";
 const inviteToken = "screenshot-invite-token";
 
 /** Every app route (see docs/user-guide.md), plus the component showcase. */
-const ROUTES: readonly string[] = [
+export const ROUTES: readonly string[] = [
   "/",
   "/showcase",
   "/login",
@@ -39,6 +39,7 @@ const ROUTES: readonly string[] = [
   "/w/demo/projects",
   "/w/demo/search?q=DEMO-1",
   "/w/demo/notifications",
+  "/w/demo/p/DEMO",
   "/w/demo/p/DEMO/board",
   "/w/demo/p/DEMO/backlog",
   "/w/demo/p/DEMO/issues",
@@ -198,4 +199,5 @@ async function main() {
   }
 }
 
-void main();
+// Only run when executed directly; tests import ROUTES.
+if (process.argv[1]?.endsWith("screenshots.ts")) void main();
