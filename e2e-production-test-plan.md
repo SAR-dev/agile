@@ -9,12 +9,12 @@
 
 ## 1. Summary
 
-| Area                     | State                                                                                                                                                                                                                                                                                                             |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E2E suite                | 104 tests passing + 1 load test skipped locally, 24 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 298 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.            |
-| Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: P1 account/wiki/list scenarios. K8 fuzz and K9 load checks are complete. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
-| Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                           |
-| Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                                |
+| Area                     | State                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E2E suite                | 110 tests passing + 1 load test skipped locally, 25 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 298 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.    |
+| Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Every scenario row is now covered. K8 fuzz and K9 load checks are complete. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
+| Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                   |
+| Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                        |
 
 **Release gate:** all **P0** scenarios pass in CI against a production build (`pnpm build && pnpm start`) before tagging a release. `release.yml` now waits for a green CI run on the tagged commit (§3). The K-series still needs a Docker/Caddy release-image run.
 
@@ -27,18 +27,18 @@ Status legend: ✅ covered today · 🟡 partial · ❌ not covered.
 
 ### A. Authentication and sessions
 
-| ID  | Pri | Scenario                                                                                                                         | Status                 |
-| --- | --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| A1  | P0  | Login with a known email: code arrives, correct code lands on `/w`                                                               | ✅ `login.spec`        |
-| A2  | P0  | Unknown email: same page, no email sent                                                                                          | ✅ `login.spec`        |
-| A3  | P0  | **Wrong code** shows an error and creates no session; 5th wrong attempt locks the code                                           | ✅ `auth-session.spec` |
-| A4  | P0  | **Expired code** (>10 min) is rejected                                                                                           | ✅                     |
-| A5  | P0  | **Resend** respects the cooldown; the old code stops working after resend                                                        | ✅                     |
-| A6  | P0  | **Magic link** (`/auth/magic/[token]`) signs in once; reusing the link fails                                                     | ✅                     |
-| A7  | P0  | **Logout** clears the cookie; Back button / protected URL redirects to `/login`                                                  | ✅                     |
-| A8  | P0  | **Rate limiting** on login-code and verify-code returns 429 with a friendly message (use a real client IP, not a spoofed header) | ✅                     |
-| A9  | P1  | Signed-out visit to `/w/demo`, `/admin`, `/account/*` redirects to `/login` and returns to the target after login                | ❌                     |
-| A10 | P1  | Session cookie is `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` when served over HTTPS (run against the Caddy/TLS stack)       | ❌                     |
+| ID  | Pri | Scenario                                                                                                                         | Status                                        |
+| --- | --- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| A1  | P0  | Login with a known email: code arrives, correct code lands on `/w`                                                               | ✅ `login.spec`                               |
+| A2  | P0  | Unknown email: same page, no email sent                                                                                          | ✅ `login.spec`                               |
+| A3  | P0  | **Wrong code** shows an error and creates no session; 5th wrong attempt locks the code                                           | ✅ `auth-session.spec`                        |
+| A4  | P0  | **Expired code** (>10 min) is rejected                                                                                           | ✅                                            |
+| A5  | P0  | **Resend** respects the cooldown; the old code stops working after resend                                                        | ✅                                            |
+| A6  | P0  | **Magic link** (`/auth/magic/[token]`) signs in once; reusing the link fails                                                     | ✅                                            |
+| A7  | P0  | **Logout** clears the cookie; Back button / protected URL redirects to `/login`                                                  | ✅                                            |
+| A8  | P0  | **Rate limiting** on login-code and verify-code returns 429 with a friendly message (use a real client IP, not a spoofed header) | ✅                                            |
+| A9  | P1  | Signed-out visit to `/w/demo`, `/admin`, `/account/*` redirects to `/login` and returns to the target after login                | ✅ `remaining-p1.spec`                        |
+| A10 | P1  | Session cookie is `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` when served over HTTPS (run against the Caddy/TLS stack)       | ✅ `auth-session.spec` (flags) + K-series TLS |
 
 ### B. Two-factor authentication
 
@@ -62,9 +62,9 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | C3  | P0  | Invite link is single-use; a second open shows a clear error                                                       | ✅                                                                           |
 | C4  | P0  | Revoked invite link fails; resent invite invalidates the earlier link                                              | ✅                                                                           |
 | C5  | P0  | Expired invite fails with a clear message                                                                          | ✅                                                                           |
-| C6  | P1  | Existing user accepts an invite to a second workspace after signing in; both workspaces appear                     | ❌                                                                           |
+| C6  | P1  | Existing user accepts an invite to a second workspace after signing in; both workspaces appear                     | ✅ `remaining-p1.spec`                                                       |
 | C7  | P0  | Member (non-owner) cannot open `/w/demo/settings/invites` or call invite actions                                   | ✅ `invite.spec` (read-only UI; server actions covered by integration tests) |
-| C8  | P1  | Inviting an already-active member or a deactivated user is handled without leaking account existence               | ❌                                                                           |
+| C8  | P1  | Inviting an already-active member or a deactivated user is handled without leaking account existence               | ✅ `remaining-p1.spec`                                                       |
 | C9  | P0  | There is **no public signup**: `/signup`, `/register` return 404; the marketing page has no signup CTA             | ✅ `invite.spec`                                                             |
 
 ### D. Workspace and member management
@@ -106,8 +106,8 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | F2  | P0  | Backlog: drag to reorder and move between sprint/backlog; order survives reload              | ✅ `board-dnd.spec`                          |
 | F3  | P0  | Sprint plan → start → complete, unfinished issues roll back                                  | ✅                                           |
 | F4  | P0  | Second active sprint in the same project is refused (concurrent clicks covered by unit test) | ✅ `board-dnd.spec`                          |
-| F5  | P1  | Complete sprint with "move to another / new sprint" options                                  | ❌                                           |
-| F6  | P1  | Sprint report: committed/completed points, burndown, scope changes                           | 🟡                                           |
+| F5  | P1  | Complete sprint with "move to another / new sprint" options                                  | ✅ `remaining-p1.spec`                       |
+| F6  | P1  | Sprint report: committed/completed points, burndown, scope changes                           | ✅ `remaining-p1.spec`                       |
 | F7  | P1  | Issues list: sort, group, columns, quick filters, saved filter survives reload               | ✅ `workspace-settings-p1.spec`              |
 | F8  | P1  | Bulk action bar: multi-select, change status/assignee                                        | ✅ `workspace-settings-p1.spec`              |
 | F9  | P1  | **Large project (500+ issues)** list/board/backlog stay usable (see §4: no pagination)       | ✅ `prod-smoke.spec` (8s for all four views) |
@@ -161,9 +161,9 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | ID  | Pri | Scenario                                                             | Status                                   |
 | --- | --- | -------------------------------------------------------------------- | ---------------------------------------- |
 | J1  | P1  | Marketing page signed out; section anchors; signed-in redirect       | ✅                                       |
-| J2  | P1  | `/no-access`, `/500`, `/maintenance`, 404 render and give a way back | ❌                                       |
+| J2  | P1  | `/no-access`, `/500`, `/maintenance`, 404 render and give a way back | ✅ `remaining-p1.spec`                   |
 | J3  | P0  | `/api/health` returns 200; returns 503 when Postgres is down         | ✅ 200 and 503 verified on release image |
-| J4  | P1  | Phone viewport (390px): sign in, create issue, open board, search    | 🟡                                       |
+| J4  | P1  | Phone viewport (390px): sign in, create issue, open board, search    | ✅ `remaining-p1.spec`                   |
 
 ### K. Production-mode and operations (run against the Docker/Caddy stack, not `pnpm dev`)
 
@@ -245,7 +245,7 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 
 1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
 2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. All P0 scenarios are covered, including the browser conflict check for E3.
-3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 104 e2e tests pass locally (load test skipped outside CI) and 298 unit/integration tests pass.
+3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 110 e2e tests pass locally (load test skipped outside CI) and 300 unit/integration tests pass.
 4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
 5. ✅ **Production verification.** K1–K6, K7 and the 503 health check passed on an isolated release-image stack behind Caddy/TLS (see below). K8 and K9 are complete.
 
@@ -312,3 +312,9 @@ Two production-only defects were found and fixed during these checks: `cli.js cr
 ### Workspace/list P1 result
 
 `e2e/workspace-settings-p1.spec.ts` covers workspace rename (D4), project key validation plus edit/archive (D5), label create/rename/delete propagated to issues (D6), storage usage reflecting an upload (D7), list sort/group/columns/chips/saved-filter reload (F7) and multi-select bulk status/assignee changes (F8). Two UI gaps were implemented: the workspace settings page was read-only (now an owner-editable form) and the bulk action bar existed only on `/showcase` (now wired into the issues list with a selection column and status/assignee dialogs).
+
+### Final P1 batch
+
+`e2e/remaining-p1.spec.ts` covers the last rows: A9 (signed-out redirect with return-to), C6 (existing user joins a second workspace), C8 (already-member and deactivated accounts), F5/F6 (complete sprint with a new-sprint destination and the report), J2 (system pages with a way back) and J4 (phone viewport flow). A10's cookie attributes are asserted in `auth-session.spec` and were exercised over TLS in the K-series.
+
+Product changes in this batch: guarded routes now redirect to `/login?next=…` and the login flow returns to the target (with open-redirect protection tested in `tests/auth/redirect.test.ts`); the maintenance page has a plain link back; the invite sign-in link preserves the invite token.
