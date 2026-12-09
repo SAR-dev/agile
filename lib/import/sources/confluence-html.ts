@@ -5,9 +5,12 @@
  * one rendered HTML file per page and `attachments/<pageId>/<file>`. There is
  * no version history in this format (documented loss).
  */
+import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { type HtmlNode, parseHtml, textContent } from "@/lib/import/convert/html";
+import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
+import type { NormalizedPage, NormalizedSpace } from "@/lib/import/normalized";
 import type { ImportWarning } from "@/lib/import/types";
 
 export type HtmlExportAttachment = { filename: string; filePath: string };
@@ -91,4 +94,57 @@ export async function readConfluenceHtmlExport(rootDir: string): Promise<HtmlExp
     lastAtDepth.length = link.depth + 1;
   }
   return { spaceName, pages, warnings };
+}
+
+/** `/attachments/<pageId>/<filename>` → filename (only for this page). */
+function attachmentFilename(src: string, pageId: string): string | null {
+  const match = /attachments\/([^/]+)\/(.+)$/.exec(src);
+  if (!match || match[1] !== pageId) return null;
+  try {
+    return decodeURIComponent(match[2] ?? "");
+  } catch {
+    return match[2] ?? null;
+  }
+}
+
+/** Reads an HTML export into the writer's source-independent shapes. */
+export async function htmlExportToNormalized(
+  data: HtmlExport,
+  spaceKey: string,
+  at: Date = new Date(),
+): Promise<{ space: NormalizedSpace; pages: NormalizedPage[]; warnings: ImportWarning[] }> {
+  const warnings = [...data.warnings];
+  const pages: NormalizedPage[] = [];
+  for (const page of data.pages) {
+    const attachments = await Promise.all(
+      page.attachments.map(async (file) => ({ id: randomUUID(), filename: file.filename, bytes: await readFile(file.filePath) })),
+    );
+    const byFilename = new Map(attachments.map((file) => [file.filename, file.id]));
+    const { json, warnings: convertWarnings } = htmlToTiptap(page.html, {
+      imageSrc: (attrs) => {
+        const filename = attachmentFilename(attrs.src ?? "", page.id);
+        const id = filename ? byFilename.get(filename) : undefined;
+        return id ? `/api/attachments/${id}/download` : null;
+      },
+    });
+    for (const warning of convertWarnings) warnings.push({ ...warning, item: page.id });
+    pages.push({
+      externalId: page.id,
+      title: page.title,
+      parentExternalId: page.parentId,
+      versions: [
+        {
+          number: 1,
+          title: page.title,
+          contentJson: json as Record<string, unknown>,
+          author: { displayName: "Confluence" },
+          message: "Imported from Confluence",
+          createdAt: at,
+        },
+      ],
+      comments: [],
+      attachments,
+    });
+  }
+  return { space: { key: spaceKey, name: data.spaceName }, pages, warnings };
 }

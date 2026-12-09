@@ -1,7 +1,8 @@
 /** Import report: machine-readable JSON plus a short human summary. */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { ImportPlan, ImportReport } from "./types";
+import type { ImportCounts, ImportReport, ImportWarning } from "./types";
+import type { UserSummary } from "./users";
 
 export function createReport(input: { source: ImportReport["source"]; workspace: string; dryRun: boolean; now?: Date }): ImportReport {
   return {
@@ -24,7 +25,7 @@ export async function writeReport(dir: string, report: ImportReport): Promise<st
   return file;
 }
 
-export function formatPlan(plan: ImportPlan): string {
+export function formatPlan(plan: { counts: ImportCounts; warnings: ImportWarning[]; users: UserSummary }): string {
   const counts = Object.entries(plan.counts)
     .map(([key, value]) => `  ${key}: ${value}`)
     .join("\n");

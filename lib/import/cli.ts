@@ -13,13 +13,16 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { getCtx, loadCtxForUser } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
-import { importConfluenceHtml } from "./import-confluence";
+import { importConfluence } from "./import-confluence";
 import { importJiraCsv, verifyJiraImport } from "./import-jira";
+import type { NormalizedPage, NormalizedSpace } from "./normalized";
 import { planSource } from "./plan";
 import { formatPlan, writeReport } from "./report";
-import { readConfluenceHtmlExport } from "./sources/confluence-html";
+import { createAtlassianClient } from "./sources/atlassian";
+import { htmlExportToNormalized, readConfluenceHtmlExport } from "./sources/confluence-html";
+import { readConfluenceRest } from "./sources/confluence-rest";
 import { readJiraCsv } from "./sources/jira-csv";
-import type { ImportOptions, ImportReport, ImportSource } from "./types";
+import type { ImportOptions, ImportPlan, ImportReport, ImportSource, ImportWarning } from "./types";
 import { matchUsers, summariseMatches } from "./users";
 
 const USAGE = [
@@ -34,12 +37,19 @@ const USAGE = [
   "  --report-dir <dir>        Where to write import-report-<timestamp>.json (default: cwd)",
   "  --space-key <key>         Confluence space key for HTML exports (default: DOCS)",
   "  --user <email>            Run as this user (the CLI has no session); must be a workspace owner",
+  "  --base-url <url>          Confluence REST base URL (default: read the HTML export in --input)",
 ].join("\n");
 
-export type ParsedArgs = Partial<ImportOptions> & { help?: boolean; reportDir?: string; spaceKey?: string; user?: string };
+export type ParsedArgs = Partial<ImportOptions> & {
+  help?: boolean;
+  reportDir?: string;
+  spaceKey?: string;
+  user?: string;
+  baseUrl?: string;
+};
 
 const FLAGS = new Set(["--dry-run", "--create-users", "--update", "--verify", "--help", "-h"]);
-const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir", "--space-key", "--user"]);
+const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir", "--space-key", "--user", "--base-url"]);
 
 /** Strict `--flag value` parsing, same style as cli.js. */
 export function parseImportArgs(argv: string[]): ParsedArgs {
@@ -68,6 +78,7 @@ export function parseImportArgs(argv: string[]): ParsedArgs {
     if (token === "--report-dir") parsed.reportDir = value;
     if (token === "--space-key") parsed.spaceKey = value;
     if (token === "--user") parsed.user = value;
+    if (token === "--base-url") parsed.baseUrl = value;
   }
   return parsed;
 }
@@ -113,7 +124,7 @@ export async function runImport(argv: string[]): Promise<number> {
 
   const startedAt = new Date();
   if (args.dryRun) {
-    let plan;
+    let plan: ImportPlan;
     try {
       plan = await planSource(args.source, inputDir);
     } catch (error) {
@@ -147,17 +158,25 @@ export async function runImport(argv: string[]): Promise<number> {
       console.error(`Workspace "${args.workspace}" not found for this user.`);
       return 2;
     }
-    const exportRoot = path.join(inputDir, "confluence/html");
-    const exported = await readConfluenceHtmlExport(exportRoot).catch(() => readConfluenceHtmlExport(inputDir));
-    const outcome = await importConfluenceHtml(
-      {
-        ctx,
-        workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name },
-        update: args.update ?? false,
-        spaceKey: args.spaceKey ?? "DOCS",
-      },
-      exported,
+    let normalized: { space: NormalizedSpace; pages: NormalizedPage[]; warnings: ImportWarning[] };
+    if (args.baseUrl) {
+      const client = createAtlassianClient({
+        baseUrl: args.baseUrl,
+        email: process.env.ATLASSIAN_EMAIL,
+        token: process.env.ATLASSIAN_TOKEN,
+      });
+      normalized = await readConfluenceRest(client, args.spaceKey ?? "DOCS");
+    } else {
+      const exportRoot = path.join(inputDir, "confluence/html");
+      const exported = await readConfluenceHtmlExport(exportRoot).catch(() => readConfluenceHtmlExport(inputDir));
+      normalized = await htmlExportToNormalized(exported, args.spaceKey ?? "DOCS");
+    }
+    const outcome = await importConfluence(
+      { ctx, workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name }, update: args.update ?? false },
+      normalized.space,
+      normalized.pages,
     );
+    outcome.warnings.unshift(...normalized.warnings);
     const report: ImportReport = {
       source: "confluence",
       workspace: workspace.slug,

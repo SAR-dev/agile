@@ -14,6 +14,8 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
 
 export type RetryOptions = {
   attempts?: number;
+  /** Only retry errors this predicate accepts (e.g. 429/5xx, not 401). */
+  retryIf?: (error: unknown) => boolean;
   /** Pull a Retry-After delay out of an error (numeric header handled by retryAfterMs). */
   retryAfter?: (error: unknown) => number | null;
   baseMs?: number;
@@ -44,6 +46,7 @@ export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions =
     } catch (error) {
       lastError = error;
       if (attempt === attempts) break;
+      if (options.retryIf && !options.retryIf(error)) break;
       const fromHeader = options.retryAfter?.(error) ?? null;
       const exponential = Math.min(maxMs, baseMs * 2 ** (attempt - 1));
       const delayMs = fromHeader ?? Math.round(exponential * (1 + jitter() * 0.25));

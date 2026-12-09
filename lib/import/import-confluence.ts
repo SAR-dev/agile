@@ -1,31 +1,29 @@
 /**
- * Write stage for a Confluence HTML export.
+ * Write stage for Confluence imports (HTML export and REST).
  *
- * Pages are imported parents-first, each in its own transaction and recorded in
+ * Sources normalise into `NormalizedPage`/`NormalizedVersion`; this writer
+ * imports pages parents-first, each in its own transaction and recorded in
  * import_refs. Attachment bytes go to RustFS first (they cannot be part of the
  * transaction); if the transaction fails the uploaded objects are removed.
  */
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
+import { users as U } from "@/db/schema/identity";
 import { importRefs } from "@/db/schema/import";
 import { issues as I } from "@/db/schema/issues";
 import { projects as PR } from "@/db/schema/projects";
-import { pages as P, pageIssueRefs as PIR, pageVersions as PV, spaces as SP } from "@/db/schema/wiki";
+import { pages as P, pageComments as PC, pageIssueRefs as PIR, pageVersions as PV, spaces as SP } from "@/db/schema/wiki";
 import { BLOCKED_EXTENSIONS, EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
-import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
-import type { HtmlExport } from "@/lib/import/sources/confluence-html";
 import type { ImportWarning } from "@/lib/import/types";
 import { rankBetween } from "@/lib/rank";
 import { deleteObject, putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
 import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
 import type { ImportContext, ImportOutcome } from "./import-jira";
-
-export type ConfluenceImportContext = ImportContext & { spaceKey: string };
+import type { ImportAuthor, NormalizedPage, NormalizedSpace } from "./normalized";
 
 function extensionOf(filename: string): string {
   return filename.includes(".") ? (filename.split(".").pop() ?? "").toLowerCase() : "";
@@ -44,42 +42,57 @@ async function refFor(workspaceId: string, externalId: string): Promise<string |
   return row?.entityId ?? null;
 }
 
-/** `/attachments/<pageId>/<filename>` → filename (only for this page). */
-function attachmentFilename(src: string, pageId: string): string | null {
-  const match = /attachments\/([^/]+)\/(.+)$/.exec(src);
-  if (!match || match[1] !== pageId) return null;
-  try {
-    return decodeURIComponent(match[2] ?? "");
-  } catch {
-    return match[2] ?? null;
-  }
+/** Existing accounts win; unknown authors fall back to the importing operator. */
+async function authorResolver(fallbackId: string) {
+  const cache = new Map<string, string>();
+  return async (author: ImportAuthor): Promise<string> => {
+    const email = author.email?.trim().toLowerCase();
+    if (!email) return fallbackId;
+    const cached = cache.get(email);
+    if (cached) return cached;
+    const [user] = await db.select({ id: U.id }).from(U).where(eq(U.email, email)).limit(1);
+    const id = user?.id ?? fallbackId;
+    cache.set(email, id);
+    return id;
+  };
 }
 
-export async function importConfluenceHtml(context: ConfluenceImportContext, data: HtmlExport): Promise<ImportOutcome> {
+export async function importConfluence(
+  context: ImportContext,
+  space: NormalizedSpace,
+  inputPages: NormalizedPage[],
+): Promise<ImportOutcome> {
   const outcome: ImportOutcome = {
     created: 0,
     skipped: 0,
     failed: 0,
-    warnings: [...data.warnings],
-    counts: { pages: 0, versions: 0, attachments: 0, issueRefs: 0 },
+    warnings: [],
+    counts: { pages: 0, versions: 0, comments: 0, attachments: 0, issueRefs: 0 },
   };
   const warn = (warning: ImportWarning) => outcome.warnings.push(warning);
-  const author = context.ctx.userId;
+  const operator = context.ctx.userId;
+  const resolveAuthor = await authorResolver(operator);
 
   // --- space -------------------------------------------------------------------
-  const spaceExternalId = `space:${context.spaceKey}`;
+  const spaceExternalId = `space:${space.key}`;
   let spaceId = await refFor(context.workspace.id, spaceExternalId);
   if (!spaceId) {
     const [existing] = await db
       .select({ id: SP.id })
       .from(SP)
-      .where(and(eq(SP.workspaceId, context.workspace.id), eq(SP.key, context.spaceKey)))
+      .where(and(eq(SP.workspaceId, context.workspace.id), eq(SP.key, space.key)))
       .limit(1);
     spaceId = existing?.id ?? null;
     if (!spaceId) {
       const [created] = await db
         .insert(SP)
-        .values({ workspaceId: context.workspace.id, key: context.spaceKey, name: data.spaceName, createdBy: author })
+        .values({
+          workspaceId: context.workspace.id,
+          key: space.key,
+          name: space.name,
+          description: space.description ?? null,
+          createdBy: operator,
+        })
         .returning({ id: SP.id });
       spaceId = created?.id ?? null;
     }
@@ -97,20 +110,24 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
     }
   }
   if (!spaceId) {
-    outcome.failed += data.pages.length;
-    warn({ code: "space.failed", message: `Could not resolve space ${context.spaceKey}` });
+    outcome.failed += inputPages.length;
+    warn({ code: "space.failed", message: `Could not resolve space ${space.key}` });
     return outcome;
   }
 
-  // Index order is depth-first, so parents are always imported before children.
-  for (const page of data.pages) {
-    if (await refFor(context.workspace.id, `page:${page.id}`)) {
+  // Parents-first order is the caller's responsibility (index order / REST paging).
+  for (const page of inputPages) {
+    if (await refFor(context.workspace.id, `page:${page.externalId}`)) {
       outcome.skipped += 1;
       continue;
     }
-    const parentId = page.parentId ? await refFor(context.workspace.id, `page:${page.parentId}`) : null;
-    if (page.parentId && !parentId) {
-      warn({ code: "page.orphan", message: `Parent ${page.parentId} was not imported; using the space root`, item: page.id });
+    const parentId = page.parentExternalId ? await refFor(context.workspace.id, `page:${page.parentExternalId}`) : null;
+    if (page.parentExternalId && !parentId) {
+      warn({
+        code: "page.orphan",
+        message: `Parent ${page.parentExternalId} was not imported; using the space root`,
+        item: page.externalId,
+      });
     }
 
     const pageId = randomUUID();
@@ -118,38 +135,28 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
     try {
       // --- attachments (outside the transaction) ---------------------------------
       for (const file of page.attachments) {
-        const bytes = await readFile(file.filePath);
+        const bytes = file.bytes;
         if (bytes.length > MAX_ATTACHMENT_BYTES) {
-          warn({ code: "attachment.too-large", message: `${file.filename} is over 25 MB`, item: page.id });
+          warn({ code: "attachment.too-large", message: `${file.filename} is over 25 MB`, item: page.externalId });
           continue;
         }
         if (BLOCKED_EXTENSIONS.has(extensionOf(file.filename))) {
-          warn({ code: "attachment.blocked", message: `${file.filename} is a blocked file type`, item: page.id });
+          warn({ code: "attachment.blocked", message: `${file.filename} is a blocked file type`, item: page.externalId });
           continue;
         }
         const sniffed = await fileTypeFromBuffer(bytes);
         if (sniffed && SNIFFED_BLOCKED_EXTENSIONS.has(sniffed.ext)) {
-          warn({ code: "attachment.blocked", message: `${file.filename} is an executable file`, item: page.id });
+          warn({ code: "attachment.blocked", message: `${file.filename} is an executable file`, item: page.externalId });
           continue;
         }
-        const id = randomUUID();
+        const id = file.id ?? randomUUID();
         const storageKey = `${context.workspace.id}/pages/${pageId}/${id}-${safeName(file.filename)}`;
         const mime = sniffed?.mime ?? EXTENSION_MIME[extensionOf(file.filename)] ?? "application/octet-stream";
         await putObject(storageKey, bytes, mime);
         uploaded.push({ id, filename: file.filename, storageKey, size: bytes.length, mime });
       }
-      const byFilename = new Map(uploaded.map((file) => [file.filename, file]));
 
-      const { json, warnings: convertWarnings } = htmlToTiptap(page.html, {
-        imageSrc: (attrs) => {
-          const filename = attachmentFilename(attrs.src ?? "", page.id);
-          const found = filename ? byFilename.get(filename) : undefined;
-          return found ? `/api/attachments/${found.id}/download` : null;
-        },
-      });
-      for (const warning of convertWarnings) warn({ ...warning, item: page.id });
-
-      // --- page, version, attachments, refs --------------------------------------
+      // --- page, versions, comments, refs ----------------------------------------
       await db.transaction(async (tx) => {
         const [last] = await tx
           .select({ rank: P.rank })
@@ -163,29 +170,43 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
           parentId,
           title: page.title,
           rank: rankBetween(last?.rank ?? null, null),
-          createdBy: author,
+          createdBy: operator,
+          createdAt: page.versions[0]?.createdAt ?? now(),
         });
-        const [version] = await tx
-          .insert(PV)
-          .values({
-            pageId,
-            versionNumber: 1,
-            title: page.title,
-            contentJson: json as Record<string, unknown>,
-            authorId: author,
-            message: "Imported from Confluence",
-          })
-          .returning({ id: PV.id });
+
+        let latest: { id: string; contentJson: Record<string, unknown>; createdAt: Date } | null = null;
+        for (const version of [...page.versions].sort((a, b) => a.number - b.number)) {
+          const authorId = await resolveAuthor(version.author);
+          const [row] = await tx
+            .insert(PV)
+            .values({
+              pageId,
+              versionNumber: version.number,
+              title: version.title,
+              contentJson: version.contentJson,
+              authorId,
+              message: version.message,
+              createdAt: version.createdAt,
+            })
+            .returning({ id: PV.id });
+          if (row) latest = { id: row.id, contentJson: version.contentJson, createdAt: version.createdAt };
+          outcome.counts.versions = (outcome.counts.versions ?? 0) + 1;
+        }
         await tx
           .update(P)
-          .set({ currentVersionId: version?.id ?? null, contentText: textFromJson(json) })
+          .set({
+            title: latest ? (page.versions.at(-1)?.title ?? page.title) : page.title,
+            currentVersionId: latest?.id ?? null,
+            contentText: latest ? textFromJson(latest.contentJson) : null,
+            updatedAt: latest?.createdAt ?? now(),
+          })
           .where(eq(P.id, pageId));
 
         for (const file of uploaded) {
           await tx.insert(A).values({
             id: file.id,
             workspaceId: context.workspace.id,
-            uploaderId: author,
+            uploaderId: operator,
             pageId,
             filename: file.filename,
             mimeType: file.mime,
@@ -195,7 +216,45 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
           });
         }
 
-        for (const ref of issueRefsFromJson(json)) {
+        // Comments: map source ids to new ids and flatten anything deeper than
+        // one level (the reply-depth trigger only allows replies to a root).
+        const byExternal = new Map(page.comments.map((comment) => [comment.externalId, comment]));
+        const chain = (comment: { externalId: string; parentExternalId: string | null }): string[] => {
+          const ids = [comment.externalId];
+          let current = comment;
+          while (current.parentExternalId && !ids.includes(current.parentExternalId)) {
+            const parent = byExternal.get(current.parentExternalId);
+            if (!parent) break;
+            ids.push(parent.externalId);
+            current = parent;
+          }
+          return ids;
+        };
+        const commentIds = new Map<string, string>();
+        const orderedComments = [...page.comments].sort(
+          (a, b) => chain(a).length - chain(b).length || a.createdAt.getTime() - b.createdAt.getTime(),
+        );
+        for (const comment of orderedComments) {
+          const root = comment.parentExternalId ? chain(comment).at(-1) : null;
+          const parentSource = root && root !== comment.externalId ? (commentIds.get(root) ?? null) : null;
+          if (comment.parentExternalId && chain(comment).length > 2) {
+            warn({ code: "comment.deep-reply", message: "Reply to a reply flattened to one level", item: comment.externalId });
+          }
+          const id = randomUUID();
+          await tx.insert(PC).values({
+            id,
+            pageId,
+            parentCommentId: parentSource,
+            authorId: await resolveAuthor(comment.author),
+            bodyJson: comment.bodyJson,
+            bodyText: comment.bodyText,
+            createdAt: comment.createdAt,
+          });
+          commentIds.set(comment.externalId, id);
+          outcome.counts.comments = (outcome.counts.comments ?? 0) + 1;
+        }
+
+        for (const ref of latest ? issueRefsFromJson(latest.contentJson) : []) {
           const [issue] = await tx
             .select({ id: I.id })
             .from(I)
@@ -203,7 +262,7 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
             .where(and(eq(PR.workspaceId, context.workspace.id), eq(PR.key, ref.projectKey), eq(I.number, ref.number)))
             .limit(1);
           if (!issue) {
-            warn({ code: "ref.issue-missing", message: `Issue ${ref.projectKey}-${ref.number} does not exist`, item: page.id });
+            warn({ code: "ref.issue-missing", message: `Issue ${ref.projectKey}-${ref.number} does not exist`, item: page.externalId });
             continue;
           }
           await tx.insert(PIR).values({ pageId, issueId: issue.id }).onConflictDoNothing();
@@ -215,7 +274,7 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
           .values({
             workspaceId: context.workspace.id,
             source: "confluence",
-            externalId: `page:${page.id}`,
+            externalId: `page:${page.externalId}`,
             entityType: "page",
             entityId: pageId,
           })
@@ -224,11 +283,14 @@ export async function importConfluenceHtml(context: ConfluenceImportContext, dat
 
       outcome.created += 1;
       outcome.counts.pages = (outcome.counts.pages ?? 0) + 1;
-      outcome.counts.versions = (outcome.counts.versions ?? 0) + 1;
       outcome.counts.attachments = (outcome.counts.attachments ?? 0) + uploaded.length;
     } catch (error) {
       outcome.failed += 1;
-      warn({ code: "page.failed", message: (error as Error).message.slice(0, 200), item: page.id });
+      warn({
+        code: "page.failed",
+        message: `${(error as Error).message} ${(error as { cause?: { message?: string } }).cause?.message ?? ""}`.slice(0, 400),
+        item: page.externalId,
+      });
       for (const file of uploaded) await deleteObject(file.storageKey).catch(() => undefined);
     }
   }

@@ -6,9 +6,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { importRefs } from "@/db/schema/import";
-import { pages, pageVersions, spaces } from "@/db/schema/wiki";
-import { importConfluenceHtml } from "@/lib/import/import-confluence";
-import { readConfluenceHtmlExport } from "@/lib/import/sources/confluence-html";
+import { pageComments, pages, pageVersions, spaces } from "@/db/schema/wiki";
+import { importConfluence } from "@/lib/import/import-confluence";
+import { htmlExportToNormalized, readConfluenceHtmlExport } from "@/lib/import/sources/confluence-html";
 import type { Ctx } from "@/lib/permissions/can";
 import { ensureBucket } from "@/lib/storage/s3";
 import { resetTestDb } from "../factories/test-db";
@@ -31,6 +31,11 @@ async function setup() {
   const workspace = await createWorkspace({ ownerId: owner.id, slug: "docs-import" });
   const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
   return { owner, workspace, ctx, target: { id: workspace.id, slug: workspace.slug, name: workspace.name } };
+}
+
+async function importFromExport(ctx: Ctx, target: { id: string; slug: string; name: string }) {
+  const normalized = await htmlExportToNormalized(await readConfluenceHtmlExport(EXPORT), "DOCS");
+  return importConfluence({ ctx, workspace: target, update: false }, normalized.space, normalized.pages);
 }
 
 async function manifest() {
@@ -58,10 +63,7 @@ describe("Confluence HTML export import", () => {
   it("imports pages with versions, tree and attachments", async () => {
     const { ctx, target } = await setup();
     const expected = await manifest();
-    const outcome = await importConfluenceHtml(
-      { ctx, workspace: target, update: false, spaceKey: "DOCS" },
-      await readConfluenceHtmlExport(EXPORT),
-    );
+    const outcome = await importFromExport(ctx, target);
 
     expect(outcome.failed).toBe(0);
     expect(outcome.created).toBe(expected.confluence.pages);
@@ -79,8 +81,9 @@ describe("Confluence HTML export import", () => {
   it("is idempotent", async () => {
     const { ctx, target } = await setup();
     const exported = await readConfluenceHtmlExport(EXPORT);
-    const first = await importConfluenceHtml({ ctx, workspace: target, update: false, spaceKey: "DOCS" }, exported);
-    const second = await importConfluenceHtml({ ctx, workspace: target, update: false, spaceKey: "DOCS" }, exported);
+    const normalized = await htmlExportToNormalized(exported, "DOCS");
+    const first = await importConfluence({ ctx, workspace: target, update: false }, normalized.space, normalized.pages);
+    const second = await importConfluence({ ctx, workspace: target, update: false }, normalized.space, normalized.pages);
     expect(second.created).toBe(0);
     expect(second.skipped).toBe(first.created);
     expect(await db.select().from(importRefs)).toHaveLength(first.created + 1); // + the space ref
@@ -105,10 +108,8 @@ describe("Confluence HTML export import", () => {
         path.join(dir, "attachments/42/pic.png"),
         Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"),
       );
-      const outcome = await importConfluenceHtml(
-        { ctx, workspace: target, update: false, spaceKey: "IMG" },
-        await readConfluenceHtmlExport(dir),
-      );
+      const normalized = await htmlExportToNormalized(await readConfluenceHtmlExport(dir), "IMG");
+      const outcome = await importConfluence({ ctx, workspace: target, update: false }, normalized.space, normalized.pages);
       expect(outcome.counts.attachments).toBe(1);
       const [row] = await db.select().from(attachments);
       expect(row?.mimeType).toBe("image/png");
@@ -123,9 +124,77 @@ describe("Confluence HTML export import", () => {
     }
   });
 
+  it("imports multiple versions and flattens comment replies", async () => {
+    const { ctx, target } = await setup();
+    const body = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    const page = {
+      externalId: "rest-1",
+      title: "History page",
+      parentExternalId: null,
+      versions: [
+        {
+          number: 1,
+          title: "History page",
+          contentJson: body("one"),
+          author: { displayName: "Owner", email: "docs-owner@example.test" },
+          message: "first",
+          createdAt: new Date("2026-01-01T00:00:00Z"),
+        },
+        {
+          number: 2,
+          title: "History page",
+          contentJson: body("two"),
+          author: { displayName: "Unknown" },
+          message: "second",
+          createdAt: new Date("2026-02-01T00:00:00Z"),
+        },
+      ],
+      comments: [
+        {
+          externalId: "c1",
+          parentExternalId: null,
+          bodyJson: body("root"),
+          bodyText: "root",
+          author: { displayName: "A" },
+          createdAt: new Date("2026-03-01T00:00:00Z"),
+        },
+        {
+          externalId: "c2",
+          parentExternalId: "c1",
+          bodyJson: body("reply"),
+          bodyText: "reply",
+          author: { displayName: "B" },
+          createdAt: new Date("2026-03-02T00:00:00Z"),
+        },
+        {
+          externalId: "c3",
+          parentExternalId: "c2",
+          bodyJson: body("deep"),
+          bodyText: "deep",
+          author: { displayName: "C" },
+          createdAt: new Date("2026-03-03T00:00:00Z"),
+        },
+      ],
+      attachments: [],
+    };
+    const outcome = await importConfluence({ ctx, workspace: target, update: false }, { key: "HIST", name: "History" }, [page]);
+
+    expect(outcome.counts.versions).toBe(2);
+    expect(outcome.counts.comments).toBe(3);
+    expect(outcome.warnings.map((warning) => warning.code)).toContain("comment.deep-reply");
+    const versions = await db.select().from(pageVersions).orderBy(pageVersions.versionNumber);
+    expect(versions.map((row) => row.versionNumber)).toEqual([1, 2]);
+    expect(versions[0]?.authorId).toBe(ctx.userId); // matched by email
+    expect(versions[1]?.authorId).toBe(ctx.userId); // unknown author falls back to the operator
+    const [pageRow] = await db.select().from(pages);
+    expect(pageRow?.currentVersionId).toBe(versions[1]?.id);
+    const rows = await db.select().from(pageComments).orderBy(pageComments.createdAt);
+    expect(rows[2]?.parentCommentId).toBe(rows[0]?.id); // reply-to-reply flattened to the root
+  });
+
   it("never stores executable content from a hostile page", async () => {
     const { ctx, target } = await setup();
-    await importConfluenceHtml({ ctx, workspace: target, update: false, spaceKey: "DOCS" }, await readConfluenceHtmlExport(EXPORT));
+    await importFromExport(ctx, target);
     const versions = await db.select({ json: pageVersions.contentJson }).from(pageVersions);
     const serialised = JSON.stringify(versions);
     expect(serialised).not.toContain("javascript:");
@@ -148,7 +217,7 @@ describe("Confluence HTML export import", () => {
 
   it("scopes everything to the target workspace", async () => {
     const { ctx, target, workspace } = await setup();
-    await importConfluenceHtml({ ctx, workspace: target, update: false, spaceKey: "DOCS" }, await readConfluenceHtmlExport(EXPORT));
+    await importFromExport(ctx, target);
     const [space] = await db
       .select()
       .from(spaces)

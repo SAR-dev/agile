@@ -1,5 +1,4 @@
 /** User matching for the importer: email is the only trustworthy join key. */
-import type { ImportPlan } from "./types";
 
 export type SourceUser = {
   /** Stable id in the source system (Jira accountId, DC userkey, …). */
@@ -43,8 +42,10 @@ export function matchUsers(sourceUsers: readonly SourceUser[], existing: readonl
   return matches;
 }
 
+export type UserSummary = { total: number; matched: number; missingEmail: number; unmatched: number };
+
 /** Summary used by the plan and the report. */
-export function summariseMatches(matches: readonly UserMatch[]): ImportPlan["users"] {
+export function summariseMatches(matches: readonly UserMatch[]): UserSummary {
   return {
     total: matches.length,
     matched: matches.filter((match) => match.kind === "matched").length,

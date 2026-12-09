@@ -45,5 +45,6 @@ export type ImportReport = {
 export type ImportPlan = {
   counts: ImportCounts;
   warnings: ImportWarning[];
-  users: { total: number; matched: number; missingEmail: number; unmatched: number };
+  /** Users the source mentions; matched against accounts at display time. */
+  users: import("./users").SourceUser[];
 };
