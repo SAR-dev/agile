@@ -11,7 +11,7 @@
 
 | Area                     | State                                                                                                                                                                                                                                                                                                             |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E2E suite                | 87 tests passing + 1 load test skipped locally, 21 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 298 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.             |
+| E2E suite                | 97 tests passing + 1 load test skipped locally, 23 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 298 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.             |
 | Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: P1 account/wiki/list scenarios. K8 fuzz and K9 load checks are complete. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
 | Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                           |
 | Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                                |
@@ -91,12 +91,12 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | E6  | P0  | Attachments: upload, preview, download, delete; double-drop uploads once                                                             | ✅                      |
 | E7  | P0  | **Attachment limits**: file >25 MB and executable extensions are rejected with a clear message; workspace quota exceeded is rejected | ✅                      |
 | E8  | P0  | **Attachment download is permission-gated**: outsider and signed-out get 403/401; signed URL is short-lived                          | ✅                      |
-| E9  | P1  | Link issues (blocks / is blocked by / relates / duplicates) and see the blocked badge                                                | ❌                      |
-| E10 | P1  | Watch / unwatch                                                                                                                      | ❌                      |
-| E11 | P1  | Sub-task inherits the parent's sprint; epics page lists children                                                                     | ❌                      |
-| E12 | P1  | Soft delete (archive) removes the issue from board/list/search but keeps activity                                                    | ❌                      |
+| E9  | P1  | Link issues (blocks / is blocked by / relates / duplicates) and see the blocked badge                                                | ✅ `issue-wiki-p1.spec` |
+| E10 | P1  | Watch / unwatch                                                                                                                      | ✅ `issue-wiki-p1.spec` |
+| E11 | P1  | Sub-task inherits the parent's sprint; epics page lists children                                                                     | ✅ `issue-wiki-p1.spec` |
+| E12 | P1  | Soft delete (archive) removes the issue from board/list/search but keeps activity                                                    | ✅ `issue-wiki-p1.spec` |
 | E13 | P0  | Description XSS: paste `<script>`, `<img onerror>`, `javascript:` links; nothing executes on view                                    | ✅                      |
-| E14 | P1  | Issue created from the side sheet and from the full page show identical data                                                         | 🟡                      |
+| E14 | P1  | Issue created from the side sheet and from the full page show identical data                                                         | ✅ `issue-wiki-p1.spec` |
 
 ### F. Board, backlog, list, sprints
 
@@ -120,11 +120,11 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | G2  | P0  | Concurrent publish: second editor gets a conflict, can compare and overwrite                           | ✅ `wiki-lifecycle.spec` |
 | G3  | P0  | Version history: view, diff, restore                                                                   | ✅                       |
 | G4  | P0  | Space access matrix: none / view / edit / admin enforced on read, edit, history and the search results | ✅ `wiki-lifecycle.spec` |
-| G5  | P1  | Inline and page comments: add, reply, resolve                                                          | ❌                       |
-| G6  | P1  | `KEY-42` renders a live chip; the issue shows "Mentioned in"                                           | ❌                       |
-| G7  | P1  | Move/nest/reorder pages; archive and restore page and space                                            | ❌                       |
-| G8  | P1  | Templates: create and use                                                                              | ❌                       |
-| G9  | P1  | Draft autosave survives reload and is discarded on cancel                                              | ❌                       |
+| G5  | P1  | Inline and page comments: add, reply, resolve                                                          | ✅ `wiki-p1.spec`        |
+| G6  | P1  | `KEY-42` renders a live chip; the issue shows "Mentioned in"                                           | ✅ `wiki-p1.spec`        |
+| G7  | P1  | Move/nest/reorder pages; archive and restore page and space                                            | ✅ `wiki-p1.spec`        |
+| G8  | P1  | Templates: create and use                                                                              | ✅ `wiki-p1.spec`        |
+| G9  | P1  | Draft autosave survives reload and is discarded on cancel                                              | ✅ `wiki-p1.spec`        |
 
 ### H. Search, notifications, account
 
@@ -245,7 +245,7 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 
 1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
 2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. All P0 scenarios are covered, including the browser conflict check for E3.
-3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 87 e2e tests pass locally (load test skipped outside CI) and 298 unit/integration tests pass.
+3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 97 e2e tests pass locally (load test skipped outside CI) and 298 unit/integration tests pass.
 4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
 5. ✅ **Production verification.** K1–K6, K7 and the 503 health check passed on an isolated release-image stack behind Caddy/TLS (see below). K8 and K9 are complete.
 
@@ -263,6 +263,8 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 | `e2e/board-dnd.spec.ts`          | F1, F2, F4                          |
 | `e2e/notifications.spec.ts`      | H1, H3, H5, E5                      |
 | `e2e/account-admin-p1.spec.ts`   | H4, H6, H7, I8, I10                 |
+| `e2e/issue-wiki-p1.spec.ts`      | E9–E12, E14                         |
+| `e2e/wiki-p1.spec.ts`            | G5–G9                               |
 | `e2e/issue-flow-p0.spec.ts`      | E2, E4, E5, E13                     |
 | `e2e/prod-smoke.spec.ts`         | J3, K2 (CSP), F9 (500-issue scale)  |
 | `e2e/load.spec.ts`               | K9 (50 concurrent users)            |
@@ -301,3 +303,7 @@ Two production-only defects were found and fixed during these checks: `cli.js cr
 ### Account/admin P1 result
 
 `e2e/account-admin-p1.spec.ts` covers H4 (muted email channel keeps the in-app notification without mail), H6 (persisted name/timezone plus avatar type/size checks), H7 (current-session marker and remote revoke), I8 (admin quota set/clear UI) and I10 (health page sections). `tests/admin/health.test.ts` covers down-state branches of `getSystemHealth`. Two product fixes were needed: profile name/timezone now persist via `updateProfileAction`, and notification preference actions revalidate `/account/notifications` so toggles survive a reload.
+
+### Issue/wiki P1 result
+
+`e2e/issue-wiki-p1.spec.ts` covers links/blocked badge, watch, subtask sprint inheritance, archive/activity and sheet-vs-page parity. `e2e/wiki-p1.spec.ts` covers page comments, KEY refs/backlinks, page/space move-archive-restore, templates and draft autosave. Product fixes made during this batch: subtask creation now omits an unset sprint so inheritance works; wiki space restore and template creation got service/action/UI support; draft autosave reads the current title; issue watch and preference toggles revalidate their pages. Chip authoring is still prototype-only — the test records the ref that publishing a KEY link produces and asserts the rendered chip/backlink.
