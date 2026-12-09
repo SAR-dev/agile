@@ -99,14 +99,18 @@ async function createWorkspace(args) {
     }
 
     const slug = await uniqueSlug(client, name);
-    const workspace = await client.query("INSERT INTO workspaces (slug, name) VALUES ($1, $2) RETURNING id", [slug, name]);
+    const workspace = await client.query("INSERT INTO workspaces (slug, name, created_by) VALUES ($1, $2, $3) RETURNING id", [
+      slug,
+      name,
+      userId,
+    ]);
     await client.query("INSERT INTO memberships (workspace_id, user_id, role, joined_at) VALUES ($1, $2, 'owner', now())", [
       workspace.rows[0].id,
       userId,
     ]);
     await client.query(
-      "INSERT INTO invites (workspace_id, email, role, token_hash, expires_at) VALUES ($1, $2, 'owner', $3, now() + interval '7 days')",
-      [workspace.rows[0].id, email, tokenHash],
+      "INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at) VALUES ($1, $2, 'owner', $3, $4, now() + interval '7 days')",
+      [workspace.rows[0].id, email, tokenHash, userId],
     );
     await client.query("COMMIT");
 
