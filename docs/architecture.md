@@ -1,6 +1,6 @@
 # Architecture
 
-How this app is built and how a request flows through it. This is the source of truth for the code as it exists today. Operational steps live in `runbook.md`, configuration in `../env.md`, and end-user workflows in `user-guide.md`.
+How this app is built and how a request flows through it. This is the source of truth for the code as it exists today. Operational steps live in `runbook.md`, configuration in `env.md`, and end-user workflows in `user-guide.md`.
 
 ## At a glance
 
@@ -140,7 +140,7 @@ Mentions, assignments and comments create notifications and may queue email via 
 
 ## Configuration and secrets
 
-App runtime config is parsed once in `lib/env.ts`; CLI/worker/scripts read their own variables. See `../env.md` for the full list and deployment state. Never commit `.env*`, `secrets/` or real credentials.
+App runtime config is parsed once in `lib/env.ts`; CLI/worker/scripts read their own variables. See `env.md` for the full list and deployment state. Never commit `.env*`, `secrets/` or real credentials.
 
 ## Testing
 

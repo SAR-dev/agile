@@ -1,6 +1,6 @@
 # UI confirmation checklist
 
-Manual-only checklist for a human reviewer at 1280px and 390px. The automated e2e suite (`TEST_CHECKLIST.md`) covers behavior; this file is for visual and interaction review. Tick a row only after checking it yourself.
+Manual-only checklist for a human reviewer at 1280px and 390px. The automated e2e suite (`e2e/`) covers behavior; this file is for visual and interaction review. Tick a row only after checking it yourself.
 
 ## Public marketing page (`/`)
 

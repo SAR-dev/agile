@@ -54,6 +54,6 @@ Plain-language meanings for the words used in the app and in the other documents
 | **Migration**             | A step that updates the database layout when the app changes. Migrations are run deliberately, never automatically on start-up.                                     |
 | **Backup / restore**      | A saved copy of the database and uploaded files, and the practice of loading it back to prove it works.                                                             |
 | **Rollback**              | Going back to the previous release if a new one has a problem.                                                                                                      |
-| **Environment variable**  | A setting (such as a server address or a secret key) supplied outside the code. They are listed in `../env.md`.                                                     |
+| **Environment variable**  | A setting (such as a server address or a secret key) supplied outside the code. They are listed in `env.md`.                                                        |
 | **Mailpit**               | A development-only inbox that catches the emails the app sends, so no real email goes out while testing.                                                            |
 | **Soft delete**           | Removing something from view without erasing it, so history is kept. Issues, comments, pages and attachments work this way.                                         |

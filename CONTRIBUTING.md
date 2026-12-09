@@ -52,7 +52,7 @@ Documentation is part of the change. If code and docs disagree, update the docs 
 - **Lead with the outcome.** Say what something is for before how it works, and put the most common task first.
 - **Be exact about commands, paths and names.** Check them against the code or by running them; never document behaviour you have not verified.
 - **Keep one source of truth.** Link to another document instead of copying its content. New terms go in `docs/glossary.md`.
-- **Mark what is out of date.** Snapshots (such as the deployment state in `env.md`) should say they are snapshots and when to re-check them.
+- **Mark what is out of date.** Snapshots (such as the deployment state in `docs/env.md`) should say they are snapshots and when to re-check them.
 
 ## Documentation map
 
@@ -63,8 +63,9 @@ Documentation is part of the change. If code and docs disagree, update the docs 
 - `docs/glossary.md` — plain-language definitions of terms
 - `docs/decisions.md` — why the app is built this way
 - `docs/runbook.md` — deployment, backup, restore, rollback, admin bootstrap
-- `env.md` — app and operational environment variables
-- `UI_CHECKLIST.md`, `TEST_CHECKLIST.md` — manual UI and browser-scenario checklists
+- `docs/env.md` — app and operational environment variables
+- `docs/e2e-production-test-plan.md` — scenario coverage map and production-release checks
+- `docs/ui-checklist.md` — manual visual review checklist
 - `.claude/skills/*/SKILL.md` — project rules for agents
 
 `AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the repository root.

@@ -19,7 +19,7 @@ Signed-out visitors see a public overview page at `/`; signed-in users go straig
 | If you are...                                   | Start here                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
 | A team member or workspace owner using the app  | `docs/user-guide.md`, then `docs/glossary.md` for unfamiliar words                   |
-| An operator deploying or maintaining the server | `docs/runbook.md` and `env.md`                                                       |
+| An operator deploying or maintaining the server | `docs/runbook.md` and `docs/env.md`                                                  |
 | A developer changing the code                   | `CONTRIBUTING.md`, then `docs/architecture.md` and `docs/decisions.md`               |
 | Deciding whether the product fits               | The "What it does" list above and "Deferred / explicitly out" in `docs/decisions.md` |
 
@@ -107,8 +107,9 @@ The same command runs in the **Mock server smoke** CI workflow. `pnpm e2e` needs
 - `docs/runbook.md` — deployment, releases, installable-app checks, backup, restore, rollback and admin bootstrap
 - `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
-- `env.md` — app and operational environment variables
-- `UI_CHECKLIST.md`, `TEST_CHECKLIST.md` — manual UI and browser-scenario checklists
+- `docs/env.md` — app and operational environment variables
+- `docs/e2e-production-test-plan.md` — scenario coverage map and production-release checks (the e2e suite is the source of truth for automated coverage)
+- `docs/ui-checklist.md` — manual visual review checklist
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `.claude/skills/*/SKILL.md` — project rules for agents
 

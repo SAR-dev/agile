@@ -44,7 +44,7 @@ Never throw raw errors to the client. Map expected failures (validation, forbidd
 ## Validation and env
 
 - Zod schemas live next to the feature (`lib/issues/schemas.ts`) and are shared by client forms and server code.
-- App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, the worker and e2e helpers read their own operational variables from `process.env`; see `env.md`.
+- App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, the worker and e2e helpers read their own operational variables from `process.env`; see `docs/env.md`.
 
 ## UI rules
 
