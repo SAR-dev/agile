@@ -57,3 +57,26 @@ Plain-language meanings for the words used in the app and in the other documents
 | **Environment variable**  | A setting (such as a server address or a secret key) supplied outside the code. They are listed in `env.md`.                                                        |
 | **Mailpit**               | A development-only inbox that catches the emails the app sends, so no real email goes out while testing.                                                            |
 | **Soft delete**           | Removing something from view without erasing it, so history is kept. Issues, comments, pages and attachments work this way.                                         |
+
+## Japanese terms
+
+The Japanese UI uses these terms, aligned with Atlassian's Japanese terms so people migrating from Jira and Confluence recognise them. A later review can refine the list; the same table is in `ai-integration.md` (Appendix F).
+
+| English                  | Japanese             | English                   | Japanese         |
+| ------------------------ | -------------------- | ------------------------- | ---------------- |
+| Workspace                | ワークスペース       | Wiki                      | Wiki             |
+| Project                  | プロジェクト         | Space                     | スペース         |
+| Issue                    | 課題                 | Page                      | ページ           |
+| Epic                     | エピック             | Page version              | ページの版       |
+| Subtask                  | サブタスク           | Draft                     | 下書き           |
+| Board                    | ボード               | Publish                   | 公開             |
+| Backlog                  | バックログ           | Invitation                | 招待             |
+| Sprint                   | スプリント           | Member                    | メンバー         |
+| Burndown chart           | バーンダウンチャート | Owner                     | オーナー         |
+| Watcher                  | ウォッチャー         | System admin              | システム管理者   |
+| Label                    | ラベル               | Sign-in code              | サインインコード |
+| Assignee                 | 担当者               | Magic link                | マジックリンク   |
+| Reporter                 | 報告者               | Two-factor authentication | 二要素認証       |
+| Status                   | ステータス           | Comment                   | コメント         |
+| Priority                 | 優先度               | Attachment                | 添付ファイル     |
+| Notification             | 通知                 | API key                   | APIキー          |

@@ -2,7 +2,7 @@
 
 Status: implementation plan, not yet built. Audience: maintainers and operators.
 
-Revision: now includes full English and Japanese UI support (section 9), so the AI screens ship translated from day one. Items marked **Decided** were confirmed by the project owner; items marked **Proposed** are defaults chosen by this plan and are listed again in section 12.
+Revision: now includes full English and Japanese UI support (section 9), so the AI screens ship translated from day one. Items marked **Decided** were confirmed by the project owner; items marked **Proposed** are defaults chosen by this plan. The open questions were answered by the project owner on 2026-12-09 and are recorded at the end of section 12.
 
 This document proposes a minimal, opt-in AI feature for the Jira + wiki app: each workspace can connect its own OpenAI-compatible AI server. No provider key is shipped by the project.
 
@@ -444,7 +444,7 @@ Same dialog and prop, labelled "AI summarise", passed only when `PageView.canEdi
 | Library            | `next-intl`. It is a new dependency; the project owner approved it when this plan was written. Pin an exact version like the other dependencies. | **Decided**  |
 | AI output language | The requesting user's UI language.                                                                                                               | **Decided**  |
 | URLs               | No locale prefix. `/w/[ws]/…`, invite links, login links, notification links and the e2e suites do not change.                                   | **Proposed** |
-| Locale source      | 1. the signed-in user's `user_settings.locale`; 2. the `NEXT_LOCALE` cookie; 3. best match of `Accept-Language`; 4. `en`.                        | **Proposed** |
+| Locale source      | 1. the signed-in user's `user_settings.locale`; 2. the `NEXT_LOCALE` cookie; 3. best match of `Accept-Language`; 4. `en`.                        | **Decided**  |
 | Storage            | `user_settings.locale text NULL` with `CHECK (locale IN ('en','ja'))`. Null means "follow the browser".                                          | **Proposed** |
 | User content       | Never translated: issue titles and bodies, comments, page content, project, workspace and label names.                                           | **Proposed** |
 | Brand              | "Agile" stays in Latin script in both languages; `app/manifest.ts` stays static.                                                                 | **Proposed** |
@@ -477,7 +477,7 @@ Wiring:
 - **Account → Profile** (`profile-form.tsx`) gets a **Language** select beside timezone, with each option written in its own language (`English`, `日本語`). Saving calls `updateLocaleAction`, writes the cookie, then refreshes the router.
 - **Before sign-in** (login, invite, no-access, maintenance, error pages) a small toggle in the page footer writes only the cookie. After sign-in, a user with no stored locale adopts the cookie value once; a user with a stored locale wins and the cookie is rewritten to match.
 - **Cookie**: `NEXT_LOCALE`, `Path=/`, `SameSite=Lax`, one year, not `HttpOnly` (the toggle sets it client-side). It holds no secret and is validated against the allowlist on every read.
-- **System admin screens** follow the admin's own locale. Announcements are free text written by admins and stay as written (open question in section 12).
+- **System admin screens** follow the admin's own locale. Announcements are free text written by admins and stay as written; they get no Japanese variant in v1 (decided).
 
 ### 9.4 Message conventions
 
@@ -486,7 +486,7 @@ Wiring:
 - No string concatenation. Use ICU placeholders and plurals: `{count, plural, one {# issue} other {# issues}}`. Japanese has only `other`, so its message is simply `{count}件の課題`. Use `t.rich` for links or bold inside a sentence.
 - Domain labels (issue type, status category, priority, roles, sprint state, notification kind, wiki access level) live in `enums.*`, keyed by the database value, behind one helper so components never switch on English strings. Names a workspace defines itself (custom statuses, labels, projects) display as typed.
 - In scope: `aria-label`, `title`, `placeholder`, `alt`, toasts, empty states, confirmation dialogs, `<title>`, TipTap placeholder and toolbar tooltips, and the `notificationVerb` text.
-- **Dates and numbers** go through `useFormatter` / `getFormatter` or `lib/format/date.ts`, whose formatters take a locale per call instead of module-level `en-US` constants (`Dec 7` becomes `12月7日`). The UTC behaviour is unchanged by this plan. Applying `user_settings.timezone` is a separate, easy follow-up once formatters are per call.
+- **Dates and numbers** go through `useFormatter` / `getFormatter` or `lib/format/date.ts`, whose formatters take a locale per call instead of module-level `en-US` constants (`Dec 7` becomes `12月7日`). The UTC behaviour is unchanged by this plan. Applying `user_settings.timezone` is a separate PR (decided).
 - **Japanese typography.** IBM Plex has no Japanese glyphs, so `globals.css` appends a system CJK stack: `"IBM Plex Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", Meiryo, sans-serif`. No Japanese web font is bundled; the app self-hosts its fonts and a full Japanese font is megabytes, and adding a subset package would need separate approval. Add `:lang(ja)` rules: looser body line height, `word-break: auto-phrase` where supported, `overflow-wrap: anywhere`. Uppercase and letter-spacing utilities must not apply under `:lang(ja)`. Record this in the `design-system` skill.
 
 ### 9.5 Server errors and action results
@@ -511,7 +511,7 @@ Today an error's English `message` is returned verbatim by `runAction()`. The pl
 
 - Each builder in `emails/*` takes a `locale` and builds text with `createTranslator({ locale, messages, namespace })`, which needs no request, so it also works in jobs. Both the plain-text and HTML parts are translated. Confirm in L4 that the worker path can import the email module and the JSON catalogs.
 - Recipient locale: the recipient's `user_settings.locale` for digests, notification emails and verification emails. The sign-in code email uses the request locale (cookie or `Accept-Language`), because the person may be on a new device.
-- Invites go to people without an account, so the invite stores the inviter's locale in `invites.locale`. When the invite is accepted, `user_settings.locale` starts from that value unless the person has already chosen one. **Proposed.**
+- Invites go to people without an account, so the invite stores the inviter's locale in `invites.locale`. When the invite is accepted, `user_settings.locale` starts from that value unless the person has already chosen one. **Decided.**
 - Japanese emails use polite form (です・ます) and the greeting `{name}さん`. Digest counts use ICU plurals.
 
 ### 9.7 Guardrails against drift
@@ -519,7 +519,7 @@ Today an error's English `message` is returned verbatim by `runAction()`. The pl
 - `scripts/check-i18n.ts` runs in Vitest and CI. It (a) checks that `ja.json` and `en.json` have identical keys and ICU placeholders, and (b) uses the TypeScript compiler API to scan `.tsx` files in directories listed in `i18n/migrated.json` for JSX text and for `aria-label`, `placeholder`, `title` and `alt` literals outside `t()`, with a small allowlist for identifiers such as `ENG-42`.
 - `migrated.json` only grows. At the end of L3 it covers all of `app/` and `components/`, and the script then checks everything.
 - Every PR that adds or changes a visible string updates both catalogs; reviewers reject one-sided changes.
-- First-pass Japanese may be machine-assisted, but a Japanese-speaking reviewer signs off before a phase is merged (open question in section 12).
+- First-pass Japanese is machine-assisted, with no human reviewer gate for now (decided). A later review pass can correct wording without blocking the phases.
 
 ### 9.8 AI and Japanese
 
@@ -532,7 +532,7 @@ Today an error's English `message` is returned verbatim by `runAction()`. The pl
 
 ### 9.9 Japanese content and search (not in scope)
 
-Search indexes text with `to_tsvector('simple', …)` and queries with `to_tsquery('simple', …)`. A run of Japanese characters without spaces or punctuation becomes one token, so searching for a word inside a Japanese sentence usually finds nothing. Translating the UI does not fix this, and Japanese users will notice. `pg_trgm` is already installed (`0000_extensions.sql`), so a later change could add a trigram or `ILIKE` fallback, or `pg_bigm`. It is listed in section 12 and is not part of this plan.
+Search indexes text with `to_tsvector('simple', …)` and queries with `to_tsquery('simple', …)`. A run of Japanese characters without spaces or punctuation becomes one token, so searching for a word inside a Japanese sentence usually finds nothing. Translating the UI does not fix this, and Japanese users will notice. `pg_trgm` is already installed (`0000_extensions.sql`), so a later change could add a trigram or `ILIKE` fallback, or `pg_bigm`. It is not part of this plan; revisit after L3 based on feedback (decided).
 
 ## 10. Tests
 
@@ -621,7 +621,7 @@ L3 is the bulk of the work (roughly 200 files). Keep each PR to one area so revi
 - **Streaming** is deferred until latency complaints.
 - **Global kill switch**: not added; operators can disable rows or leave the private flag off.
 - **`cacheComponents` and a per-request locale.** Spike first in L1; the phase does not exit until the build passes with it on (9.2).
-- **Translation volume and quality.** About 236 files and a few thousand strings. Machine-assisted drafts are fine, but a Japanese-speaking reviewer must sign off. Without one, L2 should not merge.
+- **Translation volume and quality.** About 236 files and a few thousand strings. Machine-assisted drafts are used for now; a later human review can correct wording.
 - **Test churn.** About 120 test lines read English messages. They move to `code` and `key` as each area is localised.
 - **Layout.** Japanese changes line breaks and button widths, and English-only `truncate`, uppercase and letter-spacing styles can misbehave. Check 1280px and 390px in both languages.
 - **Fonts.** Fallback CJK fonts differ per OS, and a CI runner or Docker image without CJK fonts renders boxes in screenshots and e2e artefacts. Install `fonts-noto-cjk` there.
@@ -631,15 +631,15 @@ L3 is the bulk of the work (roughly 200 files). Keep each PR to one area so revi
 - **Language mismatch.** A draft follows the UI language, not the issue's language. The read-only "Output language" label and the instruction field are the mitigation.
 - **Catalog drift.** Prevented by the parity test and the ratchet, not by convention.
 
-Open questions for the project owner (each has a proposed default):
+Questions resolved by the project owner on 2026-12-09:
 
-- **Who reviews the Japanese strings?** No default; needed before L2 merges.
-- Should invites carry a locale (`invites.locale`)? Proposed: yes.
-- Should system-admin announcements get an optional Japanese text? Proposed: not in v1.
-- Should a workspace owner be able to set a default language for new members? Proposed: not in v1.
-- Should the new date formatters also apply `user_settings.timezone`? Proposed: separate PR.
-- Which default for a new user with no preference? Proposed: the browser language, then `en`.
-- Should Japanese search (9.9) be scheduled? Proposed: after L3, based on feedback.
+- **Who reviews the Japanese strings?** Machine-assisted for now; no human reviewer gate. A later review pass can correct wording.
+- Invites carry a locale (`invites.locale`): **yes**.
+- System-admin announcements get an optional Japanese text: **not in v1**.
+- A workspace owner can set a default language for new members: **not in v1**.
+- The new date formatters also apply `user_settings.timezone`: **separate PR**.
+- Default for a new user with no preference: **the browser language, then `en`**.
+- Japanese search (9.9): **after L3, based on feedback**.
 
 ## 13. Documentation changes
 
@@ -784,7 +784,7 @@ Page summary (phase 5):
 
 ## Appendix E: Catalog starter for the AI namespaces
 
-English is the source of truth; Japanese text is a first draft for reviewer sign-off.
+English is the source of truth; Japanese text is a machine-assisted first draft that a later review can refine.
 
 | Key                                 | English                                                                 | Japanese                                                                            |
 | ----------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -822,7 +822,7 @@ English is the source of truth; Japanese text is a first draft for reviewer sign
 
 ## Appendix F: Japanese glossary
 
-Aligned with Atlassian's Japanese terms so people migrating from Jira and Confluence recognise them. A Japanese reviewer confirms the final list, which then moves into `docs/glossary.md`.
+Aligned with Atlassian's Japanese terms so people migrating from Jira and Confluence recognise them. A later Japanese review can refine the list, which also lives in `docs/glossary.md`.
 
 | English        | Japanese             | English                   | Japanese         |
 | -------------- | -------------------- | ------------------------- | ---------------- |

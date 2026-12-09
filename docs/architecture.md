@@ -172,4 +172,4 @@ Five pages under `/admin`: Overview, Users, Workspaces, Health and Announcements
 
 ## Non-goals
 
-No public signup, dark theme, real-time co-editing, server-side AI assistant, live Jira/Confluence integrations, per-project roles or public registration. (A one-off Jira/Confluence importer is a migration, not an integration; it lives in `lib/import`.)
+No public signup, dark theme, real-time co-editing, an AI chat assistant, live Jira/Confluence integrations, per-project roles or public registration. (Workspace AI is opt-in and limited to user-triggered drafts; see `ai-integration.md`. A one-off Jira/Confluence importer is a migration, not an integration; it lives in `lib/import`.)
