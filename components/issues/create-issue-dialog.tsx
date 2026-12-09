@@ -374,7 +374,9 @@ function CreateIssueDialog({
       priority,
       status: defaultStatus,
       assigneeId: draft.assigneeId,
-      sprintId: draft.sprintId,
+      // Omit an unset sprint for children so the service can inherit the
+      // parent's sprint; sending null explicitly would clear it.
+      ...(draft.parentId && !draft.sprintId ? {} : { sprintId: draft.sprintId }),
       parentId: draft.parentId,
       labelIds,
       description: draft.description,
