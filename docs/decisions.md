@@ -53,4 +53,4 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 
 ## Deferred / explicitly out
 
-Real-time co-editing, offline use and offline editing (the installable app is online only), custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. Saved filters live in the browser for now; list pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).
+Real-time co-editing, offline use and offline editing (the installable app is online only), custom workflows, roadmaps, dark mode, SSO, third-party integrations, per-project roles, server-side AI, and public signup. A one-off Jira/Confluence importer is a migration rather than an integration, designed in `jira-confluence-migration.md`. Saved filters live in the browser for now; list pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).

@@ -109,6 +109,7 @@ The same command runs in the **Mock server smoke** CI workflow. `pnpm e2e` needs
 - `docs/decisions.md` — design choices and their rationale
 - `docs/env.md` — app and operational environment variables
 - `docs/ui-checklist.md` — manual visual review checklist
+- `docs/jira-confluence-migration.md` — design for importing from Jira and Confluence
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `.claude/skills/*/SKILL.md` — project rules for agents
 
