@@ -1,6 +1,8 @@
 import { authenticator } from "otplib";
 import { Client } from "pg";
 import { codeHash, encryptSecret, newToken, randomRecoveryCode, recoveryHash, sha256Hex } from "../lib/auth/crypto";
+import { newSessionValues } from "../lib/auth/session";
+import { now } from "../lib/time";
 import { TEST_DATABASE_URL } from "./db-guard";
 
 type Db = Client;
@@ -144,6 +146,26 @@ export async function clearRateLimits(prefix: string): Promise<void> {
 export async function clearTotpLastUsedStep(email: string): Promise<void> {
   await withDb(async (client) => {
     await client.query("UPDATE users SET totp_last_used_step = NULL WHERE email = $1", [email]);
+  });
+}
+
+/** Distinct session tokens for concurrent load probes. */
+export async function createSessions(email: string, count: number): Promise<string[]> {
+  return withDb(async (client) => {
+    const user = await client.query<{ id: string }>("SELECT id FROM users WHERE email = $1 LIMIT 1", [email]);
+    const userId = user.rows[0]?.id;
+    if (!userId) throw new Error(`No user ${email}`);
+    const tokens: string[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const { token, values } = newSessionValues(userId);
+      await client.query(
+        `INSERT INTO sessions (user_id, token_hash, mfa_pending, expires_at, last_seen_at, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [userId, values.tokenHash, values.mfaPending, values.expiresAt, values.lastSeenAt, now()],
+      );
+      tokens.push(token);
+    }
+    return tokens;
   });
 }
 
