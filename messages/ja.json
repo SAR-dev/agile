@@ -1,0 +1,23 @@
+{
+  "common": {
+    "appName": "Agile",
+    "metadata": {
+      "title": "ワークスペース",
+      "description": "課題とWiki"
+    },
+    "language": "言語",
+    "languages": {
+      "en": "English",
+      "ja": "日本語"
+    }
+  },
+  "nav": {
+    "home": "ホーム",
+    "projects": "プロジェクト",
+    "issues": "課題",
+    "wiki": "Wiki",
+    "search": "検索",
+    "notifications": "通知",
+    "settings": "設定"
+  }
+}

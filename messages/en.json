@@ -1,0 +1,23 @@
+{
+  "common": {
+    "appName": "Agile",
+    "metadata": {
+      "title": "Workspace",
+      "description": "Issues and wiki"
+    },
+    "language": "Language",
+    "languages": {
+      "en": "English",
+      "ja": "日本語"
+    }
+  },
+  "nav": {
+    "home": "Home",
+    "projects": "Projects",
+    "issues": "Issues",
+    "wiki": "Wiki",
+    "search": "Search",
+    "notifications": "Notifications",
+    "settings": "Settings"
+  }
+}

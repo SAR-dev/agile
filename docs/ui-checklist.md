@@ -1,6 +1,16 @@
 # UI confirmation checklist
 
-Manual-only checklist for a human reviewer at 1280px and 390px. The automated e2e suite (`e2e/`) covers behavior; this file is for visual and interaction review. Tick a row only after checking it yourself.
+Manual-only checklist for a human reviewer at 1280px and 390px, in **both English and Japanese**. The automated e2e suite (`e2e/`) covers behavior; this file is for visual and interaction review. Tick a row only after checking it yourself. Japanese screenshots need a CJK font installed (for example `fonts-noto-cjk`).
+
+## Language (English / Japanese)
+
+| Done | Surface             | Notes                                                                                 |
+| ---- | ------------------- | ------------------------------------------------------------------------------------- |
+| [ ]  | Language switcher   | Signed-out pages: English / 日本語 toggle; choice survives a reload                   |
+| [ ]  | Profile language    | Account → Profile saves the language and the whole app switches after a refresh       |
+| [ ]  | `<html lang>`       | `ja` when the page is Japanese (screen readers depend on it)                          |
+| [ ]  | Japanese typography | Line height, wrapping, no forced uppercase or letter-spacing; buttons do not overflow |
+| [ ]  | Date formats        | `Dec 7` becomes `12月7日` in Japanese lists and detail pages                          |
 
 ## Public marketing page (`/`)
 

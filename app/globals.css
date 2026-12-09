@@ -136,7 +136,9 @@
   --radius-lg: var(--radius);
   --radius-xl: 12px;
 
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  /* IBM Plex has no Japanese glyphs, so the CJK system stack follows it. No
+     Japanese web font is bundled: a full one is megabytes and the app self-hosts fonts. */
+  --font-sans: "IBM Plex Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", Meiryo, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* Type scale (html stays 16px so spacing utilities are true px: h-8 = 32px).
@@ -170,6 +172,30 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 1px;
+  }
+
+  /* Japanese: give lines more room, wrap long runs, and never force uppercase or
+     wide letter-spacing onto CJK text. */
+  :lang(ja) body {
+    line-height: 1.7;
+  }
+  :lang(ja) p,
+  :lang(ja) li {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  @supports (word-break: auto-phrase) {
+    :lang(ja) p,
+    :lang(ja) li {
+      word-break: auto-phrase;
+    }
+  }
+  :lang(ja) .uppercase,
+  :lang(ja) [class*="uppercase"] {
+    text-transform: none;
+  }
+  :lang(ja) [class*="tracking-"] {
+    letter-spacing: normal;
   }
 }
 

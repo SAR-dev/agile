@@ -28,6 +28,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 | `app/w/[ws]/…`                                                                                      | Workspace pages: home, projects, board, backlog, issues, epics, sprints, wiki, settings, search, notifications                                                                                        |
 | `app/account/…`, `app/admin/…`                                                                      | Account settings and the five system-admin pages                                                                                                                                                      |
 | `app/api/…`, `app/actions/…`                                                                        | Route handlers and server actions                                                                                                                                                                     |
+| `i18n/`, `messages/`                                                                                | Locale resolution (`next-intl`, no URL prefix) and the English/Japanese message catalogs                                                                                                              |
 | `app/page.tsx`, `app/showcase/`                                                                     | Public marketing page and component catalogue                                                                                                                                                         |
 | `app/manifest.ts`, `public/sw.js`, `public/offline.html`, `public/icons/`                           | Installable-app (PWA) manifest, service worker, offline page and icons; see "Installable app (PWA)"                                                                                                   |
 | `components/`                                                                                       | Feature components (`issues/`, `wiki/`, `board/`, `shell/`, `settings/`, `auth/`, `notifications/`, `home/`, `system/`, `uploads/`, `marketing/`)                                                     |
@@ -41,13 +42,14 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 
 ## Request lifecycle
 
-1. **Session** — `lib/auth/session.ts` reads `__Host-session` (HttpOnly, Secure, SameSite=Lax, 30 days), hashes it and loads the user. Sessions with `mfa_pending = true` may only call the 2FA endpoints.
-2. **Context** — `getCtx()` (`lib/permissions/ctx.ts`) builds `{ userId, memberships, systemRole }` once per request.
-3. **Authorization** — `can()` / `assertCan()` (`lib/permissions/can.ts`) is the single permission helper. System admins bypass the membership check directly in `can()`/`assertCan()` and get `admin` space access in `effectiveSpaceAccess()`. Services use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` where a role or visibility value is needed.
-4. **Scoped queries** — services join through `projects.workspace_id` and call `assertCan()`; wiki reads additionally apply space access (`none | view | edit | admin`) with joins to `space_members`/`spaces`. Read paths filter soft-deleted rows with `isNull(deletedAt)`.
-5. **Validation** — Zod schemas at the boundary (`app/actions/*`, `app/api/*`, `lib/*/schemas.ts`, `lib/env.ts`). Failures become typed `ActionResult` errors.
-6. **Mutation** — multi-row changes run in a Drizzle transaction; activity events and notifications are written last. Server actions call `revalidatePath` via `refreshWorkspacePages()`.
-7. **CSRF and rate limits** — state-changing route handlers check `Origin`; server actions use Next's same-origin check. Sensitive endpoints use the Postgres fixed-window limiter (`lib/auth/rate-limit.ts`, `rateLimitGuard()`).
+1. **Locale** — the root layout resolves the request locale in `i18n/request.ts` (user setting, `NEXT_LOCALE` cookie, `Accept-Language`, then `en`), loads the matching catalog and renders `<html lang>` with it. See `i18n.md`.
+2. **Session** — `lib/auth/session.ts` reads `__Host-session` (HttpOnly, Secure, SameSite=Lax, 30 days), hashes it and loads the user. Sessions with `mfa_pending = true` may only call the 2FA endpoints.
+3. **Context** — `getCtx()` (`lib/permissions/ctx.ts`) builds `{ userId, memberships, systemRole }` once per request.
+4. **Authorization** — `can()` / `assertCan()` (`lib/permissions/can.ts`) is the single permission helper. System admins bypass the membership check directly in `can()`/`assertCan()` and get `admin` space access in `effectiveSpaceAccess()`. Services use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` where a role or visibility value is needed.
+5. **Scoped queries** — services join through `projects.workspace_id` and call `assertCan()`; wiki reads additionally apply space access (`none | view | edit | admin`) with joins to `space_members`/`spaces`. Read paths filter soft-deleted rows with `isNull(deletedAt)`.
+6. **Validation** — Zod schemas at the boundary (`app/actions/*`, `app/api/*`, `lib/*/schemas.ts`, `lib/env.ts`). Failures become typed `ActionResult` errors.
+7. **Mutation** — multi-row changes run in a Drizzle transaction; activity events and notifications are written last. Server actions call `revalidatePath` via `refreshWorkspacePages()`.
+8. **CSRF and rate limits** — state-changing route handlers check `Origin`; server actions use Next's same-origin check. Sensitive endpoints use the Postgres fixed-window limiter (`lib/auth/rate-limit.ts`, `rateLimitGuard()`).
 
 ## Authentication and sessions
 
@@ -168,6 +170,7 @@ Five pages under `/admin`: Overview, Users, Workspaces, Health and Announcements
 | Auth/session change | `lib/auth/`, `app/api/auth/`, `auth-and-sessions` skill (manual security review) |
 | Admin change        | `app/admin/`, `app/actions/admin.ts`, `lib/admin/`, `app/admin/_guard.ts`        |
 | UI/style change     | `design-system` skill, `components/ui/`, `/showcase` first                       |
+| New visible string  | `messages/en.json` + `messages/ja.json`, then `t()`; see `i18n.md`               |
 | Deployment/backup   | `docker/`, `scripts/`, `runbook.md`, `deploy-selfhost` skill                     |
 
 ## Non-goals

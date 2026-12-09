@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { findUserById } from "@/lib/auth/user";
@@ -16,13 +17,18 @@ export default async function ProfilePage() {
   if (!user) notFound();
 
   const preferences = await preferencesService.listPreferences(ctx);
+  const locale = await getLocale();
 
   return (
     <>
       <ShellBreadcrumb items={["Account", "Profile"]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title="Profile" meta="Your account details" />
-        <ProfileForm user={{ id: user.id, name: user.name, email: user.email }} initialTimezone={preferences.timezone} />
+        <ProfileForm
+          user={{ id: user.id, name: user.name, email: user.email }}
+          initialTimezone={preferences.timezone}
+          initialLocale={preferences.locale ?? locale}
+        />
       </div>
     </>
   );

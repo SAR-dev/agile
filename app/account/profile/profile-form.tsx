@@ -1,8 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
-import { updateProfileAction } from "@/app/actions/preferences";
+import { updateLocaleAction, updateProfileAction } from "@/app/actions/preferences";
 import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,11 +16,24 @@ type ProfileUser = { id: string; name: string; email: string };
 
 const TIMEZONES = ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", "Asia/Tokyo"] as const;
 
-function ProfileForm({ user, initialTimezone }: { user: ProfileUser; initialTimezone: string }) {
+function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUser; initialTimezone: string; initialLocale: string }) {
+  const router = useRouter();
   const [name, setName] = React.useState(user.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState<string>(initialTimezone);
+  const [locale, setLocale] = React.useState<string>(initialLocale);
   const [src, setSrc] = React.useState<string | null>(null);
+
+  const changeLocale = async (value: string) => {
+    setLocale(value);
+    const result = await updateLocaleAction({ locale: value });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    router.refresh();
+    toast.success("Language saved");
+  };
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -89,6 +103,18 @@ function ProfileForm({ user, initialTimezone }: { user: ProfileUser; initialTime
             <Label htmlFor="profile-email">Email</Label>
             <Input id="profile-email" value={user.email} readOnly />
             <p className="text-xs text-muted-foreground">Your email address cannot be changed here.</p>
+          </div>
+          <div className="grid max-w-xs gap-1.5">
+            <Label htmlFor="profile-locale">Language</Label>
+            <Select value={locale} onValueChange={changeLocale}>
+              <SelectTrigger id="profile-locale">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="en">English</SelectItem>
+                <SelectItem value="ja">日本語</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-timezone">Timezone</Label>

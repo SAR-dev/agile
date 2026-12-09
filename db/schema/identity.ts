@@ -22,6 +22,8 @@ export const userSettings = pgTable("user_settings", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   timezone: text("timezone").notNull().default("UTC"),
+  /** UI language (`en` or `ja`); null means follow the browser. */
+  locale: text("locale"),
   emailDigest: digestFrequency("email_digest").notNull().default("off"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -47,6 +47,7 @@
     "fractional-indexing": "4.0.0",
     "lucide-react": "^1.88.0",
     "next": "16.5.0",
+    "next-intl": "4.17.1",
     "nodemailer": "10.6.3",
     "otplib": "12.0.1",
     "pg": "8.23.1",

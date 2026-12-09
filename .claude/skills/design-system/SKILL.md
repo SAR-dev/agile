@@ -41,6 +41,7 @@ Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`
 ## Type
 
 - Fonts: IBM Plex Sans (UI) and IBM Plex Mono (issue keys, shortcuts, code), self-hosted via `@fontsource` imported in `app/layout.tsx`. Do not add Google Fonts or `next/font/google` (the build must work offline).
+- Japanese: IBM Plex has no Japanese glyphs, so `--font-sans` in `app/globals.css` appends a system CJK stack (`Hiragino Sans`, `Yu Gothic UI`, `Noto Sans JP`, Meiryo). No Japanese web font is bundled. `:lang(ja)` rules give body text a looser line height, `overflow-wrap: anywhere`, and cancel uppercase/letter-spacing utilities. Check both languages at 1280px and 390px; Japanese changes line breaks and button widths.
 - `html` stays 16px so spacing utilities are true pixels (`h-8` = 32px). Text sizes are remapped: `text-xs` 12 (meta), `text-sm` 13 (body, default), `text-base` 14, `text-lg` 16, `text-xl` 20, `text-2xl` 22. Labels are `text-[11px]`.
 - Weights: 400 body, 500 controls and buttons, 600 headings and active nav. Headings: page title `text-2xl`, section `text-lg`, panel `text-base`.
 - Issue keys: always `<IssueKey>` (mono, muted), which uses `formatIssueKey()`.
