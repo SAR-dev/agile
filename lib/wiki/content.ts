@@ -3,7 +3,8 @@
  * Used for the page search index (`content_text`) and previews.
  */
 
-type JsonNode = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: JsonNode[] };
+type JsonMark = { type?: string; attrs?: Record<string, unknown> };
+type JsonNode = { type?: string; text?: string; attrs?: Record<string, unknown>; marks?: JsonMark[]; content?: JsonNode[] };
 
 const BLOCKS_WITH_BLOCKS = new Set(["doc", "listItem", "table", "tableRow", "tableCell", "tableHeader"]);
 
@@ -72,6 +73,20 @@ export function issueRefsFromJson(json: unknown): IssueRef[] {
     }
     if (n.type === "link" && typeof attrs.href === "string") {
       const match = ISSUE_LINK.exec(attrs.href);
+      if (match) add(match[1], Number(match[2]));
+    }
+    // TipTap stores links as marks on text, not as a link node. Marks can also
+    // arrive malformed (no attrs, or attrs that throw when a value crossed the
+    // server-action boundary as a client reference), so never trust them.
+    for (const mark of Array.isArray(n.marks) ? n.marks : []) {
+      let href: unknown;
+      try {
+        href = mark?.type === "link" ? mark.attrs?.href : undefined;
+      } catch {
+        href = undefined;
+      }
+      if (typeof href !== "string") continue;
+      const match = ISSUE_LINK.exec(href);
       if (match) add(match[1], Number(match[2]));
     }
     for (const child of n.content ?? []) walk(child);

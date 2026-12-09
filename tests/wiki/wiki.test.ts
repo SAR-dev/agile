@@ -12,6 +12,7 @@ import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { issueRefsFromJson } from "@/lib/wiki/content";
 import * as service from "@/lib/wiki/service";
 import { createIssue } from "../factories/issues";
 import { resetTestDb, testDb } from "../factories/test-db";
@@ -497,6 +498,44 @@ describe("issue refs and backlinks", () => {
     });
     return { issue, page };
   }
+
+  it("recognises an issue link stored as a TipTap mark", () => {
+    const refs = issueRefsFromJson({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "ENG-42", marks: [{ type: "link", attrs: { href: "/issues/ENG-42" } }] },
+            { type: "text", text: " and a normal ", marks: [{ type: "bold" }] },
+            { type: "text", text: "link", marks: [{ type: "link", attrs: { href: "https://example.test" } }] },
+          ],
+        },
+      ],
+    });
+    expect(refs).toEqual([{ projectKey: "ENG", number: 42 }]);
+  });
+
+  it("ignores malformed link marks instead of throwing", () => {
+    const throwingAttrs = {
+      get href(): string {
+        throw new Error("Cannot access href on the server");
+      },
+    };
+    const refs = issueRefsFromJson({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "no attrs", marks: [{ type: "link" }] },
+            { type: "text", text: "throwing", marks: [{ type: "link", attrs: throwingAttrs }] },
+          ],
+        },
+      ],
+    });
+    expect(refs).toEqual([]);
+  });
 
   it("publish records refs from chips and links, dedupes them, and drops unresolved keys", async () => {
     const { owner, workspace, space, ctx } = await setup();
