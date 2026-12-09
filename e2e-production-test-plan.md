@@ -9,12 +9,12 @@
 
 ## 1. Summary
 
-| Area                     | State                                                                                                                                                                                                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| E2E suite                | 81 tests, 19 specs — all green locally against `next dev` + Postgres/RustFS/Mailpit/worker. 283 unit/integration tests green; `pnpm build` green.                                                                                                                                                                                    |
-| Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: production Docker/Caddy smoke (K1/K4–K6), 503 health check, P1 account/wiki/list scenarios. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
-| Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                                              |
-| Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                                                   |
+| Area                     | State                                                                                                                                                                                                                                                                                                           |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E2E suite                | 81 tests, 19 specs — all green locally against `next dev` + Postgres/RustFS/Mailpit/worker. 284 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.                                                                                             |
+| Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: P1 account/wiki/list scenarios and the broader K8/K9 fuzz/load checks. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
+| Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                         |
+| Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                              |
 
 **Release gate:** all **P0** scenarios pass in CI against a production build (`pnpm build && pnpm start`) before tagging a release. `release.yml` now waits for a green CI run on the tagged commit (§3). The K-series still needs a Docker/Caddy release-image run.
 
@@ -158,23 +158,23 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 
 ### J. Marketing, system pages, errors
 
-| ID  | Pri | Scenario                                                             | Status                                  |
-| --- | --- | -------------------------------------------------------------------- | --------------------------------------- |
-| J1  | P1  | Marketing page signed out; section anchors; signed-in redirect       | ✅                                      |
-| J2  | P1  | `/no-access`, `/500`, `/maintenance`, 404 render and give a way back | ❌                                      |
-| J3  | P0  | `/api/health` returns 200; returns 503 when Postgres is down         | 🟡 200 verified; 503 needs a stopped DB |
-| J4  | P1  | Phone viewport (390px): sign in, create issue, open board, search    | 🟡                                      |
+| ID  | Pri | Scenario                                                             | Status                                   |
+| --- | --- | -------------------------------------------------------------------- | ---------------------------------------- |
+| J1  | P1  | Marketing page signed out; section anchors; signed-in redirect       | ✅                                       |
+| J2  | P1  | `/no-access`, `/500`, `/maintenance`, 404 render and give a way back | ❌                                       |
+| J3  | P0  | `/api/health` returns 200; returns 503 when Postgres is down         | ✅ 200 and 503 verified on release image |
+| J4  | P1  | Phone viewport (390px): sign in, create issue, open board, search    | 🟡                                       |
 
 ### K. Production-mode and operations (run against the Docker/Caddy stack, not `pnpm dev`)
 
 | ID  | Pri | Scenario                                                                                                                                                                                               | Status                                              |
 | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| K1  | P0  | **Smoke test from the runbook** on the release image: migrate → create workspace → promote admin → setup-admin-2fa → admin login → invite → accept → create/delete issue                               | ❌ needs release image                              |
-| K2  | P0  | Security headers present on `/`, `/login`, `/w/*`, `/api/*`: HSTS, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, and a **Content-Security-Policy that restricts scripts** (see §4 B1) | 🟡 CSP verified locally; Caddy HSTS/headers pending |
-| K3  | P0  | Attachment upload and download through `files.<DOMAIN>` (presigned URL signature survives Caddy)                                                                                                       | 🟡 local RustFS upload/download verified (E6/E8)    |
-| K4  | P0  | Worker restart mid-queue: queued emails are still delivered                                                                                                                                            | ❌                                                  |
-| K5  | P0  | Backup → restore into scratch DB → login works and an attachment from the RustFS mirror opens                                                                                                          | ❌                                                  |
-| K6  | P0  | Roll back to the previous image tag; app boots and `/api/health` is 200                                                                                                                                | ❌                                                  |
+| K1  | P0  | **Smoke test from the runbook** on the release image: migrate → create workspace → promote admin → setup-admin-2fa → admin login → invite → accept → create/delete issue                               | ✅ runbook smoke on release image                   |
+| K2  | P0  | Security headers present on `/`, `/login`, `/w/*`, `/api/*`: HSTS, `X-Content-Type-Options`, `X-Frame-Options`/`frame-ancestors`, and a **Content-Security-Policy that restricts scripts** (see §4 B1) | ✅ all headers verified through Caddy               |
+| K3  | P0  | Attachment upload and download through `files.<DOMAIN>` (presigned URL signature survives Caddy)                                                                                                       | ✅ upload + presigned download via files.localhost  |
+| K4  | P0  | Worker restart mid-queue: queued emails are still delivered                                                                                                                                            | ✅ queued with worker stopped, delivered on start   |
+| K5  | P0  | Backup → restore into scratch DB → login works and an attachment from the RustFS mirror opens                                                                                                          | ✅ scratch DB + mirrored attachment verified        |
+| K6  | P0  | Roll back to the previous image tag; app boots and `/api/health` is 200                                                                                                                                | ✅ prev → next → prev, health 200 each time         |
 | K7  | P1  | Rate-limit keys use the real client IP behind Caddy and **cannot be spoofed with a client-sent `X-Forwarded-For`** (Caddy overwrites the header; the app trusts it only with `TRUST_PROXY=1`)          | ✅ `auth-session.spec` + `http.test` (unit)         |
 | K8  | P1  | Cross-tenant fuzz: for every server action that takes an id, call with a valid id from workspace B while signed in to workspace A; all must fail                                                       | 🟡 attachment download + archived workspace covered |
 | K9  | P1  | Basic load check: 50 concurrent users on board/list/search, p95 under target, no 5xx                                                                                                                   | 🟡 500-issue views covered, no concurrency check    |
@@ -208,7 +208,7 @@ All items below are applied; the suite went from 31 to 82 tests and is green.
 - ✅ **Retries and traces.** `playwright.config.ts` uses `retries: 1` in CI, `0` locally, and `trace: "retain-on-failure"`.
 - ✅ **WebKit.** CI installs Chromium + WebKit and runs `login`, `issue-flow-p0` and `sprint-cycle` in WebKit via `E2E_WEBKIT=1` (local runs stay Chromium-only).
 - ✅ **Release gate.** `release.yml` checks the tagged commit's GitHub Actions checks before publishing the image.
-- 🟡 **K-series on the release image.** Still to run: K1, K4–K6 (and Caddy-only headers for K2/K3).
+- ✅ **K-series on the release image.** K1–K6, K7 and the 503 health check passed; see §5. Only the broader K8/K9 fuzz/load checks remain partial.
 
 ---
 
@@ -247,7 +247,7 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. The remaining ❌ P0 rows are K1/K4–K6, which need the production Docker/Caddy stack.
 3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 82 e2e and 278 unit/integration tests pass locally.
 4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
-5. 🟡 **Before tagging a release:** run K1, K4–K6 on the release image with Caddy/TLS, do a real backup/restore (K5) and rollback (K6), and confirm Caddy-only headers for K2/K3.
+5. ✅ **Production verification.** K1–K6, K7 and the 503 health check passed on an isolated release-image stack behind Caddy/TLS (see below). K8/K9 remain partial.
 
 ### New spec files (all created)
 
@@ -266,3 +266,20 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 | `e2e/prod-smoke.spec.ts`         | J3, K2 (CSP), F9/K9 (500-issue scale) |
 
 Shared fixtures: `e2e/fixtures.ts`, `e2e/mailpit.ts`, `e2e/db-guard.ts`.
+
+### Production verification (release image, Caddy/TLS)
+
+Run on an isolated Compose project built from `jira-wiki-k7:k7` with Caddy on `https://localhost:18443`, the app on `http://localhost:14000` and RustFS published on `19000`.
+
+| Check             | Result                                                                                                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K1 runbook smoke  | ✅ migrate → CLI create-workspace → promote-admin → setup-admin-2fa → admin code + TOTP login → invite → accept → create/archive issue                          |
+| K2 headers        | ✅ HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP and app CSP present on `/`, `/login`, `/w/*`, `/api/*` |
+| K3 files host     | ✅ browser upload reached `https://files.localhost:18443`; signed download returned 302 to that host and fetched 200                                            |
+| K4 worker restart | ✅ digest job queued with worker stopped (`pgboss.job` created=1), delivered after restart (completed=1, mail received)                                         |
+| K5 backup/restore | ✅ `scripts/backup.sh` dump restored into scratch DB by `scripts/restore.sh`; login worked and the RustFS-mirrored attachment bytes and row were present        |
+| K6 rollback       | ✅ image tags prev → next → prev; `/api/health` 200 after each recreate                                                                                         |
+| K7 spoofing       | ✅ forged `X-Forwarded-For` cannot open a fresh rate-limit bucket                                                                                               |
+| J3 health         | ✅ 200 with Postgres running, 503 with it stopped, 200 after restart                                                                                            |
+
+Two production-only defects were found and fixed during these checks: `cli.js create-workspace` omitted `created_by`/`invited_by`, and the standalone worker never configured RustFS bucket CORS. Both now have regression coverage (`tests/cli/workspace.test.ts`; CORS verified on the release image).

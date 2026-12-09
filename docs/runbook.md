@@ -4,7 +4,7 @@ Self-hosted deployment on one Docker host. Caddy is the only service with public
 
 ## First setup
 
-1. Copy `.env.example` to `.env.production` and replace every placeholder (secrets, domain, SMTP).
+1. Copy `.env.example` to `.env.production` and replace every placeholder (secrets, domain, SMTP). Caddy must be the only public ingress: Compose sets `TRUST_PROXY=1` on the app so rate limits trust `X-Forwarded-For`, which Caddy overwrites with the real client IP.
 2. Create `secrets/pg_password` with the database password and restrict it to the deploy user. Never commit it.
 3. Build or load the image and set `APP_IMAGE` to an immutable tag (a git SHA; never `latest`).
 4. Apply migrations: `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
@@ -17,7 +17,7 @@ For local development use `scripts/dev-up.sh`. It generates development-only `.e
 
 ## Release
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite on every push/PR to `main` or `develop`. It does **not** gate releases. Publishing a GitHub release runs `.github/workflows/release.yml`, which calls `scripts/release.sh --push` and publishes `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite (Chromium plus WebKit smoke specs) on every push/PR to `main` or `develop`. Publishing a GitHub release runs `.github/workflows/release.yml`, which first waits for a green CI run on the tagged commit and then calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository.
 
 On the server:
 
@@ -45,5 +45,5 @@ Set `APP_IMAGE` back to the previous tag and `docker compose -f docker/docker-co
 
 - Health: `https://<domain>/api/health` — 200 when Postgres answers `SELECT 1`, 503 otherwise. Use an external uptime check.
 - Logs are JSON to stdout; Compose rotates them at 10 MB × 5 files. Alert at 80% disk usage.
-- Worker runs `email.send` jobs and the nightly `cleanup.expired` sweep; it stops gracefully on SIGTERM.
+- Worker runs `email.send` jobs, the scheduled daily digest and the cleanup sweeps; it stops gracefully on SIGTERM. At startup it also applies RustFS bucket CORS for `APP_URL`, so cross-origin browser uploads to `files.<DOMAIN>` work without a separate `storage:ensure` step on the server.
 - Secret rotation: regenerate `AUTH_SECRET` (invalidates outstanding codes) or `TOTP_ENC_KEY` (requires re-encrypting stored TOTP secrets), then redeploy. Set SPF, DKIM and DMARC before inviting real users.
