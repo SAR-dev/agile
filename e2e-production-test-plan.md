@@ -11,7 +11,7 @@
 
 | Area                     | State                                                                                                                                                                                                                                                                                                             |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E2E suite                | 97 tests passing + 1 load test skipped locally, 23 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 298 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.             |
+| E2E suite                | 104 tests passing + 1 load test skipped locally, 24 specs — all green against `next dev` + Postgres/RustFS/Mailpit/worker; CI runs the load test against the production build. 298 unit/integration tests green; `pnpm build` green. Production K-series verified on the release image with Caddy/TLS.            |
 | Biggest test gaps        | Older gaps (invites, magic link, 2FA, logout, admin lifecycle, deactivation, archived workspaces) are now covered. Remaining: P1 account/wiki/list scenarios. K8 fuzz and K9 load checks are complete. K7 (IP spoofing) is fixed: Caddy overwrites X-Forwarded-For and the app only trusts it with TRUST_PROXY=1. |
 | Existing tests           | Duplicates trimmed, false-pass assertion fixed, brittle count assertion replaced, smoke route list extended (§3). WebKit runs in CI via `E2E_WEBKIT=1`.                                                                                                                                                           |
 | Missing/at-risk features | B1–B4 resolved (CSP, archived scoping, digest job, documented size limit); four further defects found by the new tests (cookie clear, board DnD, per-workspace quota, admin 2FA error) were fixed.                                                                                                                |
@@ -69,15 +69,15 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 
 ### D. Workspace and member management
 
-| ID  | Pri | Scenario                                                                                                                 | Status           |
-| --- | --- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| D1  | P0  | Owner changes a member's role (member → owner → member) and the UI reflects it                                           | ✅               |
-| D2  | P0  | Owner removes a member; that person immediately loses access                                                             | ✅               |
-| D3  | P0  | **Last owner cannot be demoted or removed (or the UI explains what happens)** — `assertNotLastOwner()` plus e2e UI guard | ✅ `invite.spec` |
-| D4  | P1  | Owner updates workspace name/settings; change appears in the shell                                                       | ❌               |
-| D5  | P1  | Owner creates, edits and archives a project; project key rules enforced                                                  | ❌               |
-| D6  | P1  | Labels: create, rename, delete; deletion removes the label from issues                                                   | ❌               |
-| D7  | P1  | Storage page shows usage and largest files; matches uploaded data                                                        | ❌               |
+| ID  | Pri | Scenario                                                                                                                 | Status                          |
+| --- | --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| D1  | P0  | Owner changes a member's role (member → owner → member) and the UI reflects it                                           | ✅                              |
+| D2  | P0  | Owner removes a member; that person immediately loses access                                                             | ✅                              |
+| D3  | P0  | **Last owner cannot be demoted or removed (or the UI explains what happens)** — `assertNotLastOwner()` plus e2e UI guard | ✅ `invite.spec`                |
+| D4  | P1  | Owner updates workspace name/settings; change appears in the shell                                                       | ✅ `workspace-settings-p1.spec` |
+| D5  | P1  | Owner creates, edits and archives a project; project key rules enforced                                                  | ✅ `workspace-settings-p1.spec` |
+| D6  | P1  | Labels: create, rename, delete; deletion removes the label from issues                                                   | ✅ `workspace-settings-p1.spec` |
+| D7  | P1  | Storage page shows usage and largest files; matches uploaded data                                                        | ✅ `workspace-settings-p1.spec` |
 
 ### E. Issues
 
@@ -108,8 +108,8 @@ This is the only way users get in; `invite.spec.ts` now covers the full accept f
 | F4  | P0  | Second active sprint in the same project is refused (concurrent clicks covered by unit test) | ✅ `board-dnd.spec`                          |
 | F5  | P1  | Complete sprint with "move to another / new sprint" options                                  | ❌                                           |
 | F6  | P1  | Sprint report: committed/completed points, burndown, scope changes                           | 🟡                                           |
-| F7  | P1  | Issues list: sort, group, columns, quick filters, saved filter survives reload               | ❌                                           |
-| F8  | P1  | Bulk action bar: multi-select, change status/assignee                                        | ❌                                           |
+| F7  | P1  | Issues list: sort, group, columns, quick filters, saved filter survives reload               | ✅ `workspace-settings-p1.spec`              |
+| F8  | P1  | Bulk action bar: multi-select, change status/assignee                                        | ✅ `workspace-settings-p1.spec`              |
 | F9  | P1  | **Large project (500+ issues)** list/board/backlog stay usable (see §4: no pagination)       | ✅ `prod-smoke.spec` (8s for all four views) |
 
 ### G. Wiki
@@ -245,29 +245,30 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 
 1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
 2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. All P0 scenarios are covered, including the browser conflict check for E3.
-3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 97 e2e tests pass locally (load test skipped outside CI) and 298 unit/integration tests pass.
+3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 104 e2e tests pass locally (load test skipped outside CI) and 298 unit/integration tests pass.
 4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
 5. ✅ **Production verification.** K1–K6, K7 and the 503 health check passed on an isolated release-image stack behind Caddy/TLS (see below). K8 and K9 are complete.
 
 ### New spec files (all created)
 
-| File                             | Covers                              |
-| -------------------------------- | ----------------------------------- |
-| `e2e/invite.spec.ts`             | C1–C5, C7, C9, D1–D3                |
-| `e2e/auth-session.spec.ts`       | A3–A8, B6                           |
-| `e2e/two-factor.spec.ts`         | B1–B5                               |
-| `e2e/admin-lifecycle.spec.ts`    | I2–I5, I9, I11–I13                  |
-| `e2e/tenant-isolation.spec.ts`   | E8, I6, K8 (download/archive cases) |
-| `e2e/attachments-limits.spec.ts` | E7                                  |
-| `e2e/wiki-lifecycle.spec.ts`     | G1–G4                               |
-| `e2e/board-dnd.spec.ts`          | F1, F2, F4                          |
-| `e2e/notifications.spec.ts`      | H1, H3, H5, E5                      |
-| `e2e/account-admin-p1.spec.ts`   | H4, H6, H7, I8, I10                 |
-| `e2e/issue-wiki-p1.spec.ts`      | E9–E12, E14                         |
-| `e2e/wiki-p1.spec.ts`            | G5–G9                               |
-| `e2e/issue-flow-p0.spec.ts`      | E2, E4, E5, E13                     |
-| `e2e/prod-smoke.spec.ts`         | J3, K2 (CSP), F9 (500-issue scale)  |
-| `e2e/load.spec.ts`               | K9 (50 concurrent users)            |
+| File                                | Covers                              |
+| ----------------------------------- | ----------------------------------- |
+| `e2e/invite.spec.ts`                | C1–C5, C7, C9, D1–D3                |
+| `e2e/auth-session.spec.ts`          | A3–A8, B6                           |
+| `e2e/two-factor.spec.ts`            | B1–B5                               |
+| `e2e/admin-lifecycle.spec.ts`       | I2–I5, I9, I11–I13                  |
+| `e2e/tenant-isolation.spec.ts`      | E8, I6, K8 (download/archive cases) |
+| `e2e/attachments-limits.spec.ts`    | E7                                  |
+| `e2e/wiki-lifecycle.spec.ts`        | G1–G4                               |
+| `e2e/board-dnd.spec.ts`             | F1, F2, F4                          |
+| `e2e/notifications.spec.ts`         | H1, H3, H5, E5                      |
+| `e2e/account-admin-p1.spec.ts`      | H4, H6, H7, I8, I10                 |
+| `e2e/issue-wiki-p1.spec.ts`         | E9–E12, E14                         |
+| `e2e/wiki-p1.spec.ts`               | G5–G9                               |
+| `e2e/workspace-settings-p1.spec.ts` | D4–D7, F7, F8                       |
+| `e2e/issue-flow-p0.spec.ts`         | E2, E4, E5, E13                     |
+| `e2e/prod-smoke.spec.ts`            | J3, K2 (CSP), F9 (500-issue scale)  |
+| `e2e/load.spec.ts`                  | K9 (50 concurrent users)            |
 
 Shared fixtures: `e2e/fixtures.ts`, `e2e/mailpit.ts`, `e2e/db-guard.ts`.
 
@@ -307,3 +308,7 @@ Two production-only defects were found and fixed during these checks: `cli.js cr
 ### Issue/wiki P1 result
 
 `e2e/issue-wiki-p1.spec.ts` covers links/blocked badge, watch, subtask sprint inheritance, archive/activity and sheet-vs-page parity. `e2e/wiki-p1.spec.ts` covers page comments, KEY refs/backlinks, page/space move-archive-restore, templates and draft autosave. Product fixes made during this batch: subtask creation now omits an unset sprint so inheritance works; wiki space restore and template creation got service/action/UI support; draft autosave reads the current title; issue watch and preference toggles revalidate their pages. Chip authoring is still prototype-only — the test records the ref that publishing a KEY link produces and asserts the rendered chip/backlink.
+
+### Workspace/list P1 result
+
+`e2e/workspace-settings-p1.spec.ts` covers workspace rename (D4), project key validation plus edit/archive (D5), label create/rename/delete propagated to issues (D6), storage usage reflecting an upload (D7), list sort/group/columns/chips/saved-filter reload (F7) and multi-select bulk status/assignee changes (F8). Two UI gaps were implemented: the workspace settings page was read-only (now an owner-editable form) and the bulk action bar existed only on `/showcase` (now wired into the issues list with a selection column and status/assignee dialogs).
