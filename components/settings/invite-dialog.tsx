@@ -75,7 +75,7 @@ export function InviteDialog({
                 setEmails(event.target.value);
                 setError("");
               }}
-              placeholder="ana@acme.dev, rafi@acme.dev"
+              placeholder={t("emailsPlaceholder")}
               aria-invalid={error ? true : undefined}
               aria-describedby="invite-error"
             />

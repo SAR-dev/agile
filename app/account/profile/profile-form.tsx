@@ -20,6 +20,7 @@ const TIMEZONES = ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", 
 function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUser; initialTimezone: string; initialLocale: string }) {
   const router = useRouter();
   const t = useTranslations("account");
+  const tc = useTranslations("common");
   const [name, setName] = React.useState(user.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState<string>(initialTimezone);
@@ -113,8 +114,8 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="en">English</SelectItem>
-                <SelectItem value="ja">日本語</SelectItem>
+                <SelectItem value="en">{tc("languages.en")}</SelectItem>
+                <SelectItem value="ja">{tc("languages.ja")}</SelectItem>
               </SelectContent>
             </Select>
           </div>

@@ -220,7 +220,7 @@ export function Topbar({
           <Search className="size-4" />
           <span className="hidden lg:inline">{t("searchOrJump")}</span>
         </span>
-        <kbd className="hidden font-mono text-[11px] lg:inline">⌘K</kbd>
+        <kbd className="hidden font-mono text-[11px] lg:inline">{t("commandKey")}</kbd>
       </button>
       <Button size="default" onClick={onCreate}>
         {t("create")}

@@ -9,7 +9,8 @@
     "languages": {
       "en": "English",
       "ja": "日本語"
-    }
+    },
+    "loading": "読み込み中…"
   },
   "nav": {
     "home": "ホーム",
@@ -47,7 +48,8 @@
     "breadcrumb": "パンくずリスト",
     "searchOrJump": "検索またはジャンプ…",
     "create": "+ 作成",
-    "starred": "スター付き"
+    "starred": "スター付き",
+    "commandKey": "⌘K"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -181,7 +183,8 @@
     "stepScan": "スキャン",
     "stepConfirm": "確認",
     "stepSaveCodes": "コードを保存",
-    "twoFactorProgress": "二要素認証の設定手順"
+    "twoFactorProgress": "二要素認証の設定手順",
+    "profileMeta": "アカウントの詳細"
   },
   "enums": {
     "notificationType": {
@@ -397,6 +400,40 @@
     "confirmedDemo": "{action} を確認しました（デモ）",
     "cancel": "キャンセル",
     "columnRole": "ロール",
-    "actions": "操作"
+    "actions": "操作",
+    "kindImages": "画像",
+    "kindDocuments": "ドキュメント",
+    "kindArchives": "アーカイブ",
+    "attachmentCount": "{count}件の添付ファイル",
+    "totalStorageUsed": "使用ストレージ合計",
+    "acrossAttachments": "このワークスペースのすべての添付ファイル",
+    "largestFile": "最大のファイル",
+    "noAttachments": "添付ファイルはありません",
+    "uploaded": "アップロード済み",
+    "manageAttachments": "添付ファイルを管理",
+    "fileCount": "{count}件のファイル",
+    "searchFiles": "ファイル、課題、ユーザーで検索",
+    "searchAttachments": "添付ファイルを検索",
+    "noAttachmentsWorkspace": "このワークスペースに添付ファイルはありません。",
+    "noAttachmentsMatch": "検索に一致する添付ファイルはありません。",
+    "columnFile": "ファイル",
+    "columnAttachedTo": "添付先",
+    "columnUploadedBy": "アップロード者",
+    "columnSize": "サイズ",
+    "openParent": "添付先を開く",
+    "deleteFile": "{name} を削除",
+    "deleteFileTitle": "{name} を削除しますか?",
+    "deleteFileDescription": "{parent} から添付ファイルを削除します。このプロトタイプでは一覧から消えるだけです。",
+    "delete": "削除",
+    "fileDeleted": "{name} を削除しました",
+    "file": "ファイル",
+    "filesLabel": "ファイル",
+    "largestFiles": "大きいファイル",
+    "topCount": "上位{count}件",
+    "storage": "ストレージ",
+    "storageUsed": "{total}中{used}使用",
+    "storagePercentAria": "ストレージ使用率 {percent}パーセント",
+    "segmentTitle": "{label}: {size}",
+    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
   }
 }

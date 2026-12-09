@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 type SegmentKey = "issues" | "wiki" | "attachments" | "other";
@@ -35,28 +36,29 @@ export function StorageBreakdownBar({
   segments?: readonly StorageSegment[];
   total?: number;
 }) {
+  const t = useTranslations("workspace");
   const used = segments.reduce((sum, segment) => sum + segment.bytes, 0);
   const percent = total > 0 ? Math.min(100, (used / total) * 100) : 0;
 
   return (
     <div data-slot="storage-breakdown-bar" className="rounded-lg border border-border bg-card p-4">
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h3 className="text-base font-semibold">Storage</h3>
+        <h3 className="text-base font-semibold">{t("storage")}</h3>
         <span className="text-xs tabular-nums text-muted-foreground">
-          {formatBytes(used)} of {formatBytes(total)} used
+          {t("storageUsed", { used: formatBytes(used), total: formatBytes(total) })}
         </span>
       </div>
       <div
         className="flex h-2.5 w-full overflow-hidden rounded-full bg-rail"
         role="img"
-        aria-label={`Storage ${Math.round(percent)} percent used`}
+        aria-label={t("storagePercentAria", { percent: Math.round(percent) })}
       >
         {segments.map((segment) => (
           <div
             key={segment.key}
             className={cn("h-full", SEGMENT_STYLES[segment.key])}
             style={{ width: `${used > 0 ? (segment.bytes / used) * 100 : 0}%` }}
-            title={`${segment.label}: ${formatBytes(segment.bytes)}`}
+            title={t("segmentTitle", { label: segment.label, size: formatBytes(segment.bytes) })}
           />
         ))}
       </div>

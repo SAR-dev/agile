@@ -9,7 +9,8 @@
     "languages": {
       "en": "English",
       "ja": "日本語"
-    }
+    },
+    "loading": "Loading…"
   },
   "nav": {
     "home": "Home",
@@ -47,7 +48,8 @@
     "breadcrumb": "Breadcrumb",
     "searchOrJump": "Search or jump to…",
     "create": "+ Create",
-    "starred": "STARRED"
+    "starred": "STARRED",
+    "commandKey": "⌘K"
   },
   "shell": {
     "newIssue": "New issue",
@@ -181,7 +183,8 @@
     "stepScan": "Scan",
     "stepConfirm": "Confirm",
     "stepSaveCodes": "Save codes",
-    "twoFactorProgress": "Two-factor setup progress"
+    "twoFactorProgress": "Two-factor setup progress",
+    "profileMeta": "Your account details"
   },
   "enums": {
     "notificationType": {
@@ -397,6 +400,40 @@
     "confirmedDemo": "{action} confirmed (demo)",
     "cancel": "Cancel",
     "columnRole": "ROLE",
-    "actions": "Actions"
+    "actions": "Actions",
+    "kindImages": "Images",
+    "kindDocuments": "Documents",
+    "kindArchives": "Archives",
+    "attachmentCount": "{count, plural, one {# attachment} other {# attachments}}",
+    "totalStorageUsed": "Total storage used",
+    "acrossAttachments": "Across all attachments in this workspace",
+    "largestFile": "Largest file",
+    "noAttachments": "No attachments",
+    "uploaded": "uploaded",
+    "manageAttachments": "Manage attachments",
+    "fileCount": "{count, plural, one {# file} other {# files}}",
+    "searchFiles": "Search by file, issue or person",
+    "searchAttachments": "Search attachments",
+    "noAttachmentsWorkspace": "No attachments in this workspace.",
+    "noAttachmentsMatch": "No attachments match this search.",
+    "columnFile": "FILE",
+    "columnAttachedTo": "ATTACHED TO",
+    "columnUploadedBy": "UPLOADED BY",
+    "columnSize": "SIZE",
+    "openParent": "Open parent",
+    "deleteFile": "Delete {name}",
+    "deleteFileTitle": "Delete {name}?",
+    "deleteFileDescription": "This removes the attachment from {parent}. In this prototype the file is only removed from the list.",
+    "delete": "Delete",
+    "fileDeleted": "{name} deleted",
+    "file": "File",
+    "filesLabel": "files",
+    "largestFiles": "Largest files",
+    "topCount": "Top {count}",
+    "storage": "Storage",
+    "storageUsed": "{used} of {total} used",
+    "storagePercentAria": "Storage {percent} percent used",
+    "segmentTitle": "{label}: {size}",
+    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
   }
 }
