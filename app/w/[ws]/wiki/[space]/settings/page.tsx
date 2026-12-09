@@ -42,6 +42,7 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
         defaultAccess={defaultAccess}
         members={members}
         archivedPages={space.archivedPages}
+        archived={space.archived}
         canManage={canManage}
       />
     </>

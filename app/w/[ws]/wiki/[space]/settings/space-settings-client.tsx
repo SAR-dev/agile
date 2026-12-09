@@ -6,8 +6,10 @@ import * as React from "react";
 import { toast } from "sonner";
 import {
   archiveSpaceAction,
+  createTemplateAction,
   removeSpaceMemberAction,
   restorePageAction,
+  restoreSpaceAction,
   setSpaceMemberAction,
   updateSpaceAction,
 } from "@/app/actions/wiki";
@@ -40,6 +42,7 @@ type SpaceSettingsClientProps = {
   defaultAccess: "none" | "view" | "edit";
   members: SpaceMember[];
   archivedPages: { id: string; title: string }[];
+  archived: boolean;
   canManage: boolean;
 };
 
@@ -56,6 +59,10 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
   const [busyPageId, setBusyPageId] = React.useState<string | null>(null);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [archiving, setArchiving] = React.useState(false);
+  const [restoring, setRestoring] = React.useState(false);
+  const [templateName, setTemplateName] = React.useState("");
+  const [templateDescription, setTemplateDescription] = React.useState("");
+  const [creatingTemplate, setCreatingTemplate] = React.useState(false);
 
   const saveGeneral = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -120,6 +127,38 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     setArchiveOpen(false);
     toast.success("Space archived");
     router.push(`/w/${workspaceSlug}/wiki`);
+  };
+
+  const restoreSpace = async () => {
+    setRestoring(true);
+    const result = await restoreSpaceAction({ workspaceId, spaceKey });
+    setRestoring(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    toast.success("Space restored");
+    router.refresh();
+  };
+
+  const createTemplate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCreatingTemplate(true);
+    const result = await createTemplateAction({
+      workspaceId,
+      name: templateName,
+      description: templateDescription || null,
+      contentJson: null,
+    });
+    setCreatingTemplate(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? "Something went wrong");
+      return;
+    }
+    setTemplateName("");
+    setTemplateDescription("");
+    toast.success(`Template “${result.data.name}” created`);
+    router.refresh();
   };
 
   return (
@@ -219,16 +258,55 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>Danger zone</h2>
-        <Alert variant="destructive">
-          <AlertTitle>Archive this space</AlertTitle>
-          <AlertDescription>
-            The space and its pages leave the wiki tree.
-            <Button variant="destructive" size="sm" className="mt-2" disabled={!canManage} onClick={() => setArchiveOpen(true)}>
-              Archive space
+        <h2 className={SECTION_TITLE}>Page templates</h2>
+        <form className="flex max-w-lg flex-col gap-2" onSubmit={(event) => void createTemplate(event)}>
+          <Label htmlFor="template-name">Template name</Label>
+          <Input
+            id="template-name"
+            value={templateName}
+            maxLength={120}
+            required
+            onChange={(event) => setTemplateName(event.target.value)}
+          />
+          <Label htmlFor="template-description">Description</Label>
+          <Input
+            id="template-description"
+            value={templateDescription}
+            maxLength={500}
+            onChange={(event) => setTemplateDescription(event.target.value)}
+          />
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" disabled={!canManage || creatingTemplate || !templateName.trim()}>
+              {creatingTemplate ? "Creating…" : "Create template"}
             </Button>
-          </AlertDescription>
-        </Alert>
+          </div>
+        </form>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className={SECTION_TITLE}>Danger zone</h2>
+        {props.archived ? (
+          <Alert>
+            <RotateCcw className="size-4" aria-hidden="true" />
+            <AlertTitle>This space is archived</AlertTitle>
+            <AlertDescription>
+              Restore it to bring its pages back to the wiki tree.
+              <Button size="sm" className="mt-2" disabled={!canManage || restoring} onClick={() => void restoreSpace()}>
+                {restoring ? "Restoring…" : "Restore space"}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <Alert variant="destructive">
+            <AlertTitle>Archive this space</AlertTitle>
+            <AlertDescription>
+              The space and its pages leave the wiki tree.
+              <Button variant="destructive" size="sm" className="mt-2" disabled={!canManage} onClick={() => setArchiveOpen(true)}>
+                Archive space
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
       </section>
 
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>

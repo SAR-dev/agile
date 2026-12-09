@@ -65,6 +65,16 @@ export async function archiveSpaceAction(input: unknown): Promise<ActionResult<n
   });
 }
 
+export async function restoreSpaceAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.archiveSpaceSchema.parse(input);
+    const ctx = await requireCtx();
+    await service.restoreSpace(ctx, data.workspaceId, data.spaceKey);
+    refreshWorkspacePages();
+    return null;
+  });
+}
+
 /* --------------------------------- page tree --------------------------------- */
 
 export async function listTreeAction(input: unknown): Promise<ActionResult<service.PageNode[]>> {

@@ -196,6 +196,11 @@ export async function archiveSpace(ctx: Ctx, workspaceId: string, key: string): 
   await db.update(spaces).set({ archivedAt: now(), updatedAt: now() }).where(eq(spaces.id, space.id));
 }
 
+export async function restoreSpace(ctx: Ctx, workspaceId: string, key: string): Promise<void> {
+  const space = await spaceByKey(ctx, workspaceId, key, "space:access");
+  await db.update(spaces).set({ archivedAt: null, updatedAt: now() }).where(eq(spaces.id, space.id));
+}
+
 /* --------------------------------- page tree --------------------------------- */
 
 export type PageNode = {
