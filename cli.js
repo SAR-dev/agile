@@ -116,14 +116,20 @@ async function createWorkspace(args) {
 
     const setupUrl = `${appUrl}/invite/${token}`;
     const safeName = escapeHtml(name);
-    await transport.sendMail({
-      from,
-      to: email,
-      subject: `Set up ${name}`,
-      text: `Your workspace ${name} is ready. Open this one-time setup link: ${setupUrl}\nIt expires in 7 days.\n`,
-      html: `<p style="font-family: sans-serif; font-size: 14px;">Your workspace <strong>${safeName}</strong> is ready. <a href="${setupUrl}">Complete setup</a>. The link expires in 7 days.</p>\n`,
-    });
-    logger.info({ email, workspace: slug, workspaceId: workspace.rows[0].id }, "workspace created and setup email sent");
+    // The workspace and invite are committed: a mail failure must not fail the
+    // command (same rule as the app). The operator can resend the invite.
+    try {
+      await transport.sendMail({
+        from,
+        to: email,
+        subject: `Set up ${name}`,
+        text: `Your workspace ${name} is ready. Open this one-time setup link: ${setupUrl}\nIt expires in 7 days.\n`,
+        html: `<p style="font-family: sans-serif; font-size: 14px;">Your workspace <strong>${safeName}</strong> is ready. <a href="${setupUrl}">Complete setup</a>. The link expires in 7 days.</p>\n`,
+      });
+      logger.info({ email, workspace: slug, workspaceId: workspace.rows[0].id }, "workspace created and setup email sent");
+    } catch (mailError) {
+      logger.warn({ err: mailError, email, workspace: slug }, "workspace created but the setup email could not be sent");
+    }
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
