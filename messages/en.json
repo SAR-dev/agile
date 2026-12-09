@@ -19,5 +19,31 @@
     "search": "Search",
     "notifications": "Notifications",
     "settings": "Settings"
+  },
+  "errors": {
+    "invalidInput": "Invalid input",
+    "internal": "Something went wrong",
+    "ai": {
+      "notEnabled": "AI is not enabled for this workspace.",
+      "encryptionNotConfigured": "AI key encryption is not configured on this server",
+      "keyUndecryptable": "The stored AI key cannot be decrypted. Enter it again.",
+      "rejectedCredentials": "The AI server rejected the credentials. Check the API key.",
+      "notFound": "The model or endpoint was not found. Check the base URL and model name.",
+      "tooLong": "The content is too long for this model.",
+      "badRequest": "The AI server rejected the request. Check the model name.",
+      "rateLimited": "The AI server is rate limiting requests. Try again later.",
+      "unavailable": "The AI server is unavailable. Try again later.",
+      "unreachable": "Could not reach the AI server.",
+      "timeout": "The AI server took too long to answer.",
+      "redirected": "The AI server redirected. Configure its final URL.",
+      "badResponse": "The AI server returned an unexpected response."
+    },
+    "validation": {
+      "invalidType": "Invalid value",
+      "tooSmall": "Value is too short or too small",
+      "tooBig": "Value is too long or too large",
+      "invalidFormat": "Invalid format",
+      "invalidValue": "Invalid value"
+    }
   }
 }

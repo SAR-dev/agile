@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
-import { ZodError } from "zod";
+import { getTranslations } from "next-intl/server";
+import { ZodError, type ZodIssue } from "zod";
 import { type ActionResult, fail, ok } from "@/lib/action-result";
-import { ConflictError, ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
+import { ConflictError, englishErrorText, ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -25,22 +26,74 @@ export function refreshWorkspacePages(): void {
   revalidatePath("/w", "layout");
 }
 
+type TranslatableError = { key?: string; values?: Record<string, string | number>; message: string };
+
+/**
+ * Catalog text for a key in the request locale. Outside a request (CLI, worker,
+ * unit tests) the English message already on the error is the fallback.
+ */
+async function translateError(error: TranslatableError): Promise<string> {
+  if (!error.key) return error.message;
+  try {
+    const t = await getTranslations("errors");
+    return t(error.key, error.values);
+  } catch {
+    return error.message;
+  }
+}
+
+function zodIssueKey(issue: ZodIssue): string | undefined {
+  switch (issue.code) {
+    case "invalid_type":
+      return "validation.invalidType";
+    case "too_small":
+      return "validation.tooSmall";
+    case "too_big":
+      return "validation.tooBig";
+    case "invalid_format":
+      return "validation.invalidFormat";
+    case "invalid_value":
+      return "validation.invalidValue";
+    default:
+      return undefined;
+  }
+}
+
+/** Maps Zod issues to `errors.validation.*` by code; custom messages are kept as written. */
+async function zodFailure(error: ZodError): Promise<ActionResult<never>> {
+  let t: Awaited<ReturnType<typeof getTranslations<"errors">>> | null = null;
+  try {
+    t = await getTranslations("errors");
+  } catch {
+    t = null;
+  }
+  const fields: Record<string, string> = {};
+  let key: string | undefined;
+  for (const issue of error.issues) {
+    const field = issue.path.join(".") || "input";
+    const issueKey = zodIssueKey(issue);
+    if (!issueKey) {
+      fields[field] = issue.message;
+      continue;
+    }
+    key ??= issueKey;
+    fields[field] = t ? t(issueKey) : englishErrorText(issueKey);
+  }
+  return fail("validation", t ? t("invalidInput") : "Invalid input", fields, key);
+}
+
 export async function runAction<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     return ok(await fn());
   } catch (error) {
     if (error instanceof UnauthorizedError) return fail(error.code, error.message);
-    if (error instanceof ValidationError) return fail(error.code, error.message, error.fields);
-    if (error instanceof ConflictError) return fail(error.code, error.message);
-    if (error instanceof NotFoundError) return fail(error.code, error.message);
-    if (error instanceof ForbiddenError) return fail(error.code, error.message);
-    if (error instanceof RateLimitError) return fail(error.code, error.message);
-    if (error instanceof ZodError) {
-      const fields: Record<string, string> = {};
-      for (const issue of error.issues) fields[issue.path.join(".") || "input"] = issue.message;
-      return fail("validation", "Invalid input", fields);
-    }
+    if (error instanceof ValidationError) return fail(error.code, await translateError(error), error.fields, error.key);
+    if (error instanceof ConflictError) return fail(error.code, await translateError(error), undefined, error.key);
+    if (error instanceof NotFoundError) return fail(error.code, await translateError(error), undefined, error.key);
+    if (error instanceof ForbiddenError) return fail(error.code, await translateError(error), undefined, error.key);
+    if (error instanceof RateLimitError) return fail(error.code, await translateError(error), undefined, error.key);
+    if (error instanceof ZodError) return zodFailure(error);
     logger.error({ err: error }, "Unexpected server action failure");
-    return fail("internal", "Something went wrong");
+    return fail("internal", await translateError({ key: "internal", message: "Something went wrong" }));
   }
 }

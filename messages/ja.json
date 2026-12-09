@@ -19,5 +19,31 @@
     "search": "検索",
     "notifications": "通知",
     "settings": "設定"
+  },
+  "errors": {
+    "invalidInput": "入力が正しくありません",
+    "internal": "問題が発生しました",
+    "ai": {
+      "notEnabled": "このワークスペースではAIが有効になっていません。",
+      "encryptionNotConfigured": "このサーバーではAIキーの暗号化が設定されていません。",
+      "keyUndecryptable": "保存されているAIキーを復号できません。もう一度入力してください。",
+      "rejectedCredentials": "AIサーバーが認証情報を拒否しました。APIキーを確認してください。",
+      "notFound": "モデルまたはエンドポイントが見つかりません。ベースURLとモデル名を確認してください。",
+      "tooLong": "内容がこのモデルには長すぎます。",
+      "badRequest": "AIサーバーがリクエストを拒否しました。モデル名を確認してください。",
+      "rateLimited": "AIサーバーがリクエストを制限しています。しばらくしてからもう一度お試しください。",
+      "unavailable": "AIサーバーを利用できません。しばらくしてからもう一度お試しください。",
+      "unreachable": "AIサーバーに接続できませんでした。",
+      "timeout": "AIサーバーの応答に時間がかかりすぎました。",
+      "redirected": "AIサーバーがリダイレクトしました。最終的なURLを設定してください。",
+      "badResponse": "AIサーバーから予期しない応答が返されました。"
+    },
+    "validation": {
+      "invalidType": "値が正しくありません",
+      "tooSmall": "値が短すぎるか小さすぎます",
+      "tooBig": "値が長すぎるか大きすぎます",
+      "invalidFormat": "形式が正しくありません",
+      "invalidValue": "値が正しくありません"
+    }
   }
 }
