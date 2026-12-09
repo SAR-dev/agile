@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { updateProfileAction } from "@/app/actions/preferences";
 import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,25 +22,33 @@ function ProfileForm({
   user,
   workspaces,
   ownerCounts,
+  initialTimezone,
 }: {
   user: ProfileUser;
   workspaces: ProfileWorkspace[];
   ownerCounts: Record<string, number>;
+  initialTimezone: string;
 }) {
   const [name, setName] = React.useState(user.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
-  const [timezone, setTimezone] = React.useState<string>("UTC");
+  const [timezone, setTimezone] = React.useState<string>(initialTimezone);
   const [src, setSrc] = React.useState<string | null>(null);
   const [joined, setJoined] = React.useState<ProfileWorkspace[]>(workspaces);
 
-  const save = (event: React.FormEvent<HTMLFormElement>) => {
+  const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
       setNameError("Enter your name (1–80 characters).");
       return;
     }
+    const result = await updateProfileAction({ name: trimmed, timezone });
+    if (!result.ok) {
+      setNameError(result.error.fields?.name ?? result.error.message);
+      return;
+    }
     setNameError(null);
+    setName(result.data.name);
     toast.success("Profile saved");
   };
 
