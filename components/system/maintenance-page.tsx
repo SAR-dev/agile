@@ -39,6 +39,10 @@ function MaintenancePage({
       <p role="status" className="text-xs text-muted-foreground">
         503 · Please check back shortly.
       </p>
+      {/* Plain link, no client JS: this page may be served while the app is down. */}
+      <a href="/" className="text-xs text-primary underline-offset-4 hover:underline">
+        Try the app again
+      </a>
     </div>
   );
 }
