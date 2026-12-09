@@ -12,9 +12,11 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
+import { importConfluenceHtml } from "./import-confluence";
 import { importJiraCsv, verifyJiraImport } from "./import-jira";
 import { planSource } from "./plan";
 import { formatPlan, writeReport } from "./report";
+import { readConfluenceHtmlExport } from "./sources/confluence-html";
 import { readJiraCsv } from "./sources/jira-csv";
 import type { ImportOptions, ImportReport, ImportSource } from "./types";
 import { matchUsers, summariseMatches } from "./users";
@@ -29,12 +31,13 @@ const USAGE = [
   "  --update                  Re-apply items whose source changed",
   "  --verify                  Reconcile against the fixture manifest after importing",
   "  --report-dir <dir>        Where to write import-report-<timestamp>.json (default: cwd)",
+  "  --space-key <key>         Confluence space key for HTML exports (default: DOCS)",
 ].join("\n");
 
-export type ParsedArgs = Partial<ImportOptions> & { help?: boolean; reportDir?: string };
+export type ParsedArgs = Partial<ImportOptions> & { help?: boolean; reportDir?: string; spaceKey?: string };
 
 const FLAGS = new Set(["--dry-run", "--create-users", "--update", "--verify", "--help", "-h"]);
-const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir"]);
+const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir", "--space-key"]);
 
 /** Strict `--flag value` parsing, same style as cli.js. */
 export function parseImportArgs(argv: string[]): ParsedArgs {
@@ -61,6 +64,7 @@ export function parseImportArgs(argv: string[]): ParsedArgs {
     if (token === "--workspace") parsed.workspace = value;
     if (token === "--fallback-user") parsed.fallbackUser = value;
     if (token === "--report-dir") parsed.reportDir = value;
+    if (token === "--space-key") parsed.spaceKey = value;
   }
   return parsed;
 }
@@ -96,10 +100,25 @@ export async function runImport(argv: string[]): Promise<number> {
     console.error(USAGE);
     return 2;
   }
+  const inputDir = args.inputDir;
 
   const startedAt = new Date();
   if (args.dryRun) {
-    const plan = await planSource(args.source, args.inputDir);
+    let plan;
+    try {
+      plan = await planSource(args.source, inputDir);
+    } catch (error) {
+      // A raw HTML export has no pages.json: plan from the export directory.
+      if (args.source !== "confluence") throw error;
+      const exported = await readConfluenceHtmlExport(path.join(inputDir, "confluence/html")).catch(() =>
+        readConfluenceHtmlExport(inputDir),
+      );
+      plan = {
+        counts: { pages: exported.pages.length, attachments: exported.pages.reduce((sum, page) => sum + page.attachments.length, 0) },
+        warnings: exported.warnings,
+        users: [],
+      };
+    }
     const existing = await db.select({ id: users.id, email: users.email }).from(users);
     const matches = matchUsers(plan.users, existing);
     console.log(formatPlan({ counts: plan.counts, warnings: plan.warnings, users: summariseMatches(matches) }));
@@ -107,11 +126,45 @@ export async function runImport(argv: string[]): Promise<number> {
     return 0;
   }
 
-  if (args.source !== "jira") {
-    console.error("Only Jira CSV imports are implemented so far; run with --dry-run to plan.");
-    return 2;
+  if (args.source === "confluence") {
+    const ctx = await getCtx();
+    if (!ctx) {
+      console.error("Sign in first: the import runs with the session of a workspace owner.");
+      return 2;
+    }
+    const workspace = await workspaceService.getBySlugScoped(ctx, args.workspace).catch(() => null);
+    if (!workspace) {
+      console.error(`Workspace "${args.workspace}" not found for this user.`);
+      return 2;
+    }
+    const exportRoot = path.join(inputDir, "confluence/html");
+    const exported = await readConfluenceHtmlExport(exportRoot).catch(() => readConfluenceHtmlExport(inputDir));
+    const outcome = await importConfluenceHtml(
+      {
+        ctx,
+        workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name },
+        update: args.update ?? false,
+        spaceKey: args.spaceKey ?? "DOCS",
+      },
+      exported,
+    );
+    const report: ImportReport = {
+      source: "confluence",
+      workspace: workspace.slug,
+      dryRun: false,
+      startedAt: startedAt.toISOString(),
+      finishedAt: new Date().toISOString(),
+      counts: outcome.counts,
+      warnings: outcome.warnings,
+      errors: outcome.warnings
+        .filter((warning) => warning.code.endsWith(".failed"))
+        .map((warning) => ({ item: warning.item ?? "?", message: warning.message })),
+    };
+    const file = await writeReport(args.reportDir ?? process.cwd(), report);
+    console.log(`Created ${outcome.created}, skipped ${outcome.skipped}, failed ${outcome.failed}. Report: ${file}`);
+    return outcome.failed > 0 ? 1 : 0;
   }
-  const csvText = await csvInput(args.inputDir);
+  const csvText = await csvInput(inputDir);
   if (!csvText) {
     console.error(`No Jira CSV found at ${args.inputDir}. Export issues as CSV or pass a .csv file.`);
     return 2;
@@ -156,7 +209,7 @@ export async function runImport(argv: string[]): Promise<number> {
   console.log(`Created ${outcome.created}, skipped ${outcome.skipped}, failed ${outcome.failed}. Report: ${file}`);
 
   if (args.verify) {
-    const manifest = await manifestAt(args.inputDir);
+    const manifest = await manifestAt(inputDir);
     const verified = await verifyJiraImport(workspace.id, csv.projectKey);
     console.log(`Verify: ${verified.issues} issues and ${verified.comments} comments in ${csv.projectKey}.`);
     if (manifest?.jira?.issues !== undefined && verified.issues < manifest.jira.issues) {

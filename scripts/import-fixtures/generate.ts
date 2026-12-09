@@ -10,6 +10,8 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { escapeHtml } from "../../lib/import/convert/html";
+import { storageToHtml } from "../../lib/import/convert/storage";
 
 export type Size = "small" | "medium" | "large";
 
@@ -340,7 +342,7 @@ function csvCell(value: string): string {
 }
 
 /** Serialise the model into source-native files. Returns a path → content map. */
-export function renderFixtures(model: DemoModel): Record<string, string> {
+export function renderFixtures(model: DemoModel): Record<string, string | Buffer> {
   const { jira, confluence } = model;
   const maxComments = Math.max(...jira.issues.map((issue) => issue.fields.comment?.comments.length ?? 0), 0);
   const csvHeader = ["Issue key", "Summary", "Issue Type", "Status", "Priority", "Assignee", "Reporter", "Created", "Updated", "Labels"];
@@ -404,6 +406,39 @@ export function renderFixtures(model: DemoModel): Record<string, string> {
     ],
   };
 
+  const htmlDir = "confluence/html";
+  const htmlFiles: Record<string, string | Buffer> = {};
+  const byParent = new Map<string | null, ConfluencePage[]>();
+  for (const page of confluence.pages) {
+    const list = byParent.get(page.parentId) ?? [];
+    list.push(page);
+    byParent.set(page.parentId, list);
+  }
+  const treeHtml = (parentId: string | null): string =>
+    `<ul>${(byParent.get(parentId) ?? [])
+      .map((page) => `<li><a href="pages/${page.id}.html">${escapeHtml(page.title)}</a>${treeHtml(page.id)}</li>`)
+      .join("")}</ul>`;
+  htmlFiles[`${htmlDir}/index.html`] =
+    `<!doctype html><html><head><title>${escapeHtml(confluence.space.name)}</title></head><body><h1>${escapeHtml(confluence.space.name)}</h1>${treeHtml(null)}</body></html>\n`;
+  const TINY_PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  for (const page of confluence.pages) {
+    const { html } = storageToHtml(page.bodyStorage);
+    const rendered = html.replace(
+      /<img data-confluence-attachment="([^"]+)"[^>]*>/g,
+      (_match, name: string) => `<img src="attachments/${page.id}/${name}" alt="${name}">`,
+    );
+    htmlFiles[`${htmlDir}/pages/${page.id}.html`] =
+      `<!doctype html><html><head><title>${escapeHtml(page.title)}</title></head><body><div class="wiki-content">${rendered}</div></body></html>\n`;
+    for (const attachment of page.attachments) {
+      htmlFiles[`${htmlDir}/attachments/${page.id}/${attachment.filename}`] = attachment.filename.endsWith(".png")
+        ? TINY_PNG
+        : `attachment ${attachment.filename} for page ${page.id}\n`;
+    }
+  }
+
   return {
     "jira/project.json": `${JSON.stringify(jira.project, null, 2)}\n`,
     "jira/issues.json": `${JSON.stringify(jira.issues, null, 2)}\n`,
@@ -412,6 +447,7 @@ export function renderFixtures(model: DemoModel): Record<string, string> {
     "confluence/space.json": `${JSON.stringify(confluence.space, null, 2)}\n`,
     "confluence/pages.json": `${JSON.stringify(confluence.pages, null, 2)}\n`,
     "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`,
+    ...htmlFiles,
   };
 }
 
@@ -437,7 +473,7 @@ export async function listFiles(dir: string): Promise<string[]> {
 export async function readTree(dir: string): Promise<Record<string, string>> {
   const files = await listFiles(dir);
   const tree: Record<string, string> = {};
-  for (const file of files) tree[file] = await readFile(path.join(dir, file), "utf8");
+  for (const file of files) tree[file] = (await readFile(path.join(dir, file))).toString("base64");
   return tree;
 }
 
