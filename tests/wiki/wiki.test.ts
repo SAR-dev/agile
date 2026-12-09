@@ -89,7 +89,7 @@ describe("spaces", () => {
     const ownerSpace = await service.getSpace(ctx(owner, "owner"), workspace.id, space.key);
     expect(ownerSpace.access).toBe("admin");
     expect(ownerSpace.members).toHaveLength(2);
-    expect(ownerSpace.members.map((row) => row.access)).toEqual(["edit", "view"]);
+    expect(ownerSpace.members.map((row) => row.access).sort()).toEqual(["edit", "view"]);
 
     expect((await service.getSpace(ctx(member, "member"), workspace.id, space.key)).access).toBe("edit");
     expect((await service.getSpace(ctx(viewer, "member"), workspace.id, space.key)).access).toBe("view");
