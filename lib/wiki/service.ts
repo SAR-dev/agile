@@ -621,9 +621,21 @@ export async function getDraft(ctx: Ctx, workspaceId: string, spaceKey: string, 
   return { title: row.title, contentJson: row.contentJson, baseVersionId: row.baseVersionId, updatedAt: row.updatedAt.toISOString() };
 }
 
+/** A base version must belong to the page being edited, not another workspace. */
+async function assertBaseVersion(pageId: string, baseVersionId?: string | null): Promise<void> {
+  if (!baseVersionId) return;
+  const [version] = await db
+    .select({ id: pageVersions.id })
+    .from(pageVersions)
+    .where(and(eq(pageVersions.id, baseVersionId), eq(pageVersions.pageId, pageId)))
+    .limit(1);
+  if (!version) throw new ValidationError("Base version does not belong to this page", { baseVersionId: "invalid" });
+}
+
 export async function saveDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, input: SaveDraftInput): Promise<void> {
   const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
   await pageInSpace(space.id, pageId);
+  await assertBaseVersion(pageId, input.baseVersionId);
   const values = { title: input.title, contentJson: input.contentJson, baseVersionId: input.baseVersionId, updatedAt: now() };
   await db
     .insert(pageDrafts)
@@ -650,6 +662,7 @@ export async function publish(
 ): Promise<PublishResult> {
   const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
   const page = await pageInSpace(space.id, pageId);
+  await assertBaseVersion(pageId, input.baseVersionId);
   const conflict = page.currentVersionId !== input.baseVersionId;
 
   const [maxRow] = await db
