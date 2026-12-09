@@ -39,8 +39,19 @@ function contentSecurityPolicy(): string {
 }
 
 const CSP = contentSecurityPolicy();
+const GUARDED = /^\/(w|admin|account)(\/|$)/;
 
-export function proxy(_request: NextRequest) {
+export function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  // Send signed-out visitors to sign in, and bring them back to where they were.
+  // A stale/invalid cookie still falls through to the page guards, which redirect.
+  if (GUARDED.test(pathname) && !request.cookies.has("__Host-session")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return NextResponse.redirect(url);
+  }
+
   const response = NextResponse.next();
   response.headers.set("Content-Security-Policy", CSP);
   return response;

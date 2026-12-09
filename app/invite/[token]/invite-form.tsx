@@ -65,7 +65,7 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
       </Button>
       <p className="text-center text-xs text-muted-foreground">
         Already have an account?{" "}
-        <a className="text-primary underline-offset-4 hover:underline" href="/login">
+        <a className="text-primary underline-offset-4 hover:underline" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>
           Sign in with an email code
         </a>{" "}
         to join.

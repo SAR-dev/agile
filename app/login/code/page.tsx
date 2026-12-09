@@ -1,4 +1,5 @@
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
+import { safeNext } from "@/lib/auth/redirect";
 import { CodeForm } from "./code-form";
 
 const DEMO_EMAIL = "you@example.com";
@@ -13,8 +14,12 @@ function safeEmail(value: string | string[] | undefined): string {
 
 export const instant = false;
 
-export default async function LoginCodePage({ searchParams }: { searchParams: Promise<{ email?: string | string[] }> }) {
-  const { email } = await searchParams;
+export default async function LoginCodePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string | string[]; next?: string | string[] }>;
+}) {
+  const { email, next } = await searchParams;
   const address = safeEmail(email);
 
   return (
@@ -29,7 +34,7 @@ export default async function LoginCodePage({ searchParams }: { searchParams: Pr
         }
         footer="Access is by invitation only"
       >
-        <CodeForm email={address} />
+        <CodeForm email={address} next={safeNext(next)} />
       </AuthCard>
     </AuthLayout>
   );

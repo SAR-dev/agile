@@ -9,7 +9,7 @@ import { OtpInput } from "@/components/ui/otp-input";
 import { ResendButton } from "@/components/ui/resend-button";
 import { postJson } from "@/lib/client/api";
 
-function CodeForm({ email }: { email: string }) {
+function CodeForm({ email, next }: { email: string; next?: string | null }) {
   const router = useRouter();
   const [code, setCode] = React.useState("");
   const [invalid, setInvalid] = React.useState(false);
@@ -27,7 +27,8 @@ function CodeForm({ email }: { email: string }) {
       return;
     }
     setInvalid(false);
-    router.push(result.data.mfaRequired ? "/login/2fa" : "/w");
+    const target = next ? `?next=${encodeURIComponent(next)}` : "";
+    router.push(result.data.mfaRequired ? `/login/2fa${target}` : (next ?? "/w"));
   };
 
   const resend = async () => {

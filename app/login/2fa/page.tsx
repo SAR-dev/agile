@@ -1,15 +1,17 @@
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
+import { safeNext } from "@/lib/auth/redirect";
 import { getSession } from "@/lib/auth/session";
 import * as workspaceService from "@/lib/workspaces/service";
 import { TwoFactorForm } from "./two-factor-form";
 
 export const instant = false;
 
-export default async function TwoFactorPage() {
+export default async function TwoFactorPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   // The session exists but is still MFA-pending, so `getCtx()` is unavailable here.
   const session = await getSession();
   const first = session ? await workspaceService.firstWorkspaceForUser(session.userId) : null;
-  const homeHref = first ? `/w/${first.slug}` : "/w";
+  const { next } = await searchParams;
+  const homeHref = safeNext(next) ?? (first ? `/w/${first.slug}` : "/w");
 
   return (
     <AuthLayout>

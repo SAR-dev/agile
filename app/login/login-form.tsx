@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { postJson } from "@/lib/client/api";
 
 /** The response never reveals whether the address exists: the API returns one generic message. */
-function LoginForm({ notice }: { notice?: string }) {
+function LoginForm({ notice, next }: { notice?: string; next?: string | null }) {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [pending, setPending] = React.useState(false);
@@ -31,7 +31,8 @@ function LoginForm({ notice }: { notice?: string }) {
     }
     // Success is silent: the code page is the feedback, and showing whether an
     // address exists would defeat the API's generic response.
-    router.push(`/login/code?email=${encodeURIComponent(value)}`);
+    const target = next ? `&next=${encodeURIComponent(next)}` : "";
+    router.push(`/login/code?email=${encodeURIComponent(value)}${target}`);
   };
 
   return (
