@@ -82,6 +82,40 @@ describe("Jira REST reader and import", () => {
     expect(history).toHaveLength(25);
   });
 
+  it("--update imports only new comments", async () => {
+    const owner = await createUser({ name: "Update Owner", email: "update-owner@example.test" });
+    const workspace = await createWorkspace({ ownerId: owner.id, slug: "update-import" });
+    const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+    const target = { id: workspace.id, slug: workspace.slug, name: workspace.name };
+    const base = await readJiraRest(client, "ENG", { includeAttachments: false, includeLinks: false });
+
+    await importJiraIssues({ ctx, workspace: target, update: false }, base);
+    const before = (await db.select().from(comments)).length;
+
+    const first = base.issues[0] as (typeof base.issues)[number];
+    const withNew = {
+      ...base,
+      issues: [
+        {
+          ...first,
+          commentDetails: [
+            ...(first.commentDetails ?? []),
+            {
+              externalId: "new-comment",
+              bodyJson: { type: "doc", content: [] },
+              bodyText: "a new comment",
+              createdAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+        ...base.issues.slice(1),
+      ],
+    };
+    const outcome = await importJiraIssues({ ctx, workspace: target, update: true }, withNew);
+    expect(outcome.counts.comments).toBe(1);
+    expect((await db.select().from(comments)).length).toBe(before + 1);
+  });
+
   it("imports the REST data preserving rich text, comments, links and files", async () => {
     const owner = await createUser({ name: "Rest Owner", email: "rest-owner@example.test" });
     const workspace = await createWorkspace({ ownerId: owner.id, slug: "rest-import" });

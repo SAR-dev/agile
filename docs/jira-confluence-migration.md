@@ -1,6 +1,6 @@
 # Migrating from Jira and Confluence
 
-Status: phase plan with a design reference. Implemented so far on `feat/jira-migration`: Phase 0 (decisions, demo-data generator, mock Atlassian server), Phase 1 (`import_refs`, CLI, dry-run planner), Phase 2 (ADF, Confluence storage and Jira wiki markup converters with fuzz and golden tests) the offline half of Phase 3 (Jira CSV import and Confluence HTML export import with idempotent writes), and Phase 4's Confluence REST client and reader (versions, comments, attachments; CLI `--base-url`). Jira REST import and the verification/rehearsal phases are not implemented. Audience: maintainers and operators preparing a self-hosted instance.
+Status: implemented through Phase 7 on `feat/jira-migration` (offline CSV/HTML imports, Confluence and Jira REST, sprints, history, placeholder users, incremental `--update`, old-key resolution). Phase 8 is documented in `runbook.md`; rehearsal automation is not. Audience: maintainers and operators preparing a self-hosted instance.
 
 This document describes how to import an existing Jira project and Confluence space into one Agile workspace. It starts with the phase-by-phase plan and the demo-data test strategy (sections 9 to 11), and keeps the design reference the plan depends on: source formats, the mapping onto our schema, rich-text conversion, the import pipeline and the invariants an importer must respect (sections 2 to 8).
 

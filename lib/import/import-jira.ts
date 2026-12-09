@@ -123,6 +123,53 @@ async function resolveAuthor(
   return id;
 }
 
+/** New comments only: per-comment refs keep --update incremental. */
+async function importComments(
+  context: ImportContext,
+  outcome: ImportOutcome,
+  source: JiraSourceIssue,
+  issueId: string,
+  operatorId: string,
+): Promise<void> {
+  const authorOptions = { createUsers: context.createUsers ?? false, workspaceId: context.workspace.id };
+  const rows = source.commentDetails?.length
+    ? source.commentDetails.map((comment) => ({
+        externalId: comment.externalId,
+        bodyJson: comment.bodyJson,
+        bodyText: comment.bodyText,
+        authorEmail: comment.author?.email,
+        authorName: comment.author?.displayName,
+        createdAt: comment.createdAt ? new Date(comment.createdAt) : now(),
+      }))
+    : source.comments.map((body) => {
+        const rich = richText(body);
+        return {
+          externalId: undefined,
+          bodyJson: rich.json as Record<string, unknown>,
+          bodyText: rich.text || body,
+          authorEmail: undefined,
+          authorName: undefined,
+          createdAt: source.updated ? new Date(source.updated) : now(),
+        };
+      });
+  for (const comment of rows) {
+    const commentRef = comment.externalId ? `comment:${source.key}:${comment.externalId}` : null;
+    if (commentRef && (await refFor(context.workspace.id, "jira", commentRef))) continue;
+    const authorId = await resolveAuthor(comment.authorEmail, comment.authorName ?? "Unknown", operatorId, authorOptions);
+    const [row] = await db
+      .insert(comments)
+      .values({ issueId, authorId, bodyJson: comment.bodyJson, bodyText: comment.bodyText, createdAt: comment.createdAt })
+      .returning({ id: comments.id });
+    if (commentRef && row) {
+      await db
+        .insert(importRefs)
+        .values({ workspaceId: context.workspace.id, source: "jira", externalId: commentRef, entityType: "comment", entityId: row.id })
+        .onConflictDoNothing();
+    }
+    outcome.counts.comments = (outcome.counts.comments ?? 0) + 1;
+  }
+}
+
 async function refFor(workspaceId: string, source: string, externalId: string): Promise<string | null> {
   const [row] = await db
     .select({ entityId: importRefs.entityId })
@@ -270,6 +317,7 @@ export async function importJiraIssues(context: ImportContext, csv: JiraReadResu
             reporterId: issueReporterId,
           })
           .where(eq(issues.id, existingIssueId));
+        await importComments(context, outcome, source, existingIssueId, issueReporterId);
         outcome.counts.updated = (outcome.counts.updated ?? 0) + 1;
         continue;
       }
@@ -361,36 +409,6 @@ export async function importJiraIssues(context: ImportContext, csv: JiraReadResu
             if (label) await tx.insert(issueLabels).values({ issueId, labelId: label.id }).onConflictDoNothing();
           }
 
-          const commentRows = source.commentDetails?.length
-            ? source.commentDetails.map((comment) => ({
-                bodyJson: comment.bodyJson,
-                bodyText: comment.bodyText,
-                authorEmail: comment.author?.email,
-                authorName: comment.author?.displayName,
-                createdAt: comment.createdAt ? new Date(comment.createdAt) : now(),
-              }))
-            : source.comments.map((body) => {
-                const rich = richText(body);
-                return {
-                  bodyJson: rich.json as Record<string, unknown>,
-                  bodyText: rich.text || body,
-                  authorEmail: undefined,
-                  authorName: undefined,
-                  createdAt: source.updated ? new Date(source.updated) : now(),
-                };
-              });
-          for (const comment of commentRows) {
-            const authorId = await resolveAuthor(comment.authorEmail, comment.authorName ?? "Unknown", reporterId, authorOptions);
-            await tx.insert(comments).values({
-              issueId,
-              authorId,
-              bodyJson: comment.bodyJson,
-              bodyText: comment.bodyText,
-              createdAt: comment.createdAt,
-            });
-            outcome.counts.comments = (outcome.counts.comments ?? 0) + 1;
-          }
-
           for (const attachment of source.attachments ?? []) {
             try {
               const sniffed = await fileTypeFromBuffer(attachment.bytes);
@@ -431,6 +449,13 @@ export async function importJiraIssues(context: ImportContext, csv: JiraReadResu
             })
             .onConflictDoNothing();
         });
+        await importComments(
+          context,
+          outcome,
+          source,
+          (await refFor(context.workspace.id, "jira", `issue:${source.key}`)) ?? "",
+          issueReporterId,
+        );
         outcome.created += 1;
       } catch (error) {
         outcome.failed += 1;
