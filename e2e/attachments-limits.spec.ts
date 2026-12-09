@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 import { setAttachmentQuota } from "./fixtures";
-import { signIn } from "./helpers";
+import { gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -9,7 +9,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 const dropzone = (page: import("playwright/test").Page) => page.locator('[data-slot="attachment-dropzone"] input[type="file"]');
 
 test("E7: files over 25 MB are rejected before upload", async ({ page }) => {
-  await page.goto("/w/demo/issues/DEMO-1");
+  await gotoReady(page, "/w/demo/issues/DEMO-1");
   await dropzone(page).setInputFiles({
     name: "huge.bin",
     mimeType: "application/octet-stream",
@@ -20,7 +20,7 @@ test("E7: files over 25 MB are rejected before upload", async ({ page }) => {
 });
 
 test("E7: executable extensions are rejected before upload", async ({ page }) => {
-  await page.goto("/w/demo/issues/DEMO-1");
+  await gotoReady(page, "/w/demo/issues/DEMO-1");
   await dropzone(page).setInputFiles({
     name: "payload.exe",
     mimeType: "application/octet-stream",
@@ -32,7 +32,7 @@ test("E7: executable extensions are rejected before upload", async ({ page }) =>
 test("E7: a full workspace quota rejects the upload on confirmation", async ({ page }) => {
   await setAttachmentQuota("demo", 1);
   try {
-    await page.goto("/w/demo/issues/DEMO-1");
+    await gotoReady(page, "/w/demo/issues/DEMO-1");
     await dropzone(page).setInputFiles({
       name: "quota.txt",
       mimeType: "text/plain",

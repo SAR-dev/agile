@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "playwright/test";
-import { createIssueWithKeyboard, signIn } from "./helpers";
+import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
 
 /**
  * Interaction bugs from the issue UI audit that service tests cannot see.
@@ -37,8 +37,7 @@ async function dropTextFile(target: Locator, name: string) {
 
 async function openIssuePage(page: Page, summary: string): Promise<string> {
   const key = await createIssueWithKeyboard(page, summary);
-  await page.goto(`/w/demo/issues/${key}`);
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, `/w/demo/issues/${key}`);
   return key;
 }
 
@@ -63,8 +62,7 @@ test("saves a description that contains a pasted image", async ({ page }) => {
 
 test("the side sheet reflects a comment, an upload and repeated saves without a reload", async ({ page }) => {
   const key = await createIssueWithKeyboard(page, `Sheet freshness ${Date.now()}`);
-  await page.goto(`/w/demo/p/DEMO/issues?selected=${key}`);
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, `/w/demo/p/DEMO/issues?selected=${key}`);
   const sheet = page.locator('[data-slot="issue-sheet"]');
   await expect(sheet.getByRole("heading", { name: "Attachments" })).toBeVisible();
 
@@ -114,8 +112,7 @@ test("a file dropped on the attachment box is uploaded once, and one dropped els
 });
 
 test("the create dialog keeps the description draft across Esc and a reload", async ({ page }) => {
-  await page.goto("/w/demo/p/DEMO/board");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/p/DEMO/board");
   await page.keyboard.press("c");
   const dialog = page.getByRole("dialog", { name: /New issue in/ });
   await dialog.waitFor({ state: "visible" });
@@ -145,8 +142,7 @@ test("the create dialog keeps the description draft across Esc and a reload", as
 });
 
 test("the create dialog stages pasted and dropped files and attaches them on create", async ({ page }) => {
-  await page.goto("/w/demo/p/DEMO/board");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/p/DEMO/board");
   await page.keyboard.press("c");
   const dialog = page.getByRole("dialog", { name: /New issue in/ });
   await dialog.waitFor({ state: "visible" });
@@ -166,8 +162,7 @@ test("the create dialog stages pasted and dropped files and attaches them on cre
   const key = toast.match(/DEMO-\d+/)?.[0];
   if (!key) throw new Error(`No issue key in "${toast}"`);
 
-  await page.goto(`/w/demo/issues/${key}`);
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, `/w/demo/issues/${key}`);
   await expect(page.getByRole("button", { name: `Delete ${dropped}` })).toBeVisible();
   await expect(page.getByRole("button", { name: /Delete screenshot-.*\.png/ })).toBeVisible();
 });
@@ -179,8 +174,7 @@ test("shows each of Status, Assignee and Priority once on a phone and on a deskt
     { width: 1280, height: 900 },
   ]) {
     await page.setViewportSize(size);
-    await page.goto(`/w/demo/issues/${key}`);
-    await page.waitForLoadState("networkidle");
+    await gotoReady(page, `/w/demo/issues/${key}`);
     await expect(page.getByRole("button", { name: /^(Status|Assignee|Priority):/ })).toHaveCount(3);
     for (const label of ["Status", "Assignee", "Priority"]) {
       await expect(page.getByRole("button", { name: new RegExp(`^${label}:`) })).toHaveCount(1);

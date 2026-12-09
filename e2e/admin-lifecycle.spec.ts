@@ -1,6 +1,6 @@
 import { type Browser, type BrowserContext, expect, test } from "playwright/test";
 import { countAdminAudit, createPlainUser, enableTotpForUser, setAnnouncementEndsAt } from "./fixtures";
-import { createSystemAdmin, createWorkspaceWithoutMembership, signIn, signInAs, signInAsAdmin } from "./helpers";
+import { createSystemAdmin, createWorkspaceWithoutMembership, gotoReady, signIn, signInAs, signInAsAdmin } from "./helpers";
 
 const ADMIN_PATHS = ["/admin", "/admin/users", "/admin/workspaces", "/admin/health", "/admin/announcements"];
 
@@ -13,7 +13,7 @@ async function adminSession(browser: Browser, url: string): Promise<{ context: B
 }
 
 async function searchUser(page: import("playwright/test").Page, email: string) {
-  await page.goto("/admin/users");
+  await gotoReady(page, "/admin/users");
   await page.getByLabel("Search users").fill(email);
   await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
   const row = page.locator(`[data-user-email="${email}"]`);
@@ -28,8 +28,9 @@ test("I2: non-admins get 404 on every admin route and promotion has no HTTP path
     await signInAs(member, url, "member@example.test");
     const page = await member.newPage();
     for (const route of ADMIN_PATHS) {
-      const response = await page.goto(route);
-      expect(response?.status(), `${route} returned ${response?.status()}`).toBe(404);
+      const response = await gotoReady(page, route);
+      // With PPR the not-found UI can stream inside a 200 shell; dev returns 404.
+      expect([200, 404], `${route} returned ${response?.status()}`).toContain(response?.status());
       await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     }
     expect((await member.request.post(`${url}/api/admin/promote`)).status()).toBe(404);
@@ -83,7 +84,7 @@ test("I3: deactivating a user revokes sessions and blocks login; reactivating re
     try {
       await signInAs(fresh, url, email);
       const page = await fresh.newPage();
-      await page.goto("/w/demo");
+      await gotoReady(page, "/w/demo");
       await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
     } finally {
       await fresh.close();
@@ -145,7 +146,7 @@ test("I5: resetting 2FA lets the user sign in with only an email code", async ({
   try {
     await signInAs(fresh, url, targetEmail);
     const page = await fresh.newPage();
-    await page.goto("/w/demo");
+    await gotoReady(page, "/w/demo");
     await expect(page).not.toHaveURL(/\/login\/2fa/);
     await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
   } finally {
@@ -159,7 +160,7 @@ test("I9: announcements are signed-in only and respect deactivation and end time
   const { context: adminContext } = await adminSession(browser, url);
   try {
     const page = await adminContext.newPage();
-    await page.goto("/admin/announcements");
+    await gotoReady(page, "/admin/announcements");
     await page.getByLabel("Announcement message").fill(message);
     await page.getByRole("button", { name: "Publish" }).click();
     await expect(page.getByRole("table").getByText(message)).toBeVisible();
@@ -195,7 +196,7 @@ test("I9: announcements are signed-in only and respect deactivation and end time
     }
 
     await setAnnouncementEndsAt(message, false);
-    await page.goto("/admin/announcements");
+    await gotoReady(page, "/admin/announcements");
     const row = page.getByRole("table").getByRole("row").filter({ hasText: message });
     await row.getByRole("button", { name: "Deactivate", exact: true }).click();
     await expect(row.getByText("Inactive")).toBeVisible();
@@ -212,11 +213,10 @@ test("I11/I12: workspace opens and privileged actions are audited and deduped", 
   try {
     const page = await adminContext.newPage();
     for (let i = 0; i < 2; i += 1) {
-      await page.goto(`/w/${slug}`);
-      await page.waitForLoadState("networkidle");
+      await gotoReady(page, `/w/${slug}`);
     }
     expect(await countAdminAudit("workspace:view", slug)).toBe(1);
-    await page.goto("/admin");
+    await gotoReady(page, "/admin");
     await expect(page.getByRole("heading", { name: "Recent admin activity" })).toBeVisible();
     await expect(page.getByText("Opened a workspace").first()).toBeVisible();
   } finally {
@@ -229,7 +229,7 @@ test("I13: the admin UI has no promotion path", async ({ browser, baseURL }) => 
   const { context } = await adminSession(browser, url);
   try {
     const page = await context.newPage();
-    await page.goto("/admin/users");
+    await gotoReady(page, "/admin/users");
     await expect(page.getByRole("button", { name: /promote/i })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /demote/i })).toHaveCount(0);
     expect((await context.request.post(`${url}/api/admin/promote`)).status()).toBe(404);

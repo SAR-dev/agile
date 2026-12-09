@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { signIn } from "./helpers";
+import { gotoReady, signIn } from "./helpers";
 
 /** The flows exercised manually in the browser during the Phase 10 test pass. */
 test.beforeEach(async ({ context, baseURL }) => {
@@ -7,8 +7,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 test("opens the command palette and the shortcut list", async ({ page }) => {
-  await page.goto("/w/demo/p/DEMO/board");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/p/DEMO/board");
 
   await page.keyboard.press("Control+k");
   await expect(page.locator('[data-slot="command-input"]')).toBeVisible();
@@ -26,8 +25,7 @@ test("opens the command palette and the shortcut list", async ({ page }) => {
 
 test("creates, edits, comments on and finds an issue", async ({ page }) => {
   const summary = `Browser scenario ${Date.now()}`;
-  await page.goto("/w/demo/p/DEMO/board");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/p/DEMO/board");
   await page.keyboard.press("c");
   const createDialog = page.getByRole("dialog", { name: /New issue in/ });
   await createDialog.waitFor({ state: "visible" });
@@ -38,8 +36,7 @@ test("creates, edits, comments on and finds an issue", async ({ page }) => {
   const toast = (await page.getByText(/DEMO-\d+ created/).textContent()) ?? "";
   const key = toast.match(/DEMO-\d+/)?.[0];
   expect(key, `no issue key in "${toast}"`).toBeTruthy();
-  await page.goto(`/w/demo/issues/${key}`);
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, `/w/demo/issues/${key}`);
   await expect(page.getByText(summary, { exact: true }).first()).toBeVisible();
 
   await page
@@ -59,20 +56,17 @@ test("creates, edits, comments on and finds an issue", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(comment)).toBeVisible();
 
-  await page.goto(`/w/demo/search?q=${encodeURIComponent(summary)}`);
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, `/w/demo/search?q=${encodeURIComponent(summary)}`);
   await expect(page.getByText(summary).first()).toBeVisible();
-  await page.goto("/w/demo/search?q=DEMO-1");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/search?q=DEMO-1");
   expect(page.url()).toContain("/w/demo/issues/DEMO-1");
 });
 
 test("publishes an edited wiki page", async ({ page }) => {
   const marker = `wiki browser check ${Date.now()}`;
-  await page.goto("/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
+  await gotoReady(page, "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
   await page.evaluate(() => localStorage.clear());
-  await page.goto("/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit");
   await page.locator(".ProseMirror").click();
   await page.keyboard.type(` ${marker}`);
   await page.getByRole("button", { name: "Publish" }).first().click();
@@ -80,17 +74,15 @@ test("publishes an edited wiki page", async ({ page }) => {
   await dialog.waitFor({ state: "visible" });
   await dialog.getByRole("button", { name: "Publish" }).click();
 
-  await page.goto("/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
   await expect(page.getByText(marker)).toBeVisible();
 });
 
 test("the sprint report rejects a bad id and renders a real one", async ({ page }) => {
-  await page.goto("/w/demo/p/DEMO/sprints/s12");
+  await gotoReady(page, "/w/demo/p/DEMO/sprints/s12");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
-  await page.goto("/w/demo/p/DEMO/sprints/00000000-0000-4000-8000-000000000050");
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, "/w/demo/p/DEMO/sprints/00000000-0000-4000-8000-000000000050");
   await expect(page.getByRole("heading", { name: "Demo Sprint 1" })).toBeVisible();
   await expect(page.getByText("Burndown")).toBeVisible();
 });
@@ -132,9 +124,11 @@ test("core pages load without uncaught client errors", async ({ page }) => {
     ["/admin/announcements", 404],
   ] as const) {
     currentRoute = route;
-    const response = await page.goto(route);
-    expect(response?.status(), `${route} returned ${response?.status()}`).toBe(status);
-    await page.waitForLoadState("networkidle");
+    const response = await gotoReady(page, route);
+    // PPR may stream the not-found UI inside a 200 shell; dev returns 404.
+    const expected = status === 404 ? [200, 404] : [status];
+    expect(expected, `${route} returned ${response?.status()}`).toContain(response?.status());
+    if (status === 404) await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

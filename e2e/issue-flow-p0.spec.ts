@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "playwright/test";
 import { addMember } from "./fixtures";
-import { createIssueWithKeyboard, signIn } from "./helpers";
+import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -29,8 +29,7 @@ async function choose(page: Page, field: RegExp, option: string): Promise<void> 
 test("E2: issue fields and formatted description persist after reload", async ({ page }) => {
   const summary = `Fields ${Date.now()}`;
   const key = await createIssueWithKeyboard(page, summary);
-  await page.goto(`/w/demo/issues/${key}`);
-  await page.waitForLoadState("networkidle");
+  await gotoReady(page, `/w/demo/issues/${key}`);
 
   await page.getByRole("button", { name: /^Edit title:/ }).click();
   await page.getByLabel("Issue title").fill(`${summary} renamed`);
@@ -81,7 +80,7 @@ test("E2: issue fields and formatted description persist after reload", async ({
 
 test("E4/E5: comments support reply, edit, delete, reaction and mention notifications", async ({ page }) => {
   const key = await createIssueWithKeyboard(page, `Comments ${Date.now()}`);
-  await page.goto(`/w/demo/issues/${key}`);
+  await gotoReady(page, `/w/demo/issues/${key}`);
   const comment = `mention @member@example.test ${Date.now()}`;
   await page.getByLabel("Write a comment").fill(comment);
   await page.keyboard.press("Control+Enter");
@@ -114,7 +113,7 @@ test("E3: a stale description edit conflicts without overwriting the newer text"
   try {
     await signIn(other, url);
     const otherPage = await other.newPage();
-    await page.goto(path);
+    await gotoReady(page, path);
     await otherPage.goto(path);
     await page
       .getByRole("button", { name: /^Edit$/ })
@@ -156,7 +155,7 @@ test("E13: pasted scripts and javascript links never execute on the issue view",
     (window as unknown as { __xssHit: boolean }).__xssHit = false;
   });
   const key = await createIssueWithKeyboard(page, `XSS ${Date.now()}`);
-  await page.goto(`/w/demo/issues/${key}`);
+  await gotoReady(page, `/w/demo/issues/${key}`);
   await page
     .getByRole("button", { name: /^Edit$/ })
     .first()

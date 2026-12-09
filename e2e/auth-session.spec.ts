@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 import { clearRateLimits, createAdminWithoutTotp, createPlainUser, insertLoginCode, insertMagicToken } from "./fixtures";
-import { signIn } from "./helpers";
+import { gotoReady, signIn } from "./helpers";
 
 const BAD = "That code is not valid or has expired.";
 
@@ -18,7 +18,7 @@ test("A3: a wrong code shows an error, locks after five attempts and creates no 
   await createPlainUser(email, "Wrong Code User");
   await insertLoginCode(email, { code: "123456" });
 
-  await page.goto(`/login/code?email=${encodeURIComponent(email)}`);
+  await gotoReady(page, `/login/code?email=${encodeURIComponent(email)}`);
   const boxes = page.locator('[data-slot="otp-box"]');
   await boxes.first().click();
   await page.keyboard.type("999999");
@@ -54,7 +54,7 @@ test("A5: resend invalidates the old code and the button shows its cooldown", as
   expect(resend.ok()).toBe(true);
   expect((await verify(context, url, email, "111111")).status()).toBe(400);
 
-  await page.goto(`/login/code?email=${encodeURIComponent(email)}`);
+  await gotoReady(page, `/login/code?email=${encodeURIComponent(email)}`);
   const button = page.locator('[data-slot="resend-button"]');
   await expect(button).toBeDisabled();
   await expect(button).toContainText(/Resend code in \d+s/);
@@ -64,7 +64,8 @@ test("A6: a magic link signs in once and cannot be reused", async ({ context, pa
   const url = baseURL ?? "http://localhost:4000";
   const token = await insertMagicToken("owner@example.test");
 
-  await page.goto(`/auth/magic/${token}`);
+  await clearRateLimits("verify:ip:");
+  await gotoReady(page, `/auth/magic/${token}`);
   await page.waitForURL("**/w");
   await expect(page.getByText("Demo Workspace")).toBeVisible();
 
@@ -89,7 +90,7 @@ test("A7: logout clears the session cookie and protected pages redirect to /logi
   expect(cookie).toMatchObject({ name: "__Host-session", httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
   expect(cookie?.domain).toBe("localhost");
 
-  await page.goto("/w/demo");
+  await gotoReady(page, "/w/demo");
   await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
   // Use a real browser fetch so the cookie jar is updated by Set-Cookie.
   const status = await page.evaluate(async (origin) => {
@@ -99,9 +100,9 @@ test("A7: logout clears the session cookie and protected pages redirect to /logi
   expect(status).toBe(200);
   expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeUndefined();
 
-  await page.goto("/w/demo");
+  await gotoReady(page, "/w/demo");
   await expect(page).toHaveURL(/\/login(\?|$)/);
-  await page.goto("/admin");
+  await gotoReady(page, "/admin");
   await expect(page).toHaveURL(/\/login(\?|$)/);
 });
 

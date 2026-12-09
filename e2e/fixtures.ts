@@ -170,47 +170,6 @@ export async function clearTotpLastUsedStep(email: string): Promise<void> {
   });
 }
 
-/** Put a KEY-42 link into a published page version for chip rendering checks. */
-export async function setPageIssueLink(pageId: string, issueKey: string): Promise<void> {
-  await withDb(async (client) => {
-    const page = await client.query<{ currentVersionId: string }>(
-      'select current_version_id as "currentVersionId" from pages where id = $1',
-      [pageId],
-    );
-    const versionId = page.rows[0]?.currentVersionId;
-    if (!versionId) throw new Error(`Page ${pageId} has no published version`);
-    const [projectKey, number] = issueKey.split("-");
-    const content = {
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-          content: [{ type: "issue", attrs: { projectKey, number: Number(number) } }],
-        },
-      ],
-    };
-    await client.query("update page_versions set content_json = $1 where id = $2", [JSON.stringify(content), versionId]);
-  });
-}
-
-/** Record a wiki page reference to an issue for backlink/chip rendering checks. */
-export async function linkPageToIssue(pageId: string, issueKey: string): Promise<void> {
-  await withDb(async (client) => {
-    const [projectKey, number] = issueKey.split("-");
-    const issue = await client.query<{ id: string }>(
-      "select i.id from issues i join projects p on p.id = i.project_id where p.key = $1 and i.number = $2",
-      [projectKey, Number(number)],
-    );
-    const issueId = issue.rows[0]?.id;
-    if (!issueId) throw new Error(`No issue ${issueKey}`);
-    const inserted = await client.query("insert into page_issue_refs (page_id, issue_id) values ($1, $2) on conflict do nothing", [
-      pageId,
-      issueId,
-    ]);
-    if (!inserted.rowCount) throw new Error(`Could not link ${pageId} to ${issueKey}`);
-  });
-}
-
 export async function pageIssueRefs(pageId: string): Promise<string[]> {
   return withDb(async (client) => {
     const rows = await client.query<{ issue_id: string }>("select issue_id from page_issue_refs where page_id = $1", [pageId]);
@@ -230,6 +189,48 @@ export async function watcherCount(key: string): Promise<number> {
       [projectKey, Number(number)],
     );
     return Number(rows.rows[0]?.n ?? 0);
+  });
+}
+
+/** Put a KEY link into the published version of a page (marks survive jsonb). */
+export async function setPageIssueLink(pageId: string, issueKey: string): Promise<void> {
+  await withDb(async (client) => {
+    const page = await client.query<{ currentVersionId: string }>(
+      'select current_version_id as "currentVersionId" from pages where id = $1',
+      [pageId],
+    );
+    const versionId = page.rows[0]?.currentVersionId;
+    if (!versionId) throw new Error(`Page ${pageId} has no published version`);
+    const content = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Related work",
+              marks: [{ type: "link", attrs: { href: `/issues/${issueKey}` } }],
+            },
+          ],
+        },
+      ],
+    };
+    await client.query("update page_versions set content_json = $1 where id = $2", [JSON.stringify(content), versionId]);
+  });
+}
+
+/** Record a wiki page reference to an issue (what publishing a KEY link does). */
+export async function linkPageToIssue(pageId: string, issueKey: string): Promise<void> {
+  await withDb(async (client) => {
+    const [projectKey, number] = issueKey.split("-");
+    const issue = await client.query<{ id: string }>(
+      "select i.id from issues i join projects p on p.id = i.project_id where p.key = $1 and i.number = $2",
+      [projectKey, Number(number)],
+    );
+    const issueId = issue.rows[0]?.id;
+    if (!issueId) throw new Error(`No issue ${issueKey}`);
+    await client.query("insert into page_issue_refs (page_id, issue_id) values ($1, $2) on conflict do nothing", [pageId, issueId]);
   });
 }
 

@@ -45,6 +45,19 @@ export async function signIn(context: BrowserContext, baseURL: string): Promise<
 }
 
 /**
+ * Navigate and wait for the app to settle. The production build responds so
+ * fast that interactions can otherwise run before React hydrates, which loses
+ * typed text and clicks.
+ */
+export async function gotoReady(page: import("playwright/test").Page, path: string): Promise<import("playwright/test").Response | null> {
+  const response = await page.goto(path);
+  // Best effort: a page with in-flight background uploads may never go idle,
+  // and interactive specs assert on the UI they need anyway.
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
+  return response;
+}
+
+/**
  * Finish any active sprint left by an earlier run so this spec can start its own.
  * Dev database only; does not touch other workspaces.
  */
