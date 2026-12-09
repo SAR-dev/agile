@@ -216,13 +216,13 @@ All items below are applied; the suite went from 31 to 82 tests and is green.
 
 ### Blockers (resolve, or consciously accept in writing, before production)
 
-**B1. ✅ DONE — Content-Security-Policy from the app.** `proxy.ts` sets a static CSP on every response at request time (so the Docker image sees runtime `RUSTFS_PUBLIC_ENDPOINT`); `script-src 'self' 'unsafe-inline'` is required for Next's inline Flight scripts and `style-src` for React inline styles, with `unsafe-eval` only in dev. A nonce was rejected because `cacheComponents` enables PPR, which Next's CSP guide says is incompatible with nonces. `docker/Caddyfile` no longer emits a competing `frame-ancestors` CSP. E13 is covered locally; K2 CSP is verified locally but Caddy-only headers still need the production image. (Original: no app CSP, only Caddy's `frame-ancestors 'none'`.)
+**B1. ✅ DONE — Content-Security-Policy from the app.** `proxy.ts` sets a static CSP on every response at request time (so the Docker image sees runtime `RUSTFS_PUBLIC_ENDPOINT`); `script-src 'self' 'unsafe-inline'` is required for Next's inline Flight scripts and `style-src` for React inline styles, with `unsafe-eval` only in dev. A nonce was rejected because `cacheComponents` enables PPR, which Next's CSP guide says is incompatible with nonces. `docker/Caddyfile` no longer emits a competing `frame-ancestors` CSP. E13 is covered locally; K2 CSP and all Caddy-only headers were verified on the release image. (Original: no app CSP, only Caddy's `frame-ancestors 'none'`.)
 
 **B2. ✅ DONE — Archived workspaces enforced in the session context.** `getCtx()` now joins `workspaces`, excludes `archivedAt` for members and keeps the rows for system admins (their privileged access remains audited). `tests/permissions/ctx.test.ts` covers member/admin/pending-MFA cases. I6 is covered by `tenant-isolation.spec.ts`; K8 remains partial (only attachment download and archived-workspace cases). (Original: all memberships were loaded with no archived filter, so server actions and attachment downloads could still authorize against an archived workspace.)
 
 **B3. ✅ DONE — Daily digest job built.** `lib/notifications/digest.ts` batches unread, email-enabled notifications per user/workspace, clears disabled/read rows, claims rows atomically (idempotent), and enqueues one `email.send` job via `emails/digest.ts`. `worker.js` schedules `notification.digest` at 08:00 UTC and calls `POST /api/jobs/digest` with a bearer secret; `handleEmail` now marks single-notification emails delivered so catch-up cannot resend them. Tests: `tests/notifications/digest.test.ts`, `tests/worker/digest.test.ts`, updated bus test. The UI copy now says 08:00 UTC: `user_settings.timezone` is not saved by any action, so per-timezone delivery remains a follow-up. (Original: setting existed, no worker job.)
 
-**B4. 🟡 Documented — bounded list windows.** `docs/decisions.md` now states the hard operational limit: 50 issues per view (service cap 200, search 20 per tab), supported up to 500 active issues per project; above that archive or split projects. Remaining: run F9/K9 to validate a 500-issue project. (Original: no UI pagination and no documented limit.)
+**B4. 🟡 Documented — bounded list windows.** `docs/decisions.md` now states the hard operational limit: 50 issues per view (service cap 200, search 20 per tab), supported up to 500 active issues per project; above that archive or split projects. F9 validated a 500-issue project on the release image; the 50-concurrent-user part of K9 is still open. (Original: no UI pagination and no documented limit.)
 
 ### Important, should be addressed soon after launch
 
@@ -244,8 +244,8 @@ Public signup, SSO, real-time co-editing, custom workflows, roadmaps, dark mode,
 ## 5. Work status
 
 1. ✅ **Blockers and guard.** B1 (CSP), B2 (archived scoping), B3 (digest job) and B4 (documented 500-issue limit) are done; `e2e/db-guard.ts` protects every destructive fixture query.
-2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. The remaining ❌ P0 rows are K1/K4–K6, which need the production Docker/Caddy stack.
-3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 82 e2e and 278 unit/integration tests pass locally.
+2. ✅ **P0 specs.** Written: `invite`, `auth-session`, `two-factor`, `admin-lifecycle`, `tenant-isolation`, `attachments-limits`, `wiki-lifecycle`, `board-dnd`, `notifications`, `issue-flow-p0`, `prod-smoke`. All P0 scenarios are covered; E3 remains 🟡 with integration-only conflict coverage.
+3. ✅ **Existing-suite cleanups and CI hardening.** See §3. All 81 e2e and 284 unit/integration tests pass locally.
 4. ✅ **K7 hardening.** Caddy overwrites `X-Forwarded-For` with `{client_ip}`; the app only trusts it when `TRUST_PROXY=1` (set in Docker Compose). Without that flag every unproxied request shares one rate-limit bucket, so a forged header cannot open a new one. E2E and unit tests cover both paths.
 5. ✅ **Production verification.** K1–K6, K7 and the 503 health check passed on an isolated release-image stack behind Caddy/TLS (see below). K8/K9 remain partial.
 
