@@ -8,65 +8,72 @@ function notFound(): Response {
   });
 }
 
+function ok(data: unknown): Response {
+  return Response.json({ ok: true, data } satisfies MockApiResponse<unknown>);
+}
+
+function maybe(data: unknown): Response {
+  return data === undefined || data === null ? notFound() : ok(data);
+}
+
+/**
+ * Read-only fixture API used by demos and the screenshot smoke job.
+ * Paths mirror the documented list in README.md:
+ *   /workspaces, /workspaces/:slug[/projects|/issues|/issue/:key|/spaces|/pages/:space|/notifications]
+ *   /admin[/users|/workspaces|/audit|/health], /announcements, /me
+ */
 export async function GET(request: Request, { params }: RouteContext) {
   const { path } = await params;
-  const [resource, slug, detail] = path;
+  const [resource, second, third, fourth] = path;
   const url = new URL(request.url);
-  const workspace = slug ? await mockApi.workspace(slug) : undefined;
-  let data: unknown;
 
   switch (resource) {
-    case "workspaces":
-      data = slug ? (workspace ?? null) : await mockApi.workspaces();
-      break;
     case "me":
-      data = await mockApi.currentUser();
-      break;
-    case "projects":
-      data = workspace ? await mockApi.projects(workspace.id) : null;
-      break;
-    case "issues": {
-      const project = url.searchParams.get("project") ?? undefined;
-      data = workspace ? await mockApi.issues(workspace.id, project) : null;
-      break;
-    }
-    case "issue":
-      data = workspace && slug ? await mockApi.issue(workspace.id, slug) : null;
-      break;
-    case "spaces":
-      data = workspace ? await mockApi.spaces(workspace.id) : null;
-      break;
-    case "pages":
-      data = workspace ? await mockApi.pages(workspace.id, detail) : null;
-      break;
-    case "notifications":
-      data = workspace ? await mockApi.notifications(workspace.id) : null;
-      break;
-    case "admin":
-      switch (slug) {
-        case "audit":
-          data = await mockApi.adminAudit();
-          break;
-        case "health":
-          data = await mockApi.adminHealth();
-          break;
-        case "users":
-          data = await mockApi.adminUsers();
-          break;
-        case "workspaces":
-          data = await mockApi.adminWorkspaces();
-          break;
+      return ok(await mockApi.currentUser());
+
+    case "workspaces": {
+      if (!second) return ok(await mockApi.workspaces());
+      const workspace = await mockApi.workspace(second);
+      if (!workspace) return notFound();
+      if (!third) return ok(workspace);
+      switch (third) {
+        case "projects":
+          return ok(await mockApi.projects(workspace.id));
+        case "issues":
+          return ok(await mockApi.issues(workspace.id, url.searchParams.get("project") ?? undefined));
+        case "issue":
+          return fourth ? maybe(await mockApi.issue(workspace.id, fourth)) : notFound();
+        case "spaces":
+          return ok(await mockApi.spaces(workspace.id));
+        case "pages":
+          return ok(await mockApi.pages(workspace.id, fourth));
+        case "notifications":
+          return ok(await mockApi.notifications(workspace.id));
         default:
           return notFound();
       }
-      break;
+    }
+
+    case "admin": {
+      if (!second) return ok(await mockApi.adminOverview());
+      switch (second) {
+        case "users":
+          return ok(await mockApi.adminUsers());
+        case "workspaces":
+          return ok(await mockApi.adminWorkspaces());
+        case "audit":
+          return ok(await mockApi.adminAudit());
+        case "health":
+          return ok(await mockApi.adminHealth());
+        default:
+          return notFound();
+      }
+    }
+
     case "announcements":
-      data = await mockApi.announcements();
-      break;
+      return ok(await mockApi.announcements());
+
     default:
       return notFound();
   }
-
-  if (data === null) return notFound();
-  return Response.json({ ok: true, data } satisfies MockApiResponse<unknown>);
 }

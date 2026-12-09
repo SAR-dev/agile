@@ -48,9 +48,20 @@ function byWorkspace<T extends { workspaceId: string }>(items: T[], workspaceId:
   return items.filter((item) => item.workspaceId === workspaceId);
 }
 
-/** The seeded local workspace/project use demo slugs; map them onto the mock fixtures. */
+/** The seeded local workspace/project/space use demo slugs; map them onto the mock fixtures. */
 const SLUG_ALIASES: Record<string, string> = { demo: "acme" };
 const KEY_ALIASES: Record<string, string> = { DEMO: "ENG" };
+const SPACE_ALIASES: Record<string, string> = { DOCS: "AUTH" };
+
+function projectKey(key: string): string {
+  const upper = key.toUpperCase();
+  return KEY_ALIASES[upper] ?? upper;
+}
+
+function spaceKey(key: string): string {
+  const upper = key.toUpperCase();
+  return SPACE_ALIASES[upper] ?? upper;
+}
 
 export const mockApi = {
   currentUser: async (): Promise<Person> => CURRENT_USER,
@@ -70,36 +81,32 @@ export const mockApi = {
   project: async (workspaceId: string, key: string): Promise<Project | undefined> => {
     // Aliased keys (DEMO) resolve to the fixture project and keep its canonical key, so the sidebar,
     // breadcrumbs and issue keys (ENG-42) read the same on every route.
-    return byWorkspace(PROJECTS, workspaceId).find((item) => item.key === (KEY_ALIASES[key.toUpperCase()] ?? key.toUpperCase()));
+    return byWorkspace(PROJECTS, workspaceId).find((item) => item.key === projectKey(key));
   },
 
-  issues: async (workspaceId: string, projectKey?: string): Promise<Issue[]> =>
-    byWorkspace(ISSUES, workspaceId).filter(
-      (item) => !projectKey || item.projectKey === (KEY_ALIASES[projectKey.toUpperCase()] ?? projectKey.toUpperCase()),
-    ),
+  issues: async (workspaceId: string, key?: string): Promise<Issue[]> =>
+    byWorkspace(ISSUES, workspaceId).filter((item) => !key || item.projectKey === projectKey(key)),
 
   issue: async (workspaceId: string, key: string): Promise<Issue | undefined> => {
     const parsed = parseIssueKey(key);
     if (!parsed) return undefined;
-    return byWorkspace(ISSUES, workspaceId).find((item) => item.projectKey === parsed.projectKey && item.number === parsed.number);
+    const canonical = projectKey(parsed.projectKey);
+    return byWorkspace(ISSUES, workspaceId).find((item) => item.projectKey === canonical && item.number === parsed.number);
   },
 
   spaces: async (workspaceId: string): Promise<Space[]> => byWorkspace(SPACES, workspaceId),
 
   space: async (workspaceId: string, key: string): Promise<Space | undefined> =>
-    byWorkspace(SPACES, workspaceId).find((item) => item.key === key.toUpperCase()),
+    byWorkspace(SPACES, workspaceId).find((item) => item.key === spaceKey(key)),
 
-  pages: async (workspaceId: string, spaceKey?: string): Promise<WikiPage[]> =>
-    byWorkspace(PAGES, workspaceId).filter((item) => !spaceKey || item.spaceKey === spaceKey.toUpperCase()),
+  pages: async (workspaceId: string, key?: string): Promise<WikiPage[]> =>
+    byWorkspace(PAGES, workspaceId).filter((item) => !key || item.spaceKey === spaceKey(key)),
 
-  page: async (workspaceId: string, spaceKey: string, pageId: string): Promise<WikiPage | undefined> =>
-    byWorkspace(PAGES, workspaceId).find((item) => item.spaceKey === spaceKey.toUpperCase() && item.id === pageId),
+  page: async (workspaceId: string, space: string, pageId: string): Promise<WikiPage | undefined> =>
+    byWorkspace(PAGES, workspaceId).find((item) => item.spaceKey === spaceKey(space) && item.id === pageId),
 
-  pageVersions: async (_pageId: string): Promise<PageVersion[]> =>
-    PAGE_VERSIONS.filter((item) => item.id.startsWith("v")).map((version, index) => ({
-      ...version,
-      content: index === 0 ? PAGES[0].content : version.content,
-    })),
+  /** The fixtures model the version history of one page; callers pass its id. */
+  pageVersions: async (_pageId: string): Promise<PageVersion[]> => PAGE_VERSIONS,
 
   notifications: async (workspaceId: string): Promise<NotificationItem[]> => byWorkspace(NOTIFICATIONS, workspaceId),
 
@@ -112,6 +119,17 @@ export const mockApi = {
   storageFiles: async (_workspaceId: string): Promise<StorageFile[]> => STORAGE_FILES,
 
   pendingInvite: async (token: string): Promise<PendingInvite | undefined> => PENDING_INVITES[token],
+
+  /** `/admin` overview: the counts and the two panels the real page shows. */
+  adminOverview: async (): Promise<{
+    counts: { users: number; workspaces: number; issues: number };
+    audit: AdminAuditEntry[];
+    health: AdminHealth;
+  }> => ({
+    counts: { users: PEOPLE.length, workspaces: WORKSPACES.length, issues: ISSUES.length },
+    audit: ADMIN_AUDIT,
+    health: ADMIN_HEALTH,
+  }),
 
   adminAudit: async (): Promise<AdminAuditEntry[]> => ADMIN_AUDIT,
 
