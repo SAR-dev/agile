@@ -32,7 +32,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 # Standalone tracing omits modules used only by the plain-JS CLI/migrate/worker entrypoints.
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --chown=nextjs:nodejs migrate.js worker.js cli.js import.js ./
+COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
+# import.js is a build artifact (gitignored), so it comes from the builder.
+COPY --from=builder --chown=nextjs:nodejs /app/import.js ./import.js
 COPY --chown=nextjs:nodejs db/migrations ./db/migrations
 
 USER nextjs

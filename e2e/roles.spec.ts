@@ -81,6 +81,9 @@ test("a system admin without membership can access every workspace", async ({ co
   await page.goto("/w");
   await expect(page.getByText("System admin: all workspaces")).toBeVisible();
   await expect(page.getByRole("link", { name: /System admin overview/ })).toBeVisible();
+  // The picker caps each group, so narrow it when the shared test database is long.
+  const search = page.getByLabel("Search workspaces");
+  if (await search.isVisible().catch(() => false)) await search.fill(slug);
   await expect(page.getByRole("link", { name: new RegExp(slug) })).toBeVisible();
 
   await page.goto("/w/demo");
