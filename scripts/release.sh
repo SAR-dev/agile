@@ -36,6 +36,17 @@ if [ -z "$VERSION" ] || [[ "$VERSION" == *[[:space:]]* ]]; then
   exit 2
 fi
 
+# Releases are cut from main only: refuse when HEAD is not on origin/main.
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git -C "$ROOT" fetch --quiet origin main 2>/dev/null || true
+  if git -C "$ROOT" rev-parse --verify --quiet origin/main >/dev/null; then
+    if ! git -C "$ROOT" merge-base --is-ancestor HEAD origin/main; then
+      echo "Refusing to release: HEAD ($(git -C "$ROOT" rev-parse --short HEAD)) is not on main. Merge to main first." >&2
+      exit 2
+    fi
+  fi
+fi
+
 echo "Building $IMAGE:$VERSION from docker/Dockerfile"
 docker build -f "$ROOT/docker/Dockerfile" --build-arg "APP_VERSION=$VERSION" -t "$IMAGE:$VERSION" "$ROOT"
 

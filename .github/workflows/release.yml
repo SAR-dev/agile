@@ -17,6 +17,15 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Require the release to come from main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "Releases must be cut from a commit on main; ${{ github.event.release.tag_name }} is not." >&2
+            exit 1
+          fi
 
       - name: Wait for CI checks on this commit
         env:
@@ -26,8 +35,9 @@ jobs:
           # Full CI (verify + Playwright) takes well over 10 minutes.
           for i in $(seq 1 180); do
             # Exclude this Release run's own check-runs, or the gate waits on itself.
+            # (gh api --jq takes only the filter, so jq flags go through a pipe.)
             state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" \
-              --jq --arg run "$GITHUB_RUN_ID" '[.check_runs[] | select(.app.slug == "github-actions") | select((.details_url // "") | contains($run) | not)] as $checks |
+              | jq --arg run "$GITHUB_RUN_ID" -r '[.check_runs[] | select(.app.slug == "github-actions") | select((.details_url // "") | contains($run) | not)] as $checks |
                     if ($checks | length) == 0 then "pending"
                     elif ($checks | all(.status == "completed")) then
                       (if ($checks | all(.conclusion == "success")) then "success" else "failure" end)
