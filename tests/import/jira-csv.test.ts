@@ -1,0 +1,123 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db/index";
+import { comments } from "@/db/schema/comments";
+import { importRefs } from "@/db/schema/import";
+import { issues } from "@/db/schema/issues";
+import { labels, projects } from "@/db/schema/projects";
+import { sprints } from "@/db/schema/sprints";
+import { importJiraCsv, verifyJiraImport } from "@/lib/import/import-jira";
+import { readJiraCsv } from "@/lib/import/sources/jira-csv";
+import type { Ctx } from "@/lib/permissions/can";
+import { resetTestDb } from "../factories/test-db";
+import { createUser, createWorkspace } from "../factories/workspaces";
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+
+const DIR = path.resolve("tests/import/fixtures/demo/small");
+
+async function setup() {
+  const owner = await createUser({ name: "Import Owner", email: "import-owner@example.test" });
+  const workspace = await createWorkspace({ ownerId: owner.id, slug: "import-demo" });
+  const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+  return { owner, workspace, ctx, target: { id: workspace.id, slug: workspace.slug, name: workspace.name } };
+}
+
+async function csvFromDisk() {
+  return readJiraCsv(await readFile(path.join(DIR, "jira/csv/export.csv"), "utf8"));
+}
+
+beforeEach(async () => {
+  await resetTestDb();
+});
+
+describe("Jira CSV import", () => {
+  it("imports every issue, comment and label from the demo CSV", async () => {
+    const { ctx, target, workspace } = await setup();
+    const manifest = JSON.parse(await readFile(path.join(DIR, "manifest.json"), "utf8")) as { jira: Record<string, number> };
+    const csv = await csvFromDisk();
+
+    const outcome = await importJiraCsv({ ctx, workspace: target, update: false }, csv);
+
+    expect(outcome.failed).toBe(0);
+    expect(outcome.created).toBe(manifest.jira.issues);
+    expect(outcome.counts.issues).toBe(manifest.jira.issues);
+    expect(outcome.counts.comments).toBe(manifest.jira.comments);
+
+    const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
+    expect(project?.key).toBe("ENG");
+    expect(project?.nextIssueNumber).toBe((manifest.jira.issues ?? 0) + 1);
+    const rows = await db
+      .select()
+      .from(issues)
+      .where(eq(issues.projectId, project?.id ?? ""));
+    expect(rows).toHaveLength(manifest.jira.issues ?? 0);
+    expect(new Set(rows.map((row) => row.rank)).size).toBe(rows.length);
+    expect(rows.every((row) => row.reporterId !== null)).toBe(true);
+    expect(await db.select().from(labels)).toHaveLength(2);
+    const commentRows = await db.select().from(comments);
+    expect(commentRows).toHaveLength(manifest.jira.comments ?? 0);
+  });
+
+  it("is idempotent: a second run creates nothing", async () => {
+    const { ctx, target } = await setup();
+    const first = await importJiraCsv({ ctx, workspace: target, update: false }, await csvFromDisk());
+    const second = await importJiraCsv({ ctx, workspace: target, update: false }, await csvFromDisk());
+    expect(first.created).toBeGreaterThan(0);
+    expect(second.created).toBe(0);
+    expect(second.skipped).toBe(first.created);
+    expect(await db.select().from(importRefs)).toHaveLength(first.created + 1); // + the project ref
+  });
+
+  it("resolves parents and sprints from optional CSV columns", async () => {
+    const { ctx, target, workspace } = await setup();
+    const csv = readJiraCsv(
+      [
+        "Issue key,Summary,Issue Type,Status,Priority,Sprint,Parent key",
+        "OPS-101,Parent task,Task,To Do,Medium,Sprint X,",
+        "OPS-102,Child task,Sub-task,To Do,Medium,Sprint X,OPS-101",
+      ].join("\n"),
+    );
+    const outcome = await importJiraCsv({ ctx, workspace: target, update: false }, csv);
+    expect(outcome.created).toBe(2);
+
+    const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
+    const rows = await db
+      .select()
+      .from(issues)
+      .where(eq(issues.projectId, project?.id ?? ""));
+    const parent = rows.find((row) => row.title === "Parent task");
+    const child = rows.find((row) => row.title === "Child task");
+    expect(child?.parentId).toBe(parent?.id);
+    expect(child?.sprintId).toBe(parent?.sprintId);
+    expect(child?.sprintId).not.toBeNull();
+    expect(await db.select().from(sprints)).toHaveLength(1);
+
+    expect(await verifyJiraImport(workspace.id, "OPS")).toEqual({ issues: 2, comments: 0 });
+  });
+
+  it("keeps the historical created/updated timestamps", async () => {
+    const { ctx, target, workspace } = await setup();
+    const csv = readJiraCsv(
+      [
+        "Issue key,Summary,Issue Type,Status,Priority,Created,Updated",
+        "TIM-1,Old issue,Task,Done,High,2020-01-02 03:04:05,2021-02-03 04:05:06",
+      ].join("\n"),
+    );
+    await importJiraCsv({ ctx, workspace: target, update: false }, csv);
+    const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
+    const [row] = await db
+      .select()
+      .from(issues)
+      .where(eq(issues.projectId, project?.id ?? ""));
+    expect(row?.createdAt.toISOString()).toBe("2020-01-02T03:04:05.000Z");
+    expect(row?.updatedAt.toISOString()).toBe("2021-02-03T04:05:06.000Z");
+    expect(row?.status).toBe("done");
+    expect(row?.priority).toBe("high");
+  });
+});

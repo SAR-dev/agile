@@ -1,32 +1,40 @@
 /**
- * Importer entry point. Phase 1 only plans: it reads a staged export, matches
- * users and prints counts without writing anything.
+ * Importer entry point.
  *
- *   node cli.js import --source jira --input <dir> --workspace <slug> --dry-run
- *   pnpm import --source jira --input <dir> --workspace <slug> --dry-run
+ *   node cli.js import --source jira --input <csv-or-dir> --workspace <slug> [--dry-run]
+ *
+ * Jira CSV imports are implemented (Phase 3); other sources and the REST
+ * stages are planned in docs/jira-confluence-migration.md.
  */
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
+import { getCtx } from "@/lib/permissions/ctx";
+import * as workspaceService from "@/lib/workspaces/service";
+import { importJiraCsv, verifyJiraImport } from "./import-jira";
 import { planSource } from "./plan";
-import { formatPlan } from "./report";
-import type { ImportOptions, ImportSource } from "./types";
+import { formatPlan, writeReport } from "./report";
+import { readJiraCsv } from "./sources/jira-csv";
+import type { ImportOptions, ImportReport, ImportSource } from "./types";
 import { matchUsers, summariseMatches } from "./users";
 
 const USAGE = [
-  "Usage: node cli.js import --source jira|confluence --input <dir> --workspace <slug> [options]",
+  "Usage: node cli.js import --source jira|confluence --input <dir|csv> --workspace <slug> [options]",
   "",
   "Options:",
-  "  --dry-run                 Plan only; write nothing (required until the write stage ships)",
+  "  --dry-run                 Plan only; write nothing",
   "  --create-users            Create users that do not exist yet",
   "  --fallback-user <email>   Author to use for unmappable users",
   "  --update                  Re-apply items whose source changed",
   "  --verify                  Reconcile against the fixture manifest after importing",
+  "  --report-dir <dir>        Where to write import-report-<timestamp>.json (default: cwd)",
 ].join("\n");
 
-export type ParsedArgs = Partial<ImportOptions> & { help?: boolean };
+export type ParsedArgs = Partial<ImportOptions> & { help?: boolean; reportDir?: string };
 
 const FLAGS = new Set(["--dry-run", "--create-users", "--update", "--verify", "--help", "-h"]);
-const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user"]);
+const VALUED = new Set(["--source", "--input", "--workspace", "--fallback-user", "--report-dir"]);
 
 /** Strict `--flag value` parsing, same style as cli.js. */
 export function parseImportArgs(argv: string[]): ParsedArgs {
@@ -52,8 +60,22 @@ export function parseImportArgs(argv: string[]): ParsedArgs {
     if (token === "--input") parsed.inputDir = value;
     if (token === "--workspace") parsed.workspace = value;
     if (token === "--fallback-user") parsed.fallbackUser = value;
+    if (token === "--report-dir") parsed.reportDir = value;
   }
   return parsed;
+}
+
+/** A CSV file directly, or the CSV inside a staged fixture directory. */
+async function csvInput(inputDir: string): Promise<string | null> {
+  if (inputDir.toLowerCase().endsWith(".csv")) return readFile(inputDir, "utf8");
+  return readFile(path.join(inputDir, "jira/csv/export.csv"), "utf8").catch(() => null);
+}
+
+async function manifestAt(inputDir: string): Promise<{ jira?: Record<string, number> } | null> {
+  if (inputDir.toLowerCase().endsWith(".csv")) return null;
+  return readFile(path.join(inputDir, "manifest.json"), "utf8")
+    .then((raw) => JSON.parse(raw) as { jira?: Record<string, number> })
+    .catch(() => null);
 }
 
 export async function runImport(argv: string[]): Promise<number> {
@@ -75,17 +97,74 @@ export async function runImport(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const plan = await planSource(args.source, args.inputDir);
-  const existing = await db.select({ id: users.id, email: users.email }).from(users);
-  const matches = matchUsers(plan.users, existing);
-  console.log(formatPlan({ counts: plan.counts, warnings: plan.warnings, users: summariseMatches(matches) }));
+  const startedAt = new Date();
+  if (args.dryRun) {
+    const plan = await planSource(args.source, args.inputDir);
+    const existing = await db.select({ id: users.id, email: users.email }).from(users);
+    const matches = matchUsers(plan.users, existing);
+    console.log(formatPlan({ counts: plan.counts, warnings: plan.warnings, users: summariseMatches(matches) }));
+    console.log("\nDry run: nothing was written.");
+    return 0;
+  }
 
-  if (!args.dryRun) {
-    console.error("The write stage lands in Phase 3; run with --dry-run.");
+  if (args.source !== "jira") {
+    console.error("Only Jira CSV imports are implemented so far; run with --dry-run to plan.");
     return 2;
   }
-  console.log("\nDry run: nothing was written.");
-  return 0;
+  const csvText = await csvInput(args.inputDir);
+  if (!csvText) {
+    console.error(`No Jira CSV found at ${args.inputDir}. Export issues as CSV or pass a .csv file.`);
+    return 2;
+  }
+
+  const ctx = await getCtx();
+  if (!ctx) {
+    console.error("Sign in first: the import runs with the session of a workspace owner.");
+    return 2;
+  }
+  const workspace = await workspaceService.getBySlugScoped(ctx, args.workspace).catch(() => null);
+  if (!workspace) {
+    console.error(`Workspace "${args.workspace}" not found for this user.`);
+    return 2;
+  }
+
+  const csv = readJiraCsv(csvText);
+  console.log(`Read ${csv.issues.length} issues from CSV (${csv.warnings.length} warnings).`);
+  const outcome = await importJiraCsv(
+    {
+      ctx,
+      workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name },
+      update: args.update ?? false,
+      fallbackUserEmail: args.fallbackUser,
+    },
+    csv,
+  );
+
+  const report: ImportReport = {
+    source: "jira",
+    workspace: workspace.slug,
+    dryRun: false,
+    startedAt: startedAt.toISOString(),
+    finishedAt: new Date().toISOString(),
+    counts: outcome.counts,
+    warnings: outcome.warnings,
+    errors: outcome.warnings
+      .filter((warning) => warning.code.endsWith(".failed"))
+      .map((warning) => ({ item: warning.item ?? "?", message: warning.message })),
+  };
+  const file = await writeReport(args.reportDir ?? process.cwd(), report);
+  console.log(`Created ${outcome.created}, skipped ${outcome.skipped}, failed ${outcome.failed}. Report: ${file}`);
+
+  if (args.verify) {
+    const manifest = await manifestAt(args.inputDir);
+    const verified = await verifyJiraImport(workspace.id, csv.projectKey);
+    console.log(`Verify: ${verified.issues} issues and ${verified.comments} comments in ${csv.projectKey}.`);
+    if (manifest?.jira?.issues !== undefined && verified.issues < manifest.jira.issues) {
+      console.error(`Verify failed: expected at least ${manifest.jira.issues} issues.`);
+      return 1;
+    }
+  }
+  return outcome.failed > 0 ? 1 : 0;
 }
 
 if (process.argv[1]?.endsWith("lib/import/cli.ts")) {

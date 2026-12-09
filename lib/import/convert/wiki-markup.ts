@@ -26,7 +26,8 @@ export function wikiMarkupToHtml(input: string): { html: string; warnings: WikiW
 
   const inline = (source: string): string => {
     const tokens: string[] = [];
-    const keep = (html: string) => `\u0000${tokens.push(html) - 1}\u0000`;
+    // Private-use placeholders keep generated HTML out of the later regexes.
+    const keep = (html: string) => `\uE000${tokens.push(html) - 1}\uE001`;
     let text = source;
 
     text = text.replace(INLINE_MACRO, "");
@@ -54,7 +55,7 @@ export function wikiMarkupToHtml(input: string): { html: string; warnings: WikiW
     // Bare issue keys become links, which is what Jira renders and what our
     // issue-ref extractor understands.
     text = text.replace(/\b([A-Z][A-Z0-9]*-\d+)\b/g, (key) => `<a href="/issues/${key}">${key}</a>`);
-    return text.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => tokens[Number(index)] ?? "");
+    return text.replace(/\uE000(\d+)\uE001/g, (_match, index: string) => tokens[Number(index)] ?? "");
   };
 
   const paragraph = (lines: string[]): string => (lines.length ? `<p>${lines.map(inline).join("<br>")}</p>` : "");
