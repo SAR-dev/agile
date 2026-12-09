@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { decryptWithKey, encryptWithKey } from "@/lib/crypto/secret-box";
 import { env } from "@/lib/env";
 
 /** High-entropy, URL-safe token for sessions, invites and magic links. */
@@ -27,24 +28,13 @@ export function safeEqualHex(left: string, right: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-function encKey(): Buffer {
-  return createHash("sha256").update(env.TOTP_ENC_KEY).digest();
-}
-
 /** AES-256-GCM; the key is derived from TOTP_ENC_KEY so the configured key can be any length. */
 export function encryptSecret(plain: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", encKey(), iv);
-  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-  return [iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), encrypted.toString("base64url")].join(".");
+  return encryptWithKey(plain, env.TOTP_ENC_KEY);
 }
 
 export function decryptSecret(stored: string): string {
-  const parts = stored.split(".");
-  if (parts.length !== 3) throw new Error("Invalid encrypted secret");
-  const decipher = createDecipheriv("aes-256-gcm", encKey(), Buffer.from(parts[0], "base64url"));
-  decipher.setAuthTag(Buffer.from(parts[1], "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(parts[2], "base64url")), decipher.final()]).toString("utf8");
+  return decryptWithKey(stored, env.TOTP_ENC_KEY);
 }
 
 const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
