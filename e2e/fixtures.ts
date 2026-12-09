@@ -249,6 +249,20 @@ export async function issueEventFields(key: string): Promise<Array<{ type: strin
   });
 }
 
+/** Persisted plain-text description of an issue (local drafts never reach this). */
+export async function issueDescriptionText(key: string): Promise<string | null> {
+  return withDb(async (client) => {
+    const [projectKey, number] = key.split("-");
+    const rows = await client.query<{ text: string | null }>(
+      `select i.description_text as text from issues i
+       join projects p on p.id = i.project_id
+       where p.key = $1 and i.number = $2`,
+      [projectKey, Number(number)],
+    );
+    return rows.rows[0]?.text ?? null;
+  });
+}
+
 /** Distinct session tokens for concurrent load probes. */
 export async function createSessions(email: string, count: number): Promise<string[]> {
   return withDb(async (client) => {

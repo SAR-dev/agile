@@ -59,7 +59,8 @@ test("H5: a mention notification email is delivered by the worker", async ({ con
   const url = baseURL ?? "http://localhost:4000";
   await signIn(context, url);
   const page = await context.newPage();
-  const key = await createIssueWithKeyboard(page, `Email mention ${Date.now()}`);
+  const summary = `Email mention ${Date.now()}`;
+  const key = await createIssueWithKeyboard(page, summary);
   const since = Date.now() - 1000;
 
   await page.goto(`/w/demo/issues/${key}`);
@@ -67,6 +68,8 @@ test("H5: a mention notification email is delivered by the worker", async ({ con
   await page.keyboard.press("Control+Enter");
   await expect(page.getByText("@member@example.test email check")).toBeVisible();
 
-  const message = await waitForMessage("member@example.test", "mentioned you", since);
+  // Match on this issue's unique title: another test's mention email for the
+  // same recipient can still be in flight and arrive after `since`.
+  const message = await waitForMessage("member@example.test", summary, since);
   expect(message.text).toContain(key);
 });

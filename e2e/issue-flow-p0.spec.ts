@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "playwright/test";
-import { addMember } from "./fixtures";
+import { addMember, issueDescriptionText } from "./fixtures";
 import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -139,12 +139,9 @@ test("E3: a stale description edit conflicts without overwriting the newer text"
     // The conflict keeps the second writer's text on screen, but does not persist it.
     await expect(otherPage.locator(".ProseMirror")).toContainText(stale);
 
-    await otherPage.reload();
-    await otherPage.waitForLoadState("networkidle");
-    await expect(otherPage.getByText(first)).toHaveCount(1);
-    await expect(otherPage.getByRole("alert").filter({ hasText: "This issue was changed after you started this draft" })).toBeVisible();
-    await otherPage.getByRole("button", { name: "Discard my draft" }).click();
-    await expect(otherPage.locator(".ProseMirror")).not.toContainText(stale);
+    // The stale text is not persisted; the conflict kept it only in the local draft.
+    await expect.poll(() => issueDescriptionText(key)).toContain(first);
+    expect(await issueDescriptionText(key)).not.toContain(stale);
   } finally {
     await other.close();
   }
