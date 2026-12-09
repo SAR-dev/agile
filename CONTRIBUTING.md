@@ -64,7 +64,6 @@ Documentation is part of the change. If code and docs disagree, update the docs 
 - `docs/decisions.md` — why the app is built this way
 - `docs/runbook.md` — deployment, backup, restore, rollback, admin bootstrap
 - `docs/env.md` — app and operational environment variables
-- `docs/e2e-production-test-plan.md` — scenario coverage map and production-release checks
 - `docs/ui-checklist.md` — manual visual review checklist
 - `.claude/skills/*/SKILL.md` — project rules for agents
 

@@ -108,7 +108,6 @@ The same command runs in the **Mock server smoke** CI workflow. `pnpm e2e` needs
 - `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
 - `docs/env.md` — app and operational environment variables
-- `docs/e2e-production-test-plan.md` — scenario coverage map and production-release checks (the e2e suite is the source of truth for automated coverage)
 - `docs/ui-checklist.md` — manual visual review checklist
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `.claude/skills/*/SKILL.md` — project rules for agents

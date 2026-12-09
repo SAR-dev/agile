@@ -90,3 +90,19 @@ Set `APP_IMAGE` back to the previous tag and `docker compose -f docker/docker-co
 - Logs are JSON to stdout; Compose rotates them at 10 MB × 5 files. Alert at 80% disk usage.
 - Worker runs `email.send` jobs, the scheduled daily digest and the cleanup sweeps; it stops gracefully on SIGTERM. At startup it also applies RustFS bucket CORS for `APP_URL`, so cross-origin browser uploads to `files.<DOMAIN>` work without a separate `storage:ensure` step on the server.
 - Secret rotation: regenerate `AUTH_SECRET` (invalidates outstanding codes) or `TOTP_ENC_KEY` (requires re-encrypting stored TOTP secrets), then redeploy. Set SPF, DKIM and DMARC before inviting real users.
+
+## Production verification (last run: 2026-12-09)
+
+Run on an isolated Compose project built from the release image, with Caddy terminating TLS:
+
+| Check          | Result                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runbook smoke  | ✅ migrate → CLI create-workspace → promote-admin → setup-admin-2fa → admin code + TOTP login → invite → accept → create/archive issue                  |
+| Headers        | ✅ HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP and app CSP on `/`, `/login`, `/w/*`, `/api/*` |
+| `files.` host  | ✅ browser upload and signed download through Caddy (signature intact)                                                                                  |
+| Worker restart | ✅ job queued while the worker was stopped, delivered after restart                                                                                     |
+| Backup/restore | ✅ dump restored into a scratch database; login and mirrored attachment worked                                                                          |
+| Rollback       | ✅ previous → next → previous image tags; `/api/health` 200 each time                                                                                   |
+| Health         | ✅ 200 normally, 503 with Postgres stopped, 200 after restart                                                                                           |
+
+Re-run this table (and the `E2E_LOAD=1` load check) before a major release; the automated suite in `e2e/` covers the rest.
