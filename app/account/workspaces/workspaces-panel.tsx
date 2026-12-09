@@ -2,6 +2,7 @@
 
 import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import {
@@ -39,6 +40,8 @@ const PAGE_SIZE = 10;
  * so it sits in the row menu behind a confirmation instead of being a button on every row.
  */
 function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly AccountWorkspace[]; canLeave: boolean }) {
+  const t = useTranslations("account");
+  const e = useTranslations("enums");
   const [joined, setJoined] = React.useState<readonly AccountWorkspace[]>(workspaces);
   const [query, setQuery] = React.useState("");
   const [leaving, setLeaving] = React.useState<AccountWorkspace | null>(null);
@@ -54,22 +57,22 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
     const target = leaving;
     setJoined((list) => list.filter((item) => item.id !== target.id));
     setLeaving(null);
-    toast.success(`You left ${target.name}`);
+    toast.success(t("leftWorkspace", { workspace: target.name }));
   };
 
   if (joined.length === 0) {
-    return <EmptyState title="You are not a member of any workspace. Ask an owner for an invite." />;
+    return <EmptyState title={t("noWorkspaces")} />;
   }
 
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Open a workspace, or leave one you no longer work in.</p>
+        <p className="text-sm text-muted-foreground">{t("openOrLeave")}</p>
         {joined.length > PAGE_SIZE ? (
           <Input
             className="max-w-64"
-            placeholder="Search workspaces"
-            aria-label="Search workspaces"
+            placeholder={t("searchWorkspaces")}
+            aria-label={t("searchWorkspaces")}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -80,16 +83,16 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
       </div>
 
       {visible.length === 0 ? (
-        <EmptyState title="No workspaces match this search." />
+        <EmptyState title={t("noMatchingWorkspaces")} />
       ) : (
         <div className="rounded-lg border border-border bg-card">
           <Table containerClassName="max-h-[640px] overflow-y-auto">
             <TableHeader sticky>
               <TableRow className="hover:bg-transparent">
-                <TableHead>WORKSPACE</TableHead>
-                <TableHead>ROLE</TableHead>
+                <TableHead>{t("columnWorkspace")}</TableHead>
+                <TableHead>{t("columnRole")}</TableHead>
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("actions")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -111,23 +114,28 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Lozenge>{workspace.role === "owner" ? "Owner" : "Member"}</Lozenge>
+                    <Lozenge>{workspace.role === "owner" ? e("workspaceRole.owner") : e("workspaceRole.member")}</Lozenge>
                   </TableCell>
                   <TableCell>
                     <span className="flex items-center justify-end gap-1">
                       <Button asChild variant="secondary" size="sm">
-                        <Link href={`/w/${workspace.slug}`}>Open</Link>
+                        <Link href={`/w/${workspace.slug}`}>{t("open")}</Link>
                       </Button>
                       {canLeave ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button type="button" variant="ghost" size="icon-sm" aria-label={`More actions for ${workspace.name}`}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("moreActions", { workspace: workspace.name })}
+                            >
                               <MoreHorizontal className="size-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem variant="destructive" disabled={workspace.lastOwner} onSelect={() => setLeaving(workspace)}>
-                              {workspace.lastOwner ? "Leave (last owner)" : "Leave workspace"}
+                              {workspace.lastOwner ? t("leaveLastOwner") : t("leaveWorkspace")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -138,22 +146,20 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
               ))}
             </TableBody>
           </Table>
-          <Pagination {...paging} label="workspaces" onPageChange={paging.setPage} />
+          <Pagination {...paging} label={t("paginationLabel")} onPageChange={paging.setPage} />
         </div>
       )}
 
       <AlertDialog open={leaving !== null} onOpenChange={(open) => (open ? undefined : setLeaving(null))}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave {leaving?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              You lose access to its projects and wiki. An owner has to invite you again if you want to come back.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("leaveTitle", { workspace: leaving?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("leaveDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={confirmLeave}>
-              Leave workspace
+              {t("leaveWorkspace")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

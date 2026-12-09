@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { updateLocaleAction, updateProfileAction } from "@/app/actions/preferences";
@@ -18,6 +19,7 @@ const TIMEZONES = ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", 
 
 function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUser; initialTimezone: string; initialLocale: string }) {
   const router = useRouter();
+  const t = useTranslations("account");
   const [name, setName] = React.useState(user.name);
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState<string>(initialTimezone);
@@ -32,14 +34,14 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
       return;
     }
     router.refresh();
-    toast.success("Language saved");
+    toast.success(t("languageSaved"));
   };
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
-      setNameError("Enter your name (1–80 characters).");
+      setNameError(t("nameError"));
       return;
     }
     const result = await updateProfileAction({ name: trimmed, timezone });
@@ -49,14 +51,14 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
     }
     setNameError(null);
     setName(result.data.name);
-    toast.success("Profile saved");
+    toast.success(t("profileSaved"));
   };
 
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <form className="flex flex-col gap-5" onSubmit={save}>
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Photo</h2>
+          <h2 className="text-lg font-semibold">{t("photo")}</h2>
           <AvatarUploader
             user={{ id: user.id, name }}
             src={src}
@@ -66,12 +68,12 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
                 if (old) URL.revokeObjectURL(old);
                 return next;
               });
-              toast.success("Photo updated in this prototype");
+              toast.success(t("photoUpdated"));
               return { ok: true };
             }}
             onRemove={() => {
               setSrc(null);
-              toast.success("Photo removed in this prototype");
+              toast.success(t("photoRemoved"));
               return { ok: true };
             }}
           />
@@ -80,9 +82,9 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
         <Separator />
 
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Details</h2>
+          <h2 className="text-lg font-semibold">{t("details")}</h2>
           <div className="grid gap-1.5">
-            <Label htmlFor="profile-name">Name</Label>
+            <Label htmlFor="profile-name">{t("name")}</Label>
             <Input
               id="profile-name"
               value={name}
@@ -100,12 +102,12 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
             </p>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="profile-email">Email</Label>
+            <Label htmlFor="profile-email">{t("email")}</Label>
             <Input id="profile-email" value={user.email} readOnly />
-            <p className="text-xs text-muted-foreground">Your email address cannot be changed here.</p>
+            <p className="text-xs text-muted-foreground">{t("emailReadOnly")}</p>
           </div>
           <div className="grid max-w-xs gap-1.5">
-            <Label htmlFor="profile-locale">Language</Label>
+            <Label htmlFor="profile-locale">{t("language")}</Label>
             <Select value={locale} onValueChange={changeLocale}>
               <SelectTrigger id="profile-locale">
                 <SelectValue />
@@ -117,7 +119,7 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
             </Select>
           </div>
           <div className="grid max-w-xs gap-1.5">
-            <Label htmlFor="profile-timezone">Timezone</Label>
+            <Label htmlFor="profile-timezone">{t("timezone")}</Label>
             <Select value={timezone} onValueChange={setTimezone}>
               <SelectTrigger id="profile-timezone">
                 <SelectValue />
@@ -132,7 +134,7 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
             </Select>
           </div>
           <div className="flex justify-end">
-            <Button type="submit">Save profile</Button>
+            <Button type="submit">{t("saveProfile")}</Button>
           </div>
         </section>
       </form>
