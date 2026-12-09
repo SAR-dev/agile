@@ -6,6 +6,8 @@ import { defineConfig } from "playwright/test";
  * Mailpit on 11125 (override with MAILPIT_URL), with the seeded demo workspace.
  * CI starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
  * Set E2E_WEBKIT=1 to also run the three cross-browser smoke specs in WebKit.
+ * WebKit rejects the Secure __Host-session cookie on plain http://localhost,
+ * so WebKit runs need an HTTPS base URL (CI runs Chromium only).
  */
 const withWebkit = process.env.E2E_WEBKIT === "1";
 

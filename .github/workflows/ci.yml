@@ -105,7 +105,6 @@ jobs:
       SMTP_PORT: "11025"
       MAILPIT_URL: http://127.0.0.1:11125
       PORT: "4000"
-      E2E_WEBKIT: "1"
       E2E_LOAD: "1"
     steps:
       - name: Check out repository
@@ -123,8 +122,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Chromium and WebKit
-        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Apply migrations
         run: pnpm migrate
