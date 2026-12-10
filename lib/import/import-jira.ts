@@ -22,7 +22,8 @@ import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/li
 import { htmlToTiptap } from "@/lib/import/convert/html-to-tiptap";
 import { wikiMarkupToHtml } from "@/lib/import/convert/wiki-markup";
 import type { JiraReadResult, JiraSourceIssue } from "@/lib/import/jira-model";
-import type { ImportWarning } from "@/lib/import/types";
+import { findImportRef } from "@/lib/import/refs";
+import type { ImportSource, ImportWarning } from "@/lib/import/types";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { putObject } from "@/lib/storage/s3";
@@ -170,13 +171,8 @@ async function importComments(
   }
 }
 
-async function refFor(workspaceId: string, source: string, externalId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ entityId: importRefs.entityId })
-    .from(importRefs)
-    .where(and(eq(importRefs.workspaceId, workspaceId), eq(importRefs.source, source), eq(importRefs.externalId, externalId)))
-    .limit(1);
-  return row?.entityId ?? null;
+async function refFor(workspaceId: string, source: ImportSource, externalId: string): Promise<string | null> {
+  return (await findImportRef(workspaceId, source, externalId))?.entityId ?? null;
 }
 
 export async function importJiraIssues(context: ImportContext, csv: JiraReadResult): Promise<ImportOutcome> {

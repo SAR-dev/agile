@@ -7,15 +7,12 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { StatTile } from "@/components/ui/stat-tile";
 import * as attachmentService from "@/lib/attachments/service";
+import { formatBytes } from "@/lib/format/bytes";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 import { type ManageFile, StorageFilesTable } from "./storage-client";
 
 type FileKind = "image" | "document" | "archive";
-
-function formatSize(bytes: number) {
-  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.round(bytes / 1_000)} KB`;
-}
 
 function parentHref(base: string, attachedTo: string) {
   return /^[A-Z][A-Z0-9]*-\d+$/.test(attachedTo) ? `${base}/issues/${attachedTo}` : `${base}/wiki`;
@@ -51,7 +48,7 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
       location: file.attachedTo,
       owner: file.uploader.name,
       changed: t("uploaded"),
-      size: formatSize(file.sizeBytes),
+      size: formatBytes(file.sizeBytes),
       kind: file.kind,
     }));
   const manageable: readonly ManageFile[] = files.map((file) => ({
@@ -59,7 +56,7 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
     name: file.name,
     attachedTo: file.attachedTo,
     uploader: file.uploader.name,
-    size: formatSize(file.sizeBytes),
+    size: formatBytes(file.sizeBytes),
     href: parentHref(`/w/${workspace.slug}`, file.attachedTo),
   }));
 
@@ -71,7 +68,7 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <StatTile label={t("totalStorageUsed")} value={formatSize(used)} hint={t("acrossAttachments")} />
+          <StatTile label={t("totalStorageUsed")} value={formatBytes(used)} hint={t("acrossAttachments")} />
           <StatTile label={t("largestFile")} value={largest[0]?.size ?? "—"} hint={largest[0]?.name ?? t("noAttachments")} />
         </div>
 

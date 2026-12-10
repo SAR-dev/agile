@@ -29,6 +29,7 @@ import { IssueChip } from "@/components/wiki/editor-nodes";
 import { Outline, type OutlineItem } from "@/components/wiki/outline";
 import { ReadingColumn } from "@/components/wiki/reading-column";
 import { uploadFile } from "@/lib/attachments/upload-client";
+import { formatBytes } from "@/lib/format/bytes";
 import { formatDate } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
@@ -95,10 +96,6 @@ function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: 
   }
   if (from === null || to === null || from >= to) return null;
   return { from, to };
-}
-
-function formatSize(bytes: number): string {
-  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
 }
 
 function AttachmentIcon({ kind }: { kind: Attachment["kind"] }) {
@@ -546,7 +543,7 @@ export function PageViewClient(props: PageViewClientProps) {
                   <li key={file.id} className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
                     <AttachmentIcon kind={file.kind} />
                     <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
-                    <span className="text-xs text-muted-foreground">{formatSize(file.sizeBytes)}</span>
+                    <span className="text-xs text-muted-foreground">{formatBytes(file.sizeBytes)}</span>
                     <UserAvatar id={file.uploaderId} name={file.uploader} className="size-5" />
                     <a
                       href={file.downloadUrl}

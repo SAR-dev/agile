@@ -1,0 +1,182 @@
+import { and, eq, isNull, ne } from "drizzle-orm";
+import { db } from "@/db/index";
+import { issues as I } from "@/db/schema/issues";
+import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+import { listForProject } from "./queries";
+import { projectScoped, sprintScoped } from "./scoped";
+import type { CompleteSprintInput, CompleteSprintResult, SprintInput, SprintStats } from "./types";
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalize(input: SprintInput): { name: string; goal: string | null; startDate: string | null; endDate: string | null } {
+  const name = input.name.trim();
+  if (!name) throw new ValidationError("Sprint name is required", { name: "required" });
+  if (name.length > 80) throw new ValidationError("Sprint name must be 80 characters or fewer", { name: "too_long" });
+  const date = (value: string | null | undefined, field: string) => {
+    if (!value) return null;
+    if (!DATE_RE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+      throw new ValidationError("That is not a date", { [field]: "invalid" });
+    }
+    return value;
+  };
+  const startDate = date(input.startDate, "startDate");
+  const endDate = date(input.endDate, "endDate");
+  if (startDate && endDate && startDate > endDate) {
+    throw new ValidationError("The end date is before the start date", { endDate: "invalid" });
+  }
+  return { name, goal: input.goal?.trim() || null, startDate, endDate };
+}
+
+async function statsOf(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<SprintStats> {
+  const rows = await listForProject(ctx, workspaceId, projectKey);
+  const found = rows.find((row) => row.id === sprintId);
+  if (!found) throw new NotFoundError("Sprint not found");
+  return found;
+}
+
+/** Plan a sprint. New sprints always start as `planned`. */
+export async function createSprint(ctx: Ctx, workspaceId: string, projectKey: string, input: SprintInput): Promise<SprintStats> {
+  assertCan(ctx, "sprint:create", { workspaceId });
+  const project = await projectScoped(ctx, workspaceId, projectKey);
+  const values = normalize(input);
+  const [row] = await db
+    .insert(S)
+    .values({ projectId: project.id, ...values })
+    .returning({ id: S.id });
+  if (!row) throw new NotFoundError("Sprint could not be created");
+  return statsOf(ctx, workspaceId, projectKey, row.id);
+}
+
+/** Rename or re-date a sprint; state changes only through start and complete. */
+export async function updateSprint(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  sprintId: string,
+  input: SprintInput,
+): Promise<SprintStats> {
+  assertCan(ctx, "sprint:manage", { workspaceId });
+  const { sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  if (sprint.state === "completed") throw new ValidationError("A completed sprint cannot be edited");
+  await db.update(S).set(normalize(input)).where(eq(S.id, sprint.id));
+  return statsOf(ctx, workspaceId, projectKey, sprint.id);
+}
+
+/** Only a sprint that never ran can be deleted; issues are never deleted with it. */
+export async function deleteSprint(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<{ id: string }> {
+  assertCan(ctx, "sprint:manage", { workspaceId });
+  const { sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  if (sprint.state !== "planned") throw new ValidationError("Only a sprint that has not started can be deleted");
+  const [assigned] = await db
+    .select({ id: I.id })
+    .from(I)
+    .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)))
+    .limit(1);
+  if (assigned) throw new ValidationError("Move its issues out of the sprint before deleting it", { sprintId: "not_empty" });
+  await db.delete(S).where(eq(S.id, sprint.id));
+  return { id: sprint.id };
+}
+
+/** `planned → active`. One active sprint per project, by design. */
+export async function startSprint(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<SprintStats> {
+  assertCan(ctx, "sprint:start", { workspaceId });
+  const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  if (sprint.state === "completed") throw new ValidationError("That sprint is already completed");
+  if (sprint.state !== "active") {
+    const [active] = await db
+      .select({ id: S.id, name: S.name })
+      .from(S)
+      .where(and(eq(S.projectId, project.id), eq(S.state, "active")))
+      .limit(1);
+    if (active) throw new ValidationError(`"${active.name}" is already active. Complete it first.`, { state: "conflict" });
+    await db.update(S).set({ state: "active", startedAt: now() }).where(eq(S.id, sprint.id));
+  }
+  return statsOf(ctx, workspaceId, projectKey, sprint.id);
+}
+
+/**
+ * `active → completed`. Unfinished issues move to the backlog, an existing sprint or
+ * a brand-new one, and every issue in the sprint gets its `sprint_issue_history` row
+ * closed with an outcome — that table is what velocity and the burndown read.
+ */
+export async function completeSprint(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  sprintId: string,
+  input: CompleteSprintInput,
+): Promise<CompleteSprintResult> {
+  assertCan(ctx, "sprint:complete", { workspaceId });
+  const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  if (sprint.state === "completed") throw new ValidationError("That sprint is already completed");
+  if (sprint.state !== "active") throw new ValidationError("Start the sprint before completing it");
+
+  let targetSprintId: string | null = null;
+  if (input.destination === "next_sprint") {
+    if (!input.nextSprintId) throw new ValidationError("Choose the sprint to move unfinished issues to", { nextSprintId: "required" });
+    const [target] = await db
+      .select({ id: S.id, state: S.state })
+      .from(S)
+      .where(and(eq(S.id, input.nextSprintId), eq(S.projectId, project.id)))
+      .limit(1);
+    if (!target) throw new NotFoundError("Sprint not found");
+    if (target.state === "completed") throw new ValidationError("A completed sprint cannot receive issues");
+    targetSprintId = target.id;
+  } else if (input.destination === "new_sprint") {
+    const values = normalize({ name: input.newSprintName ?? `${sprint.name} follow-up` });
+    const [created] = await db
+      .insert(S)
+      .values({ projectId: project.id, ...values })
+      .returning({ id: S.id });
+    if (!created) throw new NotFoundError("Sprint could not be created");
+    targetSprintId = created.id;
+  }
+
+  const members = await db
+    .select({ id: I.id, status: I.status, estimate: I.estimate })
+    .from(I)
+    .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
+  const unfinished = members.filter((issue) => issue.status !== "done");
+  const stamp = now();
+
+  await db.transaction(async (tx) => {
+    if (unfinished.length > 0) {
+      await tx
+        .update(I)
+        .set({ sprintId: targetSprintId })
+        .where(and(eq(I.sprintId, sprint.id), ne(I.status, "done"), isNull(I.deletedAt)));
+    }
+    for (const issue of members) {
+      const outcome =
+        issue.status === "done" ? "completed" : input.destination === "backlog" ? "incomplete_to_backlog" : "incomplete_to_sprint";
+      const closed = await tx
+        .update(H)
+        .set({ removedAt: stamp, outcome, estimateAtEnd: issue.estimate })
+        .where(and(eq(H.sprintId, sprint.id), eq(H.issueId, issue.id), isNull(H.removedAt)))
+        .returning({ id: H.id });
+      if (closed.length === 0) {
+        // Issues assigned before history existed (or straight from the seed).
+        await tx.insert(H).values({
+          sprintId: sprint.id,
+          issueId: issue.id,
+          addedAt: sprint.startedAt ?? sprint.createdAt,
+          removedAt: stamp,
+          outcome,
+          estimateAtAdd: issue.estimate,
+          estimateAtEnd: issue.estimate,
+        });
+      }
+    }
+    await tx.update(S).set({ state: "completed", completedAt: stamp }).where(eq(S.id, sprint.id));
+  });
+
+  return {
+    sprintId: sprint.id,
+    completed: members.length - unfinished.length,
+    moved: unfinished.length,
+    targetSprintId,
+  };
+}

@@ -30,16 +30,10 @@ import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draf
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import { draftParagraphs } from "@/lib/editor/draft";
+import { plainEditorJson } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/issues/description";
 import type { TreePage } from "../../space-tree-client";
 import { SpaceTreeClient } from "../../space-tree-client";
-
-/**
- * ProseMirror node `attrs` are null-prototype objects, which the server-action
- * encoder replaces with a `"$T"` placeholder — round-trip through JSON so the
- * server validator receives plain objects (same normalisation as issue saves).
- */
-const plainEditorJson = (editor: Editor): Record<string, unknown> => JSON.parse(JSON.stringify(editor.getJSON()));
 
 type PageEditorClientProps = {
   workspaceSlug: string;

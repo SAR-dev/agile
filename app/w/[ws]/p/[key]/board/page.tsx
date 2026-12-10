@@ -8,6 +8,7 @@ import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { getActiveSprint, listForProject } from "@/lib/sprints/service";
+import { daysUntil } from "@/lib/time";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BoardContent, type IssueView } from "./board-client";
 
@@ -63,14 +64,6 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
   };
 }
 
-function daysLeft(endDate: string | null): number | null {
-  if (!endDate) return null;
-  const end = Date.parse(`${endDate}T00:00:00Z`);
-  if (Number.isNaN(end)) return null;
-  const today = Date.now();
-  return Math.max(0, Math.ceil((end - today) / 86_400_000));
-}
-
 export const instant = false;
 
 export default async function BoardPage({ params, searchParams }: Props) {
@@ -98,7 +91,8 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (sprint) {
     const start = formatDate(sprint.startDate, locale);
     const end = formatDate(sprint.endDate, locale);
-    const left = daysLeft(sprint.endDate);
+    const rawDays = daysUntil(sprint.endDate);
+    const left = rawDays === null ? null : Math.max(0, rawDays);
     const parts: string[] = [];
     if (sprint.startDate && sprint.endDate) parts.push(t("sprintRange", { start, end }));
     else if (sprint.endDate) parts.push(t("ends", { date: end }));

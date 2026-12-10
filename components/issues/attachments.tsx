@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { formatBytes } from "@/lib/format/bytes";
 import { cn } from "@/lib/utils";
 import type { IssuePerson } from "./pickers";
 
@@ -18,12 +19,6 @@ export type Attachment = {
   uploadedAt: string;
   previewUrl?: string;
 };
-
-function formatBytes(size: number) {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 type DropzoneProps = {
   onFiles?: (files: File[]) => void;

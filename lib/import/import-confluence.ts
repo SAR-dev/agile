@@ -17,6 +17,7 @@ import { issues as I } from "@/db/schema/issues";
 import { projects as PR } from "@/db/schema/projects";
 import { pages as P, pageComments as PC, pageIssueRefs as PIR, pageVersions as PV, spaces as SP } from "@/db/schema/wiki";
 import { BLOCKED_EXTENSIONS, EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
+import { findImportRef } from "@/lib/import/refs";
 import type { ImportWarning } from "@/lib/import/types";
 import { rankBetween } from "@/lib/rank";
 import { deleteObject, putObject } from "@/lib/storage/s3";
@@ -34,12 +35,7 @@ function safeName(filename: string): string {
 }
 
 async function refFor(workspaceId: string, externalId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ entityId: importRefs.entityId })
-    .from(importRefs)
-    .where(and(eq(importRefs.workspaceId, workspaceId), eq(importRefs.source, "confluence"), eq(importRefs.externalId, externalId)))
-    .limit(1);
-  return row?.entityId ?? null;
+  return (await findImportRef(workspaceId, "confluence", externalId))?.entityId ?? null;
 }
 
 /** Existing accounts win; unknown authors fall back to the importing operator. */

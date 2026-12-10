@@ -1,0 +1,108 @@
+"use client";
+
+import { Check, ChevronDown, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+
+export type Option<T extends string | number | null> = { value: T; label: string; icon?: React.ReactNode; badge?: React.ReactNode };
+export type PickerProps<T extends string | number | null | string[]> = {
+  value?: T;
+  defaultValue?: T;
+  onValueChange?: (value: T) => void;
+  className?: string;
+};
+
+/** Shared popover shell for every single-select field picker. Calls back with the real id. */
+export function OptionPicker<T extends string | number | null>({
+  label,
+  options,
+  value,
+  defaultValue,
+  onValueChange,
+  className,
+}: PickerProps<T> & { label: string; options: Option<T>[] }) {
+  const t = useTranslations("issues");
+  const [internal, setInternal] = React.useState<T | undefined>(defaultValue);
+  const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  React.useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+  const current = value !== undefined ? value : internal;
+  const selected = options.find((option) => option.value === current);
+  // Short lists are quicker to scan; anything longer gets type-to-search.
+  const searchable = options.length > 6;
+  const needle = query.trim().toLowerCase();
+  const visible = searchable && needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-slot="picker"
+          aria-label={t("pickerAria", { label, value: selected?.label ?? t("none") })}
+          className={cn(
+            "inline-flex h-8 max-w-full items-center gap-1 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
+            className,
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-1.5 truncate">
+            {selected ? (selected.badge ?? selected.label) : <span className="text-muted-foreground">{t("none")}</span>}
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-56 p-1.5">
+        <p className="px-1.5 pb-1 text-[11px] font-semibold uppercase text-muted-foreground">{label}</p>
+        {searchable ? (
+          <div className="relative mb-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("searchPickerPlaceholder", { label })}
+              aria-label={t("searchPickerAria", { label })}
+              className="h-7 pl-7 text-xs"
+            />
+          </div>
+        ) : null}
+        <div
+          data-slot="picker-options"
+          role="menu"
+          aria-label={label}
+          className="flex max-h-64 flex-col overflow-y-auto overscroll-contain"
+        >
+          {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">{t("noMatches")}</p> : null}
+          {visible.map((option) => {
+            const active = option.value === current;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => {
+                  if (value === undefined) setInternal(option.value);
+                  onValueChange?.(option.value);
+                  setOpen(false);
+                }}
+                className="flex h-8 items-center gap-2 rounded-md px-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
+              >
+                {option.icon ?? <span className="size-4" />}
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {active ? <Check className="size-4 shrink-0 text-primary" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
