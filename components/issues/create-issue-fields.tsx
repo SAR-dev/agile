@@ -1,0 +1,221 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
+import type * as React from "react";
+import { Input } from "@/components/ui/input";
+import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
+import { AssigneePicker, EstimatePicker, LabelsPicker, ParentPicker, SprintPicker } from "./pickers";
+import type { CreateIssueOptionsData } from "./use-create-issue-options";
+
+function EditorLoading() {
+  const t = useTranslations("editor");
+  return <div className="min-h-24 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">{t("loading")}</div>;
+}
+
+const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
+  ssr: false,
+  loading: () => <EditorLoading />,
+});
+
+export type CreateIssueFieldsProps = {
+  id: string;
+  projectKey: string;
+  onKeyChange: (value: string) => void;
+  type: IssueType;
+  onTypeChange: (value: IssueType) => void;
+  issueTypeLabels: Record<IssueType, string>;
+  title: string;
+  onTitleChange: (value: string) => void;
+  summaryRef: React.RefObject<HTMLInputElement | null>;
+  errors: Record<string, string>;
+  descriptionSeed: Record<string, unknown> | null;
+  editorRef: React.RefObject<{ getJSON: () => Record<string, unknown>; getText: () => string } | null>;
+  onDescriptionChange: () => void;
+  onAddFiles: (files: File[]) => void;
+  onSubmitEnter: () => void;
+  priority: Priority;
+  onPriorityChange: (value: Priority) => void;
+  priorityLabels: Record<Priority, string>;
+  assigneeId: string;
+  onAssigneeChange: (value: string) => void;
+  sprintId: string;
+  onSprintChange: (value: string) => void;
+  estimate: number | null;
+  onEstimateChange: (value: number | null) => void;
+  labelIds: string[];
+  onLabelIdsChange: (value: string[]) => void;
+  parentId: string;
+  onParentChange: (value: string) => void;
+  options: CreateIssueOptionsData;
+};
+
+export function CreateIssueFields(props: CreateIssueFieldsProps) {
+  const t = useTranslations("issues");
+  const {
+    id,
+    onKeyChange,
+    type,
+    onTypeChange,
+    issueTypeLabels,
+    title,
+    onTitleChange,
+    summaryRef,
+    errors,
+    descriptionSeed,
+    editorRef,
+    onDescriptionChange,
+    onAddFiles,
+    onSubmitEnter,
+    priority,
+    onPriorityChange,
+    priorityLabels,
+    assigneeId,
+    onAssigneeChange,
+    sprintId,
+    onSprintChange,
+    estimate,
+    onEstimateChange,
+    labelIds,
+    onLabelIdsChange,
+    parentId,
+    onParentChange,
+    options,
+  } = props;
+  const fieldError = (name: string) => errors[name] && <span className="text-xs text-destructive">{errors[name]}</span>;
+  const keyValue = props.projectKey;
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${id}-project`}>{t("project")}</Label>
+          {options.projects.length > 0 ? (
+            <Select value={keyValue} onValueChange={onKeyChange}>
+              <SelectTrigger id={`${id}-project`} aria-label={t("project")}>
+                <SelectValue placeholder={t("project")} />
+              </SelectTrigger>
+              <SelectContent>
+                {options.projects.map((project) => (
+                  <SelectItem key={project.key} value={project.key}>
+                    <span className="font-mono text-xs">{project.key}</span>
+                    <span className="truncate text-muted-foreground">{project.name}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <Input
+              id={`${id}-project`}
+              value={keyValue}
+              onChange={(event) => onKeyChange(event.target.value.toUpperCase())}
+              placeholder={t("projectKeyPlaceholder")}
+              aria-label={t("project")}
+            />
+          )}
+          {fieldError("projectKey")}
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${id}-type`}>{t("type")}</Label>
+          <Select value={type} onValueChange={(value) => onTypeChange(value as IssueType)}>
+            <SelectTrigger id={`${id}-type`} aria-label={t("type")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(["task", "story", "bug", "epic", "subtask"] as IssueType[]).map((item) => (
+                <SelectItem key={item} value={item}>
+                  {issueTypeLabels[item]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-1.5">
+        <Label htmlFor={`${id}-summary`}>{t("summary")}</Label>
+        <Input
+          id={`${id}-summary`}
+          ref={summaryRef}
+          aria-invalid={Boolean(errors.title)}
+          placeholder={t("summaryPlaceholder")}
+          value={title}
+          onChange={(event) => onTitleChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onSubmitEnter();
+            }
+          }}
+        />
+        {fieldError("title")}
+      </div>
+
+      <div className="mt-3 grid gap-1.5">
+        <Label htmlFor={`${id}-description`}>{t("description")}</Label>
+        <DescriptionEditor
+          content={descriptionSeed ?? undefined}
+          placeholder={t("descriptionPlaceholder")}
+          onReady={(editor) => {
+            editorRef.current = editor;
+          }}
+          onChange={onDescriptionChange}
+          onUploadImage={async (file) => {
+            // No issue yet to upload to: the image becomes a staged attachment.
+            onAddFiles([namedCopy(file, screenshotFileName(new Date()))]);
+            return null;
+          }}
+        />
+        <p className="text-[11px] text-muted-foreground">{t("imagesAttachedNotInline")}</p>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="grid gap-1.5">
+          <Label>{t("assignee")}</Label>
+          <AssigneePicker
+            users={options.people}
+            value={assigneeId}
+            onValueChange={onAssigneeChange}
+            className="w-full border border-border"
+          />
+          {fieldError("assigneeId")}
+        </div>
+        <div className="grid gap-1.5">
+          <Label>{t("priority")}</Label>
+          <Select value={priority} onValueChange={(value) => onPriorityChange(value as Priority)}>
+            <SelectTrigger aria-label={t("priority")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(["highest", "high", "medium", "low", "lowest"] as Priority[]).map((item) => (
+                <SelectItem key={item} value={item}>
+                  {priorityLabels[item]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label>{t("sprint")}</Label>
+          <SprintPicker sprints={options.sprints} value={sprintId} onValueChange={onSprintChange} className="w-full border border-border" />
+        </div>
+        <div className="grid gap-1.5">
+          <Label>{t("estimate")}</Label>
+          <EstimatePicker value={estimate} onValueChange={onEstimateChange} className="w-full border border-border" />
+        </div>
+        <div className="grid gap-1.5">
+          <Label>{t("labelsField")}</Label>
+          <LabelsPicker labels={options.labels} value={labelIds} onValueChange={onLabelIdsChange} className="w-full border border-border" />
+        </div>
+        <div className="grid gap-1.5">
+          <Label>{t("parent")}</Label>
+          <ParentPicker parents={options.parents} value={parentId} onValueChange={onParentChange} className="w-full border border-border" />
+          {fieldError("parentId")}
+        </div>
+      </div>
+    </>
+  );
+}

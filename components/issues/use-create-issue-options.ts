@@ -1,0 +1,52 @@
+"use client";
+
+import * as React from "react";
+import { createIssueOptionsAction } from "@/app/actions/issues";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers";
+
+export type CreateIssueOptionsData = {
+  projects: { key: string; name: string }[];
+  people: IssuePerson[];
+  sprints: SprintOption[];
+  labels: LabelOption[];
+  parents: ParentOption[];
+};
+
+export function useCreateIssueOptions({
+  isOpen,
+  workspaceId,
+  projectKey,
+  key,
+  setKey,
+  initial,
+}: {
+  isOpen: boolean;
+  workspaceId?: string;
+  projectKey?: string;
+  key: string;
+  setKey: React.Dispatch<React.SetStateAction<string>>;
+  initial: CreateIssueOptionsData;
+}) {
+  const [options, setOptions] = React.useState(initial);
+
+  // Every entry point offers the same options: they are fetched for the selected
+  // project whenever the dialog opens or the project changes.
+  React.useEffect(() => {
+    if (!isOpen || !workspaceId) return;
+    let cancelled = false;
+    void createIssueOptionsAction({ workspaceId, projectKey: key || null })
+      .then((result) => {
+        if (cancelled || !result.ok) return;
+        setOptions(result.data);
+        setKey((current) => {
+          if (current && result.data.projects.some((project) => project.key === current)) return current;
+          return projectKey ?? result.data.projects[0]?.key ?? current;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, workspaceId, key, projectKey, setKey]);
+  return options;
+}

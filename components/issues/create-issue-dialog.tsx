@@ -1,124 +1,26 @@
 "use client";
 
-import { Paperclip, X } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createIssueAction, createIssueOptionsAction } from "@/app/actions/issues";
+import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
-import { Label } from "@/components/ui/label";
 import type { StatusKey } from "@/components/ui/lozenge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
-import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
+import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import { plainEditorJson as toPlainEditorJson } from "@/lib/editor/plain-json";
-import { formatBytes } from "@/lib/format/bytes";
-import { isEmptyDescription } from "@/lib/issues/description";
 import { cn, formatIssueKey } from "@/lib/utils";
+import { clearDraft, type NewIssueDraft, workspaceSlugFromPath } from "./create-issue-draft";
+import { CreateIssueFields } from "./create-issue-fields";
+import { CreateIssueStagedFiles } from "./create-issue-staged-files";
 import { useIssueRefresh } from "./issue-refresh";
-import {
-  AssigneePicker,
-  EstimatePicker,
-  type IssuePerson,
-  type LabelOption,
-  LabelsPicker,
-  type ParentOption,
-  ParentPicker,
-  type SprintOption,
-  SprintPicker,
-} from "./pickers";
-
-function EditorLoading() {
-  const t = useTranslations("editor");
-  return <div className="min-h-24 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">{t("loading")}</div>;
-}
-
-/** The rich editor is heavy; load it only once the dialog is actually open. */
-const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
-  ssr: false,
-  loading: () => <EditorLoading />,
-});
-
-export type NewIssueDraft = {
-  projectKey: string;
-  type: IssueType;
-  priority: Priority;
-  title: string;
-  description: string;
-  assigneeId?: string | null;
-  sprintId?: string | null;
-  parentId?: string | null;
-  labelIds?: string[];
-  estimate?: number | null;
-};
-
-/** Everything the form remembers per project, so a half-finished issue survives a mis-click. */
-type StoredDraft = {
-  title: string;
-  descriptionJson: Record<string, unknown> | null;
-  type: IssueType;
-  priority: Priority;
-  assigneeId: string;
-  sprintId: string;
-  parentId: string;
-  labelIds: string[];
-  estimate: number | null;
-};
-
-const EMPTY_DRAFT: StoredDraft = {
-  title: "",
-  descriptionJson: null,
-  type: "task",
-  priority: "medium",
-  assigneeId: "",
-  sprintId: "",
-  parentId: "",
-  labelIds: [],
-  estimate: null,
-};
-
-function draftKey(workspaceId: string, projectKey: string): string {
-  return `agile:issue-draft:${workspaceId}:${projectKey}`;
-}
-
-function readDraft(workspaceId: string, projectKey: string): StoredDraft {
-  try {
-    const raw = window.localStorage.getItem(draftKey(workspaceId, projectKey));
-    if (!raw) return { ...EMPTY_DRAFT };
-    const parsed = JSON.parse(raw) as Partial<StoredDraft>;
-    return { ...EMPTY_DRAFT, ...parsed, labelIds: Array.isArray(parsed.labelIds) ? parsed.labelIds : [] };
-  } catch {
-    return { ...EMPTY_DRAFT };
-  }
-}
-
-function writeDraft(workspaceId: string, projectKey: string, draft: StoredDraft): void {
-  try {
-    window.localStorage.setItem(draftKey(workspaceId, projectKey), JSON.stringify(draft));
-  } catch {
-    // Storage can be full or blocked; the form keeps working without it.
-  }
-}
-
-function clearDraft(workspaceId: string, projectKey: string): void {
-  try {
-    window.localStorage.removeItem(draftKey(workspaceId, projectKey));
-  } catch {
-    // Nothing to do.
-  }
-}
-
-/** The dialog opens on a workspace route, so the slug is already in the URL. */
-function workspaceSlugFromPath(): string | null {
-  const parts = window.location.pathname.split("/").filter(Boolean);
-  return parts[0] === "w" && parts[1] ? parts[1] : null;
-}
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers";
+import { useCreateIssueForm } from "./use-create-issue-form";
+import { useCreateIssueOptions } from "./use-create-issue-options";
 
 type CreateIssueDialogProps = {
   trigger?: React.ReactNode;
@@ -185,137 +87,41 @@ function CreateIssueDialog({
   const id = React.useId();
   const summaryRef = React.useRef<HTMLInputElement>(null);
   const editorRef = React.useRef<{ getJSON: () => Record<string, unknown>; getText: () => string } | null>(null);
-  const createdRef = React.useRef(false);
-
-  const [internalOpen, setInternalOpen] = React.useState(false);
-  const isOpen = open ?? internalOpen;
-  const [key, setKey] = React.useState(projectKey ?? "");
-  const [type, setType] = React.useState<IssueType>(defaultType ?? "task");
-  const [priority, setPriority] = React.useState<Priority>("medium");
-  const [title, setTitle] = React.useState("");
-  const [assigneeId, setAssigneeId] = React.useState("");
-  const [sprintId, setSprintId] = React.useState(defaultSprintId ?? "");
-  const [parentId, setParentId] = React.useState("");
-  const [labelIds, setLabelIds] = React.useState<string[]>([]);
-  const [estimate, setEstimate] = React.useState<number | null>(null);
-  // The live document, updated on every keystroke (for the draft). Kept apart from the
-  // editor's seed so typing never feeds back into `setContent`.
-  const [descriptionJson, setDescriptionJson] = React.useState<Record<string, unknown> | null>(null);
-  // What the editor is (re)loaded with: a restored draft, or nothing.
-  const [descriptionSeed, setDescriptionSeed] = React.useState<Record<string, unknown> | null>(null);
-  const [staged, setStaged] = React.useState<{ id: number; file: File }[]>([]);
   const stagedSeq = React.useRef(0);
-  const [errors, setErrors] = React.useState<Record<string, string>>({});
-  const [formError, setFormError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [key, setKey] = React.useState(projectKey ?? "");
 
-  const [options, setOptions] = React.useState({
-    projects,
-    people,
-    sprints,
-    labels,
-    parents,
+  const form = useCreateIssueForm({ open, onOpenChange, workspaceId, key, defaultType, defaultSprintId, defaultParentId });
+  const {
+    isOpen,
+    changeOpen,
+    reset,
+    createdRef,
+    type,
+    priority,
+    title,
+    assigneeId,
+    sprintId,
+    parentId,
+    labelIds,
+    estimate,
+    descriptionJson,
+    descriptionSeed,
+    staged,
+    setStaged,
+    setErrors,
+    setFormError,
+    errors,
+    formError,
+  } = form;
+  const options = useCreateIssueOptions({
+    isOpen,
+    workspaceId,
+    projectKey,
+    key,
+    setKey,
+    initial: { projects, people, sprints, labels, parents },
   });
-  const optionsRef = React.useRef(options);
-  optionsRef.current = options;
-
-  // Every entry point offers the same options: they are fetched for the selected
-  // project whenever the dialog opens or the project changes.
-  React.useEffect(() => {
-    if (!isOpen || !workspaceId) return;
-    let cancelled = false;
-    void createIssueOptionsAction({ workspaceId, projectKey: key || null })
-      .then((result) => {
-        if (cancelled || !result.ok) return;
-        setOptions(result.data);
-        setKey((current) => {
-          if (current && result.data.projects.some((project) => project.key === current)) return current;
-          return projectKey ?? result.data.projects[0]?.key ?? current;
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, workspaceId, key, projectKey]);
-
-  // Drafts are per project: opening the dialog restores what was typed, changing
-  // project swaps to that project's draft, creating clears it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the per-call-site defaults are stable and must not re-run this
-  React.useEffect(() => {
-    if (!isOpen || !workspaceId || !key) return;
-    const draft = readDraft(workspaceId, key);
-    setTitle(draft.title);
-    setDescriptionJson(draft.descriptionJson);
-    setDescriptionSeed(draft.descriptionJson);
-    setType(defaultType ?? draft.type);
-    setPriority(draft.priority);
-    setAssigneeId(draft.assigneeId);
-    setSprintId(defaultSprintId ?? draft.sprintId);
-    setParentId(defaultParentId ?? draft.parentId);
-    setLabelIds(draft.labelIds);
-    setEstimate(draft.estimate);
-    setErrors({});
-    setFormError("");
-    setStaged([]);
-  }, [isOpen, workspaceId, key]);
-
-  const hasContent = Boolean(title.trim()) || !isEmptyDescription(descriptionJson);
-
-  // Write the draft shortly after each change too, so a reload with the dialog still
-  // open does not lose it. An empty form is never written, and closing still saves.
-  React.useEffect(() => {
-    if (!isOpen || !workspaceId || !key || createdRef.current || !hasContent) return;
-    const timer = window.setTimeout(() => {
-      writeDraft(workspaceId, key, {
-        title,
-        descriptionJson: isEmptyDescription(descriptionJson) ? null : descriptionJson,
-        type,
-        priority,
-        assigneeId,
-        sprintId,
-        parentId,
-        labelIds,
-        estimate,
-      });
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [isOpen, workspaceId, key, hasContent, title, descriptionJson, type, priority, assigneeId, sprintId, parentId, labelIds, estimate]);
-
-  const changeOpen = (next: boolean) => {
-    if (!next && !createdRef.current && workspaceId && key && hasContent) {
-      writeDraft(workspaceId, key, {
-        title,
-        descriptionJson: isEmptyDescription(descriptionJson) ? null : descriptionJson,
-        type,
-        priority,
-        assigneeId,
-        sprintId,
-        parentId,
-        labelIds,
-        estimate,
-      });
-    }
-    if (!next) createdRef.current = false;
-    setInternalOpen(next);
-    onOpenChange?.(next);
-  };
-
-  const reset = () => {
-    setTitle("");
-    setDescriptionJson(null);
-    setDescriptionSeed(null);
-    setErrors({});
-    setFormError("");
-    setEstimate(null);
-    setAssigneeId("");
-    setSprintId(defaultSprintId ?? "");
-    setParentId("");
-    setLabelIds([]);
-    setType(defaultType ?? "task");
-    setPriority("medium");
-    setStaged([]);
-  };
 
   /** Keeps every valid file and names the ones that were turned away. */
   const addFiles = (picked: File[]) => {
@@ -473,7 +279,6 @@ function CreateIssueDialog({
     );
   };
 
-  const fieldError = (name: string) => errors[name] && <span className="text-xs text-destructive">{errors[name]}</span>;
   const activeProject = options.projects.find((project) => project.key === key);
 
   return (
@@ -520,183 +325,44 @@ function CreateIssueDialog({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 pb-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-project`}>{t("project")}</Label>
-              {options.projects.length > 0 ? (
-                <Select value={key} onValueChange={setKey}>
-                  <SelectTrigger id={`${id}-project`} aria-label={t("project")}>
-                    <SelectValue placeholder={t("project")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {options.projects.map((project) => (
-                      <SelectItem key={project.key} value={project.key}>
-                        <span className="font-mono text-xs">{project.key}</span>
-                        <span className="truncate text-muted-foreground">{project.name}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input
-                  id={`${id}-project`}
-                  value={key}
-                  onChange={(event) => setKey(event.target.value.toUpperCase())}
-                  placeholder={t("projectKeyPlaceholder")}
-                  aria-label={t("project")}
-                />
-              )}
-              {fieldError("projectKey")}
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-type`}>{t("type")}</Label>
-              <Select value={type} onValueChange={(value) => setType(value as IssueType)}>
-                <SelectTrigger id={`${id}-type`} aria-label={t("type")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(["task", "story", "bug", "epic", "subtask"] as IssueType[]).map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {issueTypeLabels[item]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <CreateIssueFields
+            id={id}
+            projectKey={key}
+            onKeyChange={setKey}
+            type={type}
+            onTypeChange={form.setType}
+            issueTypeLabels={issueTypeLabels}
+            title={title}
+            onTitleChange={form.setTitle}
+            summaryRef={summaryRef}
+            errors={errors}
+            descriptionSeed={descriptionSeed}
+            editorRef={editorRef}
+            onDescriptionChange={() => form.setDescriptionJson(plainEditorJson())}
+            onAddFiles={addFiles}
+            onSubmitEnter={() => void create()}
+            priority={priority}
+            onPriorityChange={form.setPriority}
+            priorityLabels={priorityLabels}
+            assigneeId={assigneeId}
+            onAssigneeChange={form.setAssigneeId}
+            sprintId={sprintId}
+            onSprintChange={form.setSprintId}
+            estimate={estimate}
+            onEstimateChange={form.setEstimate}
+            labelIds={labelIds}
+            onLabelIdsChange={form.setLabelIds}
+            parentId={parentId}
+            onParentChange={form.setParentId}
+            options={options}
+          />
 
-          <div className="mt-3 grid gap-1.5">
-            <Label htmlFor={`${id}-summary`}>{t("summary")}</Label>
-            <Input
-              id={`${id}-summary`}
-              ref={summaryRef}
-              aria-invalid={Boolean(errors.title)}
-              placeholder={t("summaryPlaceholder")}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  void create();
-                }
-              }}
-            />
-            {fieldError("title")}
-          </div>
-
-          <div className="mt-3 grid gap-1.5">
-            <Label htmlFor={`${id}-description`}>{t("description")}</Label>
-            <DescriptionEditor
-              content={descriptionSeed ?? undefined}
-              placeholder={t("descriptionPlaceholder")}
-              onReady={(editor) => {
-                editorRef.current = editor;
-              }}
-              onChange={() => setDescriptionJson(plainEditorJson())}
-              onUploadImage={async (file) => {
-                // No issue yet to upload to: the image becomes a staged attachment.
-                addFiles([namedCopy(file, screenshotFileName(new Date()))]);
-                return null;
-              }}
-            />
-            <p className="text-[11px] text-muted-foreground">{t("imagesAttachedNotInline")}</p>
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <div className="grid gap-1.5">
-              <Label>{t("assignee")}</Label>
-              <AssigneePicker
-                users={options.people}
-                value={assigneeId}
-                onValueChange={setAssigneeId}
-                className="w-full border border-border"
-              />
-              {fieldError("assigneeId")}
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t("priority")}</Label>
-              <Select value={priority} onValueChange={(value) => setPriority(value as Priority)}>
-                <SelectTrigger aria-label={t("priority")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(["highest", "high", "medium", "low", "lowest"] as Priority[]).map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {priorityLabels[item]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t("sprint")}</Label>
-              <SprintPicker
-                sprints={options.sprints}
-                value={sprintId}
-                onValueChange={setSprintId}
-                className="w-full border border-border"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t("estimate")}</Label>
-              <EstimatePicker value={estimate} onValueChange={setEstimate} className="w-full border border-border" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t("labelsField")}</Label>
-              <LabelsPicker labels={options.labels} value={labelIds} onValueChange={setLabelIds} className="w-full border border-border" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>{t("parent")}</Label>
-              <ParentPicker
-                parents={options.parents}
-                value={parentId}
-                onValueChange={setParentId}
-                className="w-full border border-border"
-              />
-              {fieldError("parentId")}
-            </div>
-          </div>
-
-          <div className="mt-3 grid gap-1.5">
-            <Label htmlFor={`${id}-files`}>{t("attachments")}</Label>
-            <div className="flex items-center gap-2 rounded-lg border border-dashed border-border-strong px-3 py-2">
-              <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
-              <label htmlFor={`${id}-files`} className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
-                {t("dropPasteBrowse")}
-              </label>
-              <input
-                id={`${id}-files`}
-                type="file"
-                multiple
-                className="sr-only"
-                onChange={(event) => {
-                  const picked = Array.from(event.target.files ?? []);
-                  if (picked.length > 0) addFiles(picked);
-                  event.target.value = "";
-                }}
-              />
-            </div>
-            {staged.length > 0 ? (
-              <ul className="flex flex-col gap-1.5">
-                {staged.map((entry) => (
-                  <li key={entry.id} className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm">
-                    <span className="min-w-0 flex-1 truncate">{entry.file.name}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{formatBytes(entry.file.size)}</span>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={t("removeFile", { name: entry.file.name })}
-                      onClick={() => setStaged((current) => current.filter((item) => item.id !== entry.id))}
-                    >
-                      <X className="size-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <p className="text-[11px] text-muted-foreground">{t("uploadedAfterCreate")}</p>
-          </div>
+          <CreateIssueStagedFiles
+            id={id}
+            staged={staged}
+            onAddFiles={addFiles}
+            onRemove={(entryId) => setStaged((current) => current.filter((item) => item.id !== entryId))}
+          />
 
           {formError ? (
             <p role="alert" className="mt-3 text-xs text-destructive">
