@@ -64,3 +64,46 @@ test("wiki page editor: collapsed tree, title, heading style, slash panel, publi
   await expect(page.locator('.wiki-prose [data-panel="info"]')).toContainText("Careful text");
   await expect(page.locator('.wiki-prose [data-panel="info"]')).toBeVisible();
 });
+
+test("selection bubble menu bolds, slash arrow-keys pick a divider, and + Insert adds a table", async ({ page }) => {
+  const title = `Editor menus ${Date.now()}`;
+  await gotoReady(page, "/w/demo/wiki/DOCS");
+  await page.getByRole("button", { name: "Create page" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Create a page" });
+  await dialog.getByLabel("Name").fill(title);
+  await dialog.getByRole("button", { name: "Create page" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await gotoReady(page, page.url());
+
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.type("Bold me");
+  await page.keyboard.press("Control+A");
+
+  // The selection bubble menu adds a second Bold button next to the toolbar's.
+  const boldButtons = page.getByRole("button", { name: "Bold" });
+  await expect(boldButtons).toHaveCount(2);
+  await boldButtons.last().click();
+  await expect(page.locator(".ProseMirror strong")).toHaveText("Bold me");
+
+  // Slash menu: "/d" filters to Code block + Divider; ArrowDown picks Divider.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/d");
+  await expect(page.getByRole("option", { name: "Divider" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ProseMirror hr")).toBeVisible();
+
+  // "+ Insert" in the toolbar inserts a table.
+  await page.locator('[data-slot="wiki-toolbar"]').getByRole("button", { name: "Insert", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Table" }).click();
+  await expect(page.locator(".ProseMirror table")).toBeVisible();
+
+  // Everything above also survives publish + sanitize on the view page.
+  await page.getByRole("button", { name: "Publish" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+  await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
+  await expect(page.locator(".wiki-prose strong")).toHaveText("Bold me");
+  await expect(page.locator(".wiki-prose hr")).toBeVisible();
+  await expect(page.locator(".wiki-prose table")).toBeVisible();
+});

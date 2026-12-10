@@ -173,6 +173,15 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
+      <Section title={t("cursors")}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button>{t("save")}</Button>
+          <Button disabled>{t("save")}</Button>
+          <Input aria-label={t("email")} placeholder={t("emailPlaceholder")} className="max-w-56" />
+          <span className="text-sm text-muted-foreground">{t("emailPrivacy")}</span>
+        </div>
+      </Section>
+
       <Section title={t("breadcrumbKbd")}>
         <Breadcrumb>
           <BreadcrumbList>

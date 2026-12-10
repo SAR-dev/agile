@@ -8,6 +8,23 @@ test("J3: /api/health reports ok", async ({ request }) => {
   expect(await response.json()).toEqual({ status: "ok" });
 });
 
+test("PWA assets: manifest, service worker and offline page are served correctly", async ({ request }) => {
+  const manifest = await request.get("/manifest.webmanifest");
+  expect(manifest.status()).toBe(200);
+  const manifestBody = (await manifest.json()) as { name?: string; icons?: unknown[] };
+  expect(manifestBody.name).toBeTruthy();
+  expect(manifestBody.icons?.length).toBeGreaterThan(0);
+
+  const sw = await request.get("/sw.js");
+  expect(sw.status()).toBe(200);
+  expect(sw.headers()["cache-control"]).toContain("no-cache");
+  expect(await sw.text()).toContain("/offline.html");
+
+  const offline = await request.get("/offline.html");
+  expect(offline.status()).toBe(200);
+  expect(await offline.text()).toContain("Try again");
+});
+
 test("K2: a restrictive CSP is served on app, auth and API routes", async ({ request }) => {
   for (const path of ["/", "/login", "/login/code", "/w/demo", "/api/health"]) {
     const response = await request.get(path);

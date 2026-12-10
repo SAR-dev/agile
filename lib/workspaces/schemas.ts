@@ -21,6 +21,8 @@ export const memberTargetSchema = z.object({
 
 export const changeRoleSchema = memberTargetSchema.extend({ role: roleSchema });
 
+export const leaveWorkspaceSchema = z.object({ slug: workspaceSlugSchema });
+
 export const inviteMembersSchema = z.object({
   slug: workspaceSlugSchema,
   emails: z.array(z.email()).min(1).max(20),

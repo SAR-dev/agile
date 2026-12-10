@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { leaveWorkspaceAction } from "@/app/actions/workspaces";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,11 +53,16 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
   }, [joined, query]);
   const paging = usePagination(visible, PAGE_SIZE);
 
-  const confirmLeave = () => {
+  const confirmLeave = async () => {
     if (!leaving) return;
     const target = leaving;
-    setJoined((list) => list.filter((item) => item.id !== target.id));
+    const result = await leaveWorkspaceAction({ slug: target.slug });
     setLeaving(null);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setJoined((list) => list.filter((item) => item.id !== target.id));
     toast.success(t("leftWorkspace", { workspace: target.name }));
   };
 
@@ -158,7 +164,10 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={confirmLeave}>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => void confirmLeave()}
+            >
               {t("leaveWorkspace")}
             </AlertDialogAction>
           </AlertDialogFooter>

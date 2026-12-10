@@ -30,7 +30,7 @@ function ContextMenuItem({
     <ContextMenuPrimitive.Item
       data-slot="context-menu-item"
       className={cn(
-        "relative flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none select-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none select-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         variant === "destructive" && "text-destructive focus:bg-destructive/10",
         className,
       )}
@@ -44,7 +44,7 @@ function ContextMenuCheckboxItem({ className, children, ...props }: React.Compon
     <ContextMenuPrimitive.CheckboxItem
       data-slot="context-menu-checkbox-item"
       className={cn(
-        "relative flex h-8 cursor-default items-center gap-2 rounded-md py-1 pr-2 pl-8 text-sm outline-none select-none focus:bg-accent",
+        "relative flex h-8 cursor-pointer items-center gap-2 rounded-md py-1 pr-2 pl-8 text-sm outline-none select-none focus:bg-accent",
         className,
       )}
       {...props}
@@ -80,7 +80,7 @@ function ContextMenuSubTrigger({ className, children, ...props }: React.Componen
     <ContextMenuPrimitive.SubTrigger
       data-slot="context-menu-sub-trigger"
       className={cn(
-        "flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none select-none focus:bg-accent",
+        "flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none select-none focus:bg-accent",
         className,
       )}
       {...props}

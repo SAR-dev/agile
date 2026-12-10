@@ -207,6 +207,38 @@
     outline-offset: 1px;
   }
 
+  /* Interactive elements take a pointer (Tailwind v4 preflight resets buttons
+     to the default arrow); text entry keeps the I-beam. */
+  button,
+  [role="button"],
+  [role="checkbox"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="radio"],
+  [role="switch"],
+  [role="tab"],
+  input[type="button"],
+  input[type="checkbox"],
+  input[type="file"],
+  input[type="radio"],
+  input[type="range"],
+  input[type="submit"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  input:not([type="button"]):not([type="checkbox"]):not([type="file"]):not([type="radio"]):not([type="range"]):not([type="submit"]),
+  textarea {
+    cursor: text;
+  }
+
   /* Japanese: give lines more room, wrap long runs, and never force uppercase or
      wide letter-spacing onto CJK text. */
   :lang(ja) body {

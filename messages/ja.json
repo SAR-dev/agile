@@ -1761,6 +1761,7 @@
       "pickAssignee": "担当者を選択",
       "addWatchers": "ウォッチャーを追加",
       "switchesToggles": "スイッチ、トグル、進捗、スピナー",
+      "cursors": "カーソル（操作要素はポインター、入力欄はテキスト）",
       "notifications": "通知",
       "list": "リスト",
       "board": "ボード",

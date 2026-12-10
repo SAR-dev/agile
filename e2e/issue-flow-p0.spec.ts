@@ -99,6 +99,13 @@ test("E4/E5: comments support reply, edit, delete, reaction and mention notifica
 
   await page.getByRole("button", { name: "React to comment" }).first().click();
   await page.locator('[role="menuitem"]').first().click();
+  const chip = item.locator('button[aria-pressed="true"]');
+  await expect(chip).toBeVisible();
+  await expect(chip).toContainText("1");
+  await page.reload();
+  await expect(item.locator('button[aria-pressed="true"]')).toContainText("1");
+  await item.locator('button[aria-pressed="true"]').click();
+  await expect(item.locator('button[aria-pressed="true"]')).toHaveCount(0);
   await item.getByRole("button", { name: "Delete comment" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText(`${comment} edited`)).toHaveCount(0);
