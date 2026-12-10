@@ -311,14 +311,12 @@ export async function seedScaleProject(key: string): Promise<void> {
     );
     const projectId = project.rows[0]?.id;
     if (!projectId) throw new Error("Scale project fixture failed");
-    const status = await client.query<{ id: string }>(
-      "SELECT id FROM statuses WHERE workspace_id = $1 AND key = 'todo' LIMIT 1",
-      [workspaceId],
-    );
-    const type = await client.query<{ id: string }>(
-      "SELECT id FROM issue_types WHERE workspace_id = $1 AND key = 'task' LIMIT 1",
-      [workspaceId],
-    );
+    const status = await client.query<{ id: string }>("SELECT id FROM statuses WHERE workspace_id = $1 AND key = 'todo' LIMIT 1", [
+      workspaceId,
+    ]);
+    const type = await client.query<{ id: string }>("SELECT id FROM issue_types WHERE workspace_id = $1 AND key = 'task' LIMIT 1", [
+      workspaceId,
+    ]);
     const statusId = status.rows[0]?.id;
     const typeId = type.rows[0]?.id;
     if (!statusId || !typeId) throw new Error("Scale project fixture failed");
