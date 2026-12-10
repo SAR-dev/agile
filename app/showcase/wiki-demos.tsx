@@ -172,7 +172,11 @@ export default function WikiShowcase() {
       <Section title={t("sectionEditor")}>
         <EditorShell content={EDITOR_CONTENT} onReady={setEditor} onChange={() => undefined} />
         <EditorNodes editor={editor} />
-        <PageEditor content={EDITOR_CONTENT} onChange={() => undefined} onUploadImage={async () => null}>
+        <PageEditor
+          content="<p>Draft the announcement, then link the release checklist for reviewers.</p>"
+          onChange={() => undefined}
+          onUploadImage={async () => null}
+        >
           <textarea
             aria-label="Page title"
             placeholder="Give this page a title"

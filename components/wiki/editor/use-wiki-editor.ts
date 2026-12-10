@@ -76,9 +76,15 @@ export function useWikiEditor({
   );
   editorRef.current = editor;
 
-  // Read/edit toggle.
+  // Read/edit toggle. Only call setEditable when the value actually changes:
+  // TipTap emits an "update" event from setEditable even when unchanged, which
+  // would fire onChange (and a phantom autosave) on every editor mount.
+  const editableRef = React.useRef(editable);
   React.useEffect(() => {
-    editor?.setEditable(editable);
+    if (editor && editableRef.current !== editable) {
+      editableRef.current = editable;
+      editor.setEditable(editable);
+    }
   }, [editor, editable]);
 
   // Follow the stored document when it changes underneath us (a save, or another
