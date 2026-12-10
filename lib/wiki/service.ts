@@ -8,6 +8,7 @@ import { projects, stars } from "@/db/schema/projects";
 import { pageComments, pageDrafts, pageIssueRefs, pages, pageTemplates, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { diffMentions, parseMentions } from "@/lib/comments/mentions";
+import { one } from "@/lib/db/one";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx, can, effectiveSpaceAccess, type Resource, type SpaceAccess } from "@/lib/permissions/can";
@@ -24,8 +25,6 @@ import type {
   SaveDraftInput,
   UpdateSpaceInput,
 } from "./schemas";
-
-const one = async <T>(q: Promise<T[]>): Promise<T | undefined> => (await q)[0];
 
 /* ----------------------------------- spaces ---------------------------------- */
 

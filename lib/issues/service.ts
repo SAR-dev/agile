@@ -5,6 +5,7 @@ import { issues as I, issueEvents as IE, issueLinks as IK, issueLabels as IL, is
 import { labels as L, projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { memberships as M } from "@/db/schema/workspaces";
+import { one } from "@/lib/db/one";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -50,7 +51,6 @@ type EventType = typeof IE.$inferSelect.type;
 type Person = { id: string; name: string };
 type Label = { id: string; name: string; color: string };
 type Change = { type: EventType; payload: Record<string, unknown> };
-const one = async <T>(q: Promise<T[]>): Promise<T | undefined> => (await q)[0];
 
 export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
 export type IssueFilters = {

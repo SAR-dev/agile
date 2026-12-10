@@ -7,7 +7,7 @@ import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format/date";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
-import { now } from "@/lib/time";
+import { daysUntil, now } from "@/lib/time";
 
 export type ActiveSprintView = {
   id: string;
@@ -70,13 +70,6 @@ export type ActiveSprintCard = {
   pointsCommitted: number;
   pointsCompleted: number;
 };
-
-function daysUntil(date: string | null): number | null {
-  if (!date) return null;
-  const end = new Date(`${date}T00:00:00Z`).getTime();
-  if (Number.isNaN(end)) return null;
-  return Math.ceil((end - Date.now()) / 86_400_000);
-}
 
 /** Every project's active sprint with its point totals — the home page's sprint cards. */
 export async function listActiveForWorkspace(ctx: Ctx, workspaceId: string): Promise<ActiveSprintCard[]> {

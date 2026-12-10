@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { formatBytes } from "@/lib/format/bytes";
 import { cn } from "@/lib/utils";
 
 export type LightboxItem = { id: string; name: string; kind: "image" | "file"; previewUrl?: string; size?: number };
@@ -20,12 +21,6 @@ type LightboxProps = {
   onDownload?: (item: LightboxItem) => void;
   className?: string;
 };
-
-function formatBytes(size: number) {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 /** Image and file preview with previous/next navigation. */
 function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, onDownload, className }: LightboxProps) {

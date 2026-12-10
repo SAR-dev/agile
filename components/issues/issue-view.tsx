@@ -60,7 +60,9 @@ import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
+import { isEditorTarget } from "@/lib/client/is-typing-target";
 import { draftParagraphs } from "@/lib/editor/draft";
+import { plainEditorJson } from "@/lib/editor/plain-json";
 import { formatDateTime } from "@/lib/format/date";
 import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
 import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
@@ -187,9 +189,6 @@ function activityFrom(
  * Drops and pastes inside the description editor (or any field) belong to that
  * control, not to the page-level attachment target.
  */
-function inEditor(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest("[contenteditable='true'], textarea, input"));
-}
 
 /**
  * The issue view itself: header, description, related sections, discussion tabs and
@@ -324,7 +323,7 @@ export function IssueView({
     if (!editor || saving) return;
     // TipTap nodes can carry non-plain values; the server validator expects a
     // JSON document, so normalise through JSON before crossing the action boundary.
-    const descriptionJson = JSON.parse(JSON.stringify(editor.getJSON())) as Record<string, unknown>;
+    const descriptionJson = plainEditorJson(editor);
     setSaving(true);
     // `expectedUpdatedAt` turns a lost update into a conflict that keeps this text.
     const result = await updateIssueAction({
@@ -405,7 +404,7 @@ export function IssueView({
     setDropActive(false); // always clear the overlay
     if (event.defaultPrevented) return; // a child (the attachment box) already took the files
     const files = event.dataTransfer?.files;
-    if (!files?.length || inEditor(event.target)) return;
+    if (!files?.length || isEditorTarget(event.target)) return;
     event.preventDefault();
     uploadsRef.current.add(files);
   };
@@ -413,7 +412,7 @@ export function IssueView({
   // A screenshot pasted anywhere on the issue lands in the attachments, named.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (inEditor(event.target)) return;
+      if (isEditorTarget(event.target)) return;
       const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
       if (images.length === 0) return;
       event.preventDefault();
@@ -548,7 +547,7 @@ export function IssueView({
         <div
           className="relative flex min-w-0 flex-col gap-5"
           onDragEnter={(event) => {
-            if (!event.dataTransfer?.types.includes("Files") || inEditor(event.target)) return;
+            if (!event.dataTransfer?.types.includes("Files") || isEditorTarget(event.target)) return;
             event.preventDefault();
             dropDepth.current += 1;
             setDropActive(true);

@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
+import { plainEditorJson as toPlainEditorJson } from "@/lib/editor/plain-json";
 import { formatBytes } from "@/lib/format/bytes";
 import { isEmptyDescription } from "@/lib/issues/description";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -361,8 +362,7 @@ function CreateIssueDialog({
   // ProseMirror `attrs` are null-prototype objects, which the server-action
   // encoder replaces with "$T" — normalise through JSON before they cross the
   // action boundary (same as the issue view's save).
-  const plainEditorJson = (): Record<string, unknown> | null =>
-    editorRef.current ? (JSON.parse(JSON.stringify(editorRef.current.getJSON())) as Record<string, unknown>) : null;
+  const plainEditorJson = (): Record<string, unknown> | null => (editorRef.current ? toPlainEditorJson(editorRef.current) : null);
 
   const create = async () => {
     const trimmed = title.trim();

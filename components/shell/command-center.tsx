@@ -9,6 +9,7 @@ import { paletteSearchAction } from "@/app/actions/search";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { ShortcutsDialog } from "@/components/system/shortcuts-dialog";
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
+import { isTypingTarget } from "@/lib/client/is-typing-target";
 import type { PaletteData } from "@/lib/search/service";
 import { onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
 
@@ -20,10 +21,6 @@ type PaletteAction = { id: string; label: string; hint?: string; run: () => void
 
 const DEBOUNCE_MS = 150;
 const CHORD_TIMEOUT_MS = 1200;
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-}
 
 /**
  * Workspace command center: the ⌘K palette (FTS over issues and pages plus
