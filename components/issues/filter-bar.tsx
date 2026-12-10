@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 export type FilterChip = { id: string; label: string; active?: boolean };
 export type SavedFilter = { id: string; label: string };
 /** A filter the user saved from this bar: the chips and query to restore. */
-type StoredFilter = SavedFilter & { chips: string[]; query: string };
+export type StoredFilter = SavedFilter & { chips: string[]; query: string };
 
 type FilterBarProps = {
   query?: string;
@@ -38,43 +38,16 @@ type FilterBarProps = {
   onToggleColumn?: (id: string) => void;
   savedFilters?: SavedFilter[];
   onApplySaved?: (id: string) => void;
-  /** localStorage key under which this bar's saved filters persist. */
-  storageKey?: string;
+  /** The user's server-saved filters for this list (Phase 0: persisted per user+project). */
+  storedFilters?: StoredFilter[];
+  /** Persist a newly saved filter; the parent keeps `storedFilters` in sync. */
+  onSaveStoredFilter?: (filter: StoredFilter) => void;
   className?: string;
 };
 
 const SORTS = ["Updated", "Created", "Priority", "Due date"];
 const GROUPS = ["None", "Status", "Assignee", "Epic"];
 const DEFAULT_COLUMNS = ["Key", "Summary", "Status", "Assignee", "Points"];
-
-function readStored(key: string | undefined): StoredFilter[] {
-  if (!key || typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(key);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is StoredFilter =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as SavedFilter).id === "string" &&
-        typeof (item as SavedFilter).label === "string" &&
-        Array.isArray((item as StoredFilter).chips) &&
-        typeof (item as StoredFilter).query === "string",
-    );
-  } catch {
-    return [];
-  }
-}
-
-function writeStored(key: string | undefined, filters: StoredFilter[]): void {
-  if (!key) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(filters));
-  } catch {
-    // Storage may be unavailable (private mode); the in-memory list still works.
-  }
-}
 
 function useValue<T>(external: T | undefined, fallback: T) {
   const [internal, setInternal] = React.useState<T>(fallback);
@@ -96,10 +69,9 @@ function FilterBar(props: FilterBarProps) {
   const columns = props.columns ?? DEFAULT_COLUMNS;
   const filters = props.filters ?? [];
   const saved = props.savedFilters ?? [];
-  const [stored, setStored] = React.useState<StoredFilter[]>([]);
+  const [stored, setStored] = React.useState<StoredFilter[]>(props.storedFilters ?? []);
   const [saveOpen, setSaveOpen] = React.useState(false);
   const [saveName, setSaveName] = React.useState("");
-  const storageKey = props.storageKey;
   // The picked value stays the canonical English id (callers compare against it);
   // only what the menu shows is translated.
   const sortLabels: Record<string, string> = {
@@ -122,10 +94,11 @@ function FilterBar(props: FilterBarProps) {
     Points: t("filterColumnPoints"),
   };
 
-  // Load this bar's saved filters after mount (localStorage is client-only).
+  // The parent owns the persisted list (server saved filters); mirror it locally so
+  // optimistic saves show immediately and the confirmed list replaces them.
   React.useEffect(() => {
-    setStored(readStored(storageKey));
-  }, [storageKey]);
+    setStored(props.storedFilters ?? []);
+  }, [props.storedFilters]);
 
   const applyStored = (filter: StoredFilter) => {
     setQuery(filter.query);
@@ -144,7 +117,7 @@ function FilterBar(props: FilterBarProps) {
     };
     const merged = [...stored.filter((item) => item.label !== label), next];
     setStored(merged);
-    writeStored(storageKey, merged);
+    props.onSaveStoredFilter?.(next);
     setSaveName("");
     setSaveOpen(false);
   };

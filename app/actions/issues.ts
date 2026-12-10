@@ -7,6 +7,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
 import { createIssueOptions } from "@/lib/issues/options";
+import { listSavedFilters, type SavedFilterView, saveSavedFilter } from "@/lib/issues/saved-filters";
 import {
   archiveIssueSchema,
   createIssueOptionsSchema,
@@ -14,6 +15,8 @@ import {
   issueKeySchema,
   labelMutationSchema,
   linkIssueSchema,
+  listSavedFiltersSchema,
+  saveSavedFilterSchema,
   searchIssuesSchema,
   setStatusSchema,
   unlinkIssueSchema,
@@ -79,6 +82,22 @@ export async function setIssueStatusAction(input: unknown): Promise<ActionResult
     const updated = await setStatus(ctx, data.workspaceId, data.key, data.status);
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+export async function listSavedFiltersAction(input: unknown): Promise<ActionResult<SavedFilterView[]>> {
+  return runAction(async () => {
+    const data = listSavedFiltersSchema.parse(input);
+    const ctx = await requireCtx();
+    return listSavedFilters(ctx, data.workspaceId, data.projectId);
+  });
+}
+
+export async function saveSavedFilterAction(input: unknown): Promise<ActionResult<SavedFilterView>> {
+  return runAction(async () => {
+    const data = saveSavedFilterSchema.parse(input);
+    const ctx = await requireCtx();
+    return saveSavedFilter(ctx, data);
   });
 }
 

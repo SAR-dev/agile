@@ -85,6 +85,20 @@
       "when": 1796877641781,
       "tag": "0011_japanese_search",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796909144332,
+      "tag": "0012_saved_filters",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796909148674,
+      "tag": "0013_saved_filters_updated_at",
+      "breakpoints": true
     }
   ]
 }

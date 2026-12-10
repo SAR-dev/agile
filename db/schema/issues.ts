@@ -20,6 +20,7 @@ import { users } from "./identity";
 import { labels, projects } from "./projects";
 import { rankText } from "./rank";
 import { sprints } from "./sprints";
+import { workspaces } from "./workspaces";
 
 export const issues = pgTable(
   "issues",
@@ -124,4 +125,29 @@ export const issueEvents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("issue_events_issue_id_idx").on(t.issueId, t.id.desc())],
+);
+
+/** Per-user saved issue-list filters for one project. Private to their owner in v1. */
+export const savedFilters = pgTable(
+  "saved_filters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    query: jsonb("query").$type<{ chips: string[]; query: string }>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name),
+    index("saved_filters_user_project_idx").on(t.userId, t.projectId),
+  ],
 );

@@ -2,14 +2,14 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { createIssueAction } from "@/app/actions/issues";
+import { createIssueAction, saveSavedFilterAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
-import { FilterBar, type FilterChip, type SavedFilter } from "@/components/issues/filter-bar";
+import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import {
   type IssuePerson,
@@ -53,7 +53,9 @@ export type IssueRow = {
 
 type Props = {
   workspaceId: string;
+  projectId: string;
   projectKey: string;
+  initialSavedFilters: StoredFilter[];
   rows: IssueRow[];
   selectedDetail: IssueDetail | null;
   people: IssuePerson[];
@@ -65,7 +67,17 @@ const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Spri
 const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
 /** Filterable, sortable issue table backed by the real issue list. */
-export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, people, sprints, labels }: Props) {
+export function IssuesContent({
+  workspaceId,
+  projectId,
+  projectKey,
+  initialSavedFilters,
+  rows,
+  selectedDetail,
+  people,
+  sprints,
+  labels,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("issuesPage");
@@ -78,6 +90,62 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
   const [hidden, setHidden] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [serverSaved, setServerSaved] = useState<StoredFilter[]>(initialSavedFilters);
+  // One-time migration: saved filters kept in localStorage before server-side
+  // persistence are uploaded once, then the local copy is dropped.
+  useEffect(() => {
+    const key = `agile:saved-filters:${projectKey}`;
+    let raw: string | null = null;
+    try {
+      raw = window.localStorage.getItem(key);
+    } catch {
+      return;
+    }
+    if (!raw) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(parsed)) return;
+    const valid = parsed.filter(
+      (item): item is StoredFilter =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as StoredFilter).label === "string" &&
+        Array.isArray((item as StoredFilter).chips) &&
+        typeof (item as StoredFilter).query === "string",
+    );
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Storage unavailable; the migrated copies (if any) still saved server-side below.
+    }
+    if (valid.length === 0) return;
+    void (async () => {
+      const saved: StoredFilter[] = [];
+      for (const item of valid) {
+        const result = await saveSavedFilterAction({
+          workspaceId,
+          projectId,
+          name: item.label,
+          query: { chips: item.chips, query: item.query },
+        });
+        if (result.ok) saved.push(result.data);
+      }
+      if (saved.length > 0) setServerSaved((prev) => [...prev.filter((p) => !saved.some((s) => s.label === p.label)), ...saved]);
+    })();
+  }, [projectKey, projectId, workspaceId]);
+
+  const saveStoredFilter = (filter: StoredFilter) => {
+    void saveSavedFilterAction({ workspaceId, projectId, name: filter.label, query: { chips: filter.chips, query: filter.query } }).then(
+      (result) => {
+        if (result.ok) setServerSaved((prev) => [...prev.filter((p) => p.label !== result.data.label), result.data]);
+      },
+    );
+  };
+
   const currentUserId = people[0]?.id ?? "";
 
   const columnLabels: Record<string, string> = {
@@ -186,7 +254,8 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
           setActive(chips);
           setQuery(savedQuery);
         }}
-        storageKey={`agile:saved-filters:${projectKey}`}
+        storedFilters={serverSaved}
+        onSaveStoredFilter={saveStoredFilter}
       />
       <BulkSelectionBar
         workspaceId={workspaceId}

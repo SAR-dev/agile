@@ -60,7 +60,9 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.id} className="h-12">
-                    <TableCell className="pl-3 whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt.toISOString(), locale)}</TableCell>
+                    <TableCell className="pl-3 whitespace-nowrap text-muted-foreground">
+                      {formatDateTime(row.createdAt.toISOString(), locale)}
+                    </TableCell>
                     <TableCell>
                       {row.actorName ? (
                         <>

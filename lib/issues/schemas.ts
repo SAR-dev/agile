@@ -47,6 +47,19 @@ export const archiveIssueSchema = keyScope;
 export const watcherSchema = keyScope;
 export const labelMutationSchema = keyScope.extend({ labelId: z.uuid() });
 
+/** What a saved filter restores: the active filter chips plus the search text. */
+export const savedFilterQuerySchema = z.object({
+  chips: z.array(z.string().min(1).max(64)).max(20),
+  query: z.string().max(500),
+});
+export const listSavedFiltersSchema = scope.extend({ projectId: z.uuid() });
+export const saveSavedFilterSchema = scope.extend({
+  projectId: z.uuid(),
+  name: z.string().trim().min(1).max(80),
+  query: savedFilterQuerySchema,
+});
+export type SavedFilterInput = z.infer<typeof saveSavedFilterSchema>;
+
 export const linkRelation = z.enum(["blocks", "is blocked by", "relates to", "duplicates", "is duplicated by"]);
 export const linkIssueSchema = keyScope.extend({ targetKey: issueKeySchema, relation: linkRelation });
 export const unlinkIssueSchema = keyScope.extend({ targetId: z.uuid(), relation: linkRelation });

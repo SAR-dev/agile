@@ -7,6 +7,7 @@ import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
 import { getByKey, listIssues } from "@/lib/issues/read-model";
+import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
@@ -32,7 +33,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
 
-  const [issues, members, labels, sprintRows] = await Promise.all([
+  const [issues, members, labels, sprintRows, savedFilters] = await Promise.all([
     listIssues(ctx, workspace.id, project.key),
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -41,6 +42,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
       .from(sprints)
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
+    listSavedFilters(ctx, workspace.id, project.id),
   ]);
   const [t, nav, locale] = await Promise.all([getTranslations("issuesPage"), getTranslations("nav"), getLocale()]);
 
@@ -83,7 +85,9 @@ export default async function IssuesPage({ params, searchParams }: Props) {
         <PageHeader title={nav("issues")} meta={t("meta", { count: rows.length, key: project.key })} />
         <IssuesContent
           workspaceId={workspace.id}
+          projectId={project.id}
           projectKey={project.key}
+          initialSavedFilters={savedFilters}
           rows={rows}
           selectedDetail={selectedDetail}
           people={people}
