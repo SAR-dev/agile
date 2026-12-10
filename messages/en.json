@@ -902,6 +902,11 @@
     "searching": "Searching…",
     "noIssuesMatch": "No issues match “{query}”.",
     "noIssuesFound": "No issues found.",
-    "linking": "Linking…"
+    "linking": "Linking…",
+    "dropFiles": "Drop files here or click to browse",
+    "uploadHint": "Images and files up to 25 MB",
+    "previewNamed": "Preview {name}",
+    "deleteNamed": "Delete {name}",
+    "downloadNamed": "Download {name}"
   }
 }

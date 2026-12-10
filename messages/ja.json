@@ -902,6 +902,11 @@
     "searching": "検索中…",
     "noIssuesMatch": "「{query}」に一致する課題はありません。",
     "noIssuesFound": "課題が見つかりません。",
-    "linking": "リンク中…"
+    "linking": "リンク中…",
+    "dropFiles": "ファイルをここにドロップするか、クリックして選択",
+    "uploadHint": "画像とファイル、最大25 MB",
+    "previewNamed": "{name} をプレビュー",
+    "deleteNamed": "{name} を削除",
+    "downloadNamed": "{name} をダウンロード"
   }
 }
