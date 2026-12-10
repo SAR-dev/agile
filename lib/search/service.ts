@@ -170,7 +170,12 @@ export async function globalSearch(
   if (filters.assignee && UUID.test(filters.assignee)) issueConditions.push(eq(I.assigneeId, filters.assignee));
 
   const pageConditions: (SQL | undefined)[] = [eq(SP.workspaceId, workspaceId), isNull(SP.archivedAt), isNull(PG.deletedAt)];
-  if (!owner) pageConditions.push(sql`coalesce(${SM.access}, ${SP.defaultAccess}) <> 'none'`);
+  if (!owner) {
+    // Inherited pages follow space access; restricted pages need a grant row.
+    pageConditions.push(
+      sql`((${PG.inheritSpaceAccess} AND coalesce(${SM.access}, ${SP.defaultAccess}) <> 'none') OR EXISTS (SELECT 1 FROM "page_permissions" pp WHERE pp.page_id = ${PG.id} AND pp.user_id = ${ctx.userId} AND pp.access <> 'none'))`,
+    );
+  }
   if (q) pageConditions.push(pageMatchSql(q));
   if (filters.space) pageConditions.push(eq(SP.key, filters.space));
 

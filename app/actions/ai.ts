@@ -10,11 +10,10 @@ import { aiEnabledSchema, aiSettingsSaveSchema, aiSettingsSlugSchema } from "@/l
 import * as aiService from "@/lib/ai/service";
 import * as service from "@/lib/ai/settings-service";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
-import { ValidationError } from "@/lib/errors";
+import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { getByKey } from "@/lib/issues/read-model";
 import { assertCan } from "@/lib/permissions/can";
 import { getPage } from "@/lib/wiki/read-model";
-import { getSpace } from "@/lib/wiki/spaces";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -126,17 +125,14 @@ const summarySchema = z.object({
   instruction: z.string().max(INPUT_LIMITS.instruction).optional(),
 });
 
-/** Summarises a wiki page; `page:edit` enforces the space's access level. */
+/** Summarises a wiki page; `page.canEdit` (restriction-aware) enforces edit access. */
 export async function assistPageSummaryAction(input: unknown): Promise<ActionResult<{ text: string }>> {
   return runAction(async () => {
     const data = summarySchema.parse(input);
     const ctx = await requireCtx();
     assertCan(ctx, "ai:use", { workspaceId: data.workspaceId });
-    const [space, page] = await Promise.all([
-      getSpace(ctx, data.workspaceId, data.spaceKey),
-      getPage(ctx, data.workspaceId, data.spaceKey, data.pageId),
-    ]);
-    assertCan(ctx, "page:edit", { workspaceId: data.workspaceId, spaceAccess: space.access });
+    const page = await getPage(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    if (!page.canEdit) throw new ForbiddenError("Forbidden");
     await checkRateLimit(`ai:use:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
     await checkRateLimit(`ai:use:ws:${data.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
     const requestLocale = await getLocale();

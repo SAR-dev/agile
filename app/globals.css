@@ -680,3 +680,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Print: only the standalone print article (see `components/wiki/print-view.tsx`). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .print-article,
+  .print-article * {
+    visibility: visible;
+  }
+
+  .print-article {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+}

@@ -1,17 +1,18 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { pages, pageVersions } from "@/db/schema/wiki";
+import { pagePermissions, pages, pageVersions } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
-import type { Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
 import type { CreatePageInput, MovePageInput } from "./schemas";
-import { pageInSpace, spaceByKey } from "./shared";
+import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceByKey, spaceResource } from "./shared";
 import type { PageNode } from "./types";
 
 export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string): Promise<PageNode[]> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:view");
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  assertCan(ctx, "page:view", { workspaceId, space: spaceResource(space, memberAccess) });
   const rows = await db
     .select({
       id: pages.id,
@@ -19,6 +20,8 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       title: pages.title,
       rank: pages.rank,
       contentText: pages.contentText,
+      inheritSpaceAccess: pages.inheritSpaceAccess,
+      grantAccess: pagePermissions.access,
       versionNumber: pageVersions.versionNumber,
       editorId: pageVersions.authorId,
       editorName: users.name,
@@ -28,19 +31,30 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
     .from(pages)
     .leftJoin(pageVersions, eq(pageVersions.id, pages.currentVersionId))
     .leftJoin(users, eq(users.id, pageVersions.authorId))
+    .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)))
     .where(and(eq(pages.spaceId, space.id), isNull(pages.deletedAt)))
     .orderBy(sql`${pages.parentId} ASC NULLS FIRST, ${pages.rank} ASC`);
-  return rows.map((row) => ({
-    id: row.id,
-    parentId: row.parentId,
-    title: row.title,
-    rank: row.rank,
-    versionNumber: row.versionNumber,
-    excerpt: row.contentText ? row.contentText.slice(0, 140) : null,
-    editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "Unknown" } : null,
-    updatedAt: row.updatedAt.toISOString(),
-    archived: row.archived,
-  }));
+  return rows
+    .filter(
+      (row) =>
+        pageAccessOf(ctx, workspaceId, {
+          space,
+          memberAccess,
+          inheritSpaceAccess: row.inheritSpaceAccess,
+          grantAccess: row.grantAccess,
+        }) !== "none",
+    )
+    .map((row) => ({
+      id: row.id,
+      parentId: row.parentId,
+      title: row.title,
+      rank: row.rank,
+      versionNumber: row.versionNumber,
+      excerpt: row.contentText ? row.contentText.slice(0, 140) : null,
+      editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "Unknown" } : null,
+      updatedAt: row.updatedAt.toISOString(),
+      archived: row.archived,
+    }));
 }
 
 export async function createPage(
@@ -73,8 +87,7 @@ export async function createPage(
 }
 
 export async function renamePage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, title: string): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await db.update(pages).set({ title, updatedAt: now() }).where(eq(pages.id, page.id));
 }
 
@@ -98,13 +111,12 @@ async function isAncestorOf(pageId: string, candidateId: string): Promise<boolea
 }
 
 export async function movePage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, input: MovePageInput): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
 
   let newParentId: string | null = null;
   if (input.parentId) {
     if (input.parentId === page.id) throw new ValidationError("A page cannot be its own parent");
-    const parent = await pageInSpace(space.id, input.parentId);
+    const parent = await pageInSpace(page.spaceId, input.parentId);
     if (await isAncestorOf(page.id, parent.id)) throw new ValidationError("Cannot move a page under its own subpage");
     newParentId = parent.id;
   }
@@ -114,7 +126,7 @@ export async function movePage(ctx: Ctx, workspaceId: string, spaceKey: string, 
     .from(pages)
     .where(
       and(
-        eq(pages.spaceId, space.id),
+        eq(pages.spaceId, page.spaceId),
         newParentId === null ? isNull(pages.parentId) : eq(pages.parentId, newParentId),
         isNull(pages.deletedAt),
       ),
@@ -137,13 +149,11 @@ export async function movePage(ctx: Ctx, workspaceId: string, spaceKey: string, 
 }
 
 export async function archivePage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await db.update(pages).set({ archivedAt: now(), updatedAt: now() }).where(eq(pages.id, page.id));
 }
 
 export async function restorePage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await db.update(pages).set({ archivedAt: null, updatedAt: now() }).where(eq(pages.id, page.id));
 }

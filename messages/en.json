@@ -1670,7 +1670,20 @@
     "anchorPlaceholder": "Add a comment on this text…",
     "posting": "Posting…",
     "versionShort": "· v{version}",
-    "compareTitle": "{before} → {after}"
+    "compareTitle": "{before} → {after}",
+    "restrictAccess": "Restrict access",
+    "restrictDescription": "Only people listed here can view or edit this page. Space admins and workspace owners always keep access.",
+    "inheritSpaceAccess": "Inherit space access",
+    "restrictionsSaved": "Page access updated",
+    "accessNone": "No access",
+    "accessView": "Can view",
+    "accessEdit": "Can edit",
+    "accessFor": "Access for {name}",
+    "saveRestrictions": "Save restrictions",
+    "reactions": "Reactions",
+    "reactWith": "React with {emoji}",
+    "views": "{count, plural, one {# view} other {# views}}",
+    "printPage": "Print page"
   },
   "spaceSettings": {
     "title": "Space settings",

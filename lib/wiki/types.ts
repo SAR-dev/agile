@@ -57,6 +57,27 @@ export type PageView = {
   issueRefs: IssueRef[];
   /** Issues referenced in the current version, with live status. */
   issues: RelatedIssue[];
+  /** False when space access does not apply and only `pagePermissions` grants count. */
+  inheritSpaceAccess: boolean;
+  /** Current per-page grants; populated only for viewers who may manage restrictions. */
+  pagePermissions: PagePermissionView[];
+  /** Total views across all days (no per-user tracking). */
+  viewCount: number;
+  /** Emoji reactions on the whole page. */
+  reactions: PageReactionView[];
+};
+
+export type PagePermissionView = {
+  userId: string;
+  name: string;
+  email: string;
+  access: "view" | "edit";
+};
+
+export type PageReactionView = {
+  emoji: string;
+  count: number;
+  reacted: boolean;
 };
 
 export type RecentPageView = {

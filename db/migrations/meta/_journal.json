@@ -113,6 +113,34 @@
       "when": 1796909360485,
       "tag": "0015_worklogs_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796910193868,
+      "tag": "0016_page_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796910195127,
+      "tag": "0017_page_permissions_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796910472299,
+      "tag": "0018_page_reactions_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796910477650,
+      "tag": "0019_builtin_templates",
+      "breakpoints": true
     }
   ]
 }

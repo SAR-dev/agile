@@ -26,6 +26,11 @@ export type Resource = {
   space?: SpaceResource;
   /** Pre-resolved effective space access, when the caller already loaded it. */
   spaceAccess?: SpaceAccess;
+  /**
+   * Pre-resolved effective page access (space access refined by a page restriction).
+   * When set, `page:view`/`page:edit` use it instead of the space access.
+   */
+  pageAccess?: SpaceAccess;
 };
 
 export type Action =
@@ -123,6 +128,18 @@ export function effectiveSpaceAccess(ctx: Ctx, resource: Resource): SpaceAccess 
   return resource.space?.memberAccess ?? resource.space?.defaultAccess ?? "none";
 }
 
+/**
+ * Effective access to one page: the pre-resolved `pageAccess` when the caller
+ * loaded it (page restrictions applied), otherwise the space access. Workspace
+ * owners and system admins always reach every page.
+ */
+export function effectivePageAccess(ctx: Ctx, resource: Resource): SpaceAccess {
+  if (isSystemAdmin(ctx)) return "admin";
+  const role = roleIn(ctx, resource.workspaceId);
+  if (role && isOwnerRole(role)) return "admin";
+  return resource.pageAccess ?? effectiveSpaceAccess(ctx, resource);
+}
+
 /** Centralized role predicate so services never inline role checks. */
 export function isOwnerRole(role: WorkspaceRole | undefined): boolean {
   return role === "owner";
@@ -144,9 +161,9 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
     case "space:access":
       return effectiveSpaceAccess(ctx, resource) === "admin";
     case "page:view":
-      return VIEW_ACCESS.has(effectiveSpaceAccess(ctx, resource));
+      return VIEW_ACCESS.has(effectivePageAccess(ctx, resource));
     case "page:edit":
-      return EDIT_ACCESS.has(effectiveSpaceAccess(ctx, resource));
+      return EDIT_ACCESS.has(effectivePageAccess(ctx, resource));
     default:
       return false;
   }

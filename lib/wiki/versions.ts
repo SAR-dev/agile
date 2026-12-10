@@ -7,7 +7,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
-import { pageInSpace, pageWithSpace, spaceByKey } from "./shared";
+import { pageWithSpace } from "./shared";
 import type { PublishResult, VersionDetail, VersionView } from "./types";
 
 export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<VersionView[]> {
@@ -83,8 +83,7 @@ export async function restoreVersion(
   pageId: string,
   versionNumber: number,
 ): Promise<PublishResult> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   const old = await one(
     db
       .select()

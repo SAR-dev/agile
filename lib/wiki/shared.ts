@@ -1,16 +1,25 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
-import { pages, spaceMembers, spaces } from "@/db/schema/wiki";
+import { pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx, effectiveSpaceAccess, type Resource, type SpaceAccess } from "@/lib/permissions/can";
+import {
+  assertCan,
+  type Ctx,
+  effectiveSpaceAccess,
+  isOwnerIn,
+  isSystemAdmin,
+  type Resource,
+  type SpaceAccess,
+} from "@/lib/permissions/can";
 import type { SpaceView } from "./types";
 
 export function spaceResource(space: { defaultAccess: SpaceAccess }, memberAccess: SpaceAccess | null): Resource["space"] {
   return { defaultAccess: space.defaultAccess, memberAccess };
 }
 
-export async function spaceByKey(ctx: Ctx, workspaceId: string, key: string, action: "page:view" | "page:edit" | "space:access") {
+/** Loads a space and the caller's member access without asserting anything. */
+export async function loadSpace(ctx: Ctx, workspaceId: string, key: string) {
   const row = await one(
     db
       .select({ s: spaces, memberAccess: spaceMembers.access })
@@ -20,6 +29,11 @@ export async function spaceByKey(ctx: Ctx, workspaceId: string, key: string, act
       .limit(1),
   );
   if (!row) throw new NotFoundError("Space not found");
+  return row;
+}
+
+export async function spaceByKey(ctx: Ctx, workspaceId: string, key: string, action: "page:view" | "page:edit" | "space:access") {
+  const row = await loadSpace(ctx, workspaceId, key);
   const resource: Resource = { workspaceId, space: spaceResource(row.s, row.memberAccess) };
   assertCan(ctx, action, resource);
   return row.s;
@@ -56,6 +70,60 @@ export async function pageInSpace(spaceId: string, pageId: string) {
 }
 
 export async function pageWithSpace(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, action: "page:view" | "page:edit") {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, action);
-  return pageInSpace(space.id, pageId);
+  const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
+  const page = await pageInSpace(space.id, pageId);
+  await assertPageAccess(ctx, workspaceId, space, memberAccess, page, action);
+  return page;
+}
+
+/**
+ * Pure page-access resolution from already-loaded rows: owners and system
+ * admins always reach every page; restricted pages use the grant row (or
+ * none), inheriting pages use the space access.
+ */
+export function pageAccessOf(
+  ctx: Ctx,
+  workspaceId: string,
+  args: {
+    space: { defaultAccess: SpaceAccess };
+    memberAccess: SpaceAccess | null;
+    inheritSpaceAccess: boolean;
+    grantAccess: SpaceAccess | null;
+  },
+): SpaceAccess {
+  if (isSystemAdmin(ctx) || isOwnerIn(ctx, workspaceId)) return "admin";
+  if (!args.inheritSpaceAccess) return args.grantAccess ?? "none";
+  return effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource(args.space, args.memberAccess) });
+}
+
+/** Resolves the caller's effective access to one page, loading the grant row when restricted. */
+export async function resolvePageAccess(
+  ctx: Ctx,
+  workspaceId: string,
+  space: { defaultAccess: SpaceAccess },
+  memberAccess: SpaceAccess | null,
+  page: { id: string; inheritSpaceAccess: boolean },
+): Promise<SpaceAccess> {
+  if (page.inheritSpaceAccess || isSystemAdmin(ctx) || isOwnerIn(ctx, workspaceId)) {
+    return pageAccessOf(ctx, workspaceId, { space, memberAccess, inheritSpaceAccess: true, grantAccess: null });
+  }
+  const [grant] = await db
+    .select({ access: pagePermissions.access })
+    .from(pagePermissions)
+    .where(and(eq(pagePermissions.pageId, page.id), eq(pagePermissions.userId, ctx.userId)))
+    .limit(1);
+  return pageAccessOf(ctx, workspaceId, { space, memberAccess, inheritSpaceAccess: false, grantAccess: grant?.access ?? null });
+}
+
+/** Asserts `page:view`/`page:edit` against the caller's effective access to one page. */
+export async function assertPageAccess(
+  ctx: Ctx,
+  workspaceId: string,
+  space: { defaultAccess: SpaceAccess },
+  memberAccess: SpaceAccess | null,
+  page: { id: string; inheritSpaceAccess: boolean },
+  action: "page:view" | "page:edit",
+): Promise<void> {
+  const pageAccess = await resolvePageAccess(ctx, workspaceId, space, memberAccess, page);
+  assertCan(ctx, action, { workspaceId, space: spaceResource(space, memberAccess), pageAccess });
 }

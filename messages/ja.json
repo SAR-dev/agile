@@ -1670,7 +1670,20 @@
     "anchorPlaceholder": "このテキストにコメントを追加…",
     "posting": "投稿中…",
     "versionShort": "· v{version}",
-    "compareTitle": "{before} → {after}"
+    "compareTitle": "{before} → {after}",
+    "restrictAccess": "アクセスを制限",
+    "restrictDescription": "ここに記載された人だけがこのページを表示・編集できます。スペース管理者とワークスペース所有者は常にアクセスできます。",
+    "inheritSpaceAccess": "スペースのアクセス権を継承",
+    "restrictionsSaved": "ページのアクセス権を更新しました",
+    "accessNone": "アクセスなし",
+    "accessView": "閲覧可",
+    "accessEdit": "編集可",
+    "accessFor": "{name} のアクセス権",
+    "saveRestrictions": "制限を保存",
+    "reactions": "リアクション",
+    "reactWith": "{emoji} でリアクション",
+    "views": "{count} 回表示",
+    "printPage": "ページを印刷"
   },
   "spaceSettings": {
     "title": "スペース設定",

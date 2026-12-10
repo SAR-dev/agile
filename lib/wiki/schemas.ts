@@ -73,6 +73,14 @@ export const archiveSpaceSchema = spaceScope;
 
 export const createPageSchema = spaceScope.extend(createPageFields.shape);
 export const renamePageSchema = pageScope.extend({ title: z.string().min(1).max(255) });
+export const setPagePermissionsSchema = pageScope.extend({
+  inheritSpaceAccess: z.boolean(),
+  grants: z
+    .array(z.object({ userId: z.uuid(), access: z.enum(["view", "edit"]) }))
+    .max(200)
+    .default([]),
+});
+export const togglePageReactionSchema = pageScope.extend({ emoji: z.string().trim().min(1).max(16) });
 export const movePageSchema = pageScope.extend(movePageFields.shape);
 export const archivePageSchema = pageScope;
 export const restorePageSchema = pageScope;

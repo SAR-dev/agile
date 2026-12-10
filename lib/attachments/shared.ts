@@ -3,10 +3,11 @@ import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
+import { pagePermissions, pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isVisibleWorkspace, type Resource } from "@/lib/permissions/can";
+import { pageAccessOf } from "@/lib/wiki/shared";
 import { extension } from "./filename";
 import { BLOCKED_EXTENSIONS, MAX_ATTACHMENT_BYTES, WORKSPACE_STORAGE_QUOTA_BYTES } from "./limits";
 import type { AttachmentView } from "./types";
@@ -31,17 +32,30 @@ export async function issueWorkspace(issueId: string): Promise<{ workspaceId: st
 }
 
 /** Resolve a page id to its space resource (workspace + space access), or null. */
-export async function pageResource(pageId: string, userId: string): Promise<Resource | null> {
+export async function pageResource(ctx: Ctx, pageId: string): Promise<Resource | null> {
   const rows = await db
-    .select({ workspaceId: WS.workspaceId, defaultAccess: WS.defaultAccess, memberAccess: WSM.access })
+    .select({
+      workspaceId: WS.workspaceId,
+      defaultAccess: WS.defaultAccess,
+      memberAccess: WSM.access,
+      inheritSpaceAccess: WP.inheritSpaceAccess,
+      grantAccess: pagePermissions.access,
+    })
     .from(WP)
     .innerJoin(WS, eq(WP.spaceId, WS.id))
-    .leftJoin(WSM, and(eq(WSM.spaceId, WS.id), eq(WSM.userId, userId)))
+    .leftJoin(WSM, and(eq(WSM.spaceId, WS.id), eq(WSM.userId, ctx.userId)))
+    .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, WP.id), eq(pagePermissions.userId, ctx.userId)))
     .where(and(eq(WP.id, pageId), isNull(WP.deletedAt)))
     .limit(1);
   const row = rows[0];
   if (!row) return null;
-  return { workspaceId: row.workspaceId, space: { defaultAccess: row.defaultAccess, memberAccess: row.memberAccess } };
+  const pageAccess = pageAccessOf(ctx, row.workspaceId, {
+    space: { defaultAccess: row.defaultAccess },
+    memberAccess: row.memberAccess,
+    inheritSpaceAccess: row.inheritSpaceAccess,
+    grantAccess: row.grantAccess,
+  });
+  return { workspaceId: row.workspaceId, space: { defaultAccess: row.defaultAccess, memberAccess: row.memberAccess }, pageAccess };
 }
 
 /** Reject disallowed types, oversized files, and quota overflows before a pending row is created. */
@@ -83,7 +97,7 @@ export type UploadTarget = { kind: "issue"; workspaceId: string; issueId: string
  */
 export async function resolveUploadTarget(ctx: Ctx, input: { issueId?: string; pageId?: string }): Promise<UploadTarget> {
   if (input.pageId) {
-    const resource = await pageResource(input.pageId, ctx.userId);
+    const resource = await pageResource(ctx, input.pageId);
     if (!resource) throw new NotFoundError("Not found");
     assertCan(ctx, "page:edit", resource);
     return { kind: "page", workspaceId: resource.workspaceId, pageId: input.pageId };

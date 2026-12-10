@@ -11,7 +11,7 @@ import { notifyUser } from "@/lib/notifications/bus";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import type { PageCommentInput } from "./schemas";
-import { pageInSpace, pageWithSpace, spaceByKey } from "./shared";
+import { pageWithSpace, spaceByKey } from "./shared";
 import type { PageCommentView } from "./types";
 
 type PageCommentRow = {
@@ -115,8 +115,7 @@ export async function addPageComment(
   pageId: string,
   input: PageCommentInput,
 ): Promise<PageCommentView> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:view");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
   const mentioned = (await parseMentions(input.bodyText, workspaceId)).filter((id) => id !== ctx.userId);
   const written = await db.transaction(async (tx) => {
     let parentAuthor: string | null = null;
@@ -205,8 +204,7 @@ export async function updatePageComment(
   commentId: string,
   input: { bodyText: string; bodyJson: Record<string, unknown> | null },
 ): Promise<PageCommentView> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:view");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
   const current = await pageCommentInPage(page.id, commentId);
   if (current.authorId !== ctx.userId) throw new ForbiddenError("Only the author can edit this comment");
   const mentioned = (await parseMentions(input.bodyText, workspaceId)).filter((id) => id !== ctx.userId);
@@ -246,8 +244,7 @@ export async function updatePageComment(
 }
 
 export async function deletePageComment(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, commentId: string): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:view");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
   const current = await pageCommentInPage(page.id, commentId);
   if (current.authorId !== ctx.userId) await spaceByKey(ctx, workspaceId, spaceKey, "space:access");
   await db.update(pageComments).set({ deletedAt: now() }).where(eq(pageComments.id, commentId));
@@ -261,8 +258,7 @@ export async function resolvePageComment(
   commentId: string,
   resolved: boolean,
 ): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:view");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
   const current = await pageCommentInPage(page.id, commentId);
   if (current.parentCommentId !== null) throw new ValidationError("Only top-level comments can be resolved");
   if (current.authorId !== ctx.userId) await spaceByKey(ctx, workspaceId, spaceKey, "space:access");

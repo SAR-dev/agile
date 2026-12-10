@@ -3,11 +3,23 @@
 import type { ActionResult } from "@/lib/action-result";
 import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
+import type { PagePermissionView } from "@/lib/wiki/page-acl";
+import { setPagePermissions } from "@/lib/wiki/page-acl";
 import { archivePage, createPage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { togglePageReaction } from "@/lib/wiki/reactions";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
 import { createTemplate, listTemplates } from "@/lib/wiki/templates";
-import type { DraftView, PageBacklinkView, PageNode, PublishResult, TemplateView, VersionDetail, VersionView } from "@/lib/wiki/types";
+import type {
+  DraftView,
+  PageBacklinkView,
+  PageNode,
+  PageReactionView,
+  PublishResult,
+  TemplateView,
+  VersionDetail,
+  VersionView,
+} from "@/lib/wiki/types";
 import { getVersion, listVersions, restoreVersion } from "@/lib/wiki/versions";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -174,5 +186,23 @@ export async function fetchLinkEmbedAction(input: unknown): Promise<ActionResult
     const data = schemas.fetchLinkEmbedSchema.parse(input);
     await requireCtx();
     return fetchLinkEmbed(data.url);
+  });
+}
+
+export async function setPagePermissionsAction(input: unknown): Promise<ActionResult<PagePermissionView[]>> {
+  return runAction(async () => {
+    const data = schemas.setPagePermissionsSchema.parse(input);
+    const ctx = await requireCtx();
+    const grants = await setPagePermissions(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
+    refreshWorkspacePages();
+    return grants;
+  });
+}
+
+export async function togglePageReactionAction(input: unknown): Promise<ActionResult<PageReactionView[]>> {
+  return runAction(async () => {
+    const data = schemas.togglePageReactionSchema.parse(input);
+    const ctx = await requireCtx();
+    return togglePageReaction(ctx, data.workspaceId, data.spaceKey, data.pageId, data.emoji);
   });
 }

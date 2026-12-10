@@ -14,7 +14,7 @@ import type { AttachmentView, WorkspaceFileView } from "./types";
 
 /** Ready, non-deleted attachments that belong to a page. */
 export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentView[]> {
-  const resource = await pageResource(pageId, ctx.userId);
+  const resource = await pageResource(ctx, pageId);
   if (!resource) throw new NotFoundError("Not found");
   assertCan(ctx, "page:view", resource);
   const rows = await db

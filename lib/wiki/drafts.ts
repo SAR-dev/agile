@@ -8,7 +8,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
 import type { PublishInput, SaveDraftInput } from "./schemas";
-import { pageInSpace, pageWithSpace, spaceByKey } from "./shared";
+import { pageWithSpace } from "./shared";
 import type { DraftView, PublishResult } from "./types";
 
 export async function getDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<DraftView | null> {
@@ -32,8 +32,7 @@ async function assertBaseVersion(pageId: string, baseVersionId?: string | null):
 }
 
 export async function saveDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, input: SaveDraftInput): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  await pageInSpace(space.id, pageId);
+  await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await assertBaseVersion(pageId, input.baseVersionId);
   const values = { title: input.title, contentJson: input.contentJson, baseVersionId: input.baseVersionId, updatedAt: now() };
   await db
@@ -43,8 +42,7 @@ export async function saveDraft(ctx: Ctx, workspaceId: string, spaceKey: string,
 }
 
 export async function discardDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  await pageInSpace(space.id, pageId);
+  await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await db.delete(pageDrafts).where(and(eq(pageDrafts.pageId, pageId), eq(pageDrafts.userId, ctx.userId)));
 }
 
@@ -59,8 +57,7 @@ export async function publish(
   pageId: string,
   input: PublishInput,
 ): Promise<PublishResult> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await assertBaseVersion(pageId, input.baseVersionId);
   const conflict = page.currentVersionId !== input.baseVersionId;
 
