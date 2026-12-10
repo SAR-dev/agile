@@ -58,10 +58,16 @@ async function activeOrdered(workspaceId: string): Promise<StatusRow[]> {
 }
 
 /** Active statuses for display, seeding defaults on first use. */
-export async function listStatuses(ctx: Ctx, workspaceId: string): Promise<StatusView[]> {
+export async function listStatuses(ctx: Ctx, workspaceId: string, opts: { includeArchived?: boolean } = {}): Promise<StatusView[]> {
   assertCan(ctx, "workspace:view", { workspaceId });
   await ensureDefaultStatuses(workspaceId);
-  return (await activeOrdered(workspaceId)).map(toView);
+  if (!opts.includeArchived) return (await activeOrdered(workspaceId)).map(toView);
+  const rows = await db
+    .select()
+    .from(statuses)
+    .where(eq(statuses.workspaceId, workspaceId))
+    .orderBy(sql`${statuses.rank} ASC NULLS LAST`, asc(statuses.createdAt));
+  return rows.map(toView);
 }
 
 /** All statuses (including archived) keyed by status key; caller must have asserted. */
@@ -183,6 +189,16 @@ export async function archiveStatus(ctx: Ctx, workspaceId: string, statusId: str
   const [used] = await db.select({ id: issues.id }).from(issues).where(eq(issues.statusId, row.id)).limit(1);
   if (used) throw new ValidationError("Move issues out of this status first", { statusId: "in use" });
   const [updated] = await db.update(statuses).set({ archivedAt: now(), updatedAt: now() }).where(eq(statuses.id, row.id)).returning();
+  if (!updated) throw new NotFoundError("Status not found");
+  return toView(updated);
+}
+
+/** Brings an archived status back into use. */
+export async function restoreStatus(ctx: Ctx, workspaceId: string, statusId: string): Promise<StatusView> {
+  assertCan(ctx, "workspace:manage", { workspaceId });
+  const row = await scopedStatus(workspaceId, statusId);
+  if (!row.archivedAt) return toView(row);
+  const [updated] = await db.update(statuses).set({ archivedAt: null, updatedAt: now() }).where(eq(statuses.id, row.id)).returning();
   if (!updated) throw new NotFoundError("Status not found");
   return toView(updated);
 }

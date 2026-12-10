@@ -174,3 +174,31 @@ test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
   await page.goto(`/w/demo/issues/${one}`);
   await expect(page.getByRole("button", { name: /^Assignee: Demo Member/ })).toBeVisible();
 });
+
+test("D9: owners manage workspace statuses and a new status adds a board column", async ({ page }) => {
+  const stamp = Date.now();
+  const name = `Review ${stamp}`;
+
+  await page.goto("/w/demo/settings/statuses");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-status-name").fill(name);
+  await page.locator("#new-status-category").click();
+  await page.getByRole("option", { name: "In progress" }).click();
+  await page.getByRole("button", { name: "Add status" }).click();
+  await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
+
+  // The board gains a fourth column for the new status.
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator('[data-slot="board-column"]').filter({ hasText: name })).toBeVisible();
+
+  // Archiving the unused status removes the column again.
+  await page.goto("/w/demo/settings/statuses");
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("div").filter({ hasText: name }).last();
+  await row.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Status archived")).toBeVisible();
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator('[data-slot="board-column"]').filter({ hasText: name })).toHaveCount(0);
+});

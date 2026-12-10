@@ -154,6 +154,7 @@ function sidebarFor({
         item("general", t("general"), `${base}/settings`),
         item("members", t("members"), `${base}/settings/members`),
         item("invites", t("invites"), `${base}/settings/invites`),
+        item("statuses", t("statuses"), `${base}/settings/statuses`),
         item("storage", t("storage"), `${base}/settings/storage`),
         item("ai", t("ai"), `${base}/settings/ai`),
       ],
