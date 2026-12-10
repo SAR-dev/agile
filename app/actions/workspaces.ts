@@ -5,9 +5,10 @@ import { assertCan } from "@/lib/permissions/can";
 import { changeRoleSchema, leaveWorkspaceSchema, memberTargetSchema, updateWorkspaceSchema } from "@/lib/workspaces/schemas";
 import * as service from "@/lib/workspaces/service";
 import { getBySlugScoped } from "@/lib/workspaces/service";
+import type { WorkspaceRow } from "@/lib/workspaces/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
-export async function updateWorkspaceSettingsAction(input: unknown): Promise<ActionResult<service.WorkspaceRow>> {
+export async function updateWorkspaceSettingsAction(input: unknown): Promise<ActionResult<WorkspaceRow>> {
   return runAction(async () => {
     const data = updateWorkspaceSchema.parse(input);
     const ctx = await requireCtx();

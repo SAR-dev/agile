@@ -9,6 +9,7 @@ import { users } from "@/db/schema/identity";
 import { invites } from "@/db/schema/workspaces";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listInvites } from "@/lib/workspaces/invites";
 import * as workspaceService from "@/lib/workspaces/service";
 import { InvitesClient } from "./invites-client";
 
@@ -24,7 +25,7 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
   const isOwner = workspace.role === "owner";
   const [t, nav, locale] = await Promise.all([getTranslations("workspace"), getTranslations("nav"), getLocale()]);
 
-  const pending = isOwner ? await workspaceService.listInvites(ctx, ws) : [];
+  const pending = isOwner ? await listInvites(ctx, ws) : [];
   const history = isOwner
     ? await db
         .select({

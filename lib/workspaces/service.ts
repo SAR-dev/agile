@@ -1,54 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
-import { userSettings, users } from "@/db/schema/identity";
-import { invites, memberships, workspaces } from "@/db/schema/workspaces";
-import { isLocale, type Locale } from "@/i18n/config";
+import { users } from "@/db/schema/identity";
+import { memberships, workspaces } from "@/db/schema/workspaces";
 import { logAdminAccess } from "@/lib/admin/audit";
-import { newToken, sha256Hex } from "@/lib/auth/crypto";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { revokeAllExcept } from "@/lib/auth/session";
-import { NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerRole, isSystemAdmin, roleIn, type WorkspaceRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { DAILY_INVITE_LIMIT, INVITE_TTL_DAYS } from "./constants";
-
-export type WorkspaceRow = typeof workspaces.$inferSelect;
-export type InviteRow = typeof invites.$inferSelect;
-export type MemberRow = {
-  id: string;
-  email: string;
-  name: string;
-  role: WorkspaceRole;
-  joinedAt: Date | null;
-};
-export type SentInvite = {
-  id: string;
-  email: string;
-  role: WorkspaceRole;
-  expiresAt: Date;
-  /** The inviter's UI language, also stored on the invite for the email and first sign-in. */
-  locale: Locale | null;
-  /** Returned once so the caller can send it; only the hash is stored. */
-  token: string;
-};
-
-/** The inviter's own language, or null when they never chose one. */
-async function inviterLocale(userId: string): Promise<Locale | null> {
-  const [row] = await db.select({ locale: userSettings.locale }).from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
-  return isLocale(row?.locale) ? row.locale : null;
-}
-
-function newInviteToken(): { token: string; tokenHash: string } {
-  const token = newToken();
-  return { token, tokenHash: sha256Hex(token) };
-}
-
-function startOfUtcDay(value: Date): Date {
-  const start = new Date(value.getTime());
-  start.setUTCHours(0, 0, 0, 0);
-  return start;
-}
+import type { MemberRow, WorkspaceRow } from "./types";
 
 export async function listForUser(ctx: Ctx) {
   if (isSystemAdmin(ctx)) {
@@ -218,93 +178,4 @@ export async function removeMember(ctx: Ctx, slug: string, userId: string): Prom
   // match a real session, so revokeAllExcept revokes every session for that user.
   await revokeAllExcept(target.userId, randomUUID());
   return { userId: target.userId };
-}
-
-export async function invite(ctx: Ctx, slug: string, emails: string[], role: WorkspaceRole): Promise<SentInvite[]> {
-  const workspace = await getBySlugScoped(ctx, slug);
-  assertCan(ctx, "member:invite", { workspaceId: workspace.id });
-  const uniqueEmails = [...new Set(emails.map((email) => email.toLowerCase()))];
-  if (uniqueEmails.length === 0) throw new ValidationError("At least one email is required", { emails: "required" });
-
-  const [sentToday] = await db
-    .select({ value: count() })
-    .from(invites)
-    .where(and(eq(invites.workspaceId, workspace.id), gte(invites.createdAt, startOfUtcDay(now()))));
-  const used = sentToday?.value ?? 0;
-  if (used + uniqueEmails.length > DAILY_INVITE_LIMIT) {
-    throw new RateLimitError("Daily invite limit reached");
-  }
-
-  const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const locale = await inviterLocale(ctx.userId);
-  return db.transaction(async (tx) => {
-    const result: SentInvite[] = [];
-    for (const email of uniqueEmails) {
-      await tx
-        .update(invites)
-        .set({ revokedAt: now() })
-        .where(and(eq(invites.workspaceId, workspace.id), eq(invites.email, email), isNull(invites.acceptedAt), isNull(invites.revokedAt)));
-      const { token, tokenHash } = newInviteToken();
-      const [row] = await tx
-        .insert(invites)
-        .values({ workspaceId: workspace.id, email, role, tokenHash, invitedBy: ctx.userId, expiresAt, locale })
-        .returning();
-      if (!row) throw new NotFoundError("Invite could not be created");
-      result.push({ id: row.id, email, role, expiresAt, locale, token });
-    }
-    return result;
-  });
-}
-
-export async function listInvites(ctx: Ctx, slug: string) {
-  const workspace = await getBySlugScoped(ctx, slug);
-  assertCan(ctx, "member:invite", { workspaceId: workspace.id });
-  return db
-    .select({
-      id: invites.id,
-      email: invites.email,
-      role: invites.role,
-      expiresAt: invites.expiresAt,
-      createdAt: invites.createdAt,
-    })
-    .from(invites)
-    .where(and(eq(invites.workspaceId, workspace.id), isNull(invites.acceptedAt), isNull(invites.revokedAt)))
-    .orderBy(invites.createdAt);
-}
-
-/** Resolve an invite by id and verify the caller belongs to its workspace. */
-export async function getInviteScoped(ctx: Ctx, id: string): Promise<InviteRow> {
-  const [invite] = await db.select().from(invites).where(eq(invites.id, id)).limit(1);
-  if (!invite) throw new NotFoundError("Invite not found");
-  assertCan(ctx, "member:invite", { workspaceId: invite.workspaceId });
-  return invite;
-}
-
-export async function resendInvite(ctx: Ctx, id: string): Promise<SentInvite> {
-  const invite = await getInviteScoped(ctx, id);
-  if (invite.acceptedAt) throw new ValidationError("Invite was already accepted", { id: "accepted" });
-  await checkRateLimit(`invite:resend:${ctx.userId}`, 20, 24 * 60 * 60 * 1000);
-  const { token, tokenHash } = newInviteToken();
-  const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
-  const locale = await inviterLocale(ctx.userId);
-  const [updated] = await db
-    .update(invites)
-    .set({ tokenHash, expiresAt, revokedAt: null, locale })
-    .where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt)))
-    .returning();
-  if (!updated) throw new NotFoundError("Invite not found");
-  return { id: updated.id, email: updated.email, role: updated.role, expiresAt, locale, token };
-}
-
-export async function revokeInvite(ctx: Ctx, id: string): Promise<{ id: string; revokedAt: Date }> {
-  const invite = await getInviteScoped(ctx, id);
-  if (invite.revokedAt) throw new ValidationError("Invite was already revoked", { id: "revoked" });
-  const revokedAt = now();
-  const [updated] = await db
-    .update(invites)
-    .set({ revokedAt })
-    .where(and(eq(invites.id, invite.id), isNull(invites.revokedAt)))
-    .returning();
-  if (!updated) throw new NotFoundError("Invite not found");
-  return { id: updated.id, revokedAt };
 }

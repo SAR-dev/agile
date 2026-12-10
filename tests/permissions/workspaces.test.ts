@@ -10,6 +10,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { createProjectSchema } from "@/lib/projects/schemas";
 import * as projectService from "@/lib/projects/service";
 import { setNow } from "@/lib/time";
+import * as invitesService from "@/lib/workspaces/invites";
 import { inviteMembersSchema, updateWorkspaceSchema } from "@/lib/workspaces/schemas";
 import * as service from "@/lib/workspaces/service";
 import { resetTestDb } from "../factories/test-db";
@@ -149,15 +150,15 @@ describe("member roles and removal", () => {
 describe("invites", () => {
   it("forbids members and accepts valid owner invites with a seven-day expiry", async () => {
     const { workspace, memberCtx, ownerCtx } = await setup();
-    await expect(service.invite(memberCtx, workspace.slug, ["new@example.test"], "member")).rejects.toThrow(ForbiddenError);
+    await expect(invitesService.invite(memberCtx, workspace.slug, ["new@example.test"], "member")).rejects.toThrow(ForbiddenError);
     expect(() => inviteMembersSchema.parse({ slug: workspace.slug, emails: ["not-an-email"], role: "member" })).toThrow();
-    const sent = await service.invite(ownerCtx, workspace.slug, ["a@example.test", "b@example.test"], "member");
+    const sent = await invitesService.invite(ownerCtx, workspace.slug, ["a@example.test", "b@example.test"], "member");
     expect(sent).toHaveLength(2);
     for (const item of sent) {
       expect(item.expiresAt.getTime()).toBe(FIXED_NOW.getTime() + 7 * 86400_000);
       expect(item.token).not.toBe("");
     }
-    expect((await service.listInvites(ownerCtx, workspace.slug)).map((row) => row.email)).toHaveLength(2);
+    expect((await invitesService.listInvites(ownerCtx, workspace.slug)).map((row) => row.email)).toHaveLength(2);
     expect(sent[0]?.email).toBe("a@example.test");
   });
 
@@ -166,36 +167,36 @@ describe("invites", () => {
     const otherOwner = await createUser();
     const otherWorkspace = await createWorkspace({ ownerId: otherOwner.id });
     const otherCtx: Ctx = { userId: otherOwner.id, memberships: new Map([[otherWorkspace.id, "owner"]]) };
-    await expect(service.invite(otherCtx, workspace.slug, ["c@example.test"], "member")).rejects.toThrow(NotFoundError);
+    await expect(invitesService.invite(otherCtx, workspace.slug, ["c@example.test"], "member")).rejects.toThrow(NotFoundError);
     for (let index = 0; index < 20; index += 1) {
       await createInvite({ workspaceId: workspace.id, invitedBy: ownerCtx.userId });
     }
-    await expect(service.invite(ownerCtx, workspace.slug, ["over@example.test"], "member")).rejects.toThrow(RateLimitError);
-    expect((await service.listInvites(ownerCtx, workspace.slug)).length).toBeGreaterThanOrEqual(20);
+    await expect(invitesService.invite(ownerCtx, workspace.slug, ["over@example.test"], "member")).rejects.toThrow(RateLimitError);
+    expect((await invitesService.listInvites(ownerCtx, workspace.slug)).length).toBeGreaterThanOrEqual(20);
   });
 
   it("resends and revokes owner invites, but not from another workspace", async () => {
     const { workspace, ownerCtx, memberCtx, owner } = await setup();
     const invite = await createInvite({ workspaceId: workspace.id, invitedBy: owner.id });
-    await expect(service.resendInvite(memberCtx, invite.id)).rejects.toThrow(ForbiddenError);
+    await expect(invitesService.resendInvite(memberCtx, invite.id)).rejects.toThrow(ForbiddenError);
     const otherOwner = await createUser();
     await createWorkspace({ ownerId: otherOwner.id });
     const otherCtx: Ctx = { userId: otherOwner.id, memberships: new Map() };
-    await expect(service.revokeInvite(otherCtx, invite.id)).rejects.toThrow(NotFoundError);
-    const resent = await service.resendInvite(ownerCtx, invite.id);
+    await expect(invitesService.revokeInvite(otherCtx, invite.id)).rejects.toThrow(NotFoundError);
+    const resent = await invitesService.resendInvite(ownerCtx, invite.id);
     expect(resent.token).not.toBe("");
-    const revoked = await service.revokeInvite(ownerCtx, invite.id);
+    const revoked = await invitesService.revokeInvite(ownerCtx, invite.id);
     expect(revoked.revokedAt.getTime()).toBe(FIXED_NOW.getTime());
-    await expect(service.revokeInvite(ownerCtx, invite.id)).rejects.toThrow(ValidationError);
+    await expect(invitesService.revokeInvite(ownerCtx, invite.id)).rejects.toThrow(ValidationError);
   });
 
   it("rate limits repeated invite resends per owner", async () => {
     const { workspace, ownerCtx, owner } = await setup();
     const invite = await createInvite({ workspaceId: workspace.id, invitedBy: owner.id });
     for (let index = 0; index < 20; index += 1) {
-      await service.resendInvite(ownerCtx, invite.id);
+      await invitesService.resendInvite(ownerCtx, invite.id);
     }
-    await expect(service.resendInvite(ownerCtx, invite.id)).rejects.toThrow(RateLimitError);
+    await expect(invitesService.resendInvite(ownerCtx, invite.id)).rejects.toThrow(RateLimitError);
   });
 });
 
