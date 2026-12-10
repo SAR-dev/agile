@@ -6,7 +6,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { type Option, OptionPicker, type PickerProps } from "./option-picker";
-import type { IssuePerson, ParentOption, SprintOption } from "./types";
+import type { ComponentOption, IssuePerson, ParentOption, ReleaseOption, SprintOption } from "./types";
 
 export function AssigneePicker({ users = [], ...props }: PickerProps<string> & { users?: IssuePerson[] }) {
   const t = useTranslations("issues");
@@ -43,6 +43,24 @@ export function SprintPicker({ sprints = [], ...props }: PickerProps<string> & {
     ),
   }));
   return <OptionPicker label={t("sprint")} options={options} {...props} />;
+}
+
+export function ReleasePicker({ releases = [], ...props }: PickerProps<string> & { releases?: ReleaseOption[] }) {
+  const t = useTranslations("issues");
+  const options: Option<string>[] = [
+    { value: "", label: t("none") },
+    ...releases.map((release) => ({ value: release.id, label: release.name })),
+  ];
+  return <OptionPicker label={t("release")} options={options} {...props} />;
+}
+
+export function ComponentPicker({ components = [], ...props }: PickerProps<string> & { components?: ComponentOption[] }) {
+  const t = useTranslations("issues");
+  const options: Option<string>[] = [
+    { value: "", label: t("none") },
+    ...components.map((component) => ({ value: component.id, label: component.name })),
+  ];
+  return <OptionPicker label={t("component")} options={options} {...props} />;
 }
 
 export function ParentPicker({ parents = [], ...props }: PickerProps<string> & { parents?: ParentOption[] }) {

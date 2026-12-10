@@ -155,6 +155,62 @@
       "when": 1796910824917,
       "tag": "0021_oidc_subject_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796913221364,
+      "tag": "0022_custom_statuses",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796913699119,
+      "tag": "0023_drop_issue_status_enum",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796914573701,
+      "tag": "0024_issue_types_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796914584892,
+      "tag": "0025_issue_field_values_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796915267166,
+      "tag": "0026_drop_issue_type_enum",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796916647833,
+      "tag": "0027_releases_components",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796916700000,
+      "tag": "0028_releases_components_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796917992758,
+      "tag": "0029_saved_filter_sharing",
+      "breakpoints": true
     }
   ]
 }

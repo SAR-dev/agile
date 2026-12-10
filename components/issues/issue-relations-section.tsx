@@ -10,7 +10,6 @@ import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
-import { toIssueType, toStatus } from "@/components/issues/pickers/types";
 import type { IssueDetail } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 
@@ -27,8 +26,12 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
     projectKey: child.projectKey,
     number: child.number,
     title: child.title,
-    status: toStatus(child.status),
-    type: toIssueType(child.type),
+    status: child.status,
+    statusName: child.statusName,
+    category: child.category,
+    type: child.type,
+    typeName: child.typeName,
+    typeColor: child.typeColor,
     points: child.points ?? undefined,
     assignee: child.assignee ?? undefined,
   }));
@@ -42,7 +45,9 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
       projectKey: linked.projectKey,
       number: linked.number,
       title: linked.title,
-      status: toStatus(linked.status),
+      status: linked.status,
+      statusName: linked.statusName,
+      category: linked.category,
     });
     if (!groups.includes(group)) groups.push(group);
   }
@@ -72,7 +77,7 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
         workspaceId={workspaceId}
         projectKey={issue.projectKey}
         defaultParentId={issue.id}
-        defaultType={issue.type === "epic" ? "task" : "subtask"}
+        defaultType={issue.typeParentRule === "none" ? "task" : "subtask"}
       />
       <LinkIssueDialog
         open={linkOpen}

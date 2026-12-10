@@ -1,11 +1,12 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { issues as I } from "@/db/schema/issues";
-import { labels as L } from "@/db/schema/projects";
+import { labels as L, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
-import { memberships as M } from "@/db/schema/workspaces";
+import { issueTypes as IT, memberships as M } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { ValidationError } from "@/lib/errors";
-import type { Row, Tx } from "./types";
+import type { ParentRule } from "@/lib/workspaces/issue-types";
+import type { Tx } from "./types";
 
 export function plainText(value: unknown): string {
   if (typeof value === "string") return value;
@@ -37,21 +38,40 @@ export async function validateLabels(tx: Tx, labelIds: string[], projectId: stri
   if (rows.length !== unique.length) throw new ValidationError("Labels must belong to the issue's project", { labelIds: "invalid" });
 }
 
-export async function validateParent(tx: Tx, type: Row["type"], parentId: string | null, projectId: string, currentId?: string) {
-  if (type === "epic" && parentId) throw new ValidationError("An epic cannot have a parent", { parentId: "invalid" });
-  if (type === "subtask" && !parentId) throw new ValidationError("A subtask needs a parent", { parentId: "required" });
-  if (type === "epic" || !parentId) return;
+export async function validateParent(
+  tx: Tx,
+  type: { key: string; name: string; parentRule: ParentRule },
+  parentId: string | null,
+  projectId: string,
+  currentId?: string,
+) {
+  if (type.parentRule === "none" && parentId) {
+    throw new ValidationError(`${type.name} cannot have a parent`, { parentId: "invalid" });
+  }
+  if (type.parentRule === "subtask" && !parentId) {
+    throw new ValidationError(`${type.name} needs a parent`, { parentId: "required" });
+  }
+  if (type.parentRule === "none" || !parentId) return;
   if (parentId === currentId) throw new ValidationError("An issue cannot be its own parent", { parentId: "invalid" });
   const parent = await one(
     tx
-      .select({ type: I.type, projectId: I.projectId })
+      .select({ typeId: I.typeId, projectId: I.projectId })
       .from(I)
       .where(and(eq(I.id, parentId), isNull(I.deletedAt)))
       .limit(1),
   );
   if (!parent || parent.projectId !== projectId) throw new ValidationError("Parent must be in the same project", { parentId: "invalid" });
-  const valid = type === "subtask" ? ["story", "task", "bug"].includes(parent.type) : parent.type === "epic";
-  if (!valid) throw new ValidationError("Invalid parent type for this issue", { parentId: "invalid" });
+  const expected: ParentRule | null = type.parentRule === "subtask" ? "epic_child" : type.parentRule === "epic_child" ? "none" : null;
+  if (expected) {
+    const [parentType] = await tx
+      .select({ parentRule: IT.parentRule })
+      .from(IT)
+      .where(eq(IT.id, parent.typeId ?? ""))
+      .limit(1);
+    if (!parentType || parentType.parentRule !== expected) {
+      throw new ValidationError("Invalid parent type for this issue", { parentId: "invalid" });
+    }
+  }
   let cursor: string | null = parentId;
   for (let depth = 0; cursor && depth < 20; depth += 1) {
     if (cursor === currentId) throw new ValidationError("Parent cycle detected", { parentId: "invalid" });
@@ -62,7 +82,7 @@ export async function validateParent(tx: Tx, type: Row["type"], parentId: string
 
 export async function validateRefs(
   tx: Tx,
-  input: { assigneeId?: string | null; sprintId?: string | null },
+  input: { assigneeId?: string | null; sprintId?: string | null; releaseId?: string | null; componentId?: string | null },
   projectId: string,
   workspaceId: string,
 ) {
@@ -85,5 +105,25 @@ export async function validateRefs(
         .limit(1),
     );
     if (!sprint) throw new ValidationError("Sprint must belong to the project", { sprintId: "invalid" });
+  }
+  if (input.releaseId) {
+    const release = await one(
+      tx
+        .select({ id: PR.id })
+        .from(PR)
+        .where(and(eq(PR.id, input.releaseId), eq(PR.projectId, projectId)))
+        .limit(1),
+    );
+    if (!release) throw new ValidationError("Release must belong to the project", { releaseId: "invalid" });
+  }
+  if (input.componentId) {
+    const component = await one(
+      tx
+        .select({ id: PC.id })
+        .from(PC)
+        .where(and(eq(PC.id, input.componentId), eq(PC.projectId, projectId)))
+        .limit(1),
+    );
+    if (!component) throw new ValidationError("Component must belong to the project", { componentId: "invalid" });
   }
 }

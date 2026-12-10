@@ -1,12 +1,18 @@
-import { and, desc, eq, ilike, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { issues as I } from "@/db/schema/issues";
-import { projects as P } from "@/db/schema/projects";
+import { issues as I, issueFieldValues as IFV, issueLabels as IL } from "@/db/schema/issues";
+import { labels as L, projects as P, projectComponents as PC, projectFields as PF, projectReleases as PR } from "@/db/schema/projects";
+import { sprints as S } from "@/db/schema/sprints";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
+import { issueTypes as IT, memberships as M, statuses as ST } from "@/db/schema/workspaces";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
+import { typesByKey } from "@/lib/workspaces/issue-types";
+import type { StatusCategory } from "@/lib/workspaces/statuses";
+import { coerceFieldValue, type ParsedSearch, parseSearchQuery } from "./query";
 
 /** URL-driven filters shared by the search page and the command palette. */
 export type SearchFilters = {
@@ -27,16 +33,19 @@ export type SearchInput = {
   pageLimit?: number;
 };
 
-type IssueRow = typeof I.$inferSelect;
-
 export type IssueHit = {
   id: string;
   projectKey: string;
   number: number;
   key: string;
   title: string;
-  status: IssueRow["status"];
-  type: IssueRow["type"];
+  status: string;
+  statusName: string;
+  category: StatusCategory;
+  /** Issue type key (stable slug). */
+  type: string;
+  typeName: string;
+  typeColor: string;
   assignee: { id: string; name: string } | null;
   projectName: string;
   snippet: string;
@@ -61,12 +70,10 @@ export type PaletteData = {
   projects: { key: string; name: string }[];
   people: { id: string; name: string }[];
   firstProjectKey: string | null;
-  issues: { id: string; key: string; title: string; status: IssueRow["status"] }[];
+  issues: { id: string; key: string; title: string; status: string }[];
   pages: { id: string; title: string; spaceKey: string }[];
 };
 
-const ISSUE_TYPES = ["epic", "story", "task", "bug", "subtask"] as const;
-const ISSUE_STATUSES = ["todo", "in_progress", "done"] as const;
 const MAX_TERMS = 8;
 const MAX_TERM_LENGTH = 40;
 const SNIPPET_LENGTH = 160;
@@ -142,6 +149,172 @@ function limitOf(value: number | undefined, fallback: number): number {
   return Math.min(Math.max(value ?? fallback, 1), 50);
 }
 
+const SPRINT_STATES = ["planned", "active", "completed"] as const;
+
+/**
+ * Resolves the name-based JQL-lite model to SQL conditions. Every lookup is
+ * workspace-scoped; an unresolvable name matches nothing (`false`) rather
+ * than silently widening the search.
+ */
+async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: ParsedSearch): Promise<(SQL | undefined)[]> {
+  const conditions: (SQL | undefined)[] = [];
+
+  if (parsed.issueKey) {
+    conditions.push(eq(P.key, parsed.issueKey.projectKey), eq(I.number, parsed.issueKey.number));
+  }
+  if (parsed.status) conditions.push(eq(ST.key, parsed.status));
+  if (parsed.category) conditions.push(eq(ST.category, parsed.category));
+  if (parsed.type) {
+    const byKey = await typesByKey(workspaceId);
+    const found = byKey.get(parsed.type);
+    conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
+  }
+  if (parsed.assignee) {
+    if (parsed.assignee.toLowerCase() === "me") {
+      conditions.push(eq(I.assigneeId, ctx.userId));
+    } else {
+      const people = await db
+        .select({ id: U.id })
+        .from(U)
+        .innerJoin(M, eq(M.userId, U.id))
+        .where(and(eq(M.workspaceId, workspaceId), sql`lower(${U.name}) = lower(${parsed.assignee})`));
+      conditions.push(
+        people.length > 0
+          ? inArray(
+              I.assigneeId,
+              people.map((p) => p.id),
+            )
+          : sql`false`,
+      );
+    }
+  }
+  for (const label of parsed.labels) {
+    conditions.push(
+      inArray(
+        I.id,
+        db
+          .select({ id: IL.issueId })
+          .from(IL)
+          .innerJoin(L, eq(IL.labelId, L.id))
+          .innerJoin(P, eq(L.projectId, P.id))
+          .where(and(eq(P.workspaceId, workspaceId), sql`lower(${L.name}) = lower(${label})`)),
+      ),
+    );
+  }
+  if (parsed.sprint) {
+    if ((SPRINT_STATES as readonly string[]).includes(parsed.sprint)) {
+      conditions.push(eq(S.state, parsed.sprint as (typeof SPRINT_STATES)[number]));
+    } else {
+      const sprints = await db
+        .select({ id: S.id })
+        .from(S)
+        .innerJoin(P, eq(P.id, S.projectId))
+        .where(and(eq(P.workspaceId, workspaceId), sql`lower(${S.name}) = lower(${parsed.sprint})`));
+      conditions.push(
+        sprints.length > 0
+          ? inArray(
+              I.sprintId,
+              sprints.map((row) => row.id),
+            )
+          : sql`false`,
+      );
+    }
+  }
+  if (parsed.release) {
+    const rows = await db
+      .select({ id: PR.id })
+      .from(PR)
+      .innerJoin(P, eq(P.id, PR.projectId))
+      .where(and(eq(P.workspaceId, workspaceId), sql`lower(${PR.name}) = lower(${parsed.release})`));
+    conditions.push(
+      rows.length > 0
+        ? inArray(
+            I.releaseId,
+            rows.map((row) => row.id),
+          )
+        : sql`false`,
+    );
+  }
+  if (parsed.component) {
+    const rows = await db
+      .select({ id: PC.id })
+      .from(PC)
+      .innerJoin(P, eq(P.id, PC.projectId))
+      .where(and(eq(P.workspaceId, workspaceId), sql`lower(${PC.name}) = lower(${parsed.component})`));
+    conditions.push(
+      rows.length > 0
+        ? inArray(
+            I.componentId,
+            rows.map((row) => row.id),
+          )
+        : sql`false`,
+    );
+  }
+  if (parsed.parent) {
+    const keyMatch = /^([A-Za-z][A-Za-z0-9]*)-(\d+)$/.exec(parsed.parent);
+    if (keyMatch?.[1] && keyMatch[2]) {
+      const parents = await db
+        .select({ id: I.id })
+        .from(I)
+        .innerJoin(P, eq(P.id, I.projectId))
+        .where(
+          and(eq(P.workspaceId, workspaceId), eq(P.key, keyMatch[1].toUpperCase()), eq(I.number, Number(keyMatch[2])), isNull(I.deletedAt)),
+        );
+      conditions.push(parents[0] ? eq(I.parentId, parents[0].id) : sql`false`);
+    } else {
+      const parents = await db
+        .select({ id: I.id })
+        .from(I)
+        .innerJoin(P, eq(P.id, I.projectId))
+        .where(and(eq(P.workspaceId, workspaceId), ilike(I.title, parsed.parent), isNull(I.deletedAt)));
+      conditions.push(
+        parents.length > 0
+          ? inArray(
+              I.parentId,
+              parents.map((row) => row.id),
+            )
+          : sql`false`,
+      );
+    }
+  }
+  if (parsed.due) {
+    const today = now().toISOString().slice(0, 10);
+    const plusDays = (days: number) => {
+      const date = new Date(`${today}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + days);
+      return date.toISOString().slice(0, 10);
+    };
+    if (parsed.due === "overdue") conditions.push(sql`${I.dueDate} < ${today}`, sql`${ST.category} <> 'done'`);
+    else if (parsed.due === "none") conditions.push(isNull(I.dueDate));
+    else if (parsed.due === "today") conditions.push(eq(I.dueDate, today));
+    else if (parsed.due === "week") conditions.push(sql`${I.dueDate} >= ${today}`, sql`${I.dueDate} <= ${plusDays(7)}`);
+    else conditions.push(eq(I.dueDate, parsed.due));
+  }
+  for (const field of parsed.fields) {
+    const defs = await db
+      .select({ id: PF.id, kind: PF.kind })
+      .from(PF)
+      .innerJoin(P, eq(P.id, PF.projectId))
+      .where(and(eq(P.workspaceId, workspaceId), eq(PF.key, field.key)));
+    const checks = defs.flatMap((def) => {
+      const coerced = coerceFieldValue(def.kind, field.value);
+      return coerced.ok
+        ? [
+            inArray(
+              I.id,
+              db
+                .select({ id: IFV.issueId })
+                .from(IFV)
+                .where(and(eq(IFV.fieldId, def.id), sql`${IFV.value} = ${JSON.stringify(coerced.value)}::jsonb`)),
+            ),
+          ]
+        : [];
+    });
+    conditions.push(checks.length > 0 ? or(...checks) : sql`false`);
+  }
+  return conditions;
+}
+
 /**
  * Workspace-scoped full-text search across issues and wiki pages.
  * Uses the generated `search_vector` columns (GIN indexed) with a substring
@@ -155,17 +328,22 @@ export async function globalSearch(
 ): Promise<{ issues: IssueHit[]; pages: PageHit[] }> {
   assertCan(ctx, "issue:view", { workspaceId });
   const q = (input.q ?? "").trim();
+  const parsed = parseSearchQuery(q);
+  const text = parsed.text;
   const filters = input.filters ?? {};
   const owner = isOwnerIn(ctx, workspaceId);
 
   const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
-  if (q) issueConditions.push(issueMatchSql(q));
+  if (text) issueConditions.push(issueMatchSql(text));
+  issueConditions.push(...(await parsedConditions(ctx, workspaceId, parsed)));
   if (filters.project) issueConditions.push(eq(P.key, filters.project));
-  if (filters.type && (ISSUE_TYPES as readonly string[]).includes(filters.type)) {
-    issueConditions.push(eq(I.type, filters.type as (typeof ISSUE_TYPES)[number]));
+  if (filters.type) {
+    const byKey = await typesByKey(workspaceId);
+    const found = byKey.get(filters.type);
+    issueConditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
-  if (filters.status && (ISSUE_STATUSES as readonly string[]).includes(filters.status)) {
-    issueConditions.push(eq(I.status, filters.status as (typeof ISSUE_STATUSES)[number]));
+  if (filters.status) {
+    issueConditions.push(eq(ST.key, filters.status));
   }
   if (filters.assignee && UUID.test(filters.assignee)) issueConditions.push(eq(I.assigneeId, filters.assignee));
 
@@ -179,7 +357,7 @@ export async function globalSearch(
   if (q) pageConditions.push(pageMatchSql(q));
   if (filters.space) pageConditions.push(eq(SP.key, filters.space));
 
-  const issueOrder = q ? [issueRankSql(q), desc(I.updatedAt)] : [desc(I.updatedAt)];
+  const issueOrder = text ? [issueRankSql(text), desc(I.updatedAt)] : [desc(I.updatedAt)];
   const pageOrder = q ? [pageRankSql(q), desc(PG.updatedAt)] : [desc(PG.updatedAt)];
 
   const [issueRows, pageRows] = await Promise.all([
@@ -188,8 +366,12 @@ export async function globalSearch(
         id: I.id,
         number: I.number,
         title: I.title,
-        status: I.status,
-        type: I.type,
+        status: ST.key,
+        statusName: ST.name,
+        category: ST.category,
+        type: IT.key,
+        typeName: IT.name,
+        typeColor: IT.color,
         assigneeId: I.assigneeId,
         updatedAt: I.updatedAt,
         descriptionText: I.descriptionText,
@@ -199,6 +381,9 @@ export async function globalSearch(
       })
       .from(I)
       .innerJoin(P, eq(I.projectId, P.id))
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .innerJoin(IT, eq(IT.id, I.typeId))
+      .leftJoin(S, eq(S.id, I.sprintId))
       .leftJoin(U, eq(U.id, I.assigneeId))
       .where(and(...issueConditions))
       .orderBy(...issueOrder)
@@ -234,10 +419,14 @@ export async function globalSearch(
       key: formatIssueKey(row.projectKey, row.number),
       title: row.title,
       status: row.status,
+      statusName: row.statusName,
+      category: row.category,
       type: row.type,
+      typeName: row.typeName,
+      typeColor: row.typeColor,
       assignee: row.assigneeId && row.assigneeName ? { id: row.assigneeId, name: row.assigneeName } : null,
       projectName: row.projectName,
-      snippet: snippetOf(row.descriptionText, q),
+      snippet: snippetOf(row.descriptionText, text),
       updatedAt: row.updatedAt,
     })),
     pages: pageRows.map((row) => ({

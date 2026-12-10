@@ -287,7 +287,7 @@ export function PageViewClient(props: PageViewClientProps) {
                   <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
                     <IssueChip issueKey={issue.key} />
                     <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
-                    <StatusLozenge status={issue.status} />
+                    <StatusLozenge category={issue.category} label={issue.statusName} />
                   </li>
                 ))}
               </ul>

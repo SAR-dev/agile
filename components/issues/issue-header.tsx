@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { archiveIssueAction } from "@/app/actions/issues";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { InlineTitle } from "@/components/issues/inline-title";
-import { toIssueType } from "@/components/issues/pickers/types";
 import { WatchButton } from "@/components/issues/watch-button";
 import {
   AlertDialog,
@@ -64,7 +63,7 @@ export function IssueHeader({
   return (
     <>
       <header className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-        <TypeDot type={toIssueType(issue.type)} />
+        <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
         <IssueKey projectKey={issue.projectKey} number={issue.number} />
         <BlockedBadge count={issue.blocked ? 1 : 0} />
         <InlineTitle value={issue.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />

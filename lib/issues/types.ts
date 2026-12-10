@@ -1,6 +1,8 @@
 import type { db } from "@/db/index";
 import type { issueEvents as IE } from "@/db/schema/issues";
 import { issues as I } from "@/db/schema/issues";
+import type { ParentRule } from "@/lib/workspaces/issue-types";
+import type { StatusCategory } from "@/lib/workspaces/statuses";
 
 export type Row = Pick<typeof I.$inferSelect, keyof typeof LIST>;
 export type DetailRow = Row & {
@@ -20,14 +22,16 @@ export const LIST = {
   projectId: I.projectId,
   createdAt: I.createdAt,
   number: I.number,
-  type: I.type,
+  typeId: I.typeId,
   parentId: I.parentId,
   title: I.title,
-  status: I.status,
+  statusId: I.statusId,
   priority: I.priority,
   assigneeId: I.assigneeId,
   reporterId: I.reporterId,
   sprintId: I.sprintId,
+  releaseId: I.releaseId,
+  componentId: I.componentId,
   estimate: I.estimate,
   rank: I.rank,
   updatedAt: I.updatedAt,
@@ -40,11 +44,35 @@ export const DETAIL = {
   resolvedAt: I.resolvedAt,
 };
 export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
+/**
+ * Resolved (id/key-based) filter model executed in SQL by `listIssues` — the
+ * one execution path for the issues list, board server loads and search.
+ * Name-based queries (JQL-lite) are resolved to this shape before execution.
+ */
 export type IssueFilters = {
-  status?: Row["status"];
-  type?: Row["type"];
+  status?: string;
+  category?: StatusCategory;
+  /** Exclude done-category issues (the "open" chip). */
+  openOnly?: boolean;
+  type?: string;
   assigneeId?: string | null;
+  unassigned?: boolean;
   sprintId?: string | null;
+  sprintState?: "planned" | "active" | "completed";
+  releaseId?: string | null;
+  componentId?: string | null;
+  parentId?: string;
+  /** Issues carrying at least one of these labels. */
+  labelIds?: string[];
+  priorities?: string[];
+  blockedOnly?: boolean;
+  dueFrom?: string;
+  dueTo?: string;
+  /** Due strictly before this ISO date (overdue windows). */
+  dueBefore?: string;
+  noDueDate?: boolean;
+  /** Custom-field equality checks (typed values, compared as jsonb). */
+  customEquals?: { fieldId: string; value: unknown }[];
   search?: string;
   limit?: number;
   before?: string;
@@ -56,8 +84,15 @@ type Base = {
   projectKey: string;
   number: number;
   title: string;
-  type: Row["type"];
-  status: Row["status"];
+  /** Issue type key (stable slug), its display name, and its dot colour token. */
+  type: string;
+  typeName: string;
+  typeColor: string;
+  typeParentRule: ParentRule;
+  /** Status key (stable slug), its display name, and its reporting category. */
+  status: string;
+  statusName: string;
+  category: StatusCategory;
   priority: Row["priority"];
 };
 type Meta = {
@@ -68,6 +103,10 @@ type Meta = {
   epicTitle: string | null;
   sprintId: string | null;
   sprintName: string | null;
+  releaseId: string | null;
+  releaseName: string | null;
+  componentId: string | null;
+  componentName: string | null;
   /** Fractional index inside its list; needed to re-order without a full reload. */
   rank: string | null;
   updatedAt: string;
@@ -78,6 +117,8 @@ type Meta = {
 type Extra = {
   description: string;
   descriptionJson: Record<string, unknown> | null;
+  /** Custom field values by field id (detail views only). */
+  customFields: Record<string, unknown>;
   dueDate: string | null;
   /** When the issue first reached `done`, not the last time anything changed. */
   resolvedAt: string | null;
@@ -104,13 +145,28 @@ const _RELATION_STORAGE: Record<LinkRelation, { source: "self" | "other"; type: 
   "is duplicated by": { source: "other", type: "duplicates" },
 };
 
-export type LinkableIssue = { id: string; projectKey: string; number: number; title: string; status: Row["status"]; type: Row["type"] };
+export type LinkableIssue = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  status: string;
+  statusName: string;
+  category: StatusCategory;
+  type: string;
+  typeName: string;
+  typeColor: string;
+};
 
 export type CreateIssueOptions = {
   projects: { key: string; name: string }[];
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string }[];
+  types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
+  fields: import("@/lib/projects/fields").ProjectFieldView[];
+  releases: { id: string; name: string }[];
+  components: { id: string; name: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
 };
 

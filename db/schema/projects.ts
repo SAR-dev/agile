@@ -1,6 +1,7 @@
-import { index, integer, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
-import { starTarget } from "./enums";
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
+import { fieldKind, releaseState, starTarget } from "./enums";
 import { users } from "./identity";
+import { rankText } from "./rank";
 import { workspaces } from "./workspaces";
 
 export const projects = pgTable(
@@ -34,6 +35,65 @@ export const labels = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("labels_project_name_uq").on(t.projectId, t.name)],
+);
+
+/** Per-project custom fields (roadmap Phase 2); values live in `issue_field_values`. */
+export const projectFields = pgTable(
+  "project_fields",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    kind: fieldKind("kind").notNull(),
+    required: boolean("required").notNull().default(false),
+    /** Allowed values for `select` fields; null for other kinds. */
+    options: jsonb("options").$type<string[]>(),
+    rank: rankText("rank"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("project_fields_project_key_uq").on(t.projectId, t.key), index("project_fields_project_rank_idx").on(t.projectId, t.rank)],
+);
+
+/** A named release a project ships toward (roadmap Phase 3); issues point at it via `release_id`. */
+export const projectReleases = pgTable(
+  "project_releases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    state: releaseState("state").notNull().default("planned"),
+    startDate: date("start_date"),
+    releaseDate: date("release_date"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("project_releases_project_name_uq").on(t.projectId, t.name),
+    index("project_releases_project_state_idx").on(t.projectId, t.state),
+  ],
+);
+
+/** A sub-area of the product a project owns (roadmap Phase 3); issues point at it via `component_id`. */
+export const projectComponents = pgTable(
+  "project_components",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    leadId: uuid("lead_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("project_components_project_name_uq").on(t.projectId, t.name), index("project_components_project_idx").on(t.projectId)],
 );
 
 export const stars = pgTable(

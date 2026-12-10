@@ -6,6 +6,7 @@
 
 export type FrameSection =
   | "home"
+  | "dashboard"
   | "projects"
   | "search"
   | "notifications"
@@ -15,6 +16,7 @@ export type FrameSection =
   | "epics"
   | "sprints"
   | "sprint-report"
+  | "roadmap"
   | "project-settings"
   | "issue"
   | "wiki"
@@ -36,6 +38,7 @@ export function sectionFromPath(pathname: string): FrameSection {
 
   const [area, second, third] = parts.slice(2);
   if (!area) return "home";
+  if (area === "dashboard") return "dashboard";
   if (area === "projects") return "projects";
   if (area === "search") return "search";
   if (area === "notifications") return "notifications";
@@ -48,6 +51,7 @@ export function sectionFromPath(pathname: string): FrameSection {
     if (third === "issues") return "issues";
     if (third === "epics") return "epics";
     if (third === "sprints") return parts[5] ? "sprint-report" : "sprints";
+    if (third === "roadmap") return "roadmap";
     if (third === "settings") return "project-settings";
     return "board";
   }
@@ -85,7 +89,8 @@ export function settingsNavFromPath(pathname: string): string {
   const parts = segments(pathname);
   if (parts[0] !== "w" || parts[2] !== "settings") return "general";
   const first = parts[3];
-  if (first === "members" || first === "invites" || first === "storage" || first === "ai") return first;
+  if (first === "members" || first === "invites" || first === "statuses" || first === "types" || first === "storage" || first === "ai")
+    return first;
   return "general";
 }
 

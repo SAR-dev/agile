@@ -9,7 +9,7 @@ import { importRefs } from "@/db/schema/import";
 import { issues } from "@/db/schema/issues";
 import { labels, projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
-import { memberships } from "@/db/schema/workspaces";
+import { memberships, statuses } from "@/db/schema/workspaces";
 import { importJiraIssues, verifyJiraImport } from "@/lib/import/import-jira";
 import { resolveImportedKey } from "@/lib/import/old-keys";
 import type { CsvIssue } from "@/lib/import/sources/jira-csv";
@@ -200,7 +200,11 @@ describe("Jira CSV import", () => {
       .where(eq(issues.projectId, project?.id ?? ""));
     expect(row?.createdAt.toISOString()).toBe("2020-01-02T03:04:05.000Z");
     expect(row?.updatedAt.toISOString()).toBe("2021-02-03T04:05:06.000Z");
-    expect(row?.status).toBe("done");
+    const [statusRow] = await db
+      .select()
+      .from(statuses)
+      .where(eq(statuses.id, row?.statusId ?? ""));
+    expect(statusRow?.key).toBe("done");
     expect(row?.priority).toBe("high");
   });
 });

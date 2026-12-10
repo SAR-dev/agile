@@ -12,11 +12,16 @@ import { getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail } from "@/lib/issues/types";
 import { listWorklogs, type WorklogView } from "@/lib/issues/worklogs";
 import { type Ctx, can } from "@/lib/permissions/can";
+import { type ComponentView, listComponents } from "@/lib/projects/components";
+import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
+import { listReleases, type ReleaseView } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import type { PageBacklinkView } from "@/lib/wiki/types";
+import { type IssueTypeView, listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 
 /**
  * Everything the issue view needs, for both the full page and the side sheet.
@@ -38,6 +43,11 @@ export type IssueViewData = {
   parents: { id: string; projectKey: string; number: number; title: string }[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  statuses: StatusView[];
+  types: IssueTypeView[];
+  fields: ProjectFieldView[];
+  releases: ReleaseView[];
+  components: ComponentView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
   breadcrumb: string[];
 };
@@ -85,7 +95,22 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
   const project = await projectService.getScoped(ctx, workspace.id, projectKey);
   const issue = await getByKey(ctx, workspace.id, key);
 
-  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, worklogViews, aiConfig] = await Promise.all([
+  const [
+    members,
+    labels,
+    sprintRows,
+    candidates,
+    comments,
+    attachmentViews,
+    mentionedIn,
+    worklogViews,
+    workspaceStatuses,
+    workspaceTypes,
+    projectFieldsList,
+    projectReleases,
+    projectComponentsList,
+    aiConfig,
+  ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -98,6 +123,11 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     listAttachmentsForIssue(ctx, issue.id).catch(() => []),
     issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
     listWorklogs(ctx, workspace.id, key).catch(() => [] as WorklogView[]),
+    listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
+    listTypes(ctx, workspace.id).catch(() => [] as IssueTypeView[]),
+    listFields(ctx, workspace.id, project.key).catch(() => [] as ProjectFieldView[]),
+    listReleases(ctx, workspace.id, project.key).catch(() => [] as ReleaseView[]),
+    listComponents(ctx, workspace.id, project.key).catch(() => [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
   ]);
 
@@ -105,7 +135,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
 
   // The real parent, even when it falls outside the candidate list the picker gets.
   const parents = candidates
-    .filter((candidate) => candidate.id !== issue.id && (candidate.type === "epic" || issue.type === "subtask"))
+    .filter((candidate) => candidate.id !== issue.id && (candidate.typeParentRule === "none" || issue.typeParentRule === "subtask"))
     .map((candidate) => ({
       id: candidate.id,
       projectKey: candidate.projectKey,
@@ -131,6 +161,11 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     parents,
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
+    statuses: workspaceStatuses,
+    types: workspaceTypes,
+    fields: projectFieldsList,
+    releases: projectReleases,
+    components: projectComponentsList,
     discussion: {
       comments: threadComments,
       members: members.map(({ id, name, email }) => ({ id, name, email })),

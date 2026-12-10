@@ -7,7 +7,7 @@ import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-chan
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { IssueKey } from "@/components/ui/issue-meta";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatDate } from "@/lib/format/date";
@@ -29,7 +29,8 @@ type ReportIssue = {
   number: number;
   title: string;
   points: number | null;
-  status: StatusKey;
+  statusName: string;
+  category: StatusCategory;
   blocked: boolean;
 };
 
@@ -48,7 +49,7 @@ async function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: str
             {issue.title}
           </Link>
           <span className="font-mono text-xs text-muted-foreground">{t("points", { points: String(issue.points) })}</span>
-          <StatusLozenge status={issue.status} />
+          <StatusLozenge category={issue.category} label={issue.statusName} />
         </li>
       ))}
     </ul>

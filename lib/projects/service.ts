@@ -4,7 +4,7 @@ import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { labels, projects, stars } from "@/db/schema/projects";
 import { spaces } from "@/db/schema/wiki";
-import { memberships } from "@/db/schema/workspaces";
+import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -47,7 +47,8 @@ export async function openIssueCounts(ctx: Ctx, workspaceId: string): Promise<Ma
     .select({ key: projects.key, open: count(issues.id) })
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))
-    .where(and(eq(projects.workspaceId, workspaceId), isNull(issues.deletedAt), ne(issues.status, "done")))
+    .innerJoin(ST, eq(ST.id, issues.statusId))
+    .where(and(eq(projects.workspaceId, workspaceId), isNull(issues.deletedAt), ne(ST.category, "done")))
     .groupBy(projects.key);
   return new Map(rows.map((row) => [row.key, row.open]));
 }

@@ -3,12 +3,20 @@
 import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
 import { IssueChip } from "./issue-chip";
 
 export type IssueRelation = "blocks" | "is blocked by" | "relates to" | "duplicates" | "is duplicated by";
-export type LinkedIssue = { id: string; projectKey: string; number: number; title: string; status: StatusKey };
+export type LinkedIssue = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  status: string;
+  statusName: string;
+  category: StatusCategory;
+};
 export type LinkGroup = { relation: IssueRelation; issues: LinkedIssue[] };
 
 const RELATION_KEYS: Record<
@@ -70,7 +78,8 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
                   projectKey={issue.projectKey}
                   number={issue.number}
                   title={issue.title}
-                  status={issue.status}
+                  category={issue.category}
+                  statusName={issue.statusName}
                   onClick={onOpen ? () => onOpen(issue) : undefined}
                 />
                 {onRemove ? (

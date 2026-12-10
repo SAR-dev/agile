@@ -4,6 +4,7 @@ import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { projects, stars } from "@/db/schema/projects";
 import { pageDailyViews, pageDrafts, pageIssueRefs, pagePermissions, pages, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx, can, type Resource } from "@/lib/permissions/can";
@@ -93,9 +94,17 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
   let related: RelatedIssue[] = [];
   if (refs.length) {
     const rows = await db
-      .select({ projectKey: projects.key, number: issues.number, title: issues.title, status: issues.status })
+      .select({
+        projectKey: projects.key,
+        number: issues.number,
+        title: issues.title,
+        statusKey: ST.key,
+        statusName: ST.name,
+        category: ST.category,
+      })
       .from(issues)
       .innerJoin(projects, eq(projects.id, issues.projectId))
+      .innerJoin(ST, eq(ST.id, issues.statusId))
       .where(
         and(
           eq(projects.workspaceId, workspaceId),
@@ -108,7 +117,9 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
       projectKey: r.projectKey,
       number: r.number,
       title: r.title,
-      status: r.status,
+      status: r.statusKey,
+      statusName: r.statusName,
+      category: r.category,
     }));
   }
 

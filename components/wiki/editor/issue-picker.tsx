@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { searchLinkableIssuesAction } from "@/app/actions/issues";
-import { toIssueType } from "@/components/issues/pickers/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
@@ -77,10 +76,10 @@ export function IssuePicker({
               onClick={() => pick(issue)}
               className="flex h-9 items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
             >
-              <TypeDot type={toIssueType(issue.type)} />
+              <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
               <IssueKey projectKey={issue.projectKey} number={issue.number} />
               <span className="min-w-0 flex-1 truncate">{issue.title}</span>
-              <StatusLozenge status={issue.status} />
+              <StatusLozenge category={issue.category} label={issue.statusName} />
             </button>
           ))}
           {!loading && results.length === 0 ? (

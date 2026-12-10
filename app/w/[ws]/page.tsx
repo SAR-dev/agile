@@ -57,7 +57,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const starredSpaces = new Set(starredSpaceIds);
 
   const assigned = issues
-    .filter((issue) => issue.status !== "done" && issue.assignee?.id === (user?.id ?? ""))
+    .filter((issue) => issue.category !== "done" && issue.assignee?.id === (user?.id ?? ""))
     .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
   const assignedGroups = activeProjects
     .map((project) => ({ project, issues: assigned.filter((issue) => issue.projectKey === project.key) }))
@@ -73,7 +73,8 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
       projectKey: issue.projectKey,
       number: issue.number,
       title: issue.title,
-      status: issue.status,
+      statusName: issue.statusName,
+      category: issue.category,
       type: issue.type,
       meta: formatDate(issue.updatedAt, locale),
     }));
@@ -115,12 +116,12 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                           href={`${base}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
                           className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
                         >
-                          <TypeDot type={issue.type} />
+                          <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
                           <IssueKey projectKey={issue.projectKey} number={issue.number} />
                           <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
                           <PriorityIcon priority={issue.priority} />
                           {sprint ? <Lozenge tone="neutral">{sprint}</Lozenge> : null}
-                          <StatusLozenge status={issue.status} />
+                          <StatusLozenge category={issue.category} label={issue.statusName} />
                         </Link>
                       );
                     })}

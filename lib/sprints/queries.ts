@@ -4,6 +4,7 @@ import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { daysUntil } from "@/lib/time";
 import type { ActiveSprintCard, ActiveSprintView, SprintStats } from "./types";
@@ -28,11 +29,12 @@ export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey:
   if (!sprint) return null;
   const [stats] = await db
     .select({
-      incomplete: count(sql`case when ${I.status} <> 'done' then 1 end`),
+      incomplete: count(sql`case when ${ST.category} <> 'done' then 1 end`),
       points: sql<number>`coalesce(sum(${I.estimate}), 0)`.mapWith(Number),
-      completedPoints: sql<number>`coalesce(sum(${I.estimate}) filter (where ${I.status} = 'done'), 0)`.mapWith(Number),
+      completedPoints: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)`.mapWith(Number),
     })
     .from(I)
+    .leftJoin(ST, eq(ST.id, I.statusId))
     .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
   return {
     id: sprint.id,
@@ -57,11 +59,12 @@ export async function listActiveForWorkspace(ctx: Ctx, workspaceId: string): Pro
       startDate: S.startDate,
       endDate: S.endDate,
       committed: sql<number>`coalesce(sum(${I.estimate}), 0)`.mapWith(Number),
-      completed: sql<number>`coalesce(sum(${I.estimate}) filter (where ${I.status} = 'done'), 0)`.mapWith(Number),
+      completed: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)`.mapWith(Number),
     })
     .from(S)
     .innerJoin(P, eq(P.id, S.projectId))
     .leftJoin(I, and(eq(I.sprintId, S.id), isNull(I.deletedAt)))
+    .leftJoin(ST, eq(ST.id, I.statusId))
     .where(and(eq(P.workspaceId, workspaceId), eq(S.state, "active")))
     .groupBy(S.id)
     .orderBy(asc(S.startDate));
@@ -89,13 +92,14 @@ export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: 
       endDate: S.endDate,
       state: S.state,
       issueCount: count(I.id),
-      openCount: sql<number>`count(${I.id}) filter (where ${I.status} <> 'done')`.mapWith(Number),
+      openCount: sql<number>`count(${I.id}) filter (where ${ST.category} <> 'done')`.mapWith(Number),
       committed: sql<number>`coalesce(sum(${I.estimate}), 0)`.mapWith(Number),
-      completed: sql<number>`coalesce(sum(${I.estimate}) filter (where ${I.status} = 'done'), 0)`.mapWith(Number),
+      completed: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)`.mapWith(Number),
     })
     .from(S)
     .innerJoin(P, eq(P.id, S.projectId))
     .leftJoin(I, and(eq(I.sprintId, S.id), isNull(I.deletedAt)))
+    .leftJoin(ST, eq(ST.id, I.statusId))
     .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)))
     .groupBy(S.id)
     // Active first, then planned, then completed; scheduled sprints before undated ones.

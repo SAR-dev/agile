@@ -9,6 +9,7 @@ import { issues } from "@/db/schema/issues";
 import { mentions, notifications } from "@/db/schema/notifications";
 import { stars } from "@/db/schema/projects";
 import { pageIssueRefs, pages } from "@/db/schema/wiki";
+import { statuses } from "@/db/schema/workspaces";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -673,7 +674,15 @@ describe("page view reads", () => {
     expect(view.issues).toHaveLength(1);
     expect(view.issues[0]).toMatchObject({ key: `ENG-${issue.number}`, status: "todo" });
 
-    await db.update(issues).set({ status: "done" }).where(eq(issues.id, issue.id));
+    const [doneStatus] = await db
+      .select({ id: statuses.id })
+      .from(statuses)
+      .where(and(eq(statuses.workspaceId, workspace.id), eq(statuses.key, "done")))
+      .limit(1);
+    await db
+      .update(issues)
+      .set({ statusId: doneStatus?.id ?? "" })
+      .where(eq(issues.id, issue.id));
     expect((await getPage(ownerCtx, workspace.id, space.key, page.id)).issues[0]?.status).toBe("done");
   });
 

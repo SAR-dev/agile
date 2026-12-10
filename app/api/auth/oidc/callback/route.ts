@@ -71,7 +71,7 @@ export async function GET(request: Request) {
   let [user] = await db.select().from(users).where(eq(users.oidcSubject, claims.sub)).limit(1);
   if (!user) {
     const [byEmail] = await db.select().from(users).where(eq(users.email, claims.email)).limit(1);
-    if (byEmail && byEmail.oidcSubject && byEmail.oidcSubject !== claims.sub) return redirectTo(FAILURE);
+    if (byEmail?.oidcSubject && byEmail.oidcSubject !== claims.sub) return redirectTo(FAILURE);
     if (byEmail) {
       await db.update(users).set({ oidcSubject: claims.sub }).where(eq(users.id, byEmail.id));
       user = byEmail;

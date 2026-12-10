@@ -59,7 +59,9 @@ function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, un
     ];
   }
   const base = `/w/${workspace.slug}`;
-  const isProject = ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "project-settings", "issue"].includes(section);
+  const isProject = ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "project-settings", "issue"].includes(
+    section,
+  );
   return [
     { id: "home", label: t("home"), href: base, icon: <Home />, active: section === "home" },
     { id: "issues", label: t("issues"), href: `${base}/projects`, icon: <KanbanSquare />, active: isProject || section === "projects" },
@@ -110,7 +112,7 @@ function sidebarFor({
       ],
     };
   }
-  if (["board", "backlog", "issues", "epics", "sprints", "sprint-report", "project-settings", "issue"].includes(section)) {
+  if (["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "project-settings", "issue"].includes(section)) {
     const project = `${base}/p/${projectKey ?? ""}`;
     return {
       title: t("project"),
@@ -121,6 +123,7 @@ function sidebarFor({
         { id: "issues", label: t("issues"), href: `${project}/issues`, active: section === "issues" },
         { id: "epics", label: t("epics"), href: `${project}/epics`, active: section === "epics" },
         { id: "sprints", label: t("sprints"), href: `${project}/sprints`, active: section === "sprints" || section === "sprint-report" },
+        { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, active: section === "roadmap" },
         { id: "settings", label: t("projectSettings"), href: `${project}/settings`, active: section === "project-settings" },
       ],
     };
@@ -154,6 +157,8 @@ function sidebarFor({
         item("general", t("general"), `${base}/settings`),
         item("members", t("members"), `${base}/settings/members`),
         item("invites", t("invites"), `${base}/settings/invites`),
+        item("statuses", t("statuses"), `${base}/settings/statuses`),
+        item("types", t("types"), `${base}/settings/types`),
         item("storage", t("storage"), `${base}/settings/storage`),
         item("ai", t("ai"), `${base}/settings/ai`),
       ],
@@ -163,6 +168,7 @@ function sidebarFor({
     title: workspace.name,
     items: [
       { id: "home", label: t("home"), href: base, active: section === "home" },
+      { id: "dashboard", label: t("dashboard"), href: `${base}/dashboard`, active: section === "dashboard" },
       { id: "projects", label: t("projects"), href: `${base}/projects`, active: section === "projects" },
       { id: "search", label: t("search"), href: `${base}/search`, active: section === "search" },
       { id: "notifications", label: t("notifications"), href: `${base}/notifications`, active: section === "notifications" },

@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I, issueEvents as IE } from "@/db/schema/issues";
 import { sprintIssueHistory as H } from "@/db/schema/sprints";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { formatDate } from "@/lib/format/date";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { sprintScoped } from "./scoped";
@@ -25,15 +26,17 @@ export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: 
   // Everything that ever belonged to this sprint defines its scope.
   const historyIssueIds = (await db.select({ issueId: H.issueId }).from(H).where(eq(H.sprintId, sprint.id))).map((row) => row.issueId);
   const current = await db
-    .select({ id: I.id, estimate: I.estimate, status: I.status, updatedAt: I.updatedAt })
+    .select({ id: I.id, estimate: I.estimate, category: ST.category, updatedAt: I.updatedAt })
     .from(I)
+    .innerJoin(ST, eq(ST.id, I.statusId))
     .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
   const scope = new Map(current.map((row) => [row.id, row]));
   const missing = [...new Set(historyIssueIds)].filter((id) => !scope.has(id));
   if (missing.length > 0) {
     const rows = await db
-      .select({ id: I.id, estimate: I.estimate, status: I.status, updatedAt: I.updatedAt })
+      .select({ id: I.id, estimate: I.estimate, category: ST.category, updatedAt: I.updatedAt })
       .from(I)
+      .innerJoin(ST, eq(ST.id, I.statusId))
       .where(inArray(I.id, missing));
     for (const row of rows) scope.set(row.id, row);
   }
@@ -51,13 +54,13 @@ export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: 
     .from(IE)
     .where(and(inArray(IE.issueId, issueIds), eq(IE.type, "status_changed")));
   for (const event of events) {
-    if (event.payload.to !== "done") continue;
+    if (event.payload.toCategory !== "done" && event.payload.to !== "done") continue;
     const previous = finishedAt.get(event.issueId);
     if (!previous || event.createdAt < previous) finishedAt.set(event.issueId, event.createdAt);
   }
   for (const id of issueIds) {
     const row = scope.get(id);
-    if (row?.status === "done" && !finishedAt.has(id)) finishedAt.set(id, row.updatedAt);
+    if (row?.category === "done" && !finishedAt.has(id)) finishedAt.set(id, row.updatedAt);
   }
 
   const days: string[] = [];

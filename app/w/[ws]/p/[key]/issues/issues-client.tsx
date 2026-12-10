@@ -2,24 +2,16 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createIssueAction, saveSavedFilterAction } from "@/app/actions/issues";
+import { createIssueAction, deleteSavedFilterAction, saveSavedFilterAction, setSavedFilterSharedAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
-import {
-  type IssuePerson,
-  type LabelOption,
-  type ParentOption,
-  type SprintOption,
-  toIssueType,
-  toPriority,
-  toStatus,
-} from "@/components/issues/pickers/types";
+import { type IssuePerson, type LabelOption, type ParentOption, type SprintOption, toPriority } from "@/components/issues/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 
@@ -37,7 +30,12 @@ export type IssueRow = {
   number: number;
   title: string;
   type: IssueSummary["type"];
+  typeName: IssueSummary["typeName"];
+  typeColor: IssueSummary["typeColor"];
+  typeParentRule: IssueSummary["typeParentRule"];
   status: IssueSummary["status"];
+  statusName: IssueSummary["statusName"];
+  category: IssueSummary["category"];
   priority: IssueSummary["priority"];
   assignee: { id: string; name: string } | null;
   reporter: { id: string; name: string };
@@ -45,6 +43,10 @@ export type IssueRow = {
   labels: { id: string; name: string }[];
   epicTitle: string | null;
   sprintName: string | null;
+  releaseId: string | null;
+  releaseName: string | null;
+  componentId: string | null;
+  componentName: string | null;
   updatedAt: string;
   childDone: number;
   childTotal: number;
@@ -56,14 +58,21 @@ type Props = {
   projectId: string;
   projectKey: string;
   initialSavedFilters: StoredFilter[];
+  statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   rows: IssueRow[];
   selectedDetail: IssueDetail | null;
   people: IssuePerson[];
   sprints: SprintOption[];
   labels: LabelOption[];
+  releases: { id: string; name: string }[];
+  components: { id: string; name: string }[];
+  /** Active server-side filter params (everything except `selected`). */
+  filterParams: Record<string, string>;
+  queryText: string;
+  parentOptions: ParentOption[];
 };
 
-const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Points", "Labels", "Updated"];
+const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Release", "Component", "Points", "Labels", "Updated"];
 const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
 /** Filterable, sortable issue table backed by the real issue list. */
@@ -72,19 +81,48 @@ export function IssuesContent({
   projectId,
   projectKey,
   initialSavedFilters,
+  statuses,
   rows,
   selectedDetail,
   people,
   sprints,
   labels,
+  releases,
+  components,
+  filterParams,
+  queryText,
+  parentOptions,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("issuesPage");
   const ti = useTranslations("issues");
   const te = useTranslations("enums");
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState<string[]>([]);
+  const [query, setQuery] = useState(queryText);
+  const queryTimer = useRef<number | undefined>(undefined);
+  useEffect(() => setQuery(queryText), [queryText]);
+  const active = activeChipsFromParams(filterParams);
+
+  const replaceParams = (next: Record<string, string>) => {
+    const qs = new URLSearchParams(next).toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+  const toggleChip = (chip: string) => replaceParams(chipParams(filterParams, chip, !active.includes(chip)));
+  const applyChips = (chips: string[], text: string) => {
+    const next = chipsToParams(chips);
+    if (text.trim()) next.q = text.trim();
+    replaceParams(next);
+  };
+  const onQueryChange = (value: string) => {
+    setQuery(value);
+    window.clearTimeout(queryTimer.current);
+    queryTimer.current = window.setTimeout(() => {
+      const next = { ...filterParams };
+      if (value.trim()) next.q = value.trim();
+      else delete next.q;
+      replaceParams(next);
+    }, 350);
+  };
   const [sort, setSort] = useState("Updated");
   const [groupBy, setGroupBy] = useState("None");
   const [hidden, setHidden] = useState<string[]>([]);
@@ -139,14 +177,31 @@ export function IssuesContent({
   }, [projectKey, projectId, workspaceId]);
 
   const saveStoredFilter = (filter: StoredFilter) => {
-    void saveSavedFilterAction({ workspaceId, projectId, name: filter.label, query: { chips: filter.chips, query: filter.query } }).then(
-      (result) => {
-        if (result.ok) setServerSaved((prev) => [...prev.filter((p) => p.label !== result.data.label), result.data]);
-      },
-    );
+    void saveSavedFilterAction({
+      workspaceId,
+      projectId,
+      name: filter.label,
+      query: { chips: filter.chips, query: filter.query },
+      shared: filter.shared ?? false,
+    }).then((result) => {
+      if (result.ok) setServerSaved((prev) => [...prev.filter((p) => !(p.mine !== false && p.label === result.data.label)), result.data]);
+      else toast.error(result.error.message);
+    });
   };
 
-  const currentUserId = people[0]?.id ?? "";
+  const toggleStoredShared = (filter: StoredFilter, shared: boolean) => {
+    void setSavedFilterSharedAction({ workspaceId, id: filter.id, shared }).then((result) => {
+      if (result.ok) setServerSaved((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
+      else toast.error(result.error.message);
+    });
+  };
+
+  const deleteStored = (filter: StoredFilter) => {
+    void deleteSavedFilterAction({ workspaceId, id: filter.id }).then((result) => {
+      if (result.ok) setServerSaved((prev) => prev.filter((item) => item.id !== filter.id));
+      else toast.error(result.error.message);
+    });
+  };
 
   const columnLabels: Record<string, string> = {
     Key: t("columnKey"),
@@ -156,6 +211,8 @@ export function IssuesContent({
     Priority: t("columnPriority"),
     Assignee: t("columnAssignee"),
     Sprint: t("columnSprint"),
+    Release: t("columnRelease"),
+    Component: t("columnComponent"),
     Points: t("columnPoints"),
     Labels: t("columnLabels"),
     Updated: t("columnUpdated"),
@@ -174,19 +231,20 @@ export function IssuesContent({
     { id: "blocked", label: t("chipBlocked"), active: active.includes("blocked") },
     { id: "high", label: t("chipHigh"), active: active.includes("high") },
     { id: "bug", label: t("chipBugs"), active: active.includes("bug") },
+    ...releases.map((release) => ({
+      id: `release:${release.id}`,
+      label: release.name,
+      active: active.includes(`release:${release.id}`),
+    })),
+    ...components.map((component) => ({
+      id: `component:${component.id}`,
+      label: component.name,
+      active: active.includes(`component:${component.id}`),
+    })),
   ];
-  const visible = rows.filter((issue) => {
-    const text = query.trim().toLowerCase();
-    if (text && !`${issue.key} ${issue.title} ${issue.labels.map((label) => label.name).join(" ")}`.toLowerCase().includes(text))
-      return false;
-    if (active.includes("open") && issue.status === "done") return false;
-    if (active.includes("mine") && issue.assignee?.id !== currentUserId) return false;
-    if (active.includes("blocked") && !issue.blocked) return false;
-    if (active.includes("high") && !["high", "highest"].includes(issue.priority)) return false;
-    if (active.includes("bug") && issue.type !== "bug") return false;
-    return true;
-  });
-  const sorted = [...visible].sort((a, b) => {
+  // Filtering already happened server-side from the URL params; sorting and
+  // grouping stay client-side over the returned window.
+  const sorted = [...rows].sort((a, b) => {
     if (sort === "Priority") return (PRIORITY_ORDER[a.priority] ?? 2) - (PRIORITY_ORDER[b.priority] ?? 2);
     return b.number - a.number;
   });
@@ -194,6 +252,8 @@ export function IssuesContent({
     if (groupBy === "Status") return te(`issueStatus.${issue.status}`);
     if (groupBy === "Assignee") return issue.assignee?.name ?? ti("unassigned");
     if (groupBy === "Epic") return issue.epicTitle ?? t("noEpic");
+    if (groupBy === "Release") return issue.releaseName ?? t("noRelease");
+    if (groupBy === "Component") return issue.componentName ?? t("noComponent");
     return t("allIssues");
   };
   const groups: { label: string; issues: IssueRow[] }[] = [];
@@ -208,9 +268,10 @@ export function IssuesContent({
 
   const openIssue = (issue: IssueRow) => {
     const key = formatIssueKey(issue.projectKey, issue.number);
-    router.replace(`${pathname}?selected=${key}`, { scroll: false });
+    const params = new URLSearchParams({ ...filterParams, selected: key });
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
-  const closeIssue = () => router.replace(pathname, { scroll: false });
+  const closeIssue = () => replaceParams(filterParams);
   const show = (column: string) => !hidden.includes(column);
   const colSpan = COLUMNS.filter(show).length;
   const inlineCreate = async (title: string) => {
@@ -222,9 +283,7 @@ export function IssuesContent({
     toast.success(t("issueCreated"));
     router.refresh();
   };
-  const parents: ParentOption[] = rows
-    .filter((issue) => issue.type === "epic")
-    .map((issue) => ({ id: issue.id, projectKey: issue.projectKey, number: issue.number, title: issue.title }));
+  const parents: ParentOption[] = parentOptions;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -235,9 +294,9 @@ export function IssuesContent({
       </div>
       <FilterBar
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={onQueryChange}
         filters={chips}
-        onToggleFilter={(id) => setActive((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))}
+        onToggleFilter={toggleChip}
         sort={sort}
         onSortChange={setSort}
         groupBy={groupBy}
@@ -249,19 +308,19 @@ export function IssuesContent({
           setHidden((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
         }}
         savedFilters={savedFilters}
-        onApplySaved={(id) => setActive(id === "mine" ? ["mine", "open"] : [id])}
-        onApplyFilterState={({ chips, query: savedQuery }) => {
-          setActive(chips);
-          setQuery(savedQuery);
-        }}
+        onApplySaved={(id) => applyChips(id === "mine" ? ["mine", "open"] : [id], "")}
+        onApplyFilterState={({ chips, query: savedQuery }) => applyChips(chips, savedQuery)}
         storedFilters={serverSaved}
         onSaveStoredFilter={saveStoredFilter}
+        onToggleStoredShared={toggleStoredShared}
+        onDeleteStored={deleteStored}
       />
       <BulkSelectionBar
         workspaceId={workspaceId}
         projectKey={projectKey}
         selected={sorted.filter((issue) => selected.includes(issue.id))}
         people={people}
+        statuses={statuses}
         onClear={() => setSelected([])}
       />
       {sorted.length === 0 ? (
@@ -272,7 +331,7 @@ export function IssuesContent({
               type="button"
               onClick={() => {
                 setQuery("");
-                setActive([]);
+                replaceParams({});
               }}
             >
               {t("clearFilters")}
@@ -297,6 +356,8 @@ export function IssuesContent({
               {show("Priority") ? <TableHead>{t("columnPriority")}</TableHead> : null}
               {show("Assignee") ? <TableHead>{t("columnAssignee")}</TableHead> : null}
               {show("Sprint") ? <TableHead>{t("columnSprint")}</TableHead> : null}
+              {show("Release") ? <TableHead>{t("columnRelease")}</TableHead> : null}
+              {show("Component") ? <TableHead>{t("columnComponent")}</TableHead> : null}
               {show("Points") ? <TableHead>{t("columnPoints")}</TableHead> : null}
               {show("Labels") ? <TableHead>{t("columnLabels")}</TableHead> : null}
               {show("Updated") ? <TableHead>{t("columnUpdated")}</TableHead> : null}
@@ -348,12 +409,12 @@ export function IssuesContent({
                   ) : null}
                   {show("Type") ? (
                     <TableCell>
-                      <TypeDot type={toIssueType(issue.type)} />
+                      <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
                     </TableCell>
                   ) : null}
                   {show("Status") ? (
                     <TableCell>
-                      <StatusLozenge status={toStatus(issue.status)} />
+                      <StatusLozenge category={issue.category} label={issue.statusName} />
                     </TableCell>
                   ) : null}
                   {show("Priority") ? (
@@ -374,6 +435,8 @@ export function IssuesContent({
                     </TableCell>
                   ) : null}
                   {show("Sprint") ? <TableCell className="text-xs text-muted-foreground">{issue.sprintName ?? "—"}</TableCell> : null}
+                  {show("Release") ? <TableCell className="text-xs text-muted-foreground">{issue.releaseName ?? "—"}</TableCell> : null}
+                  {show("Component") ? <TableCell className="text-xs text-muted-foreground">{issue.componentName ?? "—"}</TableCell> : null}
                   {show("Points") ? <TableCell className="font-mono text-xs">{issue.points ?? "—"}</TableCell> : null}
                   {show("Labels") ? (
                     <TableCell>

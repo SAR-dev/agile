@@ -13,7 +13,7 @@ import { formatIssueKey } from "@/lib/utils";
 
 type SelectedIssue = { id: string; projectKey: string; number: number };
 type Person = { id: string; name: string };
-type Status = "todo" | "in_progress" | "done";
+type Status = string;
 
 /** Multi-select toolbar: applies status and assignee changes to every selected issue. */
 export function BulkSelectionBar({
@@ -21,22 +21,27 @@ export function BulkSelectionBar({
   projectKey,
   selected,
   people,
+  statuses: statusList,
   onClear,
 }: {
   workspaceId: string;
   projectKey: string;
   selected: SelectedIssue[];
   people: Person[];
+  statuses?: { key: string; name: string }[];
   onClear: () => void;
 }) {
   const router = useRouter();
   const t = useTranslations("issues");
   const te = useTranslations("enums");
-  const statuses: { value: Status; label: string }[] = [
-    { value: "todo", label: te("issueStatus.todo") },
-    { value: "in_progress", label: te("issueStatus.in_progress") },
-    { value: "done", label: te("issueStatus.done") },
-  ];
+  const statuses: { value: Status; label: string }[] =
+    statusList && statusList.length > 0
+      ? statusList.map((status) => ({ value: status.key, label: status.name }))
+      : [
+          { value: "todo", label: te("issueStatus.todo") },
+          { value: "in_progress", label: te("issueStatus.in_progress") },
+          { value: "done", label: te("issueStatus.done") },
+        ];
   const [statusOpen, setStatusOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [query, setQuery] = useState("");

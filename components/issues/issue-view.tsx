@@ -39,6 +39,11 @@ type Props = {
   parents: ParentOption[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
+  types?: { key: string; name: string; color: string }[];
+  fields?: import("@/lib/projects/fields").ProjectFieldView[];
+  releases?: import("@/lib/projects/releases").ReleaseView[];
+  components?: import("@/lib/projects/components").ComponentView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
@@ -65,6 +70,11 @@ export function IssueView({
   parents,
   mentionedIn,
   worklogs,
+  statuses,
+  types,
+  fields,
+  releases,
+  components,
   discussion,
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
@@ -118,6 +128,11 @@ export function IssueView({
           workspaceId={workspaceId}
           issue={issue}
           people={people}
+          statuses={statuses}
+          types={types}
+          fields={fields}
+          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
+          components={components}
           sprints={sprints}
           labels={labels}
           parents={parents}
@@ -173,7 +188,19 @@ export function IssueView({
             events={events}
           />
         </div>
-        <IssueFieldsClient workspaceId={workspaceId} issue={issue} people={people} sprints={sprints} labels={labels} parents={parents} />
+        <IssueFieldsClient
+          workspaceId={workspaceId}
+          issue={issue}
+          people={people}
+          statuses={statuses}
+          types={types}
+          fields={fields}
+          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
+          components={components}
+          sprints={sprints}
+          labels={labels}
+          parents={parents}
+        />
       </div>
     </div>
   );

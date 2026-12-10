@@ -12,14 +12,57 @@ import { Button } from "@/components/ui/button";
 import { Section } from "./section";
 
 const RECENT: IssueListRow[] = [
-  { id: "r1", projectKey: "ENG", number: 42, title: "Rate limit the login code endpoint", status: "in_progress", type: "task", meta: "2h" },
-  { id: "r2", projectKey: "ENG", number: 38, title: "Six-box code input with paste support", status: "todo", type: "story", meta: "4h" },
-  { id: "r3", projectKey: "DOC", number: 12, title: "Update the self-hosting checklist", status: "done", type: "task", meta: "1d" },
+  {
+    id: "r1",
+    projectKey: "ENG",
+    number: 42,
+    title: "Rate limit the login code endpoint",
+    statusName: "In progress",
+    category: "doing",
+    type: "task",
+    meta: "2h",
+  },
+  {
+    id: "r2",
+    projectKey: "ENG",
+    number: 38,
+    title: "Six-box code input with paste support",
+    statusName: "To do",
+    category: "todo",
+    type: "story",
+    meta: "4h",
+  },
+  {
+    id: "r3",
+    projectKey: "DOC",
+    number: 12,
+    title: "Update the self-hosting checklist",
+    statusName: "Done",
+    category: "done",
+    type: "task",
+    meta: "1d",
+  },
 ];
 
 const STARRED: IssueListRow[] = [
-  { id: "s1", projectKey: "ENG", number: 31, title: "Empty states for filtered boards", status: "in_progress", type: "bug" },
-  { id: "s2", projectKey: "ENG", number: 24, title: "Fractional rank ordering for the board", status: "done", type: "story" },
+  {
+    id: "s1",
+    projectKey: "ENG",
+    number: 31,
+    title: "Empty states for filtered boards",
+    statusName: "In progress",
+    category: "doing",
+    type: "bug",
+  },
+  {
+    id: "s2",
+    projectKey: "ENG",
+    number: 24,
+    title: "Fractional rank ordering for the board",
+    statusName: "Done",
+    category: "done",
+    type: "story",
+  },
 ];
 
 function NotificationsDemo() {

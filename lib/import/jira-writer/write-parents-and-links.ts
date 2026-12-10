@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { importRefs } from "@/db/schema/import";
 import { issueLinks, issues } from "@/db/schema/issues";
 import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
+import { statuses as ST } from "@/db/schema/workspaces";
 import type { JiraSourceIssue } from "@/lib/import/jira-model";
 import { refFor } from "./refs";
 import type { ImportContext, ImportOutcome, WarnFn } from "./types";
@@ -106,7 +107,8 @@ export async function applyParentsSprintsAndLinks(
   const [active] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(issues)
-    .where(and(eq(issues.projectId, projectId), isNull(issues.deletedAt), ne(issues.status, "done")));
+    .innerJoin(ST, eq(ST.id, issues.statusId))
+    .where(and(eq(issues.projectId, projectId), isNull(issues.deletedAt), ne(ST.category, "done")));
   if ((active?.n ?? 0) > 500) {
     warn({
       code: "project.large",

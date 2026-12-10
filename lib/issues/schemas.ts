@@ -9,12 +9,14 @@ const keyScope = scope.extend({ key: issueKeySchema });
 
 const issueFields = z.object({
   title: z.string().min(1).max(255),
-  type: z.enum(["epic", "story", "task", "bug", "subtask"]),
+  type: z.string().min(1).max(64),
   priority: z.enum(["highest", "high", "medium", "low", "lowest"]),
-  status: z.enum(["todo", "in_progress", "done"]),
+  status: z.string().min(1).max(64),
   assigneeId: z.uuid().nullable(),
   parentId: z.uuid().nullable(),
   sprintId: z.uuid().nullable(),
+  releaseId: z.uuid().nullable(),
+  componentId: z.uuid().nullable(),
   labelIds: z.array(z.uuid()),
   estimate: z.number().finite().min(0).max(99999),
   /** Fractional index within its list; the client computes it with `rankBetween`. */
@@ -26,6 +28,8 @@ const issueFields = z.object({
       return year >= 1900 && year <= 2999;
     }, "Due date must be a plausible year")
     .nullable(),
+  /** Custom field values by field id; validated against the project's field definitions. */
+  customFields: z.record(z.uuid(), z.unknown()).optional(),
   description: z.string().max(20000).nullable(),
   descriptionJson: descriptionJsonSchema.nullable(),
   /** The `updatedAt` the editor was seeded with; a mismatch means somebody else saved first. */
@@ -57,8 +61,13 @@ export const saveSavedFilterSchema = scope.extend({
   projectId: z.uuid(),
   name: z.string().trim().min(1).max(80),
   query: savedFilterQuerySchema,
+  /** Phase 5: share this view with everyone in the workspace. */
+  shared: z.boolean().optional(),
 });
 export type SavedFilterInput = z.infer<typeof saveSavedFilterSchema>;
+
+export const deleteSavedFilterSchema = scope.extend({ id: z.uuid() });
+export const setSavedFilterSharedSchema = scope.extend({ id: z.uuid(), shared: z.boolean() });
 
 export const addWorklogSchema = keyScope.extend({
   minutes: z.number().int().min(1).max(60000),

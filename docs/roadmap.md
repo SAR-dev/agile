@@ -322,3 +322,38 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
 - **Phase 12 — SSO (OIDC).** Optional single-provider sign-in (`OIDC_*` env): authorization-code
   flow with JWKS-verified ID tokens, JIT provisioning with no memberships, account linking from
   Account → Security, TOTP pending sessions preserved, system-admin grants stay CLI-only.
+- **Phase 1 — Custom statuses.** Workspace `statuses` rows (`key`, `category`, color token,
+  rank) replace the fixed enum; board columns are dynamic, completion/reporting bucket by
+  category, and owners manage statuses at `/w/[ws]/settings/statuses` (migrations 0022–0023).
+- **Phase 2 — Issue types + custom fields.** Workspace `issue_types` with `parent_rule`
+  (`none | epic_child | subtask | any`) replace the fixed enum — `validateParent` and the
+  `issues_validate_parent` trigger read the rule, never magic keys (migrations 0024–0026);
+  owners manage types at `/w/[ws]/settings/types`. Per-project custom fields
+  (`project_fields` + EAV `issue_field_values`, kinds text/number/select/user/date/checkbox,
+  kind immutable) are validated on create/update, edited in the issue fields column and the
+  create dialog, and managed from project settings. Follow-ups not in this phase: custom-field
+  columns in the issues list/backlog, and mapping Jira custom fields to definitions on import
+  (the importer maps types to rows).
+- **Phase 3 — Releases, components, roadmap.** `project_releases` (planned → active → released,
+  archived from anywhere; start/release dates) and `project_components` (optional lead), managed
+  from project settings (migrations 0027–0028). Issues carry nullable `release_id`/`component_id`,
+  edited in the fields column, with Release/Component columns, filter chips, and grouping on the
+  issues list. The project Roadmap page plots release bars on a timeline (with a today marker)
+  plus epic child progress; editing stays on the settings lists.
+- **Phase 5 — Advanced search.** `listIssues` executes one resolved filter model in SQL
+  (category/open-only, sprint state, labels, parent, priorities, blocked-only, due windows,
+  custom-field equality, unassigned); the issues list drives it from URL params (chips and the
+  text box are links/debounced replaces, sorting/grouping stay client-side), and the board
+  shares the model's client predicate (`lib/issues/filter-model.ts`). JQL-lite
+  (`lib/search/query.ts`, pure parser) powers the search page and palette: `key:`, `assignee:`
+  (`me` or name), `status:`, `category:`, `label:`, `sprint:`, `type:`, `release:`,
+  `component:`, `parent:`, `due:`, `field_<key>:` — unknown keys fall back to full text, and
+  nothing builds SQL from raw text. Saved views gained a `shared` flag (migration 0029):
+  workspace members see shared views, only the creator can share/unshare/delete.
+- **Phase 6 — Reporting and dashboards.** Velocity (completed points per finished sprint from
+  `sprint_issue_history`) and cumulative flow (issues per status category per day over 30 days,
+  derived from `status_changed` event payloads, legacy keys mapped) chart on the project sprints
+  page (`lib/reports/`, no new tables). The workspace dashboard (`/w/[ws]/dashboard`, sidebar
+  item) is a fixed widget grid: My open issues, active sprint progress, recent activity, and
+  saved views (deep-linked through the Phase 5 chip→params mapping). Epic/release progress
+  continues to live on the roadmap page from Phase 3.

@@ -2,9 +2,24 @@
 
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
-import { changeRoleSchema, leaveWorkspaceSchema, memberTargetSchema, updateWorkspaceSchema } from "@/lib/workspaces/schemas";
+import { archiveType, createType, type IssueTypeView, reorderTypes, restoreType, updateType } from "@/lib/workspaces/issue-types";
+import {
+  changeRoleSchema,
+  createStatusSchema,
+  createTypeSchema,
+  leaveWorkspaceSchema,
+  memberTargetSchema,
+  reorderStatusesSchema,
+  reorderTypesSchema,
+  statusTargetSchema,
+  typeTargetSchema,
+  updateStatusSchema,
+  updateTypeSchema,
+  updateWorkspaceSchema,
+} from "@/lib/workspaces/schemas";
 import * as service from "@/lib/workspaces/service";
 import { getBySlugScoped } from "@/lib/workspaces/service";
+import { archiveStatus, createStatus, reorderStatuses, restoreStatus, type StatusView, updateStatus } from "@/lib/workspaces/statuses";
 import type { WorkspaceRow } from "@/lib/workspaces/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -51,5 +66,115 @@ export async function removeMemberAction(input: unknown): Promise<ActionResult<{
     const removed = await service.removeMember(ctx, data.slug, data.userId);
     refreshWorkspacePages();
     return removed;
+  });
+}
+
+export async function createStatusAction(input: unknown): Promise<ActionResult<StatusView>> {
+  return runAction(async () => {
+    const data = createStatusSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const created = await createStatus(ctx, workspace.id, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function updateStatusAction(input: unknown): Promise<ActionResult<StatusView>> {
+  return runAction(async () => {
+    const data = updateStatusSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const updated = await updateStatus(ctx, workspace.id, data.statusId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function archiveStatusAction(input: unknown): Promise<ActionResult<StatusView>> {
+  return runAction(async () => {
+    const data = statusTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const archived = await archiveStatus(ctx, workspace.id, data.statusId);
+    refreshWorkspacePages();
+    return archived;
+  });
+}
+
+export async function restoreStatusAction(input: unknown): Promise<ActionResult<StatusView>> {
+  return runAction(async () => {
+    const data = statusTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const restored = await restoreStatus(ctx, workspace.id, data.statusId);
+    refreshWorkspacePages();
+    return restored;
+  });
+}
+
+export async function createTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = createTypeSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const created = await createType(ctx, workspace.id, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function updateTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = updateTypeSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const updated = await updateType(ctx, workspace.id, data.typeId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function archiveTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = typeTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const archived = await archiveType(ctx, workspace.id, data.typeId);
+    refreshWorkspacePages();
+    return archived;
+  });
+}
+
+export async function restoreTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = typeTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const restored = await restoreType(ctx, workspace.id, data.typeId);
+    refreshWorkspacePages();
+    return restored;
+  });
+}
+
+export async function reorderTypesAction(input: unknown): Promise<ActionResult<IssueTypeView[]>> {
+  return runAction(async () => {
+    const data = reorderTypesSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const reordered = await reorderTypes(ctx, workspace.id, data.orderedIds);
+    refreshWorkspacePages();
+    return reordered;
+  });
+}
+
+export async function reorderStatusesAction(input: unknown): Promise<ActionResult<StatusView[]>> {
+  return runAction(async () => {
+    const data = reorderStatusesSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const reordered = await reorderStatuses(ctx, workspace.id, data.orderedIds);
+    refreshWorkspacePages();
+    return reordered;
   });
 }
