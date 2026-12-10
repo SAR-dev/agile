@@ -1,0 +1,118 @@
+"use client";
+
+import { Copy, Link2, MoreHorizontal } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
+import { archiveIssueAction } from "@/app/actions/issues";
+import { BlockedBadge } from "@/components/issues/blocked-badge";
+import { InlineTitle } from "@/components/issues/inline-title";
+import { toIssueType } from "@/components/issues/pickers";
+import { WatchButton } from "@/components/issues/watch-button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
+import type { IssueDetail } from "@/lib/issues/service";
+
+export function IssueHeader({
+  ws,
+  workspaceId,
+  issue,
+  issueKey,
+  watching,
+  onToggleWatch,
+  onSaveTitle,
+}: {
+  ws: string;
+  workspaceId: string;
+  issue: IssueDetail;
+  issueKey: string;
+  watching: boolean;
+  onToggleWatch: () => void;
+  onSaveTitle: (title: string) => void;
+}) {
+  const t = useTranslations("issues");
+  const router = useRouter();
+  const [archiveOpen, setArchiveOpen] = useState(false);
+
+  const copy = (value: string, message: string) => {
+    void navigator.clipboard?.writeText(value);
+    toast.success(message);
+  };
+
+  const archiveIssue = async () => {
+    const result = await archiveIssueAction({ workspaceId, key: issueKey });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(t("issueArchived"));
+    router.push(`/w/${ws}/p/${issue.projectKey}/issues`);
+  };
+
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+        <TypeDot type={toIssueType(issue.type)} />
+        <IssueKey projectKey={issue.projectKey} number={issue.number} />
+        <BlockedBadge count={issue.blocked ? 1 : 0} />
+        <InlineTitle value={issue.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
+        <WatchButton watching={watching} count={issue.watchers.length} onToggle={onToggleWatch} />
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-sm"
+          aria-label={t("copyIssueLink")}
+          onClick={() => copy(window.location.href, t("linkCopied"))}
+        >
+          <Link2 className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-sm"
+          aria-label={t("copyIssueKey")}
+          onClick={() => copy(issueKey, t("issueKeyCopied"))}
+        >
+          <Copy className="size-4" />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreIssueActions")}>
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
+            <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
+              {t("archiveIssue")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+      <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("archiveIssueTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("archiveIssueBody", { key: issueKey })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void archiveIssue()}>{t("archiveIssue")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

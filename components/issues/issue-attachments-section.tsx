@@ -1,0 +1,152 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+import { toast } from "sonner";
+import { deleteAttachmentAction } from "@/app/actions/attachments";
+import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
+import { useIssueRefresh } from "@/components/issues/issue-refresh";
+import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { UploadList, type UploadQueue } from "@/components/uploads/upload-queue";
+import type { AttachmentView } from "@/lib/attachments/service";
+import { formatDateTime } from "@/lib/format/date";
+import { cn } from "@/lib/utils";
+
+export function IssueAttachmentsSection({
+  attachments,
+  uploads,
+  viewerId,
+  canModerate,
+}: {
+  attachments: AttachmentView[];
+  uploads: UploadQueue;
+  viewerId: string;
+  canModerate: boolean;
+}) {
+  const t = useTranslations("issues");
+  const locale = useLocale();
+  const refresh = useIssueRefresh();
+  const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const attachmentList: Attachment[] = attachments.map((view) => ({
+    id: view.id,
+    name: view.name,
+    size: view.sizeBytes,
+    kind: view.kind,
+    uploadedBy: view.uploadedBy,
+    uploadedAt: formatDateTime(view.createdAt, locale),
+    previewUrl: view.downloadUrl,
+  }));
+  const lightboxItems: LightboxItem[] = attachmentList
+    .filter((attachment) => attachment.kind === "image")
+    .map((attachment) => ({
+      id: attachment.id,
+      name: attachment.name,
+      kind: attachment.kind,
+      previewUrl: attachment.previewUrl,
+      size: attachment.size,
+    }));
+
+  const canDeleteAttachment = (attachment: Attachment) => attachment.uploadedBy.id === viewerId || canModerate;
+  const openPreview = (attachment: Attachment) => {
+    const index = lightboxItems.findIndex((item) => item.id === attachment.id);
+    if (index >= 0) setLightboxIndex(index);
+    else if (attachment.previewUrl) window.open(attachment.previewUrl, "_blank", "noopener");
+  };
+  const removeAttachment = async () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (!target) return;
+    setDeleting(true);
+    const result = await deleteAttachmentAction({ attachmentId: target.id });
+    setDeleting(false);
+    if (!result.ok) return toast.error(result.error.message);
+    toast.success(t("attachmentDeleted"));
+    refresh();
+  };
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold">{t("attachments")}</h2>
+      <AttachmentDropzone onFiles={(files) => uploads.add(files)} />
+      <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
+      {attachmentList.length === 0 && uploads.items.length === 0 ? (
+        <EmptyState title={t("noAttachmentsYet")} />
+      ) : (
+        <div className="flex flex-col gap-2">
+          {lightboxItems.length > 0 ? (
+            <AttachmentGrid
+              attachments={attachmentList.filter((attachment) => attachment.kind === "image")}
+              onOpen={openPreview}
+              onDelete={(item) => setDeleteTarget(item)}
+              canDelete={canDeleteAttachment}
+            />
+          ) : null}
+          <div
+            className={cn(
+              "overflow-hidden rounded-lg border border-border bg-card",
+              attachmentList.every((attachment) => attachment.kind === "image") && "hidden",
+            )}
+          >
+            {attachmentList
+              .filter((attachment) => attachment.kind !== "image")
+              .map((attachment) => (
+                <AttachmentRow
+                  key={attachment.id}
+                  attachment={attachment}
+                  onOpen={openPreview}
+                  onDownload={(item) => item.previewUrl && window.open(item.previewUrl, "_blank", "noopener")}
+                  canDelete={canDeleteAttachment(attachment)}
+                  onDelete={(item) => setDeleteTarget(item)}
+                />
+              ))}
+          </div>
+        </div>
+      )}
+      {lightboxItems.length > 0 ? (
+        <Lightbox
+          items={lightboxItems}
+          index={lightboxIndex ?? 0}
+          onIndexChange={setLightboxIndex}
+          open={lightboxIndex !== null}
+          onOpenChange={(open) => !open && setLightboxIndex(null)}
+        />
+      ) : null}
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteAttachmentTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget?.kind === "image"
+                ? t("deleteAttachmentImageBody", { name: deleteTarget.name })
+                : t("deleteAttachmentBody", { name: deleteTarget?.name ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={() => void removeAttachment()}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {t("delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}

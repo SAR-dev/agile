@@ -1,61 +1,25 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { BookOpen, Copy, Link2, MoreHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { assistIssueDescriptionAction } from "@/app/actions/ai";
-import { deleteAttachmentAction } from "@/app/actions/attachments";
-import {
-  archiveIssueAction,
-  createIssueLinkAction,
-  removeIssueLinkAction,
-  searchLinkableIssuesAction,
-  toggleWatcherAction,
-  updateIssueAction,
-} from "@/app/actions/issues";
-import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
-import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
-import { BlockedBadge } from "@/components/issues/blocked-badge";
-import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
-import { type CommentData, CommentThread } from "@/components/issues/comment-item";
-import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
-import { InlineTitle } from "@/components/issues/inline-title";
+import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
+import type { CommentData } from "@/components/issues/comment-item";
+import { activityFrom } from "@/components/issues/issue-activity";
+import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
+import { IssueDiscussionTabs } from "@/components/issues/issue-discussion-tabs";
+import { IssueHeader } from "@/components/issues/issue-header";
+import { IssueMentionedIn } from "@/components/issues/issue-mentioned-in";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
-import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
-import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
-import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
+import { IssueRelationsSection } from "@/components/issues/issue-relations-section";
 import type { MentionMember } from "@/components/issues/mention-popover";
-import {
-  type IssuePerson,
-  type LabelOption,
-  type ParentOption,
-  type SprintOption,
-  toIssueType,
-  toStatus,
-} from "@/components/issues/pickers";
-import { WatchButton } from "@/components/issues/watch-button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { UploadList, useUploadQueue } from "@/components/uploads/upload-queue";
+import { useUploadQueue } from "@/components/uploads/upload-queue";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
@@ -63,11 +27,10 @@ import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachment
 import { isEditorTarget } from "@/lib/client/is-typing-target";
 import { draftParagraphs } from "@/lib/editor/draft";
 import { plainEditorJson } from "@/lib/editor/plain-json";
-import { formatDateTime } from "@/lib/format/date";
 import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
-import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
+import type { IssueDetail } from "@/lib/issues/service";
 import { onEditRequest } from "@/lib/shortcuts";
-import { cn, formatIssueKey } from "@/lib/utils";
+import { formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields";
 
 /** A draft saved before versions existed has no known base; this never matches, so it always asks. */
@@ -97,94 +60,6 @@ type Props = {
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
-type IssuesTranslator = ReturnType<typeof useTranslations<"issues">>;
-type EnumsTranslator = ReturnType<typeof useTranslations<"enums">>;
-
-const FIELD_LABEL_KEYS = {
-  title: "fieldTitle",
-  type: "fieldType",
-  priority: "fieldPriority",
-  status: "fieldStatus",
-  assigneeId: "fieldAssignee",
-  sprintId: "fieldSprint",
-  parentId: "fieldParent",
-  dueDate: "fieldDueDate",
-  estimate: "fieldEstimate",
-  description: "fieldDescription",
-} as const;
-type FieldLabelKey = (typeof FIELD_LABEL_KEYS)[keyof typeof FIELD_LABEL_KEYS];
-
-/** A payload value as a person's name, a translated enum word, or "none". */
-function describeValue(value: unknown, people: { id: string; name: string }[], t: IssuesTranslator, te: EnumsTranslator): string {
-  if (value === null || value === undefined || value === "") return t("valueNone");
-  if (typeof value === "string") {
-    const person = people.find((entry) => entry.id === value);
-    if (person) return person.name;
-    // A bare UUID has no name here; never show the raw id in the timeline.
-    if (value.length === 36 && value.includes("-")) return t("valueSomeone");
-    const enumLabels: Record<string, string> = {
-      todo: te("issueStatus.todo"),
-      in_progress: te("issueStatus.in_progress"),
-      done: te("issueStatus.done"),
-      highest: te("priority.highest"),
-      high: te("priority.high"),
-      medium: te("priority.medium"),
-      low: te("priority.low"),
-      lowest: te("priority.lowest"),
-      story: te("issueType.story"),
-      bug: te("issueType.bug"),
-      task: te("issueType.task"),
-      epic: te("issueType.epic"),
-      subtask: te("issueType.subtask"),
-    };
-    const enumLabel = enumLabels[value];
-    if (enumLabel) return enumLabel;
-    const words = value.replaceAll("_", " ");
-    return words.charAt(0).toUpperCase() + words.slice(1);
-  }
-  if (typeof value === "boolean") return value ? t("valueYes") : t("valueNo");
-  return String(value);
-}
-
-/** "changed priority from Medium to High", not "field changed". */
-function activityFrom(
-  events: IssueEvent[],
-  people: { id: string; name: string }[],
-  locale: string,
-  t: IssuesTranslator,
-  te: EnumsTranslator,
-): ActivityEvent[] {
-  return events.map((event) => {
-    const payload = event.payload ?? {};
-    const issueKey = typeof payload.issueKey === "string" ? payload.issueKey : null;
-    const field = typeof payload.field === "string" ? payload.field : null;
-    const from = "from" in payload ? payload.from : undefined;
-    const to = "to" in payload ? payload.to : undefined;
-
-    let action: string;
-    if (event.type === "link_added") action = t("activityLinked", { key: issueKey ?? t("activityAnIssue") });
-    else if (event.type === "link_removed") action = t("activityUnlinked", { key: issueKey ?? t("activityAnIssue") });
-    else if ((event.type === "field_changed" || event.type === "status_changed") && field) {
-      const labelKey: FieldLabelKey | undefined = FIELD_LABEL_KEYS[field as keyof typeof FIELD_LABEL_KEYS];
-      const label = labelKey ? t(labelKey) : field.replaceAll("_", " ");
-      const before = describeValue(from, people, t, te);
-      const after = describeValue(to, people, t, te);
-      action =
-        from !== undefined && to !== undefined
-          ? t("activityChangedFromTo", { field: label, from: before, to: after })
-          : t("activityChangedField", { field: label });
-    } else if (event.type === "attachment_added" && typeof payload.filename === "string") {
-      action = t("activityAttached", { name: payload.filename });
-    } else if (event.type === "label_added") action = t("activityAddedLabel");
-    else if (event.type === "label_removed") action = t("activityRemovedLabel");
-    else if (event.type === "created") action = t("activityCreatedIssue");
-    else if (event.type === "assigned") action = t("activityChangedAssignee");
-    else action = event.type.replaceAll("_", " ");
-
-    return { id: event.id, actor: event.actor, action, at: formatDateTime(event.createdAt, locale) };
-  });
-}
-
 /**
  * Drops and pastes inside the description editor (or any field) belong to that
  * control, not to the page-level attachment target.
@@ -213,7 +88,6 @@ export function IssueView({
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const locale = useLocale();
-  const router = useRouter();
   const refresh = useIssueRefresh();
   const editorRef = useRef<Editor | null>(null);
   const leavingRef = useRef(false);
@@ -227,15 +101,9 @@ export function IssueView({
   // True when a restored draft was written on an older version of the issue.
   const [draftStale, setDraftStale] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [archiveOpen, setArchiveOpen] = useState(false);
-  const [childOpen, setChildOpen] = useState(false);
   const uploads = useUploadQueue({ issueId: issue.id });
   const uploadsRef = useRef(uploads);
   uploadsRef.current = uploads;
-  const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
   const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events, people, locale, t, te);
@@ -298,10 +166,6 @@ export function IssueView({
     toast.success(message);
     refresh();
   };
-  const copy = (value: string, message: string) => {
-    void navigator.clipboard?.writeText(value);
-    toast.success(message);
-  };
   const saveTitle = (title: string) => {
     void updateIssueAction({ workspaceId, key, title }).then((result) => done(result, t("titleUpdated")));
   };
@@ -359,34 +223,6 @@ export function IssueView({
     setDirty(false);
     setEditing(false);
   };
-  const archiveIssue = async () => {
-    const result = await archiveIssueAction({ workspaceId, key });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
-    }
-    toast.success(t("issueArchived"));
-    router.push(`/w/${ws}/p/${issue.projectKey}/issues`);
-  };
-
-  const attachmentList: Attachment[] = attachments.map((view) => ({
-    id: view.id,
-    name: view.name,
-    size: view.sizeBytes,
-    kind: view.kind,
-    uploadedBy: view.uploadedBy,
-    uploadedAt: formatDateTime(view.createdAt, locale),
-    previewUrl: view.downloadUrl,
-  }));
-  const lightboxItems: LightboxItem[] = attachmentList
-    .filter((attachment) => attachment.kind === "image")
-    .map((attachment) => ({
-      id: attachment.id,
-      name: attachment.name,
-      kind: attachment.kind,
-      previewUrl: attachment.previewUrl,
-      size: attachment.size,
-    }));
 
   // A finished upload means the stored list is stale; refresh once per new file.
   const uploadedCount = uploads.done.length;
@@ -422,49 +258,6 @@ export function IssueView({
     return () => window.removeEventListener("paste", onPaste);
   }, []);
 
-  const canDeleteAttachment = (attachment: Attachment) => attachment.uploadedBy.id === viewerId || canModerate;
-  const openPreview = (attachment: Attachment) => {
-    const index = lightboxItems.findIndex((item) => item.id === attachment.id);
-    if (index >= 0) setLightboxIndex(index);
-    else if (attachment.previewUrl) window.open(attachment.previewUrl, "_blank", "noopener");
-  };
-  const removeAttachment = async () => {
-    const target = deleteTarget;
-    setDeleteTarget(null);
-    if (!target) return;
-    setDeleting(true);
-    const result = await deleteAttachmentAction({ attachmentId: target.id });
-    setDeleting(false);
-    if (!result.ok) return toast.error(result.error.message);
-    toast.success(t("attachmentDeleted"));
-    refresh();
-  };
-
-  const children: ChildIssue[] = issue.children.map((child) => ({
-    id: child.id,
-    projectKey: child.projectKey,
-    number: child.number,
-    title: child.title,
-    status: toStatus(child.status),
-    type: toIssueType(child.type),
-    points: child.points ?? undefined,
-    assignee: child.assignee ?? undefined,
-  }));
-  const groups: LinkGroup[] = [];
-  for (const link of issue.linked) {
-    const relation = link.type === "relates" ? "relates to" : link.type;
-    const group = groups.find((item) => item.relation === relation) ?? { relation: relation as LinkGroup["relation"], issues: [] };
-    const linked = link.issue;
-    group.issues.push({
-      id: linked.id,
-      projectKey: linked.projectKey,
-      number: linked.number,
-      title: linked.title,
-      status: toStatus(linked.status),
-    });
-    if (!groups.includes(group)) groups.push(group);
-  }
-
   const insertAiDraft = (text: string) => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -479,56 +272,15 @@ export function IssueView({
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-        <TypeDot type={toIssueType(issue.type)} />
-        <IssueKey projectKey={issue.projectKey} number={issue.number} />
-        <BlockedBadge count={issue.blocked ? 1 : 0} />
-        <InlineTitle value={issue.title} onSave={saveTitle} className="min-w-56 flex-1" heading />
-        <WatchButton watching={watching} count={issue.watchers.length} onToggle={toggleWatch} />
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-sm"
-          aria-label={t("copyIssueLink")}
-          onClick={() => copy(window.location.href, t("linkCopied"))}
-        >
-          <Link2 className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon-sm"
-          aria-label={t("copyIssueKey")}
-          onClick={() => copy(key, t("issueKeyCopied"))}
-        >
-          <Copy className="size-4" />
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreIssueActions")}>
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
-            <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
-              {t("archiveIssue")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
-      <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("archiveIssueTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("archiveIssueBody", { key })}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void archiveIssue()}>{t("archiveIssue")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <IssueHeader
+        ws={ws}
+        workspaceId={workspaceId}
+        issue={issue}
+        issueKey={key}
+        watching={watching}
+        onToggleWatch={toggleWatch}
+        onSaveTitle={saveTitle}
+      />
 
       {/* Narrow screens: the fields people reach for most sit under the title. */}
       <div className="lg:hidden">
@@ -675,162 +427,19 @@ export function IssueView({
               })
             }
           />
-          <ChildIssues
-            issues={children}
-            onAdd={() => setChildOpen(true)}
-            onOpen={(child) => router.push(`/w/${ws}/issues/${formatIssueKey(child.projectKey, child.number)}`)}
-          />
-          <LinkedIssues
-            groups={groups}
-            onAdd={() => setLinkOpen(true)}
-            onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
-            onRemove={(target, relation) =>
-              void removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation }).then((result) => {
-                if (!result.ok) return toast.error(result.error.message);
-                toast.success(t("linkRemoved"));
-                refresh();
-              })
-            }
-          />
-          <CreateIssueDialog
-            open={childOpen}
-            onOpenChange={setChildOpen}
+          <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
+          <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
+          <IssueMentionedIn ws={ws} pages={mentionedIn} />
+          <IssueDiscussionTabs
             workspaceId={workspaceId}
-            projectKey={issue.projectKey}
-            defaultParentId={issue.id}
-            defaultType={issue.type === "epic" ? "task" : "subtask"}
+            issueId={issue.id}
+            issueKey={key}
+            comments={comments}
+            members={members}
+            viewerId={viewerId}
+            canModerate={canModerate}
+            events={events}
           />
-          <LinkIssueDialog
-            open={linkOpen}
-            onOpenChange={setLinkOpen}
-            searchIssues={(term) =>
-              searchLinkableIssuesAction({ workspaceId, query: term }).then((result) => (result.ok ? result.data : []))
-            }
-            onLink={(target, relation: IssueRelation) =>
-              createIssueLinkAction({
-                workspaceId,
-                key,
-                targetKey: formatIssueKey(target.projectKey, target.number),
-                relation,
-              }).then((result) => {
-                if (!result.ok) {
-                  toast.error(result.error.message);
-                  return false;
-                }
-                toast.success(t("issuesLinked"));
-                refresh();
-                return true;
-              })
-            }
-          />
-          <section className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold">{t("attachments")}</h2>
-            <AttachmentDropzone onFiles={(files) => uploads.add(files)} />
-            <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
-            {attachmentList.length === 0 && uploads.items.length === 0 ? (
-              <EmptyState title={t("noAttachmentsYet")} />
-            ) : (
-              <div className="flex flex-col gap-2">
-                {lightboxItems.length > 0 ? (
-                  <AttachmentGrid
-                    attachments={attachmentList.filter((attachment) => attachment.kind === "image")}
-                    onOpen={openPreview}
-                    onDelete={(item) => setDeleteTarget(item)}
-                    canDelete={canDeleteAttachment}
-                  />
-                ) : null}
-                <div
-                  className={cn(
-                    "overflow-hidden rounded-lg border border-border bg-card",
-                    attachmentList.every((attachment) => attachment.kind === "image") && "hidden",
-                  )}
-                >
-                  {attachmentList
-                    .filter((attachment) => attachment.kind !== "image")
-                    .map((attachment) => (
-                      <AttachmentRow
-                        key={attachment.id}
-                        attachment={attachment}
-                        onOpen={openPreview}
-                        onDownload={(item) => item.previewUrl && window.open(item.previewUrl, "_blank", "noopener")}
-                        canDelete={canDeleteAttachment(attachment)}
-                        onDelete={(item) => setDeleteTarget(item)}
-                      />
-                    ))}
-                </div>
-              </div>
-            )}
-            {lightboxItems.length > 0 ? (
-              <Lightbox
-                items={lightboxItems}
-                index={lightboxIndex ?? 0}
-                onIndexChange={setLightboxIndex}
-                open={lightboxIndex !== null}
-                onOpenChange={(open) => !open && setLightboxIndex(null)}
-              />
-            ) : null}
-            <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t("deleteAttachmentTitle")}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {deleteTarget?.kind === "image"
-                      ? t("deleteAttachmentImageBody", { name: deleteTarget.name })
-                      : t("deleteAttachmentBody", { name: deleteTarget?.name ?? "" })}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction
-                    disabled={deleting}
-                    onClick={() => void removeAttachment()}
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  >
-                    {t("delete")}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </section>
-          {mentionedIn.length > 0 ? (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-base font-semibold">{t("mentionedIn")}</h2>
-              <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
-                {mentionedIn.map((page) => (
-                  <li key={page.pageId}>
-                    <Link
-                      href={`/w/${ws}/wiki/${page.spaceKey}/${page.pageId}`}
-                      className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent"
-                    >
-                      <BookOpen className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{page.title}</span>
-                      <span className="text-xs text-muted-foreground">{page.spaceKey}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          <Tabs defaultValue="comments">
-            <TabsList>
-              <TabsTrigger value="comments">{t("comments")}</TabsTrigger>
-              <TabsTrigger value="activity">{t("activity")}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="comments" className="pt-3">
-              <CommentThread
-                comments={comments}
-                workspaceId={workspaceId}
-                issueKey={key}
-                issueId={issue.id}
-                members={members}
-                viewerId={viewerId}
-                canModerate={canModerate}
-              />
-            </TabsContent>
-            <TabsContent value="activity" className="pt-3">
-              <ActivityLog events={events} />
-            </TabsContent>
-          </Tabs>
         </div>
         <IssueFieldsClient workspaceId={workspaceId} issue={issue} people={people} sprints={sprints} labels={labels} parents={parents} />
       </div>
