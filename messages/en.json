@@ -779,6 +779,22 @@
     "tableStatus": "Status",
     "tablePlatform": "Platform",
     "tableInReview": "In review",
-    "codeBlock": "Code block"
+    "codeBlock": "Code block",
+    "inlineCommentCount": "{count, plural, one {# inline comment} other {# inline comments}}",
+    "you": "You",
+    "now": "now",
+    "replyAria": "Reply to comment",
+    "replyPlaceholder": "Reply…",
+    "sendReply": "Send reply",
+    "resolved": "Resolved",
+    "openThread": "Open thread",
+    "reopen": "Reopen",
+    "resolve": "Resolve",
+    "changes": "Changes",
+    "diffLayout": "Diff layout",
+    "inlineView": "Inline",
+    "sideBySide": "Side by side",
+    "before": "Before",
+    "after": "After"
   }
 }

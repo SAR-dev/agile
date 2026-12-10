@@ -1,6 +1,7 @@
 "use client";
 
 import { Columns2, Rows3 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -70,7 +71,8 @@ type DiffViewerProps = {
   className?: string;
 };
 
-export function DiffViewer({ before, after, title = "Changes", className }: DiffViewerProps) {
+export function DiffViewer({ before, after, title, className }: DiffViewerProps) {
+  const t = useTranslations("wiki");
   const [mode, setMode] = React.useState<"inline" | "split">("inline");
   const rows = React.useMemo(() => buildDiff(before, after), [before, after]);
   const added = rows.filter((row) => row.kind === "added").length;
@@ -80,12 +82,12 @@ export function DiffViewer({ before, after, title = "Changes", className }: Diff
     <div data-slot="diff-viewer" className={cn("overflow-hidden rounded-lg border border-border bg-card", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-2 py-1.5">
         <p className="text-sm font-medium">
-          {title}{" "}
+          {title ?? t("changes")}{" "}
           <span className="font-mono text-xs text-muted-foreground">
             +{added} −{removed}
           </span>
         </p>
-        <fieldset className="flex items-center gap-1 border-0 p-0" aria-label="Diff layout">
+        <fieldset className="flex items-center gap-1 border-0 p-0" aria-label={t("diffLayout")}>
           <Button
             type="button"
             size="sm"
@@ -93,7 +95,7 @@ export function DiffViewer({ before, after, title = "Changes", className }: Diff
             aria-pressed={mode === "inline"}
             onClick={() => setMode("inline")}
           >
-            <Rows3 className="size-4" /> Inline
+            <Rows3 className="size-4" /> {t("inlineView")}
           </Button>
           <Button
             type="button"
@@ -102,7 +104,7 @@ export function DiffViewer({ before, after, title = "Changes", className }: Diff
             aria-pressed={mode === "split"}
             onClick={() => setMode("split")}
           >
-            <Columns2 className="size-4" /> Side by side
+            <Columns2 className="size-4" /> {t("sideBySide")}
           </Button>
         </fieldset>
       </div>
@@ -116,7 +118,7 @@ export function DiffViewer({ before, after, title = "Changes", className }: Diff
         <div className="grid grid-cols-2 divide-x divide-border py-1">
           <div>
             <p className="border-b border-border px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-              Before
+              {t("before")}
             </p>
             {rows.map((row) => (
               <DiffText key={`before-${rowKey(row)}`} row={row} side="left" />
@@ -124,7 +126,7 @@ export function DiffViewer({ before, after, title = "Changes", className }: Diff
           </div>
           <div>
             <p className="border-b border-border px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-              After
+              {t("after")}
             </p>
             {rows.map((row) => (
               <DiffText key={`after-${rowKey(row)}`} row={row} side="right" />

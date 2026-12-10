@@ -779,6 +779,22 @@
     "tableStatus": "ステータス",
     "tablePlatform": "プラットフォーム",
     "tableInReview": "レビュー中",
-    "codeBlock": "コードブロック"
+    "codeBlock": "コードブロック",
+    "inlineCommentCount": "インラインコメント {count}件",
+    "you": "あなた",
+    "now": "たった今",
+    "replyAria": "コメントに返信",
+    "replyPlaceholder": "返信…",
+    "sendReply": "返信を送信",
+    "resolved": "解決済み",
+    "openThread": "未解決のスレッド",
+    "reopen": "再開",
+    "resolve": "解決",
+    "changes": "変更",
+    "diffLayout": "差分の表示",
+    "inlineView": "インライン",
+    "sideBySide": "並べて表示",
+    "before": "変更前",
+    "after": "変更後"
   }
 }
