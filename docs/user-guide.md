@@ -89,7 +89,7 @@ Project settings cover the project key/name and related configuration; workspace
 
 A **system admin** sees every workspace under "Your workspaces", can open any of them, and has five `/admin` sections: Overview, Users, Workspaces, Health and Announcements. There they can deactivate/reactivate users, revoke sessions, reset 2FA (which disables it so the user re-enrolls), archive/restore workspaces, set attachment quotas and publish banner messages. Announcements are `info`, `warning` or `maintenance`, can have an end time, appear only to signed-in users and cannot be dismissed.
 
-Admin roles and 2FA are server-only: `cli.js promote-admin`, `cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`. A system admin cannot sign in until 2FA has been configured, and cannot demote the last admin.
+Admin roles and 2FA are server-only: `cli.js promote-admin`, `cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`. A system admin can sign in with just the emailed code; if they have enabled 2FA (in Account → Security, or pre-enrolled by the operator with `setup-admin-2fa`), they also enter an authenticator or recovery code. A system admin cannot demote the last admin.
 
 ## Installing the app on your device
 

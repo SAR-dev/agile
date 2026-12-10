@@ -38,7 +38,7 @@ $COMPOSE run --rm app node migrate.js
 # 4. First workspace and system admin.
 $COMPOSE run --rm app node cli.js create-workspace --name "My Workspace" --owner-email you@example.com --owner-name "You"
 $COMPOSE run --rm app node cli.js promote-admin --email you@example.com
-$COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com   # hand the URI and codes to the admin
+$COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com   # optional: hand the URI and codes to the admin
 
 # 5. Serve it.
 $COMPOSE up -d app worker caddy
@@ -61,7 +61,7 @@ Step-by-step launch (env file, image, migrations, first workspace, verify) is in
 5. Create the first workspace: `$COMPOSE run --rm app node cli.js create-workspace --name "<name>" --owner-email "<address>" --owner-name "<name>"`.
 6. Start services: `$COMPOSE up -d app worker caddy`.
 7. Grant the first system admin (server only): `$COMPOSE run --rm app node cli.js promote-admin --email "<address>"`. A system admin can sign in without a workspace membership; ordinary users need an invite.
-8. Set up admin 2FA before they sign in: `$COMPOSE run --rm app node cli.js setup-admin-2fa --email "<address>"`. Hand the printed authenticator URI and one-time recovery codes to the admin. System admins cannot complete sign-in without 2FA.
+8. Optional: pre-enroll admin 2FA with `$COMPOSE run --rm app node cli.js setup-admin-2fa --email "<address>"`. Hand the printed authenticator URI and one-time recovery codes to the admin. Enrollment is not required to sign in — a non-enrolled admin signs in with the emailed code alone; once enrolled (here or later in Account → Security), sign-in also requires the TOTP/recovery step.
 
 For local development use `scripts/dev-up.sh` (see [`docker.md`](docker.md) Part A for the full local walkthrough, including sample data). It generates development-only `.env.production` and `secrets/pg_password` if absent and starts the `dev` profile with Mailpit at `http://localhost:11125`. If your stack publishes Mailpit's HTTP API on another port, run e2e with `MAILPIT_URL=http://127.0.0.1:<port> pnpm e2e`; the database connection for e2e comes from `DATABASE_URL`.
 

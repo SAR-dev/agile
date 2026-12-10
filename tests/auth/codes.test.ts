@@ -121,12 +121,12 @@ describe("login codes", () => {
     expect(await verifyMagicToken(token, "203.0.113.21")).toMatchObject({ ok: false });
   });
 
-  it("refuses a magic link for a system admin without 2FA", async () => {
+  it("accepts a magic link for a system admin without 2FA, with no pending step", async () => {
     const { user } = await createActiveUser();
     await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
     await requestLoginCode(user.email, "203.0.113.22");
     const token = sentMagicToken();
-    await expect(verifyMagicToken(token, "203.0.113.23")).rejects.toThrow(/two-factor/i);
+    expect(await verifyMagicToken(token, "203.0.113.23")).toMatchObject({ ok: true, userId: user.id, mfaPending: false });
   });
 
   it("uses the HMAC hash at rest, never the code", async () => {

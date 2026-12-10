@@ -56,7 +56,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 - Invitation only: a user is created by accepting an invite or by `cli.js create-workspace`. There is no signup route.
 - Login is a six-digit email code or magic link, stored as HMAC/SHA-256 hashes, single use, 10-minute lifetime, five attempts, with a 60-second resend cooldown and per-email/per-IP rate limits.
 - Optional TOTP 2FA: encrypted secret, replay protection by time step, one-time recovery codes. Session ids rotate when 2FA is disabled; verification of TOTP/recovery codes clears `mfa_pending` but does not rotate the session.
-- **System admins must complete 2FA setup before sign-in.** `assertAdminTotpReady()` is enforced in both the code and magic-link paths; `cli.js setup-admin-2fa` stores the secret and recovery codes and prints the OTP URI once.
+- **System-admin 2FA is optional.** `cli.js setup-admin-2fa` can pre-enroll an admin (stores the encrypted secret and recovery codes, prints the OTP URI once), and admins can also enroll in Account → Security like other users. Sign-in is gated by `mfa_pending` only when TOTP is actually enabled, for admins and members alike.
 - Ordinary users need at least one workspace membership to log in; system admins do not.
 
 ## Authorization model

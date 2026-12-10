@@ -95,7 +95,7 @@ export async function createSystemAdmin(email: string): Promise<string> {
   return secret;
 }
 
-/** Sign in as a system admin, completing the mandatory TOTP step. */
+/** Sign in as a system admin, completing the TOTP step (admin created with 2FA enrolled). */
 export async function signInAsAdmin(context: BrowserContext, baseURL: string, email: string, secret: string): Promise<void> {
   await signInAs(context, baseURL, email);
   const response = await context.request.post(`${baseURL}/api/auth/2fa/verify`, {

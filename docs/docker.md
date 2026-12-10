@@ -225,8 +225,10 @@ $COMPOSE run --rm app node cli.js create-workspace \
 
 ### B7. (Recommended) Make that owner a system admin
 
-System admins reach `/admin` without a workspace membership, but must
-complete 2FA setup before their first sign-in:
+System admins reach `/admin` without a workspace membership. 2FA enrollment
+is optional for admins: pre-enroll here, skip it and sign in with the emailed
+code alone, or let the admin enable it later in Account → Security. Once
+enrolled, every sign-in also requires the TOTP/recovery step:
 
 ```bash
 $COMPOSE run --rm app node cli.js promote-admin --email you@example.com
@@ -285,9 +287,9 @@ until the first sign-in works. The app is invitation-only: there is no
    settings end-to-end; if no code arrives, run
    `$COMPOSE run --rm app node cli.js test-email --to you@example.com` and
    check spam/credentials (see Troubleshooting).
-2. Enter the code. If the owner is also the system admin from B7, the next
-   sign-in step asks for a six-digit authenticator code (or a recovery code):
-   first add the B7 secret to an authenticator app. Confirm `/admin` loads.
+2. Enter the code. If you pre-enrolled 2FA in B7, the next sign-in step asks
+   for a six-digit authenticator code (or a recovery code): first add the B7
+   secret to an authenticator app. Confirm `/admin` loads.
 3. You land in the empty workspace created in B6. Create the first project
    from the home/projects empty state (**Create your first project**) —
    a name plus a short key such as `DEMO`.

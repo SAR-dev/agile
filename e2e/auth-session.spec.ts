@@ -124,22 +124,23 @@ test("A8: login-code requests return a friendly 429 after the hourly limit", asy
   }
 });
 
-test("B6: a system admin without 2FA cannot finish login by code or magic link", async ({ context, baseURL }) => {
+test("B6: a system admin without 2FA can finish login by code or magic link", async ({ context, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const email = `no-totp-admin-${Date.now()}@example.test`;
   await createAdminWithoutTotp(email);
   await insertLoginCode(email);
 
   const code = await verify(context, url, email, "424242");
-  expect(code.status()).toBe(400);
-  expect((await code.json()).error.message).toContain("two-factor");
-  expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeUndefined();
+  expect(code.status()).toBe(200);
+  expect(await code.json()).toMatchObject({ ok: true, mfaRequired: false });
+  expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeTruthy();
 
+  await context.clearCookies();
   const token = await insertMagicToken(email);
   await clearRateLimits("verify:ip:");
   const magic = await context.request.get(`${url}/api/auth/magic?token=${token}`, { maxRedirects: 0 });
-  expect(magic.headers().location).toMatch(/\/login$/);
-  expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeUndefined();
+  expect(magic.headers().location).toMatch(/\/w$/);
+  expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeTruthy();
 });
 
 test("K7: a forged X-Forwarded-For cannot open a fresh rate-limit bucket", async ({ context, baseURL }) => {

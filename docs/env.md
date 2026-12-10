@@ -59,7 +59,7 @@ The Neon marketplace integration also injects `POSTGRES_URL`, `PGHOST`, `NEON_*`
 - `DATABASE_URL` points at the Neon database `neondb` (us-east-1); migrations through `0007_admin_controls` are applied when the release procedure is followed.
 - `AUTH_SECRET`, `TOTP_ENC_KEY` and `APP_URL` are set as Vercel variables.
 - No SMTP provider is configured on Vercel. Email sending uses the best-effort `deliver()` helper in `lib/email.ts`: failures are logged without codes or tokens and do not fail the request. Codes are generated but not delivered, so email-code sign-in cannot complete on the current deployment until SMTP is configured.
-- System admins must complete `cli.js setup-admin-2fa` before they can sign in.
+- System admins may optionally complete `cli.js setup-admin-2fa` before they can sign in (or enroll later in Account → Security); enrollment is not required to sign in.
 
 ## Safety rules
 

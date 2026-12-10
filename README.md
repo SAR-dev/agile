@@ -10,7 +10,7 @@ A self-hosted, invitation-only workspace where teams plan work and keep their kn
 - **Search and notifications.** Find issues and pages quickly (`⌘K`), and get notified about mentions, assignments and replies, in the app and by email.
 - **AI assistance (bring your own server).** Connect an OpenAI-compatible AI server per workspace to draft issue descriptions; the API key is encrypted at rest.
 - **English and Japanese.** The interface, emails and error messages are translated; what people write is never translated.
-- **Controlled access.** There is no public sign-up. People join by invitation, sign in with an emailed code, and system admins must use two-factor authentication.
+- **Controlled access.** There is no public sign-up. People join by invitation, sign in with an emailed code, and system admins can enable two-factor authentication.
 - **System admin area.** Operators manage users, workspaces, storage limits and site-wide announcements.
 - **Installable.** The app can be installed on a computer or phone like a native app. It still needs an internet connection.
 
