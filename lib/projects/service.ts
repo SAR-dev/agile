@@ -6,7 +6,7 @@ import { labels, projects, stars } from "@/db/schema/projects";
 import { spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -22,7 +22,7 @@ function validKey(key: string): boolean {
 
 export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
   assertCan(ctx, "project:view", { workspaceId });
-  return db
+  const rows = await db
     .select({
       id: projects.id,
       key: projects.key,
@@ -35,6 +35,8 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
     .from(projects)
     .where(eq(projects.workspaceId, workspaceId))
     .orderBy(projects.key);
+  // Restricted projects (Phase 11) are invisible to unlisted members.
+  return rows.filter((project) => can(ctx, "project:view", { workspaceId, projectId: project.id }));
 }
 
 /**
@@ -44,13 +46,13 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
 export async function openIssueCounts(ctx: Ctx, workspaceId: string): Promise<Map<string, number>> {
   assertCan(ctx, "project:view", { workspaceId });
   const rows = await db
-    .select({ key: projects.key, open: count(issues.id) })
+    .select({ id: projects.id, key: projects.key, open: count(issues.id) })
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))
     .innerJoin(ST, eq(ST.id, issues.statusId))
     .where(and(eq(projects.workspaceId, workspaceId), isNull(issues.deletedAt), ne(ST.category, "done")))
-    .groupBy(projects.key);
-  return new Map(rows.map((row) => [row.key, row.open]));
+    .groupBy(projects.key, projects.id);
+  return new Map(rows.filter((row) => can(ctx, "project:view", { workspaceId, projectId: row.id })).map((row) => [row.key, row.open]));
 }
 
 /** A project lead must be an active member of the project's own workspace. */
@@ -87,21 +89,21 @@ export async function create(
   return row;
 }
 
-/** Resolve a project by its workspace and key; never by key alone. */
+/** Resolve a project by its workspace and key; never by key alone. Asserts project-scoped view access. */
 export async function getScoped(ctx: Ctx, workspaceId: string, key: string): Promise<ProjectRow> {
-  assertCan(ctx, "project:view", { workspaceId });
   const [project] = await db
     .select()
     .from(projects)
     .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, key)))
     .limit(1);
   if (!project) throw new NotFoundError("Project not found");
+  assertCan(ctx, "project:view", { workspaceId, projectId: project.id });
   return project;
 }
 
 export async function updateSettings(ctx: Ctx, workspaceId: string, key: string, input: ProjectSettingsInput) {
   const project = await getScoped(ctx, workspaceId, key);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   await assertLead(workspaceId, input.leadId);
   const [updated] = await db
     .update(projects)
@@ -119,7 +121,7 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
 
 export async function archive(ctx: Ctx, workspaceId: string, key: string) {
   const project = await getScoped(ctx, workspaceId, key);
-  assertCan(ctx, "project:archive", { workspaceId });
+  assertCan(ctx, "project:archive", { workspaceId, projectId: project.id });
   const [updated] = await db
     .update(projects)
     .set({ archivedAt: now(), updatedAt: now() })
@@ -129,14 +131,19 @@ export async function archive(ctx: Ctx, workspaceId: string, key: string) {
   return updated;
 }
 
-async function projectByKeyScoped(ctx: Ctx, workspaceId: string, projectKey: string): Promise<ProjectRow> {
-  assertCan(ctx, "label:manage", { workspaceId });
+async function projectByKeyScoped(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  action: "label:manage" | "project:view" = "label:manage",
+): Promise<ProjectRow> {
   const [project] = await db
     .select()
     .from(projects)
     .where(and(eq(projects.workspaceId, workspaceId), eq(projects.key, projectKey)))
     .limit(1);
   if (!project) throw new NotFoundError("Project not found");
+  assertCan(ctx, action, { workspaceId, projectId: project.id });
   return project;
 }
 
@@ -152,7 +159,7 @@ async function labelScoped(ctx: Ctx, workspaceId: string, projectKey: string, la
 }
 
 export async function listLabels(ctx: Ctx, workspaceId: string, projectKey: string) {
-  const project = await projectByKeyScoped(ctx, workspaceId, projectKey);
+  const project = await projectByKeyScoped(ctx, workspaceId, projectKey, "project:view");
   return db.select().from(labels).where(eq(labels.projectId, project.id)).orderBy(labels.name);
 }
 
@@ -194,6 +201,7 @@ export async function toggleStar(
       .where(and(eq(projects.id, targetId), eq(projects.workspaceId, workspaceId)))
       .limit(1);
     if (!project) throw new NotFoundError("Project not found");
+    assertCan(ctx, "project:view", { workspaceId, projectId: project.id });
   } else {
     const [space] = await db
       .select({ id: spaces.id })

@@ -1,5 +1,8 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 
+/** Per-project roles (roadmap Phase 11); only meaningful on restricted projects (see can()). */
+export const projectRole = pgEnum("project_role", ["lead", "member", "viewer"]);
+
 export const workspaceRole = pgEnum("workspace_role", ["owner", "member"]);
 /** Bucket every custom status belongs to; completion/reporting key off this, never the key. */
 export const statusCategory = pgEnum("status_category", ["todo", "doing", "done"]);

@@ -21,7 +21,7 @@ export async function projectByKey(ctx: Ctx, workspaceId: string, projectKey: st
       .limit(1),
   );
   if (!project) throw new NotFoundError("Project not found");
-  assertCan(ctx, action, { workspaceId: project.workspaceId });
+  assertCan(ctx, action, { workspaceId: project.workspaceId, projectId: project.id });
   return project;
 }
 
@@ -36,6 +36,6 @@ export async function issueByKey(ctx: Ctx, workspaceId: string, key: string, act
       .limit(1),
   );
   if (!issue) throw new NotFoundError("Issue not found");
-  assertCan(ctx, action, { workspaceId: project.workspaceId, ownerId: issue.reporterId });
+  assertCan(ctx, action, { workspaceId: project.workspaceId, projectId: project.id, ownerId: issue.reporterId });
   return { issue, project };
 }

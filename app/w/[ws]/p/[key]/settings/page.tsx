@@ -2,14 +2,17 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listComponents } from "@/lib/projects/components";
 import { listAllFields } from "@/lib/projects/fields";
+import { listProjectMembers } from "@/lib/projects/members";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ComponentsClient } from "./components-client";
 import { ProjectFieldsClient } from "./fields-client";
+import { ProjectMembersClient } from "./members-client";
 import { ProjectSettingsContent } from "./project-settings-client";
 import { ReleasesClient } from "./releases-client";
 
@@ -23,14 +26,16 @@ export default async function ProjectSettingsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [labels, members, nav, fields, releases, components] = await Promise.all([
+  const [labels, members, nav, fields, releases, components, projectMembers] = await Promise.all([
     projectService.listLabels(ctx, workspace.id, key),
     workspaceService.listMembers(ctx, ws),
     getTranslations("nav"),
     listAllFields(ctx, workspace.id, key),
     listReleases(ctx, workspace.id, key),
     listComponents(ctx, workspace.id, key),
+    listProjectMembers(ctx, workspace.id, key).catch(() => []),
   ]);
+  const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
 
   const view = {
     key: project.key,
@@ -48,17 +53,24 @@ export default async function ProjectSettingsPage({ params }: Props) {
         <ProjectSettingsContent
           project={view}
           people={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
-          canArchive={workspace.role === "owner"}
+          canArchive={canManageProject}
           workspaceId={workspace.id}
         />
-        <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={workspace.role === "owner"} />
-        <ReleasesClient workspaceId={workspace.id} projectKey={project.key} initial={releases} canManage={workspace.role === "owner"} />
+        <ProjectMembersClient
+          workspaceId={workspace.id}
+          projectKey={project.key}
+          people={members.map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role }))}
+          initial={projectMembers}
+          canManage={canManageProject}
+        />
+        <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={canManageProject} />
+        <ReleasesClient workspaceId={workspace.id} projectKey={project.key} initial={releases} canManage={canManageProject} />
         <ComponentsClient
           workspaceId={workspace.id}
           projectKey={project.key}
           initial={components}
           people={members.map((member) => ({ id: member.id, name: member.name }))}
-          canManage={workspace.role === "owner"}
+          canManage={canManageProject}
         />
       </div>
     </>

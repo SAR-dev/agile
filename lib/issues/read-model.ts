@@ -13,7 +13,7 @@ import { labels as L, projects as P, projectComponents as PC, projectReleases as
 import { sprints as S } from "@/db/schema/sprints";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
 import { readCustomValues } from "@/lib/projects/fields";
 import { formatIssueKey } from "@/lib/utils";
 import { type ParentRule, typesByKey } from "@/lib/workspaces/issue-types";
@@ -259,6 +259,12 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
   const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
   const conditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
   if (project) conditions.push(eq(I.projectId, project.id));
+  // Workspace-wide lists must not leak restricted projects (Phase 11) to unlisted members.
+  if (!project && roleIn(ctx, workspaceId) !== "owner") {
+    conditions.push(
+      sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
   if (filters.status) {
     const byKey = await statusesByKey(workspaceId);
     const found = byKey.get(filters.status);

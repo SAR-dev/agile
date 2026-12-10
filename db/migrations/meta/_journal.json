@@ -232,6 +232,13 @@
       "when": 1796937200000,
       "tag": "0032_webhooks_automations_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796945393724,
+      "tag": "0033_project_members",
+      "breakpoints": true
     }
   ]
 }

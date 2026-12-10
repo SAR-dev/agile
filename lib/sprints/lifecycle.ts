@@ -41,8 +41,8 @@ async function statsOf(ctx: Ctx, workspaceId: string, projectKey: string, sprint
 
 /** Plan a sprint. New sprints always start as `planned`. */
 export async function createSprint(ctx: Ctx, workspaceId: string, projectKey: string, input: SprintInput): Promise<SprintStats> {
-  assertCan(ctx, "sprint:create", { workspaceId });
   const project = await projectScoped(ctx, workspaceId, projectKey);
+  assertCan(ctx, "sprint:create", { workspaceId, projectId: project.id });
   const values = normalize(input);
   const [row] = await db
     .insert(S)
@@ -60,8 +60,8 @@ export async function updateSprint(
   sprintId: string,
   input: SprintInput,
 ): Promise<SprintStats> {
-  assertCan(ctx, "sprint:manage", { workspaceId });
-  const { sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  assertCan(ctx, "sprint:manage", { workspaceId, projectId: project.id });
   if (sprint.state === "completed") throw new ValidationError("A completed sprint cannot be edited");
   await db.update(S).set(normalize(input)).where(eq(S.id, sprint.id));
   return statsOf(ctx, workspaceId, projectKey, sprint.id);
@@ -69,8 +69,8 @@ export async function updateSprint(
 
 /** Only a sprint that never ran can be deleted; issues are never deleted with it. */
 export async function deleteSprint(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<{ id: string }> {
-  assertCan(ctx, "sprint:manage", { workspaceId });
-  const { sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  assertCan(ctx, "sprint:manage", { workspaceId, projectId: project.id });
   if (sprint.state !== "planned") throw new ValidationError("Only a sprint that has not started can be deleted");
   const [assigned] = await db
     .select({ id: I.id })
@@ -84,8 +84,8 @@ export async function deleteSprint(ctx: Ctx, workspaceId: string, projectKey: st
 
 /** `planned → active`. One active sprint per project, by design. */
 export async function startSprint(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<SprintStats> {
-  assertCan(ctx, "sprint:start", { workspaceId });
   const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  assertCan(ctx, "sprint:start", { workspaceId, projectId: project.id });
   if (sprint.state === "completed") throw new ValidationError("That sprint is already completed");
   if (sprint.state !== "active") {
     const [active] = await db
@@ -111,8 +111,8 @@ export async function completeSprint(
   sprintId: string,
   input: CompleteSprintInput,
 ): Promise<CompleteSprintResult> {
-  assertCan(ctx, "sprint:complete", { workspaceId });
   const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  assertCan(ctx, "sprint:complete", { workspaceId, projectId: project.id });
   if (sprint.state === "completed") throw new ValidationError("That sprint is already completed");
   if (sprint.state !== "active") throw new ValidationError("Start the sprint before completing it");
 

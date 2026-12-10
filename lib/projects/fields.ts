@@ -88,7 +88,7 @@ export async function createField(
   input: { label: string; kind: FieldKind; required?: boolean; options?: string[] },
 ): Promise<ProjectFieldView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const existing = await db.select({ key: projectFields.key }).from(projectFields).where(eq(projectFields.projectId, project.id));
   const keys = new Set(existing.map((row) => row.key));
   let key = slugifyLabel(input.label);
@@ -130,7 +130,7 @@ export async function updateField(
   input: { label?: string; required?: boolean; options?: string[] },
 ): Promise<ProjectFieldView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const row = await scopedField(project.id, fieldId);
   const [updated] = await db
     .update(projectFields)
@@ -148,7 +148,7 @@ export async function updateField(
 
 export async function archiveField(ctx: Ctx, workspaceId: string, projectKey: string, fieldId: string): Promise<ProjectFieldView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const row = await scopedField(project.id, fieldId);
   if (row.archivedAt) return toView(row);
   const [updated] = await db
@@ -162,7 +162,7 @@ export async function archiveField(ctx: Ctx, workspaceId: string, projectKey: st
 
 export async function restoreField(ctx: Ctx, workspaceId: string, projectKey: string, fieldId: string): Promise<ProjectFieldView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const row = await scopedField(project.id, fieldId);
   if (!row.archivedAt) return toView(row);
   const [updated] = await db
@@ -177,7 +177,7 @@ export async function restoreField(ctx: Ctx, workspaceId: string, projectKey: st
 /** Reassigns ranks so active fields appear in the given order. */
 export async function reorderFields(ctx: Ctx, workspaceId: string, projectKey: string, orderedIds: string[]): Promise<ProjectFieldView[]> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const active = await activeOrdered(project.id);
   const activeIds = new Set(active.map((row) => row.id));
   if (orderedIds.length !== active.length || orderedIds.some((id) => !activeIds.has(id))) {

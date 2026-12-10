@@ -6,9 +6,19 @@ export type SystemRole = "user" | "admin";
 
 export type ApiScope = "read" | "write";
 
+export type ProjectRole = "lead" | "member" | "viewer";
+
 export type Ctx = {
   userId: string;
   memberships: Map<string, WorkspaceRole>;
+  /**
+   * Per-project memberships loaded with the context (roadmap Phase 11):
+   * the caller's own rows by project id, plus the set of restricted projects
+   * (projects with at least one row) in the caller's workspaces. Absent on
+   * hand-built contexts, which fall back to unrestricted workspace semantics.
+   */
+  projectRoles?: Map<string, ProjectRole>;
+  restrictedProjects?: ReadonlySet<string>;
   /** Always set by getCtx(); optional only for hand-built test contexts. */
   systemRole?: SystemRole;
   /**
@@ -31,6 +41,8 @@ export type SpaceResource = {
 /** A resource always carries the workspace it belongs to (never trusted from the client alone). */
 export type Resource = {
   workspaceId: string;
+  /** Set for project-scoped resources; enables per-project role checks (Phase 11). */
+  projectId?: string;
   /** Author/reporter/creator, used by "own only" rules such as issue:delete. */
   ownerId?: string | null;
   space?: SpaceResource;
@@ -51,6 +63,7 @@ export type Action =
   | "member:role"
   | "project:view"
   | "project:create"
+  | "project:members"
   | "project:update"
   | "project:archive"
   | "label:manage"
@@ -181,11 +194,59 @@ export function isOwnerRole(role: WorkspaceRole | undefined): boolean {
   return role === "owner";
 }
 
+/** Actions any effective project role (incl. viewer) may perform. */
+const PROJECT_VIEW_ACTIONS: ReadonlySet<Action> = new Set<Action>(["project:view", "issue:view", "page:view", "attachment:download"]);
+
+/**
+ * Effective per-project role (roadmap Phase 11), or null when the caller has
+ * no access to the project: workspace owners and system admins are implicit
+ * leads; on a restricted project (any `project_members` rows) only listed
+ * users keep access; unrestricted projects treat every workspace member as a
+ * project member (legacy behaviour). Hand-built contexts without the loaded
+ * caches fall back to unrestricted semantics.
+ */
+export function effectiveProjectRole(ctx: Ctx, resource: Resource): ProjectRole | null {
+  if (!resource.projectId) return null;
+  if (adminApplies(ctx, resource.workspaceId)) return "lead";
+  const role = ctx.memberships.get(resource.workspaceId);
+  if (!role) return null;
+  if (role === "owner") return "lead";
+  const listed = ctx.projectRoles?.get(resource.projectId);
+  if (listed) return listed;
+  if (ctx.restrictedProjects?.has(resource.projectId)) return null;
+  return "member";
+}
+
+/** True when the caller is a project lead (workspace owner or listed lead) — settings UIs gate on this. */
+export function isProjectLead(ctx: Ctx, workspaceId: string, projectId: string): boolean {
+  return effectiveProjectRole(ctx, { workspaceId, projectId }) === "lead";
+}
+
 export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
   if (!scopeAllows(ctx, action)) return false;
   if (adminApplies(ctx, resource.workspaceId)) return true;
   const role = ctx.memberships.get(resource.workspaceId);
   if (!role) return false;
+
+  if (resource.projectId) {
+    const eff = effectiveProjectRole(ctx, resource);
+    if (!eff) return false;
+    if (PROJECT_VIEW_ACTIONS.has(action)) return true;
+    if (eff === "viewer") return false;
+    if (action === "project:members" || action === "project:update" || action === "project:archive") {
+      return eff === "lead";
+    }
+    if (action === "issue:delete" || action === "comment:delete" || action === "attachment:delete") {
+      return role === "owner" || eff === "lead" || resource.ownerId === ctx.userId;
+    }
+    if (action === "space:access" || action === "page:edit") {
+      // Not project-scoped actions; fall through to the space logic below.
+    } else if (OWNER_ONLY.has(action)) {
+      return role === "owner";
+    } else if (MEMBER_ALLOWED.has(action)) {
+      return true;
+    }
+  }
 
   if (OWNER_ONLY.has(action)) return role === "owner";
   if (MEMBER_ALLOWED.has(action)) return true;
@@ -213,6 +274,10 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
 export function assertCan(ctx: Ctx, action: Action, resource: Resource): void {
   if (isSystemAdmin(ctx) && !ctx.apiTokenId) return;
   if (!ctx.memberships.has(resource.workspaceId)) {
+    throw new NotFoundError("Not found");
+  }
+  // Restricted projects the caller is not listed on are indistinguishable from missing ones.
+  if (resource.projectId && effectiveProjectRole(ctx, resource) === null) {
     throw new NotFoundError("Not found");
   }
   if (!can(ctx, action, resource)) {
