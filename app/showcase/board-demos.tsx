@@ -17,6 +17,7 @@ import { BacklogRow, type BacklogRowProps } from "@/components/board/backlog-row
 import { BoardColumn } from "@/components/board/board-column";
 import { BurndownChart } from "@/components/board/burndown-chart";
 import { CompleteSprintDialog } from "@/components/board/complete-sprint-dialog";
+import { CumulativeFlowChart } from "@/components/board/cumulative-flow-chart";
 import { EpicRow } from "@/components/board/epic-row";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
@@ -25,6 +26,7 @@ import { SortableBoardCard, type SortableBoardCardProps } from "@/components/boa
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
+import { VelocityChart } from "@/components/board/velocity-chart";
 import { IssueKey } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { Section } from "./section";
@@ -267,6 +269,14 @@ export default function BoardShowcase() {
 
       <Section title={t("sectionBurndown")}>
         <BurndownChart />
+      </Section>
+
+      <Section title={t("sectionVelocity")}>
+        <VelocityChart />
+      </Section>
+
+      <Section title={t("sectionCumulativeFlow")}>
+        <CumulativeFlowChart />
       </Section>
 
       <Section title={t("sectionScopeChanges")}>

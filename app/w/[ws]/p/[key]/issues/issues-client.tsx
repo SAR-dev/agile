@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 
@@ -70,50 +71,6 @@ type Props = {
   queryText: string;
   parentOptions: ParentOption[];
 };
-
-/** Maps a filter chip id to its URL param(s); the server executes the params. */
-function chipParams(params: Record<string, string>, chip: string, on: boolean): Record<string, string> {
-  const next = { ...params };
-  const set = (key: string, value: string) => {
-    if (on) next[key] = value;
-    else delete next[key];
-  };
-  if (chip === "open") set("open", "1");
-  else if (chip === "mine") {
-    if (on) next.assignee = "me";
-    else if (next.assignee === "me") delete next.assignee;
-  } else if (chip === "blocked") set("blocked", "1");
-  else if (chip === "high") set("priorities", "high,highest");
-  else if (chip === "bug") {
-    if (on) next.type = "bug";
-    else if (next.type === "bug") delete next.type;
-  } else if (chip.startsWith("release:")) {
-    const id = chip.slice("release:".length);
-    if (on) next.release = id;
-    else if (next.release === id) delete next.release;
-  } else if (chip.startsWith("component:")) {
-    const id = chip.slice("component:".length);
-    if (on) next.component = id;
-    else if (next.component === id) delete next.component;
-  }
-  return next;
-}
-
-function chipsToParams(chips: string[]): Record<string, string> {
-  return chips.reduce<Record<string, string>>((acc, chip) => chipParams(acc, chip, true), {});
-}
-
-function activeChipsFromParams(params: Record<string, string>): string[] {
-  return [
-    ...(params.open === "1" ? ["open"] : []),
-    ...(params.assignee === "me" ? ["mine"] : []),
-    ...(params.blocked === "1" ? ["blocked"] : []),
-    ...(params.priorities?.includes("high") ? ["high"] : []),
-    ...(params.type === "bug" ? ["bug"] : []),
-    ...(params.release ? [`release:${params.release}`] : []),
-    ...(params.component ? [`component:${params.component}`] : []),
-  ];
-}
 
 const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Release", "Component", "Points", "Labels", "Updated"];
 const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };

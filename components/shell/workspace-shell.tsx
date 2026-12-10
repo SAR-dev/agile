@@ -168,6 +168,7 @@ function sidebarFor({
     title: workspace.name,
     items: [
       { id: "home", label: t("home"), href: base, active: section === "home" },
+      { id: "dashboard", label: t("dashboard"), href: `${base}/dashboard`, active: section === "dashboard" },
       { id: "projects", label: t("projects"), href: `${base}/projects`, active: section === "projects" },
       { id: "search", label: t("search"), href: `${base}/search`, active: section === "search" },
       { id: "notifications", label: t("notifications"), href: `${base}/notifications`, active: section === "notifications" },

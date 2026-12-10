@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { CumulativeFlowChart } from "@/components/board/cumulative-flow-chart";
+import { VelocityChart } from "@/components/board/velocity-chart";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
@@ -11,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import { getCumulativeFlow } from "@/lib/reports/cumulative-flow";
+import { getVelocity } from "@/lib/reports/velocity";
 import { listForProject } from "@/lib/sprints/queries";
 import * as workspaceService from "@/lib/workspaces/service";
 import { CreateSprintButton, SprintRowActions } from "./sprints-client";
@@ -31,7 +35,11 @@ export default async function SprintsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const sprints = await listForProject(ctx, workspace.id, project.key);
+  const [sprints, velocity, flow] = await Promise.all([
+    listForProject(ctx, workspace.id, project.key),
+    getVelocity(ctx, workspace.id, project.key),
+    getCumulativeFlow(ctx, workspace.id, project.key, 30),
+  ]);
   const [t, nav, locale] = await Promise.all([getTranslations("sprints"), getTranslations("nav"), getLocale()]);
 
   return (
@@ -110,6 +118,27 @@ export default async function SprintsPage({ params }: Props) {
             </TableBody>
           </Table>
         )}
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <h2 className="text-base font-semibold">{t("velocityTitle")}</h2>
+          {velocity.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">{t("velocityEmpty")}</p>
+          ) : (
+            <VelocityChart
+              className="mt-3"
+              data={velocity.slice(-12).map((point) => ({ name: point.name, points: point.points, issues: point.issues }))}
+            />
+          )}
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <h2 className="text-base font-semibold">{t("flowTitle")}</h2>
+          {flow.every((point) => point.todo + point.doing + point.done === 0) ? (
+            <p className="mt-2 text-sm text-muted-foreground">{t("flowEmpty")}</p>
+          ) : (
+            <CumulativeFlowChart className="mt-3" data={flow.map((point) => ({ ...point, day: formatDate(point.day, locale) }))} />
+          )}
+        </section>
       </div>
     </>
   );

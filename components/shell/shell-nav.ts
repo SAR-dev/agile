@@ -6,6 +6,7 @@
 
 export type FrameSection =
   | "home"
+  | "dashboard"
   | "projects"
   | "search"
   | "notifications"
@@ -37,6 +38,7 @@ export function sectionFromPath(pathname: string): FrameSection {
 
   const [area, second, third] = parts.slice(2);
   if (!area) return "home";
+  if (area === "dashboard") return "dashboard";
   if (area === "projects") return "projects";
   if (area === "search") return "search";
   if (area === "notifications") return "notifications";
