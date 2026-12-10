@@ -211,6 +211,13 @@
       "when": 1796917992758,
       "tag": "0029_saved_filter_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796937125626,
+      "tag": "0030_api_tokens",
+      "breakpoints": true
     }
   ]
 }
