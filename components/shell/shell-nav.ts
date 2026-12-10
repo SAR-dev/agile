@@ -95,6 +95,8 @@ export function settingsNavFromPath(pathname: string): string {
     first === "statuses" ||
     first === "types" ||
     first === "tokens" ||
+    first === "webhooks" ||
+    first === "automations" ||
     first === "storage" ||
     first === "ai"
   )

@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
 import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
 import { statuses as ST } from "@/db/schema/workspaces";
+import { fireSprintCompleted } from "@/lib/automations/triggers";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -184,10 +185,12 @@ export async function completeSprint(
     await tx.update(S).set({ state: "completed", completedAt: stamp }).where(eq(S.id, sprint.id));
   });
 
-  return {
+  const result = {
     sprintId: sprint.id,
     completed: members.length - unfinished.length,
     moved: unfinished.length,
     targetSprintId,
   };
+  await fireSprintCompleted(workspaceId, { ...result, name: sprint.name, projectKey });
+  return result;
 }

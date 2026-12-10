@@ -1,0 +1,69 @@
+import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
+import { db } from "@/db/index";
+import { automationRules } from "@/db/schema/api";
+import { issues as I } from "@/db/schema/issues";
+import { projects as P } from "@/db/schema/projects";
+import { statuses as ST } from "@/db/schema/workspaces";
+import { getByKey } from "@/lib/issues/read-model";
+import { logger } from "@/lib/logger";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { formatIssueKey } from "@/lib/utils";
+import { evaluableFor, executeRuleActions } from "./engine";
+import { type Condition, matchesConditions } from "./evaluate";
+
+/**
+ * Daily due-date scan (worker → /api/jobs/automation-due): for each enabled
+ * `due_date_approaching` rule, evaluate its conditions against open issues
+ * due within the rule's window (`dueWithinDays` condition, default 3) and
+ * run its actions as the rule owner. Returns how many rule/issue pairs fired.
+ */
+export async function scanDueDateRules(today = new Date()): Promise<{ fired: number }> {
+  const rules = await db
+    .select()
+    .from(automationRules)
+    .where(and(eq(automationRules.trigger, "due_date_approaching"), eq(automationRules.enabled, true)));
+  let fired = 0;
+  for (const rule of rules) {
+    try {
+      const conditions = rule.conditions as Condition[];
+      const windowCondition = conditions.find((condition) => condition.field === "dueWithinDays");
+      const withinDays = typeof windowCondition?.value === "number" && windowCondition.value >= 0 ? windowCondition.value : 3;
+      const rest = conditions.filter((condition) => condition.field !== "dueWithinDays");
+
+      const start = today.toISOString().slice(0, 10);
+      const endDate = new Date(today);
+      endDate.setUTCDate(endDate.getUTCDate() + withinDays);
+      const end = endDate.toISOString().slice(0, 10);
+
+      const ownerCtx = await loadCtxForUser(rule.createdBy);
+      if (!ownerCtx.memberships.has(rule.workspaceId)) continue;
+
+      const candidates = await db
+        .select({ id: I.id, projectKey: P.key, number: I.number })
+        .from(I)
+        .innerJoin(P, eq(P.id, I.projectId))
+        .innerJoin(ST, eq(ST.id, I.statusId))
+        .where(
+          and(
+            eq(P.workspaceId, rule.workspaceId),
+            isNull(I.deletedAt),
+            ne(ST.category, "done"),
+            gte(I.dueDate, start),
+            lte(I.dueDate, end),
+          ),
+        );
+      for (const candidate of candidates) {
+        const key = formatIssueKey(candidate.projectKey, candidate.number);
+        const detail = await getByKey(ownerCtx, rule.workspaceId, key).catch(() => null);
+        if (!detail) continue;
+        const evaluable = await evaluableFor(rule.workspaceId, detail);
+        if (!matchesConditions(evaluable, rest)) continue;
+        fired += 1;
+        await executeRuleActions(rule.workspaceId, rule, detail);
+      }
+    } catch (error) {
+      logger.error({ err: error, ruleId: rule.id }, "due-date automation scan failed for rule");
+    }
+  }
+  return { fired };
+}

@@ -2,6 +2,9 @@
 
 require("dotenv").config();
 
+const crypto = require("node:crypto");
+const dns = require("node:dns/promises");
+const net = require("node:net");
 const nodemailer = require("nodemailer");
 const pino = require("pino");
 const PgBoss = require("pg-boss");
@@ -190,6 +193,155 @@ async function handleDigest(jobs) {
   }
 }
 
+/**
+ * Webhook delivery (roadmap Phase 8). Mirrors `lib/webhooks/deliver.ts`: the
+ * standalone image copies only this entrypoint, so the attempt ledger,
+ * HMAC signing and SSRF guard are reimplemented here against pg. Keep the
+ * two in sync. Secrets use the same AES-256-GCM `iv.tag.ct` format as
+ * lib/crypto/secret-box.ts.
+ */
+const WEBHOOK_MAX_ATTEMPTS = 5;
+
+function decryptWebhookSecret(stored) {
+  const key = crypto
+    .createHash("sha256")
+    .update(process.env.TOTP_ENC_KEY || "")
+    .digest();
+  const [iv, tag, ciphertext] = stored.split(".");
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]).toString("utf8");
+}
+
+function classifyIp(address) {
+  if (net.isIPv6(address)) {
+    const a = address.toLowerCase();
+    if (a === "::" || a.startsWith("ff")) return "blocked";
+    if (
+      a === "::1" ||
+      a.startsWith("fc") ||
+      a.startsWith("fd") ||
+      a.startsWith("fe8") ||
+      a.startsWith("fe9") ||
+      a.startsWith("fea") ||
+      a.startsWith("feb")
+    )
+      return "private";
+    return "public";
+  }
+  const [a, b] = address.split(".").map(Number);
+  if (a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) return "private";
+  if (a === 0 || a === 100 || a >= 224) return "blocked";
+  if (a === 192 && b === 0) return "blocked";
+  if ((a === 198 && b === 51) || (a === 203 && b === 0)) return "blocked";
+  return "public";
+}
+
+async function assertWebhookUrl(raw) {
+  const url = new URL(raw);
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("webhook URL must be http or https");
+  if (url.username || url.password) throw new Error("webhook URL must not contain credentials");
+  const hostname = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const addresses = await dns.lookup(hostname, { all: true });
+  if (addresses.length === 0) throw new Error("webhook URL does not resolve");
+  const classes = addresses.map((entry) => classifyIp(entry.address));
+  if (classes.includes("blocked")) throw new Error("webhook URL resolves to a blocked address");
+  const hasPrivate = classes.includes("private");
+  if (hasPrivate && classes.includes("public")) throw new Error("webhook URL resolves to mixed addresses");
+  const allowPrivate = process.env.AI_ALLOW_PRIVATE_NETWORK === "1" || process.env.AI_ALLOW_PRIVATE_NETWORK === "true";
+  if (hasPrivate && !allowPrivate) throw new Error("webhook URL resolves to a private address");
+  if (url.protocol === "http:" && !hasPrivate) throw new Error("public webhook URLs must use https");
+  return url.toString();
+}
+
+async function handleWebhookDeliver(jobs) {
+  for (const job of jobs) {
+    const deliveryId = job.data && typeof job.data === "object" ? job.data.deliveryId : null;
+    if (typeof deliveryId !== "string" || !/^[0-9a-f-]{36}$/i.test(deliveryId)) {
+      throw new Error("webhook.deliver: deliveryId must be a uuid");
+    }
+    const { rows } = await pool.query(
+      `SELECT d.attempts, d.status, d.event, d.payload, d.workspace_id, d.created_at, s.url, s.secret
+       FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id WHERE d.id = $1`,
+      [deliveryId],
+    );
+    const row = rows[0];
+    if (!row || row.status === "delivered" || row.status === "failed") continue;
+    const attempts = row.attempts + 1;
+    const fail = async (message, statusCode) => {
+      const status = attempts >= WEBHOOK_MAX_ATTEMPTS ? "failed" : "pending";
+      await pool.query("UPDATE webhook_deliveries SET attempts = $2, status = $3, last_status_code = $4, last_error = $5 WHERE id = $1", [
+        deliveryId,
+        attempts,
+        status,
+        statusCode,
+        String(message).slice(0, 500),
+      ]);
+      if (status === "pending") throw new Error(message);
+    };
+    let target;
+    try {
+      target = await assertWebhookUrl(row.url);
+    } catch (error) {
+      await fail(error.message, null);
+      continue;
+    }
+    const body = JSON.stringify({
+      event: row.event,
+      deliveryId,
+      workspaceId: row.workspace_id,
+      createdAt: new Date(row.created_at).toISOString(),
+      data: row.payload,
+    });
+    const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
+    let response;
+    try {
+      response = await fetch(target, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-agile-event": row.event,
+          "x-agile-delivery": deliveryId,
+          "x-agile-signature": `sha256=${signature}`,
+        },
+        body,
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      await fail(error.message, null);
+      continue;
+    }
+    if (response.status >= 200 && response.status < 300) {
+      await pool.query(
+        "UPDATE webhook_deliveries SET attempts = $2, status = 'delivered', last_status_code = $3, last_error = NULL WHERE id = $1",
+        [deliveryId, attempts, response.status],
+      );
+      logger.info({ deliveryId, status: response.status }, "webhook delivered");
+    } else {
+      await fail(`HTTP ${response.status}`, response.status);
+    }
+  }
+}
+
+/** Due-date automations run in the app (lib/automations/due-scan.ts) via its internal route. */
+async function handleAutomationDue(jobs) {
+  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
+  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
+  for (const job of jobs) {
+    const response = await fetch(`${appUrl}/api/jobs/automation-due`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`automation.due_scan: ${response.status} ${detail}`);
+    }
+    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "due-date automation scan done");
+  }
+}
+
 let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
@@ -221,18 +373,23 @@ async function main() {
   await boss.createQueue("cleanup.expired");
   await boss.createQueue("cleanup.attachments");
   await boss.createQueue("notification.digest");
+  await boss.createQueue("webhook.deliver");
+  await boss.createQueue("automation.due_scan");
   await ensureBucket();
   await boss.work("email.send", handleEmail);
   await boss.work("cleanup.expired", handleCleanup);
   await boss.work("cleanup.attachments", handleOrphanAttachments);
   await boss.work("notification.digest", handleDigest);
+  await boss.work("webhook.deliver", handleWebhookDeliver);
+  await boss.work("automation.due_scan", handleAutomationDue);
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
   await boss.schedule("notification.digest", "0 * * * *", {}, { tz: "UTC" });
+  await boss.schedule("automation.due_scan", "30 7 * * *", {}, { tz: "UTC" });
   logger.info("worker ready");
 }
 
-module.exports = { handleEmail, handleDigest, handleCleanup, handleOrphanAttachments };
+module.exports = { handleEmail, handleDigest, handleCleanup, handleOrphanAttachments, handleWebhookDeliver, handleAutomationDue };
 
 if (require.main === module) {
   main().catch((error) => {

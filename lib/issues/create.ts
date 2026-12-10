@@ -2,6 +2,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { fireIssueCreated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -90,5 +91,8 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
     return formatIssueKey(project.key, issue.number);
   });
+  const detail = await getByKey(ctx, workspaceId, key);
+  await fireIssueCreated(workspaceId, detail);
+  // Rules may have adjusted the issue (e.g. set a field); return the freshest read.
   return getByKey(ctx, workspaceId, key);
 }
