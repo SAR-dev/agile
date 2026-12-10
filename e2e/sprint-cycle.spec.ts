@@ -37,7 +37,7 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   const issueDialog = page.getByRole("dialog", { name: /New issue in/ });
   const summary = `Rolled over ${stamp}`;
   await issueDialog.getByLabel("Summary").fill(summary);
-  await issueDialog.getByRole("button", { name: /Sprint: none/ }).click();
+  await issueDialog.getByRole("button", { name: /Sprint: none/i }).click();
   await page.getByRole("menuitemradio", { name }).click();
   await issueDialog.getByRole("button", { name: "Create issue" }).click();
   await expect(issueDialog).toBeHidden();
