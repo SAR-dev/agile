@@ -1,0 +1,133 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { attachments as A } from "@/db/schema/attachments";
+import { issues as I } from "@/db/schema/issues";
+import { projects as P } from "@/db/schema/projects";
+import { pages as WP, spaces as WS, spaceMembers as WSM } from "@/db/schema/wiki";
+import { workspaces } from "@/db/schema/workspaces";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { assertCan, type Ctx, isVisibleWorkspace, type Resource } from "@/lib/permissions/can";
+import { extension } from "./filename";
+import { BLOCKED_EXTENSIONS, MAX_ATTACHMENT_BYTES, WORKSPACE_STORAGE_QUOTA_BYTES } from "./limits";
+import type { AttachmentView } from "./types";
+
+export type AttachmentRow = {
+  id: string;
+  workspaceId: string;
+  uploaderId: string;
+  issueId: string | null;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  status: "pending" | "ready";
+  createdAt: Date;
+};
+
+/** Resolve an issue id to its workspace id and reporter, or throw not-found. */
+export async function issueWorkspace(issueId: string): Promise<{ workspaceId: string } | null> {
+  const rows = await db.select({ workspaceId: P.workspaceId }).from(I).innerJoin(P, eq(I.projectId, P.id)).where(eq(I.id, issueId));
+  return rows[0] ?? null;
+}
+
+/** Resolve a page id to its space resource (workspace + space access), or null. */
+export async function pageResource(pageId: string, userId: string): Promise<Resource | null> {
+  const rows = await db
+    .select({ workspaceId: WS.workspaceId, defaultAccess: WS.defaultAccess, memberAccess: WSM.access })
+    .from(WP)
+    .innerJoin(WS, eq(WP.spaceId, WS.id))
+    .leftJoin(WSM, and(eq(WSM.spaceId, WS.id), eq(WSM.userId, userId)))
+    .where(and(eq(WP.id, pageId), isNull(WP.deletedAt)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return { workspaceId: row.workspaceId, space: { defaultAccess: row.defaultAccess, memberAccess: row.memberAccess } };
+}
+
+/** Reject disallowed types, oversized files, and quota overflows before a pending row is created. */
+export async function validateUpload(filename: string, sizeBytes: number, workspaceId: string): Promise<void> {
+  if (BLOCKED_EXTENSIONS.has(extension(filename))) {
+    throw new ValidationError("That file type is not allowed");
+  }
+  if (sizeBytes > MAX_ATTACHMENT_BYTES) {
+    throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
+  }
+  const [workspace] = await db
+    .select({ quota: workspaces.attachmentQuotaBytes })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1);
+  const limit = workspace?.quota ?? WORKSPACE_STORAGE_QUOTA_BYTES;
+  const used = await usedBytes(workspaceId);
+  if (used + sizeBytes > limit) {
+    throw new ValidationError("The workspace storage quota is full");
+  }
+}
+
+export async function usedBytes(workspaceId: string): Promise<number> {
+  // sum() of bigints stays bigint (node-postgres returns it as a string);
+  // the workspace quota is far below 2^53 so a number is safe here.
+  const rows = await db
+    .select({ total: sql`coalesce(sum(${A.sizeBytes}), 0)` })
+    .from(A)
+    .where(and(eq(A.workspaceId, workspaceId), isNull(A.deletedAt)));
+  return Number(rows[0]?.total ?? 0);
+}
+
+export type UploadTarget = { kind: "issue"; workspaceId: string; issueId: string } | { kind: "page"; workspaceId: string; pageId: string };
+
+/**
+ * Resolve the upload's parent (issue or page) to its workspace and check the
+ * matching permission: any workspace member may upload to an issue, but a
+ * page requires edit access to the page's space.
+ */
+export async function resolveUploadTarget(ctx: Ctx, input: { issueId?: string; pageId?: string }): Promise<UploadTarget> {
+  if (input.pageId) {
+    const resource = await pageResource(input.pageId, ctx.userId);
+    if (!resource) throw new NotFoundError("Not found");
+    assertCan(ctx, "page:edit", resource);
+    return { kind: "page", workspaceId: resource.workspaceId, pageId: input.pageId };
+  }
+  if (!input.issueId) throw new NotFoundError("Not found");
+  const issue = await issueWorkspace(input.issueId);
+  if (!issue) throw new NotFoundError("Not found");
+  assertCan(ctx, "attachment:upload", { workspaceId: issue.workspaceId });
+  return { kind: "issue", workspaceId: issue.workspaceId, issueId: input.issueId };
+}
+
+/** Load a row the caller's workspace can see, or 404. */
+export async function findOwned(ctx: Ctx, attachmentId: string): Promise<AttachmentRow> {
+  // Soft-deleted rows are gone as far as the app is concerned: they must not be
+  // downloadable or deletable again.
+  const rows = await db
+    .select()
+    .from(A)
+    .where(and(eq(A.id, attachmentId), isNull(A.deletedAt)));
+  const row = rows[0];
+  if (!row || !isVisibleWorkspace(ctx, row.workspaceId)) {
+    // Not found (not forbidden) so attachments in other workspaces stay hidden.
+    throw new NotFoundError("Attachment not found");
+  }
+  return row as AttachmentRow;
+}
+
+export function toView(row: {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploaderId: string;
+  createdAt: Date;
+  uploaderName?: string;
+}): AttachmentView {
+  return {
+    id: row.id,
+    name: row.filename,
+    sizeBytes: row.sizeBytes,
+    mimeType: row.mimeType,
+    kind: row.mimeType.startsWith("image/") ? "image" : "file",
+    downloadUrl: `/api/attachments/${row.id}/download`,
+    uploadedBy: { id: row.uploaderId, name: row.uploaderName ?? "" },
+    createdAt: row.createdAt.toISOString(),
+  };
+}

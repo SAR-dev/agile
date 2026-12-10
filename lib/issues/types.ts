@@ -1,0 +1,122 @@
+import type { db } from "@/db/index";
+import type { issueEvents as IE } from "@/db/schema/issues";
+import { issues as I } from "@/db/schema/issues";
+
+export type Row = Pick<typeof I.$inferSelect, keyof typeof LIST>;
+export type DetailRow = Row & {
+  descriptionText: string | null;
+  descriptionJson: Record<string, unknown> | null;
+  dueDate: string | null;
+  resolvedAt: Date | null;
+};
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type EventType = typeof IE.$inferSelect.type;
+export type Person = { id: string; name: string };
+export type Label = { id: string; name: string; color: string };
+export type Change = { type: EventType; payload: Record<string, unknown> };
+
+export const LIST = {
+  id: I.id,
+  projectId: I.projectId,
+  createdAt: I.createdAt,
+  number: I.number,
+  type: I.type,
+  parentId: I.parentId,
+  title: I.title,
+  status: I.status,
+  priority: I.priority,
+  assigneeId: I.assigneeId,
+  reporterId: I.reporterId,
+  sprintId: I.sprintId,
+  estimate: I.estimate,
+  rank: I.rank,
+  updatedAt: I.updatedAt,
+};
+export const DETAIL = {
+  ...LIST,
+  descriptionText: I.descriptionText,
+  descriptionJson: I.descriptionJson,
+  dueDate: I.dueDate,
+  resolvedAt: I.resolvedAt,
+};
+export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
+export type IssueFilters = {
+  status?: Row["status"];
+  type?: Row["type"];
+  assigneeId?: string | null;
+  sprintId?: string | null;
+  search?: string;
+  limit?: number;
+  before?: string;
+};
+type Base = {
+  id: string;
+  key: string;
+  createdAt: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  type: Row["type"];
+  status: Row["status"];
+  priority: Row["priority"];
+};
+type Meta = {
+  assignee: Person | null;
+  reporter: Person;
+  points: number | null;
+  labels: Label[];
+  epicTitle: string | null;
+  sprintId: string | null;
+  sprintName: string | null;
+  /** Fractional index inside its list; needed to re-order without a full reload. */
+  rank: string | null;
+  updatedAt: string;
+  childDone: number;
+  childTotal: number;
+  blocked: boolean;
+};
+type Extra = {
+  description: string;
+  descriptionJson: Record<string, unknown> | null;
+  dueDate: string | null;
+  /** When the issue first reached `done`, not the last time anything changed. */
+  resolvedAt: string | null;
+  parentKey: string | null;
+  watchers: Person[];
+  watching: boolean;
+  events: IssueEvent[];
+  children: IssueSummary[];
+  linked: { type: string; issue: IssueSummary }[];
+};
+export type IssueSummary = Base & Meta;
+export type IssueDetail = IssueSummary & Extra;
+
+export type LinkRelation = "blocks" | "is blocked by" | "relates to" | "duplicates" | "is duplicated by";
+
+// Stored rows are canonical: `blocks` points blocker → blocked, `duplicates`
+// points dup → original, and `relates` is symmetric. The other wording of a
+// relation stores the row from the opposite side.
+const _RELATION_STORAGE: Record<LinkRelation, { source: "self" | "other"; type: "blocks" | "relates" | "duplicates" }> = {
+  blocks: { source: "self", type: "blocks" },
+  "is blocked by": { source: "other", type: "blocks" },
+  "relates to": { source: "self", type: "relates" },
+  duplicates: { source: "self", type: "duplicates" },
+  "is duplicated by": { source: "other", type: "duplicates" },
+};
+
+export type LinkableIssue = { id: string; projectKey: string; number: number; title: string; status: Row["status"]; type: Row["type"] };
+
+export type CreateIssueOptions = {
+  projects: { key: string; name: string }[];
+  people: { id: string; name: string }[];
+  sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
+  labels: { id: string; name: string }[];
+  parents: { id: string; projectKey: string; number: number; title: string }[];
+};
+
+/**
+ * Everything the create dialog needs for a workspace and project, loaded fresh when
+ * the dialog opens or the project changes. Every entry point (global `C`, a board
+ * column, a backlog section, the issues list) goes through this, so none of them can
+ * offer a stale or missing set of members, sprints, labels and parents.
+ */

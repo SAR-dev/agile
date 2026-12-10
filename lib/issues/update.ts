@@ -1,0 +1,223 @@
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { users as U } from "@/db/schema/identity";
+import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import { labels as L } from "@/db/schema/projects";
+import { one } from "@/lib/db/one";
+import { ConflictError, ValidationError } from "@/lib/errors";
+import { notifyUser } from "@/lib/notifications/bus";
+import type { Ctx } from "@/lib/permissions/can";
+import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
+import { now } from "@/lib/time";
+import { formatIssueKey } from "@/lib/utils";
+import { issueByKey } from "./lookup";
+import { buildDetail, getByKey, writeEvent } from "./read-model";
+import type { UpdateIssueInput } from "./schemas";
+import type { Change, DetailRow, IssueDetail, IssueEvent, Row } from "./types";
+import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
+
+export async function update(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  input: Omit<UpdateIssueInput, "workspaceId" | "key">,
+): Promise<IssueDetail> {
+  const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
+  const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
+  if (expected && Number.isNaN(expected.getTime())) throw new ValidationError("Invalid save marker");
+  const updatedKey = await db.transaction(async (tx) => {
+    const type = input.type ?? issue.type;
+    const parentId = input.parentId === undefined ? issue.parentId : input.parentId;
+    await validateParent(tx, type, parentId, project.id, issue.id);
+    await validateLabels(tx, input.labelIds ?? [], project.id);
+    await validateRefs(
+      tx,
+      {
+        assigneeId: input.assigneeId === undefined ? issue.assigneeId : input.assigneeId,
+        sprintId: input.sprintId === undefined ? issue.sprintId : input.sprintId,
+      },
+      project.id,
+      workspaceId,
+    );
+    const changes: Partial<DetailRow> = {};
+    const events: Change[] = [];
+    const field = (name: string, from: unknown, to: unknown) => events.push({ type: "field_changed", payload: { field: name, from, to } });
+    if (input.title !== undefined && input.title !== issue.title) {
+      changes.title = input.title;
+      field("title", issue.title, input.title);
+    }
+    if (input.type !== undefined && input.type !== issue.type) {
+      changes.type = input.type;
+      field("type", issue.type, input.type);
+    }
+    if (input.parentId !== undefined && input.parentId !== issue.parentId) {
+      changes.parentId = parentId;
+      field("parentId", issue.parentId, parentId);
+    }
+    if (input.priority !== undefined && input.priority !== issue.priority) {
+      changes.priority = input.priority;
+      field("priority", issue.priority, input.priority);
+    }
+    if (input.status !== undefined && input.status !== issue.status) {
+      changes.status = input.status;
+      changes.resolvedAt = input.status === "done" ? new Date() : null;
+      events.push({ type: "status_changed", payload: { field: "status", from: issue.status, to: input.status } });
+    }
+    if (input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId) {
+      changes.assigneeId = input.assigneeId;
+      field("assigneeId", issue.assigneeId, input.assigneeId);
+      if (input.assigneeId) await tx.insert(IW).values({ issueId: issue.id, userId: input.assigneeId }).onConflictDoNothing();
+    }
+    if (input.sprintId !== undefined && input.sprintId !== issue.sprintId) {
+      changes.sprintId = input.sprintId;
+      field("sprintId", issue.sprintId, input.sprintId);
+      // Moving closes the open history row and opens one for the new sprint, so the
+      // sprint's history always says which issues belonged to it and when.
+      const estimate = "estimate" in changes ? (changes.estimate ?? null) : (issue.estimate ?? null);
+      if (input.sprintId) await recordSprintJoin(tx, input.sprintId, issue.id, estimate);
+      else await recordSprintLeave(tx, issue.id);
+    }
+
+    if (input.rank !== undefined && input.rank !== issue.rank) {
+      changes.rank = input.rank;
+      field("rank", issue.rank, input.rank);
+    }
+    if (input.estimate !== undefined && (issue.estimate === null ? null : Number(issue.estimate)) !== input.estimate) {
+      changes.estimate = input.estimate.toFixed(1);
+      field("estimate", issue.estimate, input.estimate);
+    }
+    if (input.dueDate !== undefined && input.dueDate !== issue.dueDate) {
+      changes.dueDate = input.dueDate;
+      field("dueDate", issue.dueDate, input.dueDate);
+    }
+    if (input.description !== undefined || input.descriptionJson !== undefined) {
+      const values = descriptionValues(input);
+      if (
+        values.descriptionText !== issue.descriptionText ||
+        JSON.stringify(values.descriptionJson) !== JSON.stringify(issue.descriptionJson)
+      ) {
+        changes.descriptionText = values.descriptionText;
+        changes.descriptionJson = values.descriptionJson;
+        field("description", issue.descriptionText, values.descriptionText);
+      }
+    }
+    if (Object.keys(changes).length > 0) {
+      const conditions = [eq(I.id, issue.id), eq(I.projectId, project.id), isNull(I.deletedAt)];
+      if (expected) {
+        // The save marker is compared inside the UPDATE itself, so two writers cannot
+        // both win. Milliseconds only: a JS Date cannot carry Postgres microseconds.
+        conditions.push(sql`date_trunc('millisecond', ${I.updatedAt}) = date_trunc('millisecond', ${expected}::timestamptz)`);
+      }
+      const updated = await tx
+        .update(I)
+        .set(changes)
+        .where(and(...conditions))
+        .returning({ id: I.id });
+      if (updated.length === 0) {
+        throw new ConflictError(
+          "This issue changed while you were editing. Your text is still here — reload to see the other change, then save again.",
+        );
+      }
+    }
+    if (input.labelIds) {
+      const next = [...new Set(input.labelIds)];
+      const current = new Set(
+        (await tx.select({ labelId: IL.labelId }).from(IL).where(eq(IL.issueId, issue.id))).map((row) => row.labelId),
+      );
+      const added = next.filter((id) => !current.has(id));
+      const removed = [...current].filter((id) => !next.includes(id));
+      if (added.length > 0) await tx.insert(IL).values(added.map((labelId) => ({ issueId: issue.id, labelId })));
+      for (const labelId of removed) await tx.delete(IL).where(and(eq(IL.issueId, issue.id), eq(IL.labelId, labelId)));
+      for (const labelId of added) events.push({ type: "label_added", payload: { labelId } });
+      for (const labelId of removed) events.push({ type: "label_removed", payload: { labelId } });
+    }
+    for (const event of events) await writeEvent(tx, issue.id, ctx.userId, event.type, event.payload);
+    return key;
+  });
+  const recipients: { userId: string; type: "assigned" | "status_changed" }[] = [];
+  if (input.assigneeId && input.assigneeId !== issue.assigneeId && input.assigneeId !== ctx.userId) {
+    recipients.push({ userId: input.assigneeId, type: "assigned" });
+  }
+  if (input.status !== undefined && input.status !== issue.status) {
+    const watchers = await db.select({ userId: IW.userId }).from(IW).where(eq(IW.issueId, issue.id));
+    for (const watcher of watchers) {
+      if (watcher.userId !== ctx.userId) recipients.push({ userId: watcher.userId, type: "status_changed" });
+    }
+  }
+  for (const recipient of recipients) {
+    await notifyUser({
+      userId: recipient.userId,
+      workspaceId,
+      actorId: ctx.userId,
+      type: recipient.type,
+      issueId: issue.id,
+      payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
+    });
+  }
+  return getByKey(ctx, workspaceId, updatedKey);
+}
+
+export async function setStatus(ctx: Ctx, workspaceId: string, key: string, status: Row["status"]): Promise<IssueDetail> {
+  return update(ctx, workspaceId, key, { status });
+}
+
+export async function archive(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
+  const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:delete");
+  const detail = await buildDetail(ctx, workspaceId, issue);
+  const actor = await one(db.select({ name: U.name }).from(U).where(eq(U.id, ctx.userId)).limit(1));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(I)
+      .set({ deletedAt: now() })
+      .where(and(eq(I.id, issue.id), eq(I.projectId, project.id), isNull(I.deletedAt)));
+    await writeEvent(tx, issue.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
+  });
+  const deleted: IssueEvent = {
+    id: "deleted",
+    actor: { id: ctx.userId, name: actor?.name ?? "Unknown" },
+    type: "deleted",
+    payload: {},
+    createdAt: now().toISOString(),
+  };
+  return { ...detail, events: [deleted, ...detail.events] };
+}
+
+export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
+  const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
+  const existing = await one(
+    db
+      .select({ userId: IW.userId })
+      .from(IW)
+      .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)))
+      .limit(1),
+  );
+  if (existing) await db.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
+  else await db.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+  return getByKey(ctx, workspaceId, key);
+}
+
+async function labelMutation(ctx: Ctx, workspaceId: string, key: string, labelId: string, add: boolean): Promise<IssueDetail> {
+  const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
+  const label = await one(
+    db
+      .select({ id: L.id })
+      .from(L)
+      .where(and(eq(L.id, labelId), eq(L.projectId, project.id)))
+      .limit(1),
+  );
+  if (!label) throw new ValidationError("Label must belong to the issue's project", { labelId: "invalid" });
+  await db.transaction(async (tx) => {
+    if (add) await tx.insert(IL).values({ issueId: issue.id, labelId }).onConflictDoNothing();
+    else await tx.delete(IL).where(and(eq(IL.issueId, issue.id), eq(IL.labelId, labelId)));
+    await writeEvent(tx, issue.id, ctx.userId, add ? "label_added" : "label_removed", { labelId });
+  });
+  return getByKey(ctx, workspaceId, key);
+}
+
+export async function addLabel(ctx: Ctx, workspaceId: string, key: string, labelId: string): Promise<IssueDetail> {
+  return labelMutation(ctx, workspaceId, key, labelId, true);
+}
+
+export async function removeLabel(ctx: Ctx, workspaceId: string, key: string, labelId: string): Promise<IssueDetail> {
+  return labelMutation(ctx, workspaceId, key, labelId, false);
+}

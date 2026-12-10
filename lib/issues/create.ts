@@ -1,0 +1,81 @@
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import { projects as P } from "@/db/schema/projects";
+import { one } from "@/lib/db/one";
+import { NotFoundError } from "@/lib/errors";
+import type { Ctx } from "@/lib/permissions/can";
+import { rankBetween } from "@/lib/rank";
+import { recordSprintJoin } from "@/lib/sprints/history";
+import { formatIssueKey } from "@/lib/utils";
+import { projectByKey } from "./lookup";
+import { getByKey, writeEvent } from "./read-model";
+import type { CreateIssueInput } from "./schemas";
+import type { IssueDetail } from "./types";
+import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
+
+export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
+  const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  const key = await db.transaction(async (tx) => {
+    const type = input.type ?? "task";
+    const parentId = input.parentId ?? null;
+    await validateParent(tx, type, parentId, project.id);
+    await validateLabels(tx, input.labelIds ?? [], project.id);
+    await validateRefs(tx, input, project.id, workspaceId);
+    const last = await one(
+      tx
+        .select({ rank: I.rank })
+        .from(I)
+        .where(and(eq(I.projectId, project.id), isNull(I.deletedAt)))
+        .orderBy(desc(I.rank))
+        .limit(1),
+    );
+    const allocated = await one(
+      tx
+        .update(P)
+        .set({ nextIssueNumber: sql`${P.nextIssueNumber} + 1` })
+        .where(eq(P.id, project.id))
+        .returning({ number: sql<number>`${P.nextIssueNumber} - 1` }),
+    );
+    if (!allocated) throw new NotFoundError("Project not found");
+    const values = descriptionValues(input);
+    // A subtask follows its parent's sprint unless the caller says otherwise.
+    let sprintId = input.sprintId;
+    if (sprintId === undefined && parentId) {
+      const parent = await one(tx.select({ sprintId: I.sprintId }).from(I).where(eq(I.id, parentId)).limit(1));
+      sprintId = parent?.sprintId ?? null;
+    }
+    const issue = await one(
+      tx
+        .insert(I)
+        .values({
+          projectId: project.id,
+          number: allocated.number,
+          type,
+          parentId,
+          title: input.title,
+          descriptionJson: values.descriptionJson,
+          descriptionText: values.descriptionText,
+          status: input.status ?? "todo",
+          priority: input.priority ?? "medium",
+          assigneeId: input.assigneeId ?? null,
+          reporterId: ctx.userId,
+          sprintId,
+          estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
+          dueDate: input.dueDate ?? null,
+          rank: rankBetween(last?.rank ?? null, null),
+        })
+        .returning(),
+    );
+    if (!issue) throw new NotFoundError("Issue could not be created");
+    // A subtask belongs to the same sprint as its parent unless told otherwise.
+    if (issue.sprintId) await recordSprintJoin(tx, issue.sprintId, issue.id, issue.estimate);
+    const labelIds = [...new Set(input.labelIds ?? [])];
+    if (labelIds.length > 0) await tx.insert(IL).values(labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
+    const watcherIds = [...new Set([ctx.userId, input.assigneeId].filter((id): id is string => typeof id === "string"))];
+    await tx.insert(IW).values(watcherIds.map((userId) => ({ issueId: issue.id, userId })));
+    await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
+    return formatIssueKey(project.key, issue.number);
+  });
+  return getByKey(ctx, workspaceId, key);
+}

@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
-import type { CommentData } from "@/components/issues/comment-item";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import * as aiSettings from "@/lib/ai/settings-service";
 import * as attachmentService from "@/lib/attachments/service";
 import { type CommentNode, listForIssue } from "@/lib/comments/service";
+import type { CommentData } from "@/lib/comments/types";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
 import * as issueService from "@/lib/issues/service";
 import { type Ctx, can } from "@/lib/permissions/can";

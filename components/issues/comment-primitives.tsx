@@ -1,0 +1,113 @@
+"use client";
+
+import type { LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as Dialog from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export const CHIP =
+  "inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
+const DESTRUCTIVE = "bg-destructive text-destructive-foreground hover:bg-destructive/90";
+
+/** Small shared building blocks for comment controls, kept here so every comment surface looks the same. */
+export function InlineError({ message }: { message: string | null }) {
+  return message ? (
+    <p role="alert" className="text-xs text-destructive">
+      {message}
+    </p>
+  ) : null;
+}
+export function ToolButton({
+  label,
+  icon: Icon,
+  onClick,
+  danger,
+  disabled,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={danger ? "text-destructive" : undefined}
+    >
+      <Icon className="size-4" />
+    </Button>
+  );
+}
+export function SmallButton({
+  label,
+  onClick,
+  primary,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  primary?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Button type="button" size="sm" variant={primary ? "default" : "ghost"} disabled={disabled} onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
+export function DeleteConfirm({
+  open,
+  onOpenChange,
+  busy,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  busy: boolean;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations("issues");
+  return (
+    <Dialog.AlertDialog open={open} onOpenChange={onOpenChange}>
+      <Dialog.AlertDialogContent>
+        <Dialog.AlertDialogHeader>
+          <Dialog.AlertDialogTitle>{t("deleteCommentTitle")}</Dialog.AlertDialogTitle>
+          <Dialog.AlertDialogDescription>{t("deleteCommentBody")}</Dialog.AlertDialogDescription>
+        </Dialog.AlertDialogHeader>
+        <Dialog.AlertDialogFooter>
+          <Dialog.AlertDialogCancel>{t("cancel")}</Dialog.AlertDialogCancel>
+          <Dialog.AlertDialogAction disabled={busy} onClick={onConfirm} className={DESTRUCTIVE}>
+            {t("delete")}
+          </Dialog.AlertDialogAction>
+        </Dialog.AlertDialogFooter>
+      </Dialog.AlertDialogContent>
+    </Dialog.AlertDialog>
+  );
+}
+export function ReactionChip({
+  reaction,
+  onReact,
+}: {
+  reaction: { emoji: string; count: number; reacted?: boolean };
+  onReact: (emoji: string) => void;
+}) {
+  const t = useTranslations("issues");
+  return (
+    <button
+      type="button"
+      aria-label={t("reactAria", { emoji: reaction.emoji, count: reaction.count })}
+      aria-pressed={reaction.reacted}
+      onClick={() => onReact(reaction.emoji)}
+      className={cn(CHIP, reaction.reacted && "border-primary/30 bg-primary-subtle text-primary-strong")}
+    >
+      <span aria-hidden="true">{reaction.emoji}</span> {reaction.count}
+    </button>
+  );
+}
