@@ -1,11 +1,13 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { announcements } from "@/db/schema/announcements";
-import { recoveryCodes, sessions, users } from "@/db/schema/identity";
-import { workspaces } from "@/db/schema/workspaces";
-import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { recoveryCodes, sessions, userSettings, users } from "@/db/schema/identity";
+import { invites, memberships, workspaces } from "@/db/schema/workspaces";
+import { newToken, sha256Hex } from "@/lib/auth/crypto";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { INVITE_TTL_DAYS } from "@/lib/workspaces/constants";
 import { logAdminAction } from "./audit";
 
 function requireAdmin(ctx: Ctx): void {
@@ -104,4 +106,74 @@ export async function setAnnouncementActive(ctx: Ctx, id: string, active: boolea
   if (!row) throw new NotFoundError("Announcement not found");
   await logAdminAction(ctx, active ? "announcement:activate" : "announcement:deactivate", "announcement", id, {});
   return { id, active };
+}
+
+async function uniqueWorkspaceSlug(name: string): Promise<string> {
+  const base =
+    name
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "workspace";
+  for (let suffix = 1; ; suffix += 1) {
+    const slug = suffix === 1 ? base : `${base}-${suffix}`;
+    const [existing] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
+    if (!existing) return slug;
+  }
+}
+
+/**
+ * Creates a workspace with its first owner, mirroring `cli.js create-workspace`:
+ * the owner user is found or created, made owner-member, and issued a 7-day
+ * setup invite. The raw setup token is returned once for the caller to email
+ * (and show to the creating admin as a fallback); only its hash is stored.
+ */
+export async function createWorkspace(
+  ctx: Ctx,
+  input: { name: string; ownerEmail: string; ownerName: string },
+): Promise<{ id: string; slug: string; name: string; ownerEmail: string; setupToken: string; locale: string | null }> {
+  requireAdmin(ctx);
+  const name = input.name.trim();
+  const ownerName = input.ownerName.trim();
+  const email = input.ownerEmail.trim().toLowerCase();
+  const setupToken = newToken();
+  const [existing] = await db
+    .select({ id: users.id, deactivatedAt: users.deactivatedAt, locale: userSettings.locale })
+    .from(users)
+    .leftJoin(userSettings, eq(userSettings.userId, users.id))
+    .where(eq(users.email, email))
+    .limit(1);
+  if (existing?.deactivatedAt) throw new ValidationError("Owner account is deactivated", { ownerEmail: "deactivated" });
+
+  const created = await db.transaction(async (tx) => {
+    let userId = existing?.id;
+    if (!userId) {
+      const [createdUser] = await tx.insert(users).values({ email, name: ownerName }).returning({ id: users.id });
+      userId = createdUser?.id;
+    }
+    if (!userId) throw new ValidationError("Owner could not be created", { ownerEmail: "invalid" });
+
+    const slug = await uniqueWorkspaceSlug(name);
+    const [workspace] = await tx
+      .insert(workspaces)
+      .values({ slug, name, createdBy: userId })
+      .returning({ id: workspaces.id, slug: workspaces.slug, name: workspaces.name });
+    if (!workspace) throw new ValidationError("Workspace could not be created", { name: "invalid" });
+
+    await tx.insert(memberships).values({ workspaceId: workspace.id, userId, role: "owner" });
+    await tx.insert(invites).values({
+      workspaceId: workspace.id,
+      email,
+      role: "owner",
+      tokenHash: sha256Hex(setupToken),
+      invitedBy: ctx.userId,
+      expiresAt: new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
+      locale: existing?.locale ?? null,
+    });
+    return { workspace, userId };
+  });
+
+  await logAdminAction(ctx, "workspace:create", "workspace", created.workspace.id, { slug: created.workspace.slug, email });
+  return { ...created.workspace, ownerEmail: email, setupToken, locale: existing?.locale ?? null };
 }

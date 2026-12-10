@@ -20,6 +20,12 @@ export const quotaSchema = z.object({
     .nullable(),
 });
 
+export const createWorkspaceSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  ownerEmail: z.email(),
+  ownerName: z.string().trim().min(1).max(80),
+});
+
 export const announcementSchema = z.object({
   message: z.string().trim().min(1).max(500),
   kind: z.enum(["info", "warning", "maintenance"]),

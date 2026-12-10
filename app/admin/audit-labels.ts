@@ -5,6 +5,7 @@ const ACTION_LABELS: Record<string, string> = {
   "user:sessions-revoke": "Revoked sessions",
   "user:totp-reset": "Reset two-factor",
   "workspace:archive": "Archived a workspace",
+  "workspace:create": "Created a workspace",
   "workspace:restore": "Restored a workspace",
   "workspace:quota": "Changed attachment quota",
   "workspace:view": "Opened a workspace",

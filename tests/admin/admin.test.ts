@@ -5,14 +5,14 @@ import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { announcements } from "@/db/schema/announcements";
 import { loginCodes, recoveryCodes, sessions, users } from "@/db/schema/identity";
-import { workspaces } from "@/db/schema/workspaces";
+import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { getSystemHealth } from "@/lib/admin/health";
 import * as adminService from "@/lib/admin/service";
 import { verifyLoginCode } from "@/lib/auth/codes";
 import { codeHash, newToken, sha256Hex } from "@/lib/auth/crypto";
 import { generateTotpCode } from "@/lib/auth/totp";
 import { env } from "@/lib/env";
-import { NotFoundError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import * as workspaceService from "@/lib/workspaces/service";
 import { insertSession } from "../auth/helpers";
@@ -76,6 +76,60 @@ describe("admin controls", () => {
     expect(user?.totpEnabled).toBe(true);
     expect((await db.select().from(recoveryCodes).where(eq(recoveryCodes.userId, userId))).length).toBe(10);
     expect(generateTotpCode(secret)).toMatch(/^\d{6}$/);
+  });
+
+  it("creates a workspace with a new owner, unique slug, invite and audit entry", async () => {
+    const { ctx } = await makeAdmin();
+    const ownerEmail = `owner-${Date.now()}@example.test`;
+    const created = await adminService.createWorkspace(ctx, { name: "Acme Team", ownerEmail, ownerName: "Acme Owner" });
+    expect(created.slug).toBe("acme-team");
+    expect(created.setupToken).not.toBe("");
+
+    const [owner] = await db.select().from(users).where(eq(users.email, ownerEmail));
+    expect(owner?.name).toBe("Acme Owner");
+    const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, created.id));
+    expect(workspace?.createdBy).toBe(owner?.id);
+    const [membership] = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.workspaceId, created.id), eq(memberships.userId, owner?.id ?? "")));
+    expect(membership?.role).toBe("owner");
+    const [invite] = await db.select().from(invites).where(eq(invites.workspaceId, created.id));
+    expect(invite?.role).toBe("owner");
+    expect(invite?.tokenHash).toBe(sha256Hex(created.setupToken));
+    expect(invite?.tokenHash).not.toContain(created.setupToken);
+
+    const second = await adminService.createWorkspace(ctx, {
+      name: "Acme Team",
+      ownerEmail: `owner2-${Date.now()}@example.test`,
+      ownerName: "Second Owner",
+    });
+    expect(second.slug).toBe("acme-team-2");
+
+    const actions = (await db.select().from(adminAudit)).map((row) => row.action);
+    expect(actions).toContain("workspace:create");
+  });
+
+  it("reuses an existing owner account and rejects non-admins and deactivated owners", async () => {
+    const { ctx } = await makeAdmin();
+    const existing = await createUser();
+    const created = await adminService.createWorkspace(ctx, { name: "Reused", ownerEmail: existing.email, ownerName: "Ignored Name" });
+    const [membership] = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.workspaceId, created.id), eq(memberships.userId, existing.id)));
+    expect(membership?.role).toBe("owner");
+
+    const plainCtx: Ctx = { userId: existing.id, memberships: new Map() };
+    await expect(adminService.createWorkspace(plainCtx, { name: "Nope", ownerEmail: "x@example.test", ownerName: "X" })).rejects.toThrow(
+      ForbiddenError,
+    );
+
+    const deactivated = await createUser();
+    await db.update(users).set({ deactivatedAt: new Date() }).where(eq(users.id, deactivated.id));
+    await expect(adminService.createWorkspace(ctx, { name: "Ghost", ownerEmail: deactivated.email, ownerName: "Ghost" })).rejects.toThrow(
+      ValidationError,
+    );
   });
 
   it("deactivates users, revokes sessions and resets 2FA with an audit trail", async () => {

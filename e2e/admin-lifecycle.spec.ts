@@ -237,3 +237,35 @@ test("I13: the admin UI has no promotion path", async ({ browser, baseURL }) => 
     await context.close();
   }
 });
+
+test("I14: a system admin can create a workspace from the UI and receives the setup link", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const { context } = await adminSession(browser, url);
+  try {
+    const page = await context.newPage();
+    await gotoReady(page, "/admin/workspaces");
+    const name = `UI Workspace ${Date.now()}`;
+    const ownerEmail = `ui-owner-${Date.now()}@example.test`;
+
+    await page.getByRole("button", { name: /New workspace/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel("Workspace name").fill(name);
+    await dialog.getByLabel("Owner email").fill(ownerEmail);
+    await dialog.getByLabel("Owner name").fill("UI Owner");
+    await dialog.getByRole("button", { name: "Create workspace" }).click();
+
+    const setupInput = dialog.locator('input[value*="/invite/"]');
+    await expect(setupInput).toBeVisible();
+    await expect(dialog.getByText(/Workspace slug:/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toBeHidden();
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    await expect(page.locator(`[data-workspace-slug="${slug}"]`)).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
