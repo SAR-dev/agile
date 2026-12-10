@@ -1983,6 +1983,68 @@
       "details": "Details"
     }
   },
+  "emails": {
+    "loginCode": {
+      "subject": "Your sign-in code",
+      "intro": "Your sign-in code is {code}.",
+      "codeLabel": "Your sign-in code is",
+      "expires": "It expires in {minutes, plural, one {# minute} other {# minutes}} and can be used once.",
+      "magicLinkText": "Or sign in with this link: {link}",
+      "magicLinkHtml": "Or sign in with this <link>link</link>.",
+      "ignore": "If you did not request this email, you can safely ignore it."
+    },
+    "invite": {
+      "subject": "Invitation to {workspace}",
+      "intro": "{inviter} invited you to join {workspace}.",
+      "introHtml": "<strong>{inviter}</strong> invited you to join <strong>{workspace}</strong>.",
+      "acceptText": "Open this link to accept the invitation: {url}",
+      "acceptHtml": "<link>Accept the invitation</link>",
+      "expires": "The link expires in {days, plural, one {# day} other {# days}} and can be used once.",
+      "ignore": "If you were not expecting this invitation, you can safely ignore this email."
+    },
+    "notification": {
+      "verbs": {
+        "assigned": "assigned you to",
+        "mentioned": "mentioned you in",
+        "replied": "replied to",
+        "commented": "commented on",
+        "status_changed": "changed the status of",
+        "page_commented": "commented on your wiki page",
+        "other": "updated"
+      },
+      "fallbackTarget": "a page",
+      "subject": "{actor} {verb} {target}",
+      "body": "{actor} {verb} {target}.",
+      "bodyHtml": "<strong>{actor}</strong> {verb} <strong>{target}</strong>.",
+      "openText": "Open it here: {href}",
+      "openHtml": "Open it in your workspace",
+      "settingsNote": "You can change which notifications arrive by email in your account settings."
+    },
+    "digest": {
+      "verbs": {
+        "assigned": "assigned you to",
+        "mentioned": "mentioned you in",
+        "replied": "replied to",
+        "commented": "commented on",
+        "status_changed": "changed the status of",
+        "page_commented": "commented on your wiki page",
+        "other": "updated"
+      },
+      "fallbackTarget": "update",
+      "subject": "{total, plural, one {# unread update} other {# unread updates}}",
+      "heading": "You have {total, plural, one {# unread update} other {# unread updates}}:",
+      "itemText": "- {actor} {verb} {target} ({href})",
+      "itemHtml": "<strong>{actor}</strong> {verb} {target} (<link>open</link>)",
+      "more": "...and {hidden, plural, one {# more} other {# more}} in your inbox.",
+      "openText": "Open your inbox: {href}",
+      "openHtml": "Open your inbox",
+      "settingsNote": "You can change which notifications arrive by email in your account settings."
+    },
+    "test": {
+      "subject": "Test email",
+      "body": "This is a test email from your Agile instance. No action is required."
+    }
+  },
   "uploads": {
     "uploaded": "Uploaded",
     "emptyFile": "\"{name}\" is empty",

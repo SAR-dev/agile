@@ -1,7 +1,8 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { sessions, users } from "@/db/schema/identity";
+import { sessions, userSettings, users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
+import { isLocale } from "@/i18n/config";
 import { sha256Hex } from "@/lib/auth/crypto";
 import { newSessionValues } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -80,6 +81,18 @@ export async function acceptInvite(token: string, name: string): Promise<{ userI
       invitedBy: invite.invitedBy,
       joinedAt: now(),
     });
+
+    // The inviter's language is only a starting point: a person who already
+    // chose one keeps it, and a missing setting adopts the invite's value.
+    if (isLocale(invite.locale)) {
+      await tx
+        .insert(userSettings)
+        .values({ userId, locale: invite.locale })
+        .onConflictDoUpdate({
+          target: userSettings.userId,
+          set: { locale: sql`coalesce(${userSettings.locale}, excluded.locale)` },
+        });
+    }
 
     const accepted = await tx
       .update(invites)

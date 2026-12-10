@@ -1983,6 +1983,68 @@
       "details": "詳細"
     }
   },
+  "emails": {
+    "loginCode": {
+      "subject": "サインインコード",
+      "intro": "サインインコードは {code} です。",
+      "codeLabel": "サインインコードは次のとおりです",
+      "expires": "有効期限は{minutes}分で、1回のみ使用できます。",
+      "magicLinkText": "次のリンクからもサインインできます: {link}",
+      "magicLinkHtml": "こちらの<link>リンク</link>からもサインインできます。",
+      "ignore": "このメールに心当たりがない場合は、無視していただいて問題ありません。"
+    },
+    "invite": {
+      "subject": "{workspace}への招待",
+      "intro": "{inviter}さんが{workspace}への参加を招待しています。",
+      "introHtml": "<strong>{inviter}</strong>さんが<strong>{workspace}</strong>への参加を招待しています。",
+      "acceptText": "招待を受け入れるには次のリンクを開いてください: {url}",
+      "acceptHtml": "<link>招待を受け入れる</link>",
+      "expires": "リンクの有効期限は{days}日間で、1回のみ使用できます。",
+      "ignore": "この招待に心当たりがない場合は、無視していただいて問題ありません。"
+    },
+    "notification": {
+      "verbs": {
+        "assigned": "課題を割り当てました",
+        "mentioned": "あなたをメンションしました",
+        "replied": "コメントに返信しました",
+        "commented": "課題にコメントしました",
+        "status_changed": "課題のステータスを変更しました",
+        "page_commented": "ページにコメントしました",
+        "other": "通知しました"
+      },
+      "fallbackTarget": "ページ",
+      "subject": "{actor}さんが{verb}: {target}",
+      "body": "{actor}さんが{verb}: {target}。",
+      "bodyHtml": "<strong>{actor}</strong>さんが{verb}: <strong>{target}</strong>。",
+      "openText": "こちらから開けます: {href}",
+      "openHtml": "ワークスペースで開く",
+      "settingsNote": "メール通知の種類はアカウント設定で変更できます。"
+    },
+    "digest": {
+      "verbs": {
+        "assigned": "課題を割り当てました",
+        "mentioned": "あなたをメンションしました",
+        "replied": "コメントに返信しました",
+        "commented": "課題にコメントしました",
+        "status_changed": "課題のステータスを変更しました",
+        "page_commented": "ページにコメントしました",
+        "other": "通知しました"
+      },
+      "fallbackTarget": "更新",
+      "subject": "未読の更新 {total}件",
+      "heading": "未読の更新が{total}件あります:",
+      "itemText": "- {actor}さんが{verb}: {target}（{href}）",
+      "itemHtml": "<strong>{actor}</strong>さんが{verb}: {target}（<link>開く</link>）",
+      "more": "他に{hidden}件が受信トレイにあります。",
+      "openText": "受信トレイを開く: {href}",
+      "openHtml": "受信トレイを開く",
+      "settingsNote": "メール通知の種類はアカウント設定で変更できます。"
+    },
+    "test": {
+      "subject": "テストメール",
+      "body": "これは Agile インスタンスからのテストメールです。対応は不要です。"
+    }
+  },
   "uploads": {
     "uploaded": "アップロード済み",
     "emptyFile": "「{name}」は空です",

@@ -31,13 +31,13 @@ vi.mock("@/db/index", async () => {
 
 const AT = new Date("2026-12-08T08:00:00Z");
 
-async function setup(digest: "off" | "daily" = "daily") {
+async function setup(digest: "off" | "daily" = "daily", locale: "en" | "ja" | null = null) {
   const recipient = await createUser({ name: "Digest User" });
   const actor = await createUser({ name: "Digest Actor" });
   const workspace = await createWorkspace({ ownerId: recipient.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
   const issue = await createIssue({ projectId: project.id, reporterId: recipient.id, title: "Digest issue", number: 1 });
-  await db.insert(userSettings).values({ userId: recipient.id, emailDigest: digest });
+  await db.insert(userSettings).values({ userId: recipient.id, emailDigest: digest, locale });
   return { recipient, actor, workspace, project, issue };
 }
 
@@ -130,6 +130,16 @@ describe("sendDailyDigests", () => {
     await db.update(users).set({ deactivatedAt: AT }).where(eq(users.id, s.recipient.id));
     expect(await sendDailyDigests(AT)).toEqual({ users: 0, sent: 0, notifications: 0 });
     expect(state.jobs).toHaveLength(0);
+  });
+
+  it("writes the digest in the recipient's language", async () => {
+    const s = await setup("daily", "ja");
+    await addNotification(s);
+
+    expect(await sendDailyDigests(AT)).toMatchObject({ sent: 1, notifications: 1 });
+    expect(state.jobs[0]?.data.subject).toBe("未読の更新 1件");
+    expect(String(state.jobs[0]?.data.text)).toContain("さんが");
+    expect(String(state.jobs[0]?.data.html)).toContain("さんが");
   });
 });
 
