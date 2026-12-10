@@ -96,3 +96,42 @@ test("F4: a project cannot have two active sprints", async ({ page }) => {
     await clearActiveSprints();
   }
 });
+
+test("F5: keyboard drag reorders a card within its column and persists", async ({ page }) => {
+  const stamp = Date.now();
+  const titleA = `Kb drag A ${stamp}`;
+  const titleB = `Kb drag B ${stamp}`;
+  await createIssueWithKeyboard(page, titleA);
+  await createIssueWithKeyboard(page, titleB);
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+
+  const todoCards = column(page, "To do").locator('[data-slot="sortable-board-card"]');
+  async function relativeOrder(): Promise<number> {
+    const texts = await todoCards.allTextContents();
+    const indexA = texts.findIndex((text) => text.includes(titleA));
+    const indexB = texts.findIndex((text) => text.includes(titleB));
+    expect(indexA).toBeGreaterThanOrEqual(0);
+    expect(indexB).toBeGreaterThanOrEqual(0);
+    return Math.sign(indexB - indexA);
+  }
+  const before = await relativeOrder();
+  expect(before).not.toBe(0);
+
+  // Lift whichever of the two cards sits lower by one position with the keyboard.
+  const texts = await todoCards.allTextContents();
+  const lowerTitle = texts.findIndex((text) => text.includes(titleA)) > texts.findIndex((text) => text.includes(titleB)) ? titleA : titleB;
+  const grip = column(page, "To do").getByRole("button", { name: `Drag ${lowerTitle}` });
+  await grip.focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(350);
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("Space");
+  await page.waitForLoadState("networkidle");
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(column(page, "To do").locator('[data-slot="sortable-board-card"]').filter({ hasText: titleB })).toBeVisible();
+  expect(await relativeOrder()).toBe(-before);
+});

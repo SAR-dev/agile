@@ -17,7 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { setIssueStatusAction } from "@/app/actions/issues";
+import { updateIssueAction } from "@/app/actions/issues";
 import { BoardColumn } from "@/components/board/board-column";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
@@ -26,6 +26,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
 import type { IssueDetail } from "@/lib/issues/types";
+import { rankBetween } from "@/lib/rank";
 import { formatIssueKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
 import { type BoardFilters, type BoardPerson, BoardToolbar } from "./board-toolbar-client";
@@ -43,6 +44,8 @@ export type IssueView = {
   labels: string[];
   epicTitle: string;
   blocked: boolean;
+  /** Fractional index inside its column; persisted on drag so reorders survive a reload. */
+  rank: string | null;
 };
 
 type Props = {
@@ -137,9 +140,9 @@ export function BoardContent({
     router.replace(buildUrl(null), { scroll: false });
   };
 
-  const persistStatus = async (issue: IssueView, status: StatusKey, previous: IssueView[]) => {
+  const persistMove = async (issue: IssueView, status: StatusKey, rank: string | null, previous: IssueView[]) => {
     const key = formatIssueKey(projectKey, issue.number);
-    const result = await setIssueStatusAction({ workspaceId, projectKey, issueId: issue.id, id: issue.id, key, status });
+    const result = await updateIssueAction({ workspaceId, key, status, ...(rank ? { rank } : {}) });
     if (!result.ok) {
       setItems(previous);
       toast.error(result.error.message);
@@ -150,16 +153,32 @@ export function BoardContent({
 
   const endDrag = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
-    if (!over) return;
+    if (!over || String(over.id) === String(active.id)) return;
     const dragged = items.find((issue) => issue.id === String(active.id));
     if (!dragged) return;
     const target = String(over.id);
     const overIssue = items.find((issue) => issue.id === target);
     const status = COLUMNS.find((column) => column === target) ?? overIssue?.status;
     if (!status) return;
+    // Cards render with the largest rank first, so a rank between `over` (below) and
+    // the card above it puts the dragged card exactly where it was dropped. Without
+    // persisting the rank, same-column reorders would revert on reload.
+    const columnIssues = items.filter((issue) => issue.status === status && issue.id !== dragged.id);
+    let rank: string | null = null;
+    if (overIssue && overIssue.id !== dragged.id) {
+      const index = columnIssues.findIndex((issue) => issue.id === overIssue.id);
+      rank =
+        index >= 0
+          ? rankBetween(columnIssues[index]?.rank ?? null, columnIssues[index - 1]?.rank ?? null)
+          : rankBetween(columnIssues[0]?.rank ?? null, null);
+    } else if (columnIssues.length > 0) {
+      rank = rankBetween(null, columnIssues[columnIssues.length - 1]?.rank ?? null);
+    } else {
+      rank = rankBetween(null, null);
+    }
     const previous = items;
     setItems((prev) => {
-      let next = prev.map((issue) => (issue.id === dragged.id ? { ...issue, status } : issue));
+      let next = prev.map((issue) => (issue.id === dragged.id ? { ...issue, status, rank: rank ?? issue.rank } : issue));
       if (overIssue && overIssue.id !== dragged.id) {
         const from = next.findIndex((issue) => issue.id === dragged.id);
         const to = next.findIndex((issue) => issue.id === overIssue.id);
@@ -172,7 +191,7 @@ export function BoardContent({
       }
       return next;
     });
-    void persistStatus(dragged, status, previous);
+    void persistMove(dragged, status, rank, previous);
   };
 
   const renderColumn = (status: StatusKey) => {
