@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, FileText } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ export type SpaceCardProps = {
 };
 
 export function SpaceCard({ name, spaceKey, description, pageCount, updatedAt, members, onOpen, className }: SpaceCardProps) {
+  const t = useTranslations("wiki");
   return (
     <div
       data-slot="space-card"
@@ -40,22 +42,22 @@ export function SpaceCard({ name, spaceKey, description, pageCount, updatedAt, m
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Open ${name} space`}
+          aria-label={t("openSpace", { name })}
           className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <ArrowUpRight className="size-4" />
         </button>
       </div>
-      <p className="line-clamp-2 text-sm text-muted-foreground">{description ?? "No description yet."}</p>
+      <p className="line-clamp-2 text-sm text-muted-foreground">{description ?? t("noDescription")}</p>
       <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <FileText className="size-4" /> {pageCount ?? 0} pages
+          <FileText className="size-4" /> {t("pageCount", { count: pageCount ?? 0 })}
         </span>
         <div className="flex items-center gap-2">
           {members?.slice(0, 3).map((member) => (
             <UserAvatar key={member.id} id={member.id} name={member.name} className="size-5" />
           ))}
-          <span>Updated {updatedAt ?? "just now"}</span>
+          <span>{t("updated", { time: updatedAt ?? t("justNow") })}</span>
         </div>
       </div>
     </div>

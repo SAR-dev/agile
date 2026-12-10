@@ -726,5 +726,27 @@
     "noLimitPlaceholder": "上限なし",
     "quotaInvalid": "1以上の整数を入力するか、空欄にしてください。",
     "saveQuota": "上限を保存"
+  },
+  "wiki": {
+    "saved": "保存しました",
+    "saving": "保存中…",
+    "unsavedChanges": "未保存の変更",
+    "onThisPage": "このページの内容",
+    "conflictTitle": "このページは別の場所で更新されました",
+    "conflictBody": "{editor} さんが新しい版を {time} に保存しました。下書きを公開する前に続行方法を選んでください。",
+    "viewTheirVersion": "相手の版を見る",
+    "copyMyChanges": "変更をコピー",
+    "overwrite": "上書き",
+    "draft": "下書き",
+    "noContent": "まだ内容がありません。",
+    "justNow": "たった今",
+    "openSpace": "{name} スペースを開く",
+    "noDescription": "説明はまだありません。",
+    "pageCount": "{count}ページ",
+    "updated": "更新 {time}",
+    "searchTemplates": "テンプレートを検索",
+    "searchTemplatesPlaceholder": "テンプレートを検索…",
+    "blankPage": "白紙のページ",
+    "noTemplatesMatch": "「{query}」に一致するテンプレートはありません。"
   }
 }

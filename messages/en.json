@@ -726,5 +726,27 @@
     "noLimitPlaceholder": "No limit",
     "quotaInvalid": "Enter a whole number of 1 or more, or leave it empty.",
     "saveQuota": "Save quota"
+  },
+  "wiki": {
+    "saved": "Saved",
+    "saving": "Saving…",
+    "unsavedChanges": "Unsaved changes",
+    "onThisPage": "On this page",
+    "conflictTitle": "This page was updated elsewhere",
+    "conflictBody": "{editor} saved a newer version {time}. Choose how to continue before publishing your draft.",
+    "viewTheirVersion": "View their version",
+    "copyMyChanges": "Copy my changes",
+    "overwrite": "Overwrite",
+    "draft": "Draft",
+    "noContent": "No content yet.",
+    "justNow": "just now",
+    "openSpace": "Open {name} space",
+    "noDescription": "No description yet.",
+    "pageCount": "{count, plural, one {# page} other {# pages}}",
+    "updated": "Updated {time}",
+    "searchTemplates": "Search templates",
+    "searchTemplatesPlaceholder": "Search templates…",
+    "blankPage": "Blank page",
+    "noTemplatesMatch": "No templates match “{query}”."
   }
 }

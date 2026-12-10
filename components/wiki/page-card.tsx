@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock3, FileText, MessageSquare } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ export type PageCardProps = {
 };
 
 export function PageCard({ title, excerpt, author, authorId, updatedAt, commentCount, draft, onOpen, className }: PageCardProps) {
+  const t = useTranslations("wiki");
   return (
     <div
       data-slot="page-card"
@@ -31,15 +33,15 @@ export function PageCard({ title, excerpt, author, authorId, updatedAt, commentC
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left text-sm font-semibold hover:underline">
           <span className="line-clamp-2">{title}</span>
         </button>
-        {draft ? <Lozenge>Draft</Lozenge> : null}
+        {draft ? <Lozenge>{t("draft")}</Lozenge> : null}
       </div>
-      <p className="line-clamp-2 text-sm text-muted-foreground">{excerpt ?? "No content yet."}</p>
+      <p className="line-clamp-2 text-sm text-muted-foreground">{excerpt ?? t("noContent")}</p>
       <div className="flex items-center gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
         <UserAvatar id={authorId} name={author} className="size-5" />
         <span className="truncate">{author}</span>
         <span aria-hidden="true">·</span>
         <span className="flex items-center gap-1">
-          <Clock3 className="size-4" /> {updatedAt ?? "just now"}
+          <Clock3 className="size-4" /> {updatedAt ?? t("justNow")}
         </span>
         {commentCount ? (
           <span className="ml-auto flex items-center gap-1">
