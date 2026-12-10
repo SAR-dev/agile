@@ -17,14 +17,13 @@ import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { IssueRelationsSection } from "@/components/issues/issue-relations-section";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers";
+import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useUploadQueue } from "@/components/uploads/upload-queue";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
-import { isEditorTarget } from "@/lib/client/is-typing-target";
 import { draftParagraphs } from "@/lib/editor/draft";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
@@ -101,9 +100,7 @@ export function IssueView({
   // True when a restored draft was written on an older version of the issue.
   const [draftStale, setDraftStale] = useState(false);
   const [saving, setSaving] = useState(false);
-  const uploads = useUploadQueue({ issueId: issue.id });
-  const uploadsRef = useRef(uploads);
-  uploadsRef.current = uploads;
+  const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
   const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events, people, locale, t, te);
@@ -224,40 +221,6 @@ export function IssueView({
     setEditing(false);
   };
 
-  // A finished upload means the stored list is stale; refresh once per new file.
-  const uploadedCount = uploads.done.length;
-  const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
-  useEffect(() => {
-    if (uploadedCount > 0) refreshRef.current();
-  }, [uploadedCount]);
-
-  const [dropActive, setDropActive] = useState(false);
-  const dropDepth = useRef(0);
-
-  const onDrop = (event: React.DragEvent) => {
-    dropDepth.current = 0;
-    setDropActive(false); // always clear the overlay
-    if (event.defaultPrevented) return; // a child (the attachment box) already took the files
-    const files = event.dataTransfer?.files;
-    if (!files?.length || isEditorTarget(event.target)) return;
-    event.preventDefault();
-    uploadsRef.current.add(files);
-  };
-
-  // A screenshot pasted anywhere on the issue lands in the attachments, named.
-  useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      if (isEditorTarget(event.target)) return;
-      const images = Array.from(event.clipboardData?.files ?? []).filter((file) => file.type.startsWith("image/"));
-      if (images.length === 0) return;
-      event.preventDefault();
-      uploadsRef.current.add(images.map((file, index) => namedCopy(file, screenshotFileName(new Date(Date.now() + index)))));
-    };
-    window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
-  }, []);
-
   const insertAiDraft = (text: string) => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -298,19 +261,9 @@ export function IssueView({
         {/* biome-ignore lint/a11y/noStaticElementInteractions: a file drop target, not a control */}
         <div
           className="relative flex min-w-0 flex-col gap-5"
-          onDragEnter={(event) => {
-            if (!event.dataTransfer?.types.includes("Files") || isEditorTarget(event.target)) return;
-            event.preventDefault();
-            dropDepth.current += 1;
-            setDropActive(true);
-          }}
-          onDragOver={(event) => {
-            if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
-          }}
-          onDragLeave={() => {
-            dropDepth.current = Math.max(0, dropDepth.current - 1);
-            if (dropDepth.current === 0) setDropActive(false);
-          }}
+          onDragEnter={onDragEnter}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
           onDrop={onDrop}
         >
           {dropActive ? (
