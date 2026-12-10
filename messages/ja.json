@@ -937,6 +937,11 @@
     "insertTable": "表",
     "insertPanel": "パネル",
     "insertDivider": "区切り線",
+    "linkEmbedFailed": "リンクのプレビューを取得できませんでした",
+    "insertIssue": "課題",
+    "issuePickerTitle": "課題を挿入",
+    "issueSearchPlaceholder": "キーやタイトルで課題を検索",
+    "issueNoResults": "一致する課題はありません",
     "fullWidth": "全幅表示",
     "expandTree": "ページ一覧を表示",
     "collapseTree": "ページ一覧を隠す"

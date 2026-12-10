@@ -5,6 +5,8 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import type { Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { IssueNode } from "./issue-node";
+import { LinkEmbedNode } from "./link-embed-node";
 import { Panel } from "./panel";
 
 /**
@@ -16,6 +18,15 @@ import { Panel } from "./panel";
  * second copy. The placeholder extension is editor-only and therefore kept
  * out of `contentExtensions`.
  */
-export const contentExtensions: Extensions = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image, Panel];
+export const contentExtensions: Extensions = [
+  StarterKit,
+  TaskList,
+  TaskItem.configure({ nested: true }),
+  TableKit,
+  Image,
+  Panel,
+  IssueNode,
+  LinkEmbedNode,
+];
 
 export const editorExtensions = (placeholder: string): Extensions => [...contentExtensions, Placeholder.configure({ placeholder })];

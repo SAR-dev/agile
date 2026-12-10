@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
 import { archivePage, createPage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
 import { issueBacklinks } from "@/lib/wiki/read-model";
@@ -161,5 +162,17 @@ export async function createTemplateAction(input: unknown): Promise<ActionResult
     const created = await createTemplate(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return created;
+  });
+}
+
+/**
+ * Fetches Open Graph metadata for a pasted URL (signed-in users only; the
+ * fetch itself is SSRF-guarded in `lib/editor/link-embed.ts`).
+ */
+export async function fetchLinkEmbedAction(input: unknown): Promise<ActionResult<LinkEmbedData>> {
+  return runAction(async () => {
+    const data = schemas.fetchLinkEmbedSchema.parse(input);
+    await requireCtx();
+    return fetchLinkEmbed(data.url);
   });
 }

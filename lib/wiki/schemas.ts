@@ -93,6 +93,7 @@ export const resolvePageCommentSchema = pageScope.extend({ commentId: z.uuid(), 
 
 export const createTemplateSchema = scope.extend(createTemplateFields.shape);
 export const issueBacklinksSchema = scope.extend({ issueId: z.uuid() });
+export const fetchLinkEmbedSchema = z.object({ url: z.string().trim().min(1).max(2048) });
 
 export type CreateSpaceInput = z.input<typeof createSpaceFields>;
 export type UpdateSpaceInput = z.input<typeof updateSpaceFields>;

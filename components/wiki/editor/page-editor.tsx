@@ -2,12 +2,14 @@
 
 import { type Editor, EditorContent } from "@tiptap/react";
 import { BubbleMenu, FloatingMenu } from "@tiptap/react/menus";
-import { Bold, Info, Italic, Link2, ListTodo, Minus, Plus, SquareCode, Table2, Underline } from "lucide-react";
+import { Bold, CircleDot, Info, Italic, Link2, ListTodo, Minus, Plus, SquareCode, Table2, Underline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { ReadingColumn } from "@/components/wiki/reading-column";
+import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
+import type { IssueChipData } from "./issue-node";
 import { createSlashSuggestion } from "./slash-menu";
 import { ToolButton } from "./tool-button";
 import { type InsertCommand, InsertDropdown, WikiToolbar } from "./toolbar";
@@ -25,6 +27,10 @@ export type PageEditorProps = {
   onChange?: (html: string) => void;
   onReady?: (editor: Editor) => void;
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Opens the caller's issue picker; resolves with the picked issue or null on cancel. */
+  onPickIssue?: () => Promise<IssueChipData | null>;
+  /** Fetches link-embed metadata for pasted bare URLs; null passes the URL through as text. */
+  onFetchLinkEmbed?: (url: string) => Promise<LinkEmbedData | null>;
   onAiAssist?: (currentText: string) => void;
   aiLabel?: string;
   className?: string;
@@ -44,6 +50,8 @@ export function PageEditor({
   onChange,
   onReady,
   onUploadImage,
+  onPickIssue,
+  onFetchLinkEmbed,
   onAiAssist,
   aiLabel,
   className,
@@ -71,6 +79,20 @@ export function PageEditor({
       icon: Table2,
       run: (current) => current.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(),
     },
+    ...(onPickIssue
+      ? [
+          {
+            id: "issue",
+            title: te("insertIssue"),
+            icon: CircleDot,
+            run: (current: Editor) => {
+              void onPickIssue().then((chip) => {
+                if (chip) current.chain().focus().insertContent({ type: "issue", attrs: chip }).run();
+              });
+            },
+          },
+        ]
+      : []),
     {
       id: "codeBlock",
       title: te("codeBlock"),
@@ -102,6 +124,7 @@ export function PageEditor({
     onChange,
     onReady,
     onUploadImage,
+    onPasteUrl: onFetchLinkEmbed,
     extraExtensions: [slashExtension],
   });
 

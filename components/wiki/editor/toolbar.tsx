@@ -3,28 +3,7 @@
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import type { LucideIcon } from "lucide-react";
-import {
-  Bold,
-  Check,
-  ChevronDown,
-  Code2,
-  Image as ImageIcon,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  ListTodo,
-  Maximize2,
-  Minimize2,
-  MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Sparkles,
-  Strikethrough,
-  Table2,
-  Underline,
-} from "lucide-react";
+import { Bold, Check, ChevronDown, Code2, Image as ImageIcon, Italic, Link2, List, ListOrdered, ListTodo, Maximize2, Minimize2, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Sparkles, Strikethrough, Table2, Underline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

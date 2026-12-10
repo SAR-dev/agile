@@ -937,6 +937,11 @@
     "insertTable": "Table",
     "insertPanel": "Panel",
     "insertDivider": "Divider",
+    "linkEmbedFailed": "Couldn't fetch that link preview",
+    "insertIssue": "Issue",
+    "issuePickerTitle": "Insert issue",
+    "issueSearchPlaceholder": "Search issues by key or title",
+    "issueNoResults": "No issues match",
     "fullWidth": "Full width",
     "expandTree": "Show page tree",
     "collapseTree": "Hide page tree"

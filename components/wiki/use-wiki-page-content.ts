@@ -34,7 +34,10 @@ function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: 
  * for inline comments. The ref callback, outline scan and selection capture
  * share one content node, so they live in one hook to preserve ordering.
  */
-export function useWikiPageContent(contentJson: Record<string, unknown> | null) {
+export function useWikiPageContent(
+  contentJson: Record<string, unknown> | null,
+  issueLookup?: ReadonlyMap<string, { title: string; status: string }>,
+) {
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);
   const [anchor, setAnchor] = React.useState<ContentSelection | null>(null);
@@ -59,6 +62,29 @@ export function useWikiPageContent(contentJson: Record<string, unknown> | null) 
     });
     setOutline(items);
   }, [html]);
+
+  // Refresh issue chips from the page's related-issue data so titles/statuses stay
+  // current; chips whose issue is gone or inaccessible turn muted instead of linking.
+  React.useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root || !html || !issueLookup) return;
+    root.querySelectorAll<HTMLElement>("[data-issue]").forEach((chip) => {
+      const key = `${chip.getAttribute("data-project-key") ?? ""}-${chip.getAttribute("data-number") ?? ""}`;
+      const hit = issueLookup.get(key);
+      if (!hit) {
+        chip.classList.add("is-missing");
+        return;
+      }
+      chip.setAttribute("data-status", hit.status);
+      let titleEl = chip.querySelector(".issue-chip-title");
+      if (!titleEl) {
+        titleEl = document.createElement("span");
+        titleEl.className = "issue-chip-title";
+        chip.append(titleEl);
+      }
+      titleEl.textContent = hit.title;
+    });
+  }, [html, issueLookup]);
 
   /** Capture a text selection in the rendered content and show the inline-comment button. */
   const onContentSelectEnd = React.useCallback(() => {

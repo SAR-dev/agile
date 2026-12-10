@@ -93,8 +93,12 @@ export function PageViewClient(props: PageViewClientProps) {
   const [posting, setPosting] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const issueLookup = React.useMemo(
+    () => new Map(relatedIssues.map((issue) => [issue.key, { title: issue.title, status: issue.status }])),
+    [relatedIssues],
+  );
   const { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
-    useWikiPageContent(contentJson);
+    useWikiPageContent(contentJson, issueLookup);
 
   const addAnchoredComment = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

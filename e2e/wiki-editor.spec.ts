@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test } from "playwright/test";
 import { gotoReady, signIn } from "./helpers";
 
@@ -106,4 +108,86 @@ test("selection bubble menu bolds, slash arrow-keys pick a divider, and + Insert
   await expect(page.locator(".wiki-prose strong")).toHaveText("Bold me");
   await expect(page.locator(".wiki-prose hr")).toBeVisible();
   await expect(page.locator(".wiki-prose table")).toBeVisible();
+});
+
+test("slash Issue inserts a live issue chip that publishes with title and status", async ({ page }) => {
+  const title = `Issue macro ${Date.now()}`;
+  await gotoReady(page, "/w/demo/wiki/DOCS");
+  await page.getByRole("button", { name: "Create page" }).first().click();
+  const createDialog = page.getByRole("dialog", { name: "Create a page" });
+  await createDialog.getByLabel("Name").fill(title);
+  await createDialog.getByRole("button", { name: "Create page" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await gotoReady(page, page.url());
+
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.type("/iss");
+  await expect(page.getByRole("option", { name: "Issue" })).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  const picker = page.getByRole("dialog", { name: "Insert issue" });
+  await picker.getByLabel("Search issues by key or title").fill("DEMO-2");
+  const row = picker.getByRole("button").filter({ hasText: "Set up the demo workspace" });
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await row.click();
+  await expect(page.locator(".ProseMirror [data-issue]")).toBeVisible();
+  await expect(page.locator(".ProseMirror [data-issue]")).toContainText("DEMO-2");
+
+  await page.getByRole("button", { name: "Publish" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+  await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
+  const chip = page.locator(".wiki-prose [data-issue]");
+  await expect(chip).toBeVisible();
+  await expect(chip).toContainText("DEMO-2");
+  await expect(chip).toContainText("Set up the demo workspace");
+  await expect(chip).not.toHaveClass(/is-missing/);
+});
+
+test("pasting a bare URL inserts a link embed card that publishes", async ({ page }) => {
+  // Loopback OG page: the app server fetches it (the e2e env allows private
+  // network fetches, see AI_ALLOW_PRIVATE_NETWORK in CI/dev env).
+  const ogServer = createServer((_req, res) => {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end(
+      `<!doctype html><html><head><title>Fallback</title>` +
+        `<meta property="og:title" content="OG Embed Title">` +
+        `<meta property="og:description" content="An embedded link preview">` +
+        `</head><body>x</body></html>`,
+    );
+  });
+  await new Promise<void>((resolve) => ogServer.listen(0, "127.0.0.1", resolve));
+  const ogUrl = `http://127.0.0.1:${(ogServer.address() as AddressInfo).port}/page`;
+
+  try {
+    const title = `Link embed ${Date.now()}`;
+    await gotoReady(page, "/w/demo/wiki/DOCS");
+    await page.getByRole("button", { name: "Create page" }).first().click();
+    const createDialog = page.getByRole("dialog", { name: "Create a page" });
+    await createDialog.getByLabel("Name").fill(title);
+    await createDialog.getByRole("button", { name: "Create page" }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+    await gotoReady(page, page.url());
+
+    await page.locator(".ProseMirror").click();
+    await page.evaluate((url) => {
+      const transfer = new DataTransfer();
+      transfer.setData("text/plain", url);
+      document
+        .querySelector(".ProseMirror")
+        ?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+    }, ogUrl);
+    const embed = page.locator(".ProseMirror [data-link-embed]");
+    await expect(embed).toBeVisible({ timeout: 15_000 });
+    await expect(embed).toContainText("OG Embed Title");
+
+    await page.getByRole("button", { name: "Publish" }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+    await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
+    const published = page.locator(".wiki-prose [data-link-embed]");
+    await expect(published).toBeVisible();
+    await expect(published).toContainText("OG Embed Title");
+    await expect(published).toContainText("An embedded link preview");
+  } finally {
+    ogServer.close();
+  }
 });
