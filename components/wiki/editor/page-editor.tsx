@@ -8,6 +8,7 @@ import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { ReadingColumn } from "@/components/wiki/reading-column";
 import { cn } from "@/lib/utils";
+import { createSlashSuggestion } from "./slash-menu";
 import { ToolButton } from "./tool-button";
 import { type InsertCommand, InsertDropdown, WikiToolbar } from "./toolbar";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
@@ -52,8 +53,6 @@ export function PageEditor({
   const [treeOpen, setTreeOpen] = React.useState(false);
   const [linkOpen, setLinkOpen] = React.useState(false);
 
-  const editor = useWikiEditor({ content, placeholder, onChange, onReady, onUploadImage });
-
   const insertCommands: InsertCommand[] = [
     {
       id: "panel",
@@ -91,6 +90,20 @@ export function PageEditor({
       run: (current) => current.chain().focus().toggleTaskList().run(),
     },
   ];
+
+  // The slash extension is created once; it reads the latest command list
+  // (with current translations) through a ref.
+  const commandsRef = React.useRef(insertCommands);
+  commandsRef.current = insertCommands;
+  const slashExtension = React.useMemo(() => createSlashSuggestion(() => commandsRef.current), []);
+  const editor = useWikiEditor({
+    content,
+    placeholder,
+    onChange,
+    onReady,
+    onUploadImage,
+    extraExtensions: [slashExtension],
+  });
 
   if (!editor) {
     return (
