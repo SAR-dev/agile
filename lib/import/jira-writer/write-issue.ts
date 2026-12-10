@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { attachments as attachmentTable } from "@/db/schema/attachments";

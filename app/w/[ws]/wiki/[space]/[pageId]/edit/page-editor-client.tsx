@@ -28,12 +28,12 @@ import { Label } from "@/components/ui/label";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
+import type { TreePage } from "@/components/wiki/space-tree-client";
+import { SpaceTreeClient } from "@/components/wiki/space-tree-client";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import { draftParagraphs } from "@/lib/editor/draft";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/issues/description";
-import type { TreePage } from "../../space-tree-client";
-import { SpaceTreeClient } from "../../space-tree-client";
 
 type PageEditorClientProps = {
   workspaceSlug: string;

@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
 import { importRefs } from "@/db/schema/import";

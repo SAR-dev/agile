@@ -12,8 +12,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageCard } from "@/components/wiki/page-card";
+import { SpaceTreeClient, type TreePage } from "@/components/wiki/space-tree-client";
 import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
-import { SpaceTreeClient, type TreePage } from "./space-tree-client";
 
 export type OverviewPage = TreePage & {
   excerpt: string;

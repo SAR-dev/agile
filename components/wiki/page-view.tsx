@@ -1,0 +1,339 @@
+"use client";
+
+import { MessageSquareText } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { toast } from "sonner";
+import { addPageCommentAction, restorePageAction } from "@/app/actions/wiki";
+import { PageHeader } from "@/components/shell/page-header";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Textarea } from "@/components/ui/input";
+import { StatusLozenge } from "@/components/ui/lozenge";
+import { IssueChip } from "@/components/wiki/editor-nodes";
+import { Outline } from "@/components/wiki/outline";
+import { PageActionsClient } from "@/components/wiki/page-actions-client";
+import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
+import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
+import { ReadingColumn } from "@/components/wiki/reading-column";
+import { SpaceTreeClient, type TreePage } from "@/components/wiki/space-tree-client";
+import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
+import { uploadFile } from "@/lib/attachments/upload-client";
+import type { PageCommentView, RelatedIssue } from "@/lib/wiki/types";
+
+type Crumb = { label: string; href?: string };
+
+type PageViewClientProps = {
+  workspaceSlug: string;
+  workspaceId: string;
+  spaceKey: string;
+  spaceName: string;
+  pageId: string;
+  breadcrumb: Crumb[];
+  title: string;
+  contentJson: Record<string, unknown> | null;
+  version: number;
+  editor: string;
+  updated: string;
+  archived: boolean;
+  canEdit: boolean;
+  canManage: boolean;
+  hasDraft: boolean;
+  pages: TreePage[];
+  relatedIssues: RelatedIssue[];
+  attachments: PageAttachment[];
+  parents: { id: string; title: string }[];
+  comments: PageCommentView[];
+  currentUserId: string;
+};
+
+export function PageViewClient(props: PageViewClientProps) {
+  const {
+    workspaceSlug,
+    workspaceId,
+    spaceKey,
+    spaceName,
+    pageId,
+    breadcrumb,
+    title,
+    contentJson,
+    version,
+    editor,
+    updated,
+    archived,
+    canEdit,
+    canManage,
+    hasDraft,
+    pages,
+    relatedIssues,
+    attachments,
+    parents,
+    comments,
+    currentUserId,
+  } = props;
+  const router = useRouter();
+  const t = useTranslations("wikiPage");
+  const tw = useTranslations("wiki");
+  const ti = useTranslations("issues");
+  const terr = useTranslations("errors");
+  const [commentDraft, setCommentDraft] = React.useState("");
+  const [posting, setPosting] = React.useState(false);
+  const [uploading, setUploading] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
+    useWikiPageContent(contentJson);
+
+  const addAnchoredComment = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = anchorDraft.trim();
+    const selected = anchor;
+    if (!body || !selected) return;
+    setPosting(true);
+    void (async () => {
+      const result = await addPageCommentAction({
+        workspaceId,
+        spaceKey,
+        pageId,
+        bodyText: body,
+        anchor: { from: selected.from, to: selected.to, quote: selected.quote },
+      });
+      setPosting(false);
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setAnchorOpen(false);
+      setAnchor(null);
+      setAnchorDraft("");
+      window.getSelection()?.removeAllRanges();
+      toast.success(ti("commentAdded"));
+      router.refresh();
+    })();
+  };
+
+  const addComment = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = commentDraft.trim();
+    if (!body) return;
+    setCommentDraft("");
+    void (async () => {
+      const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText: body });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      toast.success(ti("commentAdded"));
+      router.refresh();
+    })();
+  };
+
+  const addAttachment = async (file: File) => {
+    setUploading(true);
+    try {
+      await uploadFile({ pageId }, file);
+      toast.success(t("attached", { name: file.name }));
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : ti("uploadFailed"));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const restorePage = async () => {
+    setBusy(true);
+    const result = await restorePageAction({ workspaceId, spaceKey, pageId });
+    setBusy(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    toast.success(t("pageRestored"));
+    router.refresh();
+  };
+
+  return (
+    <div className="flex gap-5 p-5">
+      <aside className="hidden w-48 shrink-0 lg:block">
+        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{tw("pageTreeAria")}</p>
+        <SpaceTreeClient
+          workspaceSlug={workspaceSlug}
+          workspaceId={workspaceId}
+          spaceKey={spaceKey}
+          pages={pages}
+          canEdit={canEdit}
+          className="mt-2"
+        />
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <Breadcrumb className="mb-3">
+          <BreadcrumbList>
+            {breadcrumb.map((crumb, index) => (
+              <React.Fragment key={`${crumb.href ?? "page"}-${crumb.label}`}>
+                <BreadcrumbItem>
+                  {crumb.href ? (
+                    <BreadcrumbLink asChild>
+                      <Link href={crumb.href}>{crumb.label}</Link>
+                    </BreadcrumbLink>
+                  ) : (
+                    <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                  )}
+                </BreadcrumbItem>
+                {index < breadcrumb.length - 1 ? <BreadcrumbSeparator /> : null}
+              </React.Fragment>
+            ))}
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        <PageHeader
+          title={title}
+          meta={
+            version > 0
+              ? hasDraft
+                ? t("metaWithDraft", { editor, updated, version })
+                : t("meta", { editor, updated, version })
+              : t("noContentPublished")
+          }
+          actions={
+            <PageActionsClient
+              workspaceSlug={workspaceSlug}
+              workspaceId={workspaceId}
+              spaceKey={spaceKey}
+              pageId={pageId}
+              archived={archived}
+              canEdit={canEdit}
+              spaceName={spaceName}
+              parents={parents}
+            />
+          }
+        />
+
+        {archived ? (
+          <Alert variant="warning" className="mt-4">
+            <AlertTitle>{t("archivedTitle")}</AlertTitle>
+            <AlertDescription>
+              {t("archivedBody")}
+              {canEdit ? (
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void restorePage()}>
+                  {t("restorePage")}
+                </Button>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <ReadingColumn className="flex flex-col gap-6 px-0">
+          <section className="flex flex-col gap-3">
+            {html ? (
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above
+              <div ref={contentRefCallback} className="wiki-prose" dangerouslySetInnerHTML={{ __html: html }} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("noContent")}</p>
+            )}
+            {anchor ? (
+              <Button
+                type="button"
+                size="sm"
+                className="fixed z-50 -translate-x-1/2 shadow-md"
+                style={{ top: anchor.top, left: anchor.left }}
+                onClick={() => setAnchorOpen(true)}
+              >
+                <MessageSquareText className="size-4" /> {t("commentOnSelection")}
+              </Button>
+            ) : null}
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h2 className="text-base font-semibold">{t("relatedIssues")}</h2>
+            {relatedIssues.length ? (
+              <ul className="flex flex-col gap-2">
+                {relatedIssues.map((issue) => (
+                  <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
+                    <IssueChip issueKey={issue.key} />
+                    <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
+                    <StatusLozenge status={issue.status} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState title={t("noRelatedIssues")} />
+            )}
+          </section>
+
+          <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
+
+          <WikiPageCommentsSection
+            comments={comments}
+            workspaceId={workspaceId}
+            spaceKey={spaceKey}
+            pageId={pageId}
+            currentUserId={currentUserId}
+            canManage={canManage}
+            draft={commentDraft}
+            onDraftChange={setCommentDraft}
+            onSubmit={addComment}
+          />
+        </ReadingColumn>
+      </div>
+
+      <aside className="hidden w-44 shrink-0 xl:block">
+        {outline.length ? (
+          <Outline
+            items={outline}
+            onSelect={(id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="sticky top-4"
+          />
+        ) : (
+          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outline")}</p>
+        )}
+      </aside>
+
+      <Dialog
+        open={anchorOpen}
+        onOpenChange={(open) => {
+          setAnchorOpen(open);
+          if (!open) setAnchor(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("commentOnSelection")}</DialogTitle>
+            <DialogDescription>
+              <span className="border-l-2 border-primary pl-2 text-xs text-muted-foreground italic">“{anchor?.quote}”</span>
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={addAnchoredComment}>
+            <Textarea
+              aria-label={t("commentOnSelectedText")}
+              placeholder={t("anchorPlaceholder")}
+              value={anchorDraft}
+              onChange={(event) => setAnchorDraft(event.target.value)}
+              autoFocus
+            />
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setAnchorOpen(false)}>
+                {t("cancel")}
+              </Button>
+              <Button type="submit" disabled={!anchorDraft.trim() || posting}>
+                {posting ? t("posting") : ti("comment")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

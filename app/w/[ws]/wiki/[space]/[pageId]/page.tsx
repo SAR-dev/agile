@@ -1,12 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { PageViewClient } from "@/components/wiki/page-view";
 import * as attachmentsService from "@/lib/attachments/service";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
-import { PageViewClient } from "./page-view-client";
 
 export const instant = false;
 
