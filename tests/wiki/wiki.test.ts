@@ -12,7 +12,7 @@ import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { issueRefsFromJson } from "@/lib/wiki/content";
+import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
 import { createTemplateSchema, publishSchema, saveDraftSchema } from "@/lib/wiki/schemas";
 import * as service from "@/lib/wiki/service";
 import { createIssue } from "../factories/issues";
@@ -795,5 +795,26 @@ describe("wiki content validation (golden rule 5)", () => {
     expect(publishSchema.safeParse({ ...scope, title: "Doc", contentJson: panel, message: null, baseVersionId: null }).success).toBe(true);
     const badPanel = { type: "doc", content: [{ type: "panel", attrs: { kind: "bogus" }, content: [{ type: "paragraph" }] }] };
     expect(saveDraftSchema.safeParse({ ...scope, title: "Doc", contentJson: badPanel, baseVersionId: null }).success).toBe(false);
+  });
+});
+
+describe("textFromJson with panels", () => {
+  it("extracts panel paragraph text in document order", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "before" }] },
+        {
+          type: "panel",
+          attrs: { kind: "info" },
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "panel one" }] },
+            { type: "paragraph", content: [{ type: "text", text: "panel two" }] },
+          ],
+        },
+        { type: "paragraph", content: [{ type: "text", text: "after" }] },
+      ],
+    };
+    expect(textFromJson(doc)).toBe("before\npanel one\npanel two\nafter");
   });
 });
