@@ -83,7 +83,7 @@ The search page and the `⌘K` palette find issues and pages by the words they c
 
 ## Notifications and settings
 
-The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 UTC; the timezone field is not yet used for delivery). Under **Settings** (owners only) you rename the workspace and manage members, invites and storage; other members see the workspace name but cannot edit it. **Account → Profile** holds your name and avatar.
+The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 in your timezone). Under **Settings** (owners only) you rename the workspace and manage members, invites and storage; other members see the workspace name but cannot edit it. **Account → Profile** holds your name and avatar.
 
 Project settings cover the project key/name and related configuration; workspace settings are owner-only.
 

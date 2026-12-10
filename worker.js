@@ -228,7 +228,7 @@ async function main() {
   await boss.work("notification.digest", handleDigest);
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
-  await boss.schedule("notification.digest", "0 8 * * *", {}, { tz: "UTC" });
+  await boss.schedule("notification.digest", "0 * * * *", {}, { tz: "UTC" });
   logger.info("worker ready");
 }
 

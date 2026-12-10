@@ -16,19 +16,37 @@ export type DigestResult = { users: number; sent: number; notifications: number 
 type DigestMessage = ReturnType<typeof notificationMessage> & { workspaceSlug: string };
 
 /**
+ * Digests are due at 08:00 in each user's own timezone. The worker runs the job
+ * hourly, so a user is due when their local hour is 8 (any minute). Unknown or
+ * invalid timezone names fall back to UTC.
+ */
+export function isDigestHour(timezone: string, at: Date): boolean {
+  try {
+    const hour = Number.parseInt(
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "numeric", hourCycle: "h23" }).format(at),
+      10,
+    );
+    return hour % 24 === 8;
+  } catch {
+    return at.getUTCHours() === 8;
+  }
+}
+
+/**
  * Batches unread, email-enabled notifications into one job per user/workspace.
  * Rows are claimed atomically before enqueueing so a second run (or a second
  * worker) cannot send the same digest twice. No notifications means no mail.
  */
 export async function sendDailyDigests(at: Date = now()): Promise<DigestResult> {
   const optedIn = await db
-    .select({ userId: userSettings.userId, email: users.email, locale: userSettings.locale })
+    .select({ userId: userSettings.userId, email: users.email, locale: userSettings.locale, timezone: userSettings.timezone })
     .from(userSettings)
     .innerJoin(users, eq(users.id, userSettings.userId))
     .where(and(eq(userSettings.emailDigest, "daily"), isNull(users.deactivatedAt)));
+  const due = optedIn.filter((row) => isDigestHour(row.timezone, at));
 
-  const result: DigestResult = { users: optedIn.length, sent: 0, notifications: 0 };
-  for (const { userId, email, locale } of optedIn) {
+  const result: DigestResult = { users: due.length, sent: 0, notifications: 0 };
+  for (const { userId, email, locale } of due) {
     try {
       const disabled = await db
         .select({ type: notificationPrefs.type })

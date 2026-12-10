@@ -5,7 +5,7 @@ import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { notifications } from "@/db/schema/notifications";
 import { env } from "@/lib/env";
-import { sendDailyDigests } from "@/lib/notifications/digest";
+import { isDigestHour, sendDailyDigests } from "@/lib/notifications/digest";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -140,6 +140,35 @@ describe("sendDailyDigests", () => {
     expect(state.jobs[0]?.data.subject).toBe("未読の更新 1件");
     expect(String(state.jobs[0]?.data.text)).toContain("さんが");
     expect(String(state.jobs[0]?.data.html)).toContain("さんが");
+  });
+
+  it("only sends at 08:00 in the user's timezone", async () => {
+    const s = await setup();
+    await db.update(userSettings).set({ timezone: "Asia/Tokyo" }).where(eq(userSettings.userId, s.recipient.id));
+    await addNotification(s);
+
+    // 09:00 in Tokyo: not due yet, the notification stays pending.
+    expect(await sendDailyDigests(new Date("2026-12-08T00:00:00Z"))).toEqual({ users: 0, sent: 0, notifications: 0 });
+    // 08:00 in Tokyo is 23:00 UTC the day before.
+    expect(await sendDailyDigests(new Date("2026-12-07T23:00:00Z"))).toEqual({ users: 1, sent: 1, notifications: 1 });
+  });
+});
+
+describe("isDigestHour", () => {
+  it("matches the 08:00 local hour across timezones and DST", () => {
+    expect(isDigestHour("UTC", new Date("2026-12-08T08:00:00Z"))).toBe(true);
+    expect(isDigestHour("UTC", new Date("2026-12-08T08:59:00Z"))).toBe(true);
+    expect(isDigestHour("UTC", new Date("2026-12-08T07:59:00Z"))).toBe(false);
+    expect(isDigestHour("Asia/Tokyo", new Date("2026-12-07T23:00:00Z"))).toBe(true);
+    expect(isDigestHour("Asia/Kolkata", new Date("2026-12-08T02:45:00Z"))).toBe(true);
+    expect(isDigestHour("America/New_York", new Date("2026-07-01T12:00:00Z"))).toBe(true);
+    expect(isDigestHour("America/New_York", new Date("2026-01-01T12:00:00Z"))).toBe(false);
+    expect(isDigestHour("America/New_York", new Date("2026-01-01T13:00:00Z"))).toBe(true);
+  });
+
+  it("falls back to UTC for invalid timezone names", () => {
+    expect(isDigestHour("Mars/Olympus", new Date("2026-12-08T08:00:00Z"))).toBe(true);
+    expect(isDigestHour("Mars/Olympus", new Date("2026-12-08T09:00:00Z"))).toBe(false);
   });
 });
 
