@@ -127,7 +127,7 @@ The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e` ne
 - `docs/docker.md` — running with Docker, step by step: local dev stack, server setup, sample data, and what to do after the first launch
 - `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
-- `docs/roadmap.md` — phased plan for closing the Jira/Confluence gaps (custom statuses/fields, releases, search, API, wiki permissions, SSO, co-editing)
+- `docs/roadmap.md` — remaining plan (real-time co-editing) plus the shipped-phase appendix
 - `docs/env.md` — app and operational environment variables
 - `docs/ui-checklist.md` — manual visual review checklist
 - `CONTRIBUTING.md` — setup, checks and commit conventions
