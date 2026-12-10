@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -22,17 +23,13 @@ interface MultiSelectProps {
 }
 
 /** Searchable multi-select. Chips sit beside the trigger so every control is a real button. */
-function MultiSelect({
-  options,
-  values,
-  onValuesChange,
-  placeholder = "Select…",
-  searchPlaceholder = "Search…",
-  emptyMessage = "No results found.",
-  className,
-}: MultiSelectProps) {
+function MultiSelect({ options, values, onValuesChange, placeholder, searchPlaceholder, emptyMessage, className }: MultiSelectProps) {
+  const t = useTranslations("common");
   const [open, setOpen] = useState(false);
   const selected = values.map((value) => options.find((option) => option.value === value)).filter((option) => option !== undefined);
+  const placeholderText = placeholder ?? t("selectPlaceholder");
+  const searchText = searchPlaceholder ?? t("searchPlaceholder");
+  const emptyText = emptyMessage ?? t("noResultsFound");
 
   function toggle(value: string) {
     onValuesChange(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
@@ -48,7 +45,7 @@ function MultiSelect({
           {option.label}
           <button
             type="button"
-            aria-label={`Remove ${option.label}`}
+            aria-label={t("removeNamed", { name: option.label })}
             onClick={() => toggle(option.value)}
             className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
           >
@@ -61,21 +58,21 @@ function MultiSelect({
           <button
             type="button"
             data-slot="multi-select-trigger"
-            aria-label={placeholder}
+            aria-label={placeholderText}
             className={cn(
               "flex h-7 min-w-24 flex-1 items-center justify-between gap-1 rounded-md px-1.5 text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40",
               selected.length === 0 && "text-muted-foreground",
             )}
           >
-            <span className="truncate">{selected.length === 0 ? placeholder : "Add…"}</span>
+            <span className="truncate">{selected.length === 0 ? placeholderText : t("addPlaceholder")}</span>
             <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
           <Command>
-            <CommandInput placeholder={searchPlaceholder} />
+            <CommandInput placeholder={searchText} />
             <CommandList>
-              <CommandEmpty>{emptyMessage}</CommandEmpty>
+              <CommandEmpty>{emptyText}</CommandEmpty>
               <CommandGroup>
                 {options.map((option) => (
                   <CommandItem key={option.value} value={option.label} keywords={[option.value]} onSelect={() => toggle(option.value)}>

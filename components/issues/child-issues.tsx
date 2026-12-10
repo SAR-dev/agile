@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
@@ -29,15 +30,16 @@ type ChildIssuesProps = {
 
 /** Child issue list with a done/total progress bar and an "Add child" action. */
 function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
+  const t = useTranslations("issues");
   const done = issues.filter((issue) => issue.status === "done").length;
   // An empty section should say nothing and offer one action, not fill the page.
   if (issues.length === 0) {
     return (
       <section data-slot="child-issues" className={cn("flex flex-col gap-2", className)}>
         <div className="flex h-8 items-center gap-2 rounded-md border border-dashed border-border px-2 text-xs text-muted-foreground">
-          <span className="flex-1">No child issues</span>
+          <span className="flex-1">{t("noChildIssues")}</span>
           <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
-            <Plus className="size-3.5" /> Add
+            <Plus className="size-3.5" /> {t("add")}
           </Button>
         </div>
       </section>
@@ -46,22 +48,20 @@ function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
   return (
     <section data-slot="child-issues" className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">Child issues</h3>
-        <span className="text-xs text-muted-foreground">
-          {done}/{issues.length} done
-        </span>
+        <h3 className="text-sm font-semibold">{t("childIssues")}</h3>
+        <span className="text-xs text-muted-foreground">{t("doneOfTotal", { done, total: issues.length })}</span>
         <div className="flex-1" />
         <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
-          <Plus className="size-4" /> Add child
+          <Plus className="size-4" /> {t("addChild")}
         </Button>
       </div>
-      <Progress value={done} max={Math.max(issues.length, 1)} aria-label={`${done} of ${issues.length} child issues done`} />
+      <Progress value={done} max={Math.max(issues.length, 1)} aria-label={t("childProgressAria", { done, total: issues.length })} />
       <div className="flex flex-col">
         {issues.map((issue) => (
           <button
             key={issue.id}
             type="button"
-            aria-label={`Open ${formatIssueKey(issue.projectKey, issue.number)}: ${issue.title}`}
+            aria-label={t("openIssue", { key: formatIssueKey(issue.projectKey, issue.number), title: issue.title })}
             onClick={() => onOpen?.(issue)}
             className="flex h-8 items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
           >

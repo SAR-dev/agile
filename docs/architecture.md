@@ -22,32 +22,34 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 
 ## Repository map
 
-| Path                                                                                                | Purpose                                                                                                                                                                                               |
-| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/login/`, `app/login/code/`, `app/login/2fa/`, `app/invite/[token]/`, `app/auth/magic/[token]/` | Invitation-only auth flows                                                                                                                                                                            |
-| `app/w/[ws]/…`                                                                                      | Workspace pages: home, projects, board, backlog, issues, epics, sprints, wiki, settings, search, notifications                                                                                        |
-| `app/account/…`, `app/admin/…`                                                                      | Account settings and the five system-admin pages                                                                                                                                                      |
-| `app/api/…`, `app/actions/…`                                                                        | Route handlers and server actions                                                                                                                                                                     |
-| `app/page.tsx`, `app/showcase/`                                                                     | Public marketing page and component catalogue                                                                                                                                                         |
-| `app/manifest.ts`, `public/sw.js`, `public/offline.html`, `public/icons/`                           | Installable-app (PWA) manifest, service worker, offline page and icons; see "Installable app (PWA)"                                                                                                   |
-| `components/`                                                                                       | Feature components (`issues/`, `wiki/`, `board/`, `shell/`, `settings/`, `auth/`, `notifications/`, `home/`, `system/`, `uploads/`, `marketing/`)                                                     |
-| `components/ui/`                                                                                    | Hand-maintained shadcn-style primitives tuned for Warm Paper density                                                                                                                                  |
-| `lib/`                                                                                              | Domain logic: `auth`, `permissions`, `admin`, `issues`, `wiki`, `sprints`, `attachments`, `search`, `email`, `env`, `mock`, `notifications`, `preferences`, `storage`, `workspaces`, `format`, `time` |
-| `db/`                                                                                               | Drizzle schema (`schema/*.ts`), SQL migrations + snapshots, seed, client                                                                                                                              |
-| `worker.js`, `migrate.js`, `cli.js`                                                                 | Background jobs, migrations, admin/bootstrap commands                                                                                                                                                 |
-| `scripts/`                                                                                          | `dev-up.sh`, `screenshots.ts`, `backup.sh`, `backup-rustfs.sh`, `restore.sh`, `release.sh`, `ensure-bucket.ts`                                                                                        |
-| `tests/`, `e2e/`                                                                                    | Vitest (real Postgres) and Playwright specs                                                                                                                                                           |
-| `docs/`                                                                                             | This architecture doc, user guide, glossary, decisions, runbook                                                                                                                                       |
+| Path                                                                                                | Purpose                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/login/`, `app/login/code/`, `app/login/2fa/`, `app/invite/[token]/`, `app/auth/magic/[token]/` | Invitation-only auth flows                                                                                                                                                                                                      |
+| `app/w/[ws]/…`                                                                                      | Workspace pages: home, projects, board, backlog, issues, epics, sprints, wiki, settings, search, notifications                                                                                                                  |
+| `app/account/…`, `app/admin/…`                                                                      | Account settings and the five system-admin pages                                                                                                                                                                                |
+| `app/api/…`, `app/actions/…`                                                                        | Route handlers and server actions                                                                                                                                                                                               |
+| `i18n/`, `messages/`                                                                                | Locale resolution (`next-intl`, no URL prefix) and the English/Japanese message catalogs                                                                                                                                        |
+| `app/page.tsx`, `app/showcase/`                                                                     | Public marketing page and component catalogue                                                                                                                                                                                   |
+| `app/manifest.ts`, `public/sw.js`, `public/offline.html`, `public/icons/`                           | Installable-app (PWA) manifest, service worker, offline page and icons; see "Installable app (PWA)"                                                                                                                             |
+| `components/`                                                                                       | Feature components (`issues/`, `wiki/`, `board/`, `shell/`, `settings/`, `auth/`, `notifications/`, `home/`, `system/`, `uploads/`, `marketing/`)                                                                               |
+| `components/ui/`                                                                                    | Hand-maintained shadcn-style primitives tuned for Warm Paper density                                                                                                                                                            |
+| `lib/`                                                                                              | Domain logic: `auth`, `permissions`, `admin`, `ai`, `crypto`, `editor`, `issues`, `wiki`, `sprints`, `attachments`, `search`, `email`, `env`, `mock`, `notifications`, `preferences`, `storage`, `workspaces`, `format`, `time` |
+| `db/`                                                                                               | Drizzle schema (`schema/*.ts`), SQL migrations + snapshots, seed, client                                                                                                                                                        |
+| `worker.js`, `migrate.js`, `cli.js`                                                                 | Background jobs, migrations, admin/bootstrap commands                                                                                                                                                                           |
+| `scripts/`                                                                                          | `dev-up.sh`, `screenshots.ts`, `backup.sh`, `backup-rustfs.sh`, `restore.sh`, `release.sh`, `ensure-bucket.ts`                                                                                                                  |
+| `tests/`, `e2e/`                                                                                    | Vitest (real Postgres) and Playwright specs                                                                                                                                                                                     |
+| `docs/`                                                                                             | This architecture doc, user guide, glossary, decisions, runbook                                                                                                                                                                 |
 
 ## Request lifecycle
 
-1. **Session** — `lib/auth/session.ts` reads `__Host-session` (HttpOnly, Secure, SameSite=Lax, 30 days), hashes it and loads the user. Sessions with `mfa_pending = true` may only call the 2FA endpoints.
-2. **Context** — `getCtx()` (`lib/permissions/ctx.ts`) builds `{ userId, memberships, systemRole }` once per request.
-3. **Authorization** — `can()` / `assertCan()` (`lib/permissions/can.ts`) is the single permission helper. System admins bypass the membership check directly in `can()`/`assertCan()` and get `admin` space access in `effectiveSpaceAccess()`. Services use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` where a role or visibility value is needed.
-4. **Scoped queries** — services join through `projects.workspace_id` and call `assertCan()`; wiki reads additionally apply space access (`none | view | edit | admin`) with joins to `space_members`/`spaces`. Read paths filter soft-deleted rows with `isNull(deletedAt)`.
-5. **Validation** — Zod schemas at the boundary (`app/actions/*`, `app/api/*`, `lib/*/schemas.ts`, `lib/env.ts`). Failures become typed `ActionResult` errors.
-6. **Mutation** — multi-row changes run in a Drizzle transaction; activity events and notifications are written last. Server actions call `revalidatePath` via `refreshWorkspacePages()`.
-7. **CSRF and rate limits** — state-changing route handlers check `Origin`; server actions use Next's same-origin check. Sensitive endpoints use the Postgres fixed-window limiter (`lib/auth/rate-limit.ts`, `rateLimitGuard()`).
+1. **Locale** — the root layout resolves the request locale in `i18n/request.ts` (user setting, `NEXT_LOCALE` cookie, `Accept-Language`, then `en`), loads the matching catalog and renders `<html lang>` with it. See `i18n.md`.
+2. **Session** — `lib/auth/session.ts` reads `__Host-session` (HttpOnly, Secure, SameSite=Lax, 30 days), hashes it and loads the user. Sessions with `mfa_pending = true` may only call the 2FA endpoints.
+3. **Context** — `getCtx()` (`lib/permissions/ctx.ts`) builds `{ userId, memberships, systemRole }` once per request.
+4. **Authorization** — `can()` / `assertCan()` (`lib/permissions/can.ts`) is the single permission helper. System admins bypass the membership check directly in `can()`/`assertCan()` and get `admin` space access in `effectiveSpaceAccess()`. Services use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` where a role or visibility value is needed.
+5. **Scoped queries** — services join through `projects.workspace_id` and call `assertCan()`; wiki reads additionally apply space access (`none | view | edit | admin`) with joins to `space_members`/`spaces`. Read paths filter soft-deleted rows with `isNull(deletedAt)`.
+6. **Validation** — Zod schemas at the boundary (`app/actions/*`, `app/api/*`, `lib/*/schemas.ts`, `lib/env.ts`). Failures become typed `ActionResult` errors.
+7. **Mutation** — multi-row changes run in a Drizzle transaction; activity events and notifications are written last. Server actions call `revalidatePath` via `refreshWorkspacePages()`.
+8. **CSRF and rate limits** — state-changing route handlers check `Origin`; server actions use Next's same-origin check. Sensitive endpoints use the Postgres fixed-window limiter (`lib/auth/rate-limit.ts`, `rateLimitGuard()`).
 
 ## Authentication and sessions
 
@@ -80,6 +82,7 @@ PostgreSQL 16 with `citext` and `pg_trgm`. Drizzle schema is in `db/schema/*.ts`
 - **Collaboration**: `comments`, `comment_reactions`, `mentions`, `notifications`, `notification_prefs`.
 - **Attachments**: `attachments` (issue, comment or page parent; `pending → ready`; size/type validation and quota).
 - **Admin**: `admin_audit`, `announcements`.
+- **AI**: `workspace_ai_settings` (one OpenAI-compatible server per workspace; the API key is AES-256-GCM ciphertext bound to the workspace id and is never returned).
 - **Search**: generated `search_vector` `tsvector` columns with GIN/trigram indexes on issues and pages (full-text, not embeddings).
 
 `rank text COLLATE 'C'` uses fractional indexing (`lib/rank.ts`). Comments, pages and attachments are soft-deleted (`deleted_at`); reads filter with `isNull(deletedAt)`. Shared `set_updated_at()` triggers maintain mutable rows.
@@ -88,7 +91,7 @@ PostgreSQL 16 with `citext` and `pg_trgm`. Drizzle schema is in `db/schema/*.ts`
 
 ### Issues
 
-`lib/issues/service.ts` owns create/update/status/link/watch operations; `lib/issues/view-data.ts` builds one `IssueView` payload for both the full page and the side sheet. Descriptions are validated TipTap JSON (`lib/issues/description.ts`); saves send `expectedUpdatedAt` so stale edits conflict instead of overwriting. Drafts live in `localStorage` with their base version.
+`lib/issues/service.ts` owns create/update/status/link/watch operations; `lib/issues/view-data.ts` builds one `IssueView` payload for both the full page and the side sheet. Descriptions are validated TipTap JSON (checks in `lib/editor/validate-content.ts`, shared with wiki content; `lib/issues/description.ts` keeps the description helpers); saves send `expectedUpdatedAt` so stale edits conflict instead of overwriting. Drafts live in `localStorage` with their base version.
 
 ### Attachments
 
@@ -100,11 +103,15 @@ Two-phase upload: `requestUploadAction` validates name/size/type/quota and retur
 
 ### Wiki
 
-`lib/wiki/service.ts` handles spaces, nested page trees, publish versions, restore and archive. The editor autosaves drafts and publishes explicitly; stale base versions produce a conflict warning. Inline comments store anchors; `KEY-N` references create issue chips and backlinks.
+`lib/wiki/service.ts` handles spaces, nested page trees, publish versions, restore and archive. The editor autosaves drafts and publishes explicitly; stale base versions produce a conflict warning. Inline comments store anchors; `KEY-N` references create issue chips and backlinks. Page content passes the shared TipTap validation (`lib/editor/validate-content.ts`) in the save/publish/template schemas, and renders through the same extension list and `.wiki-prose` styles as the editor (`components/wiki/editor/extensions.ts`, `app/globals.css`), so edit and published views match — including `panel` nodes (info/note/success/warning/error) imported from Confluence ADF/storage panels.
 
 ### Search and navigation
 
-`lib/search/service.ts` runs Postgres FTS over issues and pages with access filtering. Typing a full issue key jumps straight to it. The `⌘K` palette groups results and offers jump actions. Shortcuts: `C`, `/`, `G B`/`G I`/`G W`, `E`, `?`, `Esc`.
+`lib/search/service.ts` runs Postgres FTS over issues and pages with access filtering, plus an `ILIKE` substring fallback on title and body (trigram-indexed) so Japanese, which the `simple` configuration cannot segment into words, still matches. Typing a full issue key jumps straight to it. The `⌘K` palette groups results and offers jump actions. Shortcuts: `C`, `/`, `G B`/`G I`/`G W`, `E`, `?`, `Esc`.
+
+### AI assist
+
+`lib/ai/` owns the workspace AI server: `settings-service.ts` stores one OpenAI-compatible configuration per workspace (owner-managed under Settings → AI, key encrypted), `url-policy.ts` validates the URL against SSRF (pinned DNS address, no redirects, metadata blocked, private networks only with `AI_ALLOW_PRIVATE_NETWORK=1`), and `client.ts` makes the non-streaming chat-completions call. `service.ts` drafts issue descriptions and summarises wiki pages; the output is always previewed and inserted by the user, never saved automatically. Prompts and completions are never stored or logged.
 
 ### Notifications and jobs
 
@@ -168,8 +175,10 @@ Five pages under `/admin`: Overview, Users, Workspaces, Health and Announcements
 | Auth/session change | `lib/auth/`, `app/api/auth/`, `auth-and-sessions` skill (manual security review) |
 | Admin change        | `app/admin/`, `app/actions/admin.ts`, `lib/admin/`, `app/admin/_guard.ts`        |
 | UI/style change     | `design-system` skill, `components/ui/`, `/showcase` first                       |
+| New visible string  | `messages/en.json` + `messages/ja.json`, then `t()`; see `i18n.md`               |
+| AI feature          | `lib/ai/`, `app/actions/ai.ts`, `components/ai/`, `components/settings/`         |
 | Deployment/backup   | `docker/`, `scripts/`, `runbook.md`, `deploy-selfhost` skill                     |
 
 ## Non-goals
 
-No public signup, dark theme, real-time co-editing, server-side AI assistant, live Jira/Confluence integrations, per-project roles or public registration. (A one-off Jira/Confluence importer is a migration, not an integration; it lives in `lib/import`.)
+No public signup, dark theme, real-time co-editing, an AI chat assistant, live Jira/Confluence integrations, per-project roles or public registration. (Workspace AI is opt-in and limited to user-triggered drafts. A one-off Jira/Confluence importer is a migration, not an integration; it lives in `lib/import`.)

@@ -117,7 +117,7 @@ describe("K8: foreign nested ids are rejected under the caller's own workspace",
         spaceKey: "DOCS",
         pageId: s.pageA.id,
         title: "Hacked",
-        contentJson: {},
+        contentJson: { type: "doc", content: [{ type: "paragraph" }] },
         baseVersionId: s.versionB.id,
       }),
     );
@@ -197,9 +197,19 @@ describe("K8: wiki actions reject foreign ids", () => {
     await denied("archivePage", () => wiki.archivePageAction(scope));
     await denied("restorePage", () => wiki.restorePageAction(scope));
     await denied("getDraft", () => wiki.getDraftAction(scope));
-    await denied("saveDraft", () => wiki.saveDraftAction({ ...scope, title: "x", contentJson: {}, baseVersionId: null }));
+    await denied("saveDraft", () =>
+      wiki.saveDraftAction({ ...scope, title: "x", contentJson: { type: "doc", content: [{ type: "paragraph" }] }, baseVersionId: null }),
+    );
     await denied("discardDraft", () => wiki.discardDraftAction(scope));
-    await denied("publish", () => wiki.publishAction({ ...scope, title: "x", contentJson: {}, message: null, baseVersionId: null }));
+    await denied("publish", () =>
+      wiki.publishAction({
+        ...scope,
+        title: "x",
+        contentJson: { type: "doc", content: [{ type: "paragraph" }] },
+        message: null,
+        baseVersionId: null,
+      }),
+    );
     await denied("listVersions", () => wiki.listVersionsAction(scope));
     await denied("getVersion", () => wiki.getVersionAction({ ...scope, versionNumber: 1 }));
     await denied("restoreVersion", () => wiki.restoreVersionAction({ ...scope, versionNumber: 1 }));

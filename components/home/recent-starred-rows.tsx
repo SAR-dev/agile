@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ type IssueRowsProps = {
 };
 
 function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsProps) {
+  const t = useTranslations("home");
   return (
     <div data-slot={slot} className={cn("divide-y divide-border", className)}>
       {items.length === 0 ? <p className="px-2 py-3 text-xs text-muted-foreground">{emptyLabel}</p> : null}
@@ -32,7 +34,10 @@ function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsP
           <span className="min-w-0 flex-1 truncate text-sm">{row.title}</span>
           <StatusLozenge status={row.status} />
           {row.meta ? (
-            <span className="w-14 shrink-0 text-right text-xs text-muted-foreground" title={`${metaLabel} ${row.meta}`}>
+            <span
+              className="w-14 shrink-0 text-right text-xs text-muted-foreground"
+              title={t("rowMeta", { label: metaLabel, meta: row.meta })}
+            >
               {row.meta}
             </span>
           ) : null}
@@ -44,12 +49,14 @@ function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsP
 
 /** Recently viewed issues for the Home page. */
 function RecentRows({ items, className }: { items: readonly IssueListRow[]; className?: string }) {
-  return <IssueRows items={items} slot="recent-rows" emptyLabel="No recently viewed issues." metaLabel="Viewed" className={className} />;
+  const t = useTranslations("home");
+  return <IssueRows items={items} slot="recent-rows" emptyLabel={t("noRecentIssues")} metaLabel={t("viewed")} className={className} />;
 }
 
 /** Starred issues for the Home page. */
 function StarredRows({ items, className }: { items: readonly IssueListRow[]; className?: string }) {
-  return <IssueRows items={items} slot="starred-rows" emptyLabel="No starred issues yet." metaLabel="Starred" className={className} />;
+  const t = useTranslations("home");
+  return <IssueRows items={items} slot="starred-rows" emptyLabel={t("noStarredIssues")} metaLabel={t("starred")} className={className} />;
 }
 
 export type { IssueRowsProps };

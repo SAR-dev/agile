@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { workspaces } from "@/db/schema/workspaces";
+import { resolveLocale } from "@/i18n/resolve";
 import type { ActionResult } from "@/lib/action-result";
 import { sendInviteEmail } from "@/lib/email";
 import { env } from "@/lib/env";
@@ -17,12 +18,13 @@ async function inviterName(userId: string): Promise<string> {
   return row?.name ?? "A teammate";
 }
 
-function sendInvite(to: string, token: string, workspaceName: string, inviter: string): Promise<void> {
+function sendInvite(to: string, token: string, workspaceName: string, inviter: string, locale: string | null): Promise<void> {
   return sendInviteEmail(to, {
     workspaceName,
     inviterName: inviter,
     inviteUrl: `${env.APP_URL}/invite/${token}`,
     expiresInDays: 7,
+    locale: resolveLocale({ userLocale: locale }),
   });
 }
 
@@ -35,7 +37,7 @@ export async function inviteMembersAction(input: unknown): Promise<ActionResult<
     const invites = await service.invite(ctx, data.slug, data.emails, data.role);
     const inviter = await inviterName(ctx.userId);
     // The raw token exists only here; the database stores its hash.
-    for (const invite of invites) await sendInvite(invite.email, invite.token, workspace.name, inviter);
+    for (const invite of invites) await sendInvite(invite.email, invite.token, workspace.name, inviter, invite.locale);
     refreshWorkspacePages();
     return invites;
   });
@@ -50,7 +52,7 @@ export async function resendInviteAction(input: unknown): Promise<ActionResult<s
     const resent = await service.resendInvite(ctx, data.id);
     const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, invite.workspaceId)).limit(1);
     const inviter = await inviterName(ctx.userId);
-    await sendInvite(resent.email, resent.token, workspace?.name ?? "your workspace", inviter);
+    await sendInvite(resent.email, resent.token, workspace?.name ?? "your workspace", inviter, resent.locale);
     refreshWorkspacePages();
     return resent;
   });

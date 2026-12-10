@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createPageAction, movePageAction } from "@/app/actions/wiki";
@@ -37,6 +38,8 @@ type SpaceTreeClientProps = {
 
 export function SpaceTreeClient({ workspaceSlug, workspaceId, spaceKey, pages, canEdit, activeId, className }: SpaceTreeClientProps) {
   const router = useRouter();
+  const t = useTranslations("wikiSpace");
+  const tc = useTranslations("common");
   const [adding, setAdding] = React.useState(false);
   const [moving, setMoving] = React.useState(false);
   const nodes = React.useMemo(() => buildTree(pages), [pages]);
@@ -45,13 +48,13 @@ export function SpaceTreeClient({ workspaceSlug, workspaceId, spaceKey, pages, c
   const addPage = async (parentId?: string) => {
     if (adding) return;
     setAdding(true);
-    const result = await createPageAction({ workspaceId, spaceKey, title: "Untitled page", parentId: parentId ?? null });
+    const result = await createPageAction({ workspaceId, spaceKey, title: tc("untitledPage"), parentId: parentId ?? null });
     setAdding(false);
     if (!result.ok) {
       toast.error(result.error.message);
       return;
     }
-    toast.success("Page created");
+    toast.success(t("pageCreated"));
     router.push(`${base}/${result.data.id}/edit`);
   };
 
@@ -80,7 +83,7 @@ export function SpaceTreeClient({ workspaceSlug, workspaceId, spaceKey, pages, c
       toast.error(result.error.message);
       return;
     }
-    toast.success("Page moved");
+    toast.success(t("pageMoved"));
     router.refresh();
   };
 

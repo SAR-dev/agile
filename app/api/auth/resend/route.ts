@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { localeFromRequest } from "@/i18n/request-locale";
 import { assertResendCooldown, requestLoginCode } from "@/lib/auth/codes";
 import { clientIp, GENERIC_CODE_MESSAGE, jsonOk, originGuard, parseBody, rateLimitGuard } from "@/lib/auth/http";
 import { logger } from "@/lib/logger";
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   if (body.ok) {
     try {
       await assertResendCooldown(body.data.email);
-      await requestLoginCode(body.data.email, ip);
+      await requestLoginCode(body.data.email, ip, localeFromRequest(request));
     } catch (error) {
       logger.error({ err: error }, "resend request failed");
     }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { LandingPage } from "@/components/marketing/landing-page";
 import { getCtx } from "@/lib/permissions/ctx";
 
@@ -9,10 +10,10 @@ import { getCtx } from "@/lib/permissions/ctx";
  */
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: "Workspace — issues, sprints and a wiki",
-  description: "A lightweight, self-hosted Jira and wiki for teams. Invitation only.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("landing");
+  return { title: t("metadata.title"), description: t("metadata.description") };
+}
 
 export default async function Home() {
   const ctx = await getCtx();

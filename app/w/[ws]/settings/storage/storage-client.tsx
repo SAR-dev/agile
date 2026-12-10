@@ -2,6 +2,7 @@
 
 import { ExternalLink, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
@@ -35,6 +36,7 @@ const PAGE_SIZE = 25;
 
 /** Attachment actions for the storage page: open the parent, or delete with confirmation. */
 export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
+  const t = useTranslations("workspace");
   const [rows, setRows] = React.useState<readonly ManageFile[]>(files);
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
@@ -55,21 +57,21 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
       return;
     }
     setRows((current) => current.filter((row) => row.id !== id));
-    toast.success(`${file?.name ?? "File"} deleted`);
+    toast.success(t("fileDeleted", { name: file?.name ?? t("file") }));
   };
 
   return (
     <div className="rounded-lg border border-border bg-card">
       <div className="flex items-baseline justify-between gap-2 p-3">
-        <h2 className="text-base font-semibold">Manage attachments</h2>
-        <span className="text-xs tabular-nums text-muted-foreground">{rows.length} files</span>
+        <h2 className="text-base font-semibold">{t("manageAttachments")}</h2>
+        <span className="text-xs tabular-nums text-muted-foreground">{t("fileCount", { count: rows.length })}</span>
       </div>
       {rows.length > PAGE_SIZE ? (
         <div className="px-3 pb-3">
           <Input
             className="max-w-64"
-            placeholder="Search by file, issue or person"
-            aria-label="Search attachments"
+            placeholder={t("searchFiles")}
+            aria-label={t("searchAttachments")}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -79,19 +81,19 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
         </div>
       ) : null}
       {rows.length === 0 ? (
-        <EmptyState className="border-0" title="No attachments in this workspace." />
+        <EmptyState className="border-0" title={t("noAttachmentsWorkspace")} />
       ) : visible.length === 0 ? (
-        <EmptyState className="border-0" title="No attachments match this search." />
+        <EmptyState className="border-0" title={t("noAttachmentsMatch")} />
       ) : (
         <Table containerClassName="max-h-[640px] overflow-y-auto">
           <TableHeader sticky>
             <TableRow className="hover:bg-transparent">
-              <TableHead>FILE</TableHead>
-              <TableHead>ATTACHED TO</TableHead>
-              <TableHead>UPLOADED BY</TableHead>
-              <TableHead className="text-right">SIZE</TableHead>
+              <TableHead>{t("columnFile")}</TableHead>
+              <TableHead>{t("columnAttachedTo")}</TableHead>
+              <TableHead>{t("columnUploadedBy")}</TableHead>
+              <TableHead className="text-right">{t("columnSize")}</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("actions")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -106,7 +108,7 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
                   <span className="flex items-center justify-end gap-1">
                     <Button asChild variant="link" size="sm">
                       <Link href={file.href}>
-                        Open parent
+                        {t("openParent")}
                         <ExternalLink className="size-4" />
                       </Link>
                     </Button>
@@ -116,7 +118,7 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={`Delete ${file.name}`}
+                          aria-label={t("deleteFile", { name: file.name })}
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         >
                           <Trash2 className="size-4" />
@@ -124,18 +126,16 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Delete {file.name}?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This removes the attachment from {file.attachedTo}. In this prototype the file is only removed from the list.
-                          </AlertDialogDescription>
+                          <AlertDialogTitle>{t("deleteFileTitle", { name: file.name })}</AlertDialogTitle>
+                          <AlertDialogDescription>{t("deleteFileDescription", { parent: file.attachedTo })}</AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             onClick={() => remove(file.id)}
                           >
-                            Delete
+                            {t("delete")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -147,7 +147,7 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
           </TableBody>
         </Table>
       )}
-      <Pagination {...paging} label="files" onPageChange={paging.setPage} />
+      <Pagination {...paging} label={t("filesLabel")} onPageChange={paging.setPage} />
     </div>
   );
 }

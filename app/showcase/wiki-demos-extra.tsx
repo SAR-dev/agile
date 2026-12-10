@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
@@ -44,58 +45,65 @@ const AFTER = [
 ].join("\n");
 
 export function WikiDemosExtra() {
+  const t = useTranslations("showcase.wikiExtra");
+  const tw = useTranslations("wiki");
   const [selectedTemplate, setSelectedTemplate] = React.useState("meeting");
   const [members, setMembers] = React.useState<SpaceMember[]>(MEMBERS);
+  const roleLabels: Record<AccessRole, string> = {
+    admin: tw("spaceRoleAdmin"),
+    edit: tw("spaceRoleEdit"),
+    view: tw("spaceRoleView"),
+  };
 
   return (
     <>
-      <Section title="Draft state and conflicts">
+      <Section title={t("sectionDraftConflicts")}>
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-3">
           <DraftSavedIndicator state="saved" savedAt="10:42" />
           <DraftSavedIndicator state="saving" />
           <DraftSavedIndicator state="unsaved" />
         </div>
         <ConflictBanner
-          editedAt="2 minutes ago"
+          editedAt={t("minutesAgo", { count: 2 })}
           editorName="Rafi Sayed"
-          onViewTheirVersion={() => toast.success("Opening their version")}
-          onCopyMyChanges={() => toast.success("Your changes copied")}
-          onOverwrite={() => toast.error("Draft overwritten", { action: { label: "Undo", onClick: () => undefined } })}
+          onViewTheirVersion={() => toast.success(t("openingTheirVersion"))}
+          onCopyMyChanges={() => toast.success(t("changesCopied"))}
+          onOverwrite={() => toast.error(t("draftOverwritten"), { action: { label: t("undo"), onClick: () => undefined } })}
         />
       </Section>
 
-      <Section title="Template picker">
+      <Section title={t("sectionTemplatePicker")}>
         <TemplatePicker
           templates={TEMPLATES}
           selectedId={selectedTemplate}
           onSelect={(id) => {
             setSelectedTemplate(id);
-            toast.success(`Template selected: ${id}`);
+            toast.success(t("templateSelected", { id }));
           }}
         />
       </Section>
 
-      <Section title="Versions and diff">
+      <Section title={t("sectionVersions")}>
         <VersionList
           versions={VERSIONS}
-          onRestore={(id) => toast.success(`Restored ${id}`)}
-          onCompare={(id) => toast.success(`Comparing ${id} with the current version`)}
+          onRestore={(id) => toast.success(t("restored", { id }))}
+          onCompare={(id) => toast.success(t("comparing", { id }))}
         />
-        <DiffViewer before={BEFORE} after={AFTER} title="Version 3 → Version 4" />
+        <DiffViewer before={BEFORE} after={AFTER} title={t("diffTitle")} />
       </Section>
 
-      <Section title="Space access">
+      <Section title={t("sectionSpaceAccess")}>
         <SpaceAccessTable
           members={members}
           onChange={(id: string, role: AccessRole) => {
             setMembers((current) => current.map((member) => (member.id === id ? { ...member, role } : member)));
-            toast.success(`Access updated to ${role}`);
+            toast.success(t("accessUpdatedTo", { role: roleLabels[role] }));
           }}
           onRemove={(id) => {
             setMembers((current) => current.filter((member) => member.id !== id));
-            toast.success("Member removed");
+            toast.success(t("memberRemoved"));
           }}
-          onInvite={() => toast.success("Invite link copied")}
+          onInvite={() => toast.success(t("inviteLinkCopied"))}
         />
       </Section>
     </>

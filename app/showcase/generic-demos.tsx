@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDown, Info, Mail, Star } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -67,78 +68,79 @@ const OPTIONS = [
   { value: "rafi", label: "Rafi Sayed" },
 ];
 
-const ROWS = Array.from({ length: 12 }, (_, i) => `Row ${i + 1}`);
-
-const CHART_DATA = [
-  { name: "Mon", actual: 12, ideal: 14 },
-  { name: "Tue", actual: 11, ideal: 12 },
-  { name: "Wed", actual: 9, ideal: 10 },
-  { name: "Thu", actual: 9, ideal: 8 },
-  { name: "Fri", actual: 6, ideal: 6 },
-];
-
-const formSchema = z.object({ email: z.string().email("Enter a valid email") });
-type FormValues = z.infer<typeof formSchema>;
+const ROWS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 export default function GenericShowcase() {
+  const t = useTranslations("showcase.generic");
   const [combobox, setCombobox] = useState("ana");
   const [tags, setTags] = useState(["ana"]);
   const [date, setDate] = useState<Date | undefined>();
   const [switchOn, setSwitchOn] = useState(true);
   const [view, setView] = useState("list");
   const [open, setOpen] = useState(true);
+
+  const formSchema = z.object({ email: z.string().email(t("enterValidEmail")) });
+  type FormValues = z.infer<typeof formSchema>;
   const form = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: { email: "" } });
+
+  const chartData = [
+    { name: t("days.mon"), actual: 12, ideal: 14 },
+    { name: t("days.tue"), actual: 11, ideal: 12 },
+    { name: t("days.wed"), actual: 9, ideal: 10 },
+    { name: t("days.thu"), actual: 9, ideal: 8 },
+    { name: t("days.fri"), actual: 6, ideal: 6 },
+  ];
 
   return (
     <>
-      <Section title="Form + validation">
+      <Section title={t("formValidation")}>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(() => toast.success("Form submitted"))} className="grid max-w-sm gap-3">
+          <form onSubmit={form.handleSubmit(() => toast.success(t("formSubmitted")))} className="grid max-w-sm gap-3">
             <FormField<FormValues>
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>{t("email")}</FormLabel>
                   <FormControl>
-                    <Input {...field} placeholder="you@example.com" />
+                    <Input {...field} placeholder={t("emailPlaceholder")} />
                   </FormControl>
-                  <FormDescription>We never share your email.</FormDescription>
+                  <FormDescription>{t("emailPrivacy")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
             <Button type="submit" className="justify-self-end">
-              Save
+              {t("save")}
             </Button>
           </form>
         </Form>
       </Section>
 
-      <Section title="Alerts + confirm">
+      <Section title={t("alertsConfirm")}>
         <div className="grid max-w-xl gap-2">
           <Alert>
             <Info />
-            <AlertTitle>Heads up</AlertTitle>
-            <AlertDescription>Archived pages are read-only.</AlertDescription>
+            <AlertTitle>{t("headsUp")}</AlertTitle>
+            <AlertDescription>{t("archivedReadOnly")}</AlertDescription>
           </Alert>
           <Alert variant="destructive">
             <Mail />
-            <AlertTitle>Delivery failed</AlertTitle>
-            <AlertDescription>The invite email could not be sent.</AlertDescription>
+            <AlertTitle>{t("deliveryFailed")}</AlertTitle>
+            <AlertDescription>{t("inviteEmailFailed")}</AlertDescription>
           </Alert>
           <div>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive">Remove member</Button>
+                <Button variant="destructive">{t("removeMember")}</Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Remove this member?</AlertDialogTitle>
-                  <AlertDialogDescription>They will lose access to this workspace.</AlertDialogDescription>
+                  <AlertDialogTitle>{t("removeMemberTitle")}</AlertDialogTitle>
+                  <AlertDialogDescription>{t("removeMemberDescription")}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction>Remove</AlertDialogAction>
+                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction>{t("remove")}</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -146,23 +148,23 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title="Combobox, multi-select, date">
+      <Section title={t("comboboxMultiDate")}>
         <div className="grid max-w-sm gap-3">
-          <Combobox options={OPTIONS} value={combobox} onValueChange={setCombobox} placeholder="Pick an assignee" />
-          <MultiSelect options={OPTIONS} values={tags} onValuesChange={setTags} placeholder="Add watchers" />
+          <Combobox options={OPTIONS} value={combobox} onValueChange={setCombobox} placeholder={t("pickAssignee")} />
+          <MultiSelect options={OPTIONS} values={tags} onValuesChange={setTags} placeholder={t("addWatchers")} />
           <DatePicker value={date} onChange={setDate} />
           <Calendar selected={date} onSelect={setDate} />
         </div>
       </Section>
 
-      <Section title="Switches, toggles, progress, spinner">
+      <Section title={t("switchesToggles")}>
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-2 text-sm">
-            <Switch aria-label="Notifications" checked={switchOn} onCheckedChange={setSwitchOn} /> Notifications
+            <Switch aria-label={t("notifications")} checked={switchOn} onCheckedChange={setSwitchOn} /> {t("notifications")}
           </span>
           <ToggleGroup type="single" value={view} onValueChange={setView}>
-            <ToggleGroupItem value="list">List</ToggleGroupItem>
-            <ToggleGroupItem value="board">Board</ToggleGroupItem>
+            <ToggleGroupItem value="list">{t("list")}</ToggleGroupItem>
+            <ToggleGroupItem value="board">{t("board")}</ToggleGroupItem>
           </ToggleGroup>
           <div className="w-32">
             <Progress value={65} />
@@ -171,11 +173,11 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title="Breadcrumb, kbd, avatar group, stat tile">
+      <Section title={t("breadcrumbKbd")}>
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink href="#">Workspace</BreadcrumbLink>
+              <BreadcrumbLink href="#">{t("workspace")}</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
@@ -188,8 +190,8 @@ export default function GenericShowcase() {
           </BreadcrumbList>
         </Breadcrumb>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Kbd>⌘K</Kbd>
-          <Kbd>G B</Kbd>
+          <Kbd>{t("shortcutCommandK")}</Kbd>
+          <Kbd>{t("shortcutGB")}</Kbd>
           <AvatarGroup
             users={[
               { id: "1", name: "Ana Novak" },
@@ -198,62 +200,60 @@ export default function GenericShowcase() {
               { id: "4", name: "Jo Lee" },
             ]}
           />
-          <StatTile label="Points done" value="34" hint="of 50 in sprint" icon={<Star />} />
+          <StatTile label={t("pointsDone")} value="34" hint={t("of50InSprint")} icon={<Star />} />
         </div>
       </Section>
 
-      <Section title="Scroll area + context menu">
+      <Section title={t("scrollContext")}>
         <div className="flex flex-wrap gap-3">
           <ScrollArea className="h-24 w-64 rounded-lg border border-border p-2 text-sm">
             {ROWS.map((row) => (
               <div key={row} className="h-7">
-                {row}
+                {t("row", { number: row })}
               </div>
             ))}
           </ScrollArea>
           <ContextMenu>
             <ContextMenuTrigger asChild>
               <Button variant="secondary" className="h-24">
-                Right-click me
+                {t("rightClickMe")}
               </Button>
             </ContextMenuTrigger>
             <ContextMenuContent>
-              <ContextMenuLabel>Issue actions</ContextMenuLabel>
-              <ContextMenuItem>Copy link</ContextMenuItem>
-              <ContextMenuCheckboxItem checked>Watch</ContextMenuCheckboxItem>
+              <ContextMenuLabel>{t("issueActions")}</ContextMenuLabel>
+              <ContextMenuItem>{t("copyLink")}</ContextMenuItem>
+              <ContextMenuCheckboxItem checked>{t("watch")}</ContextMenuCheckboxItem>
               <ContextMenuSeparator />
-              <ContextMenuItem variant="destructive">Delete</ContextMenuItem>
+              <ContextMenuItem variant="destructive">{t("delete")}</ContextMenuItem>
             </ContextMenuContent>
           </ContextMenu>
         </div>
       </Section>
 
-      <Section title="Charts">
+      <Section title={t("charts")}>
         <div className="grid gap-4 md:grid-cols-2">
           <LineChartCard
-            data={CHART_DATA}
+            data={chartData}
             series={[
-              { key: "actual", label: "Actual", color: CHART_COLORS.primary },
-              { key: "ideal", label: "Ideal", color: CHART_COLORS.todo },
+              { key: "actual", label: t("actual"), color: CHART_COLORS.primary },
+              { key: "ideal", label: t("ideal"), color: CHART_COLORS.todo },
             ]}
           />
-          <BarChartCard data={CHART_DATA} series={[{ key: "actual", label: "Points", color: CHART_COLORS.progress }]} />
+          <BarChartCard data={chartData} series={[{ key: "actual", label: t("points"), color: CHART_COLORS.progress }]} />
         </div>
       </Section>
 
-      <Section title="Collapsible">
+      <Section title={t("collapsible")}>
         <Collapsible open={open} onOpenChange={setOpen} className="max-w-md rounded-lg border border-border bg-card">
           <CollapsibleTrigger className="flex h-8 w-full items-center justify-between px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
-            Backlog (3 issues)
+            {t("backlogThreeIssues")}
             <ChevronDown className={open ? "size-4 rotate-180 transition-transform" : "size-4 transition-transform"} />
           </CollapsibleTrigger>
-          <CollapsibleContent className="border-t border-border px-3 py-2 text-muted-foreground">
-            Sprint sections and epic children expand and collapse with this primitive.
-          </CollapsibleContent>
+          <CollapsibleContent className="border-t border-border px-3 py-2 text-muted-foreground">{t("collapsibleBody")}</CollapsibleContent>
         </Collapsible>
       </Section>
 
-      <Section title="Hover card, separator">
+      <Section title={t("hoverCard")}>
         <div className="flex flex-wrap items-center gap-3">
           <HoverCard>
             <HoverCardTrigger asChild>
@@ -265,34 +265,34 @@ export default function GenericShowcase() {
               </a>
             </HoverCardTrigger>
             <HoverCardContent>
-              <p className="text-sm font-semibold">Six-box code input with paste support</p>
+              <p className="text-sm font-semibold">{t("hoverIssueTitle")}</p>
               <div className="mt-1.5">
                 <StatusLozenge status="in_progress" />
               </div>
             </HoverCardContent>
           </HoverCard>
           <Separator orientation="vertical" className="h-5" />
-          <span className="text-muted-foreground">Hover the key for a live issue preview</span>
+          <span className="text-muted-foreground">{t("hoverHint")}</span>
         </div>
         <Separator />
       </Section>
 
-      <Section title="Command palette">
+      <Section title={t("commandPalette")}>
         <Command className="h-56 max-w-md rounded-xl border border-border">
-          <CommandInput placeholder="Search issues, pages, actions…" />
+          <CommandInput placeholder={t("commandPlaceholder")} />
           <CommandList>
-            <CommandEmpty>No results.</CommandEmpty>
-            <CommandGroup heading="Actions">
+            <CommandEmpty>{t("noResults")}</CommandEmpty>
+            <CommandGroup heading={t("actions")}>
               <CommandItem>
-                Create issue <CommandShortcut>C</CommandShortcut>
+                {t("createIssue")} <CommandShortcut>{t("shortcutC")}</CommandShortcut>
               </CommandItem>
               <CommandItem>
-                Go to board <CommandShortcut>G B</CommandShortcut>
+                {t("goToBoard")} <CommandShortcut>{t("shortcutGB")}</CommandShortcut>
               </CommandItem>
             </CommandGroup>
-            <CommandGroup heading="Issues">
-              <CommandItem>ENG-38 Six-box code input</CommandItem>
-              <CommandItem>ENG-41 Rate limit the login code endpoint</CommandItem>
+            <CommandGroup heading={t("issues")}>
+              <CommandItem>ENG-38 {t("sampleSixBox")}</CommandItem>
+              <CommandItem>ENG-41 {t("sampleRateLimit")}</CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>

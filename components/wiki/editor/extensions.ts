@@ -1,0 +1,21 @@
+import { Image } from "@tiptap/extension-image";
+import { Placeholder } from "@tiptap/extension-placeholder";
+import { TableKit } from "@tiptap/extension-table";
+import { TaskItem } from "@tiptap/extension-task-item";
+import { TaskList } from "@tiptap/extension-task-list";
+import type { Extensions } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Panel } from "./panel";
+
+/**
+ * The single extension list for every TipTap surface (issue descriptions, the
+ * wiki page editor and the published wiki view).
+ *
+ * `generateHTML` drops any node the rendering list and the editor list
+ * disagree on, so the view must render with exactly this set — never a
+ * second copy. The placeholder extension is editor-only and therefore kept
+ * out of `contentExtensions`.
+ */
+export const contentExtensions: Extensions = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image, Panel];
+
+export const editorExtensions = (placeholder: string): Extensions => [...contentExtensions, Placeholder.configure({ placeholder })];

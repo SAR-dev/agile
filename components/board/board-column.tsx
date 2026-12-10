@@ -1,6 +1,7 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/core";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import type { StatusKey } from "@/components/ui/lozenge";
@@ -25,6 +26,7 @@ type BoardColumnProps = {
 
 /** Column with a 3px status stripe, count/points, droppable card list and dashed Create. */
 function BoardColumn({ id, name, status, count, points, children, onCreate, className }: BoardColumnProps) {
+  const t = useTranslations("board");
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (
@@ -33,7 +35,7 @@ function BoardColumn({ id, name, status, count, points, children, onCreate, clas
         <span className="font-semibold">{name}</span>
         <span className="text-muted-foreground">{count ?? 0}</span>
         <div className="flex-1" />
-        <span className="text-muted-foreground">{points ?? 0} pts</span>
+        <span className="text-muted-foreground">{t("points", { count: points ?? 0 })}</span>
       </div>
       <div
         ref={setNodeRef}
@@ -48,7 +50,7 @@ function BoardColumn({ id, name, status, count, points, children, onCreate, clas
         onClick={onCreate}
         className="h-8 justify-center border border-dashed border-border-strong text-muted-foreground"
       >
-        + Create
+        {t("create")}
       </Button>
     </section>
   );

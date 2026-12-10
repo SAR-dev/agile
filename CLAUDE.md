@@ -31,6 +31,7 @@ A task is finished only when biome, tsc and the relevant tests all pass.
 7. Migrations are reviewed by a human before they are applied anywhere except the local dev database.
 8. Work on the dev database only. Production credentials never enter this session.
 9. Ask before: adding a dependency, deleting data, destructive shell commands, changing the schema design.
+10. Every visible string goes through `next-intl` (`messages/en.json` and `messages/ja.json` change together); user content is never translated.
 
 ## Project skills (in `.claude/skills/`)
 
@@ -42,7 +43,7 @@ Use `design-system` (Warm Paper tokens, components, patterns) for every UI chang
 Runtime and request lifecycle, auth, permissions, data model, core flows: `docs/architecture.md`
 Design tokens and component rules: `design-system` skill | End-user flows: `docs/user-guide.md`
 Rationale and non-goals: `docs/decisions.md` | Deployment, backup, release and admin bootstrap: `docs/runbook.md`
-Environment variables: `docs/env.md` | Mock fixture endpoints: `README.md` | UI checklist: `docs/ui-checklist.md`
+Environment variables: `docs/env.md` | Languages and message catalogs: `docs/i18n.md` | Mock fixture endpoints: `README.md` | UI checklist: `docs/ui-checklist.md`
 Admin surfaces: `/admin/*`, `lib/admin/`, `app/actions/admin.ts` | Announcements: `app/api/announcements/active`, `components/system/announcement-banner.tsx`
 CI and releases: `.github/workflows/ci.yml` (one workflow: checks, then the release jobs on a published release), `scripts/release.sh`
 

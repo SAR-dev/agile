@@ -73,7 +73,7 @@ test("E11: the epics page lists a child of an epic", async ({ page }) => {
   const parent = await createIssueWithKeyboard(page, epicTitle);
   await page.goto(`/w/demo/issues/${parent}`);
   await page
-    .getByRole("button", { name: /^Issue type:/ })
+    .getByRole("button", { name: /^Type:/ })
     .first()
     .click();
   await page.getByRole("menuitemradio", { name: /Epic/ }).click();

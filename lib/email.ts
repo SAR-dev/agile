@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import type { InviteEmailInput, LoginCodeEmailInput, NotificationEmailInput } from "@/emails";
 import { inviteEmail, loginCodeEmail, notificationEmail, testEmail } from "@/emails";
+import { defaultLocale, type Locale } from "@/i18n/config";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -41,6 +42,6 @@ export async function sendNotificationEmail(to: Recipient, input: NotificationEm
   await deliver(to, notificationEmail(input), "notification");
 }
 
-export async function sendTestEmail(to: Recipient): Promise<void> {
-  await deliver(to, testEmail(), "test");
+export async function sendTestEmail(to: Recipient, locale: Locale = defaultLocale): Promise<void> {
+  await deliver(to, testEmail(locale), "test");
 }

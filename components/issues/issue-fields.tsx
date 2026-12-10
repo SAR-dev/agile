@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction, updateIssueAction } from "@/app/actions/issues";
@@ -45,6 +46,8 @@ type Props = {
 /** Right-hand editable field column shared by the full issue page and panel. */
 export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels, parents, compact }: Props) {
   const refresh = useIssueRefresh();
+  const t = useTranslations("issues");
+  const locale = useLocale();
   const key = formatIssueKey(issue.projectKey, issue.number);
   const labelIds = issue.labels.map((label) => label.id);
   const parentId = parents.find((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)?.id ?? "";
@@ -94,14 +97,14 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
         toast.error(result.error.message);
         return;
       }
-      toast.success(`Label “${name}” created`);
+      toast.success(t("labelCreated", { name }));
       changeLabels([...pick("labelIds", labelIds), result.data.id]);
       refresh();
     });
   };
 
   const statusRow = (
-    <FieldRow label="Status" busy={pendingField === "status"}>
+    <FieldRow label={t("status")} busy={pendingField === "status"}>
       <StatusPicker
         value={pick("status", toStatus(issue.status))}
         onValueChange={(value) => {
@@ -121,7 +124,7 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
     </FieldRow>
   );
   const assigneeRow = (
-    <FieldRow label="Assignee" busy={pendingField === "assigneeId"}>
+    <FieldRow label={t("assignee")} busy={pendingField === "assigneeId"}>
       <AssigneePicker
         users={people}
         value={pick("assigneeId", issue.assignee?.id ?? "")}
@@ -130,7 +133,7 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
     </FieldRow>
   );
   const priorityRow = (
-    <FieldRow label="Priority" busy={pendingField === "priority"}>
+    <FieldRow label={t("priority")} busy={pendingField === "priority"}>
       <PriorityPicker value={pick("priority", toPriority(issue.priority))} onValueChange={(value) => change("priority", value)} />
     </FieldRow>
   );
@@ -146,49 +149,49 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
 
   return (
     <aside data-slot="issue-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4">
-      <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">Details</h2>
+      <h2 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">{t("details")}</h2>
       {/* Below `lg` these three already show under the title (compact); keep one copy. */}
       <div className="hidden lg:contents">
         {statusRow}
         {assigneeRow}
         {priorityRow}
       </div>
-      <FieldRow label="Reporter" inset>
+      <FieldRow label={t("reporter")} inset>
         <span className="flex min-w-0 items-center gap-1.5 text-sm">
           <UserAvatar id={issue.reporter.id} name={issue.reporter.name} className="size-5" />
           <span className="truncate">{issue.reporter.name}</span>
         </span>
       </FieldRow>
-      <FieldRow label="Type" busy={pendingField === "type"}>
+      <FieldRow label={t("type")} busy={pendingField === "type"}>
         <TypePicker value={pick("type", toIssueType(issue.type))} onValueChange={(value) => change("type", value)} />
       </FieldRow>
-      <FieldRow label="Sprint" busy={pendingField === "sprintId"}>
+      <FieldRow label={t("sprint")} busy={pendingField === "sprintId"}>
         <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
       </FieldRow>
-      <FieldRow label="Estimate" busy={pendingField === "estimate"}>
+      <FieldRow label={t("estimate")} busy={pendingField === "estimate"}>
         <EstimatePicker value={pick("estimate", issue.points)} onValueChange={(value) => change("estimate", value)} />
       </FieldRow>
-      <FieldRow label="Labels" busy={pendingField === "labelIds"}>
+      <FieldRow label={t("labelsField")} busy={pendingField === "labelIds"}>
         <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
       </FieldRow>
-      <FieldRow label="Due date" busy={pendingField === "dueDate"}>
+      <FieldRow label={t("dueDate")} busy={pendingField === "dueDate"}>
         <DueDatePicker value={pick("dueDate", issue.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
       </FieldRow>
-      <FieldRow label="Parent" busy={pendingField === "parentId"}>
+      <FieldRow label={t("parent")} busy={pendingField === "parentId"}>
         <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
       </FieldRow>
-      <FieldRow label="Watchers" inset>
+      <FieldRow label={t("watchers")} inset>
         <WatcherAvatars watchers={issue.watchers} />
         <span className="text-xs text-muted-foreground">{issue.watchers.length}</span>
       </FieldRow>
-      <FieldRow label="Created" inset>
-        <span className="text-xs text-muted-foreground">{createdAt ? formatDate(createdAt) : "—"}</span>
+      <FieldRow label={t("created")} inset>
+        <span className="text-xs text-muted-foreground">{createdAt ? formatDate(createdAt, locale) : "—"}</span>
       </FieldRow>
-      <FieldRow label="Updated" inset>
-        <span className="text-xs text-muted-foreground">{formatDate(issue.updatedAt)}</span>
+      <FieldRow label={t("updated")} inset>
+        <span className="text-xs text-muted-foreground">{formatDate(issue.updatedAt, locale)}</span>
       </FieldRow>
-      <FieldRow label="Resolved" inset>
-        <span className="text-xs text-muted-foreground">{issue.resolvedAt ? formatDate(issue.resolvedAt) : "—"}</span>
+      <FieldRow label={t("resolvedField")} inset>
+        <span className="text-xs text-muted-foreground">{issue.resolvedAt ? formatDate(issue.resolvedAt, locale) : "—"}</span>
       </FieldRow>
     </aside>
   );

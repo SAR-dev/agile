@@ -5,8 +5,10 @@ import { BookOpen, Copy, Link2, MoreHorizontal } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { assistIssueDescriptionAction } from "@/app/actions/ai";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
 import {
   archiveIssueAction,
@@ -58,6 +60,7 @@ import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
+import { draftParagraphs } from "@/lib/editor/draft";
 import { formatDateTime } from "@/lib/format/date";
 import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
 import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
@@ -68,6 +71,10 @@ import { IssueFieldsClient } from "./issue-fields";
 /** A draft saved before versions existed has no known base; this never matches, so it always asks. */
 const UNKNOWN_BASE = "1970-01-01T00:00:00.000Z";
 
+const AiAssistDialog = dynamic(() => import("@/components/ai/ai-assist-dialog").then((module) => module.AiAssistDialog), {
+  ssr: false,
+});
+
 const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
   ssr: false,
   loading: () => <Skeleton className="h-40 w-full rounded-lg border border-border" />,
@@ -76,6 +83,7 @@ const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell")
 type Props = {
   ws: string;
   workspaceId: string;
+  aiEnabled: boolean;
   issue: IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
@@ -87,41 +95,63 @@ type Props = {
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
-const EVENT_TEXT: Record<string, string> = {
-  created: "created this issue",
-  assigned: "changed the assignee",
-};
+type IssuesTranslator = ReturnType<typeof useTranslations<"issues">>;
+type EnumsTranslator = ReturnType<typeof useTranslations<"enums">>;
 
-const FIELD_LABELS: Record<string, string> = {
-  title: "title",
-  type: "type",
-  priority: "priority",
-  status: "status",
-  assigneeId: "assignee",
-  sprintId: "sprint",
-  parentId: "parent",
-  dueDate: "due date",
-  estimate: "estimate",
-  description: "description",
-};
+const FIELD_LABEL_KEYS = {
+  title: "fieldTitle",
+  type: "fieldType",
+  priority: "fieldPriority",
+  status: "fieldStatus",
+  assigneeId: "fieldAssignee",
+  sprintId: "fieldSprint",
+  parentId: "fieldParent",
+  dueDate: "fieldDueDate",
+  estimate: "fieldEstimate",
+  description: "fieldDescription",
+} as const;
+type FieldLabelKey = (typeof FIELD_LABEL_KEYS)[keyof typeof FIELD_LABEL_KEYS];
 
-/** A payload value as a person's name, a status word, or "none". */
-function describeValue(value: unknown, people: { id: string; name: string }[]): string {
-  if (value === null || value === undefined || value === "") return "none";
+/** A payload value as a person's name, a translated enum word, or "none". */
+function describeValue(value: unknown, people: { id: string; name: string }[], t: IssuesTranslator, te: EnumsTranslator): string {
+  if (value === null || value === undefined || value === "") return t("valueNone");
   if (typeof value === "string") {
     const person = people.find((entry) => entry.id === value);
     if (person) return person.name;
     // A bare UUID has no name here; never show the raw id in the timeline.
-    if (value.length === 36 && value.includes("-")) return "someone";
+    if (value.length === 36 && value.includes("-")) return t("valueSomeone");
+    const enumLabels: Record<string, string> = {
+      todo: te("issueStatus.todo"),
+      in_progress: te("issueStatus.in_progress"),
+      done: te("issueStatus.done"),
+      highest: te("priority.highest"),
+      high: te("priority.high"),
+      medium: te("priority.medium"),
+      low: te("priority.low"),
+      lowest: te("priority.lowest"),
+      story: te("issueType.story"),
+      bug: te("issueType.bug"),
+      task: te("issueType.task"),
+      epic: te("issueType.epic"),
+      subtask: te("issueType.subtask"),
+    };
+    const enumLabel = enumLabels[value];
+    if (enumLabel) return enumLabel;
     const words = value.replaceAll("_", " ");
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
-  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "boolean") return value ? t("valueYes") : t("valueNo");
   return String(value);
 }
 
 /** "changed priority from Medium to High", not "field changed". */
-function activityFrom(events: IssueEvent[], people: { id: string; name: string }[]): ActivityEvent[] {
+function activityFrom(
+  events: IssueEvent[],
+  people: { id: string; name: string }[],
+  locale: string,
+  t: IssuesTranslator,
+  te: EnumsTranslator,
+): ActivityEvent[] {
   return events.map((event) => {
     const payload = event.payload ?? {};
     const issueKey = typeof payload.issueKey === "string" ? payload.issueKey : null;
@@ -130,20 +160,26 @@ function activityFrom(events: IssueEvent[], people: { id: string; name: string }
     const to = "to" in payload ? payload.to : undefined;
 
     let action: string;
-    if (event.type === "link_added") action = `linked ${issueKey ?? "an issue"}`;
-    else if (event.type === "link_removed") action = `unlinked ${issueKey ?? "an issue"}`;
+    if (event.type === "link_added") action = t("activityLinked", { key: issueKey ?? t("activityAnIssue") });
+    else if (event.type === "link_removed") action = t("activityUnlinked", { key: issueKey ?? t("activityAnIssue") });
     else if ((event.type === "field_changed" || event.type === "status_changed") && field) {
-      const label = FIELD_LABELS[field] ?? field.replaceAll("_", " ");
-      const before = describeValue(from, people);
-      const after = describeValue(to, people);
-      action = from !== undefined && to !== undefined ? `changed ${label} from ${before} to ${after}` : `changed ${label}`;
+      const labelKey: FieldLabelKey | undefined = FIELD_LABEL_KEYS[field as keyof typeof FIELD_LABEL_KEYS];
+      const label = labelKey ? t(labelKey) : field.replaceAll("_", " ");
+      const before = describeValue(from, people, t, te);
+      const after = describeValue(to, people, t, te);
+      action =
+        from !== undefined && to !== undefined
+          ? t("activityChangedFromTo", { field: label, from: before, to: after })
+          : t("activityChangedField", { field: label });
     } else if (event.type === "attachment_added" && typeof payload.filename === "string") {
-      action = `attached ${payload.filename}`;
-    } else if (event.type === "label_added") action = "added a label";
-    else if (event.type === "label_removed") action = "removed a label";
-    else action = EVENT_TEXT[event.type] ?? event.type.replaceAll("_", " ");
+      action = t("activityAttached", { name: payload.filename });
+    } else if (event.type === "label_added") action = t("activityAddedLabel");
+    else if (event.type === "label_removed") action = t("activityRemovedLabel");
+    else if (event.type === "created") action = t("activityCreatedIssue");
+    else if (event.type === "assigned") action = t("activityChangedAssignee");
+    else action = event.type.replaceAll("_", " ");
 
-    return { id: event.id, actor: event.actor, action, at: formatDateTime(event.createdAt) };
+    return { id: event.id, actor: event.actor, action, at: formatDateTime(event.createdAt, locale) };
   });
 }
 
@@ -163,6 +199,7 @@ function inEditor(target: EventTarget | null): boolean {
 export function IssueView({
   ws,
   workspaceId,
+  aiEnabled,
   issue,
   descriptionContent,
   attachments,
@@ -174,6 +211,9 @@ export function IssueView({
   discussion,
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
+  const locale = useLocale();
   const router = useRouter();
   const refresh = useIssueRefresh();
   const editorRef = useRef<Editor | null>(null);
@@ -197,8 +237,13 @@ export function IssueView({
   const [deleting, setDeleting] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const key = formatIssueKey(issue.projectKey, issue.number);
-  const events = activityFrom(issue.events, people);
+  const events = activityFrom(issue.events, people, locale, t, te);
+  // The beforeunload listener should not re-subscribe on every render just because
+  // the translator identity changes; it reads the latest message from this ref.
+  const leaveConfirmRef = useRef(t("leaveConfirm"));
+  leaveConfirmRef.current = t("leaveConfirm");
 
   // While there are no unsaved changes the edit base follows the server version
   // (after a reload). It only ever moves forward: right after one's own save the base is
@@ -234,7 +279,7 @@ export function IssueView({
       const anchor = (event.target as HTMLElement | null)?.closest?.("a[href]");
       const href = anchor?.getAttribute("href");
       if (!href || href.startsWith("#")) return;
-      if (!window.confirm("You have unsaved description changes. Leave this issue?")) {
+      if (!window.confirm(leaveConfirmRef.current)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -259,7 +304,7 @@ export function IssueView({
     toast.success(message);
   };
   const saveTitle = (title: string) => {
-    void updateIssueAction({ workspaceId, key, title }).then((result) => done(result, "Title updated"));
+    void updateIssueAction({ workspaceId, key, title }).then((result) => done(result, t("titleUpdated")));
   };
   const toggleWatch = () => {
     const next = !watching;
@@ -270,7 +315,7 @@ export function IssueView({
         toast.error(result.error.message);
         return;
       }
-      toast.success(next ? "Watching issue" : "Stopped watching");
+      toast.success(next ? t("watchingIssue") : t("stoppedWatching"));
       refresh();
     });
   };
@@ -303,7 +348,7 @@ export function IssueView({
     setDraftStale(false);
     clearDescriptionDraft(issue.id);
     setEditing(false);
-    toast.success("Description saved");
+    toast.success(t("descriptionSaved"));
     refresh();
   };
   const cancelDescription = () => {
@@ -321,7 +366,7 @@ export function IssueView({
       toast.error(result.error.message);
       return;
     }
-    toast.success("Issue archived");
+    toast.success(t("issueArchived"));
     router.push(`/w/${ws}/p/${issue.projectKey}/issues`);
   };
 
@@ -331,7 +376,7 @@ export function IssueView({
     size: view.sizeBytes,
     kind: view.kind,
     uploadedBy: view.uploadedBy,
-    uploadedAt: formatDateTime(view.createdAt),
+    uploadedAt: formatDateTime(view.createdAt, locale),
     previewUrl: view.downloadUrl,
   }));
   const lightboxItems: LightboxItem[] = attachmentList
@@ -392,7 +437,7 @@ export function IssueView({
     const result = await deleteAttachmentAction({ attachmentId: target.id });
     setDeleting(false);
     if (!result.ok) return toast.error(result.error.message);
-    toast.success("Attachment deleted");
+    toast.success(t("attachmentDeleted"));
     refresh();
   };
 
@@ -421,6 +466,18 @@ export function IssueView({
     if (!groups.includes(group)) groups.push(group);
   }
 
+  const insertAiDraft = (text: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.chain().focus().insertContent(draftParagraphs(text)).run();
+  };
+
+  const replaceAiDraft = (text: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.commands.setContent({ type: "doc", content: draftParagraphs(text) });
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
@@ -433,24 +490,30 @@ export function IssueView({
           type="button"
           variant="secondary"
           size="icon-sm"
-          aria-label="Copy issue link"
-          onClick={() => copy(window.location.href, "Link copied")}
+          aria-label={t("copyIssueLink")}
+          onClick={() => copy(window.location.href, t("linkCopied"))}
         >
           <Link2 className="size-4" />
         </Button>
-        <Button type="button" variant="secondary" size="icon-sm" aria-label="Copy issue key" onClick={() => copy(key, "Issue key copied")}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-sm"
+          aria-label={t("copyIssueKey")}
+          onClick={() => copy(key, t("issueKeyCopied"))}
+        >
           <Copy className="size-4" />
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="More issue actions">
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t("moreIssueActions")}>
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
             <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
-              Archive issue
+              {t("archiveIssue")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -458,14 +521,12 @@ export function IssueView({
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive this issue?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {key} will be hidden from boards, lists and search. This cannot be undone from the issue itself.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("archiveIssueTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("archiveIssueBody", { key })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void archiveIssue()}>Archive issue</AlertDialogAction>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void archiveIssue()}>{t("archiveIssue")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -503,43 +564,40 @@ export function IssueView({
         >
           {dropActive ? (
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary-subtle/70">
-              <span className="text-sm font-medium text-primary-strong">Drop to attach to {key}</span>
+              <span className="text-sm font-medium text-primary-strong">{t("dropToAttach", { key })}</span>
             </div>
           ) : null}
           <section className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Description</h2>
+              <h2 className="text-base font-semibold">{t("description")}</h2>
               {editing ? (
                 <div className="flex items-center gap-2">
-                  <span className="hidden text-xs text-muted-foreground sm:inline">Ctrl/⌘ + Enter to save</span>
+                  <span className="hidden text-xs text-muted-foreground sm:inline">{t("descriptionSaveHint")}</span>
                   <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={cancelDescription}>
-                    Cancel
+                    {t("cancel")}
                   </Button>
                   <Button type="button" size="sm" disabled={!dirty || saving} onClick={() => void saveDescription()}>
-                    {saving ? "Saving…" : "Save"}
+                    {saving ? t("saving") : t("save")}
                   </Button>
                 </div>
               ) : (
                 <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(true)}>
-                  Edit
+                  {t("edit")}
                 </Button>
               )}
             </div>
             {draftStale && editing ? (
               <div role="alert" className="flex flex-col gap-2 rounded-lg border border-border bg-muted p-3 text-sm">
-                <p>
-                  This issue was changed after you started this draft. Your draft is kept below. Compare it with the current description,
-                  then choose.
-                </p>
+                <p>{t("staleDraft")}</p>
                 {issue.description ? (
                   <details>
-                    <summary className="cursor-pointer text-xs text-muted-foreground">Show the current description</summary>
+                    <summary className="cursor-pointer text-xs text-muted-foreground">{t("showCurrentDescription")}</summary>
                     <p className="mt-1 whitespace-pre-wrap text-xs">{issue.description}</p>
                   </details>
                 ) : null}
                 <div className="flex gap-2">
                   <Button type="button" size="sm" variant="secondary" onClick={cancelDescription}>
-                    Discard my draft
+                    {t("discardDraft")}
                   </Button>
                   <Button
                     type="button"
@@ -551,7 +609,7 @@ export function IssueView({
                       setDraftStale(false);
                     }}
                   >
-                    Overwrite with my draft
+                    {t("overwriteDraft")}
                   </Button>
                 </div>
               </div>
@@ -560,7 +618,7 @@ export function IssueView({
               <DescriptionEditor
                 content={descriptionContent}
                 editable={editing}
-                placeholder="Add a description…"
+                placeholder={t("descriptionEmptyPlaceholder")}
                 onSave={() => {
                   if (dirty && !saving) void saveDescription();
                 }}
@@ -573,13 +631,13 @@ export function IssueView({
                     setDirty(true);
                     if (draft.baseUpdatedAt === issue.updatedAt) {
                       baseUpdatedAtRef.current = issue.updatedAt;
-                      toast.info("Restored the description you were writing");
+                      toast.info(t("draftRestored"));
                     } else {
                       // Keep the draft against the version it was written on, so saving it
                       // hits the conflict check instead of silently replacing a newer edit.
                       baseUpdatedAtRef.current = draft.baseUpdatedAt ?? UNKNOWN_BASE;
                       setDraftStale(true);
-                      toast.warning("This issue changed after you started this draft. Your draft is kept; review before saving.");
+                      toast.warning(t("draftStaleToast"));
                     }
                   }
                 }}
@@ -595,13 +653,29 @@ export function IssueView({
                   uploadIssueFile(issue.id, namedCopy(file, screenshotFileName(new Date())))
                     .then((view) => view.downloadUrl)
                     .catch((error) => {
-                      toast.error(error instanceof Error ? error.message : "Image upload failed");
+                      toast.error(error instanceof Error ? error.message : t("imageUploadFailed"));
                       return null;
                     })
                 }
+                ai={aiEnabled ? { enabled: true, onGenerate: (currentText) => setAiDialog({ open: true, currentText }) } : undefined}
               />
             </Suspense>
           </section>
+          <AiAssistDialog
+            currentText={aiDialog.currentText}
+            open={aiDialog.open}
+            onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
+            onInsert={insertAiDraft}
+            onReplace={replaceAiDraft}
+            request={({ currentText, instruction }) =>
+              assistIssueDescriptionAction({
+                workspaceId,
+                issueKey: key,
+                currentText: currentText || undefined,
+                instruction: instruction || undefined,
+              })
+            }
+          />
           <ChildIssues
             issues={children}
             onAdd={() => setChildOpen(true)}
@@ -614,7 +688,7 @@ export function IssueView({
             onRemove={(target, relation) =>
               void removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation }).then((result) => {
                 if (!result.ok) return toast.error(result.error.message);
-                toast.success("Link removed");
+                toast.success(t("linkRemoved"));
                 refresh();
               })
             }
@@ -644,18 +718,18 @@ export function IssueView({
                   toast.error(result.error.message);
                   return false;
                 }
-                toast.success("Issues linked");
+                toast.success(t("issuesLinked"));
                 refresh();
                 return true;
               })
             }
           />
           <section className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold">Attachments</h2>
+            <h2 className="text-base font-semibold">{t("attachments")}</h2>
             <AttachmentDropzone onFiles={(files) => uploads.add(files)} />
             <UploadList items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onRemove={uploads.remove} />
             {attachmentList.length === 0 && uploads.items.length === 0 ? (
-              <EmptyState title="No attachments yet." />
+              <EmptyState title={t("noAttachmentsYet")} />
             ) : (
               <div className="flex flex-col gap-2">
                 {lightboxItems.length > 0 ? (
@@ -699,20 +773,21 @@ export function IssueView({
             <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this attachment?</AlertDialogTitle>
+                  <AlertDialogTitle>{t("deleteAttachmentTitle")}</AlertDialogTitle>
                   <AlertDialogDescription>
-                    “{deleteTarget?.name ?? ""}” will be removed from the issue.
-                    {deleteTarget?.kind === "image" ? " If the description uses this image, it will stop showing there." : ""}
+                    {deleteTarget?.kind === "image"
+                      ? t("deleteAttachmentImageBody", { name: deleteTarget.name })
+                      : t("deleteAttachmentBody", { name: deleteTarget?.name ?? "" })}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     disabled={deleting}
                     onClick={() => void removeAttachment()}
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   >
-                    Delete
+                    {t("delete")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -720,7 +795,7 @@ export function IssueView({
           </section>
           {mentionedIn.length > 0 ? (
             <section className="flex flex-col gap-2">
-              <h2 className="text-base font-semibold">Mentioned in</h2>
+              <h2 className="text-base font-semibold">{t("mentionedIn")}</h2>
               <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
                 {mentionedIn.map((page) => (
                   <li key={page.pageId}>
@@ -739,8 +814,8 @@ export function IssueView({
           ) : null}
           <Tabs defaultValue="comments">
             <TabsList>
-              <TabsTrigger value="comments">Comments</TabsTrigger>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="comments">{t("comments")}</TabsTrigger>
+              <TabsTrigger value="activity">{t("activity")}</TabsTrigger>
             </TabsList>
             <TabsContent value="comments" className="pt-3">
               <CommentThread

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { AuthCard } from "@/components/auth/auth-card";
@@ -15,8 +16,6 @@ import { Label } from "@/components/ui/label";
 import { OtpInput } from "@/components/ui/otp-input";
 import { ResendButton } from "@/components/ui/resend-button";
 import { Section } from "./section";
-
-const APP_NAME = "Workspace";
 
 /** Demo-only placeholder that looks like a QR code. It is NOT scannable; the real one comes from the server. */
 function FakeQr() {
@@ -54,13 +53,15 @@ function FakeQr() {
 }
 
 function LoginCodeDemo() {
+  const t = useTranslations("showcase.auth");
+  const ta = useTranslations("auth");
   const [invalid, setInvalid] = React.useState(false);
   const [code, setCode] = React.useState("");
 
   const verify = (value: string) => {
     // Demo only. The real check happens on the server and the message stays generic.
     if (value === "123456") {
-      toast.success("Code accepted");
+      toast.success(t("codeAccepted"));
       setInvalid(false);
     } else {
       setInvalid(true);
@@ -70,19 +71,18 @@ function LoginCodeDemo() {
   return (
     <div className="flex justify-center rounded-lg border border-dashed border-border-strong bg-background p-6">
       <AuthCard
-        appName={APP_NAME}
-        title="Check your email"
-        description={
-          <>
-            Enter the 6-digit code we sent to <span className="font-medium text-foreground">ana@example.com</span>.
-          </>
-        }
-        footer="Access is by invitation only"
+        appName={ta("appName")}
+        title={ta("checkEmail")}
+        description={ta.rich("codeSentTo", {
+          email: "ana@example.com",
+          strong: (chunks: React.ReactNode) => <span className="font-medium text-foreground">{chunks}</span>,
+        })}
+        footer={ta("inviteOnly")}
       >
         <div className="flex flex-col gap-2">
           <OtpInput
             autoFocus={false}
-            aria-label="Sign-in code"
+            aria-label={t("signInCode")}
             aria-describedby="demo-code-error"
             invalid={invalid}
             value={code}
@@ -93,14 +93,14 @@ function LoginCodeDemo() {
             onComplete={verify}
           />
           <p id="demo-code-error" role={invalid ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-            {invalid ? "That code is not valid or has expired." : ""}
+            {invalid ? ta("codeInvalid") : ""}
           </p>
-          <p className="text-xs text-muted-foreground">Demo: type 123456, or paste any 6 digits.</p>
+          <p className="text-xs text-muted-foreground">{t("demoCodeHint")}</p>
         </div>
         <div className="flex items-center justify-between">
-          <ResendButton onResend={() => toast.success("New code sent")} cooldownSeconds={10} />
+          <ResendButton onResend={() => toast.success(t("newCodeSent"))} cooldownSeconds={10} />
           <Button variant="link" type="button">
-            Use a different email
+            {ta("differentEmail")}
           </Button>
         </div>
       </AuthCard>
@@ -109,6 +109,8 @@ function LoginCodeDemo() {
 }
 
 function TwoFactorDemo() {
+  const t = useTranslations("showcase.auth");
+  const ta = useTranslations("auth");
   const [index, setIndex] = React.useState(0);
   const [saved, setSaved] = React.useState(false);
   const step = TWO_FACTOR_STEPS[index].id;
@@ -118,23 +120,23 @@ function TwoFactorDemo() {
       <TwoFactorStepper step={step} />
       {step === "scan" ? (
         <>
-          <p className="text-sm text-muted-foreground">Scan the QR code with your authenticator app.</p>
-          <QrCodeBox secret="JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" alt="QR code (demo, not scannable)">
+          <p className="text-sm text-muted-foreground">{t("scanQr")}</p>
+          <QrCodeBox secret="JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" alt={t("qrAlt")}>
             <FakeQr />
           </QrCodeBox>
         </>
       ) : null}
       {step === "confirm" ? (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Enter the 6-digit code from your app to confirm.</p>
-          <OtpInput aria-label="Authenticator code" />
+          <p className="text-sm text-muted-foreground">{ta("confirmHint")}</p>
+          <OtpInput aria-label={ta("authenticatorCode")} />
         </div>
       ) : null}
       {step === "save" ? (
         <>
-          <p className="text-sm text-muted-foreground">Two-factor is on. Save your recovery codes.</p>
+          <p className="text-sm text-muted-foreground">{t("twoFactorOn")}</p>
           <RecoveryCodes
-            appName={APP_NAME}
+            appName={ta("appName")}
             codes={[
               "K7M2X9QWPA",
               "R4TH8ZLNVC",
@@ -150,39 +152,39 @@ function TwoFactorDemo() {
           />
           <div className="flex items-center gap-2">
             <Checkbox id="saved-codes" checked={saved} onCheckedChange={(v) => setSaved(v === true)} />
-            <Label htmlFor="saved-codes">I have saved my recovery codes</Label>
+            <Label htmlFor="saved-codes">{ta("savedCodesCheckbox")}</Label>
           </div>
         </>
       ) : null}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-          Back
+          {ta("back")}
         </Button>
         <Button
           disabled={step === "save" && !saved}
-          onClick={() => (index < TWO_FACTOR_STEPS.length - 1 ? setIndex(index + 1) : toast.success("Setup finished"))}
+          onClick={() => (index < TWO_FACTOR_STEPS.length - 1 ? setIndex(index + 1) : toast.success(t("setupFinished")))}
         >
-          {step === "save" ? "Done" : "Continue"}
+          {step === "save" ? ta("done") : ta("continue")}
         </Button>
       </div>
     </div>
   );
 }
 
-const INITIAL_SESSIONS: SessionInfo[] = [
-  { id: "s1", device: "Firefox on macOS", kind: "desktop", ip: "203.0.113.24", lastActive: "Just now", current: true },
-  { id: "s2", device: "Safari on iPhone", kind: "mobile", ip: "198.51.100.7", lastActive: "2 hours ago" },
-  { id: "s3", device: "Chrome on Windows", kind: "desktop", ip: "192.0.2.118", lastActive: "3 days ago" },
-];
-
 function SessionsDemo() {
-  const [sessions, setSessions] = React.useState(INITIAL_SESSIONS);
+  const t = useTranslations("showcase.auth");
+  const initialSessions: SessionInfo[] = [
+    { id: "s1", device: "Firefox on macOS", kind: "desktop", ip: "203.0.113.24", lastActive: t("justNow"), current: true },
+    { id: "s2", device: "Safari on iPhone", kind: "mobile", ip: "198.51.100.7", lastActive: t("hoursAgo", { count: 2 }) },
+    { id: "s3", device: "Chrome on Windows", kind: "desktop", ip: "192.0.2.118", lastActive: t("daysAgo", { count: 3 }) },
+  ];
+  const [sessions, setSessions] = React.useState(initialSessions);
   return (
     <div className="flex flex-col gap-3">
       <SessionsTable sessions={sessions} onRevoke={(id) => setSessions((list) => list.filter((s) => s.id !== id))} />
       <div>
-        <Button variant="secondary" size="sm" onClick={() => setSessions(INITIAL_SESSIONS)}>
-          Reset demo
+        <Button variant="secondary" size="sm" onClick={() => setSessions(initialSessions)}>
+          {t("resetDemo")}
         </Button>
       </div>
     </div>
@@ -190,6 +192,7 @@ function SessionsDemo() {
 }
 
 function AvatarDemo() {
+  const t = useTranslations("showcase.auth");
   const [src, setSrc] = React.useState<string | null>(null);
   const user = { id: "u-ana", name: "Ana Novak" };
   return (
@@ -198,7 +201,7 @@ function AvatarDemo() {
       src={src}
       onUpload={async (file) => {
         await new Promise((r) => setTimeout(r, 600));
-        if (file.name.startsWith("fail")) return { ok: false, message: "The server rejected this image." };
+        if (file.name.startsWith("fail")) return { ok: false, message: t("serverRejectedImage") };
         // Demo preview only: the real page stores the file and passes its URL.
         setSrc((old) => {
           if (old) URL.revokeObjectURL(old);
@@ -211,58 +214,60 @@ function AvatarDemo() {
 }
 
 export function AuthShowcase() {
+  const t = useTranslations("showcase.auth");
+  const ta = useTranslations("auth");
   return (
     <>
-      <Section title="Auth: code page (card, OTP input, resend)">
+      <Section title={t("sectionCode")}>
         <LoginCodeDemo />
       </Section>
 
-      <Section title="OTP input states">
+      <Section title={t("sectionOtp")}>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label>Default</Label>
-            <OtpInput aria-label="Default example" />
+            <Label>{t("default")}</Label>
+            <OtpInput aria-label={t("defaultExample")} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Filled</Label>
-            <OtpInput aria-label="Filled example" defaultValue="482915" />
+            <Label>{t("filled")}</Label>
+            <OtpInput aria-label={t("filledExample")} defaultValue="482915" />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Invalid</Label>
-            <OtpInput aria-label="Invalid example" defaultValue="000000" invalid />
+            <Label>{t("invalid")}</Label>
+            <OtpInput aria-label={t("invalidExample")} defaultValue="000000" invalid />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>Disabled</Label>
-            <OtpInput aria-label="Disabled example" defaultValue="123" disabled />
+            <Label>{t("disabled")}</Label>
+            <OtpInput aria-label={t("disabledExample")} defaultValue="123" disabled />
           </div>
         </div>
       </Section>
 
-      <Section title="Auth: sign-in email card">
+      <Section title={t("sectionSignIn")}>
         <div className="flex justify-center rounded-lg border border-dashed border-border-strong bg-background p-6">
-          <AuthCard appName={APP_NAME} title="Sign in" footer="Access is by invitation only">
+          <AuthCard appName={ta("appName")} title={ta("signIn")} footer={ta("inviteOnly")}>
             <div className="flex flex-col gap-3">
               <div className="grid gap-1.5">
-                <Label htmlFor="auth-email">Email</Label>
-                <Input id="auth-email" type="email" placeholder="you@company.com" autoComplete="email" />
+                <Label htmlFor="auth-email">{ta("email")}</Label>
+                <Input id="auth-email" type="email" placeholder={ta("emailPlaceholder")} autoComplete="email" />
               </div>
-              <Button className="w-full">Continue</Button>
+              <Button className="w-full">{ta("continue")}</Button>
             </div>
           </AuthCard>
         </div>
       </Section>
 
-      <Section title="Two-factor wizard (stepper, QR box, recovery codes)">
+      <Section title={t("sectionTwoFactor")}>
         <TwoFactorDemo />
       </Section>
 
-      <Section title="Sessions table">
+      <Section title={t("sectionSessions")}>
         <SessionsDemo />
       </Section>
 
-      <Section title="Avatar uploader">
+      <Section title={t("sectionAvatar")}>
         <AvatarDemo />
-        <p className="text-xs text-muted-foreground">Demo: pick an image. A file name starting with “fail” shows the server-error state.</p>
+        <p className="text-xs text-muted-foreground">{t("avatarDemoHint")}</p>
       </Section>
     </>
   );

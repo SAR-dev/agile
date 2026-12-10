@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createPageAction } from "@/app/actions/wiki";
@@ -12,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageCard } from "@/components/wiki/page-card";
 import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
-import { pluralize } from "@/lib/format/plural";
 import { SpaceTreeClient, type TreePage } from "./space-tree-client";
 
 export type OverviewPage = TreePage & {
@@ -50,6 +50,8 @@ export function SpaceOverviewClient({
   canManage,
 }: SpaceOverviewClientProps) {
   const router = useRouter();
+  const t = useTranslations("wikiSpace");
+  const tw = useTranslations("wiki");
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
   const [createOpen, setCreateOpen] = React.useState(false);
   const [pageName, setPageName] = React.useState("");
@@ -63,7 +65,7 @@ export function SpaceOverviewClient({
   const createPage = async () => {
     const title = pageName.trim();
     if (!title) {
-      toast.error("Give the page a name");
+      toast.error(t("nameRequired"));
       return;
     }
     setCreating(true);
@@ -75,7 +77,7 @@ export function SpaceOverviewClient({
     }
     setCreateOpen(false);
     setPageName("");
-    toast.success("Page created");
+    toast.success(t("pageCreated"));
     router.push(`${base}/${result.data.id}/edit${templateId === "blank" ? "" : `?template=${templateId}`}`);
   };
 
@@ -94,7 +96,7 @@ export function SpaceOverviewClient({
   return (
     <div className="flex gap-5 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
-        <p className={SECTION_TITLE}>Pages</p>
+        <p className={SECTION_TITLE}>{tw("pageTreeAria")}</p>
         <SpaceTreeClient
           workspaceSlug={workspaceSlug}
           workspaceId={workspaceId}
@@ -107,29 +109,29 @@ export function SpaceOverviewClient({
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         <PageHeader
           title={spaceName}
-          meta={`${spaceKey} · ${pluralize(visible.length, "page")}`}
+          meta={t("meta", { key: spaceKey, count: visible.length })}
           actions={
             <>
               {canManage ? (
                 <Button variant="secondary" onClick={() => router.push(`${base}/settings`)}>
-                  Space settings
+                  {t("spaceSettings")}
                 </Button>
               ) : null}
               {canEdit ? (
                 <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                   <DialogTrigger asChild>
-                    <Button>Create page</Button>
+                    <Button>{t("createPage")}</Button>
                   </DialogTrigger>
                   <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
                     <DialogHeader>
-                      <DialogTitle>Create a page</DialogTitle>
-                      <DialogDescription>Start blank or pick a template to set the structure.</DialogDescription>
+                      <DialogTitle>{t("createPageTitle")}</DialogTitle>
+                      <DialogDescription>{t("createPageDescription")}</DialogDescription>
                     </DialogHeader>
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="page-name">Name</Label>
+                      <Label htmlFor="page-name">{t("name")}</Label>
                       <Input
                         id="page-name"
-                        placeholder="Onboarding guide"
+                        placeholder={t("pageNamePlaceholder")}
                         value={pageName}
                         onChange={(event) => setPageName(event.target.value)}
                       />
@@ -137,10 +139,10 @@ export function SpaceOverviewClient({
                     <TemplatePicker templates={templates} selectedId={templateId} onSelect={setTemplateId} />
                     <DialogFooter>
                       <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-                        Cancel
+                        {t("cancel")}
                       </Button>
                       <Button onClick={createPage} disabled={creating || !pageName.trim()}>
-                        Create page
+                        {t("createPage")}
                       </Button>
                     </DialogFooter>
                   </DialogContent>
@@ -149,19 +151,19 @@ export function SpaceOverviewClient({
             </>
           }
         />
-        <p className="max-w-[760px] text-sm text-muted-foreground">{description || "No description yet."}</p>
+        <p className="max-w-[760px] text-sm text-muted-foreground">{description || tw("noDescription")}</p>
 
         <section className="flex flex-col gap-3">
-          <h2 className={SECTION_TITLE}>Top-level pages</h2>
+          <h2 className={SECTION_TITLE}>{t("topLevelPages")}</h2>
           {topLevel.length ? (
             <div className="grid gap-3 sm:grid-cols-2">{topLevel.map(card)}</div>
           ) : (
             <EmptyState
-              title="No pages in this space yet."
+              title={t("noPages")}
               action={
                 canEdit ? (
                   <Button size="sm" onClick={() => setCreateOpen(true)}>
-                    Create page
+                    {t("createPage")}
                   </Button>
                 ) : undefined
               }
@@ -170,12 +172,8 @@ export function SpaceOverviewClient({
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className={SECTION_TITLE}>Recently updated</h2>
-          {recent.length ? (
-            <div className="grid gap-3 sm:grid-cols-2">{recent.map(card)}</div>
-          ) : (
-            <EmptyState title="Recently updated pages will appear here." />
-          )}
+          <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
+          {recent.length ? <div className="grid gap-3 sm:grid-cols-2">{recent.map(card)}</div> : <EmptyState title={t("recentHint")} />}
         </section>
       </div>
     </div>

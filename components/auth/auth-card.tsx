@@ -1,12 +1,16 @@
 import Image from "next/image";
 import type * as React from "react";
+import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { cn } from "@/lib/utils";
 
 /** Full-page wrapper for public auth pages: one card, centered, on the page background. */
 function AuthLayout({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <main data-slot="auth-layout" className={cn("flex min-h-screen items-center justify-center bg-background p-5", className)}>
-      {children}
+      <div className="flex w-full max-w-[380px] flex-col gap-4">
+        {children}
+        <LanguageSwitcher />
+      </div>
     </main>
   );
 }

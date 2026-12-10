@@ -1,3 +1,6 @@
+import { defaultLocale, type Locale } from "@/i18n/config";
+import { createEmailTranslator } from "./translate";
+
 export type EmailMessage = {
   subject: string;
   text: string;
@@ -11,13 +14,14 @@ export { inviteEmail } from "./invite";
 export type { LoginCodeEmailInput } from "./login-code";
 export { loginCodeEmail } from "./login-code";
 export type { NotificationEmailInput } from "./notification";
-export { notificationEmail, notificationVerb } from "./notification";
+export { notificationEmail } from "./notification";
 
 /** A minimal message used to verify SMTP configuration. */
-export function testEmail(): EmailMessage {
+export function testEmail(locale: Locale = defaultLocale): EmailMessage {
+  const t = createEmailTranslator(locale, "test");
   return {
-    subject: "Test email",
-    text: "This is a test email from your Agile instance. No action is required.\n",
-    html: '<p style="font-family: sans-serif; font-size: 14px;">This is a test email from your Agile instance. No action is required.</p>\n',
+    subject: t("subject"),
+    text: `${t("body")}\n`,
+    html: `<p style="font-family: sans-serif; font-size: 14px;">${t("body")}</p>\n`,
   };
 }

@@ -88,12 +88,16 @@ function tsQuerySql(q: string): string | null {
   return terms.length > 0 ? terms.map((term) => `${term}:*`).join(" & ") : null;
 }
 
-/** Match on the generated `search_vector`, a title substring, or the rendered key (`ENG-42`). */
+/**
+ * Match on the generated `search_vector`, a title or body substring, or the
+ * rendered key (`ENG-42`). The substring branches are what make Japanese work:
+ * the `simple` configuration cannot segment it into words.
+ */
 function issueMatchSql(q: string): SQL | undefined {
   const tsq = tsQuerySql(q);
   const parts: SQL[] = [];
   if (tsq) parts.push(sql`${I}."search_vector" @@ to_tsquery('simple', ${tsq})`);
-  parts.push(ilike(I.title, `%${q}%`), ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${q}%`));
+  parts.push(ilike(I.title, `%${q}%`), ilike(I.descriptionText, `%${q}%`), ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${q}%`));
   return or(...parts);
 }
 
@@ -102,25 +106,27 @@ function issueRankSql(q: string): SQL {
   const tsq = tsQuerySql(q);
   const title = ilike(I.title, `%${q}%`);
   const key = ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${q}%`);
+  const body = ilike(I.descriptionText, `%${q}%`);
   const fts = tsq ? sql`${I}."search_vector" @@ to_tsquery('simple', ${tsq})` : sql`false`;
   const rank = tsq ? sql`ts_rank(${I}."search_vector", to_tsquery('simple', ${tsq}))` : sql`0`;
-  return sql`(CASE WHEN ${key} THEN 4 ELSE 0 END + CASE WHEN ${title} THEN 2 ELSE 0 END + CASE WHEN ${fts} THEN ${rank} ELSE 0 END)`;
+  return sql`(CASE WHEN ${key} THEN 4 ELSE 0 END + CASE WHEN ${title} THEN 2 ELSE 0 END + CASE WHEN ${body} THEN 1 ELSE 0 END + CASE WHEN ${fts} THEN ${rank} ELSE 0 END)`;
 }
 
 function pageMatchSql(q: string): SQL | undefined {
   const tsq = tsQuerySql(q);
   const parts: SQL[] = [];
   if (tsq) parts.push(sql`${PG}."search_vector" @@ to_tsquery('simple', ${tsq})`);
-  parts.push(ilike(PG.title, `%${q}%`));
+  parts.push(ilike(PG.title, `%${q}%`), ilike(PG.contentText, `%${q}%`));
   return or(...parts);
 }
 
 function pageRankSql(q: string): SQL {
   const tsq = tsQuerySql(q);
   const title = ilike(PG.title, `%${q}%`);
+  const body = ilike(PG.contentText, `%${q}%`);
   const fts = tsq ? sql`${PG}."search_vector" @@ to_tsquery('simple', ${tsq})` : sql`false`;
   const rank = tsq ? sql`ts_rank(${PG}."search_vector", to_tsquery('simple', ${tsq}))` : sql`0`;
-  return sql`(CASE WHEN ${title} THEN 2 ELSE 0 END + CASE WHEN ${fts} THEN ${rank} ELSE 0 END)`;
+  return sql`(CASE WHEN ${title} THEN 2 ELSE 0 END + CASE WHEN ${body} THEN 1 ELSE 0 END + CASE WHEN ${fts} THEN ${rank} ELSE 0 END)`;
 }
 
 function snippetOf(text: string | null, needle: string): string {
@@ -138,8 +144,9 @@ function limitOf(value: number | undefined, fallback: number): number {
 
 /**
  * Workspace-scoped full-text search across issues and wiki pages.
- * Uses the generated `search_vector` columns (GIN indexed) with a title-substring
- * fallback so partial words still match. Pages are filtered by space access.
+ * Uses the generated `search_vector` columns (GIN indexed) with a substring
+ * fallback on title and body so partial words and Japanese match (trigram
+ * indexed). Pages are filtered by space access.
  */
 export async function globalSearch(
   ctx: Ctx,

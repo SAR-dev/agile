@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { IssueKey } from "@/components/ui/issue-meta";
@@ -46,6 +47,7 @@ function NotificationItem({
   onMarkRead,
   className,
 }: NotificationItemProps) {
+  const t = useTranslations("notifications");
   return (
     <article
       data-slot="notification-item"
@@ -72,7 +74,7 @@ function NotificationItem({
         {unread ? (
           <>
             <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            <span className="sr-only">Unread</span>
+            <span className="sr-only">{t("unread")}</span>
           </>
         ) : null}
         {unread && onMarkRead ? (
@@ -80,7 +82,7 @@ function NotificationItem({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={`Mark notification from ${actor.name} as read`}
+            aria-label={t("markReadAria", { name: actor.name })}
             onClick={() => onMarkRead(id)}
           >
             <Check className="size-4" aria-hidden="true" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -33,10 +34,11 @@ function StartSprintDialog({
   defaultStartDate,
   defaultEndDate,
   defaultGoal,
-  title = "Start sprint",
+  title,
   submitLabel,
   onStart,
 }: StartSprintDialogProps) {
+  const t = useTranslations("board");
   const [internalOpen, setInternalOpen] = useState(false);
   const [form, setForm] = useState<SprintFormData>(BASE_FORM);
   const isOpen = open ?? internalOpen;
@@ -66,21 +68,21 @@ function StartSprintDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger ?? <Button variant="secondary">Start sprint</Button>}</DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button variant="secondary">{t("startSprint")}</Button>}</DialogTrigger>
       <DialogContent>
         <div data-slot="start-sprint-dialog" className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>Choose a name, timeframe and goal for this sprint.</DialogDescription>
+            <DialogTitle>{title ?? t("startSprint")}</DialogTitle>
+            <DialogDescription>{t("sprintDialogDescription")}</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="sprint-name">Name</Label>
+              <Label htmlFor="sprint-name">{t("name")}</Label>
               <Input id="sprint-name" value={form.name} onChange={(event) => setField("name", event.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label htmlFor="sprint-start">Start date</Label>
+                <Label htmlFor="sprint-start">{t("startDate")}</Label>
                 <Input
                   id="sprint-start"
                   type="date"
@@ -89,26 +91,26 @@ function StartSprintDialog({
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="sprint-end">End date</Label>
+                <Label htmlFor="sprint-end">{t("endDate")}</Label>
                 <Input id="sprint-end" type="date" value={form.endDate} onChange={(event) => setField("endDate", event.target.value)} />
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="sprint-goal">Goal</Label>
+              <Label htmlFor="sprint-goal">{t("goal")}</Label>
               <Textarea
                 id="sprint-goal"
                 rows={2}
                 value={form.goal}
                 onChange={(event) => setField("goal", event.target.value)}
-                placeholder="What should this sprint achieve?"
+                placeholder={t("goalPlaceholder")}
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => handleOpenChange(false)}>
-                Cancel
+                {t("cancel")}
               </Button>
               <Button type="submit" disabled={!form.name.trim()}>
-                {submitLabel ?? title}
+                {submitLabel ?? title ?? t("startSprint")}
               </Button>
             </DialogFooter>
           </form>

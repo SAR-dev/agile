@@ -11,7 +11,7 @@ import { escapeAttribute, escapeHtml, type HtmlElement, type HtmlNode, parseHtml
 export type StorageWarning = { code: string; message: string };
 
 const DYNAMIC_MACROS = new Set(["toc", "children", "include", "excerpt-include", "excerpt", "anchor", "attachments", "recently-updated"]);
-const PANEL_MACROS = new Set(["info", "note", "tip", "warning", "panel"]);
+const PANEL_MACRO_KINDS: Record<string, string> = { info: "info", note: "note", tip: "success", warning: "warning", panel: "info" };
 
 export function storageToHtml(input: string): { html: string; warnings: StorageWarning[] } {
   const root = parseHtml(input);
@@ -71,8 +71,8 @@ export function storageToHtml(input: string): { html: string; warnings: StorageW
               const language = parameter(node, "language") ? textContent(parameter(node, "language") as HtmlElement) : "";
               return `<pre><code${language ? ` class="language-${escapeAttribute(language.trim())}"` : ""}>${escapeHtml(plain ? textContent(plain) : "")}</code></pre>`;
             }
-            if (PANEL_MACROS.has(name)) {
-              return `<blockquote><p><strong>${escapeHtml(name)}</strong></p>${render(rich?.children ?? [])}</blockquote>`;
+            if (PANEL_MACRO_KINDS[name]) {
+              return `<div data-panel="${PANEL_MACRO_KINDS[name]}" class="wiki-panel">${render(rich?.children ?? [])}</div>`;
             }
             if (name === "expand") {
               const title = parameter(node, "title");

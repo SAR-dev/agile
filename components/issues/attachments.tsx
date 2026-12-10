@@ -2,6 +2,7 @@
 
 import { Download, FileImage, FileText, Trash2, UploadCloud } from "lucide-react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ type DropzoneProps = {
 
 /** Dashed upload target. The label opens a real file input. */
 function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
+  const t = useTranslations("issues");
   const inputId = React.useId();
   const [dragging, setDragging] = React.useState(false);
   return (
@@ -55,8 +57,8 @@ function AttachmentDropzone({ onFiles, className }: DropzoneProps) {
       )}
     >
       <UploadCloud className="size-4 text-muted-foreground" />
-      <span className="text-sm font-medium">Drop files here or click to browse</span>
-      <span className="text-xs text-muted-foreground">Images and files up to 25 MB</span>
+      <span className="text-sm font-medium">{t("dropFiles")}</span>
+      <span className="text-xs text-muted-foreground">{t("uploadHint")}</span>
       <input
         id={inputId}
         type="file"
@@ -85,6 +87,7 @@ type GridProps = {
  * buttons (preview and delete); buttons are never nested.
  */
 function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, className }: GridProps) {
+  const t = useTranslations("issues");
   return (
     <div data-slot="attachment-grid" className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4", className)}>
       {attachments.map((attachment) => {
@@ -98,7 +101,7 @@ function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, className }:
           >
             <button
               type="button"
-              aria-label={`Preview ${attachment.name}`}
+              aria-label={t("previewNamed", { name: attachment.name })}
               onClick={() => onOpen?.(attachment)}
               className="flex min-w-0 flex-col gap-1 rounded-lg p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
             >
@@ -118,7 +121,7 @@ function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, className }:
                 type="button"
                 variant="secondary"
                 size="icon-sm"
-                aria-label={`Delete ${attachment.name}`}
+                aria-label={t("deleteNamed", { name: attachment.name })}
                 onClick={() => onDelete?.(attachment)}
                 className="absolute top-2 right-2 size-7 text-destructive"
               >
@@ -143,6 +146,7 @@ type RowProps = {
 
 /** File row with size, uploader and actions. */
 function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = true, className }: RowProps) {
+  const t = useTranslations("issues");
   const Icon = attachment.kind === "image" ? FileImage : FileText;
   return (
     <div data-slot="attachment-row" className={cn("flex h-10 items-center gap-2 border-b border-border last:border-b-0", className)}>
@@ -171,7 +175,7 @@ function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = t
         type="button"
         variant="ghost"
         size="icon-sm"
-        aria-label={`Download ${attachment.name}`}
+        aria-label={t("downloadNamed", { name: attachment.name })}
         onClick={() => onDownload?.(attachment)}
       >
         <Download className="size-4" />
@@ -181,7 +185,7 @@ function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = t
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={`Delete ${attachment.name}`}
+          aria-label={t("deleteNamed", { name: attachment.name })}
           onClick={() => onDelete?.(attachment)}
           className="text-destructive"
         >

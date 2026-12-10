@@ -2,9 +2,11 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
+import { localeCookie } from "@/i18n/config";
 import type { ActionResult } from "@/lib/action-result";
 import * as service from "@/lib/preferences/service";
 import { now } from "@/lib/time";
@@ -16,6 +18,7 @@ const preferenceSchema = z.object({
   enabled: z.boolean(),
 });
 const digestSchema = z.object({ digest: z.enum(["off", "daily"]) });
+const localeSchema = z.object({ locale: z.enum(["en", "ja"]).nullable() });
 const profileSchema = z.object({
   name: z.string().trim().min(1).max(80),
   timezone: z
@@ -36,6 +39,23 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult<
       .onConflictDoUpdate({ target: userSettings.userId, set: { timezone: data.timezone } });
     refreshWorkspacePages();
     return { name: data.name, timezone: data.timezone };
+  });
+}
+
+/**
+ * Saves the UI language and mirrors it to the cookie so signed-out pages follow it too.
+ * `null` clears the setting: the browser language applies again.
+ */
+export async function updateLocaleAction(input: unknown): Promise<ActionResult<{ locale: "en" | "ja" | null }>> {
+  return runAction(async () => {
+    const data = localeSchema.parse(input);
+    const ctx = await requireCtx();
+    await service.updateLocale(ctx, data.locale);
+    const store = await cookies();
+    if (data.locale) store.set(localeCookie, data.locale, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
+    else store.delete(localeCookie);
+    revalidatePath("/", "layout");
+    return { locale: data.locale };
   });
 }
 

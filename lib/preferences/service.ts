@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings } from "@/db/schema/identity";
+import { isLocale, type Locale } from "@/i18n/config";
 import { ValidationError } from "@/lib/errors";
 import type { NotificationView } from "@/lib/notifications/types";
 import type { Ctx } from "@/lib/permissions/can";
@@ -8,7 +9,7 @@ import type { Ctx } from "@/lib/permissions/can";
 export type Digest = "off" | "daily";
 export type Channel = "inApp" | "email";
 export type PreferenceChannel = { inApp: boolean; email: boolean };
-export type PreferencesView = { timezone: string; emailDigest: Digest; types: Record<string, PreferenceChannel> };
+export type PreferencesView = { timezone: string; locale: Locale | null; emailDigest: Digest; types: Record<string, PreferenceChannel> };
 
 const TYPES: readonly NotificationView["type"][] = ["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented"];
 const KNOWN = new Set<string>(TYPES);
@@ -20,7 +21,7 @@ function validType(type: string): type is NotificationView["type"] {
 /** Preferences are keyed by the session user, never by a client-supplied user id. */
 export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
   const [settings] = await db
-    .select({ timezone: userSettings.timezone, emailDigest: userSettings.emailDigest })
+    .select({ timezone: userSettings.timezone, locale: userSettings.locale, emailDigest: userSettings.emailDigest })
     .from(userSettings)
     .where(eq(userSettings.userId, ctx.userId))
     .limit(1);
@@ -33,9 +34,15 @@ export async function listPreferences(ctx: Ctx): Promise<PreferencesView> {
   for (const type of TYPES) types[type] = byType.get(type) ?? { inApp: true, email: true };
   return {
     timezone: settings?.timezone ?? "UTC",
+    locale: isLocale(settings?.locale) ? settings.locale : null,
     emailDigest: settings?.emailDigest ?? "off",
     types,
   };
+}
+
+/** Stores the UI language for the session user (null means "follow the browser"). */
+export async function updateLocale(ctx: Ctx, locale: Locale | null): Promise<void> {
+  await db.insert(userSettings).values({ userId: ctx.userId, locale }).onConflictDoUpdate({ target: userSettings.userId, set: { locale } });
 }
 
 export async function updatePreference(ctx: Ctx, type: string, channel: Channel, enabled: boolean): Promise<void> {

@@ -1,11 +1,13 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { formatDate } from "@/lib/format/date";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import { type ActiveSprintView, getActiveSprint, listForProject } from "@/lib/sprints/service";
+import { getActiveSprint, listForProject } from "@/lib/sprints/service";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BoardContent, type IssueView } from "./board-client";
 
@@ -35,7 +37,7 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the client board renders. */
-function toView(issue: IssueSummary): IssueView {
+function toView(issue: IssueSummary, labels: { untitled: string; unassigned: string }): IssueView {
   const r = row(issue);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
@@ -44,31 +46,21 @@ function toView(issue: IssueSummary): IssueView {
   const status = str(r.status);
   const priority = str(r.priority);
   const rawLabels = Array.isArray(r.labels) ? r.labels : Array.isArray(r.labelNames) ? r.labelNames : [];
-  const labels = rawLabels.map((label) => (typeof label === "string" ? label : str(row(label).name))).filter(Boolean);
+  const labelNames = rawLabels.map((label) => (typeof label === "string" ? label : str(row(label).name))).filter(Boolean);
   return {
     id: str(r.id),
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
-    title: str(r.title, "Untitled"),
+    title: str(r.title, labels.untitled),
     type: type === "story" || type === "bug" || type === "epic" ? type : "task",
     status: status === "in_progress" || status === "done" ? status : "todo",
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
-    assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, "Unassigned")) } : null,
+    assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
-    labels,
+    labels: labelNames,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
   };
-}
-
-// The header reads the project's active sprint; start and complete are wired
-// through SprintActions.
-const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-
-function formatDay(value: string | null): string | null {
-  if (!value) return null;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return Number.isNaN(parsed.getTime()) ? null : dateFmt.format(parsed);
 }
 
 function daysLeft(endDate: string | null): number | null {
@@ -77,18 +69,6 @@ function daysLeft(endDate: string | null): number | null {
   if (Number.isNaN(end)) return null;
   const today = Date.now();
   return Math.max(0, Math.ceil((end - today) / 86_400_000));
-}
-
-function sprintMeta(sprint: ActiveSprintView) {
-  const start = formatDay(sprint.startDate);
-  const end = formatDay(sprint.endDate);
-  const left = daysLeft(sprint.endDate);
-  const parts: string[] = [];
-  if (start && end) parts.push(`${start} – ${end}`);
-  else if (end) parts.push(`Ends ${end}`);
-  if (left !== null) parts.push(`${left} days left`);
-  parts.push(`${sprint.completedPoints}/${sprint.totalPoints} pts`);
-  return { range: parts.slice(0, -1).join(" · "), points: parts.at(-1) ?? "", goal: sprint.goal };
 }
 
 export const instant = false;
@@ -106,8 +86,26 @@ export default async function BoardPage({ params, searchParams }: Props) {
     listForProject(ctx, workspace.id, project.key),
   ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
-  const issues = issueRows.map(toView);
-  const meta = sprint ? sprintMeta(sprint) : null;
+  const [t, nav, ti, tc, locale] = await Promise.all([
+    getTranslations("boardPage"),
+    getTranslations("nav"),
+    getTranslations("issues"),
+    getTranslations("common"),
+    getLocale(),
+  ]);
+  const issues = issueRows.map((issue) => toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
+  let meta: { range: string; points: string; goal: string | null } | null = null;
+  if (sprint) {
+    const start = formatDate(sprint.startDate, locale);
+    const end = formatDate(sprint.endDate, locale);
+    const left = daysLeft(sprint.endDate);
+    const parts: string[] = [];
+    if (sprint.startDate && sprint.endDate) parts.push(t("sprintRange", { start, end }));
+    else if (sprint.endDate) parts.push(t("ends", { date: end }));
+    if (left !== null) parts.push(t("daysLeft", { count: left }));
+    parts.push(t("points", { done: sprint.completedPoints, total: sprint.totalPoints }));
+    meta = { range: parts.slice(0, -1).join(" · "), points: parts.at(-1) ?? "", goal: sprint.goal };
+  }
 
   const selectedParam = first(query.selected);
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
@@ -120,10 +118,10 @@ export default async function BoardPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, "Board"]} />
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("board")]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader
-          title={sprint?.name ?? `${project.key} board`}
+          title={sprint?.name ?? t("keyBoard", { key: project.key })}
           meta={
             sprint && meta ? (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -136,7 +134,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
                 ) : null}
               </span>
             ) : (
-              <span>No active sprint — plan one from the Sprints page.</span>
+              <span>{t("noActiveSprint")}</span>
             )
           }
           actions={

@@ -2,6 +2,7 @@
 
 import { Bell, FileText, Home, KanbanSquare, Search, ShieldCheck } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { notificationBellAction } from "@/app/actions/notifications";
 import { starredNavAction } from "@/app/actions/projects";
@@ -47,33 +48,36 @@ export function ShellBreadcrumb({ items }: { items: string[] }) {
   return null;
 }
 
-function railItems(workspace: ShellWorkspace, section: FrameSection, unread: boolean): RailItem[] {
+type NavT = (key: string) => string;
+
+function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, unread: boolean): RailItem[] {
   // System admin pages are instance-wide: the rail points back to the workspace list, not one workspace.
   if (section === "admin") {
     return [
-      { id: "workspaces", label: "Your workspaces", href: "/w", icon: <Home />, active: false },
-      { id: "admin", label: "System admin", href: "/admin", icon: <ShieldCheck />, active: true },
+      { id: "workspaces", label: t("yourWorkspaces"), href: "/w", icon: <Home />, active: false },
+      { id: "admin", label: t("systemAdmin"), href: "/admin", icon: <ShieldCheck />, active: true },
     ];
   }
   const base = `/w/${workspace.slug}`;
   const isProject = ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "project-settings", "issue"].includes(section);
   return [
-    { id: "home", label: "Home", href: base, icon: <Home />, active: section === "home" },
-    { id: "issues", label: "Issues", href: `${base}/projects`, icon: <KanbanSquare />, active: isProject || section === "projects" },
-    { id: "wiki", label: "Wiki", href: `${base}/wiki`, icon: <FileText />, active: section === "wiki" || section === "wiki-space" },
+    { id: "home", label: t("home"), href: base, icon: <Home />, active: section === "home" },
+    { id: "issues", label: t("issues"), href: `${base}/projects`, icon: <KanbanSquare />, active: isProject || section === "projects" },
+    { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: <FileText />, active: section === "wiki" || section === "wiki-space" },
     {
       id: "notifications",
-      label: "Notifications",
+      label: t("notifications"),
       href: `${base}/notifications`,
       icon: <Bell />,
       active: section === "notifications",
       dot: unread,
     },
-    { id: "search", label: "Search", href: `${base}/search`, icon: <Search />, active: section === "search" },
+    { id: "search", label: t("search"), href: `${base}/search`, icon: <Search />, active: section === "search" },
   ];
 }
 
 function sidebarFor({
+  t,
   workspace,
   section,
   projectKey,
@@ -82,6 +86,7 @@ function sidebarFor({
   settingsItem,
   adminPage,
 }: {
+  t: NavT;
   workspace: ShellWorkspace;
   section: FrameSection;
   projectKey?: string;
@@ -94,72 +99,73 @@ function sidebarFor({
   if (section === "admin") {
     const item = (id: AdminPage, label: string, href: string) => ({ id, label, href, active: adminPage === id });
     return {
-      title: "System admin",
+      title: t("systemAdmin"),
       items: [
-        item("overview", "Overview", "/admin"),
-        item("users", "Users", "/admin/users"),
-        item("workspaces", "Workspaces", "/admin/workspaces"),
-        item("health", "Health", "/admin/health"),
-        item("announcements", "Announcements", "/admin/announcements"),
+        item("overview", t("overview"), "/admin"),
+        item("users", t("users"), "/admin/users"),
+        item("workspaces", t("workspaces"), "/admin/workspaces"),
+        item("health", t("health"), "/admin/health"),
+        item("announcements", t("announcements"), "/admin/announcements"),
       ],
     };
   }
   if (["board", "backlog", "issues", "epics", "sprints", "sprint-report", "project-settings", "issue"].includes(section)) {
     const project = `${base}/p/${projectKey ?? ""}`;
     return {
-      title: "Project",
+      title: t("project"),
       titleKey: projectKey,
       items: [
-        { id: "board", label: "Board", href: `${project}/board`, active: section === "board" },
-        { id: "backlog", label: "Backlog", href: `${project}/backlog`, active: section === "backlog" },
-        { id: "issues", label: "Issues", href: `${project}/issues`, active: section === "issues" },
-        { id: "epics", label: "Epics", href: `${project}/epics`, active: section === "epics" },
-        { id: "sprints", label: "Sprints", href: `${project}/sprints`, active: section === "sprints" || section === "sprint-report" },
-        { id: "settings", label: "Project settings", href: `${project}/settings`, active: section === "project-settings" },
+        { id: "board", label: t("board"), href: `${project}/board`, active: section === "board" },
+        { id: "backlog", label: t("backlog"), href: `${project}/backlog`, active: section === "backlog" },
+        { id: "issues", label: t("issues"), href: `${project}/issues`, active: section === "issues" },
+        { id: "epics", label: t("epics"), href: `${project}/epics`, active: section === "epics" },
+        { id: "sprints", label: t("sprints"), href: `${project}/sprints`, active: section === "sprints" || section === "sprint-report" },
+        { id: "settings", label: t("projectSettings"), href: `${project}/settings`, active: section === "project-settings" },
       ],
     };
   }
   if (section === "wiki" || section === "wiki-space") {
     return {
-      title: "Wiki",
+      title: t("wiki"),
       items: [
-        { id: "all", label: "All spaces", href: `${base}/wiki`, active: section === "wiki" },
+        { id: "all", label: t("allSpaces"), href: `${base}/wiki`, active: section === "wiki" },
         ...(spaceKey ? [{ id: "space", label: spaceKey, href: `${base}/wiki/${spaceKey}`, active: section === "wiki-space" }] : []),
-        { id: "search", label: "Search wiki", href: `${base}/search`, active: false },
+        { id: "search", label: t("searchWiki"), href: `${base}/search`, active: false },
       ],
     };
   }
   if (section === "account") {
     return {
-      title: "Account",
+      title: t("account"),
       items: [
-        { id: "profile", label: "Profile", href: "/account/profile", active: accountPage === "profile" },
-        { id: "security", label: "Security", href: "/account/security", active: accountPage === "security" },
-        { id: "workspaces", label: "Workspaces", href: "/account/workspaces", active: accountPage === "workspaces" },
-        { id: "notifications", label: "Notifications", href: "/account/notifications", active: accountPage === "notifications" },
+        { id: "profile", label: t("profile"), href: "/account/profile", active: accountPage === "profile" },
+        { id: "security", label: t("security"), href: "/account/security", active: accountPage === "security" },
+        { id: "workspaces", label: t("workspaces"), href: "/account/workspaces", active: accountPage === "workspaces" },
+        { id: "notifications", label: t("notifications"), href: "/account/notifications", active: accountPage === "notifications" },
       ],
     };
   }
   if (section === "settings") {
     const item = (id: string, label: string, href: string) => ({ id, label, href, active: settingsItem === id });
     return {
-      title: "Settings",
+      title: t("settings"),
       items: [
-        item("general", "General", `${base}/settings`),
-        item("members", "Members", `${base}/settings/members`),
-        item("invites", "Invites", `${base}/settings/invites`),
-        item("storage", "Storage", `${base}/settings/storage`),
+        item("general", t("general"), `${base}/settings`),
+        item("members", t("members"), `${base}/settings/members`),
+        item("invites", t("invites"), `${base}/settings/invites`),
+        item("storage", t("storage"), `${base}/settings/storage`),
+        item("ai", t("ai"), `${base}/settings/ai`),
       ],
     };
   }
   return {
     title: workspace.name,
     items: [
-      { id: "home", label: "Home", href: base, active: section === "home" },
-      { id: "projects", label: "Projects", href: `${base}/projects`, active: section === "projects" },
-      { id: "search", label: "Search", href: `${base}/search`, active: section === "search" },
-      { id: "notifications", label: "Notifications", href: `${base}/notifications`, active: section === "notifications" },
-      { id: "settings", label: "Settings", href: `${base}/settings`, active: false },
+      { id: "home", label: t("home"), href: base, active: section === "home" },
+      { id: "projects", label: t("projects"), href: `${base}/projects`, active: section === "projects" },
+      { id: "search", label: t("search"), href: `${base}/search`, active: section === "search" },
+      { id: "notifications", label: t("notifications"), href: `${base}/notifications`, active: section === "notifications" },
+      { id: "settings", label: t("settings"), href: `${base}/settings`, active: false },
     ],
   };
 }
@@ -179,6 +185,7 @@ export function WorkspaceShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const t = useTranslations("nav");
   const section = sectionFromPath(pathname);
   const projectKey = projectKeyFromPath(pathname);
   const spaceKey = spaceKeyFromPath(pathname);
@@ -213,7 +220,7 @@ export function WorkspaceShell({
     };
   }, [workspace.slug]);
 
-  const sidebar = sidebarFor({ workspace, section, projectKey, spaceKey, accountPage, settingsItem, adminPage });
+  const sidebar = sidebarFor({ t, workspace, section, projectKey, spaceKey, accountPage, settingsItem, adminPage });
   const unread = (bell?.unreadCount ?? 0) > 0;
 
   return (
@@ -222,7 +229,7 @@ export function WorkspaceShell({
         rail={
           <Rail
             workspaceInitials={workspace.initials}
-            items={railItems(workspace, section, unread)}
+            items={railItems(t, workspace, section, unread)}
             user={user}
             accountActive={section === "account"}
           />

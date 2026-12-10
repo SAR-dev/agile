@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight, Download, FileText } from "lucide-react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -28,6 +29,7 @@ function formatBytes(size: number) {
 
 /** Image and file preview with previous/next navigation. */
 function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, onDownload, className }: LightboxProps) {
+  const t = useTranslations("issues");
   const [internalOpen, setInternalOpen] = React.useState(false);
   const [internalIndex, setInternalIndex] = React.useState(0);
   const isOpen = open ?? internalOpen;
@@ -55,9 +57,9 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
         }}
       >
         <DialogHeader>
-          <DialogTitle className="truncate text-base">{item?.name ?? "Preview"}</DialogTitle>
+          <DialogTitle className="truncate text-base">{item?.name ?? t("preview")}</DialogTitle>
           <DialogDescription>
-            {items.length ? `${currentIndex + 1} of ${items.length}` : "No attachments"}
+            {items.length ? t("ofTotal", { index: currentIndex + 1, total: items.length }) : t("noAttachments")}
             {item?.size ? ` · ${formatBytes(item.size)}` : ""}
           </DialogDescription>
         </DialogHeader>
@@ -82,7 +84,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label="Previous attachment"
+                aria-label={t("previousAttachment")}
                 disabled={currentIndex === 0}
                 onClick={() => go(currentIndex - 1)}
                 className="absolute left-2"
@@ -93,7 +95,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label="Next attachment"
+                aria-label={t("nextAttachment")}
                 disabled={currentIndex === items.length - 1}
                 onClick={() => go(currentIndex + 1)}
                 className="absolute right-2"
@@ -105,10 +107,10 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
         </div>
         <DialogFooter>
           <Button type="button" variant="secondary" onClick={() => changeOpen(false)}>
-            Close
+            {t("close")}
           </Button>
           <Button type="button" disabled={!item} onClick={() => item && onDownload?.(item)}>
-            <Download className="size-4" /> Download
+            <Download className="size-4" /> {t("download")}
           </Button>
         </DialogFooter>
       </DialogContent>

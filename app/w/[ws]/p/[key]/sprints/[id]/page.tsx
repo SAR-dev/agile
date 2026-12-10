@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { BurndownChart } from "@/components/board/burndown-chart";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
 import { PageHeader } from "@/components/shell/page-header";
@@ -31,7 +32,8 @@ type ReportIssue = {
   blocked: boolean;
 };
 
-function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: string; empty: string }) {
+async function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: string; empty: string }) {
+  const t = await getTranslations("sprints");
   if (issues.length === 0) return <p className="py-2 text-sm text-muted-foreground">{empty}</p>;
   return (
     <ul className="divide-y divide-border rounded-lg border border-border">
@@ -44,7 +46,7 @@ function IssueList({ issues, ws, empty }: { issues: ReportIssue[]; ws: string; e
           >
             {issue.title}
           </Link>
-          <span className="font-mono text-xs text-muted-foreground">{issue.points} pts</span>
+          <span className="font-mono text-xs text-muted-foreground">{t("points", { points: String(issue.points) })}</span>
           <StatusLozenge status={issue.status} />
         </li>
       ))}
@@ -73,6 +75,7 @@ export default async function SprintReportPage({ params }: Props) {
   const pointsCommitted = issues.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
   const pointsCompleted = completed.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
 
+  const [t, locale] = await Promise.all([getTranslations("sprints"), getLocale()]);
   const scopeChanges: ScopeChange[] = issues.slice(0, 3).map(
     (issue): ScopeChange => ({
       id: `scope-${issue.id}`,
@@ -81,21 +84,21 @@ export default async function SprintReportPage({ params }: Props) {
       title: issue.title,
       change: issue.blocked ? "removed" : "added",
       points: issue.points ?? undefined,
-      when: issue.blocked ? "Mid-sprint" : "Start",
+      when: issue.blocked ? t("scopeMidSprint") : t("scopeStart"),
     }),
   );
   const burndown = await sprintBurndown(ctx, workspace.id, project.key, sprint.id);
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, sprint.name, "Report"]} />
+      <ShellBreadcrumb items={[workspace.name, project.key, sprint.name, t("report")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title={sprint.name}
           meta={
             <span className="flex flex-wrap items-center gap-x-2">
               <span>
-                {formatDate(sprint.startDate)} – {formatDate(sprint.endDate)}
+                {formatDate(sprint.startDate, locale)} – {formatDate(sprint.endDate, locale)}
               </span>
               <span>· {sprint.goal}</span>
             </span>
@@ -103,31 +106,31 @@ export default async function SprintReportPage({ params }: Props) {
           actions={<SprintReportActions />}
         />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Committed points" value={pointsCommitted} hint={`${pointsCompleted} completed`} />
-          <StatTile label="Completed issues" value={completed.length} hint={`of ${issues.length} in sprint`} />
-          <StatTile label="Not completed" value={remaining.length} hint="carried to backlog or next sprint" />
-          <StatTile label="Carried over" value={carried} hint="issues without a sprint" />
+          <StatTile label={t("committedPoints")} value={pointsCommitted} hint={t("completedHint", { count: pointsCompleted })} />
+          <StatTile label={t("completedIssues")} value={completed.length} hint={t("ofInSprint", { count: issues.length })} />
+          <StatTile label={t("notCompleted")} value={remaining.length} hint={t("carriedHint")} />
+          <StatTile label={t("carriedOver")} value={carried} hint={t("withoutSprint")} />
         </div>
         <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
-          <h2 className="text-base font-semibold">Burndown</h2>
+          <h2 className="text-base font-semibold">{t("burndown")}</h2>
           <BurndownChart data={burndown} />
         </section>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <section className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold">Completed</h2>
-            <IssueList issues={completed} ws={ws} empty="No issues completed in this sprint." />
+            <h2 className="text-base font-semibold">{t("completedHeading")}</h2>
+            <IssueList issues={completed} ws={ws} empty={t("noCompleted")} />
           </section>
           <section className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold">Not completed</h2>
-            <IssueList issues={remaining} ws={ws} empty="Everything in this sprint was completed." />
+            <h2 className="text-base font-semibold">{t("notCompletedHeading")}</h2>
+            <IssueList issues={remaining} ws={ws} empty={t("allCompleted")} />
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <ArrowRight className="size-4" aria-hidden="true" />
-              Unfinished work moves to the backlog or the next sprint.
+              {t("unfinishedMoves")}
             </p>
           </section>
         </div>
         <section className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">Scope changes</h2>
+          <h2 className="text-base font-semibold">{t("scopeChanges")}</h2>
           <ScopeChangeList changes={scopeChanges} />
         </section>
       </div>

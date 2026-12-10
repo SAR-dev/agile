@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { getIssueViewAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ type IssueSheetProps = {
  * sheet is never a poorer copy of the page.
  */
 export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueSheetProps) {
+  const t = useTranslations("issues");
   const [data, setData] = React.useState<IssueViewData | null>(null);
   const [failed, setFailed] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
@@ -80,14 +82,14 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
     <Sheet open={open && Boolean(issueKey)} onOpenChange={onOpenChange}>
       <SheetContent data-slot="issue-sheet" className="w-full overflow-y-auto p-0 sm:max-w-[60%]">
         <SheetHeader className="border-b border-border px-5 py-3 pr-14">
-          <SheetTitle className="font-mono text-sm">{issueKey ?? "Issue"}</SheetTitle>
-          <SheetDescription className="sr-only">Issue details</SheetDescription>
+          <SheetTitle className="font-mono text-sm">{issueKey ?? t("issueFallback")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("issueDetails")}</SheetDescription>
         </SheetHeader>
         {!issueKey ? null : failed ? (
           <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
-            <p className="text-sm text-muted-foreground">That issue could not be loaded.</p>
+            <p className="text-sm text-muted-foreground">{t("issueLoadFailed")}</p>
             <Button type="button" variant="secondary" size="sm" onClick={() => setAttempt((count) => count + 1)}>
-              <RefreshCw className="size-4" /> Try again
+              <RefreshCw className="size-4" /> {t("tryAgain")}
             </Button>
           </div>
         ) : data ? (
@@ -98,7 +100,7 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
           </div>
         ) : (
           <div aria-busy="true" className="flex flex-col gap-3 px-5 pt-4">
-            <span className="sr-only">Loading issue…</span>
+            <span className="sr-only">{t("loadingIssue")}</span>
             <Skeleton className="h-6 w-40" />
             <Skeleton className="h-40 w-full rounded-lg border border-border" />
             <Skeleton className="h-28 w-full rounded-lg border border-border" />

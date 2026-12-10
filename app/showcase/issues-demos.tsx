@@ -1,6 +1,7 @@
 "use client";
 
 import { PanelRightOpen, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
@@ -66,11 +67,6 @@ const linkGroups: LinkGroup[] = [
     issues: [{ id: "lk2", projectKey: "ENG", number: 44, title: "Recovery codes download is blank", status: "done" }],
   },
 ];
-const filters: FilterChip[] = [
-  { id: "mine", label: "Only my issues", active: true },
-  { id: "open", label: "Open", active: true },
-  { id: "urgent", label: "High priority" },
-];
 
 function PickerRow({ name, children }: { name: string; children: React.ReactNode }) {
   return (
@@ -83,6 +79,9 @@ function PickerRow({ name, children }: { name: string; children: React.ReactNode
 
 /** Every issue component rendered with compact, illustrative sample data. */
 export default function IssuesShowcase() {
+  const t = useTranslations("showcase.issues");
+  const ti = useTranslations("issues");
+  const tip = useTranslations("issuesPage");
   const [watching, setWatching] = React.useState(false);
   const issue: PanelIssue = {
     projectKey: "ENG",
@@ -106,127 +105,133 @@ export default function IssuesShowcase() {
     updatedAt: "2 hours ago",
   };
 
+  const filters: FilterChip[] = [
+    { id: "mine", label: tip("chipMine"), active: true },
+    { id: "open", label: tip("chipOpen"), active: true },
+    { id: "urgent", label: tip("chipHigh") },
+  ];
+
   return (
     <div className="flex flex-col">
-      <Section title="Issue panel, inline title and field row">
+      <Section title={t("sectionPanel")}>
         <div className="flex flex-wrap items-center gap-2">
           <IssuePanel
             issue={issue}
             trigger={
               <Button type="button" variant="secondary">
-                <PanelRightOpen className="size-4" /> Open issue panel
+                <PanelRightOpen className="size-4" /> {t("openIssuePanel")}
               </Button>
             }
-            onTitleChange={(title) => toast.success("Title updated", { description: title })}
-            onFieldChange={(field, value) => toast.success(`Changed ${field}`, { description: String(value ?? "") })}
+            onTitleChange={(title) => toast.success(t("titleUpdated"), { description: title })}
+            onFieldChange={(field, value) => toast.success(t("fieldChanged", { field }), { description: String(value ?? "") })}
             onWatchToggle={setWatching}
-            onBlockedOpen={() => toast.success("Open blockers")}
+            onBlockedOpen={() => toast.success(t("openBlockers"))}
           >
-            <ChildIssues issues={childIssues} onAdd={() => toast.success("Add child issue")} />
-            <LinkedIssues groups={linkGroups} onAdd={() => toast.success("Link an issue")} />
+            <ChildIssues issues={childIssues} onAdd={() => toast.success(t("addChild"))} />
+            <LinkedIssues groups={linkGroups} onAdd={() => toast.success(t("linkIssue"))} />
           </IssuePanel>
           <InlineTitle
             value="Passwordless login with TOTP"
-            onSave={(value) => toast.success("Saved", { description: value })}
+            onSave={(value) => toast.success(t("saved"), { description: value })}
             className="min-w-64"
           />
         </div>
         <div className="max-w-sm">
-          <FieldRow label="Status">
+          <FieldRow label={ti("status")}>
             <StatusPicker defaultValue="todo" />
           </FieldRow>
-          <FieldRow label="Assignee">
+          <FieldRow label={ti("assignee")}>
             <AssigneePicker defaultValue="u2" />
           </FieldRow>
         </div>
       </Section>
 
-      <Section title="Field pickers">
+      <Section title={t("sectionPickers")}>
         <div className="flex max-w-lg flex-col gap-2">
-          <PickerRow name="Status">
+          <PickerRow name={ti("status")}>
             <StatusPicker defaultValue="in_progress" />
           </PickerRow>
-          <PickerRow name="Assignee">
+          <PickerRow name={ti("assignee")}>
             <AssigneePicker defaultValue="u1" />
           </PickerRow>
-          <PickerRow name="Priority">
+          <PickerRow name={ti("priority")}>
             <PriorityPicker defaultValue="high" />
           </PickerRow>
-          <PickerRow name="Type">
+          <PickerRow name={ti("type")}>
             <TypePicker defaultValue="story" />
           </PickerRow>
-          <PickerRow name="Sprint">
+          <PickerRow name={ti("sprint")}>
             <SprintPicker defaultValue="s12" />
           </PickerRow>
-          <PickerRow name="Estimate">
+          <PickerRow name={ti("estimate")}>
             <EstimatePicker defaultValue={5} />
           </PickerRow>
-          <PickerRow name="Parent">
+          <PickerRow name={ti("parent")}>
             <ParentPicker defaultValue="p1" />
           </PickerRow>
-          <PickerRow name="Labels">
+          <PickerRow name={ti("labelsField")}>
             <LabelsPicker defaultValue={["auth", "frontend"]} />
           </PickerRow>
-          <PickerRow name="Due date">
+          <PickerRow name={ti("dueDate")}>
             <DueDatePicker defaultValue="2026-12-18" />
           </PickerRow>
         </div>
       </Section>
 
-      <Section title="Issue references and watching">
+      <Section title={t("sectionReferences")}>
         <div className="flex flex-wrap items-center gap-3">
           <IssueChip
             projectKey="ENG"
             number={38}
-            title="Six-box code input"
+            title={t("chipSixBox")}
             status="in_progress"
-            onClick={() => toast.success(`Open ${formatIssueKey("ENG", 38)}`)}
+            onClick={() => toast.success(t("openKey", { key: formatIssueKey("ENG", 38) }))}
           />
-          <IssueChip projectKey="ENG" number={44} title="Recovery codes download" status="done" />
-          <BlockedBadge count={1} onOpen={() => toast.success("Open blockers")} />
+          <IssueChip projectKey="ENG" number={44} title={t("chipRecoveryCodes")} status="done" />
+          <BlockedBadge count={1} onOpen={() => toast.success(t("openBlockers"))} />
           <BlockedBadge count={2} />
           <WatchButton watching={watching} count={3} onToggle={setWatching} />
           <WatcherAvatars watchers={[rafi, ana, kenji]} />
         </div>
       </Section>
 
-      <Section title="Relations">
+      <Section title={t("sectionRelations")}>
         <div className="flex max-w-2xl flex-col gap-5">
-          <ChildIssues issues={childIssues} onAdd={() => toast.success("Add child issue")} />
-          <LinkedIssues groups={linkGroups} onAdd={() => toast.success("Link an issue")} />
+          <ChildIssues issues={childIssues} onAdd={() => toast.success(t("addChild"))} />
+          <LinkedIssues groups={linkGroups} onAdd={() => toast.success(t("linkIssue"))} />
           <div>
             <LinkIssueDialog
               issues={DEMO_LINK_ISSUES}
               onLink={async (linked, relation) => {
-                toast.success(`Linked ${formatIssueKey(linked.projectKey, linked.number)} as ${relation}`);
+                toast.success(t("linkedAs", { key: formatIssueKey(linked.projectKey, linked.number), relation }));
                 return true;
               }}
             >
               <Button type="button" variant="secondary" size="sm">
-                <Plus className="size-4" /> Link issue dialog
+                <Plus className="size-4" /> {t("linkIssueDialog")}
               </Button>
             </LinkIssueDialog>
           </div>
         </div>
       </Section>
 
-      <Section title="Create, filter and bulk actions">
+      <Section title={t("sectionCreateFilterBulk")}>
         <div className="flex flex-wrap items-center gap-2">
-          <CreateIssueDialog onCreate={(draft) => toast.success("Issue created", { description: draft.title })}>
+          <CreateIssueDialog onCreate={(draft) => toast.success(t("issueCreated"), { description: draft.title })}>
             <Button type="button">
-              <Plus className="size-4" /> Create issue
+              <Plus className="size-4" /> {ti("createIssue")}
             </Button>
           </CreateIssueDialog>
           <BulkActionBar
             selectedCount={3}
-            onClear={() => toast.success("Selection cleared")}
-            onDelete={() => toast.success("Delete selected")}
+            onClear={() => toast.success(t("selectionCleared"))}
+            onDelete={() => toast.success(t("deleteSelected"))}
           />
         </div>
         <FilterBar
           filters={filters}
-          savedFilters={[{ id: "f1", label: "My open issues" }]}
-          onToggleFilter={(id) => toast.success(`Toggle ${id}`)}
+          savedFilters={[{ id: "f1", label: tip("savedMine") }]}
+          onToggleFilter={(id) => toast.success(t("toggle", { id }))}
         />
       </Section>
 

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,65 +14,65 @@ export const instant = false;
 
 export default async function AdminHealthPage() {
   await requireAdminPage();
-  const health = await getSystemHealth();
+  const [t, nav, health] = await Promise.all([getTranslations("admin"), getTranslations("nav"), getSystemHealth()]);
   const databaseUp = health.database === "ok";
 
   return (
     <>
-      <ShellBreadcrumb items={["System admin", "Health"]} />
+      <ShellBreadcrumb items={[nav("systemAdmin"), nav("health")]} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
-          title="System health"
-          meta={health.lastAdminAction ? `Last admin action: ${auditActionLabel(health.lastAdminAction)}` : "No admin actions yet"}
+          title={t("systemHealth")}
+          meta={health.lastAdminAction ? t("lastAdminAction", { label: auditActionLabel(health.lastAdminAction) }) : t("noAdminActions")}
         />
 
         <section aria-labelledby="services-heading" className="flex flex-col gap-2">
           <h2 id="services-heading" className="text-lg font-semibold">
-            Services
+            {t("services")}
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <StatTile
-              label="Database"
-              value={<Lozenge tone={databaseUp ? "done" : "danger"}>{databaseUp ? "Operational" : "Down"}</Lozenge>}
-              hint={databaseUp ? `Answered in ${health.latencyMs} ms` : "The check query failed"}
+              label={t("database")}
+              value={<Lozenge tone={databaseUp ? "done" : "danger"}>{databaseUp ? t("operational") : t("down")}</Lozenge>}
+              hint={databaseUp ? t("databaseLatency", { ms: health.latencyMs }) : t("databaseFailed")}
             />
             <StatTile
-              label="Object storage"
+              label={t("objectStorage")}
               value={
                 <Lozenge tone={health.storageReachable ? "done" : "danger"}>
-                  {health.storageReachable ? "Reachable" : "Unreachable"}
+                  {health.storageReachable ? t("reachable") : t("unreachable")}
                 </Lozenge>
               }
-              hint={health.storageReachable ? "Attachments can be uploaded and read" : "Attachments are unavailable until it responds"}
+              hint={health.storageReachable ? t("storageHint") : t("storageUnavailable")}
             />
           </div>
         </section>
 
         <section aria-labelledby="records-heading" className="flex flex-col gap-2">
           <h2 id="records-heading" className="text-lg font-semibold">
-            Records
+            {t("records")}
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label="Users" value={health.counts.users} />
-            <StatTile label="Workspaces" value={health.counts.workspaces} />
-            <StatTile label="Issues" value={health.counts.issues} hint="Not counting deleted" />
-            <StatTile label="Attachments" value={formatBytes(health.storageBytes)} hint="Ready files only" />
+            <StatTile label={nav("users")} value={health.counts.users} />
+            <StatTile label={nav("workspaces")} value={health.counts.workspaces} />
+            <StatTile label={nav("issues")} value={health.counts.issues} hint={t("notCountingDeleted")} />
+            <StatTile label={t("attachments")} value={formatBytes(health.storageBytes)} hint={t("readyFilesOnly")} />
           </div>
         </section>
 
         <section aria-labelledby="jobs-heading" className="flex flex-col gap-2">
           <h2 id="jobs-heading" className="text-lg font-semibold">
-            Background jobs
+            {t("backgroundJobs")}
           </h2>
           {health.jobs.length === 0 ? (
-            <EmptyState title="No job data. The job queue has not run yet, or it can't be read." />
+            <EmptyState title={t("noJobData")} />
           ) : (
             <div className="rounded-lg border border-border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="pl-3">State</TableHead>
-                    <TableHead className="pr-3 text-right">Jobs</TableHead>
+                    <TableHead className="pl-3">{t("state")}</TableHead>
+                    <TableHead className="pr-3 text-right">{t("jobs")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

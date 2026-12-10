@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, MessageSquare, Send } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -14,11 +15,12 @@ type InlineCommentMarkerProps = Omit<React.ComponentProps<"button">, "children">
 };
 
 export function InlineCommentMarker({ count = 1, active, className, ...props }: InlineCommentMarkerProps) {
+  const t = useTranslations("wiki");
   return (
     <button
       type="button"
       data-slot="inline-comment-marker"
-      aria-label={`${count} inline comment${count === 1 ? "" : "s"}`}
+      aria-label={t("inlineCommentCount", { count })}
       className={cn(
         "inline-flex h-5 items-center gap-1 rounded-md bg-primary-subtle px-1.5 align-middle font-mono text-xs text-primary-strong",
         active && "ring-2 ring-primary",
@@ -50,6 +52,7 @@ type InlineCommentPopoverProps = {
 };
 
 export function InlineCommentPopover({ thread, onResolve, className }: InlineCommentPopoverProps) {
+  const t = useTranslations("wiki");
   const [replies, setReplies] = React.useState<CommentReply[]>(thread.replies ?? []);
   const [draft, setDraft] = React.useState("");
   const [resolved, setResolved] = React.useState(Boolean(thread.resolved));
@@ -59,7 +62,7 @@ export function InlineCommentPopover({ thread, onResolve, className }: InlineCom
     event.preventDefault();
     const body = draft.trim();
     if (!body) return;
-    setReplies((current) => [...current, { id: `${thread.id}-reply-${current.length + 1}`, author: "You", body, time: "now" }]);
+    setReplies((current) => [...current, { id: `${thread.id}-reply-${current.length + 1}`, author: t("you"), body, time: t("now") }]);
     setDraft("");
   };
 
@@ -93,18 +96,18 @@ export function InlineCommentPopover({ thread, onResolve, className }: InlineCom
           ))}
           <form className="flex items-center gap-2" onSubmit={sendReply}>
             <Input
-              aria-label="Reply to comment"
-              placeholder="Reply…"
+              aria-label={t("replyAria")}
+              placeholder={t("replyPlaceholder")}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               className="h-7"
             />
-            <Button type="submit" size="icon-sm" variant="secondary" aria-label="Send reply">
+            <Button type="submit" size="icon-sm" variant="secondary" aria-label={t("sendReply")}>
               <Send className="size-4" />
             </Button>
           </form>
           <div className="flex items-center justify-between border-t border-border pt-2">
-            <span className="text-xs text-muted-foreground">{resolved ? "Resolved" : "Open thread"}</span>
+            <span className="text-xs text-muted-foreground">{resolved ? t("resolved") : t("openThread")}</span>
             <Button
               type="button"
               size="sm"
@@ -114,7 +117,7 @@ export function InlineCommentPopover({ thread, onResolve, className }: InlineCom
                 onResolve?.(thread.id);
               }}
             >
-              <Check className="size-4" /> {resolved ? "Reopen" : "Resolve"}
+              <Check className="size-4" /> {resolved ? t("reopen") : t("resolve")}
             </Button>
           </div>
         </div>

@@ -11,6 +11,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { BacklogRow, type BacklogRowProps } from "@/components/board/backlog-row";
 import { BoardColumn } from "@/components/board/board-column";
@@ -84,6 +85,7 @@ const BACKLOG_ITEMS: BacklogItem[] = [
 ];
 
 function BoardDragDemo() {
+  const te = useTranslations("enums");
   const [cards, setCards] = useState<DemoCard[]>(INITIAL_CARDS);
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -148,8 +150,8 @@ function BoardDragDemo() {
       onDragEnd={endDrag}
     >
       <div className="flex gap-4 overflow-x-auto">
-        {renderColumn("todo", "To do", "todo")}
-        {renderColumn("in_progress", "In progress", "in_progress")}
+        {renderColumn("todo", te("issueStatus.todo"), "todo")}
+        {renderColumn("in_progress", te("issueStatus.in_progress"), "in_progress")}
       </div>
       <DragOverlay>
         {activeCard ? (
@@ -188,16 +190,17 @@ function BacklogDemo() {
 
 /** Every board component, with local-state examples only. */
 export default function BoardShowcase() {
+  const t = useTranslations("showcase.board");
   const [collapsed, setCollapsed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <div className="flex flex-col">
-      <Section title="Board columns and sortable cards">
+      <Section title={t("sectionColumns")}>
         <BoardDragDemo />
       </Section>
 
-      <Section title="Swimlanes">
+      <Section title={t("sectionSwimlanes")}>
         <SwimlaneHeader
           groupBy="assignee"
           label="Rafi Sayed"
@@ -207,15 +210,15 @@ export default function BoardShowcase() {
           collapsed={collapsed}
           onToggle={() => setCollapsed((value) => !value)}
         />
-        <div className="pl-8 text-sm text-muted-foreground">5 issues in this swimlane</div>
+        <div className="pl-8 text-sm text-muted-foreground">{t("swimlaneCount", { count: 5 })}</div>
         <SwimlaneHeader groupBy="epic" label="Authentication hardening" count={4} points={13} />
       </Section>
 
-      <Section title="Backlog rows and bulk actions">
+      <Section title={t("sectionBacklog")}>
         <BacklogDemo />
       </Section>
 
-      <Section title="Sprint headers and dialogs">
+      <Section title={t("sectionSprintDialogs")}>
         <SprintSectionHeader
           name="Sprint 14"
           startDate="Nov 30"
@@ -230,46 +233,38 @@ export default function BoardShowcase() {
           endDate="Dec 22"
           issueCount={5}
           points={18}
-          onStartSprint={() => setNotice("Sprint 15 started")}
+          onStartSprint={() => setNotice(t("sprintStarted", { name: "Sprint 15" }))}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <StartSprintDialog onStart={({ name }) => setNotice(`${name} created`)} />
+          <StartSprintDialog onStart={({ name }) => setNotice(t("sprintCreated", { name }))} />
           <CompleteSprintDialog
             sprintName="Sprint 14"
             incompleteCount={3}
-            onComplete={(destination) => setNotice(`Moved incomplete issues to ${destination}`)}
+            onComplete={(destination) => setNotice(t("movedIncompleteTo", { destination }))}
           />
           <span aria-live="polite" className="text-xs text-muted-foreground">
-            {notice ?? "Try the sprint actions."}
+            {notice ?? t("trySprintActions")}
           </span>
         </div>
       </Section>
 
-      <Section title="Epics">
-        <EpicRow
-          projectKey="ENG"
-          number={12}
-          title="Authentication hardening"
-          issueCount={4}
-          points={13}
-          completedPoints={8}
-          defaultExpanded
-        >
+      <Section title={t("sectionEpics")}>
+        <EpicRow projectKey="ENG" number={12} title={t("epicAuth")} issueCount={4} points={13} completedPoints={8} defaultExpanded>
           <div className="flex h-8 items-center gap-2 text-sm">
-            <IssueKey projectKey="ENG" number={41} /> Rate limit the login code endpoint
+            <IssueKey projectKey="ENG" number={41} /> {t("issueRateLimit")}
           </div>
           <div className="flex h-8 items-center gap-2 text-sm">
-            <IssueKey projectKey="ENG" number={52} /> Session list shows wrong device for Safari
+            <IssueKey projectKey="ENG" number={52} /> {t("issueSafari")}
           </div>
         </EpicRow>
-        <EpicRow projectKey="ENG" number={15} title="Invites and onboarding" issueCount={3} points={9} completedPoints={2} />
+        <EpicRow projectKey="ENG" number={15} title={t("epicInvites")} issueCount={3} points={9} completedPoints={2} />
       </Section>
 
-      <Section title="Burndown">
+      <Section title={t("sectionBurndown")}>
         <BurndownChart />
       </Section>
 
-      <Section title="Scope changes">
+      <Section title={t("sectionScopeChanges")}>
         <ScopeChangeList />
       </Section>
     </div>

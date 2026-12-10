@@ -15,6 +15,8 @@ export const logger = pino({
       "recoveryCode",
       "password",
       "authorization",
+      "apiKey",
+      "apiKeyEnc",
       "cookie",
     ],
     remove: true,

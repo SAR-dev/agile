@@ -2,6 +2,7 @@
 
 import { FileText, Plus, Search, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createSpaceAction } from "@/app/actions/wiki";
@@ -32,6 +33,8 @@ type WikiHomeActionsProps = {
 
 export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isOwner }: WikiHomeActionsProps) {
   const router = useRouter();
+  const t = useTranslations("wikiHome");
+  const nav = useTranslations("nav");
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -50,7 +53,7 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
     const trimmedName = name.trim();
     const trimmedKey = key.trim().toUpperCase();
     if (!trimmedName || !/^[A-Z][A-Z0-9]{1,9}$/.test(trimmedKey)) {
-      toast.error("Enter a name and a key of 2–10 uppercase letters or digits");
+      toast.error(t("invalidSpace"));
       return;
     }
     setCreating(true);
@@ -63,7 +66,7 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
     setCreateOpen(false);
     setName("");
     setKey("");
-    toast.success(`Space ${trimmedKey} created`);
+    toast.success(t("spaceCreated", { key: trimmedKey }));
     router.refresh();
   };
 
@@ -72,17 +75,17 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogTrigger asChild>
           <Button variant="secondary">
-            <Search className="size-4" /> Search wiki
+            <Search className="size-4" /> {nav("searchWiki")}
           </Button>
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Search the wiki</DialogTitle>
-            <DialogDescription>Find a space or a page by name.</DialogDescription>
+            <DialogTitle>{t("searchTitle")}</DialogTitle>
+            <DialogDescription>{t("searchDescription")}</DialogDescription>
           </DialogHeader>
           <Input
-            aria-label="Search spaces and pages"
-            placeholder="Try “invites” or “AUTH”…"
+            aria-label={t("searchAria")}
+            placeholder={t("searchPlaceholder")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -115,7 +118,7 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
               </button>
             ))}
             {matchedSpaces.length === 0 && matchedPages.length === 0 ? (
-              <p className="px-2 py-3 text-sm text-muted-foreground">No matches for “{query}”.</p>
+              <p className="px-2 py-3 text-sm text-muted-foreground">{t("noMatches", { query })}</p>
             ) : null}
           </div>
         </DialogContent>
@@ -125,29 +128,39 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button>
-              <Plus className="size-4" /> Create space
+              <Plus className="size-4" /> {t("createSpace")}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <form onSubmit={createSpace} className="flex flex-col gap-4">
               <DialogHeader>
-                <DialogTitle>Create space</DialogTitle>
-                <DialogDescription>Spaces group related pages and their access rules.</DialogDescription>
+                <DialogTitle>{t("createSpace")}</DialogTitle>
+                <DialogDescription>{t("createSpaceDescription")}</DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="space-name">Name</Label>
-                <Input id="space-name" placeholder="Customer research" value={name} onChange={(event) => setName(event.target.value)} />
+                <Label htmlFor="space-name">{t("name")}</Label>
+                <Input
+                  id="space-name"
+                  placeholder={t("spaceNamePlaceholder")}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="space-key">Key</Label>
-                <Input id="space-key" placeholder="RES" value={key} onChange={(event) => setKey(event.target.value.toUpperCase())} />
+                <Label htmlFor="space-key">{t("key")}</Label>
+                <Input
+                  id="space-key"
+                  placeholder={t("spaceKeyPlaceholder")}
+                  value={key}
+                  onChange={(event) => setKey(event.target.value.toUpperCase())}
+                />
               </div>
               <DialogFooter>
                 <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
-                  Cancel
+                  {t("cancel")}
                 </Button>
                 <Button type="submit" disabled={creating}>
-                  Create space
+                  {t("createSpace")}
                 </Button>
               </DialogFooter>
             </form>

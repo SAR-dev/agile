@@ -33,6 +33,7 @@ export default async function IssuePage({ params }: Props) {
         <IssueView
           ws={data.ws}
           workspaceId={data.workspaceId}
+          aiEnabled={data.aiEnabled}
           issue={data.issue}
           descriptionContent={data.descriptionContent}
           attachments={data.attachments}

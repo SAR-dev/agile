@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -22,17 +23,13 @@ interface ComboboxProps {
 }
 
 /** Searchable single-select. Built on cmdk + Popover. */
-function Combobox({
-  options,
-  value,
-  onValueChange,
-  placeholder = "Select…",
-  searchPlaceholder = "Search…",
-  emptyMessage = "No results found.",
-  className,
-}: ComboboxProps) {
+function Combobox({ options, value, onValueChange, placeholder, searchPlaceholder, emptyMessage, className }: ComboboxProps) {
+  const t = useTranslations("common");
   const [open, setOpen] = useState(false);
   const selected = options.find((option) => option.value === value);
+  const placeholderText = placeholder ?? t("selectPlaceholder");
+  const searchText = searchPlaceholder ?? t("searchPlaceholder");
+  const emptyText = emptyMessage ?? t("noResultsFound");
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -40,21 +37,21 @@ function Combobox({
         <button
           type="button"
           data-slot="combobox-trigger"
-          aria-label={placeholder}
+          aria-label={placeholderText}
           className={cn(
             "flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:border-primary disabled:opacity-50",
             className,
           )}
         >
-          <span className={cn("truncate", !selected && "text-muted-foreground")}>{selected?.label ?? placeholder}</span>
+          <span className={cn("truncate", !selected && "text-muted-foreground")}>{selected?.label ?? placeholderText}</span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
         <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput placeholder={searchText} />
           <CommandList>
-            <CommandEmpty>{emptyMessage}</CommandEmpty>
+            <CommandEmpty>{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem

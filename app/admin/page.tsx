@@ -1,5 +1,6 @@
 import { count, desc, eq, isNotNull } from "drizzle-orm";
 import { Building2, Users } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,6 +19,7 @@ export const instant = false;
 
 export default async function AdminPage() {
   await requireAdminPage();
+  const [t, nav, locale] = await Promise.all([getTranslations("admin"), getTranslations("nav"), getLocale()]);
 
   const [[userTotals], [adminTotals], [deactivatedTotals], [workspaceTotals], [archivedTotals], audit] = await Promise.all([
     db.select({ n: count() }).from(users),
@@ -42,35 +44,40 @@ export default async function AdminPage() {
 
   return (
     <>
-      <ShellBreadcrumb items={["System admin", "Overview"]} />
+      <ShellBreadcrumb items={[nav("systemAdmin"), nav("overview")]} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="System admin" meta="Promote and demote admins with the CLI on the server." />
+        <PageHeader title={nav("systemAdmin")} meta={t("promoteNote")} />
 
         <div className="grid gap-3 sm:grid-cols-2">
           <StatTile
-            label="Users"
+            label={nav("users")}
             icon={<Users />}
             value={userTotals?.n ?? 0}
-            hint={`${adminTotals?.n ?? 0} system admin${adminTotals?.n === 1 ? "" : "s"} · ${deactivatedTotals?.n ?? 0} deactivated`}
+            hint={t("usersHint", { admins: adminTotals?.n ?? 0, deactivated: deactivatedTotals?.n ?? 0 })}
           />
-          <StatTile label="Workspaces" icon={<Building2 />} value={workspaceTotals?.n ?? 0} hint={`${archivedTotals?.n ?? 0} archived`} />
+          <StatTile
+            label={nav("workspaces")}
+            icon={<Building2 />}
+            value={workspaceTotals?.n ?? 0}
+            hint={t("archivedHint", { count: archivedTotals?.n ?? 0 })}
+          />
         </div>
 
         <section aria-labelledby="audit-heading" className="flex flex-col gap-2">
           <h2 id="audit-heading" className="text-lg font-semibold">
-            Recent admin activity
+            {t("recentActivity")}
           </h2>
           {audit.length === 0 ? (
-            <EmptyState title="No admin actions recorded yet. Changes made from these pages and the CLI appear here." />
+            <EmptyState title={t("noAudit")} />
           ) : (
             <div className="rounded-lg border border-border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead>Action</TableHead>
-                    <TableHead>Target</TableHead>
-                    <TableHead className="max-sm:hidden">By</TableHead>
-                    <TableHead className="text-right">When</TableHead>
+                    <TableHead>{t("action")}</TableHead>
+                    <TableHead>{t("target")}</TableHead>
+                    <TableHead className="max-sm:hidden">{t("by")}</TableHead>
+                    <TableHead className="text-right">{t("when")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -82,7 +89,7 @@ export default async function AdminPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground max-sm:hidden">{entry.actorName ?? "CLI"}</TableCell>
                       <TableCell className="text-right text-xs text-muted-foreground">
-                        {formatDateTime(entry.createdAt.toISOString())}
+                        {formatDateTime(entry.createdAt.toISOString(), locale)}
                       </TableCell>
                     </TableRow>
                   ))}

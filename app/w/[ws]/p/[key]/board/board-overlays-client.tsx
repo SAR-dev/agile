@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import type { StatusKey } from "@/components/ui/lozenge";
@@ -15,6 +16,7 @@ type Props = {
 
 /** Create dialog and issue sheet share the board's selected-issue URL state. */
 export function BoardOverlays({ workspaceId, projectKey, createStatus, onCloseCreate, selectedKey, onCloseIssue }: Props) {
+  const t = useTranslations("shell");
   return (
     <>
       <CreateIssueDialog
@@ -25,7 +27,7 @@ export function BoardOverlays({ workspaceId, projectKey, createStatus, onCloseCr
         onOpenChange={(open) => {
           if (!open) onCloseCreate();
         }}
-        trigger={<button type="button" className="sr-only" aria-label="Create issue" />}
+        trigger={<button type="button" className="sr-only" aria-label={t("createIssue")} />}
       />
       <IssueSheet
         workspaceId={workspaceId}

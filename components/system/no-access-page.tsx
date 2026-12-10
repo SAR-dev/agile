@@ -1,5 +1,6 @@
 import { House, ShieldX } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,12 +12,8 @@ type NoAccessPageProps = {
 };
 
 /** 403 page for signed-in users without permission. */
-function NoAccessPage({
-  title = "You don't have access",
-  description = "Ask a workspace owner to invite you, or switch to a workspace you belong to.",
-  homeHref = "/",
-  className,
-}: NoAccessPageProps) {
+function NoAccessPage({ title, description, homeHref = "/", className }: NoAccessPageProps) {
+  const t = useTranslations("system");
   return (
     <div
       data-slot="no-access-page"
@@ -30,13 +27,13 @@ function NoAccessPage({
       </div>
       <div className="flex flex-col gap-1">
         <p className="font-mono text-xs text-muted-foreground">403</p>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <h1 className="text-2xl font-semibold">{title ?? t("noAccessTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{description ?? t("noAccessDescription")}</p>
       </div>
       <Button variant="secondary" asChild>
         <Link href={homeHref}>
           <House className="size-4" aria-hidden="true" />
-          Back to workspace
+          {t("backToWorkspace")}
         </Link>
       </Button>
     </div>

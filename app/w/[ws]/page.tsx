@@ -1,6 +1,7 @@
 import { FileText, Star } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
@@ -15,7 +16,7 @@ import { findUserById } from "@/lib/auth/user";
 import { formatDate } from "@/lib/format/date";
 import * as issueService from "@/lib/issues/service";
 import * as notificationService from "@/lib/notifications/service";
-import { notificationSentence } from "@/lib/notifications/types";
+import { notificationVerbKey } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import * as sprintService from "@/lib/sprints/service";
@@ -33,6 +34,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const [te, t, nav, locale] = await Promise.all([getTranslations("enums"), getTranslations("home"), getTranslations("nav"), getLocale()]);
 
   const [user, projectRows, issues, notifications, spaces, pages, starredProjectIds, starredSpaceIds, activeSprints] = await Promise.all([
     findUserById(ctx.userId),
@@ -72,7 +74,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
       title: issue.title,
       status: issue.status,
       type: issue.type,
-      meta: formatDate(issue.updatedAt),
+      meta: formatDate(issue.updatedAt, locale),
     }));
   const recentPages = pages.slice(0, 3);
   const wikiUpdates = pages.slice(0, 4);
@@ -81,23 +83,21 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Home"]} />
+      <ShellBreadcrumb items={[workspace.name, nav("home")]} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="For you" meta={`Welcome back, ${user?.name.split(" ")[0] ?? user?.name ?? "there"}`} actions={<HomeActions />} />
+        <PageHeader
+          title={t("forYou")}
+          meta={t("welcomeBack", { name: user?.name.split(" ")[0] ?? user?.name ?? t("there") })}
+          actions={<HomeActions />}
+        />
 
         {activeProjects.length === 0 ? (
-          <EmptyState
-            title={
-              workspace.role === "owner"
-                ? "No projects yet. Create your first project to get started."
-                : "No projects yet. Ask an owner to create a project."
-            }
-          />
+          <EmptyState title={workspace.role === "owner" ? t("noProjectsOwner") : t("noProjectsMember")} />
         ) : null}
 
-        <HomeSectionCard title="Assigned to me" meta={`${assigned.length} open`}>
+        <HomeSectionCard title={t("assignedToMe")} meta={t("openCount", { count: assigned.length })}>
           {assigned.length === 0 ? (
-            <p className="px-2 py-3 text-xs text-muted-foreground">Nothing assigned to you right now.</p>
+            <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingAssigned")}</p>
           ) : (
             <div className="flex flex-col gap-3">
               {assignedGroups.map(({ project, issues: groupIssues }) => (
@@ -131,9 +131,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
         </HomeSectionCard>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <HomeSectionCard title="Mentions and replies" meta={`${mentions.length} recent`}>
+          <HomeSectionCard title={t("mentionsAndReplies")} meta={t("recentCount", { count: mentions.length })}>
             {mentions.length === 0 ? (
-              <EmptyState title="No mentions or replies need a response." />
+              <EmptyState title={t("noMentions")} />
             ) : (
               <div className="divide-y divide-border">
                 {mentions.map((notification) => {
@@ -144,12 +144,12 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                       key={notification.id}
                       id={notification.id}
                       actor={notification.actor}
-                      action={notificationSentence(notification.type)}
+                      action={te(notificationVerbKey(notification.type))}
                       projectKey={parsed.projectKey}
                       number={parsed.number}
                       issueTitle={notification.issueTitle ?? ""}
                       excerpt={notification.excerpt ?? undefined}
-                      time={formatDate(notification.createdAt)}
+                      time={formatDate(notification.createdAt, locale)}
                       unread={!notification.read}
                     />
                   );
@@ -158,9 +158,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             )}
           </HomeSectionCard>
 
-          <HomeSectionCard title="Active sprints" meta={`${activeSprints.length} in progress`}>
+          <HomeSectionCard title={t("activeSprints")} meta={t("inProgressCount", { count: activeSprints.length })}>
             {activeSprints.length === 0 ? (
-              <EmptyState title="No active sprints right now." />
+              <EmptyState title={t("noActiveSprints")} />
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {activeSprints.map((sprint) => {
@@ -183,9 +183,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
         </div>
 
         <div className="grid gap-4 lg:grid-cols-3">
-          <HomeSectionCard title="Recently viewed">
+          <HomeSectionCard title={t("recentlyViewed")}>
             {recentIssues.length === 0 && recentPages.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">Nothing viewed yet.</p>
+              <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingViewed")}</p>
             ) : (
               <div className="flex flex-col gap-2">
                 <RecentRows items={recentIssues} />
@@ -208,9 +208,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             )}
           </HomeSectionCard>
 
-          <HomeSectionCard title="Starred" meta="Projects and spaces">
+          <HomeSectionCard title={t("starred")} meta={t("projectsAndSpaces")}>
             {starredProjectRows.length === 0 && starredSpaceRows.length === 0 ? (
-              <EmptyState title="No starred projects or spaces yet." />
+              <EmptyState title={t("noStarred")} />
             ) : (
               <div className="divide-y divide-border">
                 {starredProjectRows.map((project) => (
@@ -239,9 +239,9 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             )}
           </HomeSectionCard>
 
-          <HomeSectionCard title="Recent wiki updates">
+          <HomeSectionCard title={t("recentWikiUpdates")}>
             {wikiUpdates.length === 0 ? (
-              <EmptyState title="No wiki pages updated recently." />
+              <EmptyState title={t("noRecentWiki")} />
             ) : (
               <div className="divide-y divide-border">
                 {wikiUpdates.map((page) => (
@@ -254,8 +254,8 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                       <p className="truncate text-sm">{page.title}</p>
                       <p className="truncate text-xs text-muted-foreground">{spaceNames.get(page.spaceKey) ?? page.spaceName}</p>
                     </div>
-                    <UserAvatar name={page.editorName ?? "Unknown"} id={page.editorId ?? ""} className="size-6" />
-                    <span className="shrink-0 text-xs text-muted-foreground">{formatDate(page.updatedAt)}</span>
+                    <UserAvatar name={page.editorName ?? t("unknown")} id={page.editorId ?? ""} className="size-6" />
+                    <span className="shrink-0 text-xs text-muted-foreground">{formatDate(page.updatedAt, locale)}</span>
                   </Link>
                 ))}
               </div>

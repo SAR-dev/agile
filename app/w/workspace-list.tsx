@@ -2,6 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -57,12 +58,14 @@ function Group({
   label: string;
   searching: boolean;
 }) {
+  const t = useTranslations("workspaces");
+  const nav = useTranslations("nav");
   const [expanded, setExpanded] = React.useState(false);
   // While searching, show every match: hiding a hit behind "Show more" defeats the search.
   const shown = expanded || searching ? items : items.slice(0, GROUP_LIMIT);
   const hidden = items.length - shown.length;
   return (
-    <section className="flex flex-col gap-2" aria-label={title ?? "Workspaces"}>
+    <section className="flex flex-col gap-2" aria-label={title ?? nav("workspaces")}>
       {title ? (
         <h2 className="text-[11px] font-semibold tracking-wide text-muted-foreground">
           {title.toUpperCase()} <span className="tabular-nums">· {items.length}</span>
@@ -75,7 +78,7 @@ function Group({
       </div>
       {hidden > 0 ? (
         <Button type="button" variant="secondary" size="sm" className="w-fit" onClick={() => setExpanded(true)}>
-          Show {hidden} more
+          {t("showMore", { count: hidden })}
         </Button>
       ) : null}
     </section>
@@ -87,6 +90,9 @@ function Group({
  * so a person in dozens of workspaces still lands on a short page. A system admin sees one flat group.
  */
 function WorkspaceList({ workspaces, admin }: { workspaces: readonly PickerWorkspace[]; admin: boolean }) {
+  const t = useTranslations("workspaces");
+  const nav = useTranslations("nav");
+  const te = useTranslations("enums");
   const [query, setQuery] = React.useState("");
   const needle = query.trim().toLowerCase();
   const matches = needle ? workspaces.filter((item) => `${item.name} ${item.slug}`.toLowerCase().includes(needle)) : workspaces;
@@ -99,8 +105,8 @@ function WorkspaceList({ workspaces, admin }: { workspaces: readonly PickerWorks
       {workspaces.length > SEARCH_THRESHOLD ? (
         <Input
           type="search"
-          placeholder="Search workspaces"
-          aria-label="Search workspaces"
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchPlaceholder")}
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -109,19 +115,23 @@ function WorkspaceList({ workspaces, admin }: { workspaces: readonly PickerWorks
 
       {matches.length === 0 ? (
         <EmptyState
-          title="No workspaces match this search."
+          title={t("noMatch")}
           action={
             <Button type="button" variant="secondary" size="sm" onClick={() => setQuery("")}>
-              Clear search
+              {t("clearSearch")}
             </Button>
           }
         />
       ) : admin ? (
-        <Group title={null} items={matches} label="System admin" searching={needle !== ""} />
+        <Group title={null} items={matches} label={nav("systemAdmin")} searching={needle !== ""} />
       ) : (
         <>
-          {owned.length > 0 ? <Group title="Owner" items={owned} label="Owner" searching={needle !== ""} /> : null}
-          {member.length > 0 ? <Group title="Member" items={member} label="Member" searching={needle !== ""} /> : null}
+          {owned.length > 0 ? (
+            <Group title={te("workspaceRole.owner")} items={owned} label={te("workspaceRole.owner")} searching={needle !== ""} />
+          ) : null}
+          {member.length > 0 ? (
+            <Group title={te("workspaceRole.member")} items={member} label={te("workspaceRole.member")} searching={needle !== ""} />
+          ) : null}
         </>
       )}
     </div>

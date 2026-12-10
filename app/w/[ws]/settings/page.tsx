@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
@@ -13,12 +14,13 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const [t, nav] = await Promise.all([getTranslations("workspace"), getTranslations("nav")]);
 
   return (
     <>
-      <ShellBreadcrumb items={["Settings", "General"]} />
+      <ShellBreadcrumb items={[nav("settings"), nav("general")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="General" meta={workspace.name} />
+        <PageHeader title={nav("general")} meta={workspace.name} />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
 
         <section className="rounded-lg border border-border bg-card p-4">
@@ -27,18 +29,16 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
               {workspace.name.slice(0, 2).toUpperCase()}
             </span>
             <span className="flex flex-col gap-0.5">
-              <span className="font-semibold">Workspace icon</span>
-              <span className="text-xs text-muted-foreground">Shown in the workspace switcher and on invites.</span>
+              <span className="font-semibold">{t("workspaceIcon")}</span>
+              <span className="text-xs text-muted-foreground">{t("workspaceIconHint")}</span>
             </span>
           </div>
           <WorkspaceSettingsForm slug={workspace.slug} name={workspace.name} readOnly={workspace.role !== "owner"} />
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
-          <h2 className="mb-1 text-base font-semibold">Workspace lifecycle</h2>
-          <p className="text-sm text-muted-foreground">
-            Workspaces are created and deleted by the server admin. Ask an admin to rename, move or remove this workspace.
-          </p>
+          <h2 className="mb-1 text-base font-semibold">{t("lifecycle")}</h2>
+          <p className="text-sm text-muted-foreground">{t("lifecycleDescription")}</p>
         </section>
       </div>
     </>

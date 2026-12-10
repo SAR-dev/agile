@@ -38,7 +38,7 @@ test("E2: issue fields and formatted description persist after reload", async ({
 
   await choose(page, /^Status:/, "In progress");
   await choose(page, /^Priority:/, "High");
-  await choose(page, /^Issue type:/, "Bug");
+  await choose(page, /^Type:/, "Bug");
   const assigneeName = `Assignee ${Date.now()}`;
   await addMember(`assignee-${Date.now()}@example.test`, assigneeName, "demo", "member");
   // The compact and details pickers both exist at desktop width; only one is visible.

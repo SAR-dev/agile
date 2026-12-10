@@ -1,10 +1,13 @@
+import type { Locale } from "@/i18n/config";
 import type { EmailMessage } from "./index";
+import { createEmailTranslator } from "./translate";
 
 export type InviteEmailInput = {
   workspaceName: string;
   inviterName: string;
   inviteUrl: string;
   expiresInDays: number;
+  locale: Locale;
 };
 
 function escapeHtml(value: string): string {
@@ -13,29 +16,29 @@ function escapeHtml(value: string): string {
 
 /** Plain-text and HTML versions of the workspace invitation email. */
 export function inviteEmail(input: InviteEmailInput): EmailMessage {
+  const t = createEmailTranslator(input.locale, "invite");
   const workspace = escapeHtml(input.workspaceName);
   const inviter = escapeHtml(input.inviterName);
   const url = escapeHtml(input.inviteUrl);
-  const days = escapeHtml(String(input.expiresInDays));
 
   return {
-    subject: `Invitation to ${input.workspaceName}`,
+    subject: t("subject", { workspace: input.workspaceName }),
     text: [
-      `${input.inviterName} invited you to join ${input.workspaceName}.`,
+      t("intro", { inviter: input.inviterName, workspace: input.workspaceName }),
       "",
-      `Open this link to accept the invitation: ${input.inviteUrl}`,
+      t("acceptText", { url: input.inviteUrl }),
       "",
-      `The link expires in ${input.expiresInDays} days and can be used once.`,
+      t("expires", { days: input.expiresInDays }),
       "",
-      "If you were not expecting this invitation, you can safely ignore this email.",
+      t("ignore"),
       "",
     ].join("\n"),
     html: [
       '<div style="font-family: sans-serif; font-size: 14px; line-height: 1.5;">',
-      `<p><strong>${inviter}</strong> invited you to join <strong>${workspace}</strong>.</p>`,
-      `<p><a href="${url}">Accept the invitation</a></p>`,
-      `<p>The link expires in ${days} days and can be used once.</p>`,
-      "<p>If you were not expecting this invitation, you can safely ignore this email.</p>",
+      `<p>${t.rich("introHtml", { inviter, workspace, strong: (chunks: string) => `<strong>${chunks}</strong>` })}</p>`,
+      `<p>${t.rich("acceptHtml", { link: (chunks: string) => `<a href="${url}">${chunks}</a>` })}</p>`,
+      `<p>${t("expires", { days: input.expiresInDays })}</p>`,
+      `<p>${t("ignore")}</p>`,
       "</div>",
       "",
     ].join("\n"),

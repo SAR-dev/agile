@@ -6,7 +6,7 @@
 type JsonMark = { type?: string; attrs?: Record<string, unknown> };
 type JsonNode = { type?: string; text?: string; attrs?: Record<string, unknown>; marks?: JsonMark[]; content?: JsonNode[] };
 
-const BLOCKS_WITH_BLOCKS = new Set(["doc", "listItem", "table", "tableRow", "tableCell", "tableHeader"]);
+const BLOCKS_WITH_BLOCKS = new Set(["doc", "listItem", "table", "tableRow", "tableCell", "tableHeader", "panel"]);
 
 function asNode(value: unknown): JsonNode | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as JsonNode) : null;

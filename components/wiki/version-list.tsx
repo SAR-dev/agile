@@ -1,6 +1,7 @@
 "use client";
 
 import { History, RotateCcw, Split } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -26,18 +27,19 @@ type VersionListProps = {
 };
 
 export function VersionList({ versions, onRestore, onCompare, className }: VersionListProps) {
+  const t = useTranslations("wiki");
   return (
     <div data-slot="version-list" className={cn("flex flex-col gap-2", className)}>
       <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-        <History className="size-4" /> Version history
+        <History className="size-4" /> {t("versionHistory")}
       </p>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>VERSION</TableHead>
-            <TableHead>SAVED</TableHead>
-            <TableHead>AUTHOR</TableHead>
-            <TableHead>ACTIONS</TableHead>
+            <TableHead>{t("version")}</TableHead>
+            <TableHead>{t("savedAt")}</TableHead>
+            <TableHead>{t("author")}</TableHead>
+            <TableHead>{t("actionsColumn")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -46,7 +48,7 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
               <TableCell>
                 <span className="flex items-center gap-2 font-medium">
                   {version.label}
-                  {version.current ? <Lozenge>Current</Lozenge> : null}
+                  {version.current ? <Lozenge>{t("current")}</Lozenge> : null}
                 </span>
                 {version.summary ? <span className="block text-xs text-muted-foreground">{version.summary}</span> : null}
               </TableCell>
@@ -63,7 +65,7 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={`Compare ${version.label} with current version`}
+                    aria-label={t("compareAria", { label: version.label })}
                     onClick={() => onCompare?.(version.id)}
                   >
                     <Split className="size-4" />
@@ -73,7 +75,7 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Restore ${version.label}`}
+                      aria-label={t("restoreAria", { label: version.label })}
                       onClick={() => onRestore?.(version.id)}
                     >
                       <RotateCcw className="size-4" />

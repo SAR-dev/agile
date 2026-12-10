@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -23,8 +24,6 @@ const SAMPLE_MEMBERS: readonly Member[] = [
   { id: "u-mira", name: "Mira Patel", email: "mira@acme.dev", role: "member" },
 ];
 
-const ROLE_LABELS: Record<MemberRole, string> = { owner: "Owner", member: "Member" };
-
 /** Workspace members for Settings > Members. Local state keeps the prototype interactive. */
 export function MembersTable({
   members = SAMPLE_MEMBERS,
@@ -38,7 +37,11 @@ export function MembersTable({
   /** Rendered inside the card under the rows, e.g. `Pagination`. */
   footer?: React.ReactNode;
 }) {
+  const t = useTranslations("workspace");
+  const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly Member[]>(members);
+  const roles: MemberRole[] = ["owner", "member"];
+  const roleLabel = (role: MemberRole) => (role === "owner" ? e("workspaceRole.owner") : e("workspaceRole.member"));
 
   const changeRole = (id: string, value: string) => {
     const role: MemberRole = value === "owner" ? "owner" : "member";
@@ -56,10 +59,10 @@ export function MembersTable({
       <Table containerClassName="max-h-[640px] overflow-y-auto">
         <TableHeader sticky>
           <TableRow className="hover:bg-transparent">
-            <TableHead>MEMBER</TableHead>
-            <TableHead>ROLE</TableHead>
+            <TableHead>{t("columnMember")}</TableHead>
+            <TableHead>{t("columnRole")}</TableHead>
             <TableHead>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t("actions")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -77,20 +80,26 @@ export function MembersTable({
               </TableCell>
               <TableCell className="w-32">
                 <Select value={member.role} onValueChange={(value) => changeRole(member.id, value)}>
-                  <SelectTrigger id={`member-role-${member.id}`} aria-label={`Role for ${member.name}`} className="w-28">
+                  <SelectTrigger id={`member-role-${member.id}`} aria-label={t("roleFor", { name: member.name })} className="w-28">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(Object.keys(ROLE_LABELS) as MemberRole[]).map((role) => (
+                    {roles.map((role) => (
                       <SelectItem key={role} value={role}>
-                        {ROLE_LABELS[role]}
+                        {roleLabel(role)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </TableCell>
               <TableCell className="text-right">
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${member.name}`} onClick={() => remove(member.id)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("removeMember", { name: member.name })}
+                  onClick={() => remove(member.id)}
+                >
                   <Trash2 className="size-4" />
                 </Button>
               </TableCell>

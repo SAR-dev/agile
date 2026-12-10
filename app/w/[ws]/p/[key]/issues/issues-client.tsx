@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { createIssueAction } from "@/app/actions/issues";
@@ -54,17 +55,15 @@ type Props = {
 };
 
 const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Points", "Labels", "Updated"];
-const SAVED: SavedFilter[] = [
-  { id: "mine", label: "My open issues" },
-  { id: "blocked", label: "Blocked issues" },
-  { id: "bugs", label: "Bugs" },
-];
 const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
 /** Filterable, sortable issue table backed by the real issue list. */
 export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, people, sprints, labels }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useTranslations("issuesPage");
+  const ti = useTranslations("issues");
+  const te = useTranslations("enums");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<string[]>([]);
   const [sort, setSort] = useState("Updated");
@@ -74,12 +73,32 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
   const [selected, setSelected] = useState<string[]>([]);
   const currentUserId = people[0]?.id ?? "";
 
+  const columnLabels: Record<string, string> = {
+    Key: t("columnKey"),
+    Title: t("columnTitle"),
+    Type: t("columnType"),
+    Status: t("columnStatus"),
+    Priority: t("columnPriority"),
+    Assignee: t("columnAssignee"),
+    Sprint: t("columnSprint"),
+    Points: t("columnPoints"),
+    Labels: t("columnLabels"),
+    Updated: t("columnUpdated"),
+  };
+  const columnLabel = (column: string) => columnLabels[column] ?? column;
+  const columnId = (label: string) => COLUMNS.find((column) => columnLabel(column) === label) ?? label;
+
+  const savedFilters: SavedFilter[] = [
+    { id: "mine", label: t("savedMine") },
+    { id: "blocked", label: t("savedBlocked") },
+    { id: "bugs", label: t("savedBugs") },
+  ];
   const chips: FilterChip[] = [
-    { id: "open", label: "Open", active: active.includes("open") },
-    { id: "mine", label: "Only my issues", active: active.includes("mine") },
-    { id: "blocked", label: "Blocked", active: active.includes("blocked") },
-    { id: "high", label: "High priority", active: active.includes("high") },
-    { id: "bug", label: "Bugs", active: active.includes("bug") },
+    { id: "open", label: t("chipOpen"), active: active.includes("open") },
+    { id: "mine", label: t("chipMine"), active: active.includes("mine") },
+    { id: "blocked", label: t("chipBlocked"), active: active.includes("blocked") },
+    { id: "high", label: t("chipHigh"), active: active.includes("high") },
+    { id: "bug", label: t("chipBugs"), active: active.includes("bug") },
   ];
   const visible = rows.filter((issue) => {
     const text = query.trim().toLowerCase();
@@ -97,10 +116,10 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
     return b.number - a.number;
   });
   const groupLabel = (issue: IssueRow) => {
-    if (groupBy === "Status") return issue.status.replace("_", " ");
-    if (groupBy === "Assignee") return issue.assignee?.name ?? "Unassigned";
-    if (groupBy === "Epic") return issue.epicTitle ?? "No epic";
-    return "All issues";
+    if (groupBy === "Status") return te(`issueStatus.${issue.status}`);
+    if (groupBy === "Assignee") return issue.assignee?.name ?? ti("unassigned");
+    if (groupBy === "Epic") return issue.epicTitle ?? t("noEpic");
+    return t("allIssues");
   };
   const groups: { label: string; issues: IssueRow[] }[] = [];
   const byLabel = new Map<string, IssueRow[]>();
@@ -125,7 +144,7 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
       toast.error(result.error.message);
       return;
     }
-    toast.success("Issue created");
+    toast.success(t("issueCreated"));
     router.refresh();
   };
   const parents: ParentOption[] = rows
@@ -135,9 +154,9 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Button type="button" onClick={() => setCreateOpen(true)}>
-          Create issue
+          {ti("createIssue")}
         </Button>
-        <span className="text-xs text-muted-foreground">Select a row to open the issue panel.</span>
+        <span className="text-xs text-muted-foreground">{t("selectRowHint")}</span>
       </div>
       <FilterBar
         query={query}
@@ -148,12 +167,13 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
         onSortChange={setSort}
         groupBy={groupBy}
         onGroupByChange={setGroupBy}
-        columns={COLUMNS}
-        hiddenColumns={hidden}
-        onToggleColumn={(column) =>
-          setHidden((prev) => (prev.includes(column) ? prev.filter((item) => item !== column) : [...prev, column]))
-        }
-        savedFilters={SAVED}
+        columns={COLUMNS.map(columnLabel)}
+        hiddenColumns={hidden.map(columnLabel)}
+        onToggleColumn={(column) => {
+          const id = columnId(column);
+          setHidden((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+        }}
+        savedFilters={savedFilters}
         onApplySaved={(id) => setActive(id === "mine" ? ["mine", "open"] : [id])}
         onApplyFilterState={({ chips, query: savedQuery }) => {
           setActive(chips);
@@ -170,7 +190,7 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
       />
       {sorted.length === 0 ? (
         <EmptyState
-          title="No issues match these filters"
+          title={t("noMatch")}
           action={
             <Button
               type="button"
@@ -179,7 +199,7 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
                 setActive([]);
               }}
             >
-              Clear filters
+              {t("clearFilters")}
             </Button>
           }
         />
@@ -189,21 +209,21 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
             <TableRow>
               <TableHead className="w-8">
                 <Checkbox
-                  aria-label="Select all issues"
+                  aria-label={t("selectAll")}
                   checked={sorted.length > 0 && selected.length === sorted.length}
                   onCheckedChange={(value) => setSelected(value === true ? sorted.map((issue) => issue.id) : [])}
                 />
               </TableHead>
-              {show("Key") ? <TableHead>Key</TableHead> : null}
-              {show("Title") ? <TableHead>Summary</TableHead> : null}
-              {show("Type") ? <TableHead>Type</TableHead> : null}
-              {show("Status") ? <TableHead>Status</TableHead> : null}
-              {show("Priority") ? <TableHead>Priority</TableHead> : null}
-              {show("Assignee") ? <TableHead>Assignee</TableHead> : null}
-              {show("Sprint") ? <TableHead>Sprint</TableHead> : null}
-              {show("Points") ? <TableHead>Points</TableHead> : null}
-              {show("Labels") ? <TableHead>Labels</TableHead> : null}
-              {show("Updated") ? <TableHead>Updated</TableHead> : null}
+              {show("Key") ? <TableHead>{t("columnKey")}</TableHead> : null}
+              {show("Title") ? <TableHead>{t("columnSummary")}</TableHead> : null}
+              {show("Type") ? <TableHead>{t("columnType")}</TableHead> : null}
+              {show("Status") ? <TableHead>{t("columnStatus")}</TableHead> : null}
+              {show("Priority") ? <TableHead>{t("columnPriority")}</TableHead> : null}
+              {show("Assignee") ? <TableHead>{t("columnAssignee")}</TableHead> : null}
+              {show("Sprint") ? <TableHead>{t("columnSprint")}</TableHead> : null}
+              {show("Points") ? <TableHead>{t("columnPoints")}</TableHead> : null}
+              {show("Labels") ? <TableHead>{t("columnLabels")}</TableHead> : null}
+              {show("Updated") ? <TableHead>{t("columnUpdated")}</TableHead> : null}
             </TableRow>
           </TableHeader>
           {groups.map((group) => (
@@ -223,12 +243,12 @@ export function IssuesContent({ workspaceId, projectKey, rows, selectedDetail, p
                     if (event.key === "Enter") openIssue(issue);
                   }}
                   tabIndex={0}
-                  aria-label={`Open ${issue.key}: ${issue.title}`}
+                  aria-label={ti("openIssue", { key: issue.key, title: issue.title })}
                   className="cursor-pointer"
                 >
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <Checkbox
-                      aria-label={`Select ${issue.key}`}
+                      aria-label={t("selectIssue", { key: issue.key })}
                       checked={selected.includes(issue.id)}
                       onCheckedChange={(value) =>
                         setSelected((current) => (value === true ? [...current, issue.id] : current.filter((id) => id !== issue.id)))

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDateTime } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -26,12 +27,13 @@ export default async function WikiPageHistory({
     wikiService.getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
     wikiService.listVersions(ctx, workspace.id, spaceParam, pageId).catch(() => [] as wikiService.VersionView[]),
   ]);
+  const [t, nav, locale] = await Promise.all([getTranslations("wikiPage"), getTranslations("nav"), getLocale()]);
 
   const history: HistoryVersion[] = versions.map((version, index) => ({
     id: version.id,
     versionNumber: version.versionNumber,
-    label: `Version ${version.versionNumber}`,
-    savedAt: formatDateTime(version.createdAt),
+    label: t("versionLabel", { number: version.versionNumber }),
+    savedAt: formatDateTime(version.createdAt, locale),
     authorId: version.authorId,
     author: version.author,
     summary: version.message ?? undefined,
@@ -40,7 +42,7 @@ export default async function WikiPageHistory({
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name, page.title, "History"]} />
+      <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name, page.title, t("history")]} />
       <HistoryClient
         workspaceSlug={ws}
         workspaceId={workspace.id}

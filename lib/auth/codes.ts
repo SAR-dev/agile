@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { loginCodes, users } from "@/db/schema/identity";
+import { defaultLocale, type Locale } from "@/i18n/config";
 import { codeHash, newToken, safeEqualHex, sha256Hex } from "@/lib/auth/crypto";
 import { sendLoginCode } from "@/lib/auth/mail";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
@@ -29,7 +30,7 @@ function normalize(email: string): string {
 }
 
 /** Always resolves to void: unknown emails get no row and no email, but the same response. */
-export async function requestLoginCode(email: string, ip: string): Promise<void> {
+export async function requestLoginCode(email: string, ip: string, locale: Locale = defaultLocale): Promise<void> {
   const address = normalize(email);
   await checkRateLimit(`login:email:${address}`, 5, HOUR_MS);
   await checkRateLimit(`login:ip:${ip}`, 20, HOUR_MS);
@@ -53,7 +54,7 @@ export async function requestLoginCode(email: string, ip: string): Promise<void>
       ip,
     });
   });
-  await sendLoginCode(address, code, magicToken);
+  await sendLoginCode(address, code, magicToken, locale);
 }
 
 /** A new code invalidates older ones, but no more than one per minute. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDownUp, Bookmark, Columns3, Rows3, Search, SlidersHorizontal } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -87,6 +88,7 @@ function useValue<T>(external: T | undefined, fallback: T) {
 
 /** Dense issue-list toolbar: search, filter chips, sort, group, columns, saved filters. */
 function FilterBar(props: FilterBarProps) {
+  const t = useTranslations("issues");
   const [query, setQuery] = useValue(props.query, "");
   const [sort, setSort] = useValue(props.sort, "Updated");
   const [groupBy, setGroupBy] = useValue(props.groupBy, "None");
@@ -98,6 +100,27 @@ function FilterBar(props: FilterBarProps) {
   const [saveOpen, setSaveOpen] = React.useState(false);
   const [saveName, setSaveName] = React.useState("");
   const storageKey = props.storageKey;
+  // The picked value stays the canonical English id (callers compare against it);
+  // only what the menu shows is translated.
+  const sortLabels: Record<string, string> = {
+    Updated: t("filterSortUpdated"),
+    Created: t("filterSortCreated"),
+    Priority: t("filterSortPriority"),
+    "Due date": t("filterSortDueDate"),
+  };
+  const groupLabels: Record<string, string> = {
+    None: t("filterGroupNone"),
+    Status: t("filterGroupStatus"),
+    Assignee: t("filterGroupAssignee"),
+    Epic: t("filterGroupEpic"),
+  };
+  const columnLabels: Record<string, string> = {
+    Key: t("filterColumnKey"),
+    Summary: t("filterColumnSummary"),
+    Status: t("filterColumnStatus"),
+    Assignee: t("filterColumnAssignee"),
+    Points: t("filterColumnPoints"),
+  };
 
   // Load this bar's saved filters after mount (localStorage is client-only).
   React.useEffect(() => {
@@ -131,8 +154,8 @@ function FilterBar(props: FilterBarProps) {
       <div className="relative min-w-48 flex-1 sm:max-w-72">
         <Search className="absolute top-1.5 left-2.5 size-4 text-muted-foreground" />
         <Input
-          aria-label="Search issues"
-          placeholder="Search issues"
+          aria-label={t("searchIssues")}
+          placeholder={t("searchIssues")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -141,8 +164,8 @@ function FilterBar(props: FilterBarProps) {
           className="h-7 pl-8 text-xs"
         />
       </div>
-      <Button type="button" variant="secondary" size="sm" aria-label="More filters">
-        <SlidersHorizontal className="size-4" /> Filters
+      <Button type="button" variant="secondary" size="sm" aria-label={t("filterMoreFilters")}>
+        <SlidersHorizontal className="size-4" /> {t("filterFilters")}
       </Button>
       {filters.map((chip) => (
         <button
@@ -164,11 +187,11 @@ function FilterBar(props: FilterBarProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="secondary" size="sm">
-              <ArrowDownUp className="size-4" /> Sort: {sort}
+              <ArrowDownUp className="size-4" /> {t("filterSort", { value: sortLabels[sort] ?? sort })}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("filterSortBy")}</DropdownMenuLabel>
             {SORTS.map((item) => (
               <DropdownMenuItem
                 key={item}
@@ -177,7 +200,7 @@ function FilterBar(props: FilterBarProps) {
                   props.onSortChange?.(item);
                 }}
               >
-                {item}
+                {sortLabels[item] ?? item}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -185,11 +208,11 @@ function FilterBar(props: FilterBarProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="secondary" size="sm">
-              <Rows3 className="size-4" /> Group: {groupBy}
+              <Rows3 className="size-4" /> {t("filterGroup", { value: groupLabels[groupBy] ?? groupBy })}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Group by</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("filterGroupBy")}</DropdownMenuLabel>
             {GROUPS.map((item) => (
               <DropdownMenuItem
                 key={item}
@@ -198,7 +221,7 @@ function FilterBar(props: FilterBarProps) {
                   props.onGroupByChange?.(item);
                 }}
               >
-                {item}
+                {groupLabels[item] ?? item}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -206,11 +229,11 @@ function FilterBar(props: FilterBarProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="secondary" size="sm">
-              <Columns3 className="size-4" /> Columns
+              <Columns3 className="size-4" /> {t("filterColumns")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("filterVisibleColumns")}</DropdownMenuLabel>
             {columns.map((column) => (
               <DropdownMenuCheckboxItem
                 key={column}
@@ -220,7 +243,7 @@ function FilterBar(props: FilterBarProps) {
                   props.onToggleColumn?.(column);
                 }}
               >
-                {column}
+                {columnLabels[column] ?? column}
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuContent>
@@ -228,12 +251,12 @@ function FilterBar(props: FilterBarProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="secondary" size="sm">
-              <Bookmark className="size-4" /> Saved
+              <Bookmark className="size-4" /> {t("filterSaved")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Saved filters</DropdownMenuLabel>
-            {saved.length === 0 && stored.length === 0 ? <DropdownMenuItem disabled>No saved filters</DropdownMenuItem> : null}
+            <DropdownMenuLabel>{t("filterSavedFilters")}</DropdownMenuLabel>
+            {saved.length === 0 && stored.length === 0 ? <DropdownMenuItem disabled>{t("filterNoSaved")}</DropdownMenuItem> : null}
             {saved.map((filter) => (
               <DropdownMenuItem key={filter.id} onSelect={() => props.onApplySaved?.(filter.id)}>
                 {filter.label}
@@ -245,19 +268,19 @@ function FilterBar(props: FilterBarProps) {
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setSaveOpen(true)}>Save current filter…</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setSaveOpen(true)}>{t("filterSaveCurrent")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Save current filter</DialogTitle>
-            <DialogDescription>Stores the active chips and search text in this browser.</DialogDescription>
+            <DialogTitle>{t("filterSaveTitle")}</DialogTitle>
+            <DialogDescription>{t("filterSaveDescription")}</DialogDescription>
           </DialogHeader>
           <Input
-            aria-label="Filter name"
-            placeholder="e.g. My open bugs"
+            aria-label={t("filterNameAria")}
+            placeholder={t("filterNamePlaceholder")}
             value={saveName}
             onChange={(event) => setSaveName(event.target.value)}
             onKeyDown={(event) => {
@@ -266,10 +289,10 @@ function FilterBar(props: FilterBarProps) {
           />
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => setSaveOpen(false)}>
-              Cancel
+              {t("cancel")}
             </Button>
             <Button type="button" onClick={saveCurrent} disabled={!saveName.trim()}>
-              Save
+              {t("save")}
             </Button>
           </DialogFooter>
         </DialogContent>

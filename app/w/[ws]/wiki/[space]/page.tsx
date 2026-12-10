@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import type { WikiTemplate } from "@/components/wiki/template-picker";
 import { formatDate } from "@/lib/format/date";
@@ -23,10 +24,13 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [space, tree, templates] = await Promise.all([
+  const [space, tree, templates, nav, tc, locale] = await Promise.all([
     wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     wikiService.listTree(ctx, workspace.id, spaceParam).catch(() => [] as wikiService.PageNode[]),
     wikiService.listTemplates(ctx, workspace.id),
+    getTranslations("nav"),
+    getTranslations("common"),
+    getLocale(),
   ]);
 
   const pages: OverviewPage[] = tree.map((node) => ({
@@ -35,9 +39,9 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
     parentId: node.parentId ?? undefined,
     archived: node.archived,
     excerpt: node.excerpt ?? "",
-    author: node.editor?.name ?? "Unknown",
+    author: node.editor?.name ?? tc("unknown"),
     authorId: node.editor?.id ?? "",
-    updated: formatDate(node.updatedAt),
+    updated: formatDate(node.updatedAt, locale),
     updatedAt: node.updatedAt,
   }));
   const templateItems: WikiTemplate[] = templates.map((template) => ({
@@ -49,7 +53,7 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name]} />
+      <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name]} />
       <SpaceOverviewClient
         workspaceSlug={ws}
         workspaceId={workspace.id}

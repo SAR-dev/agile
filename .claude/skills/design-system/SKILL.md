@@ -18,29 +18,31 @@ Warm Paper is the only visual system: this skill wins on color, font, radius and
 
 ## Tokens (all live in `app/globals.css`; use token classes, never raw hex)
 
-| Use                          | Class                                                                     | Value                                   |
-| ---------------------------- | ------------------------------------------------------------------------- | --------------------------------------- |
-| Page background              | `bg-background`                                                           | `#FBFAF7`                               |
-| Cards, inputs, popovers      | `bg-card`, `bg-popover`                                                   | `#FFFFFF`                               |
-| Sidebar, column/section fill | `bg-sidebar`, `bg-muted`                                                  | `#F7F4EE`                               |
-| Rail, hover, secondary       | `bg-rail`, `bg-accent`, `bg-secondary`                                    | `#F1EDE5`                               |
-| Borders                      | `border-border` / `border-border-strong`                                  | `#E3DDD0` / `#D3CBBB`                   |
-| Text / muted text            | `text-foreground` / `text-muted-foreground`                               | `#2B2622` / `#6F655B`                   |
-| Primary (teal)               | `bg-primary`, hover `bg-primary-strong`                                   | `#0F766E` / `#0B5F58`                   |
-| Selected nav, subtle button  | `bg-primary-subtle text-primary-strong`                                   | `#E6F2F0`                               |
-| Danger                       | `bg-destructive`, `text-destructive`                                      | `#C9372C`                               |
-| Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green                     |
-| Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted                     |
-| Issue type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple              |
-| Rail icon, neutral lozenge   | `text-rail-foreground`, `text-neutral-strong`                             | `#6B6157` / `#5C5249`                   |
-| Danger lozenge               | `bg-danger-subtle text-danger-strong`                                     | `#FBE4E1` / `#9B2A20`                   |
-| Avatar tints                 | `bg-avatar-1` to `bg-avatar-6` (`UserAvatar` hashes the user id)          | soft amber / mint / blue / pink / lilac |
+| Use                          | Class                                                                     | Value                                               |
+| ---------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
+| Page background              | `bg-background`                                                           | `#FBFAF7`                                           |
+| Cards, inputs, popovers      | `bg-card`, `bg-popover`                                                   | `#FFFFFF`                                           |
+| Sidebar, column/section fill | `bg-sidebar`, `bg-muted`                                                  | `#F7F4EE`                                           |
+| Rail, hover, secondary       | `bg-rail`, `bg-accent`, `bg-secondary`                                    | `#F1EDE5`                                           |
+| Borders                      | `border-border` / `border-border-strong`                                  | `#E3DDD0` / `#D3CBBB`                               |
+| Text / muted text            | `text-foreground` / `text-muted-foreground`                               | `#2B2622` / `#6F655B`                               |
+| Primary (teal)               | `bg-primary`, hover `bg-primary-strong`                                   | `#0F766E` / `#0B5F58`                               |
+| Selected nav, subtle button  | `bg-primary-subtle text-primary-strong`                                   | `#E6F2F0`                                           |
+| Danger                       | `bg-destructive`, `text-destructive`                                      | `#C9372C`                                           |
+| Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green                                 |
+| Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted                                 |
+| Issue type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple                          |
+| Rail icon, neutral lozenge   | `text-rail-foreground`, `text-neutral-strong`                             | `#6B6157` / `#5C5249`                               |
+| Danger lozenge               | `bg-danger-subtle text-danger-strong`                                     | `#FBE4E1` / `#9B2A20`                               |
+| Avatar tints                 | `bg-avatar-1` to `bg-avatar-6` (`UserAvatar` hashes the user id)          | soft amber / mint / blue / pink / lilac             |
+| Panel kinds                  | `--panel-{info,note,success,warning,error}-{bg,border,fg}`                | blue / amber / green / orange / red, glyph + colour |
 
 Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`, add a row above. Do not add colors inside components.
 
 ## Type
 
 - Fonts: IBM Plex Sans (UI) and IBM Plex Mono (issue keys, shortcuts, code), self-hosted via `@fontsource` imported in `app/layout.tsx`. Do not add Google Fonts or `next/font/google` (the build must work offline).
+- Japanese: IBM Plex has no Japanese glyphs, so `--font-sans` in `app/globals.css` appends a system CJK stack (`Hiragino Sans`, `Yu Gothic UI`, `Noto Sans JP`, Meiryo). No Japanese web font is bundled. `:lang(ja)` rules give body text a looser line height, `overflow-wrap: anywhere`, and cancel uppercase/letter-spacing utilities. Check both languages at 1280px and 390px; Japanese changes line breaks and button widths.
 - `html` stays 16px so spacing utilities are true pixels (`h-8` = 32px). Text sizes are remapped: `text-xs` 12 (meta), `text-sm` 13 (body, default), `text-base` 14, `text-lg` 16, `text-xl` 20, `text-2xl` 22. Labels are `text-[11px]`.
 - Weights: 400 body, 500 controls and buttons, 600 headings and active nav. Headings: page title `text-2xl`, section `text-lg`, panel `text-base`.
 - Issue keys: always `<IssueKey>` (mono, muted), which uses `formatIssueKey()`.

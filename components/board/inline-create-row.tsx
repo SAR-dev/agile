@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,8 @@ type InlineCreateRowProps = {
 };
 
 /** Dashed placeholder that turns into a titled input; Enter creates, Escape cancels. */
-function InlineCreateRow({ placeholder = "Issue title", projectKey = "ENG", onCreate, className }: InlineCreateRowProps) {
+function InlineCreateRow({ placeholder, projectKey = "ENG", onCreate, className }: InlineCreateRowProps) {
+  const t = useTranslations("board");
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
 
@@ -39,7 +41,7 @@ function InlineCreateRow({ placeholder = "Issue title", projectKey = "ENG", onCr
         onClick={() => setEditing(true)}
         className={cn("h-8 w-full justify-center border border-dashed border-border-strong text-muted-foreground", className)}
       >
-        + Create
+        {t("create")}
       </Button>
     );
   }
@@ -49,8 +51,8 @@ function InlineCreateRow({ placeholder = "Issue title", projectKey = "ENG", onCr
       <span className="font-mono text-xs text-muted-foreground">{projectKey}</span>
       <Input
         autoFocus
-        aria-label="New issue title"
-        placeholder={placeholder}
+        aria-label={t("newIssueTitle")}
+        placeholder={placeholder ?? t("issueTitlePlaceholder")}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         onKeyDown={(event) => {
@@ -58,10 +60,10 @@ function InlineCreateRow({ placeholder = "Issue title", projectKey = "ENG", onCr
         }}
       />
       <Button size="sm" type="submit" disabled={!title.trim()}>
-        Create
+        {t("createIssue")}
       </Button>
       <Button size="sm" type="button" variant="ghost" onClick={cancel}>
-        Cancel
+        {t("cancel")}
       </Button>
     </form>
   );
