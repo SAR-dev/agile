@@ -18,18 +18,10 @@ import { FieldRow } from "@/components/issues/field-row";
 import { InlineTitle } from "@/components/issues/inline-title";
 import type { LinkGroup } from "@/components/issues/linked-issues";
 import type { MentionMember } from "@/components/issues/mention-popover";
-import {
-  AssigneePicker,
-  type IssuePerson,
-  type LabelOption,
-  LabelsPicker,
-  type ParentOption,
-  PriorityPicker,
-  type SprintOption,
-  SprintPicker,
-  StatusPicker,
-  TypePicker,
-} from "@/components/issues/pickers";
+import { AssigneePicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
+import { PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
+import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { WatchButton } from "@/components/issues/watch-button";
 import { Button } from "@/components/ui/button";
 import { IssueKey, type IssueType, type Priority, TypeDot } from "@/components/ui/issue-meta";

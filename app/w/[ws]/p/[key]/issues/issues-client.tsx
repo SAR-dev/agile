@@ -11,8 +11,15 @@ import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
-import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers";
-import { toIssueType, toPriority, toStatus } from "@/components/issues/pickers";
+import {
+  type IssuePerson,
+  type LabelOption,
+  type ParentOption,
+  type SprintOption,
+  toIssueType,
+  toPriority,
+  toStatus,
+} from "@/components/issues/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

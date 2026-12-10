@@ -8,7 +8,7 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format/bytes";
 import { cn } from "@/lib/utils";
-import type { IssuePerson } from "./pickers";
+import type { IssuePerson } from "./pickers/types";
 
 export type Attachment = {
   id: string;

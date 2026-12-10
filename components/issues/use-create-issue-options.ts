@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createIssueOptionsAction } from "@/app/actions/issues";
-import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers/types";
 
 export type CreateIssueOptionsData = {
   projects: { key: string; name: string }[];

@@ -18,7 +18,7 @@ import { clearDraft, type NewIssueDraft, workspaceSlugFromPath } from "./create-
 import { CreateIssueFields } from "./create-issue-fields";
 import { CreateIssueStagedFiles } from "./create-issue-staged-files";
 import { useIssueRefresh } from "./issue-refresh";
-import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers/types";
 import { useCreateIssueForm } from "./use-create-issue-form";
 import { useCreateIssueOptions } from "./use-create-issue-options";
 

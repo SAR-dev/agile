@@ -1,5 +1,5 @@
 import type { LinkableIssue } from "@/components/issues/link-issue-dialog";
-import type { IssuePerson } from "@/components/issues/pickers";
+import type { IssuePerson } from "@/components/issues/pickers/types";
 
 /** Fixture people for the showcase only — real screens pass workspace members. */
 export const DEMO_PEOPLE: IssuePerson[] = [

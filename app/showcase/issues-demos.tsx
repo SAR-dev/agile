@@ -14,17 +14,10 @@ import { InlineTitle } from "@/components/issues/inline-title";
 import { IssueChip } from "@/components/issues/issue-chip";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
-import {
-  AssigneePicker,
-  DueDatePicker,
-  EstimatePicker,
-  LabelsPicker,
-  ParentPicker,
-  PriorityPicker,
-  SprintPicker,
-  StatusPicker,
-  TypePicker,
-} from "@/components/issues/pickers";
+import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
+import { AssigneePicker, ParentPicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
+import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
+import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
 import { WatchButton, WatcherAvatars } from "@/components/issues/watch-button";
 import { Button } from "@/components/ui/button";
 import { formatIssueKey } from "@/lib/utils";

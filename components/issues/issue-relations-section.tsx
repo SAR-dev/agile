@@ -10,7 +10,7 @@ import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
-import { toIssueType, toStatus } from "@/components/issues/pickers";
+import { toIssueType, toStatus } from "@/components/issues/pickers/types";
 import type { IssueDetail } from "@/lib/issues/service";
 import { formatIssueKey } from "@/lib/utils";
 

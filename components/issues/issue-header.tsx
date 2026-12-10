@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { archiveIssueAction } from "@/app/actions/issues";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { InlineTitle } from "@/components/issues/inline-title";
-import { toIssueType } from "@/components/issues/pickers";
+import { toIssueType } from "@/components/issues/pickers/types";
 import { WatchButton } from "@/components/issues/watch-button";
 import {
   AlertDialog,

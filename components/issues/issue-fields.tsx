@@ -7,24 +7,19 @@ import { setIssueStatusAction, updateIssueAction } from "@/app/actions/issues";
 import { createLabelAction } from "@/app/actions/projects";
 import { FieldRow } from "@/components/issues/field-row";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
+import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
+import { AssigneePicker, ParentPicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
+import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
+import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
 import {
-  AssigneePicker,
-  DueDatePicker,
-  EstimatePicker,
   type IssuePerson,
   type LabelOption,
-  LabelsPicker,
   type ParentOption,
-  ParentPicker,
-  PriorityPicker,
   type SprintOption,
-  SprintPicker,
-  StatusPicker,
-  TypePicker,
   toIssueType,
   toPriority,
   toStatus,
-} from "@/components/issues/pickers";
+} from "@/components/issues/pickers/types";
 import { WatcherAvatars } from "@/components/issues/watch-button";
 import { UserAvatar } from "@/components/ui/avatar";
 import { formatDate } from "@/lib/format/date";

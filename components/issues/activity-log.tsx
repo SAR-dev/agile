@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
-import type { IssuePerson } from "./pickers";
+import type { IssuePerson } from "./pickers/types";
 
 export type ActivityEvent = {
   id: string;

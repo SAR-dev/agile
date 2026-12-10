@@ -8,7 +8,9 @@ import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
-import { AssigneePicker, EstimatePicker, LabelsPicker, ParentPicker, SprintPicker } from "./pickers";
+import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
+import { EstimatePicker } from "./pickers/enum-pickers";
+import { LabelsPicker } from "./pickers/labels-picker";
 import type { CreateIssueOptionsData } from "./use-create-issue-options";
 
 function EditorLoading() {

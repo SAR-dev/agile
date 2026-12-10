@@ -8,7 +8,7 @@ import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
 import { cn, formatIssueKey } from "@/lib/utils";
-import type { IssuePerson } from "./pickers";
+import type { IssuePerson } from "./pickers/types";
 
 export type ChildIssue = {
   id: string;

@@ -14,7 +14,7 @@ import { IssueMentionedIn } from "@/components/issues/issue-mentioned-in";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { IssueRelationsSection } from "@/components/issues/issue-relations-section";
 import type { MentionMember } from "@/components/issues/mention-popover";
-import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { useIssueDescriptionDraft } from "@/components/issues/use-issue-description-draft";
 import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
 import type { EditorJson } from "@/components/wiki/editor-shell";
