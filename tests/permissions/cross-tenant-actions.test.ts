@@ -14,6 +14,7 @@ import * as wikiPages from "@/app/actions/wiki-pages";
 import * as wikiSpaces from "@/app/actions/wiki-spaces";
 
 const wiki = { ...wikiSpaces, ...wikiPages, ...wikiComments };
+
 import * as workspaces from "@/app/actions/workspaces";
 import { db } from "@/db/index";
 import { issues as issueTable } from "@/db/schema/issues";
