@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -10,9 +11,7 @@ interface CalendarProps {
   className?: string;
 }
 
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
-const MONTH_FORMAT = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
-const FULL_DATE_FORMAT = new Intl.DateTimeFormat("en-US", { dateStyle: "long" });
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 /** Deterministic SSR fallback; replaced with the real month in an effect after mount. */
 const FALLBACK_MONTH = Date.UTC(2026, 0, 1);
 
@@ -21,6 +20,10 @@ function sameDay(a: Date, b: Date) {
 }
 
 function Calendar({ selected, onSelect, className }: CalendarProps) {
+  const t = useTranslations("common");
+  const locale = useLocale();
+  const monthFormat = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
+  const fullDateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "long" });
   const [month, setMonth] = useState(() => {
     if (!selected) return FALLBACK_MONTH;
     const initial = new Date(selected.getTime());
@@ -58,16 +61,16 @@ function Calendar({ selected, onSelect, className }: CalendarProps) {
       <div className="mb-2 flex items-center justify-between">
         <button
           type="button"
-          aria-label="Previous month"
+          aria-label={t("previousMonth")}
           onClick={() => shiftMonth(-1)}
           className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
         >
           <ChevronLeft className="size-4" />
         </button>
-        <span className="text-sm font-semibold">{MONTH_FORMAT.format(view)}</span>
+        <span className="text-sm font-semibold">{monthFormat.format(view)}</span>
         <button
           type="button"
-          aria-label="Next month"
+          aria-label={t("nextMonth")}
           onClick={() => shiftMonth(1)}
           className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
         >
@@ -75,9 +78,9 @@ function Calendar({ selected, onSelect, className }: CalendarProps) {
         </button>
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center">
-        {WEEKDAYS.map((day) => (
+        {WEEKDAY_KEYS.map((day) => (
           <div key={day} className="flex h-7 items-center justify-center text-[11px] font-medium text-muted-foreground">
-            {day}
+            {t(`weekdays.${day}`)}
           </div>
         ))}
         {cells.map(({ key, date }) =>
@@ -85,7 +88,7 @@ function Calendar({ selected, onSelect, className }: CalendarProps) {
             <button
               key={key}
               type="button"
-              aria-label={FULL_DATE_FORMAT.format(date)}
+              aria-label={fullDateFormat.format(date)}
               aria-pressed={selected ? sameDay(date, selected) : false}
               onClick={() => onSelect?.(date)}
               className={cn(

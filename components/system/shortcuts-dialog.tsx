@@ -1,6 +1,7 @@
 "use client";
 
 import { Keyboard } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -9,35 +10,37 @@ import { Kbd } from "@/components/ui/kbd";
 type Shortcut = { label: string; keys: string[] };
 type ShortcutGroup = { title: string; shortcuts: Shortcut[] };
 
-const GROUPS: ShortcutGroup[] = [
-  {
-    title: "General",
-    shortcuts: [
-      { label: "Show keyboard shortcuts", keys: ["?"] },
-      { label: "Search or jump to", keys: ["⌘", "K"] },
-      { label: "Search or jump to", keys: ["/"] },
-      { label: "Create issue", keys: ["C"] },
-      { label: "Edit page or description", keys: ["E"] },
-      { label: "Close dialog or palette", keys: ["Esc"] },
-    ],
-  },
-  {
-    title: "Navigation",
-    shortcuts: [
-      { label: "Go to board", keys: ["G", "B"] },
-      { label: "Go to issues", keys: ["G", "I"] },
-      { label: "Go to wiki", keys: ["G", "W"] },
-    ],
-  },
-];
-
 function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
 function ShortcutsDialog({ className, hideTrigger = false }: { className?: string; hideTrigger?: boolean }) {
+  const t = useTranslations("system");
+  const ts = useTranslations("shell");
   const [open, setOpen] = React.useState(false);
+
+  const groups: ShortcutGroup[] = [
+    {
+      title: t("shortcuts.groups.general"),
+      shortcuts: [
+        { label: t("shortcuts.items.showShortcuts"), keys: ["?"] },
+        { label: ts("searchOrJump"), keys: ["⌘", "K"] },
+        { label: ts("searchOrJump"), keys: ["/"] },
+        { label: ts("createIssue"), keys: ["C"] },
+        { label: t("shortcuts.items.editPage"), keys: ["E"] },
+        { label: t("shortcuts.items.closeDialog"), keys: ["Esc"] },
+      ],
+    },
+    {
+      title: t("shortcuts.groups.navigation"),
+      shortcuts: [
+        { label: ts("goToBoard"), keys: ["G", "B"] },
+        { label: ts("goToIssues"), keys: ["G", "I"] },
+        { label: ts("goToWiki"), keys: ["G", "W"] },
+      ],
+    },
+  ];
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -53,20 +56,20 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
     <Dialog open={open} onOpenChange={setOpen}>
       {hideTrigger ? null : (
         <DialogTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts" className={className}>
+          <Button variant="ghost" size="icon" aria-label={t("shortcuts.title")} className={className}>
             <Keyboard className="size-4" />
           </Button>
         </DialogTrigger>
       )}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogTitle>{t("shortcuts.title")}</DialogTitle>
           <DialogDescription>
-            Press <Kbd>?</Kbd> anywhere outside a text field to show or hide this list.
+            {t.rich("shortcuts.description", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
           </DialogDescription>
         </DialogHeader>
         <div data-slot="shortcuts-groups" className="grid gap-5 sm:grid-cols-2">
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.title} data-slot="shortcuts-group" className="flex flex-col gap-1">
               <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{group.title}</h3>
               {group.shortcuts.map((shortcut) => (

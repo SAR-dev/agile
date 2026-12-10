@@ -6,6 +6,7 @@
  * limits, safe link hrefs and attachment-only image sources. Anything that
  * cannot be represented is dropped with a warning, never silently.
  */
+import { isPanelKind } from "@/lib/editor/validate-content";
 import { type HtmlElement, type HtmlNode, parseHtml } from "./html";
 
 export const MAX_DEPTH = 20;
@@ -208,8 +209,24 @@ export function htmlToTiptap(input: string | HtmlElement, options: ConvertOption
         continue;
       }
       switch (tag) {
+        case "div": {
+          // Panels arrive as `<div data-panel="<kind>">` from the ADF/storage
+          // converters; every other div is a plain paragraph wrapper.
+          const kind = attrs["data-panel"];
+          if (kind !== undefined) {
+            flush();
+            const panelKind = isPanelKind(kind) ? kind : "info";
+            if (!isPanelKind(kind)) warn("panel.kind", `Unknown panel kind "${kind}" imported as info`);
+            const content = block(child.children, state, depth + 1);
+            add({ type: "panel", attrs: { kind: panelKind }, content: content.length > 0 ? content : [{ type: "paragraph" }] });
+            break;
+          }
+          flush();
+          const divContent = inline(child.children, state);
+          if (divContent.length > 0) add({ type: "paragraph", content: divContent });
+          break;
+        }
         case "p":
-        case "div":
         case "section":
         case "article":
         case "header":

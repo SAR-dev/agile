@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Error500Page } from "@/components/system/error-500-page";
 import { ErrorBoundary } from "@/components/system/error-boundary";
@@ -13,11 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Section } from "./section";
 
 function BrokenContent({ shouldThrow }: { shouldThrow: boolean }) {
+  const t = useTranslations("showcase.system");
   if (shouldThrow) throw new Error("Demo render failure");
-  return <p className="text-sm text-muted-foreground">This section loaded successfully.</p>;
+  return <p className="text-sm text-muted-foreground">{t("loadedSuccessfully")}</p>;
 }
 
 function ErrorBoundaryDemo() {
+  const t = useTranslations("showcase.system");
   const [shouldThrow, setShouldThrow] = React.useState(false);
   return (
     <div className="flex max-w-lg flex-col gap-2">
@@ -26,18 +29,19 @@ function ErrorBoundaryDemo() {
       </ErrorBoundary>
       <div>
         <Button variant="secondary" size="sm" onClick={() => setShouldThrow(true)}>
-          Trigger error
+          {t("triggerError")}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">Demo: trigger an error, then use Retry to recover the section.</p>
+      <p className="text-xs text-muted-foreground">{t("errorBoundaryHint")}</p>
     </div>
   );
 }
 
 export default function SystemShowcase() {
+  const t = useTranslations("showcase.system");
   return (
     <>
-      <Section title="System: page states">
+      <Section title={t("sectionPageStates")}>
         <div className="grid gap-4 lg:grid-cols-2">
           <NotFoundPage className="min-h-0" />
           <NoAccessPage className="min-h-0" />
@@ -46,28 +50,28 @@ export default function SystemShowcase() {
         </div>
       </Section>
 
-      <Section title="System: notices">
+      <Section title={t("sectionNotices")}>
         <div className="grid gap-4 lg:grid-cols-2">
-          <InfoBox>Announcements and read-only notices use the same muted box so system messages never compete with app content.</InfoBox>
+          <InfoBox>{t("infoBox")}</InfoBox>
           <ReadOnlyNotice />
         </div>
       </Section>
 
-      <Section title="System: error boundary">
+      <Section title={t("sectionErrorBoundary")}>
         <ErrorBoundaryDemo />
       </Section>
 
-      <Section title="System: keyboard shortcuts">
+      <Section title={t("sectionShortcuts")}>
         <div className="flex flex-wrap items-center gap-3">
           <ShortcutsDialog />
-          <p className="text-sm text-muted-foreground">Click the keyboard icon, or press ? outside a text field.</p>
+          <p className="text-sm text-muted-foreground">{t("shortcutsHint")}</p>
         </div>
       </Section>
 
-      <Section title="System: skeleton variants">
+      <Section title={t("sectionSkeletons")}>
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-            <p className="text-[11px] font-medium text-muted-foreground uppercase">Rows</p>
+            <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("rows")}</p>
             <RowSkeleton />
             <RowSkeleton className="w-5/6" />
             <RowSkeleton className="w-2/3" />

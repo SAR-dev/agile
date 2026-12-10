@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -13,6 +14,7 @@ type IssueChipProps = {
 
 /** Inline issue reference. The trailing lozenge reflects the issue's current status. */
 function IssueChip({ projectKey, number, title, status, onClick, className }: IssueChipProps) {
+  const t = useTranslations("issues");
   const content = (
     <>
       <IssueKey projectKey={projectKey} number={number} />
@@ -31,7 +33,7 @@ function IssueChip({ projectKey, number, title, status, onClick, className }: Is
       <button
         type="button"
         data-slot="issue-chip"
-        aria-label={`Open ${formatIssueKey(projectKey, number)}: ${title}`}
+        aria-label={t("openIssue", { key: formatIssueKey(projectKey, number), title })}
         onClick={onClick}
         className={classes}
       >

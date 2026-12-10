@@ -1,5 +1,6 @@
 import { FileQuestion, House } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,12 +12,8 @@ type NotFoundPageProps = {
 };
 
 /** 404 page. Static markup so it can be rendered from not-found.tsx. */
-function NotFoundPage({
-  title = "Page not found",
-  description = "The page you were looking for doesn't exist or has been moved.",
-  homeHref = "/",
-  className,
-}: NotFoundPageProps) {
+function NotFoundPage({ title, description, homeHref = "/", className }: NotFoundPageProps) {
+  const t = useTranslations("system");
   return (
     <div
       data-slot="not-found-page"
@@ -30,13 +27,13 @@ function NotFoundPage({
       </div>
       <div className="flex flex-col gap-1">
         <p className="font-mono text-xs text-muted-foreground">404</p>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <h1 className="text-2xl font-semibold">{title ?? t("notFoundTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{description ?? t("notFoundDescription")}</p>
       </div>
       <Button asChild>
         <Link href={homeHref}>
           <House className="size-4" aria-hidden="true" />
-          Home
+          {t("home")}
         </Link>
       </Button>
     </div>

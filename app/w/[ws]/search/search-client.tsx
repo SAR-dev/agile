@@ -3,6 +3,7 @@
 import { FileText, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -39,18 +40,6 @@ type PageResult = {
   editor: string;
   date: string;
 };
-
-const TYPE_OPTIONS: Option[] = [
-  { value: "story", label: "Story" },
-  { value: "bug", label: "Bug" },
-  { value: "task", label: "Task" },
-  { value: "epic", label: "Epic" },
-];
-const STATUS_OPTIONS: Option[] = [
-  { value: "todo", label: "To do" },
-  { value: "in_progress", label: "In progress" },
-  { value: "done", label: "Done" },
-];
 
 function IssueResults({ results, base }: { results: IssueResult[]; base: string }) {
   return (
@@ -123,14 +112,27 @@ export function SearchClient({
   base: string;
 }) {
   const router = useRouter();
+  const t = useTranslations("search");
+  const te = useTranslations("enums");
   const [tab, setTab] = useState<Tab>("all");
+  const typeOptions: Option[] = [
+    { value: "story", label: te("issueType.story") },
+    { value: "bug", label: te("issueType.bug") },
+    { value: "task", label: te("issueType.task") },
+    { value: "epic", label: te("issueType.epic") },
+  ];
+  const statusOptions: Option[] = [
+    { value: "todo", label: te("issueStatus.todo") },
+    { value: "in_progress", label: te("issueStatus.in_progress") },
+    { value: "done", label: te("issueStatus.done") },
+  ];
 
   const groups: { key: FilterKey; label: string; options: Option[] }[] = [
-    { key: "project", label: "Project", options: projectOptions },
-    { key: "space", label: "Space", options: spaceOptions },
-    { key: "type", label: "Type", options: TYPE_OPTIONS },
-    { key: "status", label: "Status", options: STATUS_OPTIONS },
-    { key: "assignee", label: "Assignee", options: peopleOptions },
+    { key: "project", label: t("project"), options: projectOptions },
+    { key: "space", label: t("space"), options: spaceOptions },
+    { key: "type", label: t("type"), options: typeOptions },
+    { key: "status", label: t("status"), options: statusOptions },
+    { key: "assignee", label: t("assignee"), options: peopleOptions },
   ];
 
   function navigate(nextQuery: string, nextFilters: Filters) {
@@ -159,11 +161,11 @@ export function SearchClient({
 
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-      <PageHeader title="Search" meta={q ? `Results for “${q}”` : "Search issues and wiki pages"} />
+      <PageHeader title={t("title")} meta={q ? t("resultsFor", { query: q }) : t("subtitle")} />
 
       <form onSubmit={submit} className="flex max-w-xl items-center gap-2">
-        <Input name="q" defaultValue={q} placeholder="Search by word, title or key (e.g. ENG-42)" aria-label="Search query" />
-        <Button type="submit" variant="secondary" size="icon" aria-label="Submit search">
+        <Input name="q" defaultValue={q} placeholder={t("placeholder")} aria-label={t("queryAria")} />
+        <Button type="submit" variant="secondary" size="icon" aria-label={t("submitAria")}>
           <Search className="size-4" aria-hidden="true" />
         </Button>
       </form>
@@ -198,19 +200,19 @@ export function SearchClient({
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
         <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="issues">Issues</TabsTrigger>
-          <TabsTrigger value="pages">Pages</TabsTrigger>
+          <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
+          <TabsTrigger value="issues">{t("issues")}</TabsTrigger>
+          <TabsTrigger value="pages">{t("pages")}</TabsTrigger>
         </TabsList>
         {(["all", "issues", "pages"] as const).map((value) => (
           <TabsContent key={value} value={value} className="flex flex-col gap-4 pt-4">
             {!hasResults ? (
               <EmptyState
                 icon={<Search />}
-                title={q ? "No results. Check the spelling or clear a filter." : "Search issues and pages by title, key or text."}
+                title={q ? t("noResults") : t("emptyQuery")}
                 action={
                   <Button variant="secondary" onClick={() => navigate(q, {})}>
-                    Clear filters
+                    {t("clearFilters")}
                   </Button>
                 }
               />
@@ -218,13 +220,13 @@ export function SearchClient({
               <>
                 {tab !== "pages" && hasIssues ? (
                   <section className="flex flex-col gap-2">
-                    <h2 className="text-base font-semibold">Issues</h2>
+                    <h2 className="text-base font-semibold">{t("issues")}</h2>
                     <IssueResults results={issueResults} base={base} />
                   </section>
                 ) : null}
                 {tab !== "issues" && hasPages ? (
                   <section className="flex flex-col gap-2">
-                    <h2 className="text-base font-semibold">Pages</h2>
+                    <h2 className="text-base font-semibold">{t("pages")}</h2>
                     <PageResults results={pageResults} base={base} />
                   </section>
                 ) : null}

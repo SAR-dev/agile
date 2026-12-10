@@ -1,6 +1,7 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,8 @@ export function InviteDialog({
   onInvite?: (emails: string[], role: Role) => void;
   triggerLabel?: string;
 }) {
+  const t = useTranslations("workspace");
+  const e = useTranslations("enums");
   const [open, setOpen] = React.useState(false);
   const [emails, setEmails] = React.useState("");
   const [role, setRole] = React.useState<Role>("member");
@@ -33,17 +36,17 @@ export function InviteDialog({
 
   const send = () => {
     if (parsed.length === 0) {
-      setError("Enter at least one email address.");
+      setError(t("enterAtLeastOneEmail"));
       return;
     }
     const invalid = parsed.find((email) => !EMAIL_PATTERN.test(email));
     if (invalid) {
-      setError(`“${invalid}” is not a valid email address.`);
+      setError(t("invalidEmail", { email: invalid }));
       return;
     }
     setError("");
     onInvite?.(parsed, role);
-    toast.success(`Invitation sent to ${parsed.length} ${parsed.length === 1 ? "person" : "people"}`);
+    toast.success(t("invitationSentTo", { count: parsed.length }));
     setEmails("");
     setOpen(false);
   };
@@ -58,12 +61,12 @@ export function InviteDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Invite people</DialogTitle>
-          <DialogDescription>Separate multiple addresses with commas. Invites expire after 7 days.</DialogDescription>
+          <DialogTitle>{t("invitePeople")}</DialogTitle>
+          <DialogDescription>{t("inviteDialogDescription")}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
           <div className="grid gap-1.5">
-            <Label htmlFor="invite-emails">Email addresses</Label>
+            <Label htmlFor="invite-emails">{t("emailAddresses")}</Label>
             <Input
               id="invite-emails"
               type="text"
@@ -72,7 +75,7 @@ export function InviteDialog({
                 setEmails(event.target.value);
                 setError("");
               }}
-              placeholder="ana@acme.dev, rafi@acme.dev"
+              placeholder={t("emailsPlaceholder")}
               aria-invalid={error ? true : undefined}
               aria-describedby="invite-error"
             />
@@ -80,30 +83,28 @@ export function InviteDialog({
               {error}
             </p>
             <p className="text-xs text-muted-foreground">
-              {parsed.length === 0
-                ? "No addresses entered yet."
-                : `${parsed.length} address${parsed.length === 1 ? "" : "es"} ready to invite.`}
+              {parsed.length === 0 ? t("noAddressesYet") : t("addressesReady", { count: parsed.length })}
             </p>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="invite-role">Role</Label>
+            <Label htmlFor="invite-role">{t("role")}</Label>
             <Select value={role} onValueChange={(value) => setRole(value === "owner" ? "owner" : "member")}>
-              <SelectTrigger id="invite-role" aria-label="Invite role">
+              <SelectTrigger id="invite-role" aria-label={t("inviteRole")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="member">Member</SelectItem>
-                <SelectItem value="owner">Owner</SelectItem>
+                <SelectItem value="member">{e("workspaceRole.member")}</SelectItem>
+                <SelectItem value="owner">{e("workspaceRole.owner")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </div>
         <DialogFooter>
           <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button type="button" onClick={send}>
-            Send invitations
+            {t("sendInvitations")}
           </Button>
         </DialogFooter>
       </DialogContent>

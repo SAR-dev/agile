@@ -13,6 +13,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { updateIssueAction } from "@/app/actions/issues";
@@ -25,7 +26,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
-import { pluralize } from "@/lib/format/plural";
 import type { IssueDetail } from "@/lib/issues/service";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -66,16 +66,7 @@ type Props = {
   initialEpic: string | null;
 };
 
-const CREATE_TRIGGER = (
-  <Button
-    type="button"
-    variant="ghost"
-    size="sm"
-    className="h-8 w-full justify-center border border-dashed border-border-strong text-muted-foreground"
-  >
-    + Create
-  </Button>
-);
+const CREATE_TRIGGER_CLASS = "h-8 w-full justify-center border border-dashed border-border-strong text-muted-foreground";
 
 function SectionDropZone({ id, children }: { id: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
@@ -90,6 +81,9 @@ function SectionDropZone({ id, children }: { id: string; children: ReactNode }) 
 export function BacklogContent({ workspaceId, projectKey, sprints, issues, selectedDetail, initialEpic }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useTranslations("backlog");
+  const ti = useTranslations("issues");
+  const tn = useTranslations("nav");
   const [items, setItems] = useState<IssueView[]>(issues);
   const [epic, setEpic] = useState(initialEpic ?? "");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -105,7 +99,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
   ];
   const sections = [
     ...sprints.map((sprint) => ({ id: sprint.id, name: sprint.name, sprint })),
-    ...extraSprintIds.map((id) => ({ id, name: "Sprint", sprint: null })),
+    ...extraSprintIds.map((id) => ({ id, name: ti("sprint"), sprint: null })),
   ];
 
   const buildUrl = (key: string | null) => {
@@ -126,7 +120,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
       toast.error(result.error.message);
       return;
     }
-    toast.success(sprintId ? "Moved into sprint" : "Moved to backlog");
+    toast.success(sprintId ? t("movedIntoSprint") : t("movedToBacklog"));
   };
 
   const endDrag = ({ active, over }: DragEndEvent) => {
@@ -219,7 +213,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
         <div className="flex items-center gap-1">
           <button
             type="button"
-            aria-label={isCollapsed ? `Expand ${id}` : `Collapse ${id}`}
+            aria-label={isCollapsed ? t("expand", { label: id }) : t("collapse", { label: id })}
             aria-expanded={!isCollapsed}
             onClick={() => setCollapsed((prev) => (isCollapsed ? prev.filter((item) => item !== id) : [...prev, id]))}
             className="rounded-md p-0.5 text-muted-foreground hover:bg-accent"
@@ -233,7 +227,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             {renderRows(sectionIssues)}
             {sectionIssues.length === 0 ? (
               <div className="flex h-8 items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
-                Drop issues here
+                {t("dropIssues")}
               </div>
             ) : null}
           </SectionDropZone>
@@ -243,7 +237,11 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             workspaceId={workspaceId}
             projectKey={projectKey}
             defaultSprintId={id === "backlog" ? undefined : id}
-            trigger={CREATE_TRIGGER}
+            trigger={
+              <Button type="button" variant="ghost" size="sm" className={CREATE_TRIGGER_CLASS}>
+                {tn("create")}
+              </Button>
+            }
           />
         )}
       </section>
@@ -257,18 +255,18 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
           count={selectedIds.length}
           onClear={() => setSelectedIds([])}
           onMove={() => moveSelected(sections[0]?.id ?? null)}
-          onAssign={() => toast.success("Assignee updated")}
-          onDelete={() => toast.success("Issues deleted")}
+          onAssign={() => toast.success(t("assigneeUpdated"))}
+          onDelete={() => toast.success(t("issuesDeleted"))}
         />
         <div className="flex gap-4">
           <aside className="hidden w-44 shrink-0 flex-col gap-0.5 border-r border-border pr-3 md:flex">
-            <span className="pb-1 text-[11px] font-semibold uppercase text-muted-foreground">Epics</span>
+            <span className="pb-1 text-[11px] font-semibold uppercase text-muted-foreground">{tn("epics")}</span>
             <button
               type="button"
               onClick={() => setEpic("")}
               className={cn("h-7 rounded-md px-2 text-left text-sm hover:bg-accent", !epic && "bg-primary-subtle text-primary-strong")}
             >
-              All epics
+              {t("allEpics")}
             </button>
             {epics.map((name) => (
               <button
@@ -285,7 +283,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             ))}
           </aside>
           <div className="flex min-w-0 flex-1 flex-col gap-4">
-            {filtered.length === 0 ? <EmptyState title="Backlog is empty. Add an issue to start planning." /> : null}
+            {filtered.length === 0 ? <EmptyState title={t("empty")} /> : null}
             {sections.map((section) =>
               renderSection(
                 section.id,
@@ -303,10 +301,12 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             {renderSection(
               "backlog",
               <div className="flex items-center gap-2 border-b border-border pb-2">
-                <span className="font-semibold">Backlog</span>
+                <span className="font-semibold">{tn("backlog")}</span>
                 <span className="text-xs text-muted-foreground">
-                  {pluralize(filtered.filter((issue) => issue.sprintId === null).length, "issue")} ·{" "}
-                  {filtered.filter((issue) => issue.sprintId === null).reduce((sum, issue) => sum + issue.points, 0)} pts
+                  {t("sectionMeta", {
+                    issues: filtered.filter((issue) => issue.sprintId === null).length,
+                    points: filtered.filter((issue) => issue.sprintId === null).reduce((sum, issue) => sum + issue.points, 0),
+                  })}
                 </span>
               </div>,
               filtered.filter((issue) => issue.sprintId === null),

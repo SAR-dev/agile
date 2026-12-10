@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { Button } from "@/components/ui/button";
 
@@ -9,19 +10,18 @@ import { Button } from "@/components/ui/button";
  */
 export const instant = false;
 
-export const metadata = { title: "Sign-in link not valid" };
+export async function generateMetadata() {
+  const t = await getTranslations("auth");
+  return { title: t("magicExpiredMetadataTitle") };
+}
 
-export default function MagicLinkExpiredPage() {
+export default async function MagicLinkExpiredPage() {
+  const t = await getTranslations("auth");
   return (
     <AuthLayout>
-      <AuthCard
-        appName="Workspace"
-        title="This sign-in link isn't valid"
-        description="The link has expired or has already been used. Sign-in links work once and only for a short time."
-        footer="Access is by invitation only"
-      >
+      <AuthCard appName={t("appName")} title={t("magicExpiredTitle")} description={t("magicExpiredDescription")} footer={t("inviteOnly")}>
         <Button asChild>
-          <Link href="/login">Request a new link</Link>
+          <Link href="/login">{t("requestNewLink")}</Link>
         </Button>
       </AuthCard>
     </AuthLayout>

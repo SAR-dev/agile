@@ -1,6 +1,7 @@
 "use client";
 
 import { ListTree } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 export type OutlineItem = { id: string; title: string; level: number };
@@ -13,10 +14,11 @@ type OutlineProps = {
 };
 
 export function Outline({ items, activeId, onSelect, className }: OutlineProps) {
+  const t = useTranslations("wiki");
   return (
-    <nav data-slot="outline" aria-label="On this page" className={cn("flex flex-col gap-2", className)}>
+    <nav data-slot="outline" aria-label={t("onThisPage")} className={cn("flex flex-col gap-2", className)}>
       <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-        <ListTree className="size-4" /> On this page
+        <ListTree className="size-4" /> {t("onThisPage")}
       </p>
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => {

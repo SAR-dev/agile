@@ -1,5 +1,6 @@
 import { authenticator } from "otplib";
 import { Client } from "pg";
+import { encryptAiKey } from "../lib/ai/secret";
 import { codeHash, encryptSecret, newToken, randomRecoveryCode, recoveryHash, sha256Hex } from "../lib/auth/crypto";
 import { newSessionValues } from "../lib/auth/session";
 import { now } from "../lib/time";
@@ -416,5 +417,62 @@ export async function archiveWorkspace(slug: string, archived: boolean): Promise
 export async function setAttachmentQuota(slug: string, bytes: number | null): Promise<void> {
   await withDb(async (client) => {
     await client.query("UPDATE workspaces SET attachment_quota_bytes = $2 WHERE slug = $1", [slug, bytes]);
+  });
+}
+
+/** The in-app mock provider, addressed the way a workspace owner would configure it. */
+export const MOCK_AI_BASE_URL = `${process.env.E2E_BASE_URL ?? "http://localhost:4000"}/api/mock/ai/v1`;
+export const MOCK_AI_MODEL = "mock-model";
+export const MOCK_AI_KEY = "sk-e2e-mock-key";
+
+/** Remove a workspace's AI configuration so a spec starts from "not configured". */
+export async function resetAiSettings(slug = "demo"): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("DELETE FROM workspace_ai_settings WHERE workspace_id = (SELECT id FROM workspaces WHERE slug = $1)", [slug]);
+  });
+}
+
+/** Insert an AI configuration through the real encryption helper (owner is the actor). */
+export async function configureAiSettings(
+  slug = "demo",
+  options: { baseUrl?: string; model?: string; apiKey?: string | null; enabled?: boolean } = {},
+): Promise<void> {
+  await withDb(async (client) => {
+    const workspace = await client.query<{ id: string }>("SELECT id FROM workspaces WHERE slug = $1 LIMIT 1", [slug]);
+    const owner = await client.query<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.test' LIMIT 1");
+    const workspaceId = workspace.rows[0]?.id;
+    const userId = owner.rows[0]?.id;
+    if (!workspaceId || !userId) throw new Error(`Cannot configure AI for ${slug}`);
+    const apiKey = options.apiKey === undefined ? MOCK_AI_KEY : options.apiKey;
+    await client.query(
+      `INSERT INTO workspace_ai_settings (workspace_id, base_url, model, api_key_enc, enabled, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $6)
+       ON CONFLICT (workspace_id) DO UPDATE SET
+         base_url = EXCLUDED.base_url,
+         model = EXCLUDED.model,
+         api_key_enc = EXCLUDED.api_key_enc,
+         enabled = EXCLUDED.enabled,
+         updated_by = EXCLUDED.updated_by,
+         updated_at = now()`,
+      [
+        workspaceId,
+        options.baseUrl ?? MOCK_AI_BASE_URL,
+        options.model ?? MOCK_AI_MODEL,
+        apiKey ? encryptAiKey(apiKey, workspaceId) : null,
+        options.enabled ?? true,
+        userId,
+      ],
+    );
+  });
+}
+
+/** Store a user's UI locale directly; null means "follow the browser/cookie". */
+export async function setUserLocale(email: string, locale: "en" | "ja" | null): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO user_settings (user_id, locale) SELECT id, $2 FROM users WHERE email = $1
+       ON CONFLICT (user_id) DO UPDATE SET locale = EXCLUDED.locale`,
+      [email, locale],
+    );
   });
 }

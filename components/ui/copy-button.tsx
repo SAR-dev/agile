@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,9 +17,12 @@ type CopyButtonProps = {
 };
 
 /** Copies `value` to the clipboard and flips to a check for 2 seconds. Never logs the value. */
-function CopyButton({ value, label = "Copy", copiedLabel = "Copied", iconOnly, variant = "secondary", className }: CopyButtonProps) {
+function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary", className }: CopyButtonProps) {
+  const t = useTranslations("common");
   const [copied, setCopied] = React.useState(false);
   const timer = React.useRef<number | undefined>(undefined);
+  const buttonLabel = label ?? t("copy");
+  const copiedText = copiedLabel ?? t("copied");
 
   React.useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -29,7 +33,7 @@ function CopyButton({ value, label = "Copy", copiedLabel = "Copied", iconOnly, v
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Could not copy. Select the text and copy it manually.");
+      toast.error(t("copyFailed"));
     }
   };
 
@@ -41,15 +45,15 @@ function CopyButton({ value, label = "Copy", copiedLabel = "Copied", iconOnly, v
         data-slot="copy-button"
         variant={variant}
         size={iconOnly ? "icon-sm" : "sm"}
-        aria-label={iconOnly ? label : undefined}
+        aria-label={iconOnly ? buttonLabel : undefined}
         onClick={copy}
         className={className}
       >
         <Icon />
-        {iconOnly ? null : copied ? copiedLabel : label}
+        {iconOnly ? null : copied ? copiedText : buttonLabel}
       </Button>
       <span role="status" aria-live="polite" className="sr-only">
-        {copied ? copiedLabel : ""}
+        {copied ? copiedText : ""}
       </span>
     </>
   );

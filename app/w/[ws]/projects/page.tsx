@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -16,10 +17,13 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [projects, members, openCounts] = await Promise.all([
+  const [projects, members, openCounts, nav, ti, locale] = await Promise.all([
     projectService.listForWorkspace(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
     projectService.openIssueCounts(ctx, workspace.id),
+    getTranslations("nav"),
+    getTranslations("issues"),
+    getLocale(),
   ]);
   const activeSprints = await Promise.all(projects.map((project) => sprintService.getActiveSprint(ctx, workspace.id, project.key)));
 
@@ -31,17 +35,17 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
       name: project.name,
       archived: Boolean(project.archivedAt),
       starred: false,
-      lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? "Unassigned" },
+      lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? ti("unassigned") },
       sprint: active ? { name: active.name, pointsCompleted: active.completedPoints, pointsCommitted: active.totalPoints } : null,
       openIssues: openCounts.get(project.key) ?? 0,
-      lastUpdated: formatDate(project.createdAt.toISOString()),
+      lastUpdated: formatDate(project.createdAt.toISOString(), locale),
     };
   });
   const leads = members.map((member) => ({ id: member.id, name: member.name }));
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Projects"]} />
+      <ShellBreadcrumb items={[workspace.name, nav("projects")]} />
       <ProjectsClient rows={rows} leads={leads} role={workspace.role} base={`/w/${workspace.slug}`} workspaceId={workspace.id} />
     </>
   );

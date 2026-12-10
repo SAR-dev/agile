@@ -3,11 +3,12 @@ import type { CommentData } from "@/components/issues/comment-item";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
+import * as aiSettings from "@/lib/ai/settings-service";
 import * as attachmentService from "@/lib/attachments/service";
 import { type CommentNode, listForIssue } from "@/lib/comments/service";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
 import * as issueService from "@/lib/issues/service";
-import type { Ctx } from "@/lib/permissions/can";
+import { type Ctx, can } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
 import * as wikiService from "@/lib/wiki/service";
@@ -22,6 +23,8 @@ export type IssueViewData = {
   ws: string;
   workspaceId: string;
   canModerate: boolean;
+  /** The workspace AI server is enabled and the viewer may use it. */
+  aiEnabled: boolean;
   issue: issueService.IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: attachmentService.AttachmentView[];
@@ -77,7 +80,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
   const project = await projectService.getScoped(ctx, workspace.id, projectKey);
   const issue = await issueService.getByKey(ctx, workspace.id, key);
 
-  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn] = await Promise.all([
+  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, aiConfig] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -89,6 +92,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     listForIssue(ctx, workspace.id, key).catch(() => []),
     attachmentService.listForIssue(ctx, issue.id).catch(() => []),
     wikiService.issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as wikiService.PageBacklinkView[]),
+    aiSettings.getSettings(workspace.id),
   ]);
 
   const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -111,6 +115,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     ws,
     workspaceId: workspace.id,
     canModerate: workspace.role === "owner",
+    aiEnabled: aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id }),
     issue,
     descriptionContent: descriptionContent(issue),
     attachments: attachmentViews,

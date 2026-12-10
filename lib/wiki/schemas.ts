@@ -1,4 +1,15 @@
 import { z } from "zod";
+import { checkContentJson } from "@/lib/editor/validate-content";
+
+/**
+ * Wiki content is a TipTap document written by the browser and therefore
+ * untrusted (golden rule 5): drafts, publishes and template content must pass
+ * the same structural checks as issue descriptions before they are stored.
+ */
+export const wikiContentJsonSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
+  const problem = checkContentJson(value, { label: "Page" });
+  if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["contentJson"] });
+});
 
 export const spaceKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/);
 export const spaceMemberAccessSchema = z.enum(["view", "edit", "admin"]);
@@ -30,12 +41,12 @@ export const movePageFields = z.object({
 });
 export const saveDraftFields = z.object({
   title: z.string().min(1).max(255),
-  contentJson: z.record(z.string(), z.unknown()),
+  contentJson: wikiContentJsonSchema,
   baseVersionId: z.uuid().nullable().default(null),
 });
 export const publishFields = z.object({
   title: z.string().min(1).max(255),
-  contentJson: z.record(z.string(), z.unknown()),
+  contentJson: wikiContentJsonSchema,
   message: z.string().max(500).nullable().default(null),
   /** Version the draft started from; used for the conflict warning. */
   baseVersionId: z.uuid().nullable().default(null),
@@ -51,7 +62,7 @@ export const pageCommentFields = z.object({
 export const createTemplateFields = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(500).nullable().default(null),
-  contentJson: z.record(z.string(), z.unknown()).nullable().default(null),
+  contentJson: wikiContentJsonSchema.nullable().default(null),
 });
 
 export const createSpaceSchema = scope.extend(createSpaceFields.shape);

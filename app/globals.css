@@ -71,6 +71,23 @@
   --type-bug: #c9372c;
   --type-task: #2563eb;
   --type-epic: #7c3aed;
+
+  /* panel kinds (wiki panel nodes): background / border / foreground glyph */
+  --panel-info-bg: #e3edfb;
+  --panel-info-border: #b9d2f2;
+  --panel-info-fg: #1b4fc4;
+  --panel-note-bg: #f9efdb;
+  --panel-note-border: #e8cf9e;
+  --panel-note-fg: #8a5f14;
+  --panel-success-bg: #dcf0e4;
+  --panel-success-border: #a8d8bc;
+  --panel-success-fg: #0b5f58;
+  --panel-warning-bg: #fbeadc;
+  --panel-warning-border: #f3c49b;
+  --panel-warning-fg: #a34d12;
+  --panel-error-bg: #fbe4e1;
+  --panel-error-border: #f0b3ab;
+  --panel-error-fg: #9b2a20;
 }
 
 @theme inline {
@@ -131,12 +148,30 @@
   --color-type-task: var(--type-task);
   --color-type-epic: var(--type-epic);
 
+  --color-panel-info-bg: var(--panel-info-bg);
+  --color-panel-info-border: var(--panel-info-border);
+  --color-panel-info-fg: var(--panel-info-fg);
+  --color-panel-note-bg: var(--panel-note-bg);
+  --color-panel-note-border: var(--panel-note-border);
+  --color-panel-note-fg: var(--panel-note-fg);
+  --color-panel-success-bg: var(--panel-success-bg);
+  --color-panel-success-border: var(--panel-success-border);
+  --color-panel-success-fg: var(--panel-success-fg);
+  --color-panel-warning-bg: var(--panel-warning-bg);
+  --color-panel-warning-border: var(--panel-warning-border);
+  --color-panel-warning-fg: var(--panel-warning-fg);
+  --color-panel-error-bg: var(--panel-error-bg);
+  --color-panel-error-border: var(--panel-error-border);
+  --color-panel-error-fg: var(--panel-error-fg);
+
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: var(--radius);
   --radius-xl: 12px;
 
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  /* IBM Plex has no Japanese glyphs, so the CJK system stack follows it. No
+     Japanese web font is bundled: a full one is megabytes and the app self-hosts fonts. */
+  --font-sans: "IBM Plex Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", Meiryo, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* Type scale (html stays 16px so spacing utilities are true px: h-8 = 32px).
@@ -170,6 +205,30 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 1px;
+  }
+
+  /* Japanese: give lines more room, wrap long runs, and never force uppercase or
+     wide letter-spacing onto CJK text. */
+  :lang(ja) body {
+    line-height: 1.7;
+  }
+  :lang(ja) p,
+  :lang(ja) li {
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  @supports (word-break: auto-phrase) {
+    :lang(ja) p,
+    :lang(ja) li {
+      word-break: auto-phrase;
+    }
+  }
+  :lang(ja) .uppercase,
+  :lang(ja) [class*="uppercase"] {
+    text-transform: none;
+  }
+  :lang(ja) [class*="tracking-"] {
+    letter-spacing: normal;
   }
 }
 
@@ -220,6 +279,243 @@
 }
 @utility sheet-out {
   animation: overlay-slide-out 120ms ease-in;
+}
+
+/* Shared prose for wiki content: the page editor and the published view render
+   through this one class so what you edit is exactly what readers see. Issue
+   descriptions use it too (via EditorShell), keeping every TipTap surface alike.
+   Only Warm Paper tokens — no raw hex. */
+@layer components {
+  .wiki-prose {
+    font-size: var(--text-sm);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+
+    > :first-child,
+    .ProseMirror > :first-child {
+      margin-top: 0;
+    }
+
+    p {
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-size: var(--text-2xl);
+      line-height: var(--text-2xl--line-height);
+      font-weight: 600;
+      margin: 1.25rem 0 0.5rem;
+    }
+
+    h2 {
+      font-size: var(--text-xl);
+      line-height: var(--text-xl--line-height);
+      font-weight: 600;
+      margin: 1rem 0 0.5rem;
+    }
+
+    h3 {
+      font-size: var(--text-lg);
+      line-height: var(--text-lg--line-height);
+      font-weight: 600;
+      margin: 0.75rem 0 0.5rem;
+    }
+
+    h4 {
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+      font-weight: 600;
+      margin: 0.75rem 0 0.5rem;
+    }
+
+    h5,
+    h6 {
+      font-size: var(--text-sm);
+      line-height: var(--text-sm--line-height);
+      font-weight: 600;
+      margin: 0.5rem 0 0.5rem;
+    }
+
+    ul,
+    ol {
+      margin-bottom: 0.5rem;
+      padding-left: 1.25rem;
+    }
+
+    ul {
+      list-style-type: disc;
+    }
+
+    ol {
+      list-style-type: decimal;
+    }
+
+    ul[data-type="taskList"] {
+      list-style-type: none;
+      padding-left: 0;
+
+      > li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+
+        > div {
+          flex: 1;
+          min-width: 0;
+        }
+      }
+
+      input[type="checkbox"] {
+        margin-top: 0.25rem;
+        accent-color: var(--primary);
+      }
+    }
+
+    blockquote {
+      margin-bottom: 0.5rem;
+      border-left: 2px solid var(--border-strong);
+      padding-left: 0.75rem;
+    }
+
+    a {
+      color: var(--primary-strong);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    code {
+      border-radius: 6px;
+      background: var(--muted);
+      padding: 0 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+    }
+
+    pre {
+      margin-bottom: 0.5rem;
+      border-radius: 8px;
+      background: var(--muted);
+      padding: 0.75rem;
+      overflow-x: auto;
+
+      code {
+        background: transparent;
+        padding: 0;
+        font-size: inherit;
+      }
+    }
+
+    hr {
+      margin: 1rem 0;
+      border-top: 1px solid var(--border);
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    table {
+      margin-bottom: 0.75rem;
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 0.375rem 0.5rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Panels: the glyph (not colour alone) carries the kind. */
+    .wiki-panel {
+      position: relative;
+      margin-bottom: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.625rem 0.75rem 0.125rem 2.25rem;
+
+      &::before {
+        position: absolute;
+        top: 0.7rem;
+        left: 0.75rem;
+        font-size: 0.95rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      &[data-panel="info"] {
+        background: var(--panel-info-bg);
+        border-color: var(--panel-info-border);
+
+        &::before {
+          color: var(--panel-info-fg);
+          content: "ⓘ";
+        }
+      }
+
+      &[data-panel="note"] {
+        background: var(--panel-note-bg);
+        border-color: var(--panel-note-border);
+
+        &::before {
+          color: var(--panel-note-fg);
+          content: "✎";
+        }
+      }
+
+      &[data-panel="success"] {
+        background: var(--panel-success-bg);
+        border-color: var(--panel-success-border);
+
+        &::before {
+          color: var(--panel-success-fg);
+          content: "✓";
+        }
+      }
+
+      &[data-panel="warning"] {
+        background: var(--panel-warning-bg);
+        border-color: var(--panel-warning-border);
+
+        &::before {
+          color: var(--panel-warning-fg);
+          content: "⚠";
+        }
+      }
+
+      &[data-panel="error"] {
+        background: var(--panel-error-bg);
+        border-color: var(--panel-error-border);
+
+        &::before {
+          color: var(--panel-error-fg);
+          content: "✕";
+        }
+      }
+    }
+
+    /* Editor-only chrome: the published view has no .ProseMirror inside. */
+    .ProseMirror {
+      min-height: 10rem;
+      outline: none;
+
+      p.is-editor-empty:first-child::before {
+        float: left;
+        height: 0;
+        color: var(--muted-foreground);
+        pointer-events: none;
+        content: attr(data-placeholder);
+      }
+    }
+  }
 }
 
 /* Motion: the design system keeps transitions to color and transform only, and the

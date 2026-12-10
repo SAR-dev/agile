@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,28 +16,29 @@ export default async function WorkspacePickerPage() {
   const ctx = await getCtx();
   const workspaces = ctx ? await workspaceService.listForUser(ctx) : [];
   const admin = Boolean(ctx && isSystemAdmin(ctx));
+  const [t, nav, auth] = await Promise.all([getTranslations("workspaces"), getTranslations("nav"), getTranslations("auth")]);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 p-5">
-      <PageHeader title="Your workspaces" meta={admin ? "System admin: all workspaces" : "Choose a workspace to continue"} />
+      <PageHeader title={nav("yourWorkspaces")} meta={admin ? t("pickerMetaAdmin") : t("pickerMetaChoose")} />
       {admin ? (
         <Button asChild variant="secondary">
           <Link href="/admin">
-            System admin overview <ArrowRight className="size-4" aria-hidden="true" />
+            {t("systemAdminOverview")} <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </Button>
       ) : null}
       {!ctx ? (
         <EmptyState
-          title="Sign in to see your workspaces"
+          title={t("signInToSee")}
           action={
             <Button asChild>
-              <Link href="/login">Sign in</Link>
+              <Link href="/login">{auth("signIn")}</Link>
             </Button>
           }
         />
       ) : workspaces.length === 0 ? (
-        <EmptyState title="You're not a member of any workspace. Ask an owner for an invite." />
+        <EmptyState title={auth("noWorkspaceAccessDescription")} />
       ) : (
         <WorkspaceList
           admin={admin}

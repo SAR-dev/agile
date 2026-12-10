@@ -1,6 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -9,7 +10,7 @@ import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, formatIssueKey } from "@/lib/utils";
-import type { IssueRelation } from "./linked-issues";
+import { type IssueRelation, RELATION_KEYS } from "./linked-issues";
 
 export type LinkableIssue = { id: string; projectKey: string; number: number; title: string; status: StatusKey; type: IssueType };
 
@@ -30,6 +31,8 @@ type LinkIssueDialogProps = {
 /** Search an issue, pick a relation, then link it. */
 function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, onOpenChange, className }: LinkIssueDialogProps) {
   const [internalOpen, setInternalOpen] = React.useState(false);
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
   const [query, setQuery] = React.useState("");
   const [relation, setRelation] = React.useState<IssueRelation>("relates to");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -87,14 +90,14 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent data-slot="link-issue-dialog" className={cn("sm:max-w-lg", className)}>
         <DialogHeader>
-          <DialogTitle>Link issue</DialogTitle>
-          <DialogDescription>Search for an issue and choose how it is related.</DialogDescription>
+          <DialogTitle>{t("linkIssue")}</DialogTitle>
+          <DialogDescription>{t("linkIssueDescription")}</DialogDescription>
         </DialogHeader>
         <div className="relative">
           <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
           <Input
-            aria-label="Search issues"
-            placeholder="Search by key or title"
+            aria-label={t("searchIssues")}
+            placeholder={t("searchByKeyOrTitle")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="pl-8"
@@ -102,16 +105,16 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
         </div>
         <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-2">
           <label htmlFor="link-relation" className="text-xs text-muted-foreground">
-            Relation
+            {t("relation")}
           </label>
           <Select value={relation} onValueChange={(value) => setRelation(value as IssueRelation)}>
-            <SelectTrigger id="link-relation" aria-label="Relation">
+            <SelectTrigger id="link-relation" aria-label={t("relation")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {RELATIONS.map((item) => (
                 <SelectItem key={item} value={item}>
-                  {item}
+                  {te(RELATION_KEYS[item])}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -120,12 +123,12 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
         <div
           data-slot="link-issue-results"
           role="listbox"
-          aria-label="Issues"
+          aria-label={t("issuesAria")}
           className="max-h-56 overflow-y-auto rounded-lg border border-border"
         >
-          {searching ? <p className="p-3 text-sm text-muted-foreground">Searching…</p> : null}
+          {searching ? <p className="p-3 text-sm text-muted-foreground">{t("searching")}</p> : null}
           {!searching && results.length === 0 ? (
-            <p className="p-3 text-sm text-muted-foreground">{term ? <>No issues match “{query}”.</> : "No issues found."}</p>
+            <p className="p-3 text-sm text-muted-foreground">{term ? t("noIssuesMatch", { query }) : t("noIssuesFound")}</p>
           ) : null}
           {results.map((issue) => (
             <button
@@ -146,10 +149,10 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
         </div>
         <DialogFooter>
           <Button type="button" variant="secondary" onClick={() => changeOpen(false)}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button type="button" disabled={!selected || linking} onClick={() => void link()}>
-            {linking ? "Linking…" : "Link issue"}
+            {linking ? t("linking") : t("linkIssue")}
           </Button>
         </DialogFooter>
       </DialogContent>

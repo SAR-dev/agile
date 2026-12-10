@@ -1,8 +1,8 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
-import { pluralize } from "@/lib/format/plural";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -37,7 +37,7 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the client backlog renders. */
-function toView(issue: IssueSummary, sprintId: string | null): IssueView {
+function toView(issue: IssueSummary, sprintId: string | null, labels: { untitled: string; unassigned: string }): IssueView {
   const r = row(issue);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
@@ -46,18 +46,18 @@ function toView(issue: IssueSummary, sprintId: string | null): IssueView {
   const status = str(r.status);
   const priority = str(r.priority);
   const rawLabels = Array.isArray(r.labels) ? r.labels : Array.isArray(r.labelNames) ? r.labelNames : [];
-  const labels = rawLabels.map((label) => (typeof label === "string" ? label : str(row(label).name))).filter(Boolean);
+  const labelNames = rawLabels.map((label) => (typeof label === "string" ? label : str(row(label).name))).filter(Boolean);
   return {
     id: str(r.id),
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
-    title: str(r.title, "Untitled"),
+    title: str(r.title, labels.untitled),
     type: type === "story" || type === "bug" || type === "epic" ? type : "task",
     status: status === "in_progress" || status === "done" ? status : "todo",
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
-    assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, "Unassigned")) } : null,
+    assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
-    labels,
+    labels: labelNames,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     sprintId,
     rank: typeof r.rank === "string" ? r.rank : null,
@@ -81,17 +81,25 @@ export default async function BacklogPage({ params, searchParams }: Props) {
     listIssues(ctx, workspace.id, project.key, { sprintId: null }),
     ...sprintRows.map((sprint) => listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id })),
   ]);
+  const [t, nav, tc, ti, locale] = await Promise.all([
+    getTranslations("backlog"),
+    getTranslations("nav"),
+    getTranslations("common"),
+    getTranslations("issues"),
+    getLocale(),
+  ]);
+  const labels = { untitled: tc("untitled"), unassigned: ti("unassigned") };
   const sprints = sprintRows.map((sprint) => ({
     id: sprint.id,
     name: sprint.name,
-    startsOn: formatDate(sprint.startDate),
-    endsOn: formatDate(sprint.endDate),
+    startsOn: formatDate(sprint.startDate, locale),
+    endsOn: formatDate(sprint.endDate, locale),
     goal: sprint.goal ?? "",
     state: sprint.state === "active" ? ("active" as const) : ("planned" as const),
   }));
   const issues = [
-    ...unscheduledRows.map((issue) => toView(issue, null)),
-    ...sprintIssueRows.flatMap((rows, index) => rows.map((issue) => toView(issue, sprintRows[index]?.id ?? null))),
+    ...unscheduledRows.map((issue) => toView(issue, null, labels)),
+    ...sprintIssueRows.flatMap((rows, index) => rows.map((issue) => toView(issue, sprintRows[index]?.id ?? null, labels))),
   ];
   // The sprint the header's incomplete count applies to: the active one, else the first planned.
   const currentIndex = Math.max(
@@ -106,14 +114,14 @@ export default async function BacklogPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, "Backlog"]} />
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("backlog")]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader
-          title="Backlog"
-          meta={`${pluralize(unscheduledRows.length, "unscheduled issue")} · ${pluralize(
-            unscheduledRows.reduce((sum, issue) => sum + (issue.points ?? 0), 0),
-            "point",
-          )}`}
+          title={nav("backlog")}
+          meta={t("meta", {
+            issues: unscheduledRows.length,
+            points: unscheduledRows.reduce((sum, issue) => sum + (issue.points ?? 0), 0),
+          })}
           actions={
             <BacklogActions
               workspaceId={workspace.id}

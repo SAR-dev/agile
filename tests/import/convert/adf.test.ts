@@ -46,8 +46,9 @@ describe("ADF conversion", () => {
         { type: "mediaSingle", content: [{ type: "media", attrs: { type: "file", id: "media-1", alt: "diagram.png" } }] },
       ),
     );
-    expect(html).toContain("<strong>warning</strong>");
-    expect(json.content[0]?.type).toBe("blockquote");
+    expect(html).toContain('data-panel="warning"');
+    expect(json.content[0]).toMatchObject({ type: "panel", attrs: { kind: "warning" } });
+    expect(JSON.stringify(json.content[0])).toContain("careful");
     expect(json.content[1]?.type).toBe("taskList");
     expect(json.content[1]?.content?.[0]?.attrs).toEqual({ checked: true });
     expect(json.content[2]?.content?.[0]?.text).toBe("@Dev");

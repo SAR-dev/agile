@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
 import { HomeSectionCard } from "@/components/home/home-section-card";
@@ -9,39 +10,6 @@ import { NotificationItem, type NotificationItemProps } from "@/components/notif
 import { NotificationSettingsMatrix } from "@/components/notifications/notification-settings-matrix";
 import { Button } from "@/components/ui/button";
 import { Section } from "./section";
-
-const NOTIFICATIONS: NotificationItemProps[] = [
-  {
-    id: "n1",
-    actor: { id: "u-ana", name: "Ana Novak" },
-    action: "mentioned you in",
-    projectKey: "ENG",
-    number: 42,
-    issueTitle: "Rate limit the login code endpoint",
-    excerpt: "@you — can you check the retry window before we ship?",
-    time: "12m ago",
-  },
-  {
-    id: "n2",
-    actor: { id: "u-rafi", name: "Rafi Sayed" },
-    action: "assigned you to",
-    projectKey: "ENG",
-    number: 38,
-    issueTitle: "Six-box code input with paste support",
-    time: "2h ago",
-  },
-];
-
-const YESTERDAY_NOTIFICATION: NotificationItemProps = {
-  id: "n3",
-  actor: { id: "u-kenji", name: "Kenji Tanaka" },
-  action: "commented on",
-  projectKey: "ENG",
-  number: 31,
-  issueTitle: "Empty states for filtered boards",
-  excerpt: "Added the final copy to the wiki page.",
-  time: "Yesterday, 4:18pm",
-};
 
 const RECENT: IssueListRow[] = [
   { id: "r1", projectKey: "ENG", number: 42, title: "Rate limit the login code endpoint", status: "in_progress", type: "task", meta: "2h" },
@@ -55,78 +23,112 @@ const STARRED: IssueListRow[] = [
 ];
 
 function NotificationsDemo() {
+  const t = useTranslations("showcase.notifications");
   const [readIds, setReadIds] = React.useState<string[]>([]);
   const markRead = (id: string) => setReadIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
+
+  const notifications: NotificationItemProps[] = [
+    {
+      id: "n1",
+      actor: { id: "u-ana", name: "Ana Novak" },
+      action: t("actionMentioned"),
+      projectKey: "ENG",
+      number: 42,
+      issueTitle: "Rate limit the login code endpoint",
+      excerpt: "@you — can you check the retry window before we ship?",
+      time: "12m ago",
+    },
+    {
+      id: "n2",
+      actor: { id: "u-rafi", name: "Rafi Sayed" },
+      action: t("actionAssigned"),
+      projectKey: "ENG",
+      number: 38,
+      issueTitle: "Six-box code input with paste support",
+      time: "2h ago",
+    },
+  ];
+  const yesterday: NotificationItemProps = {
+    id: "n3",
+    actor: { id: "u-kenji", name: "Kenji Tanaka" },
+    action: t("actionCommented"),
+    projectKey: "ENG",
+    number: 31,
+    issueTitle: "Empty states for filtered boards",
+    excerpt: "Added the final copy to the wiki page.",
+    time: "Yesterday, 4:18pm",
+  };
 
   return (
     <div className="max-w-xl divide-y divide-border rounded-lg border border-border bg-card">
       <DayGroupHeader
-        label="Today"
+        label={t("today")}
         count={2}
         action={
-          <Button variant="ghost" size="sm" onClick={() => setReadIds(NOTIFICATIONS.map((n) => n.id))}>
-            Mark all read
+          <Button variant="ghost" size="sm" onClick={() => setReadIds(notifications.map((n) => n.id))}>
+            {t("markAllRead")}
           </Button>
         }
       />
-      {NOTIFICATIONS.slice(0, 2).map((n) => (
+      {notifications.slice(0, 2).map((n) => (
         <NotificationItem key={n.id} {...n} unread={!readIds.includes(n.id)} onMarkRead={markRead} />
       ))}
-      <DayGroupHeader label="Yesterday" count={1} />
-      <NotificationItem {...YESTERDAY_NOTIFICATION} unread={false} onMarkRead={markRead} />
+      <DayGroupHeader label={t("yesterday")} count={1} />
+      <NotificationItem {...yesterday} unread={false} onMarkRead={markRead} />
     </div>
   );
 }
 
 export default function NotificationsHomeShowcase() {
+  const t = useTranslations("showcase.notifications");
   return (
     <>
-      <Section title="Notifications: inbox groups and items">
+      <Section title={t("sectionInbox")}>
         <NotificationsDemo />
-        <p className="text-xs text-muted-foreground">Demo: use the check button to mark an entry as read.</p>
+        <p className="text-xs text-muted-foreground">{t("inboxHint")}</p>
       </Section>
 
-      <Section title="Notifications: day group header variants">
+      <Section title={t("sectionDayGroups")}>
         <div className="max-w-xl divide-y divide-border rounded-lg border border-border bg-card">
-          <DayGroupHeader label="Today" />
-          <DayGroupHeader label="Yesterday" count={4} />
+          <DayGroupHeader label={t("today")} />
+          <DayGroupHeader label={t("yesterday")} count={4} />
           <DayGroupHeader
-            label="Earlier this week"
+            label={t("earlierThisWeek")}
             count={12}
             action={
               <Button variant="link" size="sm">
-                View all
+                {t("viewAll")}
               </Button>
             }
           />
         </div>
       </Section>
 
-      <Section title="Notifications: settings matrix">
+      <Section title={t("sectionMatrix")}>
         <div className="rounded-lg border border-border bg-card p-3">
           <NotificationSettingsMatrix />
         </div>
       </Section>
 
-      <Section title="Home: section card with active sprint">
+      <Section title={t("sectionHomeSprint")}>
         <div className="grid gap-3 md:grid-cols-2">
           <HomeSectionCard
-            title="Active sprint"
-            meta="Sprint 14"
+            title={t("activeSprint")}
+            meta={t("sprintNumber", { number: 14 })}
             actions={
               <Button variant="secondary" size="sm">
-                View sprint
+                {t("viewSprint")}
               </Button>
             }
           >
             <ActiveSprintMiniCard name="Checkout revamp" daysLeft={6} completed={18} total={24} />
           </HomeSectionCard>
           <HomeSectionCard
-            title="Sprint ending tomorrow"
-            meta="Sprint 13"
+            title={t("sprintEndingTomorrow")}
+            meta={t("sprintNumber", { number: 13 })}
             actions={
               <Button variant="link" size="sm">
-                View board
+                {t("viewBoard")}
               </Button>
             }
           >
@@ -135,25 +137,25 @@ export default function NotificationsHomeShowcase() {
         </div>
       </Section>
 
-      <Section title="Home: recent and starred rows">
+      <Section title={t("sectionHomeRows")}>
         <div className="grid gap-3 md:grid-cols-2">
           <HomeSectionCard
-            title="Recent"
-            meta="Last 7 days"
+            title={t("recent")}
+            meta={t("last7Days")}
             actions={
               <Button variant="ghost" size="sm">
-                View all
+                {t("viewAll")}
               </Button>
             }
           >
             <RecentRows items={RECENT} />
           </HomeSectionCard>
           <HomeSectionCard
-            title="Starred"
-            meta="3 issues"
+            title={t("starred")}
+            meta={t("threeIssues")}
             actions={
               <Button variant="ghost" size="sm">
-                View all
+                {t("viewAll")}
               </Button>
             }
           >
@@ -162,12 +164,12 @@ export default function NotificationsHomeShowcase() {
         </div>
       </Section>
 
-      <Section title="Home: empty row states">
+      <Section title={t("sectionHomeEmpty")}>
         <div className="grid gap-3 md:grid-cols-2">
-          <HomeSectionCard title="Recent">
+          <HomeSectionCard title={t("recent")}>
             <RecentRows items={[]} />
           </HomeSectionCard>
-          <HomeSectionCard title="Starred">
+          <HomeSectionCard title={t("starred")}>
             <StarredRows items={[]} />
           </HomeSectionCard>
         </div>

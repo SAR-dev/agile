@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { inviteMembersAction, resendInviteAction, revokeInviteAction } from "@/app/actions/invites";
@@ -41,6 +42,8 @@ export function InvitesClient({
   readOnly: boolean;
   slug: string;
 }) {
+  const t = useTranslations("workspace");
+  const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly PendingInvite[]>(pending);
 
   const sendInvites = async (emails: string[], role: "owner" | "member") => {
@@ -54,17 +57,17 @@ export function InvitesClient({
         id: invite.id,
         email: invite.email,
         role: invite.role,
-        invitedAt: "Just now",
+        invitedAt: t("justNow"),
       })),
       ...current,
     ]);
-    toast.success(`Sent ${result.data.length} invitation${result.data.length === 1 ? "" : "s"}`);
+    toast.success(t("sentInvitations", { count: result.data.length }));
   };
 
   const resend = async (id: string) => {
     const result = await resendInviteAction({ id });
     if (!result.ok) toast.error(result.error.message);
-    else toast.success("Invitation resent");
+    else toast.success(t("invitationResent"));
   };
 
   const revoke = async (id: string) => {
@@ -74,28 +77,28 @@ export function InvitesClient({
       return;
     }
     setRows((current) => current.filter((row) => row.id !== id));
-    toast.success("Invitation revoked");
+    toast.success(t("invitationRevoked"));
   };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          Daily invite cap: {dailyUsed} of {dailyLimit} used · {dailyLimit - dailyUsed} left today
+          {t("dailyCap", { used: dailyUsed, limit: dailyLimit, left: dailyLimit - dailyUsed })}
         </p>
         {!readOnly ? <InviteDialog onInvite={sendInvites} /> : null}
       </div>
 
       <Tabs defaultValue="pending">
         <TabsList>
-          <TabsTrigger value="pending">Pending</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
+          <TabsTrigger value="pending">{t("tabPending")}</TabsTrigger>
+          <TabsTrigger value="history">{t("tabHistory")}</TabsTrigger>
         </TabsList>
         <TabsContent value="pending" className="pt-3">
           {rows.length === 0 ? (
             <EmptyState
-              title="No pending invitations."
-              action={!readOnly ? <span className="text-xs text-muted-foreground">Use “Invite people” to send one.</span> : undefined}
+              title={t("noPendingInvitations")}
+              action={!readOnly ? <span className="text-xs text-muted-foreground">{t("inviteHint")}</span> : undefined}
             />
           ) : (
             <PendingInvitesTable key={rows.length} invites={rows} onResend={resend} onRevoke={revoke} />
@@ -106,11 +109,11 @@ export function InvitesClient({
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>EMAIL</TableHead>
-                  <TableHead>STATE</TableHead>
-                  <TableHead>ROLE</TableHead>
-                  <TableHead>INVITED BY</TableHead>
-                  <TableHead>SENT</TableHead>
+                  <TableHead>{t("columnEmail")}</TableHead>
+                  <TableHead>{t("columnState")}</TableHead>
+                  <TableHead>{t("columnRole")}</TableHead>
+                  <TableHead>{t("columnInvitedBy")}</TableHead>
+                  <TableHead>{t("columnSent")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -118,9 +121,9 @@ export function InvitesClient({
                   <TableRow key={invite.id}>
                     <TableCell className="font-medium">{invite.email}</TableCell>
                     <TableCell>
-                      <Lozenge tone={STATE_TONE[invite.state]}>{invite.state}</Lozenge>
+                      <Lozenge tone={STATE_TONE[invite.state]}>{e(`inviteState.${invite.state}`)}</Lozenge>
                     </TableCell>
-                    <TableCell className="capitalize text-muted-foreground">{invite.role}</TableCell>
+                    <TableCell className="text-muted-foreground">{e(`workspaceRole.${invite.role}`)}</TableCell>
                     <TableCell className="text-muted-foreground">{invite.invitedBy}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">{invite.sentAt}</TableCell>
                   </TableRow>
@@ -131,7 +134,7 @@ export function InvitesClient({
         </TabsContent>
       </Tabs>
 
-      <p className="text-xs text-muted-foreground">Invites expire after seven days. Resending replaces the expiry window.</p>
+      <p className="text-xs text-muted-foreground">{t("invitesExpire")}</p>
     </div>
   );
 }

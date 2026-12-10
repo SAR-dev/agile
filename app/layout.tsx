@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
@@ -11,13 +13,19 @@ import { ServiceWorkerRegister } from "@/components/system/service-worker-regist
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Workspace",
-  description: "Issues and wiki",
-  applicationName: "Agile",
-  appleWebApp: { capable: true, title: "Agile", statusBarStyle: "default" },
-  formatDetection: { telephone: false },
-};
+/** The locale comes from the request (session, cookie, Accept-Language), so the layout is request-specific. */
+export const instant = false;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("common");
+  return {
+    title: t("metadata.title"),
+    description: t("metadata.description"),
+    applicationName: t("appName"),
+    appleWebApp: { capable: true, title: t("appName"), statusBarStyle: "default" },
+    formatDetection: { telephone: false },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: "#0f766e",
@@ -26,15 +34,18 @@ export const viewport: Viewport = {
 };
 
 // Fonts are self-hosted through @fontsource (no Google Fonts request at build or runtime).
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="en" className="h-full">
+    <html lang={locale} className="h-full">
       <body className="min-h-full">
-        <AnnouncementBanner />
-        {children}
-        <Toaster />
-        <ActionErrorGuard />
-        <ServiceWorkerRegister />
+        <NextIntlClientProvider>
+          <AnnouncementBanner />
+          {children}
+          <Toaster />
+          <ActionErrorGuard />
+          <ServiceWorkerRegister />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

@@ -2,6 +2,7 @@
 
 import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { adminSetWorkspaceArchivedAction, adminSetWorkspaceQuotaAction } from "@/app/actions/admin";
 import {
@@ -41,6 +42,7 @@ type Row = {
 const MB = 1048576;
 
 export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
+  const t = useTranslations("admin");
   const [archiving, setArchiving] = useState<Row | null>(null);
   const [editingQuota, setEditingQuota] = useState<Row | null>(null);
   const [quotaMb, setQuotaMb] = useState("");
@@ -55,7 +57,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
   const quotaInvalid = quotaMb.trim() !== "" && (!Number.isFinite(quotaValue) || quotaValue < 1);
 
   if (workspaces.length === 0) {
-    return <EmptyState title="No workspaces yet. Create one with cli.js on the server." />;
+    return <EmptyState title={t("noWorkspacesAdmin")} />;
   }
 
   return (
@@ -64,13 +66,13 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-3">Workspace</TableHead>
-              <TableHead className="text-right max-md:hidden">Members</TableHead>
-              <TableHead className="text-right max-lg:hidden">Projects</TableHead>
-              <TableHead className="text-right max-lg:hidden">Issues</TableHead>
-              <TableHead className="min-w-40 max-sm:hidden">Attachments</TableHead>
+              <TableHead className="pl-3">{t("workspace")}</TableHead>
+              <TableHead className="text-right max-md:hidden">{t("members")}</TableHead>
+              <TableHead className="text-right max-lg:hidden">{t("projects")}</TableHead>
+              <TableHead className="text-right max-lg:hidden">{t("issues")}</TableHead>
+              <TableHead className="min-w-40 max-sm:hidden">{t("attachments")}</TableHead>
               <TableHead className="pr-3 text-right">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("actions")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -80,7 +82,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                 <TableCell className="max-w-0 min-w-40 pl-3">
                   <div className="flex items-center gap-2">
                     <span className="truncate text-sm font-medium">{workspace.name}</span>
-                    {workspace.archived ? <Lozenge tone="danger">Archived</Lozenge> : null}
+                    {workspace.archived ? <Lozenge tone="danger">{t("archived")}</Lozenge> : null}
                   </div>
                   <Link
                     href={`/w/${workspace.slug}`}
@@ -95,14 +97,15 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                 <TableCell className="max-sm:hidden">
                   <div className="flex flex-col gap-1">
                     <span className="text-xs text-muted-foreground">
-                      {formatBytes(workspace.storageBytes)}
-                      {workspace.quotaBytes ? ` of ${formatBytes(workspace.quotaBytes)}` : " · no limit"}
+                      {workspace.quotaBytes
+                        ? t("storageOf", { used: formatBytes(workspace.storageBytes), quota: formatBytes(workspace.quotaBytes) })
+                        : `${formatBytes(workspace.storageBytes)}${t("noLimit")}`}
                     </span>
                     {workspace.quotaBytes ? (
                       <Progress
                         value={workspace.storageBytes}
                         max={workspace.quotaBytes}
-                        aria-label={`Attachment storage used by ${workspace.name}`}
+                        aria-label={t("storageUsedBy", { name: workspace.name })}
                         indicatorClassName={workspace.storageBytes >= workspace.quotaBytes ? "bg-destructive" : undefined}
                       />
                     ) : null}
@@ -118,25 +121,25 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                         onClick={() =>
                           run(
                             () => adminSetWorkspaceArchivedAction({ slug: workspace.slug, archived: false }),
-                            `${workspace.name} restored`,
+                            t("restored", { name: workspace.name }),
                           )
                         }
                       >
-                        Restore
+                        {t("restore")}
                       </Button>
                     ) : (
                       <Button size="sm" variant="secondary" disabled={pending} onClick={() => setArchiving(workspace)}>
-                        Archive
+                        {t("archive")}
                       </Button>
                     )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button size="icon-sm" variant="ghost" aria-label={`More actions for ${workspace.name}`}>
+                        <Button size="icon-sm" variant="ghost" aria-label={t("moreActionsFor", { name: workspace.name })}>
                           <MoreHorizontal />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => openQuota(workspace)}>Set attachment quota</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => openQuota(workspace)}>{t("setAttachmentQuota")}</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -150,14 +153,11 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
       <AlertDialog open={archiving !== null} onOpenChange={(open) => !open && setArchiving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive {archiving?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Its {archiving?.members ?? 0} member{archiving?.members === 1 ? "" : "s"} lose access right away. Nothing is deleted, and you
-              can restore it from this page.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("archiveTitle", { name: archiving?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("archiveDescription", { count: archiving?.members ?? 0 })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={pending}
@@ -167,12 +167,12 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                 const target = archiving;
                 run(
                   () => adminSetWorkspaceArchivedAction({ slug: target.slug, archived: true }),
-                  `${target.name} archived`,
+                  t("archivedToast", { name: target.name }),
                   () => setArchiving(null),
                 );
               }}
             >
-              Archive workspace
+              {t("archiveWorkspace")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -188,20 +188,21 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
               const target = editingQuota;
               run(
                 () => adminSetWorkspaceQuotaAction({ slug: target.slug, quotaBytes: quotaValue > 0 ? Math.round(quotaValue * MB) : null }),
-                quotaValue > 0 ? `Quota for ${target.name} set to ${quotaValue} MB` : `Quota removed for ${target.name}`,
+                quotaValue > 0 ? t("quotaSet", { name: target.name, mb: quotaValue }) : t("quotaRemoved", { name: target.name }),
                 () => setEditingQuota(null),
               );
             }}
           >
             <DialogHeader>
-              <DialogTitle>Attachment quota for {editingQuota?.name}</DialogTitle>
+              <DialogTitle>{t("quotaTitle", { name: editingQuota?.name ?? "" })}</DialogTitle>
               <DialogDescription>
-                {editingQuota ? `${formatBytes(editingQuota.storageBytes)} used now. ` : ""}Leave empty to remove the limit.
+                {editingQuota ? t("quotaUsedNow", { size: formatBytes(editingQuota.storageBytes) }) : ""}
+                {t("quotaLeaveEmpty")}
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="quota-mb" className="text-xs font-medium">
-                Quota in MB
+                {t("quotaMb")}
               </Label>
               <Input
                 id="quota-mb"
@@ -213,20 +214,20 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                 onChange={(event) => setQuotaMb(event.target.value)}
                 aria-invalid={quotaInvalid}
                 aria-describedby={quotaInvalid ? "quota-error" : undefined}
-                placeholder="No limit"
+                placeholder={t("noLimitPlaceholder")}
               />
               {quotaInvalid ? (
                 <p id="quota-error" role="alert" className="text-xs text-destructive">
-                  Enter a whole number of 1 or more, or leave it empty.
+                  {t("quotaInvalid")}
                 </p>
               ) : null}
             </div>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setEditingQuota(null)}>
-                Cancel
+                {t("cancel")}
               </Button>
               <Button type="submit" disabled={pending || quotaInvalid}>
-                Save quota
+                {t("saveQuota")}
               </Button>
             </DialogFooter>
           </form>

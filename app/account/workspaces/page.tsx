@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { isSystemAdmin } from "@/lib/permissions/can";
@@ -12,6 +13,7 @@ export default async function AccountWorkspacesPage() {
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
 
+  const [t, nav] = await Promise.all([getTranslations("account"), getTranslations("nav")]);
   const rows = await workspaceService.listForUser(ctx);
   const ownerCounts = await workspaceService.ownerCounts(
     ctx,
@@ -28,9 +30,9 @@ export default async function AccountWorkspacesPage() {
 
   return (
     <>
-      <ShellBreadcrumb items={["Account", "Workspaces"]} />
+      <ShellBreadcrumb items={[nav("account"), nav("workspaces")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Workspaces" meta={`${workspaces.length} ${workspaces.length === 1 ? "workspace" : "workspaces"}`} />
+        <PageHeader title={nav("workspaces")} meta={t("workspaceCount", { count: workspaces.length })} />
         {/* A system admin sees every workspace without being a member, so there is nothing to leave. */}
         <WorkspacesPanel workspaces={workspaces} canLeave={!isSystemAdmin(ctx)} />
       </div>

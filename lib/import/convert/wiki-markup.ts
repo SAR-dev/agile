@@ -157,8 +157,12 @@ export function wikiMarkupToHtml(input: string): { html: string; warnings: WikiW
             .join("")}</blockquote>`,
         );
       } else if (["panel", "info", "note", "tip", "warning"].includes(name)) {
-        const title = /title=([^|}]+)/.exec(params)?.[1] ?? name;
-        blocks.push(`<blockquote><p><strong>${escapeHtml(title)}</strong></p><p>${inline(text)}</p></blockquote>`);
+        const kind =
+          ({ panel: "info", info: "info", note: "note", tip: "success", warning: "warning" } as Record<string, string>)[name] ?? "info";
+        const title = /title=([^|}]+)/.exec(params)?.[1];
+        blocks.push(
+          `<div data-panel="${kind}" class="wiki-panel">${title ? `<p><strong>${escapeHtml(title)}</strong></p>` : ""}<p>${inline(text)}</p></div>`,
+        );
       } else if (name === "color") {
         blocks.push(`<p>${inline(text)}</p>`);
       } else {

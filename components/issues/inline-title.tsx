@@ -1,6 +1,7 @@
 "use client";
 
 import { Pencil } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +15,8 @@ type InlineTitleProps = {
 };
 
 /** Click-to-edit title. Enter saves, Escape cancels, blur saves. */
-function InlineTitle({ value, onSave, placeholder = "Issue title", className, heading = false }: InlineTitleProps) {
+function InlineTitle({ value, onSave, placeholder, className, heading = false }: InlineTitleProps) {
+  const t = useTranslations("issues");
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(value);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -37,9 +39,9 @@ function InlineTitle({ value, onSave, placeholder = "Issue title", className, he
       <input
         ref={inputRef}
         data-slot="inline-title-input"
-        aria-label="Issue title"
+        aria-label={t("issueTitle")}
         value={draft}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("issueTitle")}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
@@ -58,7 +60,7 @@ function InlineTitle({ value, onSave, placeholder = "Issue title", className, he
     <button
       type="button"
       data-slot="inline-title"
-      aria-label={`Edit title: ${value}`}
+      aria-label={t("editTitle", { title: value })}
       onClick={start}
       className={cn(
         "group -mx-1 flex min-h-8 w-full items-center gap-2 rounded-md px-1 text-left text-lg font-semibold hover:bg-accent",

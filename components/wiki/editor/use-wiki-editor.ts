@@ -1,0 +1,137 @@
+"use client";
+
+import { type Editor, type Extensions, useEditor } from "@tiptap/react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { toast } from "sonner";
+import type { EditorJson } from "@/lib/issues/description";
+import { editorExtensions } from "./extensions";
+
+export type UseWikiEditorOptions = {
+  /** TipTap takes the stored document JSON directly — HTML round-trips lose marks. */
+  content?: string | EditorJson;
+  placeholder?: string;
+  /** `false` renders the read-only view: no typing, links still clickable. */
+  editable?: boolean;
+  onChange?: (html: string) => void;
+  onReady?: (editor: Editor) => void;
+  /** Ctrl/Cmd+Enter. */
+  onSave?: () => void;
+  /**
+   * When provided, pasted or dropped image files are uploaded through this
+   * callback and inserted as inline images. Return the image URL, or null to
+   * skip the insertion.
+   */
+  onUploadImage?: (file: File) => Promise<string | null>;
+  /** Extra extensions appended after the shared set (e.g. slash commands). */
+  extraExtensions?: Extensions;
+};
+
+/**
+ * The shared TipTap setup for the issue description editor and the wiki page
+ * editor. Owns image paste/drop upload, Cmd/Ctrl+Enter and following the
+ * stored document when it changes underneath the editor.
+ */
+export function useWikiEditor({
+  content,
+  placeholder,
+  editable = true,
+  onChange,
+  onReady,
+  onSave,
+  onUploadImage,
+  extraExtensions,
+}: UseWikiEditorOptions): Editor | null {
+  const te = useTranslations("editor");
+  const onChangeRef = React.useRef(onChange);
+  onChangeRef.current = onChange;
+  const uploadImageRef = React.useRef(onUploadImage);
+  uploadImageRef.current = onUploadImage;
+  const onSaveRef = React.useRef(onSave);
+  onSaveRef.current = onSave;
+  const editorRef = React.useRef<Editor | null>(null);
+  const extraExtensionsRef = React.useRef(extraExtensions);
+  extraExtensionsRef.current = extraExtensions;
+
+  const editor: Editor | null = useEditor(
+    {
+      editable,
+      extensions: [...editorExtensions(placeholder ?? te("placeholder")), ...(extraExtensionsRef.current ?? [])],
+      content: content ?? "",
+      editorProps: {
+        handlePaste: (_view, event) => takeImages(event.clipboardData?.files, event),
+        handleDrop: (_view, event) => takeImages(event.dataTransfer?.files, event),
+        handleKeyDown: (_view, event) => {
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            onSaveRef.current?.();
+            return true;
+          }
+          return false;
+        },
+      },
+      onUpdate: ({ editor: updated }) => onChangeRef.current?.(updated.getHTML()),
+    },
+    [],
+  );
+  editorRef.current = editor;
+
+  // Read/edit toggle. Only call setEditable when the value actually changes:
+  // TipTap emits an "update" event from setEditable even when unchanged, which
+  // would fire onChange (and a phantom autosave) on every editor mount.
+  const editableRef = React.useRef(editable);
+  React.useEffect(() => {
+    if (editor && editableRef.current !== editable) {
+      editableRef.current = editable;
+      editor.setEditable(editable);
+    }
+  }, [editor, editable]);
+
+  // Follow the stored document when it changes underneath us (a save, or another
+  // editor's change) — but never while the user has unsaved text of their own.
+  const contentKey = typeof content === "string" ? content : JSON.stringify(content ?? null);
+  const contentRef = React.useRef(content);
+  contentRef.current = content;
+  React.useEffect(() => {
+    if (!editor) return;
+    if (JSON.stringify(editor.getJSON()) === contentKey) return;
+    editor.commands.setContent(contentRef.current ?? "", { emitUpdate: false });
+  }, [editor, contentKey]);
+
+  const readyRef = React.useRef(onReady);
+  readyRef.current = onReady;
+
+  React.useEffect(() => {
+    if (editor) readyRef.current?.(editor);
+  }, [editor]);
+
+  /**
+   * Paste and drop of image files route through the uploader so the bytes are stored
+   * as an attachment, then inserted by its signed download URL.
+   *
+   * This lives in `editorProps`, not `editor.on("paste")`: `editorProps` is consulted
+   * before any extension's handler, and returning `true` stops the rest — with a
+   * listener on the event both the editor's own paste plugin and this handler ran, so
+   * one screenshot produced two identical uploads. Every image on the clipboard is
+   * taken, not just the first.
+   */
+  const takeImages = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
+    const images = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"));
+    if (images.length === 0) return false;
+    // Claim the event so the browser never also opens or inserts the file itself.
+    event.preventDefault();
+    void (async () => {
+      for (const file of images) {
+        try {
+          const url = await uploadImageRef.current?.(file);
+          if (url) editorRef.current?.chain().focus().setImage({ src: url }).run();
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : te("imageUploadFailed"));
+        }
+      }
+    })();
+    return true;
+  };
+
+  return editor;
+}

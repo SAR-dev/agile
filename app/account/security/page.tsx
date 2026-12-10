@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
@@ -14,16 +15,22 @@ export const instant = false;
 
 export default async function SecurityPage() {
   const session = await getSession();
+  const [t, nav, auth, locale] = await Promise.all([
+    getTranslations("account"),
+    getTranslations("nav"),
+    getTranslations("auth"),
+    getLocale(),
+  ]);
 
   if (!session) {
     return (
       <>
-        <ShellBreadcrumb items={["Account", "Security"]} />
+        <ShellBreadcrumb items={[nav("account"), nav("security")]} />
         <div className="flex flex-col gap-5 p-5">
-          <PageHeader title="Security" meta="Two-factor authentication and active sessions" />
-          <p className="text-sm text-muted-foreground">Sign in to manage your security settings.</p>
+          <PageHeader title={nav("security")} meta={t("securityMeta")} />
+          <p className="text-sm text-muted-foreground">{t("signInToManage")}</p>
           <Button asChild className="w-fit">
-            <Link href="/login">Sign in</Link>
+            <Link href="/login">{auth("signIn")}</Link>
           </Button>
         </div>
       </>
@@ -47,16 +54,16 @@ export default async function SecurityPage() {
       device: describeDevice(row.userAgent),
       kind: /iphone|android|mobile/i.test(row.userAgent ?? "") ? ("mobile" as const) : ("desktop" as const),
       ip: row.ip ?? "—",
-      lastActive: formatDateTime((row.lastSeenAt ?? row.createdAt).toISOString()),
-      signedIn: formatDateTime(row.createdAt.toISOString()),
+      lastActive: formatDateTime((row.lastSeenAt ?? row.createdAt).toISOString(), locale),
+      signedIn: formatDateTime(row.createdAt.toISOString(), locale),
       current: row.id === session.id,
     }));
 
   return (
     <>
-      <ShellBreadcrumb items={["Account", "Security"]} />
+      <ShellBreadcrumb items={[nav("account"), nav("security")]} />
       <div className="flex flex-col gap-5 p-5">
-        <PageHeader title="Security" meta="Two-factor authentication and active sessions" />
+        <PageHeader title={nav("security")} meta={t("securityMeta")} />
         <SecurityClient sessions={rows} currentSessionId={session.id} totpEnabled={userRows[0]?.totpEnabled ?? false} />
       </div>
     </>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { DangerZone } from "@/components/settings/danger-zone";
 import { InviteDialog } from "@/components/settings/invite-dialog";
 import { LargestFilesList } from "@/components/settings/largest-files-list";
@@ -10,26 +11,27 @@ import { Section } from "./section";
 
 /** Every Settings prototype component, with small illustrative examples. All state is local. */
 export default function SettingsShowcase() {
+  const t = useTranslations("showcase.settings");
   return (
     <>
-      <Section title="Settings: members">
+      <Section title={t("sectionMembers")}>
         <div className="flex justify-start">
           <InviteDialog />
         </div>
         <MembersTable />
-        <p className="text-xs text-muted-foreground">Change a role inline or remove a member. Invitations use a separate table below.</p>
+        <p className="text-xs text-muted-foreground">{t("membersHint")}</p>
       </Section>
 
-      <Section title="Settings: pending invitations">
+      <Section title={t("sectionInvitations")}>
         <PendingInvitesTable />
       </Section>
 
-      <Section title="Settings: storage">
+      <Section title={t("sectionStorage")}>
         <StorageBreakdownBar />
         <LargestFilesList />
       </Section>
 
-      <Section title="Settings: danger zone">
+      <Section title={t("sectionDangerZone")}>
         <DangerZone />
       </Section>
     </>

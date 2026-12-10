@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { completeSprintAction, createSprintAction, startSprintAction } from "@/app/actions/sprints";
 import { type CompleteSprintChoice, CompleteSprintDialog } from "@/components/board/complete-sprint-dialog";
@@ -26,6 +27,7 @@ type SprintActionsProps = {
  */
 export function SprintActions({ workspaceId, projectKey, sprints, incompleteCount = 0 }: SprintActionsProps) {
   const router = useRouter();
+  const t = useTranslations("board");
   const active = sprints.find((sprint) => sprint.state === "active") ?? null;
   const planned = sprints.filter((sprint) => sprint.state === "planned");
 
@@ -34,7 +36,7 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
   const create = async (data: SprintFormData) => {
     const result = await createSprintAction({ workspaceId, projectKey, ...data });
     if (!result.ok) return toast.error(result.error.message);
-    toast.success(`${result.data.name} planned`);
+    toast.success(t("sprintPlanned", { name: result.data.name }));
     refresh();
   };
 
@@ -43,7 +45,7 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
     if (!target) return;
     const result = await startSprintAction({ workspaceId, projectKey, sprintId: target.id });
     if (!result.ok) return toast.error(result.error.message);
-    toast.success(`${target.name} started`);
+    toast.success(t("sprintStarted", { name: target.name }));
     refresh();
   };
 
@@ -52,7 +54,7 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
     const result = await completeSprintAction({ workspaceId, projectKey, sprintId: active.id, ...choice });
     if (!result.ok) return toast.error(result.error.message);
     const { completed, moved } = result.data;
-    toast.success(`${active.name} completed · ${completed} done, ${moved} moved`);
+    toast.success(t("sprintCompleted", { name: active.name, completed, moved }));
     refresh();
   };
 
@@ -67,14 +69,14 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
         />
       ) : planned.length > 0 ? (
         <Button type="button" variant="secondary" onClick={() => void start()}>
-          Start {planned[0].name}
+          {t("startSprintNamed", { name: planned[0].name })}
         </Button>
       ) : null}
       <StartSprintDialog
-        title="Create sprint"
+        title={t("createSprint")}
         trigger={
           <Button type="button" variant={active || planned.length > 0 ? "ghost" : "secondary"}>
-            Create sprint
+            {t("createSprint")}
           </Button>
         }
         onStart={(data) => void create(data)}

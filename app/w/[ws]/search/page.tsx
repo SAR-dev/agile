@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { resolveImportedKey } from "@/lib/import/old-keys";
@@ -37,6 +38,7 @@ export default async function SearchPage({
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const [nav, locale] = await Promise.all([getTranslations("nav"), getLocale()]);
 
   const query = await searchParams;
   const q = first(query.q)?.trim() ?? "";
@@ -84,12 +86,12 @@ export default async function SearchPage({
     path: page.path,
     snippet: page.snippet,
     editor: page.editor ?? "—",
-    date: formatDate(page.updatedAt.toISOString()),
+    date: formatDate(page.updatedAt.toISOString(), locale),
   }));
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Search"]} />
+      <ShellBreadcrumb items={[workspace.name, nav("search")]} />
       <SearchClient
         q={q}
         filters={filters}

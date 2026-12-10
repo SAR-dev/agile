@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { updateDigestAction, updateNotificationPreferenceAction } from "@/app/actions/preferences";
@@ -17,6 +18,7 @@ export function NotificationSettingsClient({
   rows: NotificationSettingRow[];
   digest: Digest;
 }) {
+  const t = useTranslations("account");
   const [rows, setRows] = React.useState(initialRows);
   const [digest, setDigest] = React.useState<Digest>(initialDigest);
   const [saved, setSaved] = React.useState(false);
@@ -58,29 +60,27 @@ export function NotificationSettingsClient({
     <div className="flex max-w-2xl flex-col gap-5">
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-semibold">Delivery preferences</h2>
+          <h2 className="text-lg font-semibold">{t("deliveryPreferences")}</h2>
           <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
-            {saved ? "Saved" : ""}
+            {saved ? t("saved") : ""}
           </span>
         </div>
-        <p className="text-sm text-muted-foreground">Changes save automatically.</p>
+        <p className="text-sm text-muted-foreground">{t("autoSave")}</p>
         <NotificationSettingsMatrix rows={rows} onChange={(type, channel, enabled) => void changePreference(type, channel, enabled)} />
       </section>
 
       <section className="flex max-w-xs flex-col gap-1.5">
-        <Label htmlFor="email-digest">Email digest</Label>
+        <Label htmlFor="email-digest">{t("emailDigest")}</Label>
         <Select value={digest} onValueChange={(value) => void changeDigest(value)}>
           <SelectTrigger id="email-digest">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="off">Off</SelectItem>
-            <SelectItem value="daily">Daily</SelectItem>
+            <SelectItem value="off">{t("digestOff")}</SelectItem>
+            <SelectItem value="daily">{t("digestDaily")}</SelectItem>
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">
-          The daily digest is sent at 08:00 UTC and includes unread updates from the previous day.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("digestNote")}</p>
       </section>
     </div>
   );

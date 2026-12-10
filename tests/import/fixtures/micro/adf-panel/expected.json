@@ -3,22 +3,11 @@
     "type": "doc",
     "content": [
       {
-        "type": "blockquote",
+        "type": "panel",
+        "attrs": {
+          "kind": "info"
+        },
         "content": [
-          {
-            "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "info",
-                "marks": [
-                  {
-                    "type": "bold"
-                  }
-                ]
-              }
-            ]
-          },
           {
             "type": "paragraph",
             "content": [

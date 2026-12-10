@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type * as React from "react";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { findUserById } from "@/lib/auth/user";
@@ -13,12 +14,12 @@ export const instant = false;
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireAdminPage();
-  const user = await findUserById(ctx.userId);
+  const [user, nav] = await Promise.all([findUserById(ctx.userId), getTranslations("nav")]);
 
   return (
     <WorkspaceShell
-      workspace={{ slug: "", name: "System admin", initials: "SA" }}
-      user={{ id: ctx.userId, name: user?.name ?? "System admin" }}
+      workspace={{ slug: "", name: nav("systemAdmin"), initials: "SA" }}
+      user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin") }}
     >
       {children}
     </WorkspaceShell>

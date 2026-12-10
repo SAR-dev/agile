@@ -54,7 +54,7 @@ export function notificationDetails(condition: SQL): Promise<DetailRow[]> {
     .where(condition);
 }
 
-export function notificationMessage(row: DetailRow): NotificationEmailInput {
+export function notificationMessage(row: DetailRow): Omit<NotificationEmailInput, "locale"> {
   const issueKey = row.issueId && row.projectKey && row.issueNumber !== null ? formatIssueKey(row.projectKey, row.issueNumber) : null;
   const excerpt =
     payloadString(row.payload, "excerpt") ?? payloadString(row.payload, "bodyText") ?? row.issueTitle ?? row.pageTitle ?? null;

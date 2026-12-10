@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText, GitBranch, type LucideIcon, Map as MapIcon, Search, Users } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,7 @@ type TemplatePickerProps = {
 };
 
 export function TemplatePicker({ templates, selectedId, onSelect, className }: TemplatePickerProps) {
+  const t = useTranslations("wiki");
   const [query, setQuery] = React.useState("");
   const visible = templates.filter((template) => `${template.title} ${template.description}`.toLowerCase().includes(query.toLowerCase()));
 
@@ -37,15 +39,15 @@ export function TemplatePicker({ templates, selectedId, onSelect, className }: T
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
           <Input
-            aria-label="Search templates"
-            placeholder="Search templates…"
+            aria-label={t("searchTemplates")}
+            placeholder={t("searchTemplatesPlaceholder")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="pl-8"
           />
         </div>
         <Button type="button" variant="secondary" onClick={() => onSelect?.("blank")}>
-          Blank page
+          {t("blankPage")}
         </Button>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -71,7 +73,7 @@ export function TemplatePicker({ templates, selectedId, onSelect, className }: T
             </button>
           );
         })}
-        {visible.length === 0 ? <p className="text-sm text-muted-foreground">No templates match “{query}”.</p> : null}
+        {visible.length === 0 ? <p className="text-sm text-muted-foreground">{t("noTemplatesMatch", { query })}</p> : null}
       </div>
     </div>
   );

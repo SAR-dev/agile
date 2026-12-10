@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import * as notificationService from "@/lib/notifications/service";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -6,15 +7,6 @@ import * as workspaceService from "@/lib/workspaces/service";
 import { NotificationsClient } from "./notifications-client";
 
 export const instant = false;
-
-const dayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-const timeFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
 
 function toIso(value: unknown): string {
   if (typeof value === "string") return value;
@@ -42,7 +34,19 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
   if (!ctx) redirect("/login");
 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const notifications = await notificationService.listForWorkspace(ctx, workspace.id);
+  const [t, locale, notifications] = await Promise.all([
+    getTranslations("notifications"),
+    getLocale(),
+    notificationService.listForWorkspace(ctx, workspace.id),
+  ]);
+  const dayFormatter = new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const timeFormatter = new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
 
   const items = notifications
     .map((notification) => {
@@ -50,7 +54,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
       const issueKey = asText(notification.issueKey);
       return {
         id: notification.id,
-        actor: { id: asText(notification.actor?.id), name: asText(notification.actor?.name) || "Someone" },
+        actor: { id: asText(notification.actor?.id), name: asText(notification.actor?.name) || t("someone") },
         type: asText(notification.type),
         kind: asText(notification.kind),
         issueKey,
@@ -70,7 +74,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Notifications"]} />
+      <ShellBreadcrumb items={[workspace.name, t("title")]} />
       <NotificationsClient items={items} workspaceId={workspace.id} />
     </>
   );

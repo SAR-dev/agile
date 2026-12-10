@@ -1,4 +1,5 @@
 import { CircleCheck, CirclePlus, MessageSquare, Paperclip, UserRound } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
@@ -47,11 +48,12 @@ type ActivityLogProps = { events: ActivityEvent[]; className?: string };
 
 /** Vertical timeline of issue activity. */
 function ActivityLog({ events, className }: ActivityLogProps) {
+  const t = useTranslations("issues");
   return (
     <section data-slot="activity-log" className={cn("flex flex-col gap-1", className)}>
-      <h3 className="sr-only">Activity</h3>
+      <h3 className="sr-only">{t("activity")}</h3>
       {events.length === 0 ? (
-        <EmptyState title="No activity yet." />
+        <EmptyState title={t("noActivity")} />
       ) : (
         <div className="ml-3 border-l border-border pl-4">
           {events.map((event) => (

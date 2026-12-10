@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, Upload } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Avatar, AvatarFallback, AvatarImage, avatarTint, initials } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ function AvatarUploader({
   maxBytes?: number;
   className?: string;
 }) {
+  const t = useTranslations("account");
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = React.useState<"upload" | "remove" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -49,7 +51,7 @@ function AvatarUploader({
     try {
       setError(failureMessage(await action()));
     } catch {
-      setError(kind === "upload" ? "Could not upload the photo. Try again." : "Could not remove the photo. Try again.");
+      setError(kind === "upload" ? t("uploadFailed") : t("removeFailed"));
     } finally {
       setBusy(null);
     }
@@ -60,11 +62,11 @@ function AvatarUploader({
     e.target.value = ""; // allow picking the same file again after an error
     if (!file) return;
     if (!(ACCEPTED_TYPES as readonly string[]).includes(file.type)) {
-      setError("Use a PNG, JPG or WebP image.");
+      setError(t("useImageType"));
       return;
     }
     if (file.size > maxBytes) {
-      setError(`The image must be ${Math.round(maxBytes / 1024 / 1024)} MB or smaller.`);
+      setError(t("imageTooLarge", { size: Math.round(maxBytes / 1024 / 1024) }));
       return;
     }
     void run("upload", () => onUpload(file));
@@ -73,23 +75,23 @@ function AvatarUploader({
   return (
     <div data-slot="avatar-uploader" className={cn("flex items-center gap-4", className)}>
       <Avatar className="size-16">
-        {src ? <AvatarImage src={src} alt={`${user.name} profile photo`} /> : null}
+        {src ? <AvatarImage src={src} alt={t("avatarAlt", { name: user.name })} /> : null}
         <AvatarFallback className={cn("text-lg", avatarTint(user.id))}>{initials(user.name)}</AvatarFallback>
       </Avatar>
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="secondary" size="sm" disabled={busy !== null} onClick={() => inputRef.current?.click()}>
             {busy === "upload" ? <Loader2 className="animate-spin" /> : <Upload />}
-            {busy === "upload" ? "Uploading…" : src ? "Replace photo" : "Upload photo"}
+            {busy === "upload" ? t("uploading") : src ? t("replacePhoto") : t("uploadPhoto")}
           </Button>
           {src && onRemove ? (
             <Button type="button" variant="ghost" size="sm" disabled={busy !== null} onClick={() => run("remove", () => onRemove())}>
-              {busy === "remove" ? "Removing…" : "Remove"}
+              {busy === "remove" ? t("removing") : t("remove")}
             </Button>
           ) : null}
         </div>
         <p id={errorId} role={error ? "alert" : undefined} className={cn("text-xs", error ? "text-destructive" : "text-muted-foreground")}>
-          {error ?? `PNG, JPG or WebP, up to ${Math.round(maxBytes / 1024 / 1024)} MB.`}
+          {error ?? t("avatarHint", { size: Math.round(maxBytes / 1024 / 1024) })}
         </p>
       </div>
       <input
@@ -97,7 +99,7 @@ function AvatarUploader({
         type="file"
         accept={ACCEPTED_TYPES.join(",")}
         tabIndex={-1}
-        aria-label="Choose a profile photo"
+        aria-label={t("choosePhoto")}
         aria-describedby={errorId}
         className="sr-only"
         onChange={handleFile}

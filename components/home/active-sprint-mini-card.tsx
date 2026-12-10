@@ -1,4 +1,5 @@
 import { CalendarDays } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,8 @@ export type ActiveSprintMiniCardProps = {
 
 /** Compact progress snapshot for the active sprint on the Home page. */
 function ActiveSprintMiniCard({ name, daysLeft, completed, total, className }: ActiveSprintMiniCardProps) {
+  const t = useTranslations("home");
+  const te = useTranslations("enums");
   const percent = total > 0 ? Math.min(100, Math.max(0, Math.round((completed / total) * 100))) : 0;
   return (
     <article
@@ -21,16 +24,16 @@ function ActiveSprintMiniCard({ name, daysLeft, completed, total, className }: A
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{name}</span>
-          <Lozenge tone="progress">Active</Lozenge>
+          <Lozenge tone="progress">{te("sprintState.active")}</Lozenge>
         </div>
         <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
           <CalendarDays className="size-4" aria-hidden="true" />
-          {daysLeft} {daysLeft === 1 ? "day" : "days"} left
+          {t("daysLeft", { days: daysLeft })}
         </span>
       </div>
       <div
         role="progressbar"
-        aria-label={`${name} progress`}
+        aria-label={t("sprintProgressAria", { name })}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
@@ -39,9 +42,7 @@ function ActiveSprintMiniCard({ name, daysLeft, completed, total, className }: A
         <div className="h-full rounded-full bg-status-progress-bar" style={{ width: `${percent}%` }} />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          {completed} of {total} issues done
-        </span>
+        <span>{t("issuesDone", { completed, total })}</span>
         <span className="font-mono">{percent}%</span>
       </div>
     </article>

@@ -4,6 +4,7 @@ import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { notifications } from "@/db/schema/notifications";
 import { notificationEmail } from "@/emails";
+import { resolveLocale } from "@/i18n/resolve";
 import { sendNotificationEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -62,7 +63,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
     .where(and(eq(notificationPrefs.userId, input.userId), eq(notificationPrefs.type, input.type)))
     .limit(1);
   const [settings] = await db
-    .select({ digest: userSettings.emailDigest })
+    .select({ digest: userSettings.emailDigest, locale: userSettings.locale })
     .from(userSettings)
     .where(eq(userSettings.userId, input.userId))
     .limit(1);
@@ -89,7 +90,10 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
 
   const [row] = await notificationDetails(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
   if (!row) return;
-  const message = notificationEmail(notificationMessage(row));
+  const message = notificationEmail({
+    ...notificationMessage(row),
+    locale: resolveLocale({ userLocale: settings?.locale }),
+  });
   await enqueueEmail({ to: recipient.email, ...message, notificationId: created.id });
 }
 
@@ -120,7 +124,7 @@ export async function queueNotificationEmails(): Promise<number> {
       const [recipient] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
       if (!recipient) continue;
       const [settings] = await db
-        .select({ digest: userSettings.emailDigest })
+        .select({ digest: userSettings.emailDigest, locale: userSettings.locale })
         .from(userSettings)
         .where(eq(userSettings.userId, userId))
         .limit(1);
@@ -143,7 +147,8 @@ export async function queueNotificationEmails(): Promise<number> {
       const messages = ready.map(notificationMessage);
       // Digest users are handled by the scheduled digest job; catch-up only
       // replays individual emails that a worker failed to deliver.
-      for (const message of messages) await sendNotificationEmail(recipient.email, message);
+      const locale = resolveLocale({ userLocale: settings?.locale });
+      for (const message of messages) await sendNotificationEmail(recipient.email, { ...message, locale });
       await db.update(notifications).set({ emailedAt: now(), emailPending: false }).where(inArray(notifications.id, ids));
       handled += ids.length;
     } catch (error) {

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/index";
-import { sessions, users } from "@/db/schema/identity";
+import { sessions, userSettings, users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { acceptInvite, getPendingInvite } from "@/lib/auth/invites";
@@ -101,6 +101,34 @@ describe("invite acceptance", () => {
     await insertInvite(workspace.id, user.id, token, { email: user.email });
     await db.update(users).set({ deactivatedAt: base }).where(eq(users.id, user.id));
     await expect(acceptInvite(token, "Name")).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it("starts the invitee's language from the invite unless they already chose one", async () => {
+    const { user, workspace } = await createActiveUser();
+    const email = randomEmail("invitee");
+    const token = newToken();
+    await insertInvite(workspace.id, user.id, token, { email });
+    await db
+      .update(invites)
+      .set({ locale: "ja" })
+      .where(eq(invites.tokenHash, sha256Hex(token)));
+
+    const first = await acceptInvite(token, "Invitee");
+    const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, first.userId));
+    expect(settings?.locale).toBe("ja");
+
+    // A language the person already chose wins over a later invite.
+    const [other] = await db.insert(workspaces).values({ slug: "locale-other", name: "Other", createdBy: user.id }).returning();
+    if (!other) throw new Error("missing workspace");
+    const second = newToken();
+    await insertInvite(other.id, user.id, second, { email });
+    await db
+      .update(invites)
+      .set({ locale: "en" })
+      .where(eq(invites.tokenHash, sha256Hex(second)));
+    await acceptInvite(second, "Ignored Name");
+    const [unchanged] = await db.select().from(userSettings).where(eq(userSettings.userId, first.userId));
+    expect(unchanged?.locale).toBe("ja");
   });
 
   it("requires a name and rolls back the whole transaction when membership already exists", async () => {

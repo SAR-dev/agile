@@ -1,6 +1,7 @@
 "use client";
 
 import { KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { QrCodeBox } from "@/components/auth/qr-code-box";
 import { RecoveryCodes } from "@/components/auth/recovery-codes";
@@ -24,6 +25,8 @@ function QrPlaceholder() {
 }
 
 function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
+  const t = useTranslations("account");
+  const ta = useTranslations("auth");
   const [enabled, setEnabled] = React.useState(initialEnabled);
   const [wizard, setWizard] = React.useState<TwoFactorStep | null>(null);
   const [mode, setMode] = React.useState<"regenerate" | "disable" | null>(null);
@@ -98,24 +101,24 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">Two-factor authentication</h2>
-        <Lozenge tone={enabled ? "done" : "neutral"}>{enabled ? "Enabled" : "Off"}</Lozenge>
+        <h2 className="text-lg font-semibold">{ta("twoFactorTitle")}</h2>
+        <Lozenge tone={enabled ? "done" : "neutral"}>{enabled ? t("enabled") : t("off")}</Lozenge>
       </div>
-      <p className="text-sm text-muted-foreground">Add a code from your authenticator app after your email code.</p>
+      <p className="text-sm text-muted-foreground">{t("twoFactorDescription")}</p>
 
       {wizard ? (
         <div className="flex max-w-lg flex-col gap-4 rounded-lg border border-border bg-muted p-4">
           <TwoFactorStepper step={wizard} />
           {wizard === "scan" && setup ? (
-            <QrCodeBox secret={setup.secret} alt="Authenticator setup key">
+            <QrCodeBox secret={setup.secret}>
               <QrPlaceholder />
             </QrCodeBox>
           ) : null}
           {wizard === "confirm" ? (
             <div className="flex flex-col gap-2">
-              <p className="text-sm">Enter the 6-digit code from your app to confirm.</p>
+              <p className="text-sm">{t("confirmHint")}</p>
               <OtpInput
-                aria-label="Confirmation code"
+                aria-label={t("confirmationCode")}
                 aria-describedby="two-factor-setup-error"
                 invalid={Boolean(error)}
                 value={code}
@@ -129,11 +132,11 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
           ) : null}
           {wizard === "save" ? (
             <>
-              <p className="text-sm">Save your recovery codes now. They are shown only once.</p>
-              <RecoveryCodes codes={newCodes ?? []} appName="Workspace" />
+              <p className="text-sm">{t("saveCodesNow")}</p>
+              <RecoveryCodes codes={newCodes ?? []} appName={ta("appName")} />
               <div className="flex items-center gap-2">
                 <Checkbox id="saved-codes" checked={saved} onCheckedChange={(value) => setSaved(value === true)} />
-                <Label htmlFor="saved-codes">I have saved my recovery codes</Label>
+                <Label htmlFor="saved-codes">{t("savedCodesCheckbox")}</Label>
               </div>
             </>
           ) : null}
@@ -149,10 +152,10 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
               disabled={wizard === "scan"}
               onClick={() => setWizard(wizard === "save" ? "confirm" : "scan")}
             >
-              Back
+              {t("back")}
             </Button>
             <Button type="button" disabled={wizard === "save" && !saved} onClick={advanceWizard}>
-              {wizard === "save" ? "Done" : "Continue"}
+              {wizard === "save" ? t("done") : t("continue")}
             </Button>
           </div>
         </div>
@@ -169,7 +172,7 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
                 }}
               >
                 <KeyRound className="size-4" aria-hidden="true" />
-                Regenerate recovery codes
+                {t("regenerateCodes")}
               </Button>
               <Button
                 type="button"
@@ -180,13 +183,13 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
                 }}
               >
                 <ShieldOff className="size-4" aria-hidden="true" />
-                Disable
+                {t("disable")}
               </Button>
             </>
           ) : (
             <Button type="button" onClick={startSetup}>
               <ShieldCheck className="size-4" aria-hidden="true" />
-              Enable two-factor
+              {t("enableTwoFactor")}
             </Button>
           )}
         </div>
@@ -194,11 +197,9 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
 
       {mode ? (
         <div className="flex max-w-lg flex-col gap-2 rounded-lg border border-border bg-muted p-4">
-          <p className="text-sm font-medium">
-            {mode === "disable" ? "Enter a fresh code to disable" : "Enter a fresh code to regenerate codes"}
-          </p>
+          <p className="text-sm font-medium">{mode === "disable" ? t("freshCodeDisable") : t("freshCodeRegenerate")}</p>
           <OtpInput
-            aria-label="Current authenticator code"
+            aria-label={t("currentCode")}
             aria-describedby="security-code-error"
             invalid={Boolean(error)}
             value={code}
@@ -222,10 +223,10 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
                 reset();
               }}
             >
-              Cancel
+              {t("cancel")}
             </Button>
             <Button type="button" variant={mode === "disable" ? "destructive" : "default"} onClick={() => confirmCode(code)}>
-              Confirm
+              {t("confirm")}
             </Button>
           </div>
         </div>
@@ -233,12 +234,12 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
 
       {newCodes && !wizard ? (
         <div className="flex max-w-lg flex-col gap-3 rounded-lg border border-border bg-muted p-4">
-          <p className="text-sm font-medium">Your new recovery codes</p>
-          <p className="text-xs text-muted-foreground">These replace the previous set and are shown only now.</p>
-          <RecoveryCodes codes={newCodes} appName="Workspace" />
+          <p className="text-sm font-medium">{t("newCodesTitle")}</p>
+          <p className="text-xs text-muted-foreground">{t("newCodesNote")}</p>
+          <RecoveryCodes codes={newCodes} appName={ta("appName")} />
           <div className="flex justify-end">
             <Button type="button" variant="secondary" onClick={() => setNewCodes(null)}>
-              Done
+              {t("done")}
             </Button>
           </div>
         </div>

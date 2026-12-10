@@ -1,8 +1,7 @@
+import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { safeNext } from "@/lib/auth/redirect";
 import { LoginForm } from "./login-form";
-
-const APP_NAME = "Workspace";
 
 export const instant = false;
 
@@ -12,11 +11,12 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string | string[]; next?: string | string[] }>;
 }) {
   const { error, next } = await searchParams;
-  const notice = error === "expired" ? "That link has expired. Sign in with your email." : undefined;
+  const t = await getTranslations("auth");
+  const notice = error === "expired" ? t("linkExpired") : undefined;
 
   return (
     <AuthLayout>
-      <AuthCard appName={APP_NAME} title="Sign in" footer="Access is by invitation only">
+      <AuthCard appName={t("appName")} title={t("signIn")} footer={t("inviteOnly")}>
         <LoginForm notice={notice} next={safeNext(next)} />
       </AuthCard>
     </AuthLayout>

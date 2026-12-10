@@ -1,4 +1,5 @@
 import { Check, Circle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
@@ -10,13 +11,9 @@ type DraftSavedIndicatorProps = {
   className?: string;
 };
 
-const MESSAGES: Record<DraftSaveState, string> = {
-  saved: "Saved",
-  saving: "Saving…",
-  unsaved: "Unsaved changes",
-};
-
 export function DraftSavedIndicator({ state = "saved", savedAt, className }: DraftSavedIndicatorProps) {
+  const t = useTranslations("wiki");
+  const message = state === "saved" ? t("saved") : state === "saving" ? t("saving") : t("unsavedChanges");
   const Icon = state === "saved" ? Check : Circle;
   return (
     <span
@@ -28,7 +25,7 @@ export function DraftSavedIndicator({ state = "saved", savedAt, className }: Dra
     >
       {state === "saving" ? <Spinner /> : <Icon className="size-4" aria-hidden="true" />}
       <span>
-        {MESSAGES[state]}
+        {message}
         {state === "saved" && savedAt ? ` ${savedAt}` : ""}
       </span>
     </span>

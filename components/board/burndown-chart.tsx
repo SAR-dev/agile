@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ const SAMPLE: BurndownPoint[] = [
 
 /** Ideal vs remaining work. Colors come from CSS variables so the chart follows the tokens. */
 function BurndownChart({ data = SAMPLE, className }: BurndownChartProps) {
+  const t = useTranslations("board");
   return (
     <div data-slot="burndown-chart" className={cn("w-full", className)}>
       <ResponsiveContainer width="100%" height={180}>
@@ -43,7 +45,7 @@ function BurndownChart({ data = SAMPLE, className }: BurndownChartProps) {
           <Line
             type="monotone"
             dataKey="ideal"
-            name="Ideal"
+            name={t("ideal")}
             stroke="var(--status-todo-bar)"
             strokeDasharray="4 4"
             dot={false}
@@ -52,7 +54,7 @@ function BurndownChart({ data = SAMPLE, className }: BurndownChartProps) {
           <Line
             type="monotone"
             dataKey="actual"
-            name="Actual"
+            name={t("actual")}
             stroke="var(--primary)"
             strokeWidth={2}
             dot={{ r: 2, fill: "var(--primary)" }}
@@ -63,10 +65,10 @@ function BurndownChart({ data = SAMPLE, className }: BurndownChartProps) {
       </ResponsiveContainer>
       <div className="mt-1 flex items-center gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-0.5 w-4 bg-primary" /> Actual
+          <span aria-hidden="true" className="h-0.5 w-4 bg-primary" /> {t("actual")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-0.5 w-4 bg-status-todo-bar" /> Ideal
+          <span aria-hidden="true" className="h-0.5 w-4 bg-status-todo-bar" /> {t("ideal")}
         </span>
       </div>
     </div>

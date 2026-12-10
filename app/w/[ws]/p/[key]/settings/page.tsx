@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -16,7 +17,11 @@ export default async function ProjectSettingsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [labels, members] = await Promise.all([projectService.listLabels(ctx, workspace.id, key), workspaceService.listMembers(ctx, ws)]);
+  const [labels, members, nav] = await Promise.all([
+    projectService.listLabels(ctx, workspace.id, key),
+    workspaceService.listMembers(ctx, ws),
+    getTranslations("nav"),
+  ]);
 
   const view = {
     key: project.key,
@@ -28,9 +33,9 @@ export default async function ProjectSettingsPage({ params }: Props) {
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, "Settings"]} />
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("settings")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Project settings" meta={project.key} />
+        <PageHeader title={nav("projectSettings")} meta={project.key} />
         <ProjectSettingsContent
           project={view}
           people={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}

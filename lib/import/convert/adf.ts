@@ -6,6 +6,7 @@
  * constructs that converter understands. Unknown nodes keep their text and are
  * reported.
  */
+import { isPanelKind } from "@/lib/editor/validate-content";
 import { escapeAttribute, escapeHtml } from "./html";
 
 type AdfMark = { type: string; attrs?: Record<string, unknown> };
@@ -115,8 +116,9 @@ export function adfToHtml(document: unknown): AdfResult {
       case "tableCell":
         return `<td>${blocks(node.content ?? [])}</td>`;
       case "panel": {
-        const kind = typeof node.attrs?.panelType === "string" ? node.attrs.panelType : "info";
-        return `<blockquote><p><strong>${escapeHtml(kind)}</strong></p>${blocks(node.content ?? [])}</blockquote>`;
+        const rawKind = typeof node.attrs?.panelType === "string" ? node.attrs.panelType : "info";
+        const kind = isPanelKind(rawKind) ? rawKind : "info";
+        return `<div data-panel="${kind}" class="wiki-panel">${blocks(node.content ?? [])}</div>`;
       }
       case "mediaSingle":
       case "mediaGroup": {

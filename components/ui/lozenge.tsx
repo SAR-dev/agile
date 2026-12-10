@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -21,10 +22,10 @@ const lozengeVariants = cva(
 
 type StatusKey = "todo" | "in_progress" | "done";
 
-const STATUS_META: Record<StatusKey, { label: string; tone: "todo" | "progress" | "done" }> = {
-  todo: { label: "To do", tone: "todo" },
-  in_progress: { label: "In progress", tone: "progress" },
-  done: { label: "Done", tone: "done" },
+const STATUS_META: Record<StatusKey, { tone: "todo" | "progress" | "done" }> = {
+  todo: { tone: "todo" },
+  in_progress: { tone: "progress" },
+  done: { tone: "done" },
 };
 
 function Lozenge({ className, tone, ...props }: React.ComponentProps<"span"> & VariantProps<typeof lozengeVariants>) {
@@ -32,10 +33,11 @@ function Lozenge({ className, tone, ...props }: React.ComponentProps<"span"> & V
 }
 
 function StatusLozenge({ status, className }: { status: StatusKey; className?: string }) {
+  const t = useTranslations("enums");
   const meta = STATUS_META[status];
   return (
     <Lozenge tone={meta.tone} className={className}>
-      {meta.label}
+      {t(`issueStatus.${status}`)}
     </Lozenge>
   );
 }

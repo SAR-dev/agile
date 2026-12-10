@@ -1,0 +1,184 @@
+/**
+ * Shared TipTap document validation (golden rule 5).
+ *
+ * Issue descriptions and wiki page content are both TipTap documents written
+ * by the browser and therefore untrusted, so every save is checked for
+ * structure before it is stored: allowed node and mark types only, bounded
+ * depth, node count and size, safe heading levels, safe link protocols and
+ * attachment-only image sources.
+ *
+ * The check is deliberately independent of TipTap: it validates the shape the
+ * editor produces, not the editor itself. Callers pass their own noun for
+ * error messages (`Description`, `Page`, …) and any extra node types their
+ * editor can produce beyond the shared set.
+ */
+
+/**
+ * ProseMirror document JSON. TipTap's own `JSONContent` type lives in
+ * `@tiptap/core`, which is not a direct dependency, so the shape is declared
+ * structurally here.
+ */
+export type EditorJson = {
+  type?: string;
+  attrs?: Record<string, unknown>;
+  content?: EditorJson[];
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  text?: string;
+};
+
+export type ContentValidationOptions = {
+  /** Noun used in error messages, e.g. "Description" or "Page". */
+  label: string;
+  /** Node types this surface allows on top of the shared editor set. */
+  extraNodeTypes?: readonly string[];
+};
+
+/** Panel (`panel` node) kinds, mirroring the editor extension in `components/wiki/editor/panel.ts`. */
+export const PANEL_KINDS = ["info", "note", "success", "warning", "error"] as const;
+export type PanelKind = (typeof PANEL_KINDS)[number];
+
+export function isPanelKind(value: unknown): value is PanelKind {
+  return typeof value === "string" && (PANEL_KINDS as readonly string[]).includes(value);
+}
+
+const MAX_DEPTH = 20;
+const MAX_NODES = 4000;
+const MAX_TEXT = 20000;
+const MAX_JSON_CHARS = 400_000;
+const MAX_ATTR_STRING = 2000;
+
+/** Every node type the shared editor can produce (StarterKit + task list + tables + image). */
+const BASE_NODE_TYPES = new Set([
+  "doc",
+  "paragraph",
+  "text",
+  "hardBreak",
+  "heading",
+  "horizontalRule",
+  "blockquote",
+  "codeBlock",
+  "bulletList",
+  "orderedList",
+  "listItem",
+  "taskList",
+  "taskItem",
+  "image",
+  "table",
+  "tableRow",
+  "tableHeader",
+  "tableCell",
+  "panel",
+]);
+
+const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
+
+/** Inline images only ever point at this workspace's attachment downloads. */
+const ATTACHMENT_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
+
+/** Links may be absolute http(s), a mailto/tel, or a same-site path or anchor. */
+const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/|#)/i;
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function checkAttrs(label: string, type: string, attrs: Record<string, unknown>): string | null {
+  if (type === "heading") {
+    const level = attrs.level;
+    if (typeof level !== "number" || !Number.isInteger(level) || level < 1 || level > 6) {
+      return `${label} contains an invalid heading level`;
+    }
+  }
+  if (type === "panel") {
+    const kind = attrs.kind;
+    if (kind !== undefined && kind !== null && !isPanelKind(kind)) {
+      return `${label} contains an invalid panel kind`;
+    }
+    return null;
+  }
+  if (type === "image") {
+    const src = attrs.src;
+    if (typeof src !== "string" || !ATTACHMENT_SRC.test(src)) return `${label} contains an image that is not an attachment`;
+    for (const key of ["alt", "title"] as const) {
+      const value = attrs[key];
+      if (value !== undefined && value !== null && (typeof value !== "string" || value.length > MAX_ATTR_STRING)) {
+        return `${label} contains an invalid image label`;
+      }
+    }
+    return null;
+  }
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === null) continue;
+    if (typeof value === "number" || typeof value === "boolean") continue;
+    if (typeof value === "string") {
+      if (value.length > MAX_ATTR_STRING) return `${label} attribute "${key}" is too long`;
+      if (key === "href" && !SAFE_HREF.test(value)) return `${label} contains an unsafe link`;
+      continue;
+    }
+    return `${label} attribute "${key}" has an unsupported value`;
+  }
+  return null;
+}
+
+function checkMarks(label: string, marks: unknown): string | null {
+  if (!Array.isArray(marks)) return `${label} contains invalid formatting`;
+  for (const mark of marks) {
+    if (!isPlainObject(mark)) return `${label} contains invalid formatting`;
+    if (typeof mark.type !== "string" || !MARK_TYPES.has(mark.type)) {
+      return `${label} contains unsupported formatting (${String(mark.type)})`;
+    }
+    if (mark.attrs !== undefined) {
+      if (!isPlainObject(mark.attrs)) return `${label} contains invalid formatting`;
+      const problem = checkAttrs(label, "mark", mark.attrs);
+      if (problem) return problem;
+    }
+  }
+  return null;
+}
+
+function checkNode(
+  label: string,
+  nodeTypes: ReadonlySet<string>,
+  value: unknown,
+  depth: number,
+  counter: { nodes: number },
+): string | null {
+  if (depth > MAX_DEPTH) return `${label} is nested too deeply`;
+  counter.nodes += 1;
+  if (counter.nodes > MAX_NODES) return `${label} has too many parts`;
+  if (!isPlainObject(value)) return `${label} contains an invalid part`;
+
+  const type = value.type;
+  if (typeof type !== "string" || !nodeTypes.has(type)) return `${label} contains an unsupported block (${String(type)})`;
+  if (value.attrs !== undefined) {
+    if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;
+    const problem = checkAttrs(label, type, value.attrs);
+    if (problem) return problem;
+  }
+  if (value.marks !== undefined) {
+    const problem = checkMarks(label, value.marks);
+    if (problem) return problem;
+  }
+  if (value.text !== undefined) {
+    if (typeof value.text !== "string") return `${label} contains invalid text`;
+    if (value.text.length > MAX_TEXT) return `${label} text is too long`;
+  }
+  if (value.content !== undefined) {
+    if (!Array.isArray(value.content)) return `${label} contains invalid blocks`;
+    for (const child of value.content) {
+      const problem = checkNode(label, nodeTypes, child, depth + 1, counter);
+      if (problem) return problem;
+    }
+  }
+  return null;
+}
+
+/** Returns a human-readable problem, or null when the document is acceptable. */
+export function checkContentJson(value: unknown, options: ContentValidationOptions): string | null {
+  const { label } = options;
+  if (!isPlainObject(value)) return `${label} must be a document`;
+  if (value.type !== "doc") return `${label} must be a document`;
+  if (JSON.stringify(value).length > MAX_JSON_CHARS) return `${label} is too large`;
+  const nodeTypes = options.extraNodeTypes?.length ? new Set([...BASE_NODE_TYPES, ...options.extraNodeTypes]) : BASE_NODE_TYPES;
+  return checkNode(label, nodeTypes, value, 0, { nodes: 0 });
+}

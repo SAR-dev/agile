@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays, Check, ChevronDown, CircleDot, Plus, Search, Tag, UserRound } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ function OptionPicker<T extends string | number | null>({
   onValueChange,
   className,
 }: PickerProps<T> & { label: string; options: Option<T>[] }) {
+  const t = useTranslations("issues");
   const [internal, setInternal] = React.useState<T | undefined>(defaultValue);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -62,14 +64,14 @@ function OptionPicker<T extends string | number | null>({
         <button
           type="button"
           data-slot="picker"
-          aria-label={`${label}: ${selected?.label ?? "none"}`}
+          aria-label={t("pickerAria", { label, value: selected?.label ?? t("none") })}
           className={cn(
             "inline-flex h-8 max-w-full items-center gap-1 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
             className,
           )}
         >
           <span className="flex min-w-0 items-center gap-1.5 truncate">
-            {selected ? (selected.badge ?? selected.label) : <span className="text-muted-foreground">None</span>}
+            {selected ? (selected.badge ?? selected.label) : <span className="text-muted-foreground">{t("none")}</span>}
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
@@ -86,8 +88,8 @@ function OptionPicker<T extends string | number | null>({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Search ${label.toLowerCase()}…`}
-              aria-label={`Search ${label}`}
+              placeholder={t("searchPickerPlaceholder", { label })}
+              aria-label={t("searchPickerAria", { label })}
               className="h-7 pl-7 text-xs"
             />
           </div>
@@ -98,7 +100,7 @@ function OptionPicker<T extends string | number | null>({
           aria-label={label}
           className="flex max-h-64 flex-col overflow-y-auto overscroll-contain"
         >
-          {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">No matches.</p> : null}
+          {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">{t("noMatches")}</p> : null}
           {visible.map((option) => {
             const active = option.value === current;
             return (
@@ -126,53 +128,60 @@ function OptionPicker<T extends string | number | null>({
   );
 }
 
-const STATUS_OPTIONS: Option<StatusKey>[] = [
-  { value: "todo", label: "To do", badge: <StatusLozenge status="todo" /> },
-  { value: "in_progress", label: "In progress", badge: <StatusLozenge status="in_progress" /> },
-  { value: "done", label: "Done", badge: <StatusLozenge status="done" /> },
-];
-const PRIORITY_OPTIONS: Option<Priority>[] = [
-  { value: "highest", label: "Highest", icon: <PriorityIcon priority="highest" /> },
-  { value: "high", label: "High", icon: <PriorityIcon priority="high" /> },
-  { value: "medium", label: "Medium", icon: <PriorityIcon priority="medium" /> },
-  { value: "low", label: "Low", icon: <PriorityIcon priority="low" /> },
-  { value: "lowest", label: "Lowest", icon: <PriorityIcon priority="lowest" /> },
-];
-const TYPE_OPTIONS: Option<IssueType>[] = [
-  { value: "story", label: "Story", icon: <TypeDot type="story" /> },
-  { value: "bug", label: "Bug", icon: <TypeDot type="bug" /> },
-  { value: "task", label: "Task", icon: <TypeDot type="task" /> },
-  { value: "epic", label: "Epic", icon: <TypeDot type="epic" /> },
-  { value: "subtask", label: "Subtask", icon: <TypeDot type="subtask" /> },
-];
-const ESTIMATE_OPTIONS: Option<number | null>[] = [
-  { value: null, label: "None" },
-  ...[0, 1, 2, 3, 5, 8, 13].map((points) => ({ value: points, label: `${points} points` })),
-].map((points) => ({
-  value: points.value,
-  label: points.label,
-  badge: (
-    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 font-mono text-xs">
-      {points.value ?? "—"}
-    </span>
-  ),
-}));
-
 function StatusPicker(props: PickerProps<StatusKey>) {
-  return <OptionPicker label="Status" options={STATUS_OPTIONS} {...props} />;
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
+  const options: Option<StatusKey>[] = [
+    { value: "todo", label: te("issueStatus.todo"), badge: <StatusLozenge status="todo" /> },
+    { value: "in_progress", label: te("issueStatus.in_progress"), badge: <StatusLozenge status="in_progress" /> },
+    { value: "done", label: te("issueStatus.done"), badge: <StatusLozenge status="done" /> },
+  ];
+  return <OptionPicker label={t("status")} options={options} {...props} />;
 }
 function PriorityPicker(props: PickerProps<Priority>) {
-  return <OptionPicker label="Priority" options={PRIORITY_OPTIONS} {...props} />;
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
+  const options: Option<Priority>[] = [
+    { value: "highest", label: te("priority.highest"), icon: <PriorityIcon priority="highest" /> },
+    { value: "high", label: te("priority.high"), icon: <PriorityIcon priority="high" /> },
+    { value: "medium", label: te("priority.medium"), icon: <PriorityIcon priority="medium" /> },
+    { value: "low", label: te("priority.low"), icon: <PriorityIcon priority="low" /> },
+    { value: "lowest", label: te("priority.lowest"), icon: <PriorityIcon priority="lowest" /> },
+  ];
+  return <OptionPicker label={t("priority")} options={options} {...props} />;
 }
 function TypePicker(props: PickerProps<IssueType>) {
-  return <OptionPicker label="Issue type" options={TYPE_OPTIONS} {...props} />;
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
+  const options: Option<IssueType>[] = [
+    { value: "story", label: te("issueType.story"), icon: <TypeDot type="story" /> },
+    { value: "bug", label: te("issueType.bug"), icon: <TypeDot type="bug" /> },
+    { value: "task", label: te("issueType.task"), icon: <TypeDot type="task" /> },
+    { value: "epic", label: te("issueType.epic"), icon: <TypeDot type="epic" /> },
+    { value: "subtask", label: te("issueType.subtask"), icon: <TypeDot type="subtask" /> },
+  ];
+  return <OptionPicker label={t("type")} options={options} {...props} />;
 }
 function EstimatePicker(props: PickerProps<number | null>) {
-  return <OptionPicker label="Estimate (points)" options={ESTIMATE_OPTIONS} {...props} />;
+  const t = useTranslations("issues");
+  const options: Option<number | null>[] = [
+    { value: null, label: t("none") },
+    ...[0, 1, 2, 3, 5, 8, 13].map(
+      (points): Option<number | null> => ({
+        value: points,
+        label: t("points", { count: points }),
+        badge: (
+          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 font-mono text-xs">{points}</span>
+        ),
+      }),
+    ),
+  ];
+  return <OptionPicker label={t("estimatePoints")} options={options} {...props} />;
 }
 
 function AssigneePicker({ users = [], ...props }: PickerProps<string> & { users?: IssuePerson[] }) {
-  const options: Option<string>[] = [{ value: "", label: "Unassigned", icon: <UserRound className="size-4 text-muted-foreground" /> }];
+  const t = useTranslations("issues");
+  const options: Option<string>[] = [{ value: "", label: t("unassigned"), icon: <UserRound className="size-4 text-muted-foreground" /> }];
   for (const user of users) {
     const avatar = <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-5" />;
     options.push({
@@ -187,10 +196,12 @@ function AssigneePicker({ users = [], ...props }: PickerProps<string> & { users?
       ),
     });
   }
-  return <OptionPicker label="Assignee" options={options} {...props} />;
+  return <OptionPicker label={t("assignee")} options={options} {...props} />;
 }
 
 function SprintPicker({ sprints = [], ...props }: PickerProps<string> & { sprints?: SprintOption[] }) {
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
   const options: Option<string>[] = sprints.map((sprint) => ({
     value: sprint.id,
     label: sprint.name,
@@ -198,14 +209,15 @@ function SprintPicker({ sprints = [], ...props }: PickerProps<string> & { sprint
     badge: (
       <span className="flex items-center gap-1 truncate">
         {sprint.name}
-        {sprint.state === "active" ? <Lozenge>Active</Lozenge> : null}
+        {sprint.state === "active" ? <Lozenge>{te("sprintState.active")}</Lozenge> : null}
       </span>
     ),
   }));
-  return <OptionPicker label="Sprint" options={options} {...props} />;
+  return <OptionPicker label={t("sprint")} options={options} {...props} />;
 }
 
 function ParentPicker({ parents = [], ...props }: PickerProps<string> & { parents?: ParentOption[] }) {
+  const t = useTranslations("issues");
   const options: Option<string>[] = parents.map((parent) => ({
     value: parent.id,
     label: parent.title,
@@ -217,7 +229,7 @@ function ParentPicker({ parents = [], ...props }: PickerProps<string> & { parent
       </span>
     ),
   }));
-  return <OptionPicker label="Parent" options={[{ value: "", label: "No parent" }, ...options]} {...props} />;
+  return <OptionPicker label={t("parent")} options={[{ value: "", label: t("noParent") }, ...options]} {...props} />;
 }
 
 function LabelsPicker({
@@ -225,6 +237,7 @@ function LabelsPicker({
   onCreate,
   ...props
 }: PickerProps<string[]> & { labels?: LabelOption[]; onCreate?: (name: string) => void }) {
+  const t = useTranslations("issues");
   const [internal, setInternal] = React.useState<string[]>(props.defaultValue ?? []);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -232,6 +245,7 @@ function LabelsPicker({
     if (!open) setQuery("");
   }, [open]);
   const current = props.value ?? internal;
+  const currentNames = current.map((id) => labels.find((label) => label.id === id)?.name ?? id);
   const toggle = (id: string) => {
     const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
     if (props.value === undefined) setInternal(next);
@@ -246,7 +260,7 @@ function LabelsPicker({
         <button
           type="button"
           data-slot="picker"
-          aria-label={`Labels: ${current.length ? current.join(", ") : "none"}`}
+          aria-label={t("labelsAria", { value: currentNames.length ? currentNames.join(", ") : t("none") })}
           className={cn(
             "inline-flex h-8 max-w-full items-center gap-1 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
             props.className,
@@ -259,7 +273,7 @@ function LabelsPicker({
             {current.length > 2 ? <span className="text-xs text-muted-foreground">+{current.length - 2}</span> : null}
             {current.length === 0 ? (
               <span className="flex items-center gap-1 text-muted-foreground">
-                <Tag className="size-4" /> Add labels
+                <Tag className="size-4" /> {t("addLabels")}
               </span>
             ) : null}
           </span>
@@ -267,7 +281,7 @@ function LabelsPicker({
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-1.5">
-        <p className="px-1.5 pb-1 text-[11px] font-semibold uppercase text-muted-foreground">Labels</p>
+        <p className="px-1.5 pb-1 text-[11px] font-semibold uppercase text-muted-foreground">{t("labelsField")}</p>
         <div className="relative mb-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -277,12 +291,12 @@ function LabelsPicker({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search labels…"
-            aria-label="Search labels"
+            placeholder={t("searchLabelsPlaceholder")}
+            aria-label={t("searchLabels")}
             className="h-7 pl-7 text-xs"
           />
         </div>
-        {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">No matches.</p> : null}
+        {visible.length === 0 ? <p className="px-1.5 py-2 text-xs text-muted-foreground">{t("noMatches")}</p> : null}
         {visible.map((label) => (
           <button
             key={label.id}
@@ -307,7 +321,7 @@ function LabelsPicker({
             className="mt-1 flex h-8 w-full items-center gap-2 rounded-md border border-dashed border-border-strong px-1.5 text-left text-sm outline-none hover:bg-accent"
           >
             <Plus className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">Create “{needle}”</span>
+            <span className="truncate">{t("createLabel", { name: needle })}</span>
           </button>
         ) : null}
       </PopoverContent>
@@ -329,6 +343,7 @@ function plausibleIsoDate(value: string): boolean {
 }
 
 function DueDatePicker(props: PickerProps<string>) {
+  const t = useTranslations("issues");
   const [internal, setInternal] = React.useState(props.defaultValue ?? "");
   const [open, setOpen] = React.useState(false);
   const current = props.value ?? internal;
@@ -343,7 +358,7 @@ function DueDatePicker(props: PickerProps<string>) {
     commit(draft);
     setOpen(false);
   };
-  const label = current || "Set due date";
+  const label = current || t("setDueDate");
   return (
     <Popover
       open={open}
@@ -357,7 +372,7 @@ function DueDatePicker(props: PickerProps<string>) {
         <button
           type="button"
           data-slot="picker"
-          aria-label={`Due date: ${current || "none"}`}
+          aria-label={t("dueDateAria", { value: current || t("none") })}
           className={cn(
             "inline-flex h-8 items-center gap-1.5 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
             props.className,
@@ -370,7 +385,7 @@ function DueDatePicker(props: PickerProps<string>) {
       <PopoverContent align="start" className="w-60 p-2">
         <Input
           type="date"
-          aria-label="Due date"
+          aria-label={t("dueDate")}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -390,10 +405,10 @@ function DueDatePicker(props: PickerProps<string>) {
             }}
             className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent"
           >
-            Clear
+            {t("clear")}
           </button>
           <Button type="button" size="sm" disabled={!plausibleIsoDate(draft)} onClick={apply}>
-            Apply
+            {t("apply")}
           </Button>
         </div>
       </PopoverContent>

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { safeNext } from "@/lib/auth/redirect";
 import { getSession } from "@/lib/auth/session";
@@ -12,15 +13,11 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Pr
   const first = session ? await workspaceService.firstWorkspaceForUser(session.userId) : null;
   const { next } = await searchParams;
   const homeHref = safeNext(next) ?? (first ? `/w/${first.slug}` : "/w");
+  const t = await getTranslations("auth");
 
   return (
     <AuthLayout>
-      <AuthCard
-        appName="Workspace"
-        title="Two-factor authentication"
-        description="Enter the code from your authenticator app to finish signing in."
-        footer="Access is by invitation only"
-      >
+      <AuthCard appName={t("appName")} title={t("twoFactorTitle")} description={t("twoFactorDescription")} footer={t("inviteOnly")}>
         <TwoFactorForm homeHref={homeHref} />
       </AuthCard>
     </AuthLayout>

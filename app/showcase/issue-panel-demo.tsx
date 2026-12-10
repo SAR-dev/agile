@@ -5,6 +5,7 @@
 import { Copy, ExternalLink, Link2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -107,6 +108,8 @@ function IssuePanel({
   const { comments, members = [], viewerId, canModerate = false } = discussion ?? {};
   const router = useRouter();
   const pathname = usePathname();
+  const t = useTranslations("showcase.issuePanel");
+  const ti = useTranslations("issues");
   const view = issue;
   const [watching, setWatching] = useState(Boolean(view.watching));
   const key = formatIssueKey(view.projectKey, view.number);
@@ -127,32 +130,32 @@ function IssuePanel({
   };
   const copyLink = () => {
     void navigator.clipboard?.writeText(window.location.href);
-    toast.success("Link copied");
+    toast.success(t("linkCopied"));
   };
   const copyKey = () => {
     void navigator.clipboard?.writeText(key);
-    toast.success("Issue key copied");
+    toast.success(t("issueKeyCopied"));
   };
   const changeField = (field: string, value: unknown) => {
     onFieldChange?.(field, value);
-    if (!workspaceId) return toast.info("Open this issue from a workspace to edit it");
+    if (!workspaceId) return toast.info(t("openFromWorkspace"));
     if (field === "status")
-      return void setIssueStatusAction({ workspaceId, key, status: value }).then((result) => run(result, "Status updated"));
+      return void setIssueStatusAction({ workspaceId, key, status: value }).then((result) => run(result, t("statusUpdated")));
     if (field === "labelIds")
-      return void updateIssueAction({ workspaceId, key, labelIds: value }).then((result) => run(result, "Labels updated"));
-    void updateIssueAction({ workspaceId, key, [field]: value }).then((result) => run(result, "Issue updated"));
+      return void updateIssueAction({ workspaceId, key, labelIds: value }).then((result) => run(result, t("labelsUpdated")));
+    void updateIssueAction({ workspaceId, key, [field]: value }).then((result) => run(result, t("issueUpdated")));
   };
   const toggleWatch = () => {
     const next = !watching;
     setWatching(next);
     onWatchToggle?.(next);
-    if (!workspaceId) return toast.info("Open this issue from a workspace to edit it");
-    void toggleWatcherAction({ workspaceId, key }).then((result) => run(result, next ? "Watching issue" : "Stopped watching"));
+    if (!workspaceId) return toast.info(t("openFromWorkspace"));
+    void toggleWatcherAction({ workspaceId, key }).then((result) => run(result, next ? t("watchingIssue") : t("stoppedWatching")));
   };
   const saveTitle = (title: string) => {
     onTitleChange?.(title);
-    if (!workspaceId) return toast.info("Open this issue from a workspace to edit it");
-    void updateIssueAction({ workspaceId, key, title }).then((result) => run(result, "Title updated"));
+    if (!workspaceId) return toast.info(t("openFromWorkspace"));
+    void updateIssueAction({ workspaceId, key, title }).then((result) => run(result, t("titleUpdated")));
   };
 
   return (
@@ -168,14 +171,14 @@ function IssuePanel({
           {view.blockedBy ? <BlockedBadge count={view.blockedBy} onOpen={onBlockedOpen} /> : null}
           <div className="flex-1" />
           <WatchButton watching={watching} count={view.watchers?.length ?? 0} onToggle={toggleWatch} />
-          <Button type="button" variant="secondary" size="icon-sm" aria-label="Copy issue link" onClick={copyLink}>
+          <Button type="button" variant="secondary" size="icon-sm" aria-label={t("copyIssueLink")} onClick={copyLink}>
             <Link2 className="size-4" />
           </Button>
-          <Button type="button" variant="secondary" size="icon-sm" aria-label="Copy issue key" onClick={copyKey}>
+          <Button type="button" variant="secondary" size="icon-sm" aria-label={t("copyIssueKey")} onClick={copyKey}>
             <Copy className="size-4" />
           </Button>
           {ws ? (
-            <Button asChild variant="ghost" size="icon-sm" aria-label="Open full issue page">
+            <Button asChild variant="ghost" size="icon-sm" aria-label={t("openFullIssue")}>
               <Link href={`/w/${ws}/issues/${key}`}>
                 <ExternalLink className="size-4" />
               </Link>
@@ -189,35 +192,35 @@ function IssuePanel({
               <InlineTitle value={view.title} onSave={saveTitle} className="flex-1" />
             </div>
             <section data-slot="issue-panel-description" className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold">Description</h3>
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{view.description || "No description yet."}</p>
+              <h3 className="text-sm font-semibold">{t("description")}</h3>
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{view.description || t("noDescription")}</p>
             </section>
             <DiscussionTabs comments={comments} thread={threadProps} events={view.events ?? []} />
             {children}
           </div>
           <aside data-slot="issue-panel-fields" className="flex flex-col gap-0.5 md:border-l md:border-border md:pl-4">
-            <h3 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">Details</h3>
-            <FieldRow label="Status">
+            <h3 className="pb-2 text-[11px] font-semibold uppercase text-muted-foreground">{t("details")}</h3>
+            <FieldRow label={ti("status")}>
               <StatusPicker value={view.status} onValueChange={(value) => changeField("status", value)} />
             </FieldRow>
-            <FieldRow label="Assignee">
+            <FieldRow label={ti("assignee")}>
               <AssigneePicker
                 users={people}
                 value={view.assigneeId ?? ""}
                 onValueChange={(value) => changeField("assigneeId", value || null)}
               />
             </FieldRow>
-            <FieldRow label="Priority">
+            <FieldRow label={ti("priority")}>
               <PriorityPicker value={view.priority} onValueChange={(value) => changeField("priority", value)} />
             </FieldRow>
-            <FieldRow label="Sprint">
+            <FieldRow label={ti("sprint")}>
               <SprintPicker
                 sprints={sprintOptions}
                 value={view.sprintId ?? ""}
                 onValueChange={(value) => changeField("sprintId", value || null)}
               />
             </FieldRow>
-            <FieldRow label="Labels">
+            <FieldRow label={ti("labelsField")}>
               <LabelsPicker labels={labelOptions} value={view.labelIds ?? []} onValueChange={(value) => changeField("labelIds", value)} />
             </FieldRow>
           </aside>

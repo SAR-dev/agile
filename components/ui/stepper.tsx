@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 type StepperStep = { id: string; label: string };
@@ -10,7 +11,7 @@ type StepperStep = { id: string; label: string };
 function Stepper({
   steps,
   current,
-  label = "Progress",
+  label,
   className,
 }: {
   steps: readonly StepperStep[];
@@ -18,8 +19,9 @@ function Stepper({
   label?: string;
   className?: string;
 }) {
+  const t = useTranslations("common");
   return (
-    <ol data-slot="stepper" aria-label={label} className={cn("flex items-center gap-2", className)}>
+    <ol data-slot="stepper" aria-label={label ?? t("progress")} className={cn("flex items-center gap-2", className)}>
       {steps.map((step, i) => {
         const done = i < current;
         const active = i === current;
@@ -44,7 +46,7 @@ function Stepper({
               className={cn("text-xs whitespace-nowrap", active ? "font-semibold text-foreground" : "font-medium text-muted-foreground")}
             >
               {step.label}
-              <span className="sr-only">{done ? " (completed)" : active ? " (current step)" : ""}</span>
+              <span className="sr-only">{done ? t("stepCompleted") : active ? t("stepCurrent") : ""}</span>
             </span>
             {i < steps.length - 1 ? (
               <span aria-hidden="true" className={cn("h-px min-w-3 flex-1", done ? "bg-primary" : "bg-border")} />

@@ -4,12 +4,22 @@ import { z } from "zod";
  * All environment access lives here. Development defaults point at the local
  * Compose services; production must provide real secrets explicitly.
  */
+/** Development default; saving an AI key in production with this value is refused. */
+export const DEV_AI_ENC_KEY = "dev-only-ai-encryption-key-change-me-000000";
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app"),
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
   AUTH_SECRET: z.string().min(16).default("dev-only-auth-secret-change-me"),
   TOTP_ENC_KEY: z.string().min(32).default("dev-only-totp-encryption-key-change-me-000000"),
+  AI_ENC_KEY: z.string().min(32).default(DEV_AI_ENC_KEY),
+  // Let a workspace reach an Ollama/LM Studio box on its own network. Metadata
+  // and link-local addresses stay blocked either way (lib/ai/url-policy.ts).
+  AI_ALLOW_PRIVATE_NETWORK: z
+    .string()
+    .default("0")
+    .transform((value) => value === "1" || value.toLowerCase() === "true"),
   APP_URL: z.string().url().default("http://localhost:4000"),
   // Only enable when the app is exclusively behind Caddy, which overwrites
   // X-Forwarded-For. Otherwise the app ignores the client-controllable header.

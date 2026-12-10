@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,23 +23,22 @@ export function ConflictBanner({
   onCopyMyChanges,
   className,
 }: ConflictBannerProps) {
+  const t = useTranslations("wiki");
   return (
     <Alert data-slot="conflict-banner" className={cn("border-border-strong bg-muted text-foreground", className)}>
       <AlertTriangle className="size-4 text-destructive" aria-hidden="true" />
-      <AlertTitle className="font-semibold">This page was updated elsewhere</AlertTitle>
+      <AlertTitle className="font-semibold">{t("conflictTitle")}</AlertTitle>
       <AlertDescription>
-        <p className="text-sm text-muted-foreground">
-          {editorName} saved a newer version {editedAt}. Choose how to continue before publishing your draft.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("conflictBody", { editor: editorName, time: editedAt })}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant="secondary" onClick={onViewTheirVersion}>
-            View their version
+            {t("viewTheirVersion")}
           </Button>
           <Button type="button" size="sm" variant="secondary" onClick={onCopyMyChanges}>
-            Copy my changes
+            {t("copyMyChanges")}
           </Button>
           <Button type="button" size="sm" variant="destructive" onClick={onOverwrite}>
-            Overwrite
+            {t("overwrite")}
           </Button>
         </div>
       </AlertDescription>

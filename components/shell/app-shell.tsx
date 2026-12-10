@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Activity,
   Bell,
@@ -9,7 +11,6 @@ import {
   FolderKanban,
   HardDrive,
   Home,
-  KanbanSquare,
   LayoutDashboard,
   LayoutGrid,
   ListTodo,
@@ -19,12 +20,14 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Timer,
   User,
   Users,
   Zap,
 } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -33,34 +36,28 @@ import { cn } from "@/lib/utils";
 
 export type RailItem = { id: string; label: string; href: string; icon: React.ReactNode; active?: boolean; dot?: boolean };
 
-export const DEFAULT_RAIL: RailItem[] = [
-  { id: "home", label: "Home", href: "#", icon: <Home /> },
-  { id: "issues", label: "Issues", href: "#", icon: <KanbanSquare />, active: true },
-  { id: "wiki", label: "Wiki", href: "#", icon: <FileText /> },
-  { id: "notifications", label: "Notifications", href: "#", icon: <Bell />, dot: true },
-];
-
 /** 52px light rail: workspace switcher on top, areas, account at the bottom. */
 export function Rail({
   workspaceInitials,
-  items = DEFAULT_RAIL,
+  items,
   user,
   accountHref = "/account/profile",
   accountActive = false,
   workspaceHref = "/w",
 }: {
   workspaceInitials: string;
-  items?: RailItem[];
+  items: RailItem[];
   user: { id: string; name: string };
   accountHref?: string;
   accountActive?: boolean;
   workspaceHref?: string;
 }) {
+  const t = useTranslations("nav");
   return (
-    <nav aria-label="Areas" className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5">
+    <nav aria-label={t("areas")} className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5">
       <Link
         href={workspaceHref}
-        aria-label="Switch workspace"
+        aria-label={t("switchWorkspace")}
         className="mb-2.5 flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
       >
         {workspaceInitials}
@@ -85,7 +82,7 @@ export function Rail({
       <div className="flex-1" />
       <Link
         href={accountHref}
-        aria-label={`Account: ${user.name}`}
+        aria-label={t("accountNamed", { name: user.name })}
         aria-current={accountActive ? "page" : undefined}
         className={cn(
           "flex size-[34px] items-center justify-center rounded-lg transition-colors hover:bg-card/70",
@@ -119,6 +116,7 @@ const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>>
   members: Users,
   invites: Mail,
   storage: HardDrive,
+  ai: Sparkles,
   profile: User,
   security: ShieldCheck,
   overview: LayoutDashboard,
@@ -140,6 +138,7 @@ export function Sidebar({
   items: SidebarItem[];
   starred?: SidebarItem[];
 }) {
+  const t = useTranslations("nav");
   const link = (item: SidebarItem) => {
     const Icon = SIDEBAR_ICONS[item.id];
     return (
@@ -171,7 +170,7 @@ export function Sidebar({
       {starred?.length ? (
         <>
           <div className="hidden px-2.5 pt-[18px] pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground xl:block">
-            STARRED
+            {t("starred")}
           </div>
           <div aria-hidden="true" className="my-1.5 w-6 border-t border-border xl:hidden" />
           {starred.map(link)}
@@ -193,10 +192,11 @@ export function Topbar({
   onCreate?: () => void;
   actions?: React.ReactNode;
 }) {
+  const t = useTranslations("nav");
   const last = breadcrumb.length - 1;
   return (
     <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 md:gap-3 md:px-5">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+      <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
         {breadcrumb.map((part, i) => (
           <span
             key={breadcrumb.slice(0, i + 1).join("/")}
@@ -215,17 +215,17 @@ export function Topbar({
       <button
         type="button"
         onClick={onSearch}
-        aria-label="Search or jump to…"
+        aria-label={t("searchOrJump")}
         className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-sm text-muted-foreground hover:border-border-strong lg:w-60 lg:justify-between lg:px-2.5"
       >
         <span className="flex items-center gap-2">
           <Search className="size-4" />
-          <span className="hidden lg:inline">Search or jump to…</span>
+          <span className="hidden lg:inline">{t("searchOrJump")}</span>
         </span>
-        <kbd className="hidden font-mono text-[11px] lg:inline">⌘K</kbd>
+        <kbd className="hidden font-mono text-[11px] lg:inline">{t("commandKey")}</kbd>
       </button>
       <Button size="default" onClick={onCreate}>
-        + Create
+        {t("create")}
       </Button>
       {actions}
     </header>

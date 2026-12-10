@@ -2,6 +2,7 @@
 
 import { CircleDot, FileText, FolderKanban, Zap } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { paletteSearchAction } from "@/app/actions/search";
@@ -32,6 +33,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function CommandCenter({ ws }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useTranslations("shell");
   const base = `/w/${ws}`;
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -172,7 +174,7 @@ export function CommandCenter({ ws }: Props) {
   const actions: PaletteAction[] = [
     {
       id: "new-issue",
-      label: "New issue",
+      label: t("newIssue"),
       hint: "C",
       run: () => {
         setPaletteOpen(false);
@@ -181,7 +183,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "board",
-      label: "Go to board",
+      label: t("goToBoard"),
       hint: "G B",
       run: () => {
         setPaletteOpen(false);
@@ -190,7 +192,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "backlog",
-      label: "Go to backlog",
+      label: t("goToBacklog"),
       run: () => {
         setPaletteOpen(false);
         void goProject("backlog");
@@ -198,7 +200,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "issues",
-      label: "Go to issues",
+      label: t("goToIssues"),
       hint: "G I",
       run: () => {
         setPaletteOpen(false);
@@ -207,7 +209,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "wiki",
-      label: "Go to wiki",
+      label: t("goToWiki"),
       hint: "G W",
       run: () => {
         setPaletteOpen(false);
@@ -216,7 +218,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "search",
-      label: "Go to search",
+      label: t("goToSearch"),
       hint: "/",
       run: () => {
         setPaletteOpen(false);
@@ -225,7 +227,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "notifications",
-      label: "Go to notifications",
+      label: t("goToNotifications"),
       run: () => {
         setPaletteOpen(false);
         router.push(`${base}/notifications`);
@@ -233,7 +235,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "projects",
-      label: "Go to projects",
+      label: t("goToProjects"),
       run: () => {
         setPaletteOpen(false);
         router.push(`${base}/projects`);
@@ -241,7 +243,7 @@ export function CommandCenter({ ws }: Props) {
     },
     {
       id: "home",
-      label: "Go to home",
+      label: t("goToHome"),
       run: () => {
         setPaletteOpen(false);
         router.push(base);
@@ -253,14 +255,14 @@ export function CommandCenter({ ws }: Props) {
   return (
     <>
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} commandProps={{ shouldFilter: false }}>
-        <CommandInput aria-label="Search or jump to" placeholder="Search or jump to…" value={query} onValueChange={setQuery} />
+        <CommandInput aria-label={t("searchOrJump")} placeholder={t("searchOrJump")} value={query} onValueChange={setQuery} />
         <CommandList>
           {data === null ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Searching…</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("searching")}</p>
           ) : (
             <>
               {data.issues.length > 0 ? (
-                <CommandGroup heading="Issues">
+                <CommandGroup heading={t("issues")}>
                   {data.issues.map((issue) => (
                     <CommandItem
                       key={`issue:${issue.id}`}
@@ -278,7 +280,7 @@ export function CommandCenter({ ws }: Props) {
                 </CommandGroup>
               ) : null}
               {data.pages.length > 0 ? (
-                <CommandGroup heading="Pages">
+                <CommandGroup heading={t("pages")}>
                   {data.pages.map((page) => (
                     <CommandItem
                       key={`page:${page.id}`}
@@ -296,7 +298,7 @@ export function CommandCenter({ ws }: Props) {
                 </CommandGroup>
               ) : null}
               {data.projects.length > 0 ? (
-                <CommandGroup heading="Projects">
+                <CommandGroup heading={t("projects")}>
                   {data.projects
                     .filter(
                       (project) => !needle || project.name.toLowerCase().includes(needle) || project.key.toLowerCase().includes(needle),
@@ -318,7 +320,7 @@ export function CommandCenter({ ws }: Props) {
                 </CommandGroup>
               ) : null}
               {visibleActions.length > 0 ? (
-                <CommandGroup heading="Actions">
+                <CommandGroup heading={t("actions")}>
                   {visibleActions.map((action) => (
                     <CommandItem key={action.id} value={`action:${action.id}`} onSelect={action.run}>
                       <Zap className="text-muted-foreground" aria-hidden="true" />
@@ -329,7 +331,7 @@ export function CommandCenter({ ws }: Props) {
                 </CommandGroup>
               ) : null}
               {visibleActions.length === 0 && data.issues.length === 0 && data.pages.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">No results for “{query.trim()}”.</p>
+                <p className="py-6 text-center text-sm text-muted-foreground">{t("noResults", { query: query.trim() })}</p>
               ) : null}
             </>
           )}
@@ -345,7 +347,7 @@ export function CommandCenter({ ws }: Props) {
           people={data.people}
           open={createOpen}
           onOpenChange={setCreateOpen}
-          trigger={<button type="button" className="sr-only" aria-label="Create issue" />}
+          trigger={<button type="button" className="sr-only" aria-label={t("createIssue")} />}
         />
       ) : null}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
 /**
@@ -8,6 +9,7 @@ import { useEffect } from "react";
  * navigation. The link is also rendered for browsers without JavaScript.
  */
 export function MagicRedirect({ token }: { token: string }) {
+  const t = useTranslations("auth");
   const href = `/api/auth/magic?token=${encodeURIComponent(token)}`;
   useEffect(() => {
     window.location.replace(href);
@@ -15,9 +17,9 @@ export function MagicRedirect({ token }: { token: string }) {
 
   return (
     <p className="text-sm text-muted-foreground">
-      Signing you in…{" "}
+      {t("signingYouIn")}{" "}
       <a className="text-primary underline-offset-4 hover:underline" href={href}>
-        Continue
+        {t("continue")}
       </a>
     </p>
   );

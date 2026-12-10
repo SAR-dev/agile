@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { notifications } from "@/db/schema/notifications";
 import { digestEmail } from "@/emails";
+import { resolveLocale } from "@/i18n/resolve";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
 import { enqueueEmail } from "./bus";
@@ -21,13 +22,13 @@ type DigestMessage = ReturnType<typeof notificationMessage> & { workspaceSlug: s
  */
 export async function sendDailyDigests(at: Date = now()): Promise<DigestResult> {
   const optedIn = await db
-    .select({ userId: userSettings.userId, email: users.email })
+    .select({ userId: userSettings.userId, email: users.email, locale: userSettings.locale })
     .from(userSettings)
     .innerJoin(users, eq(users.id, userSettings.userId))
     .where(and(eq(userSettings.emailDigest, "daily"), isNull(users.deactivatedAt)));
 
   const result: DigestResult = { users: optedIn.length, sent: 0, notifications: 0 };
-  for (const { userId, email } of optedIn) {
+  for (const { userId, email, locale } of optedIn) {
     try {
       const disabled = await db
         .select({ type: notificationPrefs.type })
@@ -107,7 +108,12 @@ export async function sendDailyDigests(at: Date = now()): Promise<DigestResult> 
         }));
         await enqueueEmail({
           to: email,
-          ...digestEmail({ items, total: group.length, inboxHref: `/w/${slug}/notifications` }),
+          ...digestEmail({
+            items,
+            total: group.length,
+            inboxHref: `/w/${slug}/notifications`,
+            locale: resolveLocale({ userLocale: locale }),
+          }),
         });
         result.sent += 1;
         result.notifications += group.length;

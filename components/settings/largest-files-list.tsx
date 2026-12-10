@@ -1,4 +1,5 @@
 import { File, FileArchive, FileImage, FileText, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 export type LargestFile = {
   id: string;
@@ -67,11 +68,12 @@ const KIND_ICONS: Record<LargestFile["kind"], LucideIcon> = {
 
 /** Top attachments by size, shown in Settings > Storage. */
 export function LargestFilesList({ files = SAMPLE_FILES }: { files?: readonly LargestFile[] }) {
+  const t = useTranslations("workspace");
   return (
     <div data-slot="largest-files-list" className="rounded-lg border border-border bg-card p-4">
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="text-base font-semibold">Largest files</h3>
-        <span className="text-xs text-muted-foreground">Top {files.length}</span>
+        <h3 className="text-base font-semibold">{t("largestFiles")}</h3>
+        <span className="text-xs text-muted-foreground">{t("topCount", { count: files.length })}</span>
       </div>
       <ul>
         {files.map((file) => {

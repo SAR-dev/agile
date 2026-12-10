@@ -10,6 +10,8 @@ import { defineConfig } from "playwright/test";
  * so WebKit runs need an HTTPS base URL (CI runs Chromium only).
  */
 const withWebkit = process.env.E2E_WEBKIT === "1";
+const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:4000";
+const baseHost = new URL(baseURL).hostname;
 
 export default defineConfig({
   testDir: "e2e",
@@ -31,7 +33,24 @@ export default defineConfig({
       : []),
   ],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:4000",
+    baseURL,
     trace: "retain-on-failure",
+    // Existing specs select English text; pin the browser and the app language.
+    locale: "en-US",
+    storageState: {
+      cookies: [
+        {
+          name: "NEXT_LOCALE",
+          value: "en",
+          domain: baseHost,
+          path: "/",
+          expires: -1,
+          httpOnly: false,
+          secure: baseURL.startsWith("https"),
+          sameSite: "Lax",
+        },
+      ],
+      origins: [],
+    },
   },
 });

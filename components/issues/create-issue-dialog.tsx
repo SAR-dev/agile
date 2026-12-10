@@ -3,6 +3,7 @@
 import { Paperclip, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createIssueAction, createIssueOptionsAction } from "@/app/actions/issues";
@@ -13,7 +14,7 @@ import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import type { StatusKey } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { validateFile } from "@/components/uploads/upload-queue";
+import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { formatBytes } from "@/lib/format/bytes";
@@ -32,12 +33,15 @@ import {
   SprintPicker,
 } from "./pickers";
 
+function EditorLoading() {
+  const t = useTranslations("editor");
+  return <div className="min-h-24 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">{t("loading")}</div>;
+}
+
 /** The rich editor is heavy; load it only once the dialog is actually open. */
 const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
   ssr: false,
-  loading: () => (
-    <div className="min-h-24 rounded-lg border border-border bg-card px-3 py-2 text-sm text-muted-foreground">Loading editor…</div>
-  ),
+  loading: () => <EditorLoading />,
 });
 
 export type NewIssueDraft = {
@@ -158,6 +162,23 @@ function CreateIssueDialog({
   defaultParentId,
   className,
 }: CreateIssueDialogProps) {
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
+  const validateFile = useValidateFile();
+  const issueTypeLabels: Record<IssueType, string> = {
+    story: te("issueType.story"),
+    bug: te("issueType.bug"),
+    task: te("issueType.task"),
+    epic: te("issueType.epic"),
+    subtask: te("issueType.subtask"),
+  };
+  const priorityLabels: Record<Priority, string> = {
+    highest: te("priority.highest"),
+    high: te("priority.high"),
+    medium: te("priority.medium"),
+    low: te("priority.low"),
+    lowest: te("priority.lowest"),
+  };
   const router = useRouter();
   const refresh = useIssueRefresh();
   const id = React.useId();
@@ -305,7 +326,7 @@ function CreateIssueDialog({
       else valid.push(file);
     }
     if (problems.length > 0) {
-      toast.error(problems.length === 1 ? (problems[0] ?? "A file was not added") : `Not added: ${problems.join("; ")}`);
+      toast.error(problems.length === 1 ? (problems[0] ?? t("fileNotAdded")) : t("notAdded", { problems: problems.join("; ") }));
     }
     if (valid.length === 0) return;
     setStaged((current) => [
@@ -328,23 +349,29 @@ function CreateIssueDialog({
       }
     }
     if (failed.length > 0) {
-      toast.error(`${failed.length} of ${files.length} file${files.length === 1 ? "" : "s"} did not upload`, {
+      toast.error(t("filesNotUploaded", { failed: failed.length, total: files.length }), {
         action: {
-          label: "Retry",
+          label: t("retry"),
           onClick: () => void uploadStaged(issueId, failed),
         },
       });
     }
   };
 
+  // ProseMirror `attrs` are null-prototype objects, which the server-action
+  // encoder replaces with "$T" — normalise through JSON before they cross the
+  // action boundary (same as the issue view's save).
+  const plainEditorJson = (): Record<string, unknown> | null =>
+    editorRef.current ? (JSON.parse(JSON.stringify(editorRef.current.getJSON())) as Record<string, unknown>) : null;
+
   const create = async () => {
     const trimmed = title.trim();
     if (!trimmed) {
-      setErrors({ title: "A summary is required" });
+      setErrors({ title: t("summaryRequired") });
       summaryRef.current?.focus();
       return;
     }
-    const json = editorRef.current?.getJSON() ?? descriptionJson;
+    const json = plainEditorJson() ?? descriptionJson;
     const draft: NewIssueDraft = {
       projectKey: key,
       type,
@@ -411,9 +438,9 @@ function CreateIssueDialog({
     const slug = workspaceSlugFromPath();
     const href = slug ? `${window.location.origin}/w/${slug}/issues/${createdKey}` : null;
     toast.custom(
-      (t) => (
+      (toastId) => (
         <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-sm">
-          <span className="font-mono text-xs font-medium">{createdKey} created</span>
+          <span className="font-mono text-xs font-medium">{t("createdKey", { key: createdKey })}</span>
           <span className="ml-auto flex gap-1.5">
             {href ? (
               <Button
@@ -421,11 +448,11 @@ function CreateIssueDialog({
                 size="sm"
                 variant="secondary"
                 onClick={() => {
-                  toast.dismiss(t);
+                  toast.dismiss(toastId);
                   router.push(`/w/${slug}/issues/${createdKey}`);
                 }}
               >
-                Open
+                {t("open")}
               </Button>
             ) : null}
             <Button
@@ -434,10 +461,10 @@ function CreateIssueDialog({
               variant="ghost"
               onClick={() => {
                 void navigator.clipboard?.writeText(href ?? createdKey);
-                toast.success("Link copied");
+                toast.success(t("linkCopied"));
               }}
             >
-              Copy link
+              {t("copyLink")}
             </Button>
           </span>
         </div>
@@ -488,18 +515,18 @@ function CreateIssueDialog({
         }}
       >
         <DialogHeader className="px-5 pt-5 pb-3">
-          <DialogTitle>New issue in {activeProject ? `${activeProject.key}` : "…"}</DialogTitle>
-          <DialogDescription>Describe the work. Press Enter in the summary to create it.</DialogDescription>
+          <DialogTitle>{t("newIssueIn", { project: activeProject ? activeProject.key : "…" })}</DialogTitle>
+          <DialogDescription>{t("newIssueHint")}</DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 pb-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-project`}>Project</Label>
+              <Label htmlFor={`${id}-project`}>{t("project")}</Label>
               {options.projects.length > 0 ? (
                 <Select value={key} onValueChange={setKey}>
-                  <SelectTrigger id={`${id}-project`} aria-label="Project">
-                    <SelectValue placeholder="Project" />
+                  <SelectTrigger id={`${id}-project`} aria-label={t("project")}>
+                    <SelectValue placeholder={t("project")} />
                   </SelectTrigger>
                   <SelectContent>
                     {options.projects.map((project) => (
@@ -515,22 +542,22 @@ function CreateIssueDialog({
                   id={`${id}-project`}
                   value={key}
                   onChange={(event) => setKey(event.target.value.toUpperCase())}
-                  placeholder="KEY"
-                  aria-label="Project"
+                  placeholder={t("projectKeyPlaceholder")}
+                  aria-label={t("project")}
                 />
               )}
               {fieldError("projectKey")}
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-type`}>Type</Label>
+              <Label htmlFor={`${id}-type`}>{t("type")}</Label>
               <Select value={type} onValueChange={(value) => setType(value as IssueType)}>
-                <SelectTrigger id={`${id}-type`} aria-label="Type">
+                <SelectTrigger id={`${id}-type`} aria-label={t("type")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {(["task", "story", "bug", "epic", "subtask"] as IssueType[]).map((item) => (
                     <SelectItem key={item} value={item}>
-                      {item}
+                      {issueTypeLabels[item]}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -539,12 +566,12 @@ function CreateIssueDialog({
           </div>
 
           <div className="mt-3 grid gap-1.5">
-            <Label htmlFor={`${id}-summary`}>Summary</Label>
+            <Label htmlFor={`${id}-summary`}>{t("summary")}</Label>
             <Input
               id={`${id}-summary`}
               ref={summaryRef}
               aria-invalid={Boolean(errors.title)}
-              placeholder="What needs to be done?"
+              placeholder={t("summaryPlaceholder")}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               onKeyDown={(event) => {
@@ -558,26 +585,26 @@ function CreateIssueDialog({
           </div>
 
           <div className="mt-3 grid gap-1.5">
-            <Label htmlFor={`${id}-description`}>Description</Label>
+            <Label htmlFor={`${id}-description`}>{t("description")}</Label>
             <DescriptionEditor
               content={descriptionSeed ?? undefined}
-              placeholder="Add context, acceptance criteria, links…"
+              placeholder={t("descriptionPlaceholder")}
               onReady={(editor) => {
                 editorRef.current = editor;
               }}
-              onChange={() => setDescriptionJson(editorRef.current?.getJSON() ?? null)}
+              onChange={() => setDescriptionJson(plainEditorJson())}
               onUploadImage={async (file) => {
                 // No issue yet to upload to: the image becomes a staged attachment.
                 addFiles([namedCopy(file, screenshotFileName(new Date()))]);
                 return null;
               }}
             />
-            <p className="text-[11px] text-muted-foreground">Pasted images are attached to the issue, not placed inline.</p>
+            <p className="text-[11px] text-muted-foreground">{t("imagesAttachedNotInline")}</p>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
-              <Label>Assignee</Label>
+              <Label>{t("assignee")}</Label>
               <AssigneePicker
                 users={options.people}
                 value={assigneeId}
@@ -587,22 +614,22 @@ function CreateIssueDialog({
               {fieldError("assigneeId")}
             </div>
             <div className="grid gap-1.5">
-              <Label>Priority</Label>
+              <Label>{t("priority")}</Label>
               <Select value={priority} onValueChange={(value) => setPriority(value as Priority)}>
-                <SelectTrigger aria-label="Priority">
+                <SelectTrigger aria-label={t("priority")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {(["highest", "high", "medium", "low", "lowest"] as Priority[]).map((item) => (
                     <SelectItem key={item} value={item}>
-                      {item}
+                      {priorityLabels[item]}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="grid gap-1.5">
-              <Label>Sprint</Label>
+              <Label>{t("sprint")}</Label>
               <SprintPicker
                 sprints={options.sprints}
                 value={sprintId}
@@ -611,15 +638,15 @@ function CreateIssueDialog({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label>Estimate</Label>
+              <Label>{t("estimate")}</Label>
               <EstimatePicker value={estimate} onValueChange={setEstimate} className="w-full border border-border" />
             </div>
             <div className="grid gap-1.5">
-              <Label>Labels</Label>
+              <Label>{t("labelsField")}</Label>
               <LabelsPicker labels={options.labels} value={labelIds} onValueChange={setLabelIds} className="w-full border border-border" />
             </div>
             <div className="grid gap-1.5">
-              <Label>Parent</Label>
+              <Label>{t("parent")}</Label>
               <ParentPicker
                 parents={options.parents}
                 value={parentId}
@@ -631,11 +658,11 @@ function CreateIssueDialog({
           </div>
 
           <div className="mt-3 grid gap-1.5">
-            <Label htmlFor={`${id}-files`}>Attachments</Label>
+            <Label htmlFor={`${id}-files`}>{t("attachments")}</Label>
             <div className="flex items-center gap-2 rounded-lg border border-dashed border-border-strong px-3 py-2">
               <Paperclip className="size-4 text-muted-foreground" aria-hidden="true" />
               <label htmlFor={`${id}-files`} className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
-                Drop, paste or browse
+                {t("dropPasteBrowse")}
               </label>
               <input
                 id={`${id}-files`}
@@ -659,7 +686,7 @@ function CreateIssueDialog({
                       type="button"
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Remove ${entry.file.name}`}
+                      aria-label={t("removeFile", { name: entry.file.name })}
                       onClick={() => setStaged((current) => current.filter((item) => item.id !== entry.id))}
                     >
                       <X className="size-4" />
@@ -668,7 +695,7 @@ function CreateIssueDialog({
                 ))}
               </ul>
             ) : null}
-            <p className="text-[11px] text-muted-foreground">Uploaded once the issue exists.</p>
+            <p className="text-[11px] text-muted-foreground">{t("uploadedAfterCreate")}</p>
           </div>
 
           {formError ? (
@@ -680,10 +707,10 @@ function CreateIssueDialog({
 
         <DialogFooter className="border-t border-border px-5 py-3">
           <Button variant="secondary" onClick={() => changeOpen(false)}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button disabled={!title.trim() || busy} onClick={() => void create()}>
-            {busy ? "Creating…" : "Create issue"}
+            {busy ? t("creating") : t("createIssue")}
           </Button>
         </DialogFooter>
       </DialogContent>

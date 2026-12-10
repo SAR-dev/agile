@@ -25,7 +25,7 @@ mkdir -p secrets && printf '%s\n' '<db password>' > secrets/pg_password
 #   APP_IMAGE=ghcr.io/sar-dev/agile:v0.0.3
 #   DATABASE_URL=postgres://postgres:<db password>@postgres:5432/app
 #   APP_URL=https://<domain>  DOMAIN=<domain>
-#   AUTH_SECRET=... TOTP_ENC_KEY=... SMTP_* RUSTFS_* (RUSTFS_PUBLIC_ENDPOINT=https://files.<domain>)
+#   AUTH_SECRET=... TOTP_ENC_KEY=... AI_ENC_KEY=... SMTP_* RUSTFS_* (RUSTFS_PUBLIC_ENDPOINT=https://files.<domain>)
 
 # 2. Pull and use the image (compose substitutes APP_IMAGE from --env-file).
 docker pull "$(grep '^APP_IMAGE=' .env.production | cut -d= -f2-)"
@@ -65,7 +65,7 @@ For local development use `scripts/dev-up.sh`. It generates development-only `.e
 
 ## Release
 
-CI is a single workflow, `.github/workflows/ci.yml`. On every push to `main` or `develop` and every pull request it runs lint and typecheck, unit and integration tests, a Docker image build with a smoke test of the built image (migrations, CLI and app boot), the screenshot smoke and the Playwright suite (Chromium only; the WebKit smoke specs need `E2E_WEBKIT=1` and an HTTPS base URL), and a final `CI passed` job that fails unless all of them succeeded. Make `CI passed` the required status check on `main` and `develop`. Publishing a GitHub release runs the same workflow on the tagged commit: `release-guard` requires a `vX.Y.Z` (or `vX.Y.Z-suffix`) tag on a commit that is on `main`, and once `CI passed` is green `publish-image` calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). Releases are cut from `main` only; `scripts/release.sh` refuses to run when HEAD is not on `origin/main`. To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository. The release version is also built into the installable app's service worker, so no manual version bump is needed (see "Installable app" below).
+CI is a single workflow, `.github/workflows/ci.yml`. On every push to `main` or `develop` and every pull request it runs lint and typecheck, unit and integration tests, a Docker image build with a smoke test of the built image (migrations, CLI and app boot), the screenshot smoke and the Playwright suite (the runners need a CJK font such as `fonts-noto-cjk`, or Japanese screenshots render as empty boxes) (Chromium only; the WebKit smoke specs need `E2E_WEBKIT=1` and an HTTPS base URL), and a final `CI passed` job that fails unless all of them succeeded. Make `CI passed` the required status check on `main` and `develop`. Publishing a GitHub release runs the same workflow on the tagged commit: `release-guard` requires a `vX.Y.Z` (or `vX.Y.Z-suffix`) tag on a commit that is on `main`, and once `CI passed` is green `publish-image` calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). Releases are cut from `main` only; `scripts/release.sh` refuses to run when HEAD is not on `origin/main`. To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository. The release version is also built into the installable app's service worker, so no manual version bump is needed (see "Installable app" below).
 
 On the server:
 
@@ -154,6 +154,7 @@ The imported data lives in its own workspace: archive it from `/admin/workspaces
 
 - Nightly: `scripts/backup.sh` writes `pg_dump -Fc` files to `BACKUP_DIR` (default `backups/`), outside the Docker volume. Copy them to a second location. `scripts/backup.sh --prune` deletes local dumps older than 14 days; keep 8 weekly copies off-site.
 - Schedule it on the host (for example `0 2 * * * cd /srv/agile && BACKUP_DIR=/srv/backups scripts/backup.sh --prune >> /var/log/agile-backup.log 2>&1`), and alert on a non-zero exit. The compose file deliberately does not run backups inside a container.
+- The Postgres dump also contains the encrypted AI API keys: restoring it on a server needs the same `AI_ENC_KEY`, and rotating that key makes saved keys unreadable (workspace owners re-enter them in Settings → AI).
 - RustFS: `scripts/backup-rustfs.sh` mirrors the private bucket to `$BACKUP_DIR/rustfs/<timestamp>` with the AWS CLI's `s3 sync` against `RUSTFS_ENDPOINT`; schedule it nightly alongside the Postgres dump. It never deletes remote objects. This is not covered by the Postgres dump.
 - Restore a copy for verification: `scripts/restore.sh <backup.dump>` creates a new scratch database and leaves production untouched. Both scripts honour `POSTGRES_USER` / `POSTGRES_DB` from the environment.
 - Replace production (destructive, requires typing `replace`): `scripts/restore.sh <backup.dump> --replace`. It stops app/worker, drops and recreates the `app` database, restores, then starts app/worker again.
@@ -168,7 +169,7 @@ Set `APP_IMAGE` back to the previous tag and `docker compose -f docker/docker-co
 - Health: `https://<domain>/api/health` — 200 when Postgres answers `SELECT 1`, 503 otherwise. Use an external uptime check.
 - Logs are JSON to stdout; Compose rotates them at 10 MB × 5 files. Alert at 80% disk usage.
 - Worker runs `email.send` jobs, the scheduled daily digest and the cleanup sweeps; it stops gracefully on SIGTERM. At startup it also applies RustFS bucket CORS for `APP_URL`, so cross-origin browser uploads to `files.<DOMAIN>` work without a separate `storage:ensure` step on the server.
-- Secret rotation: regenerate `AUTH_SECRET` (invalidates outstanding codes) or `TOTP_ENC_KEY` (requires re-encrypting stored TOTP secrets), then redeploy. Set SPF, DKIM and DMARC before inviting real users.
+- Secret rotation: regenerate `AUTH_SECRET` (invalidates outstanding codes), `TOTP_ENC_KEY` (requires re-encrypting stored TOTP secrets) or `AI_ENC_KEY` (saved AI keys must be entered again), then redeploy. Set SPF, DKIM and DMARC before inviting real users.
 
 ## Production verification (last run: 2026-12-09)
 

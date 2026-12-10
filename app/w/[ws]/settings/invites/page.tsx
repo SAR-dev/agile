@@ -1,5 +1,6 @@
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
@@ -21,6 +22,7 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const isOwner = workspace.role === "owner";
+  const [t, nav, locale] = await Promise.all([getTranslations("workspace"), getTranslations("nav"), getLocale()]);
 
   const pending = isOwner ? await workspaceService.listInvites(ctx, ws) : [];
   const history = isOwner
@@ -44,7 +46,7 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
     id: invite.id,
     email: invite.email,
     role: invite.role,
-    invitedAt: `Expires ${formatDate(invite.expiresAt.toISOString())}`,
+    invitedAt: t("expiresOn", { date: formatDate(invite.expiresAt.toISOString(), locale) }),
   }));
   const historyRows = history.map((invite) => ({
     id: invite.id,
@@ -52,14 +54,14 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
     role: invite.role,
     state: invite.acceptedAt ? ("accepted" as const) : ("revoked" as const),
     invitedBy: invite.invitedBy,
-    sentAt: formatDate(invite.createdAt.toISOString()),
+    sentAt: formatDate(invite.createdAt.toISOString(), locale),
   }));
 
   return (
     <>
-      <ShellBreadcrumb items={["Settings", "Invites"]} />
+      <ShellBreadcrumb items={[nav("settings"), nav("invites")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Invites" meta={`${pendingRows.length} pending`} />
+        <PageHeader title={nav("invites")} meta={t("pendingCount", { count: pendingRows.length })} />
         {!isOwner ? <ReadOnlyNotice /> : null}
 
         <InvitesClient

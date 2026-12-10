@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,23 +23,23 @@ export type NotificationSettingsMatrixProps = {
   className?: string;
 };
 
-const CHANNELS: { key: Channel; label: string }[] = [
-  { key: "inApp", label: "in app" },
-  { key: "email", label: "email" },
-];
-
 /** Controlled notification types × delivery channels table; the page owns the state. */
 function NotificationSettingsMatrix({ rows = [], onChange, className }: NotificationSettingsMatrixProps) {
   const uid = React.useId();
+  const t = useTranslations("account");
+  const channels: { key: Channel; label: string }[] = [
+    { key: "inApp", label: t("channelInApp") },
+    { key: "email", label: t("channelEmail") },
+  ];
 
   return (
     <Table data-slot="notification-settings-matrix" className={cn("max-w-lg", className)}>
-      <caption className="sr-only">Notification delivery preferences</caption>
+      <caption className="sr-only">{t("matrixCaption")}</caption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead>Notification</TableHead>
-          <TableHead className="w-20 text-center">In app</TableHead>
-          <TableHead className="w-20 text-center">Email</TableHead>
+          <TableHead>{t("matrixNotification")}</TableHead>
+          <TableHead className="w-20 text-center">{t("matrixInApp")}</TableHead>
+          <TableHead className="w-20 text-center">{t("matrixEmail")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -48,7 +49,7 @@ function NotificationSettingsMatrix({ rows = [], onChange, className }: Notifica
               <span className="block font-medium">{row.label}</span>
               {row.description ? <span className="block text-xs text-muted-foreground">{row.description}</span> : null}
             </TableCell>
-            {CHANNELS.map((channel) => {
+            {channels.map((channel) => {
               const checkboxId = `${uid}-${row.type}-${channel.key}`;
               return (
                 <TableCell key={channel.key} className="text-center">

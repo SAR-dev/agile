@@ -37,21 +37,21 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
   }
 }
 
-/** Short phrase that completes "Ada …" in an inbox row or the bell dropdown. */
-export function notificationSentence(type: NotificationView["type"]): string {
+/** Catalog key for the phrase that completes "Ada …"; translate it under `enums`. */
+export function notificationVerbKey(type: NotificationView["type"]) {
   switch (type) {
     case "assigned":
-      return "assigned you an issue";
+      return "notificationVerb.assigned" as const;
     case "mentioned":
-      return "mentioned you";
+      return "notificationVerb.mentioned" as const;
     case "replied":
-      return "replied to your comment";
+      return "notificationVerb.replied" as const;
     case "commented":
-      return "commented on an issue you follow";
+      return "notificationVerb.commented" as const;
     case "status_changed":
-      return "changed an issue status";
+      return "notificationVerb.statusChanged" as const;
     case "page_commented":
-      return "commented on a page";
+      return "notificationVerb.pageCommented" as const;
   }
 }
 

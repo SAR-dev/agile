@@ -1,4 +1,5 @@
 import { Monitor, Smartphone } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -18,6 +19,7 @@ type SessionInfo = {
 };
 
 function SessionRow({ session, onRevoke, pending }: { session: SessionInfo; onRevoke?: (id: string) => void; pending?: boolean }) {
+  const t = useTranslations("account");
   const Icon = session.kind === "mobile" ? Smartphone : Monitor;
   return (
     <TableRow>
@@ -28,11 +30,13 @@ function SessionRow({ session, onRevoke, pending }: { session: SessionInfo; onRe
             <span className="block max-w-64 truncate font-medium" title={session.device}>
               {session.device}
             </span>
-            {session.signedIn ? <span className="block text-xs text-muted-foreground">Signed in {session.signedIn}</span> : null}
+            {session.signedIn ? (
+              <span className="block text-xs text-muted-foreground">{t("signedInAt", { time: session.signedIn })}</span>
+            ) : null}
             {/* On phones the Last active column is hidden, so the time moves under the device name. */}
-            <span className="text-xs text-muted-foreground sm:hidden">Active {session.lastActive}</span>
+            <span className="text-xs text-muted-foreground sm:hidden">{t("activeAt", { time: session.lastActive })}</span>
           </span>
-          {session.current ? <Lozenge>This device</Lozenge> : null}
+          {session.current ? <Lozenge>{t("thisDevice")}</Lozenge> : null}
         </span>
       </TableCell>
       <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{session.ip}</TableCell>
@@ -44,10 +48,10 @@ function SessionRow({ session, onRevoke, pending }: { session: SessionInfo; onRe
             variant="secondary"
             size="sm"
             disabled={pending}
-            aria-label={`Revoke session on ${session.device}`}
+            aria-label={t("revokeSessionOn", { device: session.device })}
             onClick={() => onRevoke?.(session.id)}
           >
-            Revoke
+            {t("revoke")}
           </Button>
         )}
       </TableCell>
@@ -68,15 +72,16 @@ function SessionsTable({
   /** Bound the table height and keep the header in view. Use it when the list is paged or can be long. */
   scroll?: boolean;
 }) {
+  const t = useTranslations("account");
   return (
     <Table containerClassName={scroll ? "max-h-[640px] overflow-y-auto" : undefined}>
       <TableHeader sticky={scroll}>
         <TableRow className="hover:bg-transparent">
-          <TableHead>DEVICE</TableHead>
-          <TableHead className="hidden sm:table-cell">IP ADDRESS</TableHead>
-          <TableHead className="hidden sm:table-cell">LAST ACTIVE</TableHead>
+          <TableHead>{t("columnDevice")}</TableHead>
+          <TableHead className="hidden sm:table-cell">{t("columnIp")}</TableHead>
+          <TableHead className="hidden sm:table-cell">{t("columnLastActive")}</TableHead>
           <TableHead>
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">{t("actions")}</span>
           </TableHead>
         </TableRow>
       </TableHeader>

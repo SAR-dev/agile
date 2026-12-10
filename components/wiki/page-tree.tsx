@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight, FileText, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,7 @@ type BranchProps = {
 };
 
 function Branch(props: BranchProps) {
+  const t = useTranslations("wiki");
   const { node, depth, activeId, expanded, draggingId, dropTarget } = props;
   const hasChildren = Boolean(node.children?.length);
   const isOpen = expanded.has(node.id);
@@ -72,7 +74,7 @@ function Branch(props: BranchProps) {
         {hasChildren ? (
           <button
             type="button"
-            aria-label={isOpen ? `Collapse ${node.title}` : `Expand ${node.title}`}
+            aria-label={isOpen ? t("collapseNamed", { label: node.title }) : t("expandNamed", { label: node.title })}
             aria-expanded={isOpen}
             onClick={() => props.onToggle(node.id)}
             className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -117,7 +119,7 @@ function Branch(props: BranchProps) {
         </button>
         <button
           type="button"
-          aria-label={`Add page under ${node.title}`}
+          aria-label={t("addPageUnder", { title: node.title })}
           onClick={() => props.onAddPage?.(node.id)}
           className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
         >
@@ -136,6 +138,7 @@ function Branch(props: BranchProps) {
 }
 
 export function PageTree({ nodes, activeId, onSelect, onAddPage, onMove, className }: PageTreeProps) {
+  const t = useTranslations("wiki");
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(() => new Set(nodes.map((node) => node.id)));
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dropTarget, setDropTarget] = React.useState<{ id: string; position: DropPosition } | null>(null);
@@ -157,7 +160,7 @@ export function PageTree({ nodes, activeId, onSelect, onAddPage, onMove, classNa
   };
 
   return (
-    <nav data-slot="page-tree" aria-label="Pages" className={cn("flex flex-col gap-1", className)}>
+    <nav data-slot="page-tree" aria-label={t("pageTreeAria")} className={cn("flex flex-col gap-1", className)}>
       <ul className="flex flex-col gap-0.5">
         {nodes.map((node) => (
           <Branch
@@ -184,7 +187,7 @@ export function PageTree({ nodes, activeId, onSelect, onAddPage, onMove, classNa
         ))}
       </ul>
       <Button variant="ghost" size="sm" className="justify-start" onClick={() => onAddPage?.()}>
-        <Plus className="size-4" /> Page
+        <Plus className="size-4" /> {t("newPage")}
       </Button>
     </nav>
   );
