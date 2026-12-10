@@ -1,0 +1,128 @@
+import type { issues } from "@/db/schema/issues";
+import type { SpaceAccess } from "@/lib/permissions/can";
+import type { IssueRef } from "./content";
+
+export type SpaceView = {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  defaultAccess: SpaceAccess;
+  access: SpaceAccess;
+  archived: boolean;
+  pageCount: number;
+  updatedAt: string;
+};
+
+export type SpaceMemberView = { userId: string; name: string; email: string; access: SpaceAccess | null };
+
+export type SpaceDetail = SpaceView & { members: SpaceMemberView[]; archivedPages: { id: string; title: string }[] };
+
+export type PageNode = {
+  id: string;
+  parentId: string | null;
+  title: string;
+  rank: string | null;
+  versionNumber: number | null;
+  excerpt: string | null;
+  editor: { id: string; name: string } | null;
+  updatedAt: string;
+  archived: boolean;
+};
+
+export type RelatedIssue = {
+  key: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  status: (typeof issues.$inferSelect)["status"];
+};
+
+export type PageView = {
+  id: string;
+  title: string;
+  contentJson: Record<string, unknown> | null;
+  contentText: string | null;
+  versionNumber: number | null;
+  /** Id of the current published version; the base for draft conflict checks. */
+  currentVersionId: string | null;
+  editor: { id: string; name: string } | null;
+  updatedAt: string;
+  archived: boolean;
+  canEdit: boolean;
+  hasDraft: boolean;
+  /** Ancestor chain, root first, ending at the page's direct parent. */
+  ancestors: { id: string; title: string }[];
+  issueRefs: IssueRef[];
+  /** Issues referenced in the current version, with live status. */
+  issues: RelatedIssue[];
+};
+
+export type RecentPageView = {
+  id: string;
+  spaceId: string;
+  spaceKey: string;
+  spaceName: string;
+  title: string;
+  excerpt: string | null;
+  editorId: string | null;
+  editorName: string | null;
+  updatedAt: string;
+};
+
+export type MyDraftView = {
+  pageId: string;
+  spaceId: string;
+  spaceKey: string;
+  spaceName: string;
+  pageTitle: string;
+  draftTitle: string | null;
+  updatedAt: string;
+};
+
+export type DraftView = {
+  title: string | null;
+  contentJson: Record<string, unknown> | null;
+  baseVersionId: string | null;
+  updatedAt: string;
+};
+
+export type PublishResult = { versionNumber: number; conflict: boolean };
+
+export type VersionView = {
+  id: string;
+  versionNumber: number;
+  title: string;
+  message: string | null;
+  authorId: string;
+  author: string;
+  createdAt: string;
+};
+
+export type VersionDetail = VersionView & { contentJson: Record<string, unknown> };
+
+export type PageBacklinkView = { pageId: string; spaceKey: string; title: string };
+
+export type TemplateView = {
+  id: string;
+  name: string;
+  description: string | null;
+  isBuiltin: boolean;
+  contentJson: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+export type PageCommentView = {
+  id: string;
+  parentCommentId: string | null;
+  authorId: string;
+  author: string;
+  bodyText: string;
+  bodyJson: Record<string, unknown>;
+  anchor: { from: number; to: number; quote: string } | null;
+  resolved: boolean;
+  createdAt: string;
+  editedAt: string | null;
+  replies: PageCommentView[];
+};
