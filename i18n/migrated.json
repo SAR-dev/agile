@@ -7,5 +7,6 @@
   "components/notifications",
   "app/w/[ws]/notifications",
   "app/w/[ws]/search",
-  "components/board"
+  "components/board",
+  "app/admin"
 ]

@@ -2,6 +2,7 @@
 
 import { KeyRound, LogOut, MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { adminResetTotpAction, adminRevokeSessionsAction, adminSetUserActiveAction } from "@/app/actions/admin";
 import {
@@ -37,6 +38,8 @@ type Confirm = { kind: "sessions" | "totp"; user: Row } | null;
 
 export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]; query: string; currentUserId: string }) {
   const router = useRouter();
+  const t = useTranslations("admin");
+  const nav = useTranslations("nav");
   const [search, setSearch] = useState(query);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const { run, pending } = useAdminAction();
@@ -51,13 +54,13 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
     if (kind === "sessions")
       run(
         () => adminRevokeSessionsAction({ userId: user.id }),
-        `Signed ${user.name} out everywhere`,
+        t("signedOutEverywhere", { name: user.name }),
         () => setConfirm(null),
       );
     else
       run(
         () => adminResetTotpAction({ userId: user.id }),
-        `Two-factor reset for ${user.name}`,
+        t("twoFactorResetFor", { name: user.name }),
         () => setConfirm(null),
       );
   }
@@ -75,12 +78,12 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search name or email"
-          aria-label="Search users"
+          placeholder={t("searchNameOrEmail")}
+          aria-label={t("searchUsers")}
           className="max-w-sm"
         />
         <Button type="submit" variant="secondary">
-          Search
+          {t("search")}
         </Button>
         {query ? (
           <Button
@@ -91,14 +94,14 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
               submitSearch("");
             }}
           >
-            Clear
+            {t("clear")}
           </Button>
         ) : null}
       </form>
 
       {users.length === 0 ? (
         <EmptyState
-          title={query ? `No accounts match “${query}”.` : "No accounts yet. Users are created when they accept an invite."}
+          title={query ? t("noAccountsMatch", { query }) : t("noAccounts")}
           action={
             query ? (
               <Button
@@ -108,7 +111,7 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                   submitSearch("");
                 }}
               >
-                Clear search
+                {t("clearSearch")}
               </Button>
             ) : undefined
           }
@@ -118,12 +121,12 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-3">User</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="max-md:hidden">Two-factor</TableHead>
-                <TableHead className="text-right max-md:hidden">Workspaces</TableHead>
+                <TableHead className="pl-3">{t("user")}</TableHead>
+                <TableHead>{t("status")}</TableHead>
+                <TableHead className="max-md:hidden">{t("twoFactor")}</TableHead>
+                <TableHead className="text-right max-md:hidden">{nav("workspaces")}</TableHead>
                 <TableHead className="pr-3 text-right">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("actions")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -138,7 +141,7 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">
                             {user.name}
-                            {isSelf ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span> : null}
+                            {isSelf ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("you")}</span> : null}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                         </div>
@@ -146,11 +149,15 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {user.deactivated ? <Lozenge tone="danger">Deactivated</Lozenge> : <Lozenge tone="done">Active</Lozenge>}
-                        {user.systemRole === "admin" ? <Lozenge>System admin</Lozenge> : null}
+                        {user.deactivated ? (
+                          <Lozenge tone="danger">{t("deactivated")}</Lozenge>
+                        ) : (
+                          <Lozenge tone="done">{t("activeUser")}</Lozenge>
+                        )}
+                        {user.systemRole === "admin" ? <Lozenge>{nav("systemAdmin")}</Lozenge> : null}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground max-md:hidden">{user.totpEnabled ? "On" : "Off"}</TableCell>
+                    <TableCell className="text-muted-foreground max-md:hidden">{user.totpEnabled ? t("on") : t("off")}</TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{user.workspaces}</TableCell>
                     <TableCell className="pr-3">
                       <div className="flex items-center justify-end gap-1.5">
@@ -158,30 +165,30 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                           size="sm"
                           variant="secondary"
                           disabled={pending || (isSelf && !user.deactivated)}
-                          title={isSelf && !user.deactivated ? "You can't deactivate your own account" : undefined}
+                          title={isSelf && !user.deactivated ? t("cannotDeactivateSelf") : undefined}
                           onClick={() =>
                             run(
                               () => adminSetUserActiveAction({ userId: user.id, active: user.deactivated }),
-                              user.deactivated ? `${user.name} reactivated` : `${user.name} deactivated and signed out`,
+                              user.deactivated ? t("reactivated", { name: user.name }) : t("deactivatedAndSignedOut", { name: user.name }),
                             )
                           }
                         >
-                          {user.deactivated ? "Reactivate" : "Deactivate"}
+                          {user.deactivated ? t("reactivateUser") : t("deactivateUser")}
                         </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button size="icon-sm" variant="ghost" aria-label={`More actions for ${user.name}`}>
+                            <Button size="icon-sm" variant="ghost" aria-label={t("moreActionsFor", { name: user.name })}>
                               <MoreHorizontal />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onSelect={() => setConfirm({ kind: "sessions", user })}>
                               <LogOut aria-hidden="true" />
-                              Revoke sessions
+                              {t("revokeSessions")}
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => setConfirm({ kind: "totp", user })} disabled={!user.totpEnabled}>
                               <KeyRound aria-hidden="true" />
-                              Reset 2FA
+                              {t("reset2fa")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -199,16 +206,16 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm?.kind === "totp" ? `Reset two-factor for ${confirm.user.name}?` : `Revoke all sessions for ${confirm?.user.name}?`}
+              {confirm?.kind === "totp"
+                ? t("resetTwoFactorTitle", { name: confirm.user.name })
+                : t("revokeSessionsTitle", { name: confirm?.user.name ?? "" })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm?.kind === "totp"
-                ? "Their authenticator and recovery codes are removed. They can set up two-factor again from their account security page."
-                : "They are signed out on every device and must sign in again."}
+              {confirm?.kind === "totp" ? t("resetTwoFactorDescription") : t("revokeSessionsDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={pending}
@@ -217,7 +224,7 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                 runConfirmed();
               }}
             >
-              {confirm?.kind === "totp" ? "Reset 2FA" : "Revoke sessions"}
+              {confirm?.kind === "totp" ? t("reset2fa") : t("revokeSessions")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
