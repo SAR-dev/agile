@@ -1,6 +1,6 @@
 # User guide
 
-A short walkthrough of the app for people invited to a workspace. No technical background is needed. Unfamiliar words are explained in `glossary.md`. For internals, see `architecture.md`; for server setup, see `runbook.md`.
+A short walkthrough of the app for people invited to a workspace. No technical background is needed. Unfamiliar words are explained in `glossary.md`. For internals, see `architecture.md`; for launching it with Docker, see `docker.md`, and for operating a server, see `runbook.md`.
 
 ## Who can do what
 
@@ -29,7 +29,7 @@ Unknown email addresses get the same response as known ones — the app delibera
 
 The left rail switches between Home, Issues (projects), Wiki and Notifications, with a **System admin** section shown only to admins. The second sidebar changes with the area and shows starred projects/spaces, project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the notification bell and your avatar.
 
-Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel.
+Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are typing in a text field or editor — inside the wiki editor, `/` opens the block menu instead of search.
 
 ## Issues
 
@@ -74,7 +74,7 @@ The app is available in English and Japanese.
 - The editor autosaves drafts; **Publish** creates a new version. If someone else published while you were editing, you get a conflict warning and can compare versions before overwriting. Version history supports diff and restore.
 - Editing feels like the published page: the same 760px column and styles, a borderless title, and the toolbar (**Publish** on the right) stays pinned while you scroll. The page tree starts collapsed (use the panel button to reopen it) and the width button switches the editor to full width for this session only.
 - Format with the toolbar (text styles, lists, links, images, tables) or the selection menu. Insert blocks with **+ Insert**, the `+` at the start of an empty line, or by typing `/` and picking a block — including **Panel** callouts (info, note, success, warning, error).
-- Comments can be attached to selected text (anchored inline comments) or to the page, with replies and resolve. Typing `KEY-42` in page content creates a live issue chip; the issue page shows the page under "Mentioned in".
+- Comments can be attached to selected text (anchored inline comments) or to the page, with replies and resolve. Linking to an issue from a page shows it under the page's **Related issues** and shows the page under **Mentioned in** on the issue.
 - Templates, starred spaces and archive/restore are available from the space and page menus.
 
 ## Search and shortcuts

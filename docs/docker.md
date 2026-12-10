@@ -1,0 +1,351 @@
+# Running with Docker
+
+Step-by-step instructions for running this app in Docker Compose. This doc is
+the entry point; operation details that only matter after a successful start
+(releases, PWA checks, backup schedules, rollback policy) stay in
+[`runbook.md`](runbook.md), and every environment variable is listed in
+[`env.md`](env.md).
+
+There are two different setups. Do not mix their env files:
+
+| Setup                  | Use it for                            | Start here |
+| ---------------------- | ------------------------------------- | ---------- |
+| **A. Local dev stack** | Trying the app, developing, e2e tests | Part A     |
+| **B. Server**          | A real deployment with a domain       | Part B     |
+
+## The stack
+
+`docker/docker-compose.yml` (project name `jira-wiki`) defines:
+
+| Service    | Image                        | Job                                                        | Host ports                                 |
+| ---------- | ---------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
+| `app`      | your app image               | Next.js server (`node server.js`)                          | `127.0.0.1:4000`                           |
+| `worker`   | your app image               | Background jobs (`node worker.js`): email, digests, sweeps | —                                          |
+| `caddy`    | `caddy:2`                    | Only public entry point; HTTPS + security headers          | `80`, `443`                                |
+| `postgres` | `postgres:16`                | Database                                                   | — (internal `postgres:5432`)               |
+| `rustfs`   | `rustfs/rustfs:1.0.7`        | S3-compatible attachment storage                           | — (internal `rustfs:9000`)                 |
+| `mailpit`  | `axllent/mailpit` (dev only) | Catches outgoing email instead of sending it               | `11025` (SMTP), `11125` (web UI), loopback |
+
+Data lives in named volumes (`pg_data`, `rustfs_data`, `caddy_data`,
+`caddy_config`) so it survives `docker compose down`. The app/worker image is
+selected by `APP_IMAGE` in `.env.production`; the default `jira-wiki:dev` is
+built from this repo.
+
+**Three rules that prevent most confusion:**
+
+1. Run every command below from the **repository root** (the folder containing
+   `docker/`). Compose file paths are relative to it.
+2. Always pass `--env-file .env.production`. The compose file marks the env
+   file `required: false`, so a missing file fails silently and the containers
+   fall back to code defaults that point at `localhost` _inside the container_
+   — the classic "database connection refused" trap.
+3. Migrations never run on app start. After any image change, run
+   `node migrate.js` explicitly (Step B5) before starting the new app.
+
+## Part A — Local dev stack
+
+You need Docker Engine with the Compose v2 plugin, and ports 80, 443, 4000,
+55432, 9000/9001 and 11025/11125 free on your machine.
+
+**A1. Start everything with one script**
+
+```bash
+bash scripts/dev-up.sh
+```
+
+This only creates files that do not exist yet, then builds and starts the
+whole stack, including the `dev` profile (Mailpit) and
+`docker/dev-host-ports.yml` (publishes Postgres on `localhost:55432` and
+RustFS on `localhost:9000` so host tooling can reach them):
+
+- `secrets/pg_password` — dev-only database password (`dev`)
+- `.env.production` — generated from `.env.example`, with container hostnames
+  (`postgres:5432`, `rustfs:9000`, `mailpit:1025`) and
+  `APP_IMAGE=jira-wiki:dev` appended
+
+**A2. Wait until healthy, then open the app**
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev ps
+curl -fsS http://127.0.0.1:4000/api/health
+```
+
+`app` should show `(healthy)`. Open <http://localhost:4000> (direct, loopback
+only) or <http://localhost> (through Caddy). Mailpit's inbox is at
+<http://localhost:11125> — login codes for local sign-in land there.
+
+**A3. Load the sample (demo) data**
+
+A fresh stack starts with an empty database — no workspace, no users (and
+migrations are not applied automatically). Load the demo data from the host;
+it creates one fictional workspace you can explore and break safely:
+
+- workspace `demo` with project `DEMO` (an epic with a story and subtask, a
+  sprint, labels, comments and notifications)
+- wiki space `DOCS` with a published “Welcome” page and a comment
+- three users: `owner@example.test` (workspace owner), `member@example.test`
+  and `viewer@example.test` (ordinary members; “viewer” is only a name)
+
+```bash
+pnpm install   # once, on a fresh checkout
+pnpm migrate   # applies db/migrations to the Compose database
+pnpm seed      # inserts the demo data above
+```
+
+This works because Part A publishes Postgres on `localhost:55432`, which is
+also the default `DATABASE_URL` in `lib/env.ts` — no env editing needed. The
+seed is **idempotent**: re-running it leaves existing demo rows untouched, so
+it is safe to run again after pulling new code. (Resetting to a pristine demo
+needs `down -v` first, see A4.)
+
+Sign in at <http://localhost:4000/login> with `owner@example.test` and read
+the six-digit code from Mailpit at <http://localhost:11125>.
+
+> **Never run `pnpm seed` against a production database** — it creates known
+> demo users (`example.test` addresses). Production gets its first workspace
+> from the CLI in B6 instead. The seed script deliberately is not shipped in
+> the app image; it only runs on a developer host.
+
+**A4. Stop, restart, or reset**
+
+```bash
+COMPOSE="docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev"
+$COMPOSE down          # stop containers; data volumes are kept
+$COMPOSE up -d         # start again (add --build to rebuild after code changes)
+$COMPOSE down -v       # WARNING: deletes the local database and attachments
+```
+
+After `down -v`, delete `secrets/pg_password` and `.env.production` too if you
+want `dev-up.sh` to regenerate them, then re-run A1 (and A3 for demo data).
+
+**A5. Alternative: app on the host, services in Docker**
+
+```bash
+docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev up -d postgres rustfs mailpit
+pnpm dev               # http://localhost:4000, code changes reload instantly
+```
+
+Useful for debugging: `$COMPOSE logs -f app` (stack mode) or the terminal in
+host mode.
+
+## Part B — Server deployment
+
+You need a Linux host with Docker Engine + Compose v2, a domain whose `A`
+records point at the host, and ports 80/443 free. Two extra DNS names are
+needed: the app domain itself (e.g. `example.com`) and `files.example.com`
+for attachments — Caddy terminates TLS for both and proxies them (see
+`docker/Caddyfile`; the `files.` path must be forwarded unchanged or S3
+signatures break).
+
+### B1. Get the files
+
+You need this repo on the server even when using the published image — it
+contains the Compose files and operator scripts:
+
+```bash
+git clone https://github.com/SAR-dev/agile.git
+cd agile
+git checkout <release-tag>     # optional for the published-image path below
+```
+
+### B2. Create the two secret files
+
+```bash
+cp .env.example .env.production
+mkdir -p secrets
+printf '%s\n' "$(openssl rand -hex 32)" > secrets/pg_password
+chmod 600 .env.production secrets/pg_password
+```
+
+`secrets/pg_password` is the Postgres password, mounted into the `postgres`
+container as a Docker secret. It is only applied when the database volume is
+first created — changing the file later does **not** change the database
+user's password (see Troubleshooting).
+
+### B3. Fill in `.env.production`
+
+Edit the file and replace at least these values (full list in
+[`env.md`](env.md); generate each secret with
+`openssl rand -hex 32`):
+
+| Variable                                                            | Production value example                                                                       |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `APP_IMAGE`                                                         | `ghcr.io/sar-dev/agile:v0.0.3` — an immutable release tag, never `:latest`                     |
+| `DATABASE_URL`                                                      | `postgres://postgres:<pg_password>@postgres:5432/app` — same password as `secrets/pg_password` |
+| `APP_URL`                                                           | `https://example.com`                                                                          |
+| `DOMAIN`                                                            | `example.com` (not in `.env.example`; Caddy reads it)                                          |
+| `AUTH_SECRET`, `TOTP_ENC_KEY`, `AI_ENC_KEY`                         | Fresh random secrets (rotating them later invalidates codes/TOTP/AI keys)                      |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Your real mail provider; `SMTP_FROM` on a domain you control                                   |
+| `RUSTFS_ENDPOINT`                                                   | `http://rustfs:9000` (server-side, inside Compose)                                             |
+| `RUSTFS_PUBLIC_ENDPOINT`                                            | `https://files.example.com` (browser-facing, for upload URLs)                                  |
+| `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`                           | Strong credentials (the `rustfs` service reads the same values)                                |
+
+Set `NODE_ENV=production` and leave the `TRUST_PROXY` line alone: Compose
+forces `TRUST_PROXY=1` on the app container because Caddy is the only ingress
+and overwrites `X-Forwarded-For`.
+
+### B4. Define the command prefix, then pull (or build) the image
+
+Every later step needs the same prefix. Run commands from the repo root, and
+redefine it in each new shell:
+
+```bash
+COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml"
+```
+
+Published image (recommended):
+
+```bash
+docker pull "$(grep '^APP_IMAGE=' .env.production | cut -d= -f2-)"
+```
+
+Or build from this checkout instead (leave `APP_IMAGE=jira-wiki:dev`):
+
+```bash
+$COMPOSE build app worker
+```
+
+### B5. Start the data services, then migrate
+
+```bash
+$COMPOSE up -d postgres rustfs
+$COMPOSE ps                       # postgres should become (healthy)
+$COMPOSE run --rm app node migrate.js
+```
+
+Migrations are a separate one-off container on purpose — the app never
+migrates itself on boot, so a bad migration cannot break a running server.
+
+### B6. Create the first workspace and owner
+
+```bash
+$COMPOSE run --rm app node cli.js create-workspace \
+  --name "My Workspace" --owner-email you@example.com --owner-name "Your Name"
+```
+
+### B7. (Recommended) Make that owner a system admin
+
+System admins reach `/admin` without a workspace membership, but must
+complete 2FA setup before their first sign-in:
+
+```bash
+$COMPOSE run --rm app node cli.js promote-admin --email you@example.com
+$COMPOSE run --rm app node cli.js setup-admin-2fa --email you@example.com
+```
+
+Hand the printed authenticator URI/secret and the one-time recovery codes to
+the admin over a secure channel.
+
+### B8. Start the app
+
+```bash
+$COMPOSE up -d app worker caddy
+$COMPOSE ps                       # app (healthy), worker and caddy running
+```
+
+### B9. Verify
+
+```bash
+curl -fsS http://127.0.0.1:4000/api/health     # direct to the app (loopback)
+curl -I https://example.com                    # through Caddy/TLS
+```
+
+Then open `https://example.com`, sign in with the email code sent to B6's
+owner, and smoke-test: create an issue, attach a file. Caddy obtains
+certificates automatically once both DNS names resolve to the host and port
+80 is reachable; until then the HTTPS check will fail while the direct
+loopback check passes.
+
+## After the first launch
+
+The stack being up is not the finish line — nobody can use an empty install
+until the first sign-in works. The app is invitation-only: there is no
+“create account” button anywhere, by design.
+
+**Local demo stack (Part A, after A3)**
+
+1. Open <http://localhost:4000> and choose **Sign in**.
+2. Enter `owner@example.test`, then read the six-digit code from Mailpit at
+   <http://localhost:11125> and enter it. You land in the `demo` workspace.
+3. Look around: **Issues** shows project `DEMO` (board, backlog, an epic with
+   a story and subtask, a sprint), **Wiki** shows space `DOCS` with the
+   published “Welcome” page.
+4. Smoke-test freely — it is throwaway data: create an issue with **+ Create**
+   (or press `C`), add a comment, attach a file, and edit + publish the wiki
+   page. Reset everything any time with A4 (`down -v`, then A1 + A3 again).
+5. To try other roles, sign out (avatar menu) and sign in as
+   `member@example.test` or `viewer@example.test`, fetching each code from
+   Mailpit the same way.
+
+**Production (Part B, after B9)**
+
+1. Open `https://<domain>` and choose **Sign in**. Enter the owner email from
+   B6; a six-digit code is sent by email (valid 10 minutes, five attempts —
+   use **Resend** after the cooldown if needed). This also verifies your SMTP
+   settings end-to-end; if no code arrives, run
+   `$COMPOSE run --rm app node cli.js test-email --to you@example.com` and
+   check spam/credentials (see Troubleshooting).
+2. Enter the code. If the owner is also the system admin from B7, the next
+   sign-in step asks for a six-digit authenticator code (or a recovery code):
+   first add the B7 secret to an authenticator app. Confirm `/admin` loads.
+3. You land in the empty workspace created in B6. Create the first project
+   from the home/projects empty state (**Create your first project**) —
+   a name plus a short key such as `DEMO`.
+4. Invite your team: **Settings → Members** (owners only) sends an email
+   invite. Each person opens the link, confirms their email, chooses a name
+   and accepts; nobody needs a CLI step. People who already have an account
+   sign in first, then open the invite link.
+5. Smoke-test the moving parts: create an issue (top-bar **+ Create** or
+   `C`), comment on it, attach a file (this exercises RustFS and the
+   `files.<domain>` presigned URLs), and publish a wiki page.
+6. Optional but recommended owner setup: **Account → Profile** for language
+   (English/日本語), **Account → Security** to enable 2FA on the owner
+   account, and **Settings → AI** only if you will use the AI features (you
+   bring your own AI server; see `runbook.md`).
+7. Protect the keys before inviting real users: back up `.env.production` and
+   `secrets/pg_password` somewhere safe and offline — losing `TOTP_ENC_KEY`
+   locks out stored 2FA secrets, losing `AI_ENC_KEY` makes saved AI keys
+   unreadable, and a changed Postgres password no longer matches the volume.
+   Take the first backup now (`scripts/backup.sh` +
+   `scripts/backup-rustfs.sh`, copy both off the host) and schedule it as in
+   the Day-2 table below.
+
+## Day-2 operations
+
+All commands use the same `$COMPOSE` prefix from Part B (Part A uses its own
+from A4).
+
+| Task                | Command(s)                                                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Status / health     | `$COMPOSE ps` · `curl -fsS https://<domain>/api/health`                                                                           |
+| Logs                | `$COMPOSE logs -f app worker caddy` (add a service name to limit)                                                                 |
+| Restart one service | `$COMPOSE restart app`                                                                                                            |
+| Stop everything     | `$COMPOSE down` (volumes and data are kept)                                                                                       |
+| Update              | `scripts/backup.sh`, pull the new tag, set `APP_IMAGE`, `$COMPOSE run --rm app node migrate.js`, then `$COMPOSE up -d app worker` |
+| Rollback            | Set `APP_IMAGE` back, `$COMPOSE up -d app worker` (DB restore only if a migration was destructive — see `runbook.md`)             |
+| Backup              | `scripts/backup.sh` (Postgres) and `scripts/backup-rustfs.sh` (attachments); copy both off-host — see `runbook.md`                |
+| Send a test email   | `$COMPOSE run --rm app node cli.js test-email --to you@example.com`                                                               |
+
+Never run `docker compose down -v` on a production host: `-v` deletes the
+database and attachment volumes.
+
+## Troubleshooting
+
+| Symptom                                                             | Likely cause and fix                                                                                                                                                                                                  |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App exits immediately; logs mention connecting to `localhost:55432` | `.env.production` missing or `DATABASE_URL` still has the host-dev value. Containers must use `@postgres:5432` (B3), and every command needs `--env-file .env.production` (rule 2).                                   |
+| `postgres` unhealthy, password authentication failed                | `secrets/pg_password` changed after the volume was created. Postgres only reads it on first init: restore the original value, or (data loss) `down -v` and recreate.                                                  |
+| `image "…" not found` / pull access denied                          | `APP_IMAGE` unset or the pull/build step (B4) was skipped. Check with `grep '^APP_IMAGE=' .env.production`.                                                                                                           |
+| `port is already allocated` (80/443/4000)                           | Another stack or service owns the port. The Compose project name `jira-wiki` is fixed in the compose file, so two checkouts cannot run side by side on one host without editing `name:` — stop the other stack first. |
+| HTTPS certificate errors / site unreachable                         | DNS for `<domain>` **and** `files.<domain>` must point at the host, and port 80 must be reachable for Caddy's ACME challenge. `DOMAIN` in `.env.production` must match `APP_URL`.                                     |
+| Attachments fail with 403                                           | `RUSTFS_PUBLIC_ENDPOINT` is not `https://files.<domain>`, or the `files.` DNS record is missing. Do not “fix” the Caddyfile with `handle_path` — path stripping breaks S3 signatures.                                 |
+| Login emails never arrive                                           | Wrong `SMTP_*` in `.env.production`. Send a test with `cli.js test-email` (table above); in dev, read the code in Mailpit at `http://localhost:11125` instead.                                                        |
+| Workers/mail stop after an update                                   | The `worker` service was not recreated: always `up -d app worker` together after updating `APP_IMAGE`.                                                                                                                |
+| Users still see the old app after an update                         | The installable app's service worker caches the previous version until the next visit; see “Installable app (PWA)” in `runbook.md`.                                                                                   |
+
+## See also
+
+- [`env.md`](env.md) — every variable, its default, and which are secret
+- [`runbook.md`](runbook.md) — releases, rollback policy, backup/restore detail, PWA checks, Jira/Confluence migration
+- [`glossary.md`](glossary.md) — unfamiliar terms (TLS, reverse proxy, secrets)
+- `README.md` — host-side development, demo data, screenshots and e2e tests

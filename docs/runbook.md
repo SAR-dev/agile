@@ -1,6 +1,6 @@
 # Runbook
 
-This guide covers self-hosted deployment on one Docker host. It is for whoever operates the server and assumes basic comfort with a terminal; unfamiliar terms are in `glossary.md`.
+This guide covers self-hosted deployment on one Docker host. It is for whoever operates the server and assumes basic comfort with a terminal; unfamiliar terms are in `glossary.md`. For the step-by-step launch itself (local dev stack or first server setup), start with [`docker.md`](docker.md).
 
 | I want to...                              | Go to                 |
 | ----------------------------------------- | --------------------- |
@@ -52,16 +52,18 @@ The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bund
 
 ## First setup
 
+Step-by-step launch (env file, image, migrations, first workspace, verify) is in [`docker.md`](docker.md) Part B. The same steps condensed, using the `$COMPOSE` prefix defined in the quick start above:
+
 1. Copy `.env.example` to `.env.production` and replace every placeholder (secrets, domain, SMTP). Caddy must be the only public ingress: Compose sets `TRUST_PROXY=1` on the app so rate limits trust `X-Forwarded-For`, which Caddy overwrites with the real client IP.
 2. Create `secrets/pg_password` with the database password and restrict it to the deploy user. Never commit it.
 3. Build or load the image and set `APP_IMAGE` to an immutable tag (a git SHA; never `latest`).
-4. Apply migrations: `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
-5. Create the first workspace: `docker compose -f docker/docker-compose.yml run --rm app node cli.js create-workspace --name "<name>" --owner-email "<address>" --owner-name "<name>"`.
-6. Start services: `docker compose -f docker/docker-compose.yml up -d app worker caddy`.
-7. Grant the first system admin (server only): `docker compose -f docker/docker-compose.yml run --rm app node cli.js promote-admin --email "<address>"`. A system admin can sign in without a workspace membership; ordinary users need an invite.
-8. Set up admin 2FA before they sign in: `docker compose -f docker/docker-compose.yml run --rm app node cli.js setup-admin-2fa --email "<address>"`. Hand the printed authenticator URI and one-time recovery codes to the admin. System admins cannot complete sign-in without 2FA.
+4. Apply migrations: `$COMPOSE run --rm app node migrate.js`.
+5. Create the first workspace: `$COMPOSE run --rm app node cli.js create-workspace --name "<name>" --owner-email "<address>" --owner-name "<name>"`.
+6. Start services: `$COMPOSE up -d app worker caddy`.
+7. Grant the first system admin (server only): `$COMPOSE run --rm app node cli.js promote-admin --email "<address>"`. A system admin can sign in without a workspace membership; ordinary users need an invite.
+8. Set up admin 2FA before they sign in: `$COMPOSE run --rm app node cli.js setup-admin-2fa --email "<address>"`. Hand the printed authenticator URI and one-time recovery codes to the admin. System admins cannot complete sign-in without 2FA.
 
-For local development use `scripts/dev-up.sh`. It generates development-only `.env.production` and `secrets/pg_password` if absent and starts the `dev` profile with Mailpit at `http://localhost:11125`. If your stack publishes Mailpit's HTTP API on another port, run e2e with `MAILPIT_URL=http://127.0.0.1:<port> pnpm e2e`; the database connection for e2e comes from `DATABASE_URL`.
+For local development use `scripts/dev-up.sh` (see [`docker.md`](docker.md) Part A for the full local walkthrough, including sample data). It generates development-only `.env.production` and `secrets/pg_password` if absent and starts the `dev` profile with Mailpit at `http://localhost:11125`. If your stack publishes Mailpit's HTTP API on another port, run e2e with `MAILPIT_URL=http://127.0.0.1:<port> pnpm e2e`; the database connection for e2e comes from `DATABASE_URL`.
 
 ## Release
 
@@ -71,8 +73,8 @@ On the server:
 
 1. `scripts/backup.sh` (copy the dump off the server).
 2. Pull the new image tag, set `APP_IMAGE` to it.
-3. Run migrations as a one-off container (never on app start): `docker compose -f docker/docker-compose.yml run --rm app node migrate.js`.
-4. `docker compose -f docker/docker-compose.yml up -d app worker`; wait for `/api/health` to return 200.
+3. Run migrations as a one-off container (never on app start): `docker compose --env-file .env.production -f docker/docker-compose.yml run --rm app node migrate.js`.
+4. `docker compose --env-file .env.production -f docker/docker-compose.yml up -d app worker`; wait for `/api/health` to return 200.
 5. Smoke test: sign in, open a board, create and delete a test issue.
 6. Verify email with `EMAIL_TEST_TO=<your address> pnpm email:test` (or `node cli.js test-email --to <address>` in the container).
 
@@ -162,7 +164,7 @@ The imported data lives in its own workspace: archive it from `/admin/workspaces
 
 ## Rollback
 
-Set `APP_IMAGE` back to the previous tag and `docker compose -f docker/docker-compose.yml up -d app worker`. Only restore a backup if a migration changed data destructively; afterward re-run migrations and the health check. Never run `docker compose down -v` or remove volumes without explicit approval.
+Set `APP_IMAGE` back to the previous tag and `docker compose --env-file .env.production -f docker/docker-compose.yml up -d app worker`. Only restore a backup if a migration changed data destructively; afterward re-run migrations and the health check. Never run `docker compose down -v` or remove volumes without explicit approval.
 
 ## Operations
 

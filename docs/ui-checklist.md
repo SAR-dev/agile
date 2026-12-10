@@ -36,14 +36,14 @@ Manual-only checklist for a human reviewer at 1280px and 390px, in **both Englis
 
 ## Issues, attachments and wiki
 
-| Done | Surface                         | Notes                                                                       |
-| ---- | ------------------------------- | --------------------------------------------------------------------------- |
-| [ ]  | Issue sheet and full page       | Same fields and content; status/assignee edited inline; Esc closes          |
-| [ ]  | Description editor              | Formatting, image paste/drop, draft warning, explicit Save, conflict banner |
-| [ ]  | Attachments                     | Grid, preview, delete, progress/cancel/retry on uploads                     |
-| [ ]  | Comments                        | One-level replies, mentions, reactions, attached files, `Ctrl/⌘+Enter`      |
-| [ ]  | Wiki tree and editor            | Nested pages, drag order, autosave draft, publish, history/restore          |
-| [ ]  | Inline comments and issue chips | Anchored comments resolve; `KEY-N` chips show live status and backlinks     |
+| Done | Surface                         | Notes                                                                                                                                                                                                                          |
+| ---- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [ ]  | Issue sheet and full page       | Same fields and content; status/assignee edited inline; Esc closes                                                                                                                                                             |
+| [ ]  | Description editor              | Formatting, image paste/drop, draft warning, explicit Save, conflict banner; same prose styles (headings, panels) as the wiki                                                                                                  |
+| [ ]  | Attachments                     | Grid, preview, delete, progress/cancel/retry on uploads                                                                                                                                                                        |
+| [ ]  | Comments                        | One-level replies, mentions, reactions, attached files, `Ctrl/⌘+Enter`                                                                                                                                                         |
+| [ ]  | Wiki tree and editor            | Tree collapsed by default in edit mode (toggle reopens it); borderless title; sticky toolbar with Publish right; `+`/slash block menu incl. panels; edit view matches published view; autosave draft, publish, history/restore |
+| [ ]  | Inline comments and issue chips | Anchored comments resolve; `KEY-N` chips show live status and backlinks                                                                                                                                                        |
 
 ## Account and notifications
 

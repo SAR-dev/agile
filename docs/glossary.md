@@ -20,12 +20,13 @@ Plain-language meanings for the words used in the app and in the other documents
 
 ## Wiki
 
-| Term             | Meaning                                                                                                  |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| **Wiki**         | The shared knowledge base: documents, how-tos and notes.                                                 |
-| **Space**        | A section of the wiki with its own pages and its own access level (none, view, edit or admin).           |
-| **Page version** | A saved copy of a page each time it is published. You can compare versions and restore an older one.     |
-| **Draft**        | Your unpublished changes to a page. Drafts save automatically; **Publish** makes them visible to others. |
+| Term             | Meaning                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Wiki**         | The shared knowledge base: documents, how-tos and notes.                                                                                         |
+| **Space**        | A section of the wiki with its own pages and its own access level (none, view, edit or admin).                                                   |
+| **Page version** | A saved copy of a page each time it is published. You can compare versions and restore an older one.                                             |
+| **Draft**        | Your unpublished changes to a page. Drafts save automatically; **Publish** makes them visible to others.                                         |
+| **Panel**        | A highlighted callout box inside a page (info, note, success, warning or error), marked with an icon and colour so it stands out from body text. |
 
 ## People and access
 
@@ -80,3 +81,4 @@ The Japanese UI uses these terms, aligned with Atlassian's Japanese terms so peo
 | Status         | ステータス           | Comment                   | コメント         |
 | Priority       | 優先度               | Attachment                | 添付ファイル     |
 | Notification   | 通知                 | API key                   | APIキー          |
+| Slash menu     | スラッシュメニュー   | Panel                     | パネル           |
