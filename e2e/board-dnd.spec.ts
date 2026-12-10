@@ -29,19 +29,21 @@ async function drag(page: import("playwright/test").Page, handle: Locator, targe
 }
 
 test("F1: board columns render and dragging a card changes and persists its status", async ({ page }) => {
-  const key = await createIssueWithKeyboard(page, `DnD ${Date.now()}`);
+  const title = `DnD ${Date.now()}`;
+  const key = await createIssueWithKeyboard(page, title);
   await expect(column(page, "To do")).toBeVisible();
   await expect(column(page, "In progress")).toBeVisible();
   await expect(column(page, "Done")).toBeVisible();
 
-  const card = column(page, "To do").locator('[data-slot="sortable-board-card"]').filter({ hasText: key });
+  // Filter by the unique title, not the key: DEMO-10 is a substring of DEMO-100.
+  const card = column(page, "To do").locator('[data-slot="sortable-board-card"]').filter({ hasText: title });
   await expect(card).toBeVisible();
   const dropzone = column(page, "In progress").locator('[data-slot="board-column-dropzone"]');
   await drag(page, card.getByRole("button", { name: /^Drag / }), dropzone);
   await expect(page.getByText(`${key} moved to In progress`)).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
-  await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: key })).toBeVisible();
+  await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: title })).toBeVisible();
 });
 
 test("F2: backlog drag reorders issues and survives reload", async ({ page }) => {
@@ -128,7 +130,7 @@ test("F5: keyboard drag reorders a card within its column and persists", async (
   await page.keyboard.press("ArrowUp");
   await page.waitForTimeout(200);
   await page.keyboard.press("Space");
-  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(/moved to To do/)).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
   await page.waitForLoadState("networkidle");

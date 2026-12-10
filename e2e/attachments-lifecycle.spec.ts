@@ -40,7 +40,7 @@ test("upload, preview in the lightbox, and delete an attachment from the issue p
   await expect(page.getByRole("button", { name: textName, exact: true })).toBeHidden();
 
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await expect(page.getByText(textName)).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Preview ${imageName}` })).toBeVisible();
 });
@@ -66,7 +66,7 @@ test("cancel stops an in-flight upload and leaves nothing stored", async ({ page
 
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await expect(page.getByText(name)).toHaveCount(0);
 });
 
@@ -91,6 +91,6 @@ test("a failed upload shows its error and Retry completes it", async ({ page }) 
   await expect(page.getByText("Uploaded", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
 
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   await expect(page.getByText(name)).toBeVisible();
 });
