@@ -7,7 +7,7 @@ import { codeHash, newToken, safeEqualHex, sha256Hex } from "@/lib/auth/crypto";
 import { sendLoginCode } from "@/lib/auth/mail";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { findLoginUserByEmail } from "@/lib/auth/user";
-import { RateLimitError, ValidationError } from "@/lib/errors";
+import { RateLimitError } from "@/lib/errors";
 import { now } from "@/lib/time";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -15,13 +15,6 @@ const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const HOUR_MS = 60 * 60 * 1000;
 const INVALID = { ok: false as const, error: "That code is not valid or has expired." };
-
-/** System admins cannot hold a passwordless-only account. */
-function assertAdminTotpReady(user: { systemRole: "user" | "admin"; totpEnabled: boolean }): void {
-  if (user.systemRole === "admin" && !user.totpEnabled) {
-    throw new ValidationError("System admins must set up two-factor authentication before signing in.");
-  }
-}
 
 export type LoginResult = { ok: true; userId: string; mfaPending: boolean } | { ok: false; error: string };
 
@@ -91,7 +84,6 @@ export async function verifyLoginCode(email: string, code: string, ip: string): 
 
   const user = await findLoginUserByEmail(address);
   if (!user) return INVALID;
-  assertAdminTotpReady(user);
 
   const consumed = await db
     .update(loginCodes)
@@ -115,7 +107,6 @@ export async function verifyMagicToken(token: string, ip: string): Promise<Login
 
   const user = await findLoginUserByEmail(row.email);
   if (!user) return INVALID;
-  assertAdminTotpReady(user);
 
   const consumed = await db
     .update(loginCodes)

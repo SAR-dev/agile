@@ -20,12 +20,13 @@ Plain-language meanings for the words used in the app and in the other documents
 
 ## Wiki
 
-| Term             | Meaning                                                                                                  |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| **Wiki**         | The shared knowledge base: documents, how-tos and notes.                                                 |
-| **Space**        | A section of the wiki with its own pages and its own access level (none, view, edit or admin).           |
-| **Page version** | A saved copy of a page each time it is published. You can compare versions and restore an older one.     |
-| **Draft**        | Your unpublished changes to a page. Drafts save automatically; **Publish** makes them visible to others. |
+| Term             | Meaning                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Wiki**         | The shared knowledge base: documents, how-tos and notes.                                                                                         |
+| **Space**        | A section of the wiki with its own pages and its own access level (none, view, edit or admin).                                                   |
+| **Page version** | A saved copy of a page each time it is published. You can compare versions and restore an older one.                                             |
+| **Draft**        | Your unpublished changes to a page. Drafts save automatically; **Publish** makes them visible to others.                                         |
+| **Panel**        | A highlighted callout box inside a page (info, note, success, warning or error), marked with an icon and colour so it stands out from body text. |
 
 ## People and access
 
@@ -37,7 +38,7 @@ Plain-language meanings for the words used in the app and in the other documents
 | **System admin**                    | An operator of the whole installation (not just one workspace). System admins use the **System admin** area to manage users, workspaces and announcements. Only whoever runs the server can grant this role. |
 | **Sign-in code**                    | A six-digit code emailed to you when you sign in. It expires after 10 minutes.                                                                                                                               |
 | **Magic link**                      | A one-time sign-in link sent by email, used instead of typing the code.                                                                                                                                      |
-| **Two-factor authentication (2FA)** | A second proof of identity after the emailed code, using an authenticator app. System admins must have it.                                                                                                   |
+| **Two-factor authentication (2FA)** | A second proof of identity after the emailed code, using an authenticator app. Recommended for system admins; once enabled it is required at sign-in.                                                        |
 | **TOTP**                            | The kind of rotating six-digit code that an authenticator app produces.                                                                                                                                      |
 | **Recovery codes**                  | One-time codes that let you sign in if you lose your authenticator app. Store them somewhere safe.                                                                                                           |
 | **Announcement**                    | A banner message shown to every signed-in person, used for notices such as planned maintenance.                                                                                                              |
@@ -80,3 +81,4 @@ The Japanese UI uses these terms, aligned with Atlassian's Japanese terms so peo
 | Status         | ステータス           | Comment                   | コメント         |
 | Priority       | 優先度               | Attachment                | 添付ファイル     |
 | Notification   | 通知                 | API key                   | APIキー          |
+| Slash menu     | スラッシュメニュー   | Panel                     | パネル           |

@@ -62,10 +62,10 @@ beforeEach(async () => {
 });
 
 describe("admin controls", () => {
-  it("requires an admin to configure 2FA before finishing sign-in", async () => {
+  it("lets a system admin sign in without 2FA, and gates sign-in once 2FA is set up", async () => {
     const { email, userId } = await makeAdmin();
     await issueCode(email, "123456");
-    await expect(verifyLoginCode(email, "123456", "203.0.113.4")).rejects.toThrow(/two-factor/i);
+    await expect(verifyLoginCode(email, "123456", "203.0.113.4")).resolves.toMatchObject({ ok: true, mfaPending: false });
 
     const secret = setupAdmin2fa(email);
     await issueCode(email, "654321");

@@ -6,11 +6,11 @@ A self-hosted, invitation-only workspace where teams plan work and keep their kn
 
 - **Issues and projects.** Create tasks, bugs and stories, assign them, comment, attach files and link related work.
 - **Boards, backlog and sprints.** Plan sprints, drag cards between To do, In progress and Done, and review sprint reports with a burndown chart.
-- **Wiki.** Write pages in shared spaces with version history, inline comments and live links to issues (type `ENG-42`).
+- **Wiki.** Write pages in shared spaces with version history, inline comments and links to issues.
 - **Search and notifications.** Find issues and pages quickly (`⌘K`), and get notified about mentions, assignments and replies, in the app and by email.
 - **AI assistance (bring your own server).** Connect an OpenAI-compatible AI server per workspace to draft issue descriptions; the API key is encrypted at rest.
 - **English and Japanese.** The interface, emails and error messages are translated; what people write is never translated.
-- **Controlled access.** There is no public sign-up. People join by invitation, sign in with an emailed code, and system admins must use two-factor authentication.
+- **Controlled access.** There is no public sign-up. People join by invitation, sign in with an emailed code, and system admins can enable two-factor authentication.
 - **System admin area.** Operators manage users, workspaces, storage limits and site-wide announcements.
 - **Installable.** The app can be installed on a computer or phone like a native app. It still needs an internet connection.
 
@@ -21,20 +21,27 @@ Signed-out visitors see a public overview page at `/`; signed-in users go straig
 | If you are...                                   | Start here                                                                           |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
 | A team member or workspace owner using the app  | `docs/user-guide.md`, then `docs/glossary.md` for unfamiliar words                   |
-| An operator deploying or maintaining the server | `docs/runbook.md` and `docs/env.md`                                                  |
+| An operator deploying or maintaining the server | `docs/docker.md` (launch step by step), then `docs/runbook.md` and `docs/env.md`     |
 | A developer changing the code                   | `CONTRIBUTING.md`, then `docs/architecture.md` and `docs/decisions.md`               |
 | Deciding whether the product fits               | The "What it does" list above and "Deferred / explicitly out" in `docs/decisions.md` |
 
 ## Quick start
 
-Requires Node 22+ and pnpm 10 (`corepack enable`).
+Requires Node 22+, pnpm 10 (`corepack enable`) and Docker. The fastest way to
+a running app is the local Docker stack (step-by-step in
+[`docs/docker.md`](docs/docker.md), Part A):
 
 ```bash
-pnpm install
-pnpm dev
+bash scripts/dev-up.sh   # Postgres, RustFS, Mailpit and the app, via Docker
+pnpm install             # once, for host-side tooling (migrate/seed/tests)
+pnpm migrate && pnpm seed  # load the demo data (see docs/docker.md A3)
 ```
 
-Open http://localhost:4000. The component showcase is at http://localhost:4000/showcase.
+Open http://localhost:4000 and sign in as `owner@example.test` — the
+six-digit code is in Mailpit at http://localhost:11125. The component
+showcase is at http://localhost:4000/showcase. Note that `pnpm dev` alone is
+not enough on a fresh checkout: it also needs the database and demo data
+above (host-only workflow is covered in “Local services” below).
 
 Other commands:
 
@@ -81,11 +88,11 @@ All product screens read and write Postgres through server components, server ac
 # /api/mock/announcements
 ```
 
-The seeded local workspace is `demo`, project `DEMO`, with three demo users: `owner@example.test` (workspace owner), and `member@example.test` and `viewer@example.test` (both ordinary members; "viewer" is only a name, not a separate role). Login is invitation-only with a six-digit email code; the local Mailpit catcher holds those emails.
+Once seeded (`pnpm seed`, see above), the local workspace is `demo`, project `DEMO`, with three demo users: `owner@example.test` (workspace owner), and `member@example.test` and `viewer@example.test` (both ordinary members; "viewer" is only a name, not a separate role). Login is invitation-only with a six-digit email code; the local Mailpit catcher holds those emails.
 
 ## Local services
 
-Postgres 16, RustFS (S3-compatible object store) and Mailpit run via Docker Compose. `scripts/dev-up.sh` creates development-only secrets and starts the stack with the `dev` profile:
+Postgres 16, RustFS (S3-compatible object store) and Mailpit run via Docker Compose. `scripts/dev-up.sh` creates development-only secrets and starts the stack with the `dev` profile. The full step-by-step for both the local stack and a production server (including loading the sample data, and what to do after the first launch) is in [`docs/docker.md`](docs/docker.md):
 
 ```bash
 bash scripts/dev-up.sh
@@ -108,7 +115,7 @@ The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e` ne
 
 ## CI and releases
 
-- `.github/workflows/ci.yml` is the only workflow. On every push to `main`/`develop` and every pull request it runs, in parallel: `static` (Biome, typegen, typecheck), `unit` (Vitest with Postgres and RustFS), `docker` (build the image, then run its migration, CLI and app boot as a smoke test), `screenshots` (capture all routes against the mock endpoints) and `e2e` (production build, then Playwright with Postgres, RustFS and Mailpit). The `CI passed` job fails unless all of them succeeded; it is the one check branch protection needs.
+- `.github/workflows/ci.yml` is the only workflow. On every push to `main`/`develop` and every pull request it runs, in parallel: `static` (Biome, typegen, typecheck), `unit` (Vitest with Postgres and RustFS), `docker` (build the image, then run its migration, CLI and app boot as a smoke test), `screenshots` (seeded routes on a temporary dev server) and `e2e` (production build, then Playwright with Postgres, RustFS and Mailpit). The `CI passed` job fails unless all of them succeeded; it is the one check branch protection needs.
 - Publishing a GitHub release runs the same workflow on the tagged commit. `release-guard` requires a `vX.Y.Z[-suffix]` tag on a commit that is on `main`; once `CI passed` is green, `publish-image` uses `scripts/release.sh` to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases).
 - Actions are pinned to commit SHAs; bump a pin by hand when a release needs it.
 
@@ -117,6 +124,7 @@ The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e` ne
 - `docs/user-guide.md` — how to use the app as a member, owner or system admin, including installing it on a device (written for non-developers)
 - `docs/glossary.md` — plain-language definitions of the terms used across the docs
 - `docs/runbook.md` — deployment, releases, installable-app checks, backup, restore, rollback and admin bootstrap
+- `docs/docker.md` — running with Docker, step by step: local dev stack, server setup, sample data, and what to do after the first launch
 - `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
 - `docs/env.md` — app and operational environment variables

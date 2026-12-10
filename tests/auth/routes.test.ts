@@ -119,14 +119,17 @@ describe("auth route handlers", () => {
     expect(limited.status).toBe(429);
   });
 
-  it("returns a client error when a system admin has not configured 2FA", async () => {
+  it("signs in a system admin who has not configured 2FA, with no pending step", async () => {
     const { user } = await createActiveUser();
     await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
     await insertLoginCode(user.email, "424242");
     const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: "424242" }));
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.message).toMatch(/two-factor/i);
-    expect(state.jar.size).toBe(0);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false });
+    expect(state.jar.get("__Host-session")).toBeTruthy();
+    const rows = await db.select().from(sessions).where(eq(sessions.userId, user.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.mfaPending).toBe(false);
   });
 
   it("revokes the session on logout and clears the cookie", async () => {

@@ -366,7 +366,7 @@ export async function createSingleOwnerWorkspace(slug: string, ownerEmail: strin
   });
 }
 
-/** A system admin with no TOTP secret, to verify the mandatory-2FA gate. */
+/** A system admin with no TOTP secret enrolled (2FA is optional for admins). */
 export async function createAdminWithoutTotp(email: string): Promise<void> {
   await withDb(async (client) => {
     await client.query(

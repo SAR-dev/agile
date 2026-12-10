@@ -1,6 +1,6 @@
 # Architecture
 
-How this app is built and how a request flows through it. This is the source of truth for the code as it exists today. Operational steps live in `runbook.md`, configuration in `env.md`, and end-user workflows in `user-guide.md`.
+How this app is built and how a request flows through it. This is the source of truth for the code as it exists today. Launch steps live in `docker.md`, operational steps in `runbook.md`, configuration in `env.md`, and end-user workflows in `user-guide.md`.
 
 ## At a glance
 
@@ -16,7 +16,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 ```
 
 - **Caddy** is the only service with public interface ports. It terminates TLS, proxies the app to `app:4000` and the `files.` host to RustFS unchanged (presigned S3 signatures cover the exact path). Compose is in `../docker/docker-compose.yml`.
-- The app also binds `127.0.0.1:4000` for local development; dev Mailpit ports are loopback-only. Compose's dev override publishes Postgres/RustFS to localhost.
+- Compose also publishes the app on `127.0.0.1:4000` for local access and health checks; dev Mailpit ports are loopback-only. Compose's dev override publishes Postgres/RustFS to localhost.
 - **Next.js App Router** server components read data directly. Mutations go through typed server actions (`app/actions/*`) or route handlers (`app/api/*`).
 - **Worker** runs pg-boss jobs from the same image (email, expired-upload cleanup). Mailpit is development only; production can use SMTP via `SMTP_*` but the current Vercel deployment has none configured.
 
@@ -38,7 +38,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 | `worker.js`, `migrate.js`, `cli.js`                                                                 | Background jobs, migrations, admin/bootstrap commands                                                                                                                                                                           |
 | `scripts/`                                                                                          | `dev-up.sh`, `screenshots.ts`, `backup.sh`, `backup-rustfs.sh`, `restore.sh`, `release.sh`, `ensure-bucket.ts`                                                                                                                  |
 | `tests/`, `e2e/`                                                                                    | Vitest (real Postgres) and Playwright specs                                                                                                                                                                                     |
-| `docs/`                                                                                             | This architecture doc, user guide, glossary, decisions, runbook                                                                                                                                                                 |
+| `docs/`                                                                                             | This architecture doc, Docker launch guide (`docker.md`), user guide, glossary, decisions, runbook, env, i18n and UI checklist                                                                                                  |
 
 ## Request lifecycle
 
@@ -56,7 +56,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 - Invitation only: a user is created by accepting an invite or by `cli.js create-workspace`. There is no signup route.
 - Login is a six-digit email code or magic link, stored as HMAC/SHA-256 hashes, single use, 10-minute lifetime, five attempts, with a 60-second resend cooldown and per-email/per-IP rate limits.
 - Optional TOTP 2FA: encrypted secret, replay protection by time step, one-time recovery codes. Session ids rotate when 2FA is disabled; verification of TOTP/recovery codes clears `mfa_pending` but does not rotate the session.
-- **System admins must complete 2FA setup before sign-in.** `assertAdminTotpReady()` is enforced in both the code and magic-link paths; `cli.js setup-admin-2fa` stores the secret and recovery codes and prints the OTP URI once.
+- **System-admin 2FA is optional.** `cli.js setup-admin-2fa` can pre-enroll an admin (stores the encrypted secret and recovery codes, prints the OTP URI once), and admins can also enroll in Account → Security like other users. Sign-in is gated by `mfa_pending` only when TOTP is actually enabled, for admins and members alike.
 - Ordinary users need at least one workspace membership to log in; system admins do not.
 
 ## Authorization model
@@ -154,7 +154,7 @@ App runtime config is parsed once in `lib/env.ts`; CLI/worker/scripts read their
 - `pnpm test` — Vitest against a dedicated `app_test` database; the DB is never mocked.
 - `pnpm e2e` — Playwright specs: auth, issue create/upload, sprint cycle, issue UI interactions, roles, browser scenarios, marketing and admin controls. Needs a running seeded dev stack.
 - `pnpm screenshots` — visits documented member/account/auth/sprint/wiki routes; admin pages are not screenshotted.
-- CI runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite on push/PR. The release workflow only builds and publishes the image; it does not gate on e2e.
+- CI runs lint, typecheck, unit tests, build, Docker build and the full Playwright suite on push/PR. Publishing a release additionally requires the `CI passed` check (including e2e) to be green on the tagged commit on `main` — see “Release” in `runbook.md`.
 
 ## Deployment and operations
 
