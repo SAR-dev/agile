@@ -269,6 +269,7 @@ jobs:
       SMTP_PORT: "11025"
       MAILPIT_URL: http://127.0.0.1:11125
       AI_ALLOW_PRIVATE_NETWORK: "1"
+      AI_ENC_KEY: "ci-only-ai-encryption-key-0123456789abcdef"
       PORT: "4000"
       E2E_LOAD: "1"
     steps:
