@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { issues as I } from "@/db/schema/issues";
-import { labels as L } from "@/db/schema/projects";
+import { labels as L, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { issueTypes as IT, memberships as M } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
@@ -82,7 +82,7 @@ export async function validateParent(
 
 export async function validateRefs(
   tx: Tx,
-  input: { assigneeId?: string | null; sprintId?: string | null },
+  input: { assigneeId?: string | null; sprintId?: string | null; releaseId?: string | null; componentId?: string | null },
   projectId: string,
   workspaceId: string,
 ) {
@@ -105,5 +105,25 @@ export async function validateRefs(
         .limit(1),
     );
     if (!sprint) throw new ValidationError("Sprint must belong to the project", { sprintId: "invalid" });
+  }
+  if (input.releaseId) {
+    const release = await one(
+      tx
+        .select({ id: PR.id })
+        .from(PR)
+        .where(and(eq(PR.id, input.releaseId), eq(PR.projectId, projectId)))
+        .limit(1),
+    );
+    if (!release) throw new ValidationError("Release must belong to the project", { releaseId: "invalid" });
+  }
+  if (input.componentId) {
+    const component = await one(
+      tx
+        .select({ id: PC.id })
+        .from(PC)
+        .where(and(eq(PC.id, input.componentId), eq(PC.projectId, projectId)))
+        .limit(1),
+    );
+    if (!component) throw new ValidationError("Component must belong to the project", { componentId: "invalid" });
   }
 }

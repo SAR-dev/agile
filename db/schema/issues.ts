@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { issueEventType, issuePriority, linkType } from "./enums";
 import { users } from "./identity";
-import { labels, projectFields, projects } from "./projects";
+import { labels, projectComponents, projectFields, projectReleases, projects } from "./projects";
 import { rankText } from "./rank";
 import { sprints } from "./sprints";
 import { issueTypes, statuses, workspaces } from "./workspaces";
@@ -48,6 +48,10 @@ export const issues = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     sprintId: uuid("sprint_id").references(() => sprints.id, { onDelete: "set null" }),
+    /** The release this issue ships in (roadmap Phase 3); null when unplanned. */
+    releaseId: uuid("release_id").references(() => projectReleases.id, { onDelete: "set null" }),
+    /** The component (sub-area) this issue belongs to (roadmap Phase 3). */
+    componentId: uuid("component_id").references(() => projectComponents.id, { onDelete: "set null" }),
     estimate: numeric("estimate", { precision: 5, scale: 1 }),
     dueDate: date("due_date"),
     rank: rankText("rank"),
@@ -63,6 +67,8 @@ export const issues = pgTable(
     index("issues_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),
     index("issues_parent_idx").on(t.parentId),
     index("issues_sprint_idx").on(t.sprintId),
+    index("issues_release_idx").on(t.releaseId).where(sql`${t.deletedAt} is null`),
+    index("issues_component_idx").on(t.componentId).where(sql`${t.deletedAt} is null`),
   ],
 );
 

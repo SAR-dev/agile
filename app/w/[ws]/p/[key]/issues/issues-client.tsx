@@ -42,6 +42,10 @@ export type IssueRow = {
   labels: { id: string; name: string }[];
   epicTitle: string | null;
   sprintName: string | null;
+  releaseId: string | null;
+  releaseName: string | null;
+  componentId: string | null;
+  componentName: string | null;
   updatedAt: string;
   childDone: number;
   childTotal: number;
@@ -59,9 +63,11 @@ type Props = {
   people: IssuePerson[];
   sprints: SprintOption[];
   labels: LabelOption[];
+  releases: { id: string; name: string }[];
+  components: { id: string; name: string }[];
 };
 
-const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Points", "Labels", "Updated"];
+const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Release", "Component", "Points", "Labels", "Updated"];
 const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
 /** Filterable, sortable issue table backed by the real issue list. */
@@ -76,6 +82,8 @@ export function IssuesContent({
   people,
   sprints,
   labels,
+  releases,
+  components,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -155,6 +163,8 @@ export function IssuesContent({
     Priority: t("columnPriority"),
     Assignee: t("columnAssignee"),
     Sprint: t("columnSprint"),
+    Release: t("columnRelease"),
+    Component: t("columnComponent"),
     Points: t("columnPoints"),
     Labels: t("columnLabels"),
     Updated: t("columnUpdated"),
@@ -173,6 +183,16 @@ export function IssuesContent({
     { id: "blocked", label: t("chipBlocked"), active: active.includes("blocked") },
     { id: "high", label: t("chipHigh"), active: active.includes("high") },
     { id: "bug", label: t("chipBugs"), active: active.includes("bug") },
+    ...releases.map((release) => ({
+      id: `release:${release.id}`,
+      label: release.name,
+      active: active.includes(`release:${release.id}`),
+    })),
+    ...components.map((component) => ({
+      id: `component:${component.id}`,
+      label: component.name,
+      active: active.includes(`component:${component.id}`),
+    })),
   ];
   const visible = rows.filter((issue) => {
     const text = query.trim().toLowerCase();
@@ -183,6 +203,10 @@ export function IssuesContent({
     if (active.includes("blocked") && !issue.blocked) return false;
     if (active.includes("high") && !["high", "highest"].includes(issue.priority)) return false;
     if (active.includes("bug") && issue.type !== "bug") return false;
+    for (const chip of active) {
+      if (chip.startsWith("release:") && issue.releaseId !== chip.slice("release:".length)) return false;
+      if (chip.startsWith("component:") && issue.componentId !== chip.slice("component:".length)) return false;
+    }
     return true;
   });
   const sorted = [...visible].sort((a, b) => {
@@ -193,6 +217,8 @@ export function IssuesContent({
     if (groupBy === "Status") return te(`issueStatus.${issue.status}`);
     if (groupBy === "Assignee") return issue.assignee?.name ?? ti("unassigned");
     if (groupBy === "Epic") return issue.epicTitle ?? t("noEpic");
+    if (groupBy === "Release") return issue.releaseName ?? t("noRelease");
+    if (groupBy === "Component") return issue.componentName ?? t("noComponent");
     return t("allIssues");
   };
   const groups: { label: string; issues: IssueRow[] }[] = [];
@@ -297,6 +323,8 @@ export function IssuesContent({
               {show("Priority") ? <TableHead>{t("columnPriority")}</TableHead> : null}
               {show("Assignee") ? <TableHead>{t("columnAssignee")}</TableHead> : null}
               {show("Sprint") ? <TableHead>{t("columnSprint")}</TableHead> : null}
+              {show("Release") ? <TableHead>{t("columnRelease")}</TableHead> : null}
+              {show("Component") ? <TableHead>{t("columnComponent")}</TableHead> : null}
               {show("Points") ? <TableHead>{t("columnPoints")}</TableHead> : null}
               {show("Labels") ? <TableHead>{t("columnLabels")}</TableHead> : null}
               {show("Updated") ? <TableHead>{t("columnUpdated")}</TableHead> : null}
@@ -374,6 +402,8 @@ export function IssuesContent({
                     </TableCell>
                   ) : null}
                   {show("Sprint") ? <TableCell className="text-xs text-muted-foreground">{issue.sprintName ?? "—"}</TableCell> : null}
+                  {show("Release") ? <TableCell className="text-xs text-muted-foreground">{issue.releaseName ?? "—"}</TableCell> : null}
+                  {show("Component") ? <TableCell className="text-xs text-muted-foreground">{issue.componentName ?? "—"}</TableCell> : null}
                   {show("Points") ? <TableCell className="font-mono text-xs">{issue.points ?? "—"}</TableCell> : null}
                   {show("Labels") ? (
                     <TableCell>

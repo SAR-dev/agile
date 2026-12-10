@@ -16,7 +16,7 @@ import { IssueChip } from "@/components/issues/issue-chip";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
-import { AssigneePicker, ParentPicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
+import { AssigneePicker, ComponentPicker, ParentPicker, ReleasePicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
 import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
 import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
 import { WatchButton, WatcherAvatars } from "@/components/issues/watch-button";
@@ -196,6 +196,24 @@ export default function IssuesShowcase() {
           </PickerRow>
           <PickerRow name={ti("sprint")}>
             <SprintPicker defaultValue="s12" />
+          </PickerRow>
+          <PickerRow name={ti("release")}>
+            <ReleasePicker
+              releases={[
+                { id: "r1", name: "v1.0 Launch" },
+                { id: "r2", name: "v1.1" },
+              ]}
+              defaultValue="r1"
+            />
+          </PickerRow>
+          <PickerRow name={ti("component")}>
+            <ComponentPicker
+              components={[
+                { id: "c1", name: "Onboarding" },
+                { id: "c2", name: "Billing" },
+              ]}
+              defaultValue="c1"
+            />
           </PickerRow>
           <PickerRow name={ti("estimate")}>
             <EstimatePicker defaultValue={5} />

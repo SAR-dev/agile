@@ -10,6 +10,8 @@ export const fieldKind = pgEnum("field_kind", ["text", "number", "select", "user
 export const issuePriority = pgEnum("issue_priority", ["highest", "high", "medium", "low", "lowest"]);
 export const linkType = pgEnum("link_type", ["blocks", "relates", "duplicates"]);
 export const sprintState = pgEnum("sprint_state", ["planned", "active", "completed"]);
+/** Release lifecycle (roadmap Phase 3): planned → active → released, archived from anywhere. */
+export const releaseState = pgEnum("release_state", ["planned", "active", "released", "archived"]);
 export const sprintOutcome = pgEnum("sprint_outcome", ["completed", "incomplete_to_backlog", "incomplete_to_sprint", "removed"]);
 export const issueEventType = pgEnum("issue_event_type", [
   "created",

@@ -15,6 +15,8 @@ const issueFields = z.object({
   assigneeId: z.uuid().nullable(),
   parentId: z.uuid().nullable(),
   sprintId: z.uuid().nullable(),
+  releaseId: z.uuid().nullable(),
+  componentId: z.uuid().nullable(),
   labelIds: z.array(z.uuid()),
   estimate: z.number().finite().min(0).max(99999),
   /** Fractional index within its list; the client computes it with `rankBetween`. */

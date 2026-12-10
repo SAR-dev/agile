@@ -46,6 +46,8 @@ export default async function IssuePage({ params }: Props) {
           statuses={data.statuses}
           types={data.types}
           fields={data.fields}
+          releases={data.releases}
+          components={data.components}
           discussion={data.discussion}
         />
       </div>

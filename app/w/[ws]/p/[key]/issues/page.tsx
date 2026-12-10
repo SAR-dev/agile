@@ -9,6 +9,8 @@ import { formatDate } from "@/lib/format/date";
 import { getByKey, listIssues } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listComponents } from "@/lib/projects/components";
+import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -34,10 +36,12 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
 
-  const [issues, members, labels, sprintRows, savedFilters, workspaceStatuses] = await Promise.all([
+  const [issues, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses] = await Promise.all([
     listIssues(ctx, workspace.id, project.key),
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
+    listReleases(ctx, workspace.id, project.key),
+    listComponents(ctx, workspace.id, project.key),
     db
       .select({ id: sprints.id, name: sprints.name, state: sprints.state })
       .from(sprints)
@@ -68,6 +72,10 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     labels: issue.labels.map(({ id, name }) => ({ id, name })),
     epicTitle: issue.epicTitle,
     sprintName: issue.sprintName,
+    releaseId: issue.releaseId,
+    releaseName: issue.releaseName,
+    componentId: issue.componentId,
+    componentName: issue.componentName,
     updatedAt: formatDate(issue.updatedAt, locale),
     childDone: issue.childDone,
     childTotal: issue.childTotal,
@@ -101,6 +109,8 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           people={people}
           sprints={sprintOptions}
           labels={labels.map(({ id, name }) => ({ id, name }))}
+          releases={releases.filter((release) => release.state !== "archived").map(({ id, name }) => ({ id, name }))}
+          components={components.map(({ id, name }) => ({ id, name }))}
         />
       </div>
     </>

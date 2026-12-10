@@ -12,7 +12,9 @@ import { getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail } from "@/lib/issues/types";
 import { listWorklogs, type WorklogView } from "@/lib/issues/worklogs";
 import { type Ctx, can } from "@/lib/permissions/can";
+import { type ComponentView, listComponents } from "@/lib/projects/components";
 import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
+import { listReleases, type ReleaseView } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
 import { issueBacklinks } from "@/lib/wiki/read-model";
@@ -44,6 +46,8 @@ export type IssueViewData = {
   statuses: StatusView[];
   types: IssueTypeView[];
   fields: ProjectFieldView[];
+  releases: ReleaseView[];
+  components: ComponentView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
   breadcrumb: string[];
 };
@@ -103,6 +107,8 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     workspaceStatuses,
     workspaceTypes,
     projectFieldsList,
+    projectReleases,
+    projectComponentsList,
     aiConfig,
   ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
@@ -120,6 +126,8 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
     listTypes(ctx, workspace.id).catch(() => [] as IssueTypeView[]),
     listFields(ctx, workspace.id, project.key).catch(() => [] as ProjectFieldView[]),
+    listReleases(ctx, workspace.id, project.key).catch(() => [] as ReleaseView[]),
+    listComponents(ctx, workspace.id, project.key).catch(() => [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
   ]);
 
@@ -156,6 +164,8 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     statuses: workspaceStatuses,
     types: workspaceTypes,
     fields: projectFieldsList,
+    releases: projectReleases,
+    components: projectComponentsList,
     discussion: {
       comments: threadComments,
       members: members.map(({ id, name, email }) => ({ id, name, email })),

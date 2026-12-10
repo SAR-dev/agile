@@ -14,6 +14,8 @@ import {
   pageIssueRefs,
   pages,
   pageVersions,
+  projectComponents,
+  projectReleases,
   projects,
   spaceMembers,
   spaces,
@@ -50,6 +52,8 @@ const ids = {
   typeTask: "00000000-0000-4000-8000-0000000000b2",
   typeBug: "00000000-0000-4000-8000-0000000000b3",
   typeSubtask: "00000000-0000-4000-8000-0000000000b4",
+  releaseDemo: "00000000-0000-4000-8000-0000000000c0",
+  componentDemo: "00000000-0000-4000-8000-0000000000c1",
   statusTodo: "00000000-0000-4000-8000-0000000000a0",
   statusInProgress: "00000000-0000-4000-8000-0000000000a1",
   statusDone: "00000000-0000-4000-8000-0000000000a2",
@@ -147,6 +151,23 @@ export async function seed(): Promise<void> {
     .onConflictDoNothing();
 
   await db
+    .insert(projectReleases)
+    .values({
+      id: ids.releaseDemo,
+      projectId: ids.project,
+      name: "v1.0 Launch",
+      state: "active",
+      startDate: "2026-12-01",
+      releaseDate: "2027-01-15",
+    })
+    .onConflictDoNothing();
+
+  await db
+    .insert(projectComponents)
+    .values({ id: ids.componentDemo, projectId: ids.project, name: "Onboarding", leadId: ids.member })
+    .onConflictDoNothing();
+
+  await db
     .insert(sprints)
     .values({ id: ids.sprint, projectId: ids.project, name: "Demo Sprint 1", goal: "Get the demo ready", state: "planned" })
     .onConflictDoNothing();
@@ -159,6 +180,8 @@ export async function seed(): Promise<void> {
         projectId: ids.project,
         number: 1,
         typeId: ids.typeEpic,
+        releaseId: ids.releaseDemo,
+        componentId: ids.componentDemo,
         title: "Demo launch",
         descriptionJson: doc("An epic that groups the demo work."),
         descriptionText: "An epic that groups the demo work.",
@@ -173,6 +196,8 @@ export async function seed(): Promise<void> {
         projectId: ids.project,
         number: 2,
         typeId: ids.typeStory,
+        releaseId: ids.releaseDemo,
+        componentId: ids.componentDemo,
         parentId: ids.epic,
         title: "Set up the demo workspace",
         descriptionJson: doc("Invite the demo team and create a project."),

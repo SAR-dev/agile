@@ -46,7 +46,7 @@ type FilterBarProps = {
 };
 
 const SORTS = ["Updated", "Created", "Priority", "Due date"];
-const GROUPS = ["None", "Status", "Assignee", "Epic"];
+const GROUPS = ["None", "Status", "Assignee", "Epic", "Release", "Component"];
 const DEFAULT_COLUMNS = ["Key", "Summary", "Status", "Assignee", "Points"];
 
 function useValue<T>(external: T | undefined, fallback: T) {
@@ -85,6 +85,8 @@ function FilterBar(props: FilterBarProps) {
     Status: t("filterGroupStatus"),
     Assignee: t("filterGroupAssignee"),
     Epic: t("filterGroupEpic"),
+    Release: t("filterGroupRelease"),
+    Component: t("filterGroupComponent"),
   };
   const columnLabels: Record<string, string> = {
     Key: t("filterColumnKey"),

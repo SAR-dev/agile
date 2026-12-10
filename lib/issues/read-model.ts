@@ -2,7 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE, issueLinks as IK, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
-import { labels as L, projects as P } from "@/db/schema/projects";
+import { labels as L, projects as P, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError } from "@/lib/errors";
@@ -23,6 +23,8 @@ type Context = {
   sprints: Map<string, string>;
   statuses: Map<string, { key: string; name: string; category: IssueSummary["category"] }>;
   issueTypes: Map<string, { key: string; name: string; color: string; parentRule: ParentRule }>;
+  releases: Map<string, string>;
+  components: Map<string, string>;
   stats: Map<string, { done: number; total: number }>;
   blocked: Set<string>;
 };
@@ -34,45 +36,50 @@ async function contextFor(rows: Row[]): Promise<Context> {
   const sprintIds = [...new Set(rows.map((row) => row.sprintId).filter((id): id is string => id !== null))];
   const statusIds = [...new Set(rows.map((row) => row.statusId).filter((id): id is string => id !== null))];
   const typeIds = [...new Set(rows.map((row) => row.typeId).filter((id): id is string => id !== null))];
+  const releaseIds = [...new Set(rows.map((row) => row.releaseId).filter((id): id is string => id !== null))];
+  const componentIds = [...new Set(rows.map((row) => row.componentId).filter((id): id is string => id !== null))];
   const projectIds = [...new Set(rows.map((row) => row.projectId))];
-  const [people, labelRows, parentRows, sprintRows, statusRows, typeRows, projectRows, childRows, blockedRows] = await Promise.all([
-    db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
-    db
-      .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
-      .from(IL)
-      .innerJoin(L, eq(IL.labelId, L.id))
-      .where(inArray(IL.issueId, ids))
-      .orderBy(L.name),
-    db
-      .select({ id: I.id, title: I.title, parentId: I.parentId })
-      .from(I)
-      .innerJoin(IT, eq(IT.id, I.typeId))
-      .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
-    db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
-    db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
-    db
-      .select({ id: IT.id, key: IT.key, name: IT.name, color: IT.color, parentRule: IT.parentRule })
-      .from(IT)
-      .where(inArray(IT.id, typeIds)),
-    db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
-    db
-      .select({
-        parentId: I.parentId,
-        done: sql<number>`count(*) filter (where ${ST.category} = 'done')::int`,
-        total: sql<number>`count(*)::int`,
-      })
-      .from(I)
-      .innerJoin(ST, eq(ST.id, I.statusId))
-      .where(and(inArray(I.parentId, ids), isNull(I.deletedAt)))
-      .groupBy(I.parentId),
-    // A done blocker no longer blocks, so resolved issues clear the badge.
-    db
-      .select({ target: IK.targetIssueId })
-      .from(IK)
-      .innerJoin(I, eq(IK.sourceIssueId, I.id))
-      .innerJoin(ST, eq(ST.id, I.statusId))
-      .where(and(eq(IK.type, "blocks"), inArray(IK.targetIssueId, ids), isNull(I.deletedAt), ne(ST.category, "done"))),
-  ]);
+  const [people, labelRows, parentRows, sprintRows, statusRows, typeRows, projectRows, childRows, blockedRows, releaseRows, componentRows] =
+    await Promise.all([
+      db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
+      db
+        .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
+        .from(IL)
+        .innerJoin(L, eq(IL.labelId, L.id))
+        .where(inArray(IL.issueId, ids))
+        .orderBy(L.name),
+      db
+        .select({ id: I.id, title: I.title, parentId: I.parentId })
+        .from(I)
+        .innerJoin(IT, eq(IT.id, I.typeId))
+        .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
+      db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
+      db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
+      db
+        .select({ id: IT.id, key: IT.key, name: IT.name, color: IT.color, parentRule: IT.parentRule })
+        .from(IT)
+        .where(inArray(IT.id, typeIds)),
+      db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
+      db
+        .select({
+          parentId: I.parentId,
+          done: sql<number>`count(*) filter (where ${ST.category} = 'done')::int`,
+          total: sql<number>`count(*)::int`,
+        })
+        .from(I)
+        .innerJoin(ST, eq(ST.id, I.statusId))
+        .where(and(inArray(I.parentId, ids), isNull(I.deletedAt)))
+        .groupBy(I.parentId),
+      // A done blocker no longer blocks, so resolved issues clear the badge.
+      db
+        .select({ target: IK.targetIssueId })
+        .from(IK)
+        .innerJoin(I, eq(IK.sourceIssueId, I.id))
+        .innerJoin(ST, eq(ST.id, I.statusId))
+        .where(and(eq(IK.type, "blocks"), inArray(IK.targetIssueId, ids), isNull(I.deletedAt), ne(ST.category, "done"))),
+      db.select({ id: PR.id, name: PR.name }).from(PR).where(inArray(PR.id, releaseIds)),
+      db.select({ id: PC.id, name: PC.name }).from(PC).where(inArray(PC.id, componentIds)),
+    ]);
   const labelMap = new Map<string, Label[]>();
   for (const row of labelRows) {
     const list = labelMap.get(row.issueId) ?? [];
@@ -87,6 +94,8 @@ async function contextFor(rows: Row[]): Promise<Context> {
     sprints: new Map(sprintRows.map((row) => [row.id, row.name])),
     statuses: new Map(statusRows.map((row) => [row.id, { key: row.key, name: row.name, category: row.category }])),
     issueTypes: new Map(typeRows.map((row) => [row.id, { key: row.key, name: row.name, color: row.color, parentRule: row.parentRule }])),
+    releases: new Map(releaseRows.map((row) => [row.id, row.name])),
+    components: new Map(componentRows.map((row) => [row.id, row.name])),
     stats: new Map(
       childRows
         .filter((row): row is typeof row & { parentId: string } => row.parentId !== null)
@@ -131,6 +140,10 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     epicTitle,
     sprintId: row.sprintId ?? null,
     sprintName: row.sprintId ? (ctx.sprints.get(row.sprintId) ?? null) : null,
+    releaseId: row.releaseId ?? null,
+    releaseName: row.releaseId ? (ctx.releases.get(row.releaseId) ?? null) : null,
+    componentId: row.componentId ?? null,
+    componentName: row.componentId ? (ctx.components.get(row.componentId) ?? null) : null,
     rank: row.rank ?? null,
     updatedAt: row.updatedAt.toISOString(),
     childDone: stats.done,
@@ -250,6 +263,10 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
   if (filters.assigneeId) conditions.push(eq(I.assigneeId, filters.assigneeId));
+  if (filters.releaseId === null) conditions.push(isNull(I.releaseId));
+  else if (filters.releaseId) conditions.push(eq(I.releaseId, filters.releaseId));
+  if (filters.componentId === null) conditions.push(isNull(I.componentId));
+  else if (filters.componentId) conditions.push(eq(I.componentId, filters.componentId));
   if (filters.sprintId === null) conditions.push(isNull(I.sprintId));
   else if (filters.sprintId) conditions.push(eq(I.sprintId, filters.sprintId));
   if (filters.search) conditions.push(ilike(I.title, `%${filters.search}%`));

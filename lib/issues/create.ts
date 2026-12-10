@@ -71,6 +71,8 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
           assigneeId: input.assigneeId ?? null,
           reporterId: ctx.userId,
           sprintId,
+          releaseId: input.releaseId ?? null,
+          componentId: input.componentId ?? null,
           estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
           dueDate: input.dueDate ?? null,
           rank: rankBetween(last?.rank ?? null, null),

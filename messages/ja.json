@@ -90,6 +90,7 @@
     "storage": "ストレージ",
     "statuses": "ステータス",
     "types": "課題タイプ",
+    "roadmap": "ロードマップ",
     "areas": "エリア",
     "switchWorkspace": "ワークスペースを切り替え",
     "accountNamed": "アカウント: {name}",
@@ -320,6 +321,12 @@
       "planned": "予定",
       "active": "進行中",
       "completed": "完了"
+    },
+    "releaseState": {
+      "planned": "予定",
+      "active": "進行中",
+      "released": "リリース済み",
+      "archived": "アーカイブ済み"
     }
   },
   "auth": {
@@ -1062,6 +1069,8 @@
     "reporter": "報告者",
     "type": "種類",
     "sprint": "スプリント",
+    "release": "リリース",
+    "component": "コンポーネント",
     "estimate": "見積もり",
     "labelsField": "ラベル",
     "dueDate": "期限",
@@ -1207,6 +1216,8 @@
     "fieldStatus": "ステータス",
     "fieldAssignee": "担当者",
     "fieldSprint": "スプリント",
+    "fieldRelease": "リリース",
+    "fieldComponent": "コンポーネント",
     "fieldParent": "親課題",
     "fieldDueDate": "期限",
     "fieldEstimate": "見積もり",
@@ -1239,6 +1250,8 @@
     "filterGroupStatus": "ステータス",
     "filterGroupAssignee": "担当者",
     "filterGroupEpic": "エピック",
+    "filterGroupRelease": "リリース",
+    "filterGroupComponent": "コンポーネント",
     "filterColumnKey": "キー",
     "filterColumnSummary": "概要",
     "filterColumnStatus": "ステータス",
@@ -1445,7 +1458,30 @@
     "archiveField": "アーカイブ",
     "restoreField": "復元",
     "moveUp": "上へ移動",
-    "moveDown": "下へ移動"
+    "moveDown": "下へ移動",
+    "releasesTitle": "リリース",
+    "releasesHint": "リリースは出荷予定日ごとに課題をまとめるものです。ロードマップページにタイムラインとして表示されます。",
+    "releaseName": "名前",
+    "releaseState": "状態",
+    "releaseStartDate": "開始日",
+    "releaseDate": "リリース日",
+    "addRelease": "リリースを追加",
+    "releaseCreated": "リリースを作成しました",
+    "releaseSaved": "リリースを保存しました",
+    "releaseArchived": "リリースをアーカイブしました",
+    "releaseRestored": "リリースを予定に戻しました",
+    "archiveRelease": "アーカイブ",
+    "restoreRelease": "復元",
+    "componentsTitle": "コンポーネント",
+    "componentsHint": "コンポーネントはこのプロジェクトが担当する製品の領域です。削除すると課題の割り当てが外れます。",
+    "componentName": "名前",
+    "componentLead": "リード",
+    "addComponent": "コンポーネントを追加",
+    "componentCreated": "コンポーネントを作成しました",
+    "componentSaved": "コンポーネントを保存しました",
+    "componentDeleted": "コンポーネントを削除しました",
+    "deleteComponent": "削除",
+    "noLead": "リードなし"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -1580,6 +1616,17 @@
     "childrenDone": "子課題 {done}/{total} 完了",
     "createEpic": "エピックを作成"
   },
+  "roadmap": {
+    "title": "ロードマップ",
+    "releasesTitle": "リリース",
+    "epicsTitle": "エピックの進捗",
+    "noReleases": "リリースはまだありません。プロジェクト設定から追加してください。",
+    "noEpics": "エピックはまだありません。",
+    "noDates": "日付なし",
+    "issuesCount": "{done}/{total} 完了",
+    "childrenCount": "{done}/{total} 子課題完了",
+    "today": "今日"
+  },
   "issuesPage": {
     "meta": "{key}の課題 {count}件",
     "columnKey": "キー",
@@ -1590,6 +1637,8 @@
     "columnPriority": "優先度",
     "columnAssignee": "担当者",
     "columnSprint": "スプリント",
+    "columnRelease": "リリース",
+    "columnComponent": "コンポーネント",
     "columnPoints": "ポイント",
     "columnLabels": "ラベル",
     "columnUpdated": "更新日",
@@ -1608,7 +1657,9 @@
     "selectAll": "すべての課題を選択",
     "selectIssue": "{key}を選択",
     "allIssues": "すべての課題",
-    "noEpic": "エピックなし"
+    "noEpic": "エピックなし",
+    "noRelease": "リリースなし",
+    "noComponent": "コンポーネントなし"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",

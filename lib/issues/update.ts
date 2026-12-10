@@ -55,6 +55,8 @@ export async function update(
       {
         assigneeId: input.assigneeId === undefined ? issue.assigneeId : input.assigneeId,
         sprintId: input.sprintId === undefined ? issue.sprintId : input.sprintId,
+        releaseId: input.releaseId === undefined ? issue.releaseId : input.releaseId,
+        componentId: input.componentId === undefined ? issue.componentId : input.componentId,
       },
       project.id,
       workspaceId,
@@ -107,6 +109,14 @@ export async function update(
       else await recordSprintLeave(tx, issue.id);
     }
 
+    if (input.releaseId !== undefined && input.releaseId !== issue.releaseId) {
+      changes.releaseId = input.releaseId;
+      field("releaseId", issue.releaseId, input.releaseId);
+    }
+    if (input.componentId !== undefined && input.componentId !== issue.componentId) {
+      changes.componentId = input.componentId;
+      field("componentId", issue.componentId, input.componentId);
+    }
     if (input.rank !== undefined && input.rank !== issue.rank) {
       changes.rank = input.rank;
       field("rank", issue.rank, input.rank);

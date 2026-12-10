@@ -7,19 +7,26 @@ import { projects as P, stars } from "@/db/schema/projects";
 import { spaces as SP } from "@/db/schema/wiki";
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
+import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
+import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
   archiveProjectSchema,
+  componentTargetSchema,
+  createComponentSchema,
   createFieldSchema,
   createLabelSchema,
   createProjectSchema,
+  createReleaseSchema,
   deleteLabelSchema,
   fieldTargetSchema,
   renameLabelSchema,
   reorderFieldsSchema,
   toggleStarSchema,
+  updateComponentSchema,
   updateFieldSchema,
   updateProjectSchema,
+  updateReleaseSchema,
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
 import { getScoped } from "@/lib/projects/service";
@@ -146,6 +153,56 @@ export async function reorderFieldsAction(input: unknown): Promise<ActionResult<
     const reordered = await reorderFields(ctx, data.workspaceId, data.projectKey, data.orderedIds);
     refreshWorkspacePages();
     return reordered;
+  });
+}
+
+export async function createReleaseAction(input: unknown): Promise<ActionResult<ReleaseView>> {
+  return runAction(async () => {
+    const data = createReleaseSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createRelease(ctx, data.workspaceId, data.projectKey, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function updateReleaseAction(input: unknown): Promise<ActionResult<ReleaseView>> {
+  return runAction(async () => {
+    const data = updateReleaseSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await updateRelease(ctx, data.workspaceId, data.projectKey, data.releaseId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function createComponentAction(input: unknown): Promise<ActionResult<ComponentView>> {
+  return runAction(async () => {
+    const data = createComponentSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createComponent(ctx, data.workspaceId, data.projectKey, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function updateComponentAction(input: unknown): Promise<ActionResult<ComponentView>> {
+  return runAction(async () => {
+    const data = updateComponentSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await updateComponent(ctx, data.workspaceId, data.projectKey, data.componentId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function deleteComponentAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = componentTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const deleted = await deleteComponent(ctx, data.workspaceId, data.projectKey, data.componentId);
+    refreshWorkspacePages();
+    return deleted;
   });
 }
 

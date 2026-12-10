@@ -13,6 +13,8 @@ const FIELD_LABEL_KEYS = {
   status: "fieldStatus",
   assigneeId: "fieldAssignee",
   sprintId: "fieldSprint",
+  releaseId: "fieldRelease",
+  componentId: "fieldComponent",
   parentId: "fieldParent",
   dueDate: "fieldDueDate",
   estimate: "fieldEstimate",

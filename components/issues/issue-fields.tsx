@@ -9,10 +9,18 @@ import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import { FieldRow } from "@/components/issues/field-row";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
-import { AssigneePicker, ParentPicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
+import { AssigneePicker, ComponentPicker, ParentPicker, ReleasePicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
 import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
 import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
-import { type IssuePerson, type LabelOption, type ParentOption, type SprintOption, toPriority } from "@/components/issues/pickers/types";
+import {
+  type ComponentOption,
+  type IssuePerson,
+  type LabelOption,
+  type ParentOption,
+  type ReleaseOption,
+  type SprintOption,
+  toPriority,
+} from "@/components/issues/pickers/types";
 import { WatcherAvatars } from "@/components/issues/watch-button";
 import { UserAvatar } from "@/components/ui/avatar";
 import { formatDate } from "@/lib/format/date";
@@ -27,6 +35,8 @@ type Props = {
   statuses?: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
+  releases?: ReleaseOption[];
+  components?: ComponentOption[];
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
@@ -35,7 +45,20 @@ type Props = {
 };
 
 /** Right-hand editable field column shared by the full issue page and panel. */
-export function IssueFieldsClient({ workspaceId, issue, people, statuses, types, fields, sprints, labels, parents, compact }: Props) {
+export function IssueFieldsClient({
+  workspaceId,
+  issue,
+  people,
+  statuses,
+  types,
+  fields,
+  releases,
+  components,
+  sprints,
+  labels,
+  parents,
+  compact,
+}: Props) {
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
   const locale = useLocale();
@@ -175,6 +198,20 @@ export function IssueFieldsClient({ workspaceId, issue, people, statuses, types,
       </FieldRow>
       <FieldRow label={t("sprint")} busy={pendingField === "sprintId"}>
         <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
+      </FieldRow>
+      <FieldRow label={t("release")} busy={pendingField === "releaseId"}>
+        <ReleasePicker
+          releases={releases}
+          value={pick("releaseId", issue.releaseId ?? "")}
+          onValueChange={(value) => change("releaseId", value || null)}
+        />
+      </FieldRow>
+      <FieldRow label={t("component")} busy={pendingField === "componentId"}>
+        <ComponentPicker
+          components={components}
+          value={pick("componentId", issue.componentId ?? "")}
+          onValueChange={(value) => change("componentId", value || null)}
+        />
       </FieldRow>
       <FieldRow label={t("estimate")} busy={pendingField === "estimate"}>
         <EstimatePicker value={pick("estimate", issue.points)} onValueChange={(value) => change("estimate", value)} />

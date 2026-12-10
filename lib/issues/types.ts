@@ -30,6 +30,8 @@ export const LIST = {
   assigneeId: I.assigneeId,
   reporterId: I.reporterId,
   sprintId: I.sprintId,
+  releaseId: I.releaseId,
+  componentId: I.componentId,
   estimate: I.estimate,
   rank: I.rank,
   updatedAt: I.updatedAt,
@@ -47,6 +49,8 @@ export type IssueFilters = {
   type?: string;
   assigneeId?: string | null;
   sprintId?: string | null;
+  releaseId?: string | null;
+  componentId?: string | null;
   search?: string;
   limit?: number;
   before?: string;
@@ -77,6 +81,10 @@ type Meta = {
   epicTitle: string | null;
   sprintId: string | null;
   sprintName: string | null;
+  releaseId: string | null;
+  releaseName: string | null;
+  componentId: string | null;
+  componentName: string | null;
   /** Fractional index inside its list; needed to re-order without a full reload. */
   rank: string | null;
   updatedAt: string;
@@ -135,6 +143,8 @@ export type CreateIssueOptions = {
   labels: { id: string; name: string }[];
   types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
   fields: import("@/lib/projects/fields").ProjectFieldView[];
+  releases: { id: string; name: string }[];
+  components: { id: string; name: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
 };
 

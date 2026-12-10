@@ -6,6 +6,8 @@ export type IssuePerson = { id: string; name: string; avatarUrl?: string | null 
 export type SprintOption = { id: string; name: string; state?: "planned" | "active" | "completed" };
 export type LabelOption = { id: string; name: string };
 export type ParentOption = { id: string; projectKey: string; number: number; title: string };
+export type ReleaseOption = { id: string; name: string };
+export type ComponentOption = { id: string; name: string };
 
 /** The database enums are wider than the visual set; narrow them before rendering. */
 export function toIssueType(value: string): IssueType {

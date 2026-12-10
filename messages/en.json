@@ -90,6 +90,7 @@
     "storage": "Storage",
     "statuses": "Statuses",
     "types": "Issue types",
+    "roadmap": "Roadmap",
     "areas": "Areas",
     "switchWorkspace": "Switch workspace",
     "accountNamed": "Account: {name}",
@@ -320,6 +321,12 @@
       "planned": "Planned",
       "active": "Active",
       "completed": "Completed"
+    },
+    "releaseState": {
+      "planned": "Planned",
+      "active": "Active",
+      "released": "Released",
+      "archived": "Archived"
     }
   },
   "auth": {
@@ -1062,6 +1069,8 @@
     "reporter": "Reporter",
     "type": "Type",
     "sprint": "Sprint",
+    "release": "Release",
+    "component": "Component",
     "estimate": "Estimate",
     "labelsField": "Labels",
     "dueDate": "Due date",
@@ -1207,6 +1216,8 @@
     "fieldStatus": "status",
     "fieldAssignee": "assignee",
     "fieldSprint": "sprint",
+    "fieldRelease": "release",
+    "fieldComponent": "component",
     "fieldParent": "parent",
     "fieldDueDate": "due date",
     "fieldEstimate": "estimate",
@@ -1239,6 +1250,8 @@
     "filterGroupStatus": "Status",
     "filterGroupAssignee": "Assignee",
     "filterGroupEpic": "Epic",
+    "filterGroupRelease": "Release",
+    "filterGroupComponent": "Component",
     "filterColumnKey": "Key",
     "filterColumnSummary": "Summary",
     "filterColumnStatus": "Status",
@@ -1445,7 +1458,30 @@
     "archiveField": "Archive",
     "restoreField": "Restore",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "releasesTitle": "Releases",
+    "releasesHint": "Releases group issues for a planned ship date. The roadmap page plots them as a timeline.",
+    "releaseName": "Name",
+    "releaseState": "State",
+    "releaseStartDate": "Start",
+    "releaseDate": "Release date",
+    "addRelease": "Add release",
+    "releaseCreated": "Release created",
+    "releaseSaved": "Release saved",
+    "releaseArchived": "Release archived",
+    "releaseRestored": "Release restored to planned",
+    "archiveRelease": "Archive",
+    "restoreRelease": "Restore",
+    "componentsTitle": "Components",
+    "componentsHint": "Components are the sub-areas of the product this project owns. Deleting one unassigns its issues.",
+    "componentName": "Name",
+    "componentLead": "Lead",
+    "addComponent": "Add component",
+    "componentCreated": "Component created",
+    "componentSaved": "Component saved",
+    "componentDeleted": "Component deleted",
+    "deleteComponent": "Delete",
+    "noLead": "No lead"
   },
   "projects": {
     "activeCount": "{count} active",
@@ -1580,6 +1616,17 @@
     "childrenDone": "{done}/{total} children done",
     "createEpic": "Create epic"
   },
+  "roadmap": {
+    "title": "Roadmap",
+    "releasesTitle": "Releases",
+    "epicsTitle": "Epic progress",
+    "noReleases": "No releases yet. Add one from project settings.",
+    "noEpics": "No epics yet.",
+    "noDates": "No dates",
+    "issuesCount": "{done}/{total} done",
+    "childrenCount": "{done}/{total} children done",
+    "today": "Today"
+  },
   "issuesPage": {
     "meta": "{count, plural, one {# issue} other {# issues}} in {key}",
     "columnKey": "Key",
@@ -1590,6 +1637,8 @@
     "columnPriority": "Priority",
     "columnAssignee": "Assignee",
     "columnSprint": "Sprint",
+    "columnRelease": "Release",
+    "columnComponent": "Component",
     "columnPoints": "Points",
     "columnLabels": "Labels",
     "columnUpdated": "Updated",
@@ -1608,7 +1657,9 @@
     "selectAll": "Select all issues",
     "selectIssue": "Select {key}",
     "allIssues": "All issues",
-    "noEpic": "No epic"
+    "noEpic": "No epic",
+    "noRelease": "No release",
+    "noComponent": "No component"
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",
