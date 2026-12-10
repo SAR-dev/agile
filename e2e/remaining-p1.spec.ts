@@ -95,7 +95,7 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     const issueDialog = page.getByRole("dialog", { name: /New issue in/ });
     const summary = `Unfinished ${stamp}`;
     await issueDialog.getByLabel("Summary").fill(summary);
-    await issueDialog.getByRole("button", { name: /Sprint: none/ }).click();
+    await issueDialog.getByRole("button", { name: /Sprint: none/i }).click();
     await page.getByRole("menuitemradio", { name }).click();
     await issueDialog.getByRole("button", { name: "Create issue" }).click();
     await expect(issueDialog).toBeHidden();

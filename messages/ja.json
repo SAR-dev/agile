@@ -1926,7 +1926,9 @@
       "threadUpdated": "スレッドを更新しました",
       "pageArchitecture": "アーキテクチャ概要",
       "pageQ4": "Q4計画メモ",
-      "pageListAvailable": "ページ一覧はスペースのすべてのメンバーが利用できます。"
+      "pageListAvailable": "ページ一覧はスペースのすべてのメンバーが利用できます。",
+      "pageTitleAria": "ページタイトル",
+      "pageTitlePlaceholder": "ページのタイトルを入力"
     },
     "wikiExtra": {
       "sectionDraftConflicts": "下書きの状態と競合",

@@ -178,8 +178,8 @@ export default function WikiShowcase() {
           onUploadImage={async () => null}
         >
           <textarea
-            aria-label="Page title"
-            placeholder="Give this page a title"
+            aria-label={t("pageTitleAria")}
+            placeholder={t("pageTitlePlaceholder")}
             defaultValue="Release checklist"
             rows={1}
             className="w-full resize-none bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60"
