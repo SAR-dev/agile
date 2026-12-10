@@ -202,3 +202,67 @@ test("D9: owners manage workspace statuses and a new status adds a board column"
   await page.waitForLoadState("networkidle");
   await expect(page.locator('[data-slot="board-column"]').filter({ hasText: name })).toHaveCount(0);
 });
+
+test("D10: owners manage workspace issue types", async ({ page }) => {
+  const stamp = Date.now();
+  const name = `Spike ${stamp}`;
+
+  await page.goto("/w/demo/settings/types");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-type-name").fill(name);
+  await page.getByRole("button", { name: "Add type" }).click();
+  await expect(page.getByText("Issue type created")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(name)).toBeVisible();
+
+  // The new type can be archived again from its row.
+  const row = page.locator("div").filter({ hasText: name }).last();
+  await row.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Issue type archived")).toBeVisible();
+});
+
+test("D11: a project custom field can be set at creation and edited on the issue", async ({ page }) => {
+  const stamp = Date.now();
+  const fieldLabel = `Review note ${stamp}`;
+
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-field-label").fill(fieldLabel);
+  await page.getByRole("button", { name: "Add field" }).click();
+  await expect(page.getByText("Field created")).toBeVisible();
+
+  // Create an issue with the custom field filled in the dialog.
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  try {
+    await dialog.waitFor({ state: "visible", timeout: 8_000 });
+  } catch {
+    await page
+      .getByRole("button", { name: /\+ Create/ })
+      .first()
+      .click();
+    await dialog.waitFor({ state: "visible" });
+  }
+  await dialog.getByLabel("Summary").fill(`Field probe ${stamp}`);
+  await dialog.getByLabel(fieldLabel).fill("ship it");
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const toast = page.getByText(/DEMO-\d+ created/);
+  await expect(toast).toBeVisible();
+  const key = (await toast.textContent())?.match(/DEMO-\d+/)?.[0];
+  expect(key).toBeTruthy();
+
+  // The value shows in the issue fields column and can be edited there.
+  await page.goto(`/w/demo/issues/${key}`);
+  await page.waitForLoadState("networkidle");
+  const input = page.getByLabel(fieldLabel);
+  await expect(input).toHaveValue("ship it");
+  await input.fill("ship it later");
+  await input.blur();
+  await page.waitForTimeout(1_000);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByLabel(fieldLabel)).toHaveValue("ship it later", { timeout: 10_000 });
+});
