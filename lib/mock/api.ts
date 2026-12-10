@@ -2,21 +2,18 @@ import {
   ADMIN_AUDIT,
   ADMIN_HEALTH,
   ANNOUNCEMENTS,
-  CURRENT_USER,
   INVITES,
-  ISSUES,
   MEMBERS,
-  NOTIFICATIONS,
-  PAGE_VERSIONS,
-  PAGES,
   PENDING_INVITES,
-  PEOPLE,
-  PROJECTS,
   SESSIONS,
-  SPACES,
   STORAGE_FILES,
-  WORKSPACES,
-} from "@/lib/mock/data";
+} from "@/lib/mock/data/admin";
+import { ISSUES } from "@/lib/mock/data/issues";
+import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
+import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
+import { PROJECTS } from "@/lib/mock/data/projects";
+import { PAGE_VERSIONS, PAGES, SPACES } from "@/lib/mock/data/wiki";
+import { WORKSPACES } from "@/lib/mock/data/workspaces";
 import type {
   AdminAuditEntry,
   AdminHealth,
