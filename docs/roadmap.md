@@ -357,3 +357,12 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
   item) is a fixed widget grid: My open issues, active sprint progress, recent activity, and
   saved views (deep-linked through the Phase 5 chip→params mapping). Epic/release progress
   continues to live on the roadmap page from Phase 3.
+- **Phase 7 — REST API v1 + API tokens.** `api_tokens` (hashed at rest, shown once, scoped to
+  one workspace; migration 0030), managed by owners at `/w/[ws]/settings/tokens` with immediate,
+  audited revocation. Bearer auth builds a workspace-confined `Ctx`; `read`/`write` scopes are
+  enforced inside `can()` (system-admin bypass confined to the token's workspace), rate-limited
+  300/min per token. Routes under `/api/v1/workspaces/{ws}/…`: projects, issues CRUD + status
+  transitions, sprints (create/start/complete), search (full-text + JQL-lite), wiki spaces/pages
+  read, and token admin. `/api/v1/openapi.json` is generated from the route Zod schemas; usage
+  documented in `docs/runbook.md`. Note: API-token auth is new attack surface — flag for manual
+  security review before production tokens are issued.
