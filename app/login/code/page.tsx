@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { safeNext } from "@/lib/auth/redirect";
 import { CodeForm } from "./code-form";

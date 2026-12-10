@@ -12,5 +12,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     globalSetup: ["./tests/global-setup.ts"],
     fileParallelism: false,
+    // The AI tests use a local mock provider on 127.0.0.1.
+    env: { AI_ALLOW_PRIVATE_NETWORK: "1" },
   },
 });

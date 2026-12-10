@@ -68,6 +68,10 @@ import { IssueFieldsClient } from "./issue-fields";
 /** A draft saved before versions existed has no known base; this never matches, so it always asks. */
 const UNKNOWN_BASE = "1970-01-01T00:00:00.000Z";
 
+const AiAssistDialog = dynamic(() => import("@/components/ai/ai-assist-dialog").then((module) => module.AiAssistDialog), {
+  ssr: false,
+});
+
 const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
   ssr: false,
   loading: () => <Skeleton className="h-40 w-full rounded-lg border border-border" />,
@@ -76,6 +80,7 @@ const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell")
 type Props = {
   ws: string;
   workspaceId: string;
+  aiEnabled: boolean;
   issue: IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
@@ -163,6 +168,7 @@ function inEditor(target: EventTarget | null): boolean {
 export function IssueView({
   ws,
   workspaceId,
+  aiEnabled,
   issue,
   descriptionContent,
   attachments,
@@ -197,6 +203,7 @@ export function IssueView({
   const [deleting, setDeleting] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events, people);
 
@@ -421,6 +428,26 @@ export function IssueView({
     if (!groups.includes(group)) groups.push(group);
   }
 
+  /** Splits draft text into TipTap paragraphs on blank lines (never raw HTML). */
+  const draftParagraphs = (text: string) =>
+    text
+      .split(/\n{2,}/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => ({ type: "paragraph", content: [{ type: "text", text: part }] }));
+
+  const insertAiDraft = (text: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.chain().focus().insertContent(draftParagraphs(text)).run();
+  };
+
+  const replaceAiDraft = (text: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.commands.setContent({ type: "doc", content: draftParagraphs(text) });
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
@@ -599,9 +626,19 @@ export function IssueView({
                       return null;
                     })
                 }
+                ai={aiEnabled ? { enabled: true, onGenerate: (currentText) => setAiDialog({ open: true, currentText }) } : undefined}
               />
             </Suspense>
           </section>
+          <AiAssistDialog
+            workspaceId={workspaceId}
+            issueKey={key}
+            currentText={aiDialog.currentText}
+            open={aiDialog.open}
+            onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
+            onInsert={insertAiDraft}
+            onReplace={replaceAiDraft}
+          />
           <ChildIssues
             issues={children}
             onAdd={() => setChildOpen(true)}

@@ -17,11 +17,13 @@ import {
   List,
   ListOrdered,
   ListTodo,
+  Sparkles,
   SquareCode,
   Strikethrough,
   TextQuote,
   Unlink,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -48,6 +50,8 @@ export type EditorShellProps = {
    * skip the insertion.
    */
   onUploadImage?: (file: File) => Promise<string | null>;
+  /** Shows an AI draft button in the toolbar and hands the editor text to the caller. */
+  ai?: { enabled: boolean; onGenerate: (currentText: string) => void };
   className?: string;
 };
 
@@ -101,8 +105,10 @@ export function EditorShell({
   onReady,
   onSave,
   onUploadImage,
+  ai,
   className,
 }: EditorShellProps) {
+  const t = useTranslations("ai");
   const onChangeRef = React.useRef(onChange);
   onChangeRef.current = onChange;
   const uploadImageRef = React.useRef(onUploadImage);
@@ -301,6 +307,14 @@ export function EditorShell({
               })();
             }}
           />
+          {ai?.enabled ? (
+            <>
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+              <ToolButton label={t("draft.button")} onClick={() => ai.onGenerate(editor.getText())}>
+                <Sparkles className="size-4" />
+              </ToolButton>
+            </>
+          ) : null}
         </div>
       ) : null}
       {showLink ? (

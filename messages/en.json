@@ -484,6 +484,20 @@
     "baseUrlRequired": "Enter the base URL.",
     "modelRequired": "Enter the model name.",
     "test": "Test connection",
-    "testOk": "Connection works"
+    "testOk": "Connection works",
+    "draft": {
+      "button": "AI draft",
+      "description": "Drafts an issue description from the title, type, status and current text. Review it before inserting.",
+      "instruction": "Instruction (optional)",
+      "instructionPlaceholder": "For example: focus on steps to reproduce",
+      "outputLanguage": "Output language: {language}",
+      "generating": "Generating…",
+      "generate": "Generate draft",
+      "insertBelow": "Insert below",
+      "replace": "Replace description",
+      "replaceTitle": "Replace the description?",
+      "replaceDescription": "The current description will be replaced by the draft.",
+      "discard": "Discard"
+    }
   }
 }

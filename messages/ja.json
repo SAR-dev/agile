@@ -484,6 +484,20 @@
     "baseUrlRequired": "ベースURLを入力してください。",
     "modelRequired": "モデル名を入力してください。",
     "test": "接続をテスト",
-    "testOk": "接続できました"
+    "testOk": "接続できました",
+    "draft": {
+      "button": "AI下書き",
+      "description": "タイトル、種類、ステータス、現在の説明から課題の説明の下書きを作成します。挿入する前に確認してください。",
+      "instruction": "指示（任意）",
+      "instructionPlaceholder": "例: 再現手順を中心に",
+      "outputLanguage": "出力言語: {language}",
+      "generating": "生成中…",
+      "generate": "下書きを生成",
+      "insertBelow": "下に挿入",
+      "replace": "説明を置き換える",
+      "replaceTitle": "説明を置き換えますか?",
+      "replaceDescription": "現在の説明が下書きに置き換わります。",
+      "discard": "破棄"
+    }
   }
 }

@@ -1,12 +1,17 @@
 "use server";
 
+import { getLocale } from "next-intl/server";
+import { z } from "zod";
+import { isLocale } from "@/i18n/config";
 import type { ActionResult } from "@/lib/action-result";
 import { testConnection } from "@/lib/ai/client";
-import { AI_RATE_LIMITS } from "@/lib/ai/constants";
+import { AI_RATE_LIMITS, INPUT_LIMITS } from "@/lib/ai/constants";
 import { aiEnabledSchema, aiSettingsSaveSchema, aiSettingsSlugSchema } from "@/lib/ai/schemas";
+import * as aiService from "@/lib/ai/service";
 import * as service from "@/lib/ai/settings-service";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
+import * as issueService from "@/lib/issues/service";
 import { assertCan } from "@/lib/permissions/can";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -75,5 +80,38 @@ export async function removeAiSettingsAction(input: unknown): Promise<ActionResu
     await service.remove(ctx, workspace.id);
     refreshWorkspacePages();
     return null;
+  });
+}
+
+const assistSchema = z.object({
+  workspaceId: z.uuid(),
+  issueKey: z.string().min(3).max(40),
+  currentText: z.string().max(INPUT_LIMITS.currentText).optional(),
+  instruction: z.string().max(INPUT_LIMITS.instruction).optional(),
+});
+
+/**
+ * Drafts an issue description. The output language is the request locale,
+ * resolved here on the server: the input has no locale field.
+ */
+export async function assistIssueDescriptionAction(input: unknown): Promise<ActionResult<{ text: string }>> {
+  return runAction(async () => {
+    const data = assistSchema.parse(input);
+    const ctx = await requireCtx();
+    assertCan(ctx, "ai:use", { workspaceId: data.workspaceId });
+    const issue = await issueService.getByKey(ctx, data.workspaceId, data.issueKey);
+    assertCan(ctx, "issue:edit", { workspaceId: data.workspaceId });
+    await checkRateLimit(`ai:use:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
+    await checkRateLimit(`ai:use:ws:${data.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
+    const requestLocale = await getLocale();
+    return aiService.draftIssueDescription(data.workspaceId, {
+      issueKey: data.issueKey,
+      type: issue.type,
+      status: issue.status,
+      title: issue.title,
+      currentText: data.currentText,
+      instruction: data.instruction,
+      outputLocale: isLocale(requestLocale) ? requestLocale : "en",
+    });
   });
 }
