@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import type { StatusKey } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -9,6 +10,21 @@ import { IssueChip } from "./issue-chip";
 export type IssueRelation = "blocks" | "is blocked by" | "relates to" | "duplicates" | "is duplicated by";
 export type LinkedIssue = { id: string; projectKey: string; number: number; title: string; status: StatusKey };
 export type LinkGroup = { relation: IssueRelation; issues: LinkedIssue[] };
+
+const RELATION_KEYS: Record<
+  IssueRelation,
+  | "issueRelation.blocks"
+  | "issueRelation.isBlockedBy"
+  | "issueRelation.relatesTo"
+  | "issueRelation.duplicates"
+  | "issueRelation.isDuplicatedBy"
+> = {
+  blocks: "issueRelation.blocks",
+  "is blocked by": "issueRelation.isBlockedBy",
+  "relates to": "issueRelation.relatesTo",
+  duplicates: "issueRelation.duplicates",
+  "is duplicated by": "issueRelation.isDuplicatedBy",
+};
 
 type LinkedIssuesProps = {
   groups: LinkGroup[];
@@ -20,14 +36,16 @@ type LinkedIssuesProps = {
 
 /** Linked issues grouped by relation, with a "Link issue" action. */
 function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssuesProps) {
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
   // An empty section should say nothing and offer one action, not fill the page.
   if (groups.length === 0) {
     return (
       <section data-slot="linked-issues" className={cn("flex flex-col gap-2", className)}>
         <div className="flex h-8 items-center gap-2 rounded-md border border-dashed border-border px-2 text-xs text-muted-foreground">
-          <span className="flex-1">No linked issues</span>
+          <span className="flex-1">{t("noLinkedIssues")}</span>
           <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
-            <Plus className="size-3.5" /> Link
+            <Plus className="size-3.5" /> {t("link")}
           </Button>
         </div>
       </section>
@@ -36,15 +54,15 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
   return (
     <section data-slot="linked-issues" className={cn("flex flex-col gap-2", className)}>
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold">Linked issues</h3>
+        <h3 className="text-sm font-semibold">{t("linkedIssues")}</h3>
         <div className="flex-1" />
         <Button type="button" variant="ghost" size="sm" onClick={onAdd}>
-          <Plus className="size-4" /> Link issue
+          <Plus className="size-4" /> {t("linkIssue")}
         </Button>
       </div>
       {groups.map((group) => (
         <div key={group.relation} className="grid grid-cols-[100px_minmax(0,1fr)] gap-2 py-0.5">
-          <span className="pt-1 text-xs text-muted-foreground">{group.relation}</span>
+          <span className="pt-1 text-xs text-muted-foreground">{te(RELATION_KEYS[group.relation])}</span>
           <div className="flex flex-wrap items-center gap-1.5">
             {group.issues.map((issue) => (
               <span key={issue.id} className="inline-flex items-center gap-0.5">
@@ -58,7 +76,7 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
                 {onRemove ? (
                   <button
                     type="button"
-                    aria-label={`Remove link to ${formatIssueKey(issue.projectKey, issue.number)}`}
+                    aria-label={t("removeLinkTo", { key: formatIssueKey(issue.projectKey, issue.number) })}
                     onClick={() => onRemove(issue, group.relation)}
                     className="flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30"
                   >

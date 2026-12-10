@@ -247,6 +247,13 @@
       "info": "Info",
       "warning": "Warning",
       "maintenance": "Maintenance"
+    },
+    "issueRelation": {
+      "blocks": "blocks",
+      "isBlockedBy": "is blocked by",
+      "relatesTo": "relates to",
+      "duplicates": "duplicates",
+      "isDuplicatedBy": "is duplicated by"
     }
   },
   "auth": {
@@ -847,6 +854,15 @@
     "priority": "Priority",
     "move": "Move",
     "delete": "Delete",
-    "clearSelection": "Clear selection"
+    "clearSelection": "Clear selection",
+    "activity": "Activity",
+    "noActivity": "No activity yet.",
+    "issueTitle": "Issue title",
+    "editTitle": "Edit title: {title}",
+    "noLinkedIssues": "No linked issues",
+    "link": "Link",
+    "linkedIssues": "Linked issues",
+    "linkIssue": "Link issue",
+    "removeLinkTo": "Remove link to {key}"
   }
 }

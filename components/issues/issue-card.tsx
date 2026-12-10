@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -33,6 +34,7 @@ function IssueCard({
   onClick,
   className,
 }: IssueCardProps) {
+  const t = useTranslations("issues");
   return (
     <article
       data-slot="issue-card"
@@ -57,7 +59,7 @@ function IssueCard({
               <span className="min-w-0 truncate">{epic}</span>
             </Lozenge>
           ) : null}
-          {blocked ? <Lozenge tone="danger">Blocked</Lozenge> : null}
+          {blocked ? <Lozenge tone="danger">{t("blocked")}</Lozenge> : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <PriorityIcon priority={priority} />

@@ -247,6 +247,13 @@
       "info": "情報",
       "warning": "警告",
       "maintenance": "メンテナンス"
+    },
+    "issueRelation": {
+      "blocks": "ブロック",
+      "isBlockedBy": "ブロックされている",
+      "relatesTo": "関連",
+      "duplicates": "重複",
+      "isDuplicatedBy": "重複されている"
     }
   },
   "auth": {
@@ -847,6 +854,15 @@
     "priority": "優先度",
     "move": "移動",
     "delete": "削除",
-    "clearSelection": "選択を解除"
+    "clearSelection": "選択を解除",
+    "activity": "アクティビティ",
+    "noActivity": "アクティビティはまだありません。",
+    "issueTitle": "課題タイトル",
+    "editTitle": "タイトルを編集: {title}",
+    "noLinkedIssues": "関連する課題はありません",
+    "link": "リンク",
+    "linkedIssues": "関連する課題",
+    "linkIssue": "課題をリンク",
+    "removeLinkTo": "{key} へのリンクを削除"
   }
 }
