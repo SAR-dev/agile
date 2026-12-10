@@ -266,3 +266,51 @@ test("D11: a project custom field can be set at creation and edited on the issue
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel(fieldLabel)).toHaveValue("ship it later", { timeout: 10_000 });
 });
+
+test("D12: a release created in settings can be assigned to an issue and shows on the roadmap", async ({ page }) => {
+  const stamp = Date.now();
+  const releaseName = `v9.${stamp % 1000} Launch`;
+
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-release-name").fill(releaseName);
+  await page.locator("#new-release-start").fill("2027-01-05");
+  await page.locator("#new-release-date").fill("2027-02-01");
+  await page.getByRole("button", { name: "Add release" }).click();
+  await expect(page.getByText("Release created")).toBeVisible();
+
+  // Create an issue and assign the release from the fields column.
+  const summary = `Release probe ${stamp}`;
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  try {
+    await dialog.waitFor({ state: "visible", timeout: 8_000 });
+  } catch {
+    await page
+      .getByRole("button", { name: /\+ Create/ })
+      .first()
+      .click();
+    await dialog.waitFor({ state: "visible" });
+  }
+  await dialog.getByLabel("Summary").fill(summary);
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const toast = page.getByText(/DEMO-\d+ created/);
+  await expect(toast).toBeVisible();
+  const key = (await toast.textContent())?.match(/DEMO-\d+/)?.[0];
+  expect(key).toBeTruthy();
+
+  await page.goto(`/w/demo/issues/${key}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /^Release:/ }).click();
+  await page.getByRole("menuitemradio", { name: releaseName }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^Release: ${releaseName}`) })).toBeVisible({ timeout: 10_000 });
+
+  // The roadmap plots the release bar with its issue count.
+  await page.goto("/w/demo/p/DEMO/roadmap");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(releaseName)).toBeVisible();
+  await expect(page.getByText("0/1 done")).toBeVisible();
+});

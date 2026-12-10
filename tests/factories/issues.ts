@@ -26,6 +26,8 @@ export async function createIssue(input: {
   parentId?: string | null;
   assigneeId?: string | null;
   sprintId?: string | null;
+  releaseId?: string | null;
+  componentId?: string | null;
   estimate?: number | null;
   dueDate?: string | null;
   rank?: string;
@@ -55,6 +57,8 @@ export async function createIssue(input: {
       assigneeId: input.assigneeId ?? null,
       reporterId,
       sprintId: input.sprintId ?? null,
+      releaseId: input.releaseId ?? null,
+      componentId: input.componentId ?? null,
       estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
       dueDate: input.dueDate ?? null,
       rank: input.rank ?? rankBetween(null, null),
