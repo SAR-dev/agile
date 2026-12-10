@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "users_oidc_subject_uq" ON "users" ("oidc_subject") WHERE "oidc_subject" IS NOT NULL;--> statement-breakpoint

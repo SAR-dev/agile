@@ -78,3 +78,13 @@ export async function updateDigestAction(input: unknown): Promise<ActionResult<n
     return null;
   });
 }
+
+/** Removes the caller's SSO identity link (email-code sign-in keeps working). */
+export async function unlinkOidcAction(): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const ctx = await requireCtx();
+    await service.unlinkOidcIdentity(ctx);
+    revalidatePath("/account/security");
+    return null;
+  });
+}

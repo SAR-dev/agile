@@ -303,5 +303,22 @@ not optional.
 
 ## Appendix: shipped phases
 
-_None yet. When a phase ships, move its summary here with the release tag and update
-`docs/decisions.md` in the same commit._
+_Shipped on the `roadmap` branch; release tag recorded once cut._
+
+- **Phase 0 — Quick wins and foundations.** Digest now sends at 08:00 in each user's timezone
+  (hourly worker schedule + per-user due-hour filter). `/admin/audit` is a read-only viewer over
+  `admin_audit` (system admins only, action filter). Issue-list saved filters are server-side
+  per user+project (`saved_filters`) with one-time migration from `localStorage`.
+- **Phase 4 — Time tracking.** `worklogs` table (soft-deleted), log/delete from the issue page
+  with totals, activity events, author/owner delete rights.
+- **Phase 9 — Wiki macro + embeds.** `issue` chip node (slash/toolbar insert via issue picker,
+  live title/status in the published view, muted when missing) and `linkEmbed` cards from
+  pasted bare URLs (server-side Open Graph fetch with DNS pinning and redirect revalidation).
+- **Phase 10 — Wiki permissions + extras.** Per-page restrictions (`inherit_space_access` +
+  `page_permissions` grants, space admins manage, owners bypass) enforced across page reads,
+  tree, recents, backlinks, search, attachments and AI summarize; page reactions; daily view
+  counters shown to editors; print view at `…/print`; two additional built-in templates seeded
+  (How-to guide, Release notes) alongside the originals from migration 0004.
+- **Phase 12 — SSO (OIDC).** Optional single-provider sign-in (`OIDC_*` env): authorization-code
+  flow with JWKS-verified ID tokens, JIT provisioning with no memberships, account linking from
+  Account → Security, TOTP pending sessions preserved, system-admin grants stay CLI-only.

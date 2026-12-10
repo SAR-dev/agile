@@ -141,6 +141,20 @@
       "when": 1796910477650,
       "tag": "0019_builtin_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796910823646,
+      "tag": "0020_oidc_subject",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796910824917,
+      "tag": "0021_oidc_subject_unique",
+      "breakpoints": true
     }
   ]
 }

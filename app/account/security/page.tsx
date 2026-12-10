@@ -6,6 +6,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
+import { oidcConfig } from "@/lib/auth/oidc";
 import { getSession, listSessions } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/format/date";
 import { describeDevice } from "@/lib/user-agent";
@@ -13,8 +14,9 @@ import { SecurityClient } from "./security-client";
 
 export const instant = false;
 
-export default async function SecurityPage() {
+export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await getSession();
+  const { error } = await searchParams;
   const [t, nav, auth, locale] = await Promise.all([
     getTranslations("account"),
     getTranslations("nav"),
@@ -39,8 +41,17 @@ export default async function SecurityPage() {
 
   const [dbSessions, userRows] = await Promise.all([
     listSessions(session.userId),
-    db.select({ totpEnabled: users.totpEnabled }).from(users).where(eq(users.id, session.userId)).limit(1),
+    db.select({ totpEnabled: users.totpEnabled, oidcSubject: users.oidcSubject }).from(users).where(eq(users.id, session.userId)).limit(1),
   ]);
+  const oidc = oidcConfig();
+  let oidcProviderHost: string | null = null;
+  if (oidc) {
+    try {
+      oidcProviderHost = new URL(oidc.issuer).hostname;
+    } catch {
+      oidcProviderHost = null;
+    }
+  }
 
   // This device first, then the most recently active sessions.
   const rows = [...dbSessions]
@@ -64,7 +75,19 @@ export default async function SecurityPage() {
       <ShellBreadcrumb items={[nav("account"), nav("security")]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title={nav("security")} meta={t("securityMeta")} />
-        <SecurityClient sessions={rows} currentSessionId={session.id} totpEnabled={userRows[0]?.totpEnabled ?? false} />
+        {error === "oidc_failed" ? (
+          <p role="alert" className="text-sm text-destructive">
+            {auth("oidcFailed")}
+          </p>
+        ) : null}
+        <SecurityClient
+          sessions={rows}
+          currentSessionId={session.id}
+          totpEnabled={userRows[0]?.totpEnabled ?? false}
+          oidcConfigured={oidc !== null}
+          oidcLinked={Boolean(userRows[0]?.oidcSubject)}
+          oidcProviderHost={oidcProviderHost}
+        />
       </div>
     </>
   );

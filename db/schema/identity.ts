@@ -11,6 +11,8 @@ export const users = pgTable("users", {
   totpSecretEnc: text("totp_secret_enc"),
   totpEnabled: boolean("totp_enabled").notNull().default(false),
   totpLastUsedStep: bigint("totp_last_used_step", { mode: "number" }),
+  /** OIDC subject for the instance's single SSO provider; null when not linked. */
+  oidcSubject: text("oidc_subject"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
