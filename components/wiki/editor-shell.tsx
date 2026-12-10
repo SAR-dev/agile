@@ -78,20 +78,6 @@ function ToolButton({
   );
 }
 
-const CONTENT_STYLES = [
-  "[&_.ProseMirror]:min-h-40 [&_.ProseMirror]:outline-none",
-  "[&_.ProseMirror_p]:mb-2 [&_.ProseMirror_h2]:mb-2 [&_.ProseMirror_h2]:text-lg [&_.ProseMirror_h2]:font-semibold",
-  "[&_.ProseMirror_h3]:mb-2 [&_.ProseMirror_h3]:text-base [&_.ProseMirror_h3]:font-semibold",
-  "[&_.ProseMirror_ul]:mb-2 [&_.ProseMirror_ul]:list-disc [&_.ProseMirror_ul]:pl-5",
-  "[&_.ProseMirror_ol]:mb-2 [&_.ProseMirror_ol]:list-decimal [&_.ProseMirror_ol]:pl-5",
-  "[&_.ProseMirror_ul[data-type='taskList']]:list-none [&_.ProseMirror_ul[data-type='taskList']]:pl-0",
-  "[&_.ProseMirror_blockquote]:mb-2 [&_.ProseMirror_blockquote]:border-l-2 [&_.ProseMirror_blockquote]:border-border-strong [&_.ProseMirror_blockquote]:pl-3",
-  "[&_.ProseMirror_code]:rounded-md [&_.ProseMirror_code]:bg-muted [&_.ProseMirror_code]:px-1 [&_.ProseMirror_code]:font-mono",
-  "[&_.ProseMirror_pre]:mb-2 [&_.ProseMirror_pre]:rounded-lg [&_.ProseMirror_pre]:bg-muted [&_.ProseMirror_pre]:p-3 [&_.ProseMirror_pre]:font-mono",
-  "[&_.ProseMirror_table]:mb-3 [&_.ProseMirror_table]:w-full [&_.ProseMirror_table]:border-collapse",
-  "[&_.ProseMirror_th]:border [&_.ProseMirror_th]:border-border [&_.ProseMirror_th]:px-2 [&_.ProseMirror_td]:border [&_.ProseMirror_td]:border-border [&_.ProseMirror_td]:px-2",
-].join(" ");
-
 export function EditorShell({
   content,
   placeholder,
@@ -294,7 +280,7 @@ export function EditorShell({
           if (/^https?:\/\//i.test(href)) window.open(href, "_blank", "noopener");
           else window.location.assign(href);
         }}
-        className={cn("px-4 py-3 text-sm", CONTENT_STYLES)}
+        className="wiki-prose px-4 py-3"
       />
       <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div>
       {tooltip ? (

@@ -248,6 +248,175 @@
   animation: overlay-slide-out 120ms ease-in;
 }
 
+/* Shared prose for wiki content: the page editor and the published view render
+   through this one class so what you edit is exactly what readers see. Issue
+   descriptions use it too (via EditorShell), keeping every TipTap surface alike.
+   Only Warm Paper tokens — no raw hex. */
+@layer components {
+  .wiki-prose {
+    font-size: var(--text-sm);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+
+    > :first-child,
+    .ProseMirror > :first-child {
+      margin-top: 0;
+    }
+
+    p {
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-size: var(--text-2xl);
+      line-height: var(--text-2xl--line-height);
+      font-weight: 600;
+      margin: 1.25rem 0 0.5rem;
+    }
+
+    h2 {
+      font-size: var(--text-xl);
+      line-height: var(--text-xl--line-height);
+      font-weight: 600;
+      margin: 1rem 0 0.5rem;
+    }
+
+    h3 {
+      font-size: var(--text-lg);
+      line-height: var(--text-lg--line-height);
+      font-weight: 600;
+      margin: 0.75rem 0 0.5rem;
+    }
+
+    h4 {
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+      font-weight: 600;
+      margin: 0.75rem 0 0.5rem;
+    }
+
+    h5,
+    h6 {
+      font-size: var(--text-sm);
+      line-height: var(--text-sm--line-height);
+      font-weight: 600;
+      margin: 0.5rem 0 0.5rem;
+    }
+
+    ul,
+    ol {
+      margin-bottom: 0.5rem;
+      padding-left: 1.25rem;
+    }
+
+    ul {
+      list-style-type: disc;
+    }
+
+    ol {
+      list-style-type: decimal;
+    }
+
+    ul[data-type="taskList"] {
+      list-style-type: none;
+      padding-left: 0;
+
+      > li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+
+        > div {
+          flex: 1;
+          min-width: 0;
+        }
+      }
+
+      input[type="checkbox"] {
+        margin-top: 0.25rem;
+        accent-color: var(--primary);
+      }
+    }
+
+    blockquote {
+      margin-bottom: 0.5rem;
+      border-left: 2px solid var(--border-strong);
+      padding-left: 0.75rem;
+    }
+
+    a {
+      color: var(--primary-strong);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    code {
+      border-radius: 6px;
+      background: var(--muted);
+      padding: 0 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+    }
+
+    pre {
+      margin-bottom: 0.5rem;
+      border-radius: 8px;
+      background: var(--muted);
+      padding: 0.75rem;
+      overflow-x: auto;
+
+      code {
+        background: transparent;
+        padding: 0;
+        font-size: inherit;
+      }
+    }
+
+    hr {
+      margin: 1rem 0;
+      border-top: 1px solid var(--border);
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    table {
+      margin-bottom: 0.75rem;
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 0.375rem 0.5rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Editor-only chrome: the published view has no .ProseMirror inside. */
+    .ProseMirror {
+      min-height: 10rem;
+      outline: none;
+
+      p.is-editor-empty:first-child::before {
+        float: left;
+        height: 0;
+        color: var(--muted-foreground);
+        pointer-events: none;
+        content: attr(data-placeholder);
+      }
+    }
+  }
+}
+
 /* Motion: the design system keeps transitions to color and transform only, and the
    OS preference wins over all of them (dialogs, popovers, tabs, switch, skeletons).
    Unlayered on purpose: it outranks Tailwind's utility layer without `!important`. */

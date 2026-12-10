@@ -1,11 +1,6 @@
 "use client";
 
-import { Image } from "@tiptap/extension-image";
-import { TableKit } from "@tiptap/extension-table";
-import { TaskItem } from "@tiptap/extension-task-item";
-import { TaskList } from "@tiptap/extension-task-list";
 import { generateHTML, type JSONContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import { Check, Download, FileText, Image as ImageIcon, MessageSquareText, Paperclip, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Textarea } from "@/components/ui/input";
 import { StatusLozenge } from "@/components/ui/lozenge";
+import { contentExtensions } from "@/components/wiki/editor/extensions";
 import { IssueChip } from "@/components/wiki/editor-nodes";
 import { Outline, type OutlineItem } from "@/components/wiki/outline";
 import { ReadingColumn } from "@/components/wiki/reading-column";
@@ -76,22 +72,8 @@ type PageViewClientProps = {
   currentUserId: string;
 };
 
-/** Same extension set as the editor, so the rendered view matches what was written. */
-const RENDER_EXTENSIONS = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image];
-
-const CONTENT_STYLES = [
-  "[&_p]:mb-2 [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold",
-  "[&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-base [&_h3]:font-semibold",
-  "[&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5",
-  "[&_ul[data-type='taskList']]:list-none [&_ul[data-type='taskList']]:pl-0",
-  "[&_blockquote]:mb-2 [&_blockquote]:border-l-2 [&_blockquote]:border-border-strong [&_blockquote]:pl-3",
-  "[&_code]:rounded-md [&_code]:bg-muted [&_code]:px-1 [&_code]:font-mono",
-  "[&_pre]:mb-2 [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono",
-  "[&_table]:mb-3 [&_table]:w-full [&_table]:border-collapse",
-  "[&_th]:border [&_th]:border-border [&_th]:px-2 [&_td]:border [&_td]:border-border [&_td]:px-2",
-].join(" ");
-
-const CONTENT_CLASS = cn("text-sm leading-6", CONTENT_STYLES);
+/** Same prose styles as the editor (`.wiki-prose`), so the view matches what was written. */
+const CONTENT_CLASS = "wiki-prose";
 
 /** A text selection in the rendered content: plain-text offsets plus the quoted text. */
 type ContentSelection = { from: number; to: number; quote: string; top: number; left: number };
@@ -303,17 +285,18 @@ export function PageViewClient(props: PageViewClientProps) {
   // the browser DOM, so SSR renders the empty state and the content fills in after hydration.
   const [html, setHtml] = React.useState("");
   React.useEffect(() => {
-    if (contentJson) setHtml(sanitizeHtml(generateHTML(contentJson as JSONContent, RENDER_EXTENSIONS)));
+    if (contentJson) setHtml(sanitizeHtml(generateHTML(contentJson as JSONContent, contentExtensions)));
   }, [contentJson]);
 
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html) return;
     const items: OutlineItem[] = [];
-    root.querySelectorAll("h2, h3").forEach((heading, index) => {
+    root.querySelectorAll("h1, h2, h3").forEach((heading, index) => {
       const id = `heading-${index}`;
       heading.id = id;
-      items.push({ id, title: heading.textContent ?? "", level: heading.tagName === "H2" ? 1 : 2 });
+      const level = heading.tagName === "H1" ? 1 : heading.tagName === "H2" ? 2 : 3;
+      items.push({ id, title: heading.textContent ?? "", level });
     });
     setOutline(items);
   }, [html]);
