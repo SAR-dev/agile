@@ -16,19 +16,8 @@ import { now } from "@/lib/time";
 import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
 import { addPageComment, deletePageComment, listPageComments, resolvePageComment, updatePageComment } from "@/lib/wiki/page-comments";
-import {
-  archivePage,
-  createPage,
-  getPage,
-  issueBacklinks,
-  listMyDrafts,
-  listTree,
-  movePage,
-  recentPages,
-  renamePage,
-  restorePage,
-  starredSpaceIds,
-} from "@/lib/wiki/pages";
+import { archivePage, createPage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { getPage, issueBacklinks, listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
 import { createTemplateSchema, publishSchema, saveDraftSchema } from "@/lib/wiki/schemas";
 import { archiveSpace, createSpace, getSpace, listSpaces, removeSpaceMember, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
 import { createTemplate, listTemplates } from "@/lib/wiki/templates";

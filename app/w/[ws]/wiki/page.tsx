@@ -6,7 +6,7 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import { listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/pages";
+import { listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import type { PageItem, SpaceItem } from "./wiki-home-actions";

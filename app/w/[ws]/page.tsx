@@ -21,7 +21,7 @@ import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
-import { recentPages as loadRecentPages, starredSpaceIds as loadStarredSpaceIds } from "@/lib/wiki/pages";
+import { recentPages as loadRecentPages, starredSpaceIds as loadStarredSpaceIds } from "@/lib/wiki/read-model";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { HomeActions } from "./home-actions-client";

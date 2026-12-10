@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDateTime } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import { getPage } from "@/lib/wiki/pages";
+import { getPage } from "@/lib/wiki/read-model";
 import { getSpace } from "@/lib/wiki/spaces";
 import type { VersionView } from "@/lib/wiki/types";
 import { listVersions } from "@/lib/wiki/versions";

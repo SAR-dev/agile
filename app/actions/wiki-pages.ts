@@ -2,7 +2,8 @@
 
 import type { ActionResult } from "@/lib/action-result";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
-import { archivePage, createPage, issueBacklinks, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { archivePage, createPage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
 import { createTemplate, listTemplates } from "@/lib/wiki/templates";
 import type { DraftView, PageBacklinkView, PageNode, PublishResult, TemplateView, VersionDetail, VersionView } from "@/lib/wiki/types";

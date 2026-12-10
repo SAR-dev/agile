@@ -13,7 +13,7 @@ import type { IssueDetail } from "@/lib/issues/types";
 import { type Ctx, can } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
-import { issueBacklinks } from "@/lib/wiki/pages";
+import { issueBacklinks } from "@/lib/wiki/read-model";
 import type { PageBacklinkView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 

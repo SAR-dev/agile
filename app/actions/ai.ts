@@ -13,7 +13,7 @@ import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import { getByKey } from "@/lib/issues/read-model";
 import { assertCan } from "@/lib/permissions/can";
-import { getPage } from "@/lib/wiki/pages";
+import { getPage } from "@/lib/wiki/read-model";
 import { getSpace } from "@/lib/wiki/spaces";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
