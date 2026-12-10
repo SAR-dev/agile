@@ -1,0 +1,219 @@
+"use client";
+
+import type { Editor } from "@tiptap/react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { updateIssueAction } from "@/app/actions/issues";
+import type { EditorJson } from "@/components/wiki/editor-shell";
+import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
+import { draftParagraphs } from "@/lib/editor/draft";
+import { plainEditorJson } from "@/lib/editor/plain-json";
+import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
+import type { IssueDetail } from "@/lib/issues/service";
+import { onEditRequest } from "@/lib/shortcuts";
+import { useIssueRefresh } from "./issue-refresh";
+
+/** A draft saved before versions existed has no known base; this never matches, so it always asks. */
+const UNKNOWN_BASE = "1970-01-01T00:00:00.000Z";
+
+/**
+ * The description editing session: dirty/editing state, the version the edit
+ * started from, localStorage draft restore/save, the stale-draft conflict
+ * path, and the leave guards. The editor itself is rendered by
+ * `IssueDescriptionSection`; this hook owns everything behind it.
+ */
+export function useIssueDescriptionDraft({
+  issue,
+  descriptionContent,
+  workspaceId,
+  issueKey,
+}: {
+  issue: IssueDetail;
+  descriptionContent: string | EditorJson;
+  workspaceId: string;
+  issueKey: string;
+}) {
+  const t = useTranslations("issues");
+  const refresh = useIssueRefresh();
+  const editorRef = useRef<Editor | null>(null);
+  const leavingRef = useRef(false);
+  const draftTimerRef = useRef<number | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // The issue version this description edit started from. It is what a save is checked
+  // against, so a restored draft is compared with the version it was written on.
+  const baseUpdatedAtRef = useRef(issue.updatedAt);
+  // True when a restored draft was written on an older version of the issue.
+  const [draftStale, setDraftStale] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // The beforeunload listener should not re-subscribe on every render just because
+  // the translator identity changes; it reads the latest message from this ref.
+  const leaveConfirmRef = useRef(t("leaveConfirm"));
+  leaveConfirmRef.current = t("leaveConfirm");
+
+  // While there are no unsaved changes the edit base follows the server version
+  // (after a reload). It only ever moves forward: right after one's own save the base is
+  // the version that save returned, and the sheet may still hold the older copy until its
+  // reload lands. Once the text is dirty it stays put.
+  useEffect(() => {
+    if (!dirty && issue.updatedAt > baseUpdatedAtRef.current) baseUpdatedAtRef.current = issue.updatedAt;
+  }, [dirty, issue.updatedAt]);
+
+  // Global `E` shortcut: open the description for editing and put the caret in it.
+  useEffect(
+    () =>
+      onEditRequest(() => {
+        setEditing(true);
+        window.requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
+      }),
+    [],
+  );
+
+  // Leaving with unsaved text must never be silent: the browser asks on tab close,
+  // and in-app links ask before they navigate away from this issue.
+  useEffect(() => {
+    if (!dirty) {
+      leavingRef.current = false;
+      return;
+    }
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onClick = (event: MouseEvent) => {
+      if (leavingRef.current) return;
+      const anchor = (event.target as HTMLElement | null)?.closest?.("a[href]");
+      const href = anchor?.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      if (!window.confirm(leaveConfirmRef.current)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      leavingRef.current = true;
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
+
+  const saveDescription = async () => {
+    const editor = editorRef.current;
+    if (!editor || saving) return;
+    // TipTap nodes can carry non-plain values; the server validator expects a
+    // JSON document, so normalise through JSON before crossing the action boundary.
+    const descriptionJson = plainEditorJson(editor);
+    setSaving(true);
+    // `expectedUpdatedAt` turns a lost update into a conflict that keeps this text.
+    const result = await updateIssueAction({
+      workspaceId,
+      key: issueKey,
+      description: editor.getText(),
+      descriptionJson,
+      expectedUpdatedAt: baseUpdatedAtRef.current,
+    });
+    setSaving(false);
+    if (!result.ok) {
+      // Deliberately do not clear `dirty`: the user's wording is still on screen.
+      // Say what was wrong with the description instead of a bare "Invalid input".
+      toast.error(result.error.fields?.descriptionJson ?? result.error.message);
+      return;
+    }
+    // The save returns the new version: a second save before the reload finishes must
+    // be checked against it, not against the copy the sheet still holds.
+    baseUpdatedAtRef.current = result.data.updatedAt;
+    setDirty(false);
+    setDraftStale(false);
+    clearDescriptionDraft(issue.id);
+    setEditing(false);
+    toast.success(t("descriptionSaved"));
+    refresh();
+  };
+
+  const cancelDescription = () => {
+    const editor = editorRef.current;
+    if (editor) editor.commands.setContent(descriptionContent, { emitUpdate: false });
+    clearDescriptionDraft(issue.id);
+    baseUpdatedAtRef.current = issue.updatedAt;
+    setDraftStale(false);
+    setDirty(false);
+    setEditing(false);
+  };
+
+  const handleEditorReady = (editor: Editor) => {
+    editorRef.current = editor;
+    const draft = readDescriptionDraft(issue.id);
+    if (draft && JSON.stringify(draft.doc) !== JSON.stringify(descriptionContent)) {
+      editor.commands.setContent(draft.doc, { emitUpdate: false });
+      setEditing(true);
+      setDirty(true);
+      if (draft.baseUpdatedAt === issue.updatedAt) {
+        baseUpdatedAtRef.current = issue.updatedAt;
+        toast.info(t("draftRestored"));
+      } else {
+        // Keep the draft against the version it was written on, so saving it
+        // hits the conflict check instead of silently replacing a newer edit.
+        baseUpdatedAtRef.current = draft.baseUpdatedAt ?? UNKNOWN_BASE;
+        setDraftStale(true);
+        toast.warning(t("draftStaleToast"));
+      }
+    }
+  };
+
+  const handleEditorChange = () => {
+    setDirty(true);
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
+    const base = baseUpdatedAtRef.current;
+    draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, editor.getJSON(), base), 400);
+  };
+
+  const uploadDescriptionImage = (file: File) =>
+    uploadIssueFile(issue.id, namedCopy(file, screenshotFileName(new Date())))
+      .then((view) => view.downloadUrl)
+      .catch((error) => {
+        toast.error(error instanceof Error ? error.message : t("imageUploadFailed"));
+        return null;
+      });
+
+  const overwriteDraft = () => {
+    // A deliberate choice: the draft now replaces the current version on Save.
+    baseUpdatedAtRef.current = issue.updatedAt;
+    setDraftStale(false);
+  };
+
+  const insertAiDraft = (text: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.chain().focus().insertContent(draftParagraphs(text)).run();
+  };
+
+  const replaceAiDraft = (text: string) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.commands.setContent({ type: "doc", content: draftParagraphs(text) });
+  };
+
+  const startEditing = () => setEditing(true);
+
+  return {
+    editing,
+    dirty,
+    saving,
+    draftStale,
+    startEditing,
+    cancelDescription,
+    saveDescription,
+    overwriteDraft,
+    handleEditorReady,
+    handleEditorChange,
+    uploadDescriptionImage,
+    insertAiDraft,
+    replaceAiDraft,
+  };
+}
