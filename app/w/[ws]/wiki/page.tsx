@@ -6,7 +6,8 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import * as wikiService from "@/lib/wiki/service";
+import { listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/pages";
+import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import type { PageItem, SpaceItem } from "./wiki-home-actions";
 import { type DraftItem, WikiHomeClient } from "./wiki-home-client";
@@ -20,10 +21,10 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const [spaces, recent, drafts, starredIds, user, nav, tw, tc, locale] = await Promise.all([
-    wikiService.listSpaces(ctx, workspace.id),
-    wikiService.recentPages(ctx, workspace.id, 12),
-    wikiService.listMyDrafts(ctx, workspace.id),
-    wikiService.starredSpaceIds(ctx, workspace.id),
+    listSpaces(ctx, workspace.id),
+    recentPages(ctx, workspace.id, 12),
+    listMyDrafts(ctx, workspace.id),
+    starredSpaceIds(ctx, workspace.id),
     db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId)).limit(1),
     getTranslations("nav"),
     getTranslations("wiki"),

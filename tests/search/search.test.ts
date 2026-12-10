@@ -9,7 +9,9 @@ import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
 import { globalSearch } from "@/lib/search/service";
 import { getActiveSprint } from "@/lib/sprints/queries";
-import * as wikiService from "@/lib/wiki/service";
+import { publish } from "@/lib/wiki/drafts";
+import { createPage } from "@/lib/wiki/pages";
+import { archiveSpace, createSpace, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -119,18 +121,18 @@ describe("globalSearch: workspace scoping", () => {
 describe("globalSearch: page visibility", () => {
   it("hides pages from spaces the caller cannot view, but owners see them all", async () => {
     const { ownerCtx, memberCtx, workspace } = await setup();
-    const open = await wikiService.createSpace(ownerCtx, workspace.id, { key: "OPEN", name: "Open" });
-    const secret = await wikiService.createSpace(ownerCtx, workspace.id, { key: "SEC", name: "Secret" });
-    await wikiService.updateSpace(ownerCtx, workspace.id, secret.key, { defaultAccess: "none" });
+    const open = await createSpace(ownerCtx, workspace.id, { key: "OPEN", name: "Open" });
+    const secret = await createSpace(ownerCtx, workspace.id, { key: "SEC", name: "Secret" });
+    await updateSpace(ownerCtx, workspace.id, secret.key, { defaultAccess: "none" });
 
-    const openPage = await wikiService.createPage(ownerCtx, workspace.id, open.key, { title: "Roadmap notes", parentId: null });
-    const secretPage = await wikiService.createPage(ownerCtx, workspace.id, secret.key, { title: "Secret roadmap", parentId: null });
-    await wikiService.publish(ownerCtx, workspace.id, open.key, openPage.id, {
+    const openPage = await createPage(ownerCtx, workspace.id, open.key, { title: "Roadmap notes", parentId: null });
+    const secretPage = await createPage(ownerCtx, workspace.id, secret.key, { title: "Secret roadmap", parentId: null });
+    await publish(ownerCtx, workspace.id, open.key, openPage.id, {
       title: "Roadmap notes",
       contentJson: doc("Quarterly planning for the roadmap"),
       baseVersionId: null,
     });
-    await wikiService.publish(ownerCtx, workspace.id, secret.key, secretPage.id, {
+    await publish(ownerCtx, workspace.id, secret.key, secretPage.id, {
       title: "Secret roadmap",
       contentJson: doc("Confidential roadmap planning"),
       baseVersionId: null,
@@ -146,23 +148,23 @@ describe("globalSearch: page visibility", () => {
     expect(asMember.pages[0]?.snippet).toContain("roadmap");
 
     // Explicit membership restores access.
-    await wikiService.setSpaceMember(ownerCtx, workspace.id, secret.key, memberCtx.userId, "view");
+    await setSpaceMember(ownerCtx, workspace.id, secret.key, memberCtx.userId, "view");
     const granted = await globalSearch(memberCtx, workspace.id, { q: "confidential" });
     expect(granted.pages.map((hit) => hit.id)).toEqual([secretPage.id]);
   });
 
   it("never returns archived spaces or deleted pages", async () => {
     const { ownerCtx, workspace } = await setup();
-    const space = await wikiService.createSpace(ownerCtx, workspace.id, { key: "TMP", name: "Temp" });
-    const page = await wikiService.createPage(ownerCtx, workspace.id, space.key, { title: "Doomed page", parentId: null });
-    await wikiService.publish(ownerCtx, workspace.id, space.key, page.id, {
+    const space = await createSpace(ownerCtx, workspace.id, { key: "TMP", name: "Temp" });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doomed page", parentId: null });
+    await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Doomed page",
       contentJson: doc("This page will be archived"),
       baseVersionId: null,
     });
     expect((await globalSearch(ownerCtx, workspace.id, { q: "archived" })).pages).toHaveLength(1);
 
-    await wikiService.archiveSpace(ownerCtx, workspace.id, space.key);
+    await archiveSpace(ownerCtx, workspace.id, space.key);
     expect((await globalSearch(ownerCtx, workspace.id, { q: "archived" })).pages).toHaveLength(0);
     expect(page.id).toBeTruthy();
   });
@@ -193,17 +195,14 @@ describe("paletteSearchAction: five cases", () => {
     const { owner, project, workspace } = await setup();
     await login(owner);
     const issue = await createIssue({ projectId: project.id, title: "Searchable issue" });
-    const space = await wikiService.createSpace(
-      { userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) },
-      workspace.id,
-      { key: "DOC", name: "Docs" },
-    );
-    const page = await wikiService.createPage(
-      { userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) },
-      workspace.id,
-      space.key,
-      { title: "Searchable page", parentId: null },
-    );
+    const space = await createSpace({ userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) }, workspace.id, {
+      key: "DOC",
+      name: "Docs",
+    });
+    const page = await createPage({ userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) }, workspace.id, space.key, {
+      title: "Searchable page",
+      parentId: null,
+    });
 
     const result = await paletteSearchAction({ ws: "acme", q: "searchable" });
     expect(result.ok).toBe(true);
@@ -273,7 +272,7 @@ describe("getActiveSprint: read-only board header", () => {
 describe("starredNavAction", () => {
   it("lists the caller's starred projects and spaces for this workspace only", async () => {
     const { owner, outsider, ownerCtx, project, workspace } = await setup();
-    const space = await wikiService.createSpace(ownerCtx, workspace.id, { key: "ENG", name: "Engineering space" });
+    const space = await createSpace(ownerCtx, workspace.id, { key: "ENG", name: "Engineering space" });
     await db.insert(stars).values([
       { userId: owner.id, targetType: "project", targetId: project.id },
       { userId: owner.id, targetType: "space", targetId: space.id },

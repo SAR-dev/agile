@@ -6,7 +6,10 @@ import { listForPage } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import * as wikiService from "@/lib/wiki/service";
+import { listPageComments } from "@/lib/wiki/page-comments";
+import { getPage, listTree } from "@/lib/wiki/pages";
+import { getSpace } from "@/lib/wiki/spaces";
+import type { PageCommentView, PageNode } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 
 export const instant = false;
@@ -18,11 +21,11 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const [space, page, tree, attachments, comments] = await Promise.all([
-    wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
-    wikiService.getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
-    wikiService.listTree(ctx, workspace.id, spaceParam).catch(() => [] as wikiService.PageNode[]),
+    getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
+    getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
+    listTree(ctx, workspace.id, spaceParam).catch(() => [] as PageNode[]),
     listForPage(ctx, pageId).catch(() => [] as AttachmentView[]),
-    wikiService.listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as wikiService.PageCommentView[]),
+    listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
   ]);
   const [nav, tc, locale] = await Promise.all([getTranslations("nav"), getTranslations("common"), getLocale()]);
 

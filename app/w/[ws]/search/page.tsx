@@ -8,7 +8,7 @@ import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { globalSearch } from "@/lib/search/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
-import * as spaceService from "@/lib/wiki/service";
+import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SearchClient } from "./search-client";
 
@@ -62,7 +62,7 @@ export default async function SearchPage({
   const [hits, projects, spaces, members] = await Promise.all([
     globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50 }),
     projectService.listForWorkspace(ctx, workspace.id),
-    spaceService.listSpaces(ctx, workspace.id),
+    listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
   ]);
 

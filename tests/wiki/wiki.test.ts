@@ -14,8 +14,25 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
+import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
+import { addPageComment, deletePageComment, listPageComments, resolvePageComment, updatePageComment } from "@/lib/wiki/page-comments";
+import {
+  archivePage,
+  createPage,
+  getPage,
+  issueBacklinks,
+  listMyDrafts,
+  listTree,
+  movePage,
+  recentPages,
+  renamePage,
+  restorePage,
+  starredSpaceIds,
+} from "@/lib/wiki/pages";
 import { createTemplateSchema, publishSchema, saveDraftSchema } from "@/lib/wiki/schemas";
-import * as service from "@/lib/wiki/service";
+import { archiveSpace, createSpace, getSpace, listSpaces, removeSpaceMember, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
+import { createTemplate, listTemplates } from "@/lib/wiki/templates";
+import { getVersion, listVersions, restoreVersion } from "@/lib/wiki/versions";
 import { createIssue } from "../factories/issues";
 import { resetTestDb, testDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -48,7 +65,7 @@ async function setup() {
     userId: user.id,
     memberships: new Map([[ws, role]]),
   });
-  const space = await service.createSpace(ctx(owner, "owner"), workspace.id, { key: "ENG", name: "Engineering" });
+  const space = await createSpace(ctx(owner, "owner"), workspace.id, { key: "ENG", name: "Engineering" });
   return {
     owner,
     member,
@@ -78,61 +95,61 @@ beforeEach(async () => {
 describe("spaces", () => {
   it("creates a space (owner only) and rejects duplicate keys", async () => {
     const { owner, member, workspace, ctx } = await setup();
-    const created = await service.createSpace(ctx(owner, "owner"), workspace.id, { key: "PROD", name: "Product", description: null });
+    const created = await createSpace(ctx(owner, "owner"), workspace.id, { key: "PROD", name: "Product", description: null });
     expect(created.key).toBe("PROD");
-    await expect(service.createSpace(ctx(owner, "owner"), workspace.id, { key: "PROD", name: "Dup" })).rejects.toThrow(ValidationError);
-    await expect(service.createSpace(ctx(member, "member"), workspace.id, { key: "OPS", name: "Ops" })).rejects.toThrow(ForbiddenError);
+    await expect(createSpace(ctx(owner, "owner"), workspace.id, { key: "PROD", name: "Dup" })).rejects.toThrow(ValidationError);
+    await expect(createSpace(ctx(member, "member"), workspace.id, { key: "OPS", name: "Ops" })).rejects.toThrow(ForbiddenError);
   });
 
   it("resolves effective access: owner admin, member row overrides, default otherwise", async () => {
     const { owner, member, viewer, workspace, space, ctx } = await setup();
-    await service.setSpaceMember(ctx(owner, "owner"), workspace.id, space.key, member.id, "edit");
-    await service.setSpaceMember(ctx(owner, "owner"), workspace.id, space.key, viewer.id, "view");
+    await setSpaceMember(ctx(owner, "owner"), workspace.id, space.key, member.id, "edit");
+    await setSpaceMember(ctx(owner, "owner"), workspace.id, space.key, viewer.id, "view");
 
-    const ownerSpace = await service.getSpace(ctx(owner, "owner"), workspace.id, space.key);
+    const ownerSpace = await getSpace(ctx(owner, "owner"), workspace.id, space.key);
     expect(ownerSpace.access).toBe("admin");
     expect(ownerSpace.members).toHaveLength(2);
     expect(ownerSpace.members.map((row) => row.access).sort()).toEqual(["edit", "view"]);
 
-    expect((await service.getSpace(ctx(member, "member"), workspace.id, space.key)).access).toBe("edit");
-    expect((await service.getSpace(ctx(viewer, "member"), workspace.id, space.key)).access).toBe("view");
+    expect((await getSpace(ctx(member, "member"), workspace.id, space.key)).access).toBe("edit");
+    expect((await getSpace(ctx(viewer, "member"), workspace.id, space.key)).access).toBe("view");
   });
 
   it("listSpaces hides archived spaces and reports page counts", async () => {
     const { ownerCtx, workspace, space } = await setup();
-    await service.createPage(ownerCtx, workspace.id, space.key, { title: "One", parentId: null });
-    const listed = await service.listSpaces(ownerCtx, workspace.id);
+    await createPage(ownerCtx, workspace.id, space.key, { title: "One", parentId: null });
+    const listed = await listSpaces(ownerCtx, workspace.id);
     expect(listed).toHaveLength(1);
     expect(listed[0]?.key).toBe(space.key);
     expect(listed[0]?.pageCount).toBe(1);
 
-    await service.archiveSpace(ownerCtx, workspace.id, space.key);
-    expect(await service.listSpaces(ownerCtx, workspace.id)).toHaveLength(0);
-    await expect(service.listSpaces({ userId: "x", memberships: new Map() }, workspace.id)).rejects.toThrow(NotFoundError);
+    await archiveSpace(ownerCtx, workspace.id, space.key);
+    expect(await listSpaces(ownerCtx, workspace.id)).toHaveLength(0);
+    await expect(listSpaces({ userId: "x", memberships: new Map() }, workspace.id)).rejects.toThrow(NotFoundError);
   });
 
   it("only space admins can change settings or membership", async () => {
     const { owner, member, viewer, workspace, space, ctx } = await setup();
     const adminCtx = ctx(owner, "owner");
-    await service.setSpaceMember(adminCtx, workspace.id, space.key, member.id, "edit");
+    await setSpaceMember(adminCtx, workspace.id, space.key, member.id, "edit");
     const editorCtx = ctx(member, "member");
     const viewerCtx = ctx(viewer, "member");
 
-    await expect(service.updateSpace(editorCtx, workspace.id, space.key, { name: "Renamed" })).rejects.toThrow(ForbiddenError);
-    await expect(service.updateSpace(viewerCtx, workspace.id, space.key, { name: "Nope" })).rejects.toThrow(ForbiddenError);
-    await expect(service.setSpaceMember(viewerCtx, workspace.id, space.key, viewer.id, "edit")).rejects.toThrow(ForbiddenError);
-    await expect(service.setSpaceMember(adminCtx, workspace.id, space.key, "00000000-0000-4000-8000-000000000000", "view")).rejects.toThrow(
+    await expect(updateSpace(editorCtx, workspace.id, space.key, { name: "Renamed" })).rejects.toThrow(ForbiddenError);
+    await expect(updateSpace(viewerCtx, workspace.id, space.key, { name: "Nope" })).rejects.toThrow(ForbiddenError);
+    await expect(setSpaceMember(viewerCtx, workspace.id, space.key, viewer.id, "edit")).rejects.toThrow(ForbiddenError);
+    await expect(setSpaceMember(adminCtx, workspace.id, space.key, "00000000-0000-4000-8000-000000000000", "view")).rejects.toThrow(
       NotFoundError,
     );
 
-    await service.removeSpaceMember(adminCtx, workspace.id, space.key, member.id);
-    const detail = await service.getSpace(adminCtx, workspace.id, space.key, "space:access");
+    await removeSpaceMember(adminCtx, workspace.id, space.key, member.id);
+    const detail = await getSpace(adminCtx, workspace.id, space.key, "space:access");
     expect(detail.members).toHaveLength(0);
   });
 
   it("outsiders cannot see the space at all", async () => {
     const { outsiderCtx, workspace, space } = await setup();
-    await expect(service.getSpace(outsiderCtx, workspace.id, space.key)).rejects.toThrow(NotFoundError);
+    await expect(getSpace(outsiderCtx, workspace.id, space.key)).rejects.toThrow(NotFoundError);
   });
 });
 
@@ -140,10 +157,10 @@ describe("page tree", () => {
   it("creates, lists and renames pages; view-only cannot create", async () => {
     const { owner, viewer, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const created = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Home", parentId: null });
-    const child = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Sub", parentId: created.id });
+    const created = await createPage(ownerCtx, workspace.id, space.key, { title: "Home", parentId: null });
+    const child = await createPage(ownerCtx, workspace.id, space.key, { title: "Sub", parentId: created.id });
 
-    const tree = await service.listTree(ownerCtx, workspace.id, space.key);
+    const tree = await listTree(ownerCtx, workspace.id, space.key);
     expect(tree).toHaveLength(2);
     expect(tree.map((row) => [row.title, row.versionNumber, row.archived])).toEqual([
       ["Home", null, false],
@@ -151,19 +168,19 @@ describe("page tree", () => {
     ]);
     expect(tree[1]?.parentId).toBe(created.id);
 
-    await service.renamePage(ownerCtx, workspace.id, space.key, child.id, "Subpage");
-    expect((await service.listTree(ownerCtx, workspace.id, space.key))[1]?.title).toBe("Subpage");
+    await renamePage(ownerCtx, workspace.id, space.key, child.id, "Subpage");
+    expect((await listTree(ownerCtx, workspace.id, space.key))[1]?.title).toBe("Subpage");
 
-    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
-    await expect(service.createPage(ctx(viewer, "member"), workspace.id, space.key, { title: "Nope" })).rejects.toThrow(ForbiddenError);
+    await setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+    await expect(createPage(ctx(viewer, "member"), workspace.id, space.key, { title: "Nope" })).rejects.toThrow(ForbiddenError);
   });
 
   it("rejects a parent from another space", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const other = await service.createSpace(ownerCtx, workspace.id, { key: "OPS", name: "Ops" });
-    const foreign = await service.createPage(ownerCtx, workspace.id, other.key, { title: "Foreign" });
-    await expect(service.createPage(ownerCtx, workspace.id, space.key, { title: "Bad child", parentId: foreign.id })).rejects.toThrow(
+    const other = await createSpace(ownerCtx, workspace.id, { key: "OPS", name: "Ops" });
+    const foreign = await createPage(ownerCtx, workspace.id, other.key, { title: "Foreign" });
+    await expect(createPage(ownerCtx, workspace.id, space.key, { title: "Bad child", parentId: foreign.id })).rejects.toThrow(
       NotFoundError,
     );
   });
@@ -171,43 +188,39 @@ describe("page tree", () => {
   it("moves pages between parents and reorders with a cycle check", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const root = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Root" });
-    const a = await service.createPage(ownerCtx, workspace.id, space.key, { title: "A" });
-    const b = await service.createPage(ownerCtx, workspace.id, space.key, { title: "B" });
+    const root = await createPage(ownerCtx, workspace.id, space.key, { title: "Root" });
+    const a = await createPage(ownerCtx, workspace.id, space.key, { title: "A" });
+    const b = await createPage(ownerCtx, workspace.id, space.key, { title: "B" });
 
-    await service.movePage(ownerCtx, workspace.id, space.key, b.id, { parentId: null, beforeId: a.id });
-    let tree = await service.listTree(ownerCtx, workspace.id, space.key);
+    await movePage(ownerCtx, workspace.id, space.key, b.id, { parentId: null, beforeId: a.id });
+    let tree = await listTree(ownerCtx, workspace.id, space.key);
     expect(tree.map((row) => row.title)).toEqual(["Root", "B", "A"]);
 
-    await service.movePage(ownerCtx, workspace.id, space.key, b.id, { parentId: a.id, beforeId: null });
-    tree = await service.listTree(ownerCtx, workspace.id, space.key);
+    await movePage(ownerCtx, workspace.id, space.key, b.id, { parentId: a.id, beforeId: null });
+    tree = await listTree(ownerCtx, workspace.id, space.key);
     expect(tree.find((row) => row.id === b.id)?.parentId).toBe(a.id);
 
     // Nest A under Root so that A (and its child B) are in Root's subtree.
-    await service.movePage(ownerCtx, workspace.id, space.key, a.id, { parentId: root.id, beforeId: null });
+    await movePage(ownerCtx, workspace.id, space.key, a.id, { parentId: root.id, beforeId: null });
 
-    await expect(service.movePage(ownerCtx, workspace.id, space.key, root.id, { parentId: root.id, beforeId: null })).rejects.toThrow(
+    await expect(movePage(ownerCtx, workspace.id, space.key, root.id, { parentId: root.id, beforeId: null })).rejects.toThrow(
       ValidationError,
     );
-    await expect(service.movePage(ownerCtx, workspace.id, space.key, root.id, { parentId: a.id, beforeId: null })).rejects.toThrow(
-      ValidationError,
-    );
-    await expect(service.movePage(ownerCtx, workspace.id, space.key, a.id, { parentId: b.id, beforeId: null })).rejects.toThrow(
-      ValidationError,
-    );
+    await expect(movePage(ownerCtx, workspace.id, space.key, root.id, { parentId: a.id, beforeId: null })).rejects.toThrow(ValidationError);
+    await expect(movePage(ownerCtx, workspace.id, space.key, a.id, { parentId: b.id, beforeId: null })).rejects.toThrow(ValidationError);
     await expect(
-      service.movePage(ownerCtx, workspace.id, space.key, b.id, { parentId: null, beforeId: "00000000-0000-4000-8000-000000000000" }),
+      movePage(ownerCtx, workspace.id, space.key, b.id, { parentId: null, beforeId: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toThrow(ValidationError);
   });
 
   it("archives and restores pages", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Old" });
-    await service.archivePage(ownerCtx, workspace.id, space.key, page.id);
-    expect((await service.listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(true);
-    await service.restorePage(ownerCtx, workspace.id, space.key, page.id);
-    expect((await service.listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(false);
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Old" });
+    await archivePage(ownerCtx, workspace.id, space.key, page.id);
+    expect((await listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(true);
+    await restorePage(ownerCtx, workspace.id, space.key, page.id);
+    expect((await listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(false);
   });
 });
 
@@ -217,34 +230,34 @@ describe("drafts, publish and versions", () => {
   it("drafts are per-user and invisible to others", async () => {
     const { owner, member, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
 
-    await service.saveDraft(ownerCtx, workspace.id, space.key, page.id, { title: "Doc WIP", contentJson: doc("wip"), baseVersionId: null });
-    const draft = await service.getDraft(ownerCtx, workspace.id, space.key, page.id);
+    await saveDraft(ownerCtx, workspace.id, space.key, page.id, { title: "Doc WIP", contentJson: doc("wip"), baseVersionId: null });
+    const draft = await getDraft(ownerCtx, workspace.id, space.key, page.id);
     expect(draft).toMatchObject({ title: "Doc WIP", baseVersionId: null });
 
-    expect(await service.getDraft(ctx(member, "member"), workspace.id, space.key, page.id)).toBeNull();
+    expect(await getDraft(ctx(member, "member"), workspace.id, space.key, page.id)).toBeNull();
 
-    await service.discardDraft(ownerCtx, workspace.id, space.key, page.id);
-    expect(await service.getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
+    await discardDraft(ownerCtx, workspace.id, space.key, page.id);
+    expect(await getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
   });
 
   it("publish creates versions and flags conflicts against the base version (LWW)", async () => {
     const { owner, member, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
     const memberCtx = ctx(member, "member");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
 
-    const first = await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+    const first = await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Doc",
       contentJson: doc("v1"),
       baseVersionId: null,
     });
     expect(first).toEqual({ versionNumber: 1, conflict: false });
-    const v1 = (await service.listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
 
     // Member publishes on top of v1: no conflict.
-    const second = await service.publish(memberCtx, workspace.id, space.key, page.id, {
+    const second = await publish(memberCtx, workspace.id, space.key, page.id, {
       title: "Doc",
       contentJson: doc("v2 by member"),
       message: "member change",
@@ -253,30 +266,30 @@ describe("drafts, publish and versions", () => {
     expect(second).toEqual({ versionNumber: 2, conflict: false });
 
     // Owner still based on v1: last write wins, but the conflict is flagged.
-    const third = await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+    const third = await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Doc",
       contentJson: doc("v3 by owner"),
       baseVersionId: v1.id,
     });
     expect(third).toEqual({ versionNumber: 3, conflict: true });
-    expect((await service.getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson).toEqual(doc("v3 by owner"));
+    expect((await getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson).toEqual(doc("v3 by owner"));
   });
 
   it("publish clears the author's draft and stores searchable text", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
-    await service.saveDraft(ownerCtx, workspace.id, space.key, page.id, {
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await saveDraft(ownerCtx, workspace.id, space.key, page.id, {
       title: "Doc",
       contentJson: doc("draft text"),
       baseVersionId: null,
     });
-    await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+    await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Doc",
       contentJson: doc("published text"),
       baseVersionId: null,
     });
-    expect(await service.getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
+    expect(await getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
 
     const [row] = await testDb.select({ text: pages.contentText }).from(pages).where(eq(pages.id, page.id));
     expect(row.text).toBe("published text");
@@ -285,20 +298,20 @@ describe("drafts, publish and versions", () => {
   it("lists versions newest first, gets a version, and restores it as a new version", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
-    await service.publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("one"), baseVersionId: null });
-    await service.publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc v2", contentJson: doc("two"), baseVersionId: null });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("one"), baseVersionId: null });
+    await publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc v2", contentJson: doc("two"), baseVersionId: null });
 
-    const versions = await service.listVersions(ownerCtx, workspace.id, space.key, page.id);
+    const versions = await listVersions(ownerCtx, workspace.id, space.key, page.id);
     expect(versions.map((row) => [row.versionNumber, row.title, row.author])).toEqual([
       [2, "Doc v2", owner.name],
       [1, "Doc", owner.name],
     ]);
-    await expect(service.getVersion(ownerCtx, workspace.id, space.key, page.id, 99)).rejects.toThrow(NotFoundError);
+    await expect(getVersion(ownerCtx, workspace.id, space.key, page.id, 99)).rejects.toThrow(NotFoundError);
 
-    const restored = await service.restoreVersion(ownerCtx, workspace.id, space.key, page.id, 1);
+    const restored = await restoreVersion(ownerCtx, workspace.id, space.key, page.id, 1);
     expect(restored).toEqual({ versionNumber: 3, conflict: false });
-    const current = await service.getVersion(ownerCtx, workspace.id, space.key, page.id, 3);
+    const current = await getVersion(ownerCtx, workspace.id, space.key, page.id, 3);
     expect(current.contentJson).toEqual(doc("one"));
     expect(current.message).toBe("Restored version 1");
   });
@@ -306,15 +319,15 @@ describe("drafts, publish and versions", () => {
   it("view-only cannot draft or publish", async () => {
     const { owner, viewer, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
-    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
     const viewerCtx = ctx(viewer, "member");
 
+    await expect(saveDraft(viewerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("nope") })).rejects.toThrow(
+      ForbiddenError,
+    );
     await expect(
-      service.saveDraft(viewerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("nope") }),
-    ).rejects.toThrow(ForbiddenError);
-    await expect(
-      service.publish(viewerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("nope"), baseVersionId: null }),
+      publish(viewerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("nope"), baseVersionId: null }),
     ).rejects.toThrow(ForbiddenError);
   });
 });
@@ -323,26 +336,26 @@ describe("page comments", () => {
   it("page-level and anchored comments with replies; view-only can comment", async () => {
     const { owner, viewer, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
-    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
 
-    const root = await service.addPageComment(ctx(viewer, "member"), workspace.id, space.key, page.id, {
+    const root = await addPageComment(ctx(viewer, "member"), workspace.id, space.key, page.id, {
       bodyText: "Is this right?",
       anchor: { from: 0, to: 12, quote: "Is this right" },
     });
     expect(root.anchor).toEqual({ from: 0, to: 12, quote: "Is this right" });
     expect(root.resolved).toBe(false);
 
-    const reply = await service.addPageComment(ownerCtx, workspace.id, space.key, page.id, {
+    const reply = await addPageComment(ownerCtx, workspace.id, space.key, page.id, {
       parentCommentId: root.id,
       bodyText: "Yes it is",
     });
     expect(reply.parentCommentId).toBe(root.id);
-    await expect(
-      service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: reply.id, bodyText: "no" }),
-    ).rejects.toThrow(ValidationError);
+    await expect(addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: reply.id, bodyText: "no" })).rejects.toThrow(
+      ValidationError,
+    );
 
-    const tree = await service.listPageComments(ownerCtx, workspace.id, space.key, page.id);
+    const tree = await listPageComments(ownerCtx, workspace.id, space.key, page.id);
     expect(tree).toHaveLength(1);
     expect(tree[0]?.replies).toHaveLength(1);
     expect(tree[0]?.replies[0]?.author).toBe(owner.name);
@@ -351,14 +364,14 @@ describe("page comments", () => {
   it("rejects comment attachment ids that do not belong to the page", async () => {
     const { owner, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
 
     await expect(
-      service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { bodyText: "x", attachmentIds: [randomUUID()] }),
+      addPageComment(ownerCtx, workspace.id, space.key, page.id, { bodyText: "x", attachmentIds: [randomUUID()] }),
     ).rejects.toThrow(NotFoundError);
 
     // A real attachment, but one that belongs to another page.
-    const other = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Other" });
+    const other = await createPage(ownerCtx, workspace.id, space.key, { title: "Other" });
     const [row] = await testDb
       .insert(attachments)
       .values({
@@ -372,12 +385,12 @@ describe("page comments", () => {
         status: "ready",
       })
       .returning({ id: attachments.id });
-    await expect(
-      service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { bodyText: "x", attachmentIds: [row.id] }),
-    ).rejects.toThrow(NotFoundError);
+    await expect(addPageComment(ownerCtx, workspace.id, space.key, page.id, { bodyText: "x", attachmentIds: [row.id] })).rejects.toThrow(
+      NotFoundError,
+    );
 
     // On the page the file actually belongs to, the same id is accepted.
-    const comment = await service.addPageComment(ownerCtx, workspace.id, space.key, other.id, { bodyText: "x", attachmentIds: [row.id] });
+    const comment = await addPageComment(ownerCtx, workspace.id, space.key, other.id, { bodyText: "x", attachmentIds: [row.id] });
     expect(comment.id).toBeDefined();
   });
 
@@ -387,10 +400,10 @@ describe("page comments", () => {
     const memberCtx = ctx(member, "member");
     const mia = await createUser({ name: "Mia" });
     await createMembership({ workspaceId: workspace.id, userId: mia.id, role: "member" });
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
 
-    const root = await service.addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "@Mia please look" });
-    const reply = await service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: root.id, bodyText: "ok" });
+    const root = await addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "@Mia please look" });
+    const reply = await addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: root.id, bodyText: "ok" });
 
     const rows = await testDb
       .select({
@@ -422,29 +435,29 @@ describe("page comments", () => {
     const { owner, member, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
     const memberCtx = ctx(member, "member");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
 
-    const comment = await service.addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "first" });
+    const comment = await addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "first" });
     await expect(
-      service.updatePageComment(ownerCtx, workspace.id, space.key, page.id, comment.id, { bodyText: "nope", bodyJson: null }),
+      updatePageComment(ownerCtx, workspace.id, space.key, page.id, comment.id, { bodyText: "nope", bodyJson: null }),
     ).rejects.toThrow(ForbiddenError);
 
-    const edited = await service.updatePageComment(memberCtx, workspace.id, space.key, page.id, comment.id, {
+    const edited = await updatePageComment(memberCtx, workspace.id, space.key, page.id, comment.id, {
       bodyText: "first, edited",
       bodyJson: null,
     });
     expect(edited.editedAt).not.toBeNull();
 
-    await expect(service.deletePageComment(ownerCtx, workspace.id, space.key, page.id, comment.id)).resolves.toBeUndefined();
-    expect(await service.listPageComments(ownerCtx, workspace.id, space.key, page.id)).toHaveLength(0);
+    await expect(deletePageComment(ownerCtx, workspace.id, space.key, page.id, comment.id)).resolves.toBeUndefined();
+    expect(await listPageComments(ownerCtx, workspace.id, space.key, page.id)).toHaveLength(0);
 
-    const second = await service.addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "second" });
-    const reply = await service.addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: second.id, bodyText: "r" });
-    await expect(service.resolvePageComment(ownerCtx, workspace.id, space.key, page.id, reply.id, true)).rejects.toThrow(ValidationError);
-    await service.resolvePageComment(memberCtx, workspace.id, space.key, page.id, second.id, true);
-    expect((await service.listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(true);
-    await service.resolvePageComment(ownerCtx, workspace.id, space.key, page.id, second.id, false);
-    expect((await service.listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(false);
+    const second = await addPageComment(memberCtx, workspace.id, space.key, page.id, { bodyText: "second" });
+    const reply = await addPageComment(ownerCtx, workspace.id, space.key, page.id, { parentCommentId: second.id, bodyText: "r" });
+    await expect(resolvePageComment(ownerCtx, workspace.id, space.key, page.id, reply.id, true)).rejects.toThrow(ValidationError);
+    await resolvePageComment(memberCtx, workspace.id, space.key, page.id, second.id, true);
+    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(true);
+    await resolvePageComment(ownerCtx, workspace.id, space.key, page.id, second.id, false);
+    expect((await listPageComments(ownerCtx, workspace.id, space.key, page.id))[0]?.resolved).toBe(false);
   });
 });
 
@@ -453,22 +466,22 @@ describe("templates", () => {
     const { owner, member, workspace, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
 
-    const listed = await service.listTemplates(ownerCtx, workspace.id);
+    const listed = await listTemplates(ownerCtx, workspace.id);
     expect(listed.map((t) => t.name)).toEqual(["Decision record", "Meeting notes", "Spec", "Sprint retro"]);
     expect(listed.every((t) => t.isBuiltin)).toBe(true);
 
     await expect(
-      service.createTemplate(ctx(member, "member"), workspace.id, { name: "Custom", description: null, contentJson: null }),
+      createTemplate(ctx(member, "member"), workspace.id, { name: "Custom", description: null, contentJson: null }),
     ).rejects.toThrow(ForbiddenError);
 
-    const created = await service.createTemplate(ownerCtx, workspace.id, {
+    const created = await createTemplate(ownerCtx, workspace.id, {
       name: "Release notes",
       description: "Per release",
       contentJson: null,
     });
     expect(created.isBuiltin).toBe(false);
 
-    const again = await service.listTemplates(ownerCtx, workspace.id);
+    const again = await listTemplates(ownerCtx, workspace.id);
     expect(again).toHaveLength(5);
     expect(again.map((t) => t.isBuiltin)).toEqual([true, true, true, true, false]);
     expect(again[4]?.name).toBe("Release notes");
@@ -479,8 +492,8 @@ describe("issue refs and backlinks", () => {
   async function pageWithRefs(ownerCtx: Ctx, workspaceId: string, spaceKey: string) {
     const project = await createProject({ workspaceId, key: "ENG" });
     const issue = await createIssue({ projectId: project.id, number: 42, reporterId: ownerCtx.userId, title: "Fix login" });
-    const page = await service.createPage(ownerCtx, workspaceId, spaceKey, { title: "Status" });
-    await service.publish(ownerCtx, workspaceId, spaceKey, page.id, {
+    const page = await createPage(ownerCtx, workspaceId, spaceKey, { title: "Status" });
+    await publish(ownerCtx, workspaceId, spaceKey, page.id, {
       title: "Status",
       message: null,
       baseVersionId: null,
@@ -554,9 +567,9 @@ describe("issue refs and backlinks", () => {
     const ownerCtx = ctx(owner, "owner");
     const { page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
 
-    const [version] = await service.listVersions(ownerCtx, workspace.id, space.key, page.id);
+    const [version] = await listVersions(ownerCtx, workspace.id, space.key, page.id);
     expect(version).toBeDefined();
-    await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+    await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Status",
       message: null,
       baseVersionId: version?.id ?? null,
@@ -572,26 +585,26 @@ describe("issue refs and backlinks", () => {
     const ownerCtx = ctx(owner, "owner");
     const { issue, page } = await pageWithRefs(ownerCtx, workspace.id, space.key);
 
-    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toEqual([{ pageId: page.id, spaceKey: "ENG", title: "Status" }]);
+    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toEqual([{ pageId: page.id, spaceKey: "ENG", title: "Status" }]);
     // A plain member with view access can still see the backlink.
-    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
-    expect(await service.issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(1);
+    await setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+    expect(await issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(1);
 
     // Outside the workspace the issue is not found (existence not revealed).
-    await expect(service.issueBacklinks(ctx(outsider, "owner", otherWorkspace.id), workspace.id, issue.id)).rejects.toThrow(NotFoundError);
-    await expect(service.issueBacklinks(ownerCtx, workspace.id, randomUUID())).rejects.toThrow(NotFoundError);
+    await expect(issueBacklinks(ctx(outsider, "owner", otherWorkspace.id), workspace.id, issue.id)).rejects.toThrow(NotFoundError);
+    await expect(issueBacklinks(ownerCtx, workspace.id, randomUUID())).rejects.toThrow(NotFoundError);
 
     // Archived pages do not backlink.
-    await service.archivePage(ownerCtx, workspace.id, space.key, page.id);
-    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(0);
-    await service.restorePage(ownerCtx, workspace.id, space.key, page.id);
-    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
+    await archivePage(ownerCtx, workspace.id, space.key, page.id);
+    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(0);
+    await restorePage(ownerCtx, workspace.id, space.key, page.id);
+    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
 
     // Without space access the page is hidden even from a workspace member.
-    await service.updateSpace(ownerCtx, workspace.id, space.key, { defaultAccess: "none" });
-    await service.removeSpaceMember(ownerCtx, workspace.id, space.key, viewer.id);
-    expect(await service.issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(0);
-    expect(await service.issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
+    await updateSpace(ownerCtx, workspace.id, space.key, { defaultAccess: "none" });
+    await removeSpaceMember(ownerCtx, workspace.id, space.key, viewer.id);
+    expect(await issueBacklinks(ctx(viewer, "member"), workspace.id, issue.id)).toHaveLength(0);
+    expect(await issueBacklinks(ownerCtx, workspace.id, issue.id)).toHaveLength(1);
   });
 });
 
@@ -604,8 +617,8 @@ describe("actions", () => {
     expect(created.ok).toBe(true);
     if (!created.ok) return;
 
-    const pageA = await service.createPage(ownerCtx, workspace.id, space.key, { title: "A" });
-    const pageB = await service.createPage(ownerCtx, workspace.id, space.key, { title: "B" });
+    const pageA = await createPage(ownerCtx, workspace.id, space.key, { title: "A" });
+    const pageB = await createPage(ownerCtx, workspace.id, space.key, { title: "B" });
     const moved = await movePageAction({
       workspaceId: workspace.id,
       spaceKey: space.key,
@@ -614,7 +627,7 @@ describe("actions", () => {
       beforeId: pageA.id,
     });
     expect(moved.ok).toBe(true);
-    const tree = await service.listTree(ownerCtx, workspace.id, space.key);
+    const tree = await listTree(ownerCtx, workspace.id, space.key);
     expect(tree.map((row) => row.title)).toEqual(["B", "A"]);
   });
 });
@@ -623,9 +636,9 @@ describe("page view reads", () => {
   it("getPage returns the current version, editor, ancestors, and canEdit", async () => {
     const { owner, member, viewer, workspace, space, ctx, outsiderCtx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const parent = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Parent" });
-    const child = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Child", parentId: parent.id });
-    const published = await service.publish(ownerCtx, workspace.id, space.key, child.id, {
+    const parent = await createPage(ownerCtx, workspace.id, space.key, { title: "Parent" });
+    const child = await createPage(ownerCtx, workspace.id, space.key, { title: "Child", parentId: parent.id });
+    const published = await publish(ownerCtx, workspace.id, space.key, child.id, {
       title: "Child",
       contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello world" }] }] },
       message: null,
@@ -633,7 +646,7 @@ describe("page view reads", () => {
     });
     expect(published.versionNumber).toBe(1);
 
-    const view = await service.getPage(ownerCtx, workspace.id, space.key, child.id);
+    const view = await getPage(ownerCtx, workspace.id, space.key, child.id);
     expect(view.title).toBe("Child");
     expect(view.versionNumber).toBe(1);
     expect(view.contentText).toContain("Hello world");
@@ -643,11 +656,11 @@ describe("page view reads", () => {
     expect(view.hasDraft).toBe(false);
 
     // The space default is "edit"; a view-only member row must drop edit rights.
-    await service.setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
-    const viewerView = await service.getPage(ctx(viewer, "member"), workspace.id, space.key, child.id);
+    await setSpaceMember(ownerCtx, workspace.id, space.key, viewer.id, "view");
+    const viewerView = await getPage(ctx(viewer, "member"), workspace.id, space.key, child.id);
     expect(viewerView.canEdit).toBe(false);
-    expect((await service.getPage(ctx(member, "member"), workspace.id, space.key, child.id)).canEdit).toBe(true);
-    await expect(service.getPage(outsiderCtx, workspace.id, space.key, child.id)).rejects.toThrow(NotFoundError);
+    expect((await getPage(ctx(member, "member"), workspace.id, space.key, child.id)).canEdit).toBe(true);
+    await expect(getPage(outsiderCtx, workspace.id, space.key, child.id)).rejects.toThrow(NotFoundError);
   });
 
   it("getPage surfaces referenced issues with live status", async () => {
@@ -655,8 +668,8 @@ describe("page view reads", () => {
     const ownerCtx = ctx(owner, "owner");
     const project = await createProject({ workspaceId: workspace.id, key: "ENG", name: "Engineering" });
     const issue = await createIssue({ projectId: project.id, reporterId: owner.id, title: "Ship the wiki" });
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Ref page" });
-    await service.publish(ownerCtx, workspace.id, space.key, page.id, {
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Ref page" });
+    await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Ref page",
       contentJson: {
         type: "doc",
@@ -666,50 +679,50 @@ describe("page view reads", () => {
       baseVersionId: null,
     });
 
-    const view = await service.getPage(ownerCtx, workspace.id, space.key, page.id);
+    const view = await getPage(ownerCtx, workspace.id, space.key, page.id);
     expect(view.issueRefs).toEqual([{ projectKey: "ENG", number: issue.number }]);
     expect(view.issues).toHaveLength(1);
     expect(view.issues[0]).toMatchObject({ key: `ENG-${issue.number}`, status: "todo" });
 
     await db.update(issues).set({ status: "done" }).where(eq(issues.id, issue.id));
-    expect((await service.getPage(ownerCtx, workspace.id, space.key, page.id)).issues[0]?.status).toBe("done");
+    expect((await getPage(ownerCtx, workspace.id, space.key, page.id)).issues[0]?.status).toBe("done");
   });
 
   it("recentPages orders by update time, skips archived, and respects space access", async () => {
     const { owner, viewer, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const a = await service.createPage(ownerCtx, workspace.id, space.key, { title: "A" });
-    const prod = await service.createSpace(ownerCtx, workspace.id, { key: "PROD", name: "Product" });
-    await service.createPage(ownerCtx, workspace.id, prod.key, { title: "B" });
+    const a = await createPage(ownerCtx, workspace.id, space.key, { title: "A" });
+    const prod = await createSpace(ownerCtx, workspace.id, { key: "PROD", name: "Product" });
+    await createPage(ownerCtx, workspace.id, prod.key, { title: "B" });
     await db.update(pages).set({ updatedAt: now() }).where(eq(pages.id, a.id));
 
-    const recent = await service.recentPages(ownerCtx, workspace.id, 10);
+    const recent = await recentPages(ownerCtx, workspace.id, 10);
     expect(recent.map((row) => row.title)).toEqual(["A", "B"]);
     expect(recent[0]?.spaceKey).toBe(space.key);
     expect(recent[0]?.editorName).toBeNull();
 
-    const archivedPage = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Z" });
+    const archivedPage = await createPage(ownerCtx, workspace.id, space.key, { title: "Z" });
     await db.update(pages).set({ updatedAt: now() }).where(eq(pages.id, archivedPage.id));
-    await service.archivePage(ownerCtx, workspace.id, space.key, archivedPage.id);
-    expect((await service.recentPages(ownerCtx, workspace.id, 10)).map((row) => row.title)).not.toContain("Z");
+    await archivePage(ownerCtx, workspace.id, space.key, archivedPage.id);
+    expect((await recentPages(ownerCtx, workspace.id, 10)).map((row) => row.title)).not.toContain("Z");
 
-    await service.updateSpace(ownerCtx, workspace.id, prod.key, { defaultAccess: "none" });
-    expect((await service.recentPages(ownerCtx, workspace.id, 10)).map((row) => row.title)).toContain("B");
-    expect((await service.recentPages(ctx(viewer, "member"), workspace.id, 10)).map((row) => row.title)).toEqual(["A"]);
+    await updateSpace(ownerCtx, workspace.id, prod.key, { defaultAccess: "none" });
+    expect((await recentPages(ownerCtx, workspace.id, 10)).map((row) => row.title)).toContain("B");
+    expect((await recentPages(ctx(viewer, "member"), workspace.id, 10)).map((row) => row.title)).toEqual(["A"]);
   });
 
   it("listMyDrafts returns only the caller's drafts", async () => {
     const { owner, member, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
-    const page = await service.createPage(ownerCtx, workspace.id, space.key, { title: "Page" });
-    await service.saveDraft(ctx(member, "member"), workspace.id, space.key, page.id, {
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Page" });
+    await saveDraft(ctx(member, "member"), workspace.id, space.key, page.id, {
       title: "Draft title",
       contentJson: { type: "doc", content: [] },
       baseVersionId: null,
     });
 
-    expect(await service.listMyDrafts(ownerCtx, workspace.id)).toHaveLength(0);
-    const drafts = await service.listMyDrafts(ctx(member, "member"), workspace.id);
+    expect(await listMyDrafts(ownerCtx, workspace.id)).toHaveLength(0);
+    const drafts = await listMyDrafts(ctx(member, "member"), workspace.id);
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toMatchObject({
       pageId: page.id,
@@ -726,13 +739,13 @@ describe("page view reads", () => {
     const { owner, outsider, workspace, otherWorkspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
     const outsiderCtx = ctx(outsider, "owner", otherWorkspace.id);
-    const foreignSpace = await service.createSpace(outsiderCtx, otherWorkspace.id, { key: "FOO", name: "Foo" });
+    const foreignSpace = await createSpace(outsiderCtx, otherWorkspace.id, { key: "FOO", name: "Foo" });
 
     await db.insert(stars).values({ userId: owner.id, targetType: "space", targetId: space.id });
     await db.insert(stars).values({ userId: owner.id, targetType: "space", targetId: foreignSpace.id });
 
-    expect(await service.starredSpaceIds(ownerCtx, workspace.id)).toEqual([space.id]);
-    await expect(service.starredSpaceIds(outsiderCtx, workspace.id)).rejects.toThrow(NotFoundError);
+    expect(await starredSpaceIds(ownerCtx, workspace.id)).toEqual([space.id]);
+    await expect(starredSpaceIds(outsiderCtx, workspace.id)).rejects.toThrow(NotFoundError);
   });
 });
 

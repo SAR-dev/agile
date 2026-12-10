@@ -4,7 +4,10 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import type { WikiTemplate } from "@/components/wiki/template-picker";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import * as wikiService from "@/lib/wiki/service";
+import { listTree } from "@/lib/wiki/pages";
+import { getSpace } from "@/lib/wiki/spaces";
+import { listTemplates } from "@/lib/wiki/templates";
+import type { PageNode } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { type OverviewPage, SpaceOverviewClient } from "./space-overview-client";
 
@@ -25,9 +28,9 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const [space, tree, templates, nav, tc, locale] = await Promise.all([
-    wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
-    wikiService.listTree(ctx, workspace.id, spaceParam).catch(() => [] as wikiService.PageNode[]),
-    wikiService.listTemplates(ctx, workspace.id),
+    getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
+    listTree(ctx, workspace.id, spaceParam).catch(() => [] as PageNode[]),
+    listTemplates(ctx, workspace.id),
     getTranslations("nav"),
     getTranslations("common"),
     getLocale(),

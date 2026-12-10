@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import type { AccessRole, SpaceMember } from "@/components/wiki/space-access-table";
 import { getCtx } from "@/lib/permissions/ctx";
-import * as wikiService from "@/lib/wiki/service";
+import { getSpace } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SpaceSettingsClient } from "./space-settings-client";
 
@@ -18,7 +18,7 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const space = await wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound());
+  const space = await getSpace(ctx, workspace.id, spaceParam).catch(() => notFound());
   const nav = await getTranslations("nav");
 
   const canManage = workspace.role === "owner" || space.access === "admin";

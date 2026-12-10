@@ -13,7 +13,8 @@ import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import * as issueService from "@/lib/issues/service";
 import { assertCan } from "@/lib/permissions/can";
-import * as wikiService from "@/lib/wiki/service";
+import { getPage } from "@/lib/wiki/pages";
+import { getSpace } from "@/lib/wiki/spaces";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -132,8 +133,8 @@ export async function assistPageSummaryAction(input: unknown): Promise<ActionRes
     const ctx = await requireCtx();
     assertCan(ctx, "ai:use", { workspaceId: data.workspaceId });
     const [space, page] = await Promise.all([
-      wikiService.getSpace(ctx, data.workspaceId, data.spaceKey),
-      wikiService.getPage(ctx, data.workspaceId, data.spaceKey, data.pageId),
+      getSpace(ctx, data.workspaceId, data.spaceKey),
+      getPage(ctx, data.workspaceId, data.spaceKey, data.pageId),
     ]);
     assertCan(ctx, "page:edit", { workspaceId: data.workspaceId, spaceAccess: space.access });
     await checkRateLimit(`ai:use:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);

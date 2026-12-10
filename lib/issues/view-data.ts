@@ -12,7 +12,8 @@ import * as issueService from "@/lib/issues/service";
 import { type Ctx, can } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
-import * as wikiService from "@/lib/wiki/service";
+import { issueBacklinks } from "@/lib/wiki/pages";
+import type { PageBacklinkView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 
 /**
@@ -92,7 +93,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     issueService.listIssues(ctx, workspace.id, project.key),
     listForIssue(ctx, workspace.id, key).catch(() => []),
     listAttachmentsForIssue(ctx, issue.id).catch(() => []),
-    wikiService.issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as wikiService.PageBacklinkView[]),
+    issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
     aiSettings.getSettings(workspace.id),
   ]);
 

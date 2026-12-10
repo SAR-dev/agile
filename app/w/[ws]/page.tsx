@@ -21,7 +21,8 @@ import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
-import * as wikiService from "@/lib/wiki/service";
+import { recentPages as loadRecentPages, starredSpaceIds as loadStarredSpaceIds } from "@/lib/wiki/pages";
+import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { HomeActions } from "./home-actions-client";
 
@@ -41,10 +42,10 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     projectService.listForWorkspace(ctx, workspace.id),
     issueService.listIssues(ctx, workspace.id),
     notificationService.listForWorkspace(ctx, workspace.id),
-    wikiService.listSpaces(ctx, workspace.id),
-    wikiService.recentPages(ctx, workspace.id, 6),
+    listSpaces(ctx, workspace.id),
+    loadRecentPages(ctx, workspace.id, 6),
     projectService.starredProjectIds(ctx, workspace.id),
-    wikiService.starredSpaceIds(ctx, workspace.id),
+    loadStarredSpaceIds(ctx, workspace.id),
     listActiveForWorkspace(ctx, workspace.id),
   ]);
 

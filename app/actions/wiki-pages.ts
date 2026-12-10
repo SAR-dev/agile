@@ -1,17 +1,21 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
+import { archivePage, createPage, issueBacklinks, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
 import * as schemas from "@/lib/wiki/schemas";
-import * as service from "@/lib/wiki/service";
+import { createTemplate, listTemplates } from "@/lib/wiki/templates";
+import type { DraftView, PageBacklinkView, PageNode, PublishResult, TemplateView, VersionDetail, VersionView } from "@/lib/wiki/types";
+import { getVersion, listVersions, restoreVersion } from "@/lib/wiki/versions";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 /* --------------------------------- page tree --------------------------------- */
 
-export async function listTreeAction(input: unknown): Promise<ActionResult<service.PageNode[]>> {
+export async function listTreeAction(input: unknown): Promise<ActionResult<PageNode[]>> {
   return runAction(async () => {
     const data = schemas.spaceScope.parse(input);
     const ctx = await requireCtx();
-    return service.listTree(ctx, data.workspaceId, data.spaceKey);
+    return listTree(ctx, data.workspaceId, data.spaceKey);
   });
 }
 
@@ -19,7 +23,7 @@ export async function createPageAction(input: unknown): Promise<ActionResult<{ i
   return runAction(async () => {
     const data = schemas.createPageSchema.parse(input);
     const ctx = await requireCtx();
-    const created = await service.createPage(ctx, data.workspaceId, data.spaceKey, data);
+    const created = await createPage(ctx, data.workspaceId, data.spaceKey, data);
     refreshWorkspacePages();
     return created;
   });
@@ -29,7 +33,7 @@ export async function renamePageAction(input: unknown): Promise<ActionResult<nul
   return runAction(async () => {
     const data = schemas.renamePageSchema.parse(input);
     const ctx = await requireCtx();
-    await service.renamePage(ctx, data.workspaceId, data.spaceKey, data.pageId, data.title);
+    await renamePage(ctx, data.workspaceId, data.spaceKey, data.pageId, data.title);
     refreshWorkspacePages();
     return null;
   });
@@ -39,7 +43,7 @@ export async function movePageAction(input: unknown): Promise<ActionResult<null>
   return runAction(async () => {
     const data = schemas.movePageSchema.parse(input);
     const ctx = await requireCtx();
-    await service.movePage(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
+    await movePage(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
     refreshWorkspacePages();
     return null;
   });
@@ -49,7 +53,7 @@ export async function archivePageAction(input: unknown): Promise<ActionResult<nu
   return runAction(async () => {
     const data = schemas.archivePageSchema.parse(input);
     const ctx = await requireCtx();
-    await service.archivePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    await archivePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
     refreshWorkspacePages();
     return null;
   });
@@ -59,7 +63,7 @@ export async function restorePageAction(input: unknown): Promise<ActionResult<nu
   return runAction(async () => {
     const data = schemas.restorePageSchema.parse(input);
     const ctx = await requireCtx();
-    await service.restorePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    await restorePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
     refreshWorkspacePages();
     return null;
   });
@@ -67,11 +71,11 @@ export async function restorePageAction(input: unknown): Promise<ActionResult<nu
 
 /* ------------------------------- drafts & versions ------------------------------ */
 
-export async function getDraftAction(input: unknown): Promise<ActionResult<service.DraftView | null>> {
+export async function getDraftAction(input: unknown): Promise<ActionResult<DraftView | null>> {
   return runAction(async () => {
     const data = schemas.discardDraftSchema.parse(input);
     const ctx = await requireCtx();
-    return service.getDraft(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    return getDraft(ctx, data.workspaceId, data.spaceKey, data.pageId);
   });
 }
 
@@ -79,7 +83,7 @@ export async function saveDraftAction(input: unknown): Promise<ActionResult<null
   return runAction(async () => {
     const data = schemas.saveDraftSchema.parse(input);
     const ctx = await requireCtx();
-    await service.saveDraft(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
+    await saveDraft(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
     return null;
   });
 }
@@ -88,42 +92,42 @@ export async function discardDraftAction(input: unknown): Promise<ActionResult<n
   return runAction(async () => {
     const data = schemas.discardDraftSchema.parse(input);
     const ctx = await requireCtx();
-    await service.discardDraft(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    await discardDraft(ctx, data.workspaceId, data.spaceKey, data.pageId);
     return null;
   });
 }
 
-export async function publishAction(input: unknown): Promise<ActionResult<service.PublishResult>> {
+export async function publishAction(input: unknown): Promise<ActionResult<PublishResult>> {
   return runAction(async () => {
     const data = schemas.publishSchema.parse(input);
     const ctx = await requireCtx();
-    const result = await service.publish(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
+    const result = await publish(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
     refreshWorkspacePages();
     return result;
   });
 }
 
-export async function listVersionsAction(input: unknown): Promise<ActionResult<service.VersionView[]>> {
+export async function listVersionsAction(input: unknown): Promise<ActionResult<VersionView[]>> {
   return runAction(async () => {
     const data = schemas.discardDraftSchema.parse(input);
     const ctx = await requireCtx();
-    return service.listVersions(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    return listVersions(ctx, data.workspaceId, data.spaceKey, data.pageId);
   });
 }
 
-export async function getVersionAction(input: unknown): Promise<ActionResult<service.VersionDetail>> {
+export async function getVersionAction(input: unknown): Promise<ActionResult<VersionDetail>> {
   return runAction(async () => {
     const data = schemas.restoreVersionSchema.parse(input);
     const ctx = await requireCtx();
-    return service.getVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
+    return getVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
   });
 }
 
-export async function restoreVersionAction(input: unknown): Promise<ActionResult<service.PublishResult>> {
+export async function restoreVersionAction(input: unknown): Promise<ActionResult<PublishResult>> {
   return runAction(async () => {
     const data = schemas.restoreVersionSchema.parse(input);
     const ctx = await requireCtx();
-    const result = await service.restoreVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
+    const result = await restoreVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
     refreshWorkspacePages();
     return result;
   });
@@ -131,29 +135,29 @@ export async function restoreVersionAction(input: unknown): Promise<ActionResult
 
 /* --------------------------------- issue refs --------------------------------- */
 
-export async function issueBacklinksAction(input: unknown): Promise<ActionResult<service.PageBacklinkView[]>> {
+export async function issueBacklinksAction(input: unknown): Promise<ActionResult<PageBacklinkView[]>> {
   return runAction(async () => {
     const data = schemas.issueBacklinksSchema.parse(input);
     const ctx = await requireCtx();
-    return service.issueBacklinks(ctx, data.workspaceId, data.issueId);
+    return issueBacklinks(ctx, data.workspaceId, data.issueId);
   });
 }
 
 /* ---------------------------------- templates --------------------------------- */
 
-export async function listTemplatesAction(input: unknown): Promise<ActionResult<service.TemplateView[]>> {
+export async function listTemplatesAction(input: unknown): Promise<ActionResult<TemplateView[]>> {
   return runAction(async () => {
     const data = schemas.scope.parse(input);
     const ctx = await requireCtx();
-    return service.listTemplates(ctx, data.workspaceId);
+    return listTemplates(ctx, data.workspaceId);
   });
 }
 
-export async function createTemplateAction(input: unknown): Promise<ActionResult<service.TemplateView>> {
+export async function createTemplateAction(input: unknown): Promise<ActionResult<TemplateView>> {
   return runAction(async () => {
     const data = schemas.createTemplateSchema.parse(input);
     const ctx = await requireCtx();
-    const created = await service.createTemplate(ctx, data.workspaceId, data);
+    const created = await createTemplate(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return created;
   });

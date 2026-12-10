@@ -5,7 +5,11 @@ import * as aiSettings from "@/lib/ai/settings-service";
 import { formatDate } from "@/lib/format/date";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
-import * as wikiService from "@/lib/wiki/service";
+import { getDraft } from "@/lib/wiki/drafts";
+import { getPage, listTree } from "@/lib/wiki/pages";
+import { getSpace } from "@/lib/wiki/spaces";
+import { listTemplates } from "@/lib/wiki/templates";
+import type { PageNode, TemplateView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { PageEditorClient } from "./page-editor-client";
 
@@ -25,11 +29,11 @@ export default async function WikiPageEditor({
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const [space, page, tree, draft, templates] = await Promise.all([
-    wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
-    wikiService.getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
-    wikiService.listTree(ctx, workspace.id, spaceParam).catch(() => [] as wikiService.PageNode[]),
-    wikiService.getDraft(ctx, workspace.id, spaceParam, pageId),
-    wikiService.listTemplates(ctx, workspace.id).catch(() => [] as wikiService.TemplateView[]),
+    getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
+    getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
+    listTree(ctx, workspace.id, spaceParam).catch(() => [] as PageNode[]),
+    getDraft(ctx, workspace.id, spaceParam, pageId),
+    listTemplates(ctx, workspace.id).catch(() => [] as TemplateView[]),
   ]);
   if (!page.canEdit) notFound();
   const aiConfig = await aiSettings.getSettings(workspace.id);

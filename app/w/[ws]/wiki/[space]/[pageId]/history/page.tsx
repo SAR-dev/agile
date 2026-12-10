@@ -3,7 +3,10 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDateTime } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import * as wikiService from "@/lib/wiki/service";
+import { getPage } from "@/lib/wiki/pages";
+import { getSpace } from "@/lib/wiki/spaces";
+import type { VersionView } from "@/lib/wiki/types";
+import { listVersions } from "@/lib/wiki/versions";
 import * as workspaceService from "@/lib/workspaces/service";
 import { HistoryClient, type HistoryVersion } from "./history-client";
 
@@ -23,9 +26,9 @@ export default async function WikiPageHistory({
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
   const [space, page, versions] = await Promise.all([
-    wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
-    wikiService.getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
-    wikiService.listVersions(ctx, workspace.id, spaceParam, pageId).catch(() => [] as wikiService.VersionView[]),
+    getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
+    getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
+    listVersions(ctx, workspace.id, spaceParam, pageId).catch(() => [] as VersionView[]),
   ]);
   const [t, nav, locale] = await Promise.all([getTranslations("wikiPage"), getTranslations("nav"), getLocale()]);
 
