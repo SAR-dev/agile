@@ -50,11 +50,11 @@ test("D5: project key rules are enforced, and a project can be edited and archiv
 
   await page.goto(`/w/demo/p/${key}/settings`);
   const renamed = `${name} edited`;
-  await page.getByLabel("Name").fill(renamed);
+  await page.locator("#project-name").fill(renamed);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Project settings saved")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Name")).toHaveValue(renamed);
+  await expect(page.locator("#project-name")).toHaveValue(renamed);
 
   await page.getByRole("tab", { name: "Danger zone" }).click();
   await page.getByRole("button", { name: "Archive project" }).click();
