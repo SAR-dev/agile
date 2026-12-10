@@ -366,3 +366,15 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
   read, and token admin. `/api/v1/openapi.json` is generated from the route Zod schemas; usage
   documented in `docs/runbook.md`. Note: API-token auth is new attack surface — flag for manual
   security review before production tokens are issued.
+- **Phase 8 — Webhooks and automations.** `webhook_subscriptions` + `webhook_deliveries`
+  (migrations 0031–0032): owners manage endpoints/events at `/w/[ws]/settings/webhooks`; one
+  post-commit emit helper (`lib/webhooks/emit.ts`) records deliveries for issue
+  created/updated/status-changed, comment added, sprint completed, and page published, and the
+  worker's `webhook.deliver` job posts them with HMAC-SHA256 signatures, SSRF-guarded URLs
+  (no redirects, private targets need `AI_ALLOW_PRIVATE_NETWORK`), and bounded backoff retries
+  (5 attempts). `automation_rules` (trigger + JSON conditions/actions) run in the service layer
+  through the same validation path as UI writes — triggers issue created/status changed/
+  assigned, plus a daily due-date scan job (worker → `/api/jobs/automation-due`); actions set
+  status/fields (incl. custom), assign, comment as the rule owner, or call a webhook.
+  Automation writes never re-trigger rules (depth guard). Managed at
+  `/w/[ws]/settings/automations`.

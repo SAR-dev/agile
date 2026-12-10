@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { commentReactions, comments } from "@/db/schema/comments";
 import { issueWatchers } from "@/db/schema/issues";
 import { mentions } from "@/db/schema/notifications";
+import { fireCommentAdded } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -66,6 +67,7 @@ export async function create(
   if (written.parentAuthor) notices.push({ userId: written.parentAuthor, type: "replied" });
   for (const userId of written.watchers) if (!notified.has(userId)) notices.push({ userId, type: "commented" });
   await notifyAll(workspaceId, ctx.userId, issue.id, written.id, input.body, notices);
+  await fireCommentAdded(workspaceId, { issueKey: key, commentId: written.id, authorId: ctx.userId });
   return singleNode(written.id);
 }
 

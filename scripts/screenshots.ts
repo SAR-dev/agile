@@ -64,6 +64,8 @@ export const ROUTES: readonly string[] = [
   "/w/demo/settings/statuses",
   "/w/demo/settings/types",
   "/w/demo/settings/tokens",
+  "/w/demo/settings/webhooks",
+  "/w/demo/settings/automations",
   "/w/demo/settings/storage",
   "/w/demo/settings/ai",
 ];

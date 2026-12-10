@@ -4,6 +4,7 @@ import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { labels as L, projectFields } from "@/db/schema/projects";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { fireIssueUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
@@ -210,7 +211,15 @@ export async function update(
       payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
     });
   }
-  return getByKey(ctx, workspaceId, updatedKey);
+  const detail = await getByKey(ctx, workspaceId, updatedKey);
+  const statusChanged = !!targetStatus && targetStatus.id !== issue.statusId;
+  const assigned = input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId && !!input.assigneeId;
+  if (detail.updatedAt !== issue.updatedAt.toISOString()) {
+    await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned });
+    // Rules may have adjusted the issue further; return the freshest read.
+    return getByKey(ctx, workspaceId, updatedKey);
+  }
+  return detail;
 }
 
 export async function setStatus(ctx: Ctx, workspaceId: string, key: string, status: string): Promise<IssueDetail> {

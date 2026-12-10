@@ -160,6 +160,8 @@ function sidebarFor({
         item("statuses", t("statuses"), `${base}/settings/statuses`),
         item("types", t("types"), `${base}/settings/types`),
         item("tokens", t("tokens"), `${base}/settings/tokens`),
+        item("webhooks", t("webhooks"), `${base}/settings/webhooks`),
+        item("automations", t("automations"), `${base}/settings/automations`),
         item("storage", t("storage"), `${base}/settings/storage`),
         item("ai", t("ai"), `${base}/settings/ai`),
       ],

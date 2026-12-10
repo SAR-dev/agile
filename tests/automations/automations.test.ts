@@ -1,0 +1,211 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db/index";
+import { comments } from "@/db/schema/comments";
+import { scanDueDateRules } from "@/lib/automations/due-scan";
+import { type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
+import { createRule, deleteRule, listRules, updateRule } from "@/lib/automations/service";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { create } from "@/lib/issues/create";
+import { getByKey } from "@/lib/issues/read-model";
+import { update } from "@/lib/issues/update";
+import type { Ctx } from "@/lib/permissions/can";
+import { createIssue } from "../factories/issues";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+async function setup() {
+  const owner = await createUser();
+  const member = await createUser();
+  const workspace = await createWorkspace({ ownerId: owner.id });
+  await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+  const otherWorkspace = await createWorkspace({ ownerId: member.id });
+  const ctxFor = (userId: string, role: "owner" | "member", ws = workspace.id): Ctx => ({
+    userId,
+    memberships: new Map([[ws, role]]),
+    systemRole: "user",
+  });
+  return {
+    owner,
+    member,
+    workspace,
+    otherWorkspace,
+    project,
+    ownerCtx: ctxFor(owner.id, "owner"),
+    memberCtx: ctxFor(member.id, "member"),
+    outsiderCtx: ctxFor(member.id, "owner", otherWorkspace.id),
+  };
+}
+
+beforeEach(async () => {
+  await resetTestDb();
+});
+
+describe("condition evaluation", () => {
+  const issue: EvaluableIssue = {
+    status: "in_progress",
+    category: "doing",
+    type: "bug",
+    priority: "high",
+    assigneeId: "u1",
+    sprintId: null,
+    releaseId: null,
+    componentId: null,
+    dueDate: "2026-12-20",
+    labels: ["urgent"],
+    labelIds: ["l1"],
+    custom: { severity: "High" },
+  };
+
+  it("matches eq/neq/contains across fields, labels and custom fields", () => {
+    expect(matchesConditions(issue, [{ field: "type", op: "eq", value: "bug" }])).toBe(true);
+    expect(matchesConditions(issue, [{ field: "category", op: "neq", value: "done" }])).toBe(true);
+    expect(matchesConditions(issue, [{ field: "label", op: "contains", value: "urgent" }])).toBe(true);
+    expect(matchesConditions(issue, [{ field: "label", op: "eq", value: "l1" }])).toBe(true);
+    expect(matchesConditions(issue, [{ field: "custom:severity", op: "eq", value: "High" }])).toBe(true);
+    expect(matchesConditions(issue, [{ field: "type", op: "eq", value: "task" }])).toBe(false);
+    expect(matchesConditions(issue, [])).toBe(true);
+  });
+});
+
+describe("automation rules", () => {
+  it("manages rules owners-only and validates triggers/actions", async () => {
+    const s = await setup();
+    const created = await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Bug bumps priority",
+      trigger: "issue.created",
+      conditions: [{ field: "type", op: "eq", value: "bug" }],
+      actions: [{ type: "set_field", field: "priority", value: "high" }],
+    });
+    expect(created).toMatchObject({ name: "Bug bumps priority", enabled: true });
+
+    await expect(
+      createRule(s.memberCtx, s.workspace.id, {
+        name: "Nope",
+        trigger: "issue.created",
+        actions: [{ type: "assign", assigneeId: s.member.id }],
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(listRules(s.outsiderCtx, s.workspace.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "exploded", actions: [{ type: "assign", assigneeId: s.member.id }] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "issue.created", actions: [{ type: "teleport" }] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      createRule(s.ownerCtx, s.workspace.id, { name: "Bad", trigger: "issue.created", actions: [{ type: "set_status" }] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    const updated = await updateRule(s.ownerCtx, s.workspace.id, created.id, { enabled: false });
+    expect(updated.enabled).toBe(false);
+    await deleteRule(s.ownerCtx, s.workspace.id, created.id);
+    expect(await listRules(s.ownerCtx, s.workspace.id)).toEqual([]);
+  });
+
+  it("fires on issue creation and sets fields through the normal validation path", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Bugs are high priority",
+      trigger: "issue.created",
+      conditions: [{ field: "type", op: "eq", value: "bug" }],
+      actions: [{ type: "set_field", field: "priority", value: "high" }],
+    });
+
+    const bug = await create(s.ownerCtx, s.workspace.id, { title: "Broken", projectKey: "ENG", type: "bug" });
+    expect(bug.priority).toBe("high");
+    const task = await create(s.ownerCtx, s.workspace.id, { title: "Chore", projectKey: "ENG", type: "task" });
+    expect(task.priority).toBe("medium");
+  });
+
+  it("fires on status change to assign, and adds comments as the rule owner", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Triage assigns",
+      trigger: "issue.status_changed",
+      conditions: [{ field: "status", op: "eq", value: "in_progress" }],
+      actions: [{ type: "assign", assigneeId: s.member.id }],
+    });
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Welcome tasks",
+      trigger: "issue.created",
+      conditions: [{ field: "type", op: "eq", value: "task" }],
+      actions: [{ type: "add_comment", body: "Welcome aboard" }],
+    });
+
+    const created = await create(s.ownerCtx, s.workspace.id, { title: "Tasky", projectKey: "ENG", type: "task" });
+    const commentRows = await db.select().from(comments).where(eq(comments.issueId, created.id));
+    expect(commentRows).toHaveLength(1);
+    expect(commentRows[0]).toMatchObject({ bodyText: "Welcome aboard", authorId: s.owner.id });
+
+    const updated = await update(s.ownerCtx, s.workspace.id, created.key, { status: "in_progress" });
+    expect(updated.assignee?.id).toBe(s.member.id);
+  });
+
+  it("does not chain rules (automation writes never re-trigger)", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Start work",
+      trigger: "issue.created",
+      conditions: [],
+      actions: [{ type: "set_status", status: "in_progress" }],
+    });
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Bounce back",
+      trigger: "issue.status_changed",
+      conditions: [{ field: "status", op: "eq", value: "in_progress" }],
+      actions: [{ type: "set_status", status: "todo" }],
+    });
+
+    const created = await create(s.ownerCtx, s.workspace.id, { title: "Loopy", projectKey: "ENG", type: "task" });
+    const detail = await getByKey(s.ownerCtx, s.workspace.id, created.key);
+    expect(detail.status).toBe("in_progress");
+  });
+
+  it("scans due-date rules for issues inside their window only", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Nudge soon-due tasks",
+      trigger: "due_date_approaching",
+      conditions: [
+        { field: "dueWithinDays", op: "eq", value: 3 },
+        { field: "type", op: "eq", value: "task" },
+      ],
+      actions: [{ type: "add_comment", body: "Due soon" }],
+    });
+
+    const today = new Date();
+    const inWindow = new Date(today);
+    inWindow.setUTCDate(inWindow.getUTCDate() + 2);
+    const outWindow = new Date(today);
+    outWindow.setUTCDate(outWindow.getUTCDate() + 10);
+    const soon = await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Soon",
+      type: "task",
+      dueDate: inWindow.toISOString().slice(0, 10),
+    });
+    const later = await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Later",
+      type: "task",
+      dueDate: outWindow.toISOString().slice(0, 10),
+    });
+
+    const result = await scanDueDateRules(today);
+    expect(result.fired).toBe(1);
+    const soonComments = await db.select().from(comments).where(eq(comments.issueId, soon.id));
+    const laterComments = await db.select().from(comments).where(eq(comments.issueId, later.id));
+    expect(soonComments).toHaveLength(1);
+    expect(laterComments).toHaveLength(0);
+  });
+});

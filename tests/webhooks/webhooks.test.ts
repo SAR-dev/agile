@@ -1,0 +1,138 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db/index";
+import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
+import { decryptSecret } from "@/lib/auth/crypto";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { create } from "@/lib/issues/create";
+import type { Ctx } from "@/lib/permissions/can";
+import { deliverById } from "@/lib/webhooks/deliver";
+import { createSubscription, deleteSubscription, listSubscriptions, signPayload } from "@/lib/webhooks/service";
+import { validateWebhookUrl } from "@/lib/webhooks/url-guard";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+async function setup() {
+  const owner = await createUser();
+  const member = await createUser();
+  const workspace = await createWorkspace({ ownerId: owner.id });
+  await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+  const otherWorkspace = await createWorkspace({ ownerId: member.id });
+  const ctxFor = (userId: string, role: "owner" | "member", ws = workspace.id): Ctx => ({
+    userId,
+    memberships: new Map([[ws, role]]),
+    systemRole: "user",
+  });
+  return {
+    owner,
+    member,
+    workspace,
+    otherWorkspace,
+    project,
+    ownerCtx: ctxFor(owner.id, "owner"),
+    memberCtx: ctxFor(member.id, "member"),
+    outsiderCtx: ctxFor(member.id, "owner", otherWorkspace.id),
+  };
+}
+
+beforeEach(async () => {
+  await resetTestDb();
+});
+
+describe("webhook subscriptions", () => {
+  it("signs payloads with HMAC-SHA256", () => {
+    const signature = signPayload("s3cret", "hello");
+    expect(signature).toMatch(/^[0-9a-f]{64}$/);
+    expect(signPayload("s3cret", "hello")).toBe(signature);
+    expect(signPayload("other", "hello")).not.toBe(signature);
+  });
+
+  it("creates subscriptions with encrypted secrets, owners only", async () => {
+    const s = await setup();
+    const created = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    expect(created).toMatchObject({ url: "https://example.com/hook", events: ["issue.created"] });
+    const [row] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, created.id));
+    expect(row?.secret).not.toContain("agt");
+    // Stored secret round-trips through the AES-GCM box.
+    expect(decryptSecret(row?.secret ?? "")).toHaveLength(43);
+
+    expect((await listSubscriptions(s.ownerCtx, s.workspace.id)).map((sub) => sub.id)).toEqual([created.id]);
+    await expect(
+      createSubscription(s.memberCtx, s.workspace.id, { url: "https://example.com/hook", events: ["*"] }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(listSubscriptions(s.outsiderCtx, s.workspace.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(deleteSubscription(s.ownerCtx, s.otherWorkspace.id, created.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("rejects private-network targets, cleartext public URLs and unknown events", async () => {
+    const s = await setup();
+    // URL guard directly (dev env sets AI_ALLOW_PRIVATE_NETWORK=1 for local AI).
+    await expect(validateWebhookUrl("http://127.0.0.1:9000/hook", false)).rejects.toBeInstanceOf(ValidationError);
+    await expect(validateWebhookUrl("https://example.com/hook", false)).resolves.toBe("https://example.com/hook");
+    await expect(
+      createSubscription(s.ownerCtx, s.workspace.id, { url: "http://example.com/hook", events: ["issue.created"] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["nope"] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe("emission and delivery", () => {
+  it("records a pending delivery when a matching issue is created", async () => {
+    const s = await setup();
+    const sub = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/other", events: ["sprint.completed"] });
+
+    await create(s.ownerCtx, s.workspace.id, { title: "Hooked", projectKey: "ENG", type: "task" });
+
+    const rows = await db.select().from(webhookDeliveries);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ subscriptionId: sub.id, event: "issue.created", status: "pending", attempts: 0 });
+    expect(rows[0]?.payload).toMatchObject({ title: "Hooked" });
+  });
+
+  it("delivers with a verifiable signature and marks 2xx delivered", async () => {
+    const s = await setup();
+    const sub = await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    await create(s.ownerCtx, s.workspace.id, { title: "Hooked", projectKey: "ENG", type: "task" });
+    const [delivery] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.subscriptionId, sub.id));
+    const [stored] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, sub.id));
+
+    let seen: { url: string; headers: Record<string, string>; body: string } | null = null;
+    const result = await deliverById(delivery?.id ?? "", async (url, init) => {
+      seen = { url, headers: init.headers as Record<string, string>, body: String(init.body) };
+      return { status: 204 };
+    });
+    expect(result).toMatchObject({ status: "delivered", attempts: 1, lastStatusCode: 204 });
+    const captured = seen as unknown as { url: string; headers: Record<string, string>; body: string };
+    expect(captured.url).toBe("https://example.com/hook");
+    expect(captured.headers["x-agile-event"]).toBe("issue.created");
+    expect(captured.headers["x-agile-signature"]).toBe(`sha256=${signPayload(decryptSecret(stored?.secret ?? ""), captured.body)}`);
+    expect(JSON.parse(captured.body)).toMatchObject({ event: "issue.created", data: { title: "Hooked" } });
+  });
+
+  it("counts failed attempts and gives up at the cap", async () => {
+    const s = await setup();
+    await createSubscription(s.ownerCtx, s.workspace.id, { url: "https://example.com/hook", events: ["issue.created"] });
+    await create(s.ownerCtx, s.workspace.id, { title: "Hooked", projectKey: "ENG", type: "task" });
+    const [delivery] = await db.select().from(webhookDeliveries);
+    const failing = async () => ({ status: 500 });
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const result = await deliverById(delivery?.id ?? "", failing);
+      expect(result).toMatchObject({ status: "pending", attempts: attempt, lastStatusCode: 500 });
+    }
+    const last = await deliverById(delivery?.id ?? "", failing);
+    expect(last).toMatchObject({ status: "failed", attempts: 5 });
+    // Terminal rows are not retried.
+    const again = await deliverById(delivery?.id ?? "", failing);
+    expect(again).toMatchObject({ status: "failed", attempts: 5 });
+  });
+});

@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
 import { pageDrafts, pageIssueRefs, pages, pageVersions } from "@/db/schema/wiki";
+import { firePagePublished } from "@/lib/automations/triggers";
 import { ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -90,6 +91,7 @@ export async function publish(
     .where(eq(pages.id, page.id));
   await db.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, ctx.userId)));
   await syncIssueRefs(workspaceId, page.id, issueRefsFromJson(input.contentJson));
+  await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: input.title, versionNumber });
   return { versionNumber, conflict };
 }
 
