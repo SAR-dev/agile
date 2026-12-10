@@ -91,6 +91,12 @@ export const updateComponentSchema = fieldScope.extend({
 
 export const componentTargetSchema = fieldScope.extend({ componentId: z.uuid() });
 
+export const setProjectMemberSchema = fieldScope.extend({
+  userId: z.uuid(),
+  /** Null removes the row (the user is no longer listed). */
+  role: z.enum(["lead", "member", "viewer"]).nullable(),
+});
+
 export const toggleStarSchema = z.object({
   workspaceId: z.uuid(),
   targetType: z.enum(["project", "space"]),

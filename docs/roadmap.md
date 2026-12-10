@@ -378,3 +378,12 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
   status/fields (incl. custom), assign, comment as the rule owner, or call a webhook.
   Automation writes never re-trigger rules (depth guard). Managed at
   `/w/[ws]/settings/automations`.
+- **Phase 11 — Per-project roles.** `project_members` (`lead | member | viewer`, migration 0033)
+  with opt-in restriction: projects with no rows keep legacy all-members access; once rows exist,
+  only listed users (workspace owners are implicit leads) keep access, and restricted projects
+  are hidden (lists, search, notifications, dashboard activity) rather than merely forbidden.
+  `can()` resolves effective project roles from context-loaded caches (`loadCtxForUser`), and the
+  project-scoped services (issues lookup, sprints, labels, fields/releases/components, project
+  settings) now assert with `projectId` — viewers read-only, leads administer the project,
+  members work as before. Managed from project settings → Project members. API tokens inherit
+  the same checks.

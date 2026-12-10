@@ -86,7 +86,7 @@ export async function createRelease(
   input: { name: string; state?: ReleaseState; startDate?: string | null; releaseDate?: string | null },
 ): Promise<ReleaseView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   assertDates(input.startDate, input.releaseDate);
   await assertNameFree(project.id, input.name);
   const [row] = await db
@@ -111,7 +111,7 @@ export async function updateRelease(
   input: { name?: string; state?: ReleaseState; startDate?: string | null; releaseDate?: string | null },
 ): Promise<ReleaseView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const row = await scopedRelease(project.id, releaseId);
   if (input.state !== undefined) assertTransition(row.state, input.state);
   assertDates(

@@ -1,5 +1,5 @@
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
-import { fieldKind, releaseState, starTarget } from "./enums";
+import { fieldKind, projectRole, releaseState, starTarget } from "./enums";
 import { users } from "./identity";
 import { rankText } from "./rank";
 import { workspaces } from "./workspaces";
@@ -94,6 +94,26 @@ export const projectComponents = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("project_components_project_name_uq").on(t.projectId, t.name), index("project_components_project_idx").on(t.projectId)],
+);
+
+/**
+ * Opt-in per-project membership (roadmap Phase 11): a project with NO rows is
+ * open to every workspace member (legacy behaviour); once any row exists the
+ * project is restricted and only listed users (plus workspace owners) keep access.
+ */
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: projectRole("role").notNull().default("member"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.userId] }), index("project_members_user_idx").on(t.userId)],
 );
 
 export const stars = pgTable(

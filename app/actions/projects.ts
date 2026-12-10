@@ -9,6 +9,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
+import { setProjectMember } from "@/lib/projects/members";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
   archiveProjectSchema,
@@ -22,6 +23,7 @@ import {
   fieldTargetSchema,
   renameLabelSchema,
   reorderFieldsSchema,
+  setProjectMemberSchema,
   toggleStarSchema,
   updateComponentSchema,
   updateFieldSchema,
@@ -203,6 +205,18 @@ export async function deleteComponentAction(input: unknown): Promise<ActionResul
     const deleted = await deleteComponent(ctx, data.workspaceId, data.projectKey, data.componentId);
     refreshWorkspacePages();
     return deleted;
+  });
+}
+
+export async function setProjectMemberAction(
+  input: unknown,
+): Promise<ActionResult<{ userId: string; role: "lead" | "member" | "viewer" | null }>> {
+  return runAction(async () => {
+    const data = setProjectMemberSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await setProjectMember(ctx, data.workspaceId, data.projectKey, data);
+    refreshWorkspacePages();
+    return updated;
   });
 }
 

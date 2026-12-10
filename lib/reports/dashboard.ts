@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE, savedFilters as SF } from "@/db/schema/issues";
@@ -6,7 +6,7 @@ import { projects as P } from "@/db/schema/projects";
 import { chipsToParams } from "@/lib/issues/filter-model";
 import { listIssues } from "@/lib/issues/read-model";
 import type { IssueSummary } from "@/lib/issues/types";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
 
 export type DashboardSprint = {
@@ -50,6 +50,12 @@ export type DashboardData = {
 /** Everything the workspace dashboard widgets need, in four bounded queries. */
 export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<DashboardData> {
   assertCan(ctx, "issue:view", { workspaceId });
+  const activityConditions: SQL[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
+  if (!isOwnerIn(ctx, workspaceId)) {
+    activityConditions.push(
+      sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
 
   const [mine, activeSprints, activityRows, savedRows, projectRows] = await Promise.all([
     listIssues(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true, limit: 50 }),
@@ -70,7 +76,7 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
       .innerJoin(I, eq(I.id, IE.issueId))
       .innerJoin(P, eq(P.id, I.projectId))
       .innerJoin(U, eq(U.id, IE.actorId))
-      .where(and(eq(P.workspaceId, workspaceId), isNull(I.deletedAt)))
+      .where(and(...activityConditions))
       .orderBy(desc(IE.id))
       .limit(10),
     db

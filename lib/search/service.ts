@@ -334,6 +334,12 @@ export async function globalSearch(
   const owner = isOwnerIn(ctx, workspaceId);
 
   const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
+  // Restricted projects (Phase 11) stay invisible to unlisted members.
+  if (!owner) {
+    issueConditions.push(
+      sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
   if (text) issueConditions.push(issueMatchSql(text));
   issueConditions.push(...(await parsedConditions(ctx, workspaceId, parsed)));
   if (filters.project) issueConditions.push(eq(P.key, filters.project));

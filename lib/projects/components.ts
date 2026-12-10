@@ -77,7 +77,7 @@ export async function createComponent(
   input: { name: string; leadId?: string | null },
 ): Promise<ComponentView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   await assertNameFree(project.id, input.name);
   await assertLeadMember(workspaceId, input.leadId);
   const [row] = await db
@@ -97,7 +97,7 @@ export async function updateComponent(
   input: { name?: string; leadId?: string | null },
 ): Promise<ComponentView> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const row = await scopedComponent(project.id, componentId);
   if (input.name !== undefined && input.name !== row.name) await assertNameFree(project.id, input.name, row.id);
   if (input.leadId !== undefined) await assertLeadMember(workspaceId, input.leadId);
@@ -118,7 +118,7 @@ export async function updateComponent(
 /** Deleting a component unassigns its issues (`component_id` goes null), like deleting a label. */
 export async function deleteComponent(ctx: Ctx, workspaceId: string, projectKey: string, componentId: string): Promise<{ id: string }> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:update", { workspaceId });
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   const row = await scopedComponent(project.id, componentId);
   await db.delete(projectComponents).where(eq(projectComponents.id, row.id));
   return { id: row.id };

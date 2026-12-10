@@ -1,9 +1,10 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
+import { projectMembers, projects } from "@/db/schema/projects";
 import { memberships, workspaces } from "@/db/schema/workspaces";
 import { getSession } from "@/lib/auth/session";
-import type { Ctx, WorkspaceRole } from "./can";
+import type { Ctx, ProjectRole, WorkspaceRole } from "./can";
 
 /**
  * Builds the request context for a user: their role per workspace, with
@@ -30,7 +31,30 @@ export async function loadCtxForUser(userId: string): Promise<Ctx> {
       map.set(row.workspaceId, row.role);
     }
   }
-  return { userId, memberships: map, systemRole: account?.systemRole ?? "user" };
+
+  // Per-project roles (Phase 11): the caller's own rows plus every restricted
+  // project in their workspaces, so can() can resolve project access without
+  // extra queries. System admins load the same sets for their memberships.
+  const workspaceIds = [...map.keys()];
+  const projectRoles = new Map<string, ProjectRole>();
+  const restrictedProjects = new Set<string>();
+  if (workspaceIds.length > 0) {
+    const [ownRows, restrictedRows] = await Promise.all([
+      db
+        .select({ projectId: projectMembers.projectId, role: projectMembers.role })
+        .from(projectMembers)
+        .where(eq(projectMembers.userId, userId)),
+      db
+        .select({ projectId: projectMembers.projectId })
+        .from(projectMembers)
+        .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+        .where(inArray(projects.workspaceId, workspaceIds)),
+    ]);
+    for (const row of ownRows) projectRoles.set(row.projectId, row.role);
+    for (const row of restrictedRows) restrictedProjects.add(row.projectId);
+  }
+
+  return { userId, memberships: map, systemRole: account?.systemRole ?? "user", projectRoles, restrictedProjects };
 }
 
 /** Loads the session and the user's memberships once per request. */
