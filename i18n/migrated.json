@@ -1,1 +1,8 @@
-["components/auth", "components/settings", "components/shell", "app/account", "app/w/[ws]/settings"]
+[
+  "components/auth",
+  "components/settings",
+  "components/shell",
+  "app/account",
+  "app/w/[ws]/settings",
+  "components/notifications"
+]

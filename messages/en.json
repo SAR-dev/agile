@@ -223,6 +223,14 @@
       "accepted": "Accepted",
       "revoked": "Revoked",
       "expired": "Expired"
+    },
+    "notificationVerb": {
+      "assigned": "assigned you an issue",
+      "mentioned": "mentioned you",
+      "replied": "replied to your comment",
+      "commented": "commented on an issue you follow",
+      "statusChanged": "changed an issue status",
+      "pageCommented": "commented on a page"
     }
   },
   "auth": {
@@ -504,5 +512,9 @@
       "description": "Summarises the page from its current text. Review it before inserting.",
       "generate": "Generate summary"
     }
+  },
+  "notifications": {
+    "unread": "Unread",
+    "markReadAria": "Mark notification from {name} as read"
   }
 }

@@ -223,6 +223,14 @@
       "accepted": "承認済み",
       "revoked": "取り消し済み",
       "expired": "期限切れ"
+    },
+    "notificationVerb": {
+      "assigned": "課題を割り当てました",
+      "mentioned": "あなたをメンションしました",
+      "replied": "コメントに返信しました",
+      "commented": "フォロー中の課題にコメントしました",
+      "statusChanged": "課題のステータスを変更しました",
+      "pageCommented": "ページにコメントしました"
     }
   },
   "auth": {
@@ -504,5 +512,9 @@
       "description": "現在の本文からページを要約します。挿入する前に確認してください。",
       "generate": "要約を生成"
     }
+  },
+  "notifications": {
+    "unread": "未読",
+    "markReadAria": "{name} からの通知を既読にする"
   }
 }

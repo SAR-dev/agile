@@ -1,6 +1,7 @@
 import { FileText, Star } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { ActiveSprintMiniCard } from "@/components/home/active-sprint-mini-card";
 import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows } from "@/components/home/recent-starred-rows";
@@ -15,7 +16,7 @@ import { findUserById } from "@/lib/auth/user";
 import { formatDate } from "@/lib/format/date";
 import * as issueService from "@/lib/issues/service";
 import * as notificationService from "@/lib/notifications/service";
-import { notificationSentence } from "@/lib/notifications/types";
+import { notificationVerbKey } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import * as sprintService from "@/lib/sprints/service";
@@ -33,6 +34,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
+  const te = await getTranslations("enums");
 
   const [user, projectRows, issues, notifications, spaces, pages, starredProjectIds, starredSpaceIds, activeSprints] = await Promise.all([
     findUserById(ctx.userId),
@@ -144,7 +146,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                       key={notification.id}
                       id={notification.id}
                       actor={notification.actor}
-                      action={notificationSentence(notification.type)}
+                      action={te(notificationVerbKey(notification.type))}
                       projectKey={parsed.projectKey}
                       number={parsed.number}
                       issueTitle={notification.issueTitle ?? ""}

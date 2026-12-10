@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatDate } from "@/lib/format/date";
-import { type NotificationView, notificationSentence } from "@/lib/notifications/types";
+import { type NotificationView, notificationVerbKey } from "@/lib/notifications/types";
 
 export type NotificationBellData = {
   unreadCount: number;
@@ -36,6 +36,7 @@ function bellTime(value: unknown, locale: string): string {
 export function NotificationBell({ data }: { data: NotificationBellData }) {
   const router = useRouter();
   const t = useTranslations("shell");
+  const te = useTranslations("enums");
   const locale = useLocale();
 
   async function markRead(id: string) {
@@ -109,7 +110,7 @@ export function NotificationBell({ data }: { data: NotificationBellData }) {
                 <UserAvatar id={item.actor.id} name={item.actor.name} className="mt-0.5 size-6" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">
-                    <span className="font-medium">{item.actor.name}</span> {notificationSentence(item.type)}{" "}
+                    <span className="font-medium">{item.actor.name}</span> {te(notificationVerbKey(item.type))}{" "}
                     {item.issueKey || item.pageTitle}
                   </span>
                   {item.excerpt ? <span className="block truncate text-xs text-muted-foreground">{item.excerpt}</span> : null}
