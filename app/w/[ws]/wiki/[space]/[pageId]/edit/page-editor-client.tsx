@@ -34,6 +34,13 @@ import type { EditorJson } from "@/lib/issues/description";
 import type { TreePage } from "../../space-tree-client";
 import { SpaceTreeClient } from "../../space-tree-client";
 
+/**
+ * ProseMirror node `attrs` are null-prototype objects, which the server-action
+ * encoder replaces with a `"$T"` placeholder — round-trip through JSON so the
+ * server validator receives plain objects (same normalisation as issue saves).
+ */
+const plainEditorJson = (editor: Editor): Record<string, unknown> => JSON.parse(JSON.stringify(editor.getJSON()));
+
 type PageEditorClientProps = {
   workspaceSlug: string;
   workspaceId: string;
@@ -116,7 +123,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
       spaceKey,
       pageId,
       title: titleRef.current.trim() || tc("untitledPage"),
-      contentJson: current.getJSON(),
+      contentJson: plainEditorJson(current),
       baseVersionId: props.baseVersionId,
     });
     if (!result.ok) {
@@ -143,7 +150,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         spaceKey,
         pageId,
         title: title.trim() || tc("untitledPage"),
-        contentJson: current.getJSON(),
+        contentJson: plainEditorJson(current),
         message: versionMessage.trim() || null,
         baseVersionId: props.baseVersionId,
       });

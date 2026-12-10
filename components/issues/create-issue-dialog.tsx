@@ -358,6 +358,12 @@ function CreateIssueDialog({
     }
   };
 
+  // ProseMirror `attrs` are null-prototype objects, which the server-action
+  // encoder replaces with "$T" — normalise through JSON before they cross the
+  // action boundary (same as the issue view's save).
+  const plainEditorJson = (): Record<string, unknown> | null =>
+    editorRef.current ? (JSON.parse(JSON.stringify(editorRef.current.getJSON())) as Record<string, unknown>) : null;
+
   const create = async () => {
     const trimmed = title.trim();
     if (!trimmed) {
@@ -365,7 +371,7 @@ function CreateIssueDialog({
       summaryRef.current?.focus();
       return;
     }
-    const json = editorRef.current?.getJSON() ?? descriptionJson;
+    const json = plainEditorJson() ?? descriptionJson;
     const draft: NewIssueDraft = {
       projectKey: key,
       type,
@@ -586,7 +592,7 @@ function CreateIssueDialog({
               onReady={(editor) => {
                 editorRef.current = editor;
               }}
-              onChange={() => setDescriptionJson(editorRef.current?.getJSON() ?? null)}
+              onChange={() => setDescriptionJson(plainEditorJson())}
               onUploadImage={async (file) => {
                 // No issue yet to upload to: the image becomes a staged attachment.
                 addFiles([namedCopy(file, screenshotFileName(new Date()))]);

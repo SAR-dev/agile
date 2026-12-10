@@ -15,14 +15,17 @@ test("wiki page editor: collapsed tree, title, heading style, slash panel, publi
   await dialog.getByLabel("Name").fill(title);
   await dialog.getByRole("button", { name: "Create page" }).click();
   await expect(page).toHaveURL(/\/edit$/);
+  // Full load so no previous-route DOM lingers from the soft navigation.
+  await gotoReady(page, page.url());
 
   // The page tree starts collapsed; the toggle expands and hides it.
+  const treeLabel = page.locator("main").getByText("Pages", { exact: true });
   await expect(page.getByRole("button", { name: "Show page tree" })).toBeVisible();
-  await expect(page.getByText("Pages", { exact: true })).toHaveCount(0);
+  await expect(treeLabel).toHaveCount(0);
   await page.getByRole("button", { name: "Show page tree" }).click();
-  await expect(page.getByText("Pages", { exact: true })).toBeVisible();
+  await expect(treeLabel).toBeVisible();
   await page.getByRole("button", { name: "Hide page tree" }).click();
-  await expect(page.getByText("Pages", { exact: true })).toHaveCount(0);
+  await expect(treeLabel).toHaveCount(0);
 
   // Borderless title (still reachable by its label) and body text.
   await page.getByLabel("Page title").fill(title);
@@ -33,6 +36,7 @@ test("wiki page editor: collapsed tree, title, heading style, slash panel, publi
   // Text-style dropdown turns the line into a Heading 2.
   await page.getByRole("button", { name: "Normal text" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Heading 2" }).click();
+  await page.locator(".ProseMirror h2").click();
   await page.keyboard.type("Section heading");
   await expect(page.locator(".ProseMirror h2")).toHaveText("Section heading");
 
