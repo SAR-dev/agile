@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { assistPageSummaryAction } from "@/app/actions/ai";
-import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki";
+import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki-pages";
 import { AiAssistDialog } from "@/components/ai/ai-assist-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {

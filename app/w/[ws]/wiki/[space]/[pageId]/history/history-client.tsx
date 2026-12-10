@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { getVersionAction, restoreVersionAction } from "@/app/actions/wiki";
+import { getVersionAction, restoreVersionAction } from "@/app/actions/wiki-pages";
 import { PageHeader } from "@/components/shell/page-header";
 import {
   AlertDialog,

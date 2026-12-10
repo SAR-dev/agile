@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSpaceAction, movePageAction } from "@/app/actions/wiki";
+import { movePageAction } from "@/app/actions/wiki-pages";
+import { createSpaceAction } from "@/app/actions/wiki-spaces";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { issues } from "@/db/schema/issues";

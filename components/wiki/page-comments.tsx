@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { addPageCommentAction, deletePageCommentAction, resolvePageCommentAction } from "@/app/actions/wiki";
+import { addPageCommentAction, deletePageCommentAction, resolvePageCommentAction } from "@/app/actions/wiki-comments";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";

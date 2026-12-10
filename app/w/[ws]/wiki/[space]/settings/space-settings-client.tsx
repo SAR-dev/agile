@@ -5,15 +5,14 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { createTemplateAction, restorePageAction } from "@/app/actions/wiki-pages";
 import {
   archiveSpaceAction,
-  createTemplateAction,
   removeSpaceMemberAction,
-  restorePageAction,
   restoreSpaceAction,
   setSpaceMemberAction,
   updateSpaceAction,
-} from "@/app/actions/wiki";
+} from "@/app/actions/wiki-spaces";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {

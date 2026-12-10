@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { archivePageAction, movePageAction, restorePageAction } from "@/app/actions/wiki";
+import { archivePageAction, movePageAction, restorePageAction } from "@/app/actions/wiki-pages";
 import {
   AlertDialog,
   AlertDialogAction,

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createPageAction, movePageAction } from "@/app/actions/wiki";
+import { createPageAction, movePageAction } from "@/app/actions/wiki-pages";
 import { type DropPosition, PageTree, type PageTreeNode } from "@/components/wiki/page-tree";
 
 export type TreePage = { id: string; title: string; parentId?: string; archived: boolean };
