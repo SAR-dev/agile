@@ -1,15 +1,14 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { assistIssueDescriptionAction } from "@/app/actions/ai";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
+import { IssueDescriptionSection } from "@/components/issues/issue-description-section";
 import { IssueDiscussionTabs } from "@/components/issues/issue-discussion-tabs";
 import { IssueHeader } from "@/components/issues/issue-header";
 import { IssueMentionedIn } from "@/components/issues/issue-mentioned-in";
@@ -18,8 +17,6 @@ import { IssueRelationsSection } from "@/components/issues/issue-relations-secti
 import type { MentionMember } from "@/components/issues/mention-popover";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers";
 import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
@@ -34,15 +31,6 @@ import { IssueFieldsClient } from "./issue-fields";
 
 /** A draft saved before versions existed has no known base; this never matches, so it always asks. */
 const UNKNOWN_BASE = "1970-01-01T00:00:00.000Z";
-
-const AiAssistDialog = dynamic(() => import("@/components/ai/ai-assist-dialog").then((module) => module.AiAssistDialog), {
-  ssr: false,
-});
-
-const DescriptionEditor = dynamic(() => import("@/components/wiki/editor-shell").then((module) => module.EditorShell), {
-  ssr: false,
-  loading: () => <Skeleton className="h-40 w-full rounded-lg border border-border" />,
-});
 
 type Props = {
   ws: string;
@@ -101,7 +89,6 @@ export function IssueView({
   const [draftStale, setDraftStale] = useState(false);
   const [saving, setSaving] = useState(false);
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
-  const [aiDialog, setAiDialog] = useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const key = formatIssueKey(issue.projectKey, issue.number);
   const events = activityFrom(issue.events, people, locale, t, te);
   // The beforeunload listener should not re-subscribe on every render just because
@@ -221,6 +208,49 @@ export function IssueView({
     setEditing(false);
   };
 
+  const handleEditorReady = (editor: Editor) => {
+    editorRef.current = editor;
+    const draft = readDescriptionDraft(issue.id);
+    if (draft && JSON.stringify(draft.doc) !== JSON.stringify(descriptionContent)) {
+      editor.commands.setContent(draft.doc, { emitUpdate: false });
+      setEditing(true);
+      setDirty(true);
+      if (draft.baseUpdatedAt === issue.updatedAt) {
+        baseUpdatedAtRef.current = issue.updatedAt;
+        toast.info(t("draftRestored"));
+      } else {
+        // Keep the draft against the version it was written on, so saving it
+        // hits the conflict check instead of silently replacing a newer edit.
+        baseUpdatedAtRef.current = draft.baseUpdatedAt ?? UNKNOWN_BASE;
+        setDraftStale(true);
+        toast.warning(t("draftStaleToast"));
+      }
+    }
+  };
+
+  const handleEditorChange = () => {
+    setDirty(true);
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
+    const base = baseUpdatedAtRef.current;
+    draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, editor.getJSON(), base), 400);
+  };
+
+  const uploadDescriptionImage = (file: File) =>
+    uploadIssueFile(issue.id, namedCopy(file, screenshotFileName(new Date())))
+      .then((view) => view.downloadUrl)
+      .catch((error) => {
+        toast.error(error instanceof Error ? error.message : t("imageUploadFailed"));
+        return null;
+      });
+
+  const overwriteDraft = () => {
+    // A deliberate choice: the draft now replaces the current version on Save.
+    baseUpdatedAtRef.current = issue.updatedAt;
+    setDraftStale(false);
+  };
+
   const insertAiDraft = (text: string) => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -271,114 +301,25 @@ export function IssueView({
               <span className="text-sm font-medium text-primary-strong">{t("dropToAttach", { key })}</span>
             </div>
           ) : null}
-          <section className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">{t("description")}</h2>
-              {editing ? (
-                <div className="flex items-center gap-2">
-                  <span className="hidden text-xs text-muted-foreground sm:inline">{t("descriptionSaveHint")}</span>
-                  <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={cancelDescription}>
-                    {t("cancel")}
-                  </Button>
-                  <Button type="button" size="sm" disabled={!dirty || saving} onClick={() => void saveDescription()}>
-                    {saving ? t("saving") : t("save")}
-                  </Button>
-                </div>
-              ) : (
-                <Button type="button" size="sm" variant="secondary" onClick={() => setEditing(true)}>
-                  {t("edit")}
-                </Button>
-              )}
-            </div>
-            {draftStale && editing ? (
-              <div role="alert" className="flex flex-col gap-2 rounded-lg border border-border bg-muted p-3 text-sm">
-                <p>{t("staleDraft")}</p>
-                {issue.description ? (
-                  <details>
-                    <summary className="cursor-pointer text-xs text-muted-foreground">{t("showCurrentDescription")}</summary>
-                    <p className="mt-1 whitespace-pre-wrap text-xs">{issue.description}</p>
-                  </details>
-                ) : null}
-                <div className="flex gap-2">
-                  <Button type="button" size="sm" variant="secondary" onClick={cancelDescription}>
-                    {t("discardDraft")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      // A deliberate choice: the draft now replaces the current version on Save.
-                      baseUpdatedAtRef.current = issue.updatedAt;
-                      setDraftStale(false);
-                    }}
-                  >
-                    {t("overwriteDraft")}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-            <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg border border-border" />}>
-              <DescriptionEditor
-                content={descriptionContent}
-                editable={editing}
-                placeholder={t("descriptionEmptyPlaceholder")}
-                onSave={() => {
-                  if (dirty && !saving) void saveDescription();
-                }}
-                onReady={(editor) => {
-                  editorRef.current = editor;
-                  const draft = readDescriptionDraft(issue.id);
-                  if (draft && JSON.stringify(draft.doc) !== JSON.stringify(descriptionContent)) {
-                    editor.commands.setContent(draft.doc, { emitUpdate: false });
-                    setEditing(true);
-                    setDirty(true);
-                    if (draft.baseUpdatedAt === issue.updatedAt) {
-                      baseUpdatedAtRef.current = issue.updatedAt;
-                      toast.info(t("draftRestored"));
-                    } else {
-                      // Keep the draft against the version it was written on, so saving it
-                      // hits the conflict check instead of silently replacing a newer edit.
-                      baseUpdatedAtRef.current = draft.baseUpdatedAt ?? UNKNOWN_BASE;
-                      setDraftStale(true);
-                      toast.warning(t("draftStaleToast"));
-                    }
-                  }
-                }}
-                onChange={() => {
-                  setDirty(true);
-                  const editor = editorRef.current;
-                  if (!editor) return;
-                  if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
-                  const base = baseUpdatedAtRef.current;
-                  draftTimerRef.current = window.setTimeout(() => saveDescriptionDraft(issue.id, editor.getJSON(), base), 400);
-                }}
-                onUploadImage={(file) =>
-                  uploadIssueFile(issue.id, namedCopy(file, screenshotFileName(new Date())))
-                    .then((view) => view.downloadUrl)
-                    .catch((error) => {
-                      toast.error(error instanceof Error ? error.message : t("imageUploadFailed"));
-                      return null;
-                    })
-                }
-                ai={aiEnabled ? { enabled: true, onGenerate: (currentText) => setAiDialog({ open: true, currentText }) } : undefined}
-              />
-            </Suspense>
-          </section>
-          <AiAssistDialog
-            currentText={aiDialog.currentText}
-            open={aiDialog.open}
-            onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
-            onInsert={insertAiDraft}
-            onReplace={replaceAiDraft}
-            request={({ currentText, instruction }) =>
-              assistIssueDescriptionAction({
-                workspaceId,
-                issueKey: key,
-                currentText: currentText || undefined,
-                instruction: instruction || undefined,
-              })
-            }
+          <IssueDescriptionSection
+            workspaceId={workspaceId}
+            issueKey={key}
+            descriptionContent={descriptionContent}
+            currentDescription={issue.description}
+            editing={editing}
+            dirty={dirty}
+            saving={saving}
+            draftStale={draftStale}
+            aiEnabled={aiEnabled}
+            onEdit={() => setEditing(true)}
+            onCancel={cancelDescription}
+            onSave={saveDescription}
+            onOverwriteDraft={overwriteDraft}
+            onReady={handleEditorReady}
+            onChange={handleEditorChange}
+            onUploadImage={uploadDescriptionImage}
+            onInsertAiDraft={insertAiDraft}
+            onReplaceAiDraft={replaceAiDraft}
           />
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
