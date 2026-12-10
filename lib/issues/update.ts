@@ -15,7 +15,7 @@ import { resolveStatus } from "@/lib/workspaces/statuses";
 import { issueByKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateIssueInput } from "./schemas";
-import type { Change, DetailRow, IssueDetail, IssueEvent, Row } from "./types";
+import type { Change, DetailRow, IssueDetail, IssueEvent } from "./types";
 import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
 
 export async function update(

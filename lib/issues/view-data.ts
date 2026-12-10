@@ -14,10 +14,10 @@ import { listWorklogs, type WorklogView } from "@/lib/issues/worklogs";
 import { type Ctx, can } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
-import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import type { PageBacklinkView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 
 /**
  * Everything the issue view needs, for both the full page and the side sheet.
@@ -87,22 +87,23 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
   const project = await projectService.getScoped(ctx, workspace.id, projectKey);
   const issue = await getByKey(ctx, workspace.id, key);
 
-  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, worklogViews, workspaceStatuses, aiConfig] = await Promise.all([
-    workspaceService.listMembers(ctx, ws),
-    projectService.listLabels(ctx, workspace.id, project.key),
-    db
-      .select({ id: sprints.id, name: sprints.name, state: sprints.state })
-      .from(sprints)
-      .where(eq(sprints.projectId, project.id))
-      .orderBy(sprints.name),
-    listIssues(ctx, workspace.id, project.key),
-    listForIssue(ctx, workspace.id, key).catch(() => []),
-    listAttachmentsForIssue(ctx, issue.id).catch(() => []),
-    issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
-    listWorklogs(ctx, workspace.id, key).catch(() => [] as WorklogView[]),
-    listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
-    aiSettings.getSettings(workspace.id),
-  ]);
+  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, worklogViews, workspaceStatuses, aiConfig] =
+    await Promise.all([
+      workspaceService.listMembers(ctx, ws),
+      projectService.listLabels(ctx, workspace.id, project.key),
+      db
+        .select({ id: sprints.id, name: sprints.name, state: sprints.state })
+        .from(sprints)
+        .where(eq(sprints.projectId, project.id))
+        .orderBy(sprints.name),
+      listIssues(ctx, workspace.id, project.key),
+      listForIssue(ctx, workspace.id, key).catch(() => []),
+      listAttachmentsForIssue(ctx, issue.id).catch(() => []),
+      issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
+      listWorklogs(ctx, workspace.id, key).catch(() => [] as WorklogView[]),
+      listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
+      aiSettings.getSettings(workspace.id),
+    ]);
 
   const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 

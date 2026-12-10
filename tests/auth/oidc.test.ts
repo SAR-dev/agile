@@ -163,7 +163,7 @@ describe("OIDC login", () => {
   });
 
   it("rejects wrong state and tampered or expired tokens without a session", async () => {
-    const { state: s } = await startLogin();
+    await startLogin();
     state.claims = defaultClaims();
     const wrong = await finishLogin("not-the-state");
     expect(wrong.headers.get("location")).toContain("/login?error=oidc_failed");

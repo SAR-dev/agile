@@ -1,4 +1,3 @@
-import type { issues } from "@/db/schema/issues";
 import type { SpaceAccess } from "@/lib/permissions/can";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 import type { IssueRef } from "./content";
