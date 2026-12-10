@@ -43,6 +43,8 @@ export function CommandCenter({ ws }: Props) {
 
   const load = React.useCallback(
     async (q: string) => {
+      // Slug-less shells (admin/account) have no workspace to search or create in.
+      if (!ws) return;
       const seq = ++requestSeq.current;
       const result = await paletteSearchAction({ ws, q });
       if (seq !== requestSeq.current) return; // a newer query superseded this one
@@ -72,13 +74,17 @@ export function CommandCenter({ ws }: Props) {
 
   // Top-bar search and + Create buttons open us through shared events.
   React.useEffect(() => {
-    const offPalette = onOpenPalette(() => setPaletteOpen(true));
-    const offCreate = onOpenCreate(() => setCreateOpen(true));
+    const offPalette = onOpenPalette(() => {
+      if (ws) setPaletteOpen(true);
+    });
+    const offCreate = onOpenCreate(() => {
+      if (ws) setCreateOpen(true);
+    });
     return () => {
       offPalette();
       offCreate();
     };
-  }, []);
+  }, [ws]);
 
   const projectFromPath = React.useCallback(() => /^\/w\/[^/]+\/p\/([^/]+)/.exec(pathname ?? "")?.[1] ?? null, [pathname]);
 
@@ -114,6 +120,7 @@ export function CommandCenter({ ws }: Props) {
     let pendingG = false;
     let chordTimer: number | undefined;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!ws) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen(!paletteOpen);
@@ -168,7 +175,7 @@ export function CommandCenter({ ws }: Props) {
       document.removeEventListener("keydown", onKeyDown);
       window.clearTimeout(chordTimer);
     };
-  }, [base, editRequest, goProject, paletteOpen, router]);
+  }, [base, editRequest, goProject, paletteOpen, router, ws]);
 
   const needle = query.trim().toLowerCase();
   const actions: PaletteAction[] = [

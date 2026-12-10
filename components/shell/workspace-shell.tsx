@@ -239,8 +239,8 @@ export function WorkspaceShell({
         topbar={
           <Topbar
             breadcrumb={breadcrumb}
-            onSearch={openPalette}
-            onCreate={openCreate}
+            onSearch={workspace.slug ? openPalette : undefined}
+            onCreate={workspace.slug ? openCreate : undefined}
             actions={
               <NotificationBell
                 data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}

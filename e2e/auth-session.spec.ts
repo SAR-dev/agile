@@ -143,6 +143,25 @@ test("B6: a system admin without 2FA can finish login by code or magic link", as
   expect((await context.cookies()).find((item) => item.name === "__Host-session")).toBeTruthy();
 });
 
+test("B7: admin pages offer no workspace search/create actions and show no error toast", async ({ context, page, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const email = `shell-admin-${Date.now()}@example.test`;
+  await createAdminWithoutTotp(email);
+  await insertLoginCode(email);
+  const signedIn = await verify(context, url, email, "424242");
+  expect(signedIn.status()).toBe(200);
+
+  await gotoReady(page, "/admin/workspaces");
+  // The slug-less admin shell has no workspace context: no search/create buttons.
+  await expect(page.getByRole("button", { name: /Create/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Search or jump/ })).toHaveCount(0);
+  // ⌘K must not open a palette that fires a doomed workspace search.
+  await page.keyboard.press("Control+k");
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Invalid input")).toHaveCount(0);
+});
+
 test("K7: a forged X-Forwarded-For cannot open a fresh rate-limit bucket", async ({ context, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const email = `spoofed-ip-${Date.now()}@example.test`;
