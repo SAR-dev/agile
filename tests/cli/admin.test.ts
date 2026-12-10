@@ -17,7 +17,7 @@ beforeEach(async () => {
   await resetTestDb();
 });
 
-function cliEnv() {
+function cliEnv(): NodeJS.ProcessEnv {
   // NODE_ENV=development keeps the CLI logger audible so failure reasons can be asserted.
   return { ...process.env, DATABASE_URL: env.TEST_DATABASE_URL, NODE_ENV: "development" };
 }
