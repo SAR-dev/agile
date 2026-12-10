@@ -72,6 +72,8 @@ The app is available in English and Japanese.
 - A **space** groups pages and has its own access level (none, view, edit, admin). Owners can create spaces, change access and manage members.
 - The page tree supports nesting and drag-to-reorder within a space. Pages have a 760px reading column and a table of contents.
 - The editor autosaves drafts; **Publish** creates a new version. If someone else published while you were editing, you get a conflict warning and can compare versions before overwriting. Version history supports diff and restore.
+- Editing feels like the published page: the same 760px column and styles, a borderless title, and the toolbar (**Publish** on the right) stays pinned while you scroll. The page tree starts collapsed (use the panel button to reopen it) and the width button switches the editor to full width for this session only.
+- Format with the toolbar (text styles, lists, links, images, tables) or the selection menu. Insert blocks with **+ Insert**, the `+` at the start of an empty line, or by typing `/` and picking a block — including **Panel** callouts (info, note, success, warning, error).
 - Comments can be attached to selected text (anchored inline comments) or to the page, with replies and resolve. Typing `KEY-42` in page content creates a live issue chip; the issue page shows the page under "Mentioned in".
 - Templates, starred spaces and archive/restore are available from the space and page menus.
 

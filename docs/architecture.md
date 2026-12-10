@@ -91,7 +91,7 @@ PostgreSQL 16 with `citext` and `pg_trgm`. Drizzle schema is in `db/schema/*.ts`
 
 ### Issues
 
-`lib/issues/service.ts` owns create/update/status/link/watch operations; `lib/issues/view-data.ts` builds one `IssueView` payload for both the full page and the side sheet. Descriptions are validated TipTap JSON (`lib/issues/description.ts`); saves send `expectedUpdatedAt` so stale edits conflict instead of overwriting. Drafts live in `localStorage` with their base version.
+`lib/issues/service.ts` owns create/update/status/link/watch operations; `lib/issues/view-data.ts` builds one `IssueView` payload for both the full page and the side sheet. Descriptions are validated TipTap JSON (checks in `lib/editor/validate-content.ts`, shared with wiki content; `lib/issues/description.ts` keeps the description helpers); saves send `expectedUpdatedAt` so stale edits conflict instead of overwriting. Drafts live in `localStorage` with their base version.
 
 ### Attachments
 
@@ -103,7 +103,7 @@ Two-phase upload: `requestUploadAction` validates name/size/type/quota and retur
 
 ### Wiki
 
-`lib/wiki/service.ts` handles spaces, nested page trees, publish versions, restore and archive. The editor autosaves drafts and publishes explicitly; stale base versions produce a conflict warning. Inline comments store anchors; `KEY-N` references create issue chips and backlinks.
+`lib/wiki/service.ts` handles spaces, nested page trees, publish versions, restore and archive. The editor autosaves drafts and publishes explicitly; stale base versions produce a conflict warning. Inline comments store anchors; `KEY-N` references create issue chips and backlinks. Page content passes the shared TipTap validation (`lib/editor/validate-content.ts`) in the save/publish/template schemas, and renders through the same extension list and `.wiki-prose` styles as the editor (`components/wiki/editor/extensions.ts`, `app/globals.css`), so edit and published views match — including `panel` nodes (info/note/success/warning/error) imported from Confluence ADF/storage panels.
 
 ### Search and navigation
 
