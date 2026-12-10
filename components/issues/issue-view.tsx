@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { assistIssueDescriptionAction } from "@/app/actions/ai";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
 import {
   archiveIssueAction,
@@ -58,6 +59,7 @@ import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/service";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
+import { draftParagraphs } from "@/lib/editor/draft";
 import { formatDateTime } from "@/lib/format/date";
 import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
 import type { IssueDetail, IssueEvent } from "@/lib/issues/service";
@@ -428,14 +430,6 @@ export function IssueView({
     if (!groups.includes(group)) groups.push(group);
   }
 
-  /** Splits draft text into TipTap paragraphs on blank lines (never raw HTML). */
-  const draftParagraphs = (text: string) =>
-    text
-      .split(/\n{2,}/)
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => ({ type: "paragraph", content: [{ type: "text", text: part }] }));
-
   const insertAiDraft = (text: string) => {
     const editor = editorRef.current;
     if (!editor) return;
@@ -631,13 +625,19 @@ export function IssueView({
             </Suspense>
           </section>
           <AiAssistDialog
-            workspaceId={workspaceId}
-            issueKey={key}
             currentText={aiDialog.currentText}
             open={aiDialog.open}
             onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
             onInsert={insertAiDraft}
             onReplace={replaceAiDraft}
+            request={({ currentText, instruction }) =>
+              assistIssueDescriptionAction({
+                workspaceId,
+                issueKey: key,
+                currentText: currentText || undefined,
+                instruction: instruction || undefined,
+              })
+            }
           />
           <ChildIssues
             issues={children}

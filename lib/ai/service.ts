@@ -3,7 +3,7 @@ import { logger } from "@/lib/logger";
 import { chatCompletion } from "./client";
 import { DRAFT_MAX_TOKENS } from "./constants";
 import { getInternalSettings } from "./settings-service";
-import { buildIssueDraftPrompt, type IssueDraftInput } from "./tasks";
+import { buildIssueDraftPrompt, buildPageSummaryPrompt, type IssueDraftInput, type PageSummaryInput } from "./tasks";
 
 function hostOf(baseUrl: string): string | null {
   try {
@@ -14,17 +14,13 @@ function hostOf(baseUrl: string): string | null {
 }
 
 /**
- * Drafts an issue description with the workspace's AI server. Metadata-only
- * logging: never the prompt, the completion or the key.
+ * One provider call with the workspace's configuration. Metadata-only logging:
+ * never the prompt, the completion or the key.
  */
-export async function draftIssueDescription(
-  workspaceId: string,
-  input: Omit<IssueDraftInput, "outputLocale"> & { outputLocale: IssueDraftInput["outputLocale"] },
-) {
+async function complete(workspaceId: string, prompt: { system: string; user: string }, maxTokens: number): Promise<{ text: string }> {
   const settings = await getInternalSettings(workspaceId);
   if (!settings?.enabled) throw new ValidationError({ key: "ai.notEnabled" });
 
-  const { system, user } = buildIssueDraftPrompt(input);
   const started = Date.now();
   try {
     const result = await chatCompletion({
@@ -32,10 +28,10 @@ export async function draftIssueDescription(
       apiKey: settings.apiKey,
       model: settings.model,
       messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
+        { role: "system", content: prompt.system },
+        { role: "user", content: prompt.user },
       ],
-      maxTokens: DRAFT_MAX_TOKENS[input.outputLocale],
+      maxTokens,
     });
     logger.info(
       {
@@ -46,20 +42,26 @@ export async function draftIssueDescription(
         durationMs: Date.now() - started,
         outcome: "ok",
       },
-      "AI draft generated",
+      "AI completion",
     );
     return { text: result.text };
   } catch (error) {
     logger.info(
-      {
-        workspaceId,
-        model: settings.model,
-        host: hostOf(settings.baseUrl),
-        durationMs: Date.now() - started,
-        outcome: "error",
-      },
-      "AI draft failed",
+      { workspaceId, model: settings.model, host: hostOf(settings.baseUrl), durationMs: Date.now() - started, outcome: "error" },
+      "AI completion failed",
     );
     throw error;
   }
+}
+
+/** Drafts an issue description. */
+export async function draftIssueDescription(workspaceId: string, input: IssueDraftInput): Promise<{ text: string }> {
+  const { system, user } = buildIssueDraftPrompt(input);
+  return complete(workspaceId, { system, user }, DRAFT_MAX_TOKENS[input.outputLocale]);
+}
+
+/** Summarises a wiki page. */
+export async function summariseWikiPage(workspaceId: string, input: PageSummaryInput): Promise<{ text: string }> {
+  const { system, user } = buildPageSummaryPrompt(input);
+  return complete(workspaceId, { system, user }, DRAFT_MAX_TOKENS[input.outputLocale]);
 }

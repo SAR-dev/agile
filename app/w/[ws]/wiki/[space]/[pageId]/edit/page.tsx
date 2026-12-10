@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import * as aiSettings from "@/lib/ai/settings-service";
 import { formatDate } from "@/lib/format/date";
+import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -29,6 +31,7 @@ export default async function WikiPageEditor({
     wikiService.listTemplates(ctx, workspace.id).catch(() => [] as wikiService.TemplateView[]),
   ]);
   if (!page.canEdit) notFound();
+  const aiConfig = await aiSettings.getSettings(workspace.id);
 
   // Seed order: the user's draft, then a template (only before the first
   // published version), then the published content.
@@ -53,6 +56,7 @@ export default async function WikiPageEditor({
         editor={page.editor?.name ?? "Unknown"}
         updated={formatDate(page.updatedAt)}
         hasDraft={Boolean(draft)}
+        aiEnabled={aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id })}
         pages={tree.map((node) => ({ id: node.id, title: node.title, parentId: node.parentId ?? undefined, archived: node.archived }))}
       />
     </>

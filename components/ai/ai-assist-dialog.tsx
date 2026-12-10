@@ -2,26 +2,27 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
-import { assistIssueDescriptionAction } from "@/app/actions/ai";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import type { ActionResult } from "@/lib/action-result";
 import { INPUT_LIMITS } from "@/lib/ai/constants";
 
 type Props = {
-  workspaceId: string;
-  issueKey: string;
   currentText: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onInsert: (text: string) => void;
   onReplace: (text: string) => void;
+  /** Runs the AI action; the dialog owns the instruction, preview and confirmation. */
+  request: (input: { currentText: string; instruction: string }) => Promise<ActionResult<{ text: string }>>;
+  labels?: { title?: string; description?: string; generate?: string };
 };
 
-/** Shared AI draft dialog: generate, preview, then insert or replace. Never saves by itself. */
-export function AiAssistDialog({ workspaceId, issueKey, currentText, open, onOpenChange, onInsert, onReplace }: Props) {
+/** Shared AI dialog: generate, preview, then insert or replace. Never saves by itself. */
+export function AiAssistDialog({ currentText, open, onOpenChange, onInsert, onReplace, request, labels }: Props) {
   const t = useTranslations("ai");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -42,12 +43,7 @@ export function AiAssistDialog({ workspaceId, issueKey, currentText, open, onOpe
   const generate = async () => {
     setPending(true);
     setError(null);
-    const result = await assistIssueDescriptionAction({
-      workspaceId,
-      issueKey,
-      currentText: currentText || undefined,
-      instruction: instruction.trim() || undefined,
-    });
+    const result = await request({ currentText, instruction: instruction.trim() });
     setPending(false);
     if (!result.ok) {
       setError(result.error.message);
@@ -62,8 +58,8 @@ export function AiAssistDialog({ workspaceId, issueKey, currentText, open, onOpe
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("draft.button")}</DialogTitle>
-          <DialogDescription>{t("draft.description")}</DialogDescription>
+          <DialogTitle>{labels?.title ?? t("draft.button")}</DialogTitle>
+          <DialogDescription>{labels?.description ?? t("draft.description")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <div className="grid gap-1.5">
@@ -133,7 +129,7 @@ export function AiAssistDialog({ workspaceId, issueKey, currentText, open, onOpe
             </>
           ) : (
             <Button type="button" onClick={() => void generate()} disabled={pending}>
-              {pending ? t("draft.generating") : t("draft.generate")}
+              {pending ? t("draft.generating") : (labels?.generate ?? t("draft.generate"))}
             </Button>
           )}
         </DialogFooter>

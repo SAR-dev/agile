@@ -51,7 +51,7 @@ export type EditorShellProps = {
    */
   onUploadImage?: (file: File) => Promise<string | null>;
   /** Shows an AI draft button in the toolbar and hands the editor text to the caller. */
-  ai?: { enabled: boolean; onGenerate: (currentText: string) => void };
+  ai?: { enabled: boolean; label?: string; onGenerate: (currentText: string) => void };
   className?: string;
 };
 
@@ -310,7 +310,7 @@ export function EditorShell({
           {ai?.enabled ? (
             <>
               <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-              <ToolButton label={t("draft.button")} onClick={() => ai.onGenerate(editor.getText())}>
+              <ToolButton label={ai.label ?? t("draft.button")} onClick={() => ai.onGenerate(editor.getText())}>
                 <Sparkles className="size-4" />
               </ToolButton>
             </>

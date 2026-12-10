@@ -13,6 +13,7 @@ import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
 import * as issueService from "@/lib/issues/service";
 import { assertCan } from "@/lib/permissions/can";
+import * as wikiService from "@/lib/wiki/service";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -111,6 +112,36 @@ export async function assistIssueDescriptionAction(input: unknown): Promise<Acti
       title: issue.title,
       currentText: data.currentText,
       instruction: data.instruction,
+      outputLocale: isLocale(requestLocale) ? requestLocale : "en",
+    });
+  });
+}
+
+const summarySchema = z.object({
+  workspaceId: z.uuid(),
+  spaceKey: z.string().min(1).max(40),
+  pageId: z.uuid(),
+  currentText: z.string().max(INPUT_LIMITS.currentText).optional(),
+  instruction: z.string().max(INPUT_LIMITS.instruction).optional(),
+});
+
+/** Summarises a wiki page; `page:edit` enforces the space's access level. */
+export async function assistPageSummaryAction(input: unknown): Promise<ActionResult<{ text: string }>> {
+  return runAction(async () => {
+    const data = summarySchema.parse(input);
+    const ctx = await requireCtx();
+    assertCan(ctx, "ai:use", { workspaceId: data.workspaceId });
+    const [space, page] = await Promise.all([
+      wikiService.getSpace(ctx, data.workspaceId, data.spaceKey),
+      wikiService.getPage(ctx, data.workspaceId, data.spaceKey, data.pageId),
+    ]);
+    assertCan(ctx, "page:edit", { workspaceId: data.workspaceId, spaceAccess: space.access });
+    await checkRateLimit(`ai:use:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
+    await checkRateLimit(`ai:use:ws:${data.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);
+    const requestLocale = await getLocale();
+    return aiService.summariseWikiPage(data.workspaceId, {
+      title: page.title,
+      text: data.currentText ?? "",
       outputLocale: isLocale(requestLocale) ? requestLocale : "en",
     });
   });

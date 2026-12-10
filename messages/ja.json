@@ -498,6 +498,11 @@
       "replaceTitle": "説明を置き換えますか?",
       "replaceDescription": "現在の説明が下書きに置き換わります。",
       "discard": "破棄"
+    },
+    "summary": {
+      "button": "AI要約",
+      "description": "現在の本文からページを要約します。挿入する前に確認してください。",
+      "generate": "要約を生成"
     }
   }
 }

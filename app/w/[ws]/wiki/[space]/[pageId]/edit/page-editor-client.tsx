@@ -9,9 +9,12 @@ import StarterKit from "@tiptap/starter-kit";
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { assistPageSummaryAction } from "@/app/actions/ai";
 import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki";
+import { AiAssistDialog } from "@/components/ai/ai-assist-dialog";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -41,6 +44,7 @@ import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draf
 import { EditorNodes } from "@/components/wiki/editor-nodes";
 import { EditorShell } from "@/components/wiki/editor-shell";
 import { uploadFile } from "@/lib/attachments/upload-client";
+import { draftParagraphs } from "@/lib/editor/draft";
 import type { TreePage } from "../../space-tree-client";
 import { SpaceTreeClient } from "../../space-tree-client";
 
@@ -64,11 +68,14 @@ type PageEditorClientProps = {
   updated: string;
   hasDraft: boolean;
   pages: TreePage[];
+  aiEnabled: boolean;
 };
 
 export function PageEditorClient(props: PageEditorClientProps) {
   const { workspaceSlug, workspaceId, spaceKey, spaceName, pageId } = props;
   const router = useRouter();
+  const t = useTranslations("ai");
+  const [aiDialog, setAiDialog] = React.useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const [title, setTitle] = React.useState(props.title);
   const [saveState, setSaveState] = React.useState<DraftSaveState>("saved");
   const [editor, setEditor] = React.useState<Editor | null>(null);
@@ -98,6 +105,18 @@ export function PageEditorClient(props: PageEditorClientProps) {
   );
 
   React.useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const insertAiDraft = (text: string) => {
+    const current = editorRef.current;
+    if (!current) return;
+    current.chain().focus().insertContent(draftParagraphs(text)).run();
+  };
+
+  const replaceAiDraft = (text: string) => {
+    const current = editorRef.current;
+    if (!current) return;
+    current.commands.setContent({ type: "doc", content: draftParagraphs(text) });
+  };
 
   // markChanged captures saveNow when the user types; a state-closed title
   // would save the previous value. Read the current title through a ref.
@@ -285,6 +304,28 @@ export function PageEditorClient(props: PageEditorClientProps) {
               return null;
             }
           }}
+          ai={
+            props.aiEnabled
+              ? { enabled: true, label: t("summary.button"), onGenerate: (currentText) => setAiDialog({ open: true, currentText }) }
+              : undefined
+          }
+        />
+        <AiAssistDialog
+          currentText={aiDialog.currentText}
+          open={aiDialog.open}
+          onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
+          onInsert={insertAiDraft}
+          onReplace={replaceAiDraft}
+          labels={{ title: t("summary.button"), description: t("summary.description"), generate: t("summary.generate") }}
+          request={({ currentText, instruction }) =>
+            assistPageSummaryAction({
+              workspaceId,
+              spaceKey,
+              pageId,
+              currentText: currentText || undefined,
+              instruction: instruction || undefined,
+            })
+          }
         />
         <EditorNodes editor={editor} />
 

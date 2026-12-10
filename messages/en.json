@@ -498,6 +498,11 @@
       "replaceTitle": "Replace the description?",
       "replaceDescription": "The current description will be replaced by the draft.",
       "discard": "Discard"
+    },
+    "summary": {
+      "button": "AI summarise",
+      "description": "Summarises the page from its current text. Review it before inserting.",
+      "generate": "Generate summary"
     }
   }
 }

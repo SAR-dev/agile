@@ -41,3 +41,23 @@ export function buildIssueDraftPrompt(input: IssueDraftInput): { system: string;
     .join("\n");
   return { system, user };
 }
+
+export type PageSummaryInput = { title: string; text: string; outputLocale: Locale };
+
+const SUMMARY_LANGUAGE_LINES: Record<Locale, string> = {
+  en: "Write the summary in English.",
+  ja: "Write the summary in Japanese (日本語), in polite style (です・ます調). Use '- ' for bullets.",
+};
+
+/** Page-summary prompt (docs/ai-integration.md, Appendix C). */
+export function buildPageSummaryPrompt(input: PageSummaryInput): { system: string; user: string } {
+  const system = [
+    "You summarise wiki pages for a software team.",
+    "Summarise the page in at most five bullets, preserving decisions and open questions.",
+    "Return only the summary.",
+    SUMMARY_LANGUAGE_LINES[input.outputLocale],
+    "If the instruction explicitly asks for another language, follow it.",
+  ].join(" ");
+  const user = [`Page: ${input.title.slice(0, INPUT_LIMITS.title)}`, input.text.slice(0, INPUT_LIMITS.currentText)].join("\n");
+  return { system, user };
+}
