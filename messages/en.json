@@ -829,5 +829,24 @@
     "italicSelection": "Italic selection",
     "linkSelection": "Link selection",
     "imageUploadFailed": "Image upload failed"
+  },
+  "issues": {
+    "blockedBy": "{count, plural, one {Blocked by # issue} other {Blocked by # issues}}",
+    "blocked": "Blocked",
+    "blockedCount": "Blocked ({count})",
+    "openIssue": "Open {key}: {title}",
+    "unwatchAria": "Unwatch issue, {count} watchers",
+    "watchAria": "Watch issue, {count} watchers",
+    "watching": "Watching",
+    "watch": "Watch",
+    "watchersAria": "{count} watchers",
+    "selectedCountAria": "{count} issues selected",
+    "selected": "{count} selected",
+    "assign": "Assign",
+    "status": "Status",
+    "priority": "Priority",
+    "move": "Move",
+    "delete": "Delete",
+    "clearSelection": "Clear selection"
   }
 }

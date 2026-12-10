@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ type WatchButtonProps = {
 
 /** Watch toggle with the current watcher count. */
 function WatchButton({ watching = false, count = 0, onToggle, className }: WatchButtonProps) {
+  const t = useTranslations("issues");
   const Icon = watching ? EyeOff : Eye;
   return (
     <Button
@@ -24,22 +26,28 @@ function WatchButton({ watching = false, count = 0, onToggle, className }: Watch
       variant="secondary"
       size="sm"
       aria-pressed={watching}
-      aria-label={watching ? `Unwatch issue, ${count} watchers` : `Watch issue, ${count} watchers`}
+      aria-label={watching ? t("unwatchAria", { count }) : t("watchAria", { count })}
       className={cn(watching && "bg-primary-subtle text-primary-strong", className)}
       onClick={() => onToggle?.(!watching)}
     >
       <Icon className="size-4" />
-      {watching ? "Watching" : "Watch"}
+      {watching ? t("watching") : t("watch")}
       <span className="font-mono text-xs text-muted-foreground">{count}</span>
     </Button>
   );
 }
 
 function WatcherAvatars({ watchers, max = 3 }: { watchers: IssuePerson[]; max?: number }) {
+  const t = useTranslations("issues");
   const shown = watchers.slice(0, max);
   const extra = watchers.length - shown.length;
   return (
-    <span data-slot="watcher-avatars" role="img" aria-label={`${watchers.length} watchers`} className="flex items-center -space-x-0.5">
+    <span
+      data-slot="watcher-avatars"
+      role="img"
+      aria-label={t("watchersAria", { count: watchers.length })}
+      className="flex items-center -space-x-0.5"
+    >
       {shown.map((watcher) => (
         <UserAvatar key={watcher.id} id={watcher.id} name={watcher.name} src={watcher.avatarUrl} className="size-6 ring-2 ring-card" />
       ))}

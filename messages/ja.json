@@ -829,5 +829,24 @@
     "italicSelection": "選択範囲を斜体",
     "linkSelection": "選択範囲にリンク",
     "imageUploadFailed": "画像のアップロードに失敗しました"
+  },
+  "issues": {
+    "blockedBy": "ブロッカー {count}件",
+    "blocked": "ブロック中",
+    "blockedCount": "ブロック中（{count}）",
+    "openIssue": "{key} を開く: {title}",
+    "unwatchAria": "課題のウォッチを解除、ウォッチャー {count}人",
+    "watchAria": "課題をウォッチ、ウォッチャー {count}人",
+    "watching": "ウォッチ中",
+    "watch": "ウォッチ",
+    "watchersAria": "ウォッチャー {count}人",
+    "selectedCountAria": "課題 {count}件を選択中",
+    "selected": "{count}件選択中",
+    "assign": "担当者",
+    "status": "ステータス",
+    "priority": "優先度",
+    "move": "移動",
+    "delete": "削除",
+    "clearSelection": "選択を解除"
   }
 }
