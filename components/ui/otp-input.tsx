@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -44,9 +45,10 @@ function OtpInput({
   invalid,
   autoFocus,
   className,
-  "aria-label": ariaLabel = "One-time code",
+  "aria-label": ariaLabel,
   "aria-describedby": describedBy,
 }: OtpInputProps) {
+  const t = useTranslations("common");
   const [inner, setInner] = React.useState(() => onlyDigits(defaultValue).slice(0, length));
   const value = valueProp ?? inner;
   // Latest value, updated synchronously on commit: focus moves right after a keystroke, before React re-renders.
@@ -163,7 +165,7 @@ function OtpInput({
 
   return (
     <fieldset data-slot="otp-input" aria-describedby={describedBy} className={cn("m-0 flex w-full min-w-0 gap-2 border-0 p-0", className)}>
-      <legend className="sr-only">{ariaLabel}</legend>
+      <legend className="sr-only">{ariaLabel ?? t("oneTimeCode")}</legend>
       {slots.map((slot, i) => (
         <input
           key={slot}
@@ -178,7 +180,7 @@ function OtpInput({
           autoComplete={i === 0 ? "one-time-code" : "off"}
           autoCorrect="off"
           spellCheck={false}
-          aria-label={`Digit ${i + 1} of ${length}`}
+          aria-label={t("digitOf", { index: i + 1, length })}
           aria-invalid={invalid || undefined}
           disabled={disabled}
           value={value[i] ?? ""}

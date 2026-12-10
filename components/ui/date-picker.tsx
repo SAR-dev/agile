@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -12,9 +13,11 @@ interface DatePickerProps {
   className?: string;
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+function DatePicker({ value, onChange, placeholder, className }: DatePickerProps) {
+  const t = useTranslations("common");
+  const locale = useLocale();
+  const dateFormat = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" });
 
-function DatePicker({ value, onChange, placeholder = "Pick a date", className }: DatePickerProps) {
   return (
     <div className={cn("flex items-center gap-1", className)}>
       <Popover>
@@ -26,7 +29,7 @@ function DatePicker({ value, onChange, placeholder = "Pick a date", className }:
           >
             <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
             <span className={cn(value ? "text-foreground" : "text-muted-foreground")}>
-              {value ? DATE_FORMAT.format(value) : placeholder}
+              {value ? dateFormat.format(value) : (placeholder ?? t("pickDate"))}
             </span>
           </button>
         </PopoverTrigger>
@@ -42,7 +45,7 @@ function DatePicker({ value, onChange, placeholder = "Pick a date", className }:
       {value ? (
         <button
           type="button"
-          aria-label="Clear date"
+          aria-label={t("clearDate")}
           onClick={() => onChange?.(undefined)}
           className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
         >

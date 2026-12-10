@@ -14,7 +14,7 @@ import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import type { StatusKey } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { validateFile } from "@/components/uploads/upload-queue";
+import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { formatBytes } from "@/lib/format/bytes";
@@ -164,6 +164,7 @@ function CreateIssueDialog({
 }: CreateIssueDialogProps) {
   const t = useTranslations("issues");
   const te = useTranslations("enums");
+  const validateFile = useValidateFile();
   const issueTypeLabels: Record<IssueType, string> = {
     story: te("issueType.story"),
     bug: te("issueType.bug"),

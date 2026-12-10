@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -13,11 +14,12 @@ import { toast } from "sonner";
  * not a substitute for handling `result.ok`.
  */
 export function ActionErrorGuard() {
+  const t = useTranslations("errors");
   React.useEffect(() => {
     let lastAt = 0;
     const onRejection = (event: PromiseRejectionEvent) => {
       const reason: unknown = event.reason;
-      const message = reason instanceof Error && reason.message ? reason.message : "Something went wrong. Please try again.";
+      const message = reason instanceof Error && reason.message ? reason.message : t("unexpected");
       // Several fields can fail in the same tick; one clear message beats a stack.
       const now = Date.now();
       if (now - lastAt < 1500) return;
@@ -26,6 +28,6 @@ export function ActionErrorGuard() {
     };
     window.addEventListener("unhandledrejection", onRejection);
     return () => window.removeEventListener("unhandledrejection", onRejection);
-  }, []);
+  }, [t]);
   return null;
 }

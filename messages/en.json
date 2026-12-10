@@ -10,11 +10,52 @@
       "en": "English",
       "ja": "日本語"
     },
+    "weekdays": {
+      "sun": "Su",
+      "mon": "Mo",
+      "tue": "Tu",
+      "wed": "We",
+      "thu": "Th",
+      "fri": "Fr",
+      "sat": "Sa"
+    },
     "loading": "Loading…",
     "readOnlyNotice": "Only owners can change workspace settings. You can read everything here, but nothing can be saved.",
     "untitled": "Untitled",
     "unknown": "Unknown",
-    "untitledPage": "Untitled page"
+    "untitledPage": "Untitled page",
+    "close": "Close",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "more": "More",
+    "selectPlaceholder": "Select…",
+    "searchPlaceholder": "Search…",
+    "noResultsFound": "No results found.",
+    "addPlaceholder": "Add…",
+    "removeNamed": "Remove {name}",
+    "oneTimeCode": "One-time code",
+    "digitOf": "Digit {index} of {length}",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "commandPalette": "Command palette",
+    "commandPaletteDescription": "Search issues and pages, or run an action.",
+    "pickDate": "Pick a date",
+    "clearDate": "Clear date",
+    "priorityAria": "{priority} priority",
+    "progress": "Progress",
+    "stepCompleted": " (completed)",
+    "stepCurrent": " (current step)",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the text and copy it manually.",
+    "pagination": {
+      "items": "items",
+      "pagesAria": "{label} pages",
+      "range": "{from}–{to} of {total} {label}",
+      "pageOf": "Page {page} of {pageCount}",
+      "previous": "Previous page",
+      "next": "Next page"
+    }
   },
   "nav": {
     "home": "Home",
@@ -337,11 +378,25 @@
     "errorTitle": "Something went wrong",
     "errorDescription": "We couldn't load this page. Try again, or head back to the workspace.",
     "reference": "Reference: {id}",
+    "referenceLabel": "Reference:",
     "retry": "Retry",
     "retrying": "Retrying…",
     "home": "Home",
     "notFoundTitle": "Page not found",
-    "notFoundDescription": "The page you were looking for doesn't exist or has been moved."
+    "notFoundDescription": "The page you were looking for doesn't exist or has been moved.",
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "description": "Press <kbd>?</kbd> anywhere outside a text field to show or hide this list.",
+      "groups": {
+        "general": "General",
+        "navigation": "Navigation"
+      },
+      "items": {
+        "showShortcuts": "Show keyboard shortcuts",
+        "editPage": "Edit page or description",
+        "closeDialog": "Close dialog or palette"
+      }
+    }
   },
   "errors": {
     "invalidInput": "Invalid input",
@@ -381,7 +436,8 @@
       "tooBig": "Value is too long or too large",
       "invalidFormat": "Invalid format",
       "invalidValue": "Invalid value"
-    }
+    },
+    "unexpected": "Something went wrong. Please try again."
   },
   "workspace": {
     "workspaceIcon": "Workspace icon",
@@ -1106,6 +1162,100 @@
     "metadata": {
       "title": "Workspace — issues, sprints and a wiki",
       "description": "A lightweight, self-hosted Jira and wiki for teams. Invitation only."
+    },
+    "appName": "Workspace",
+    "nav": {
+      "label": "Page sections",
+      "features": "Features",
+      "selfHosting": "Self-hosting",
+      "access": "Access"
+    },
+    "hero": {
+      "badge": "Self-hosted · Invitation only",
+      "title": "Issues, sprints and a wiki in one calm workspace.",
+      "description": "A lightweight Jira and wiki for teams that want to plan work and write things down, on a server they control.",
+      "secondaryCta": "See what is inside",
+      "inviteNote": "Access is by invitation only. Ask a workspace owner to invite you."
+    },
+    "preview": {
+      "sprintName": "Sprint {number}",
+      "sprintMeta": "Ship the backlog · 5 days left",
+      "blocked": "Blocked"
+    },
+    "features": {
+      "title": "Everything a small team needs to plan, build and document.",
+      "description": "Issues and a wiki share one search, one set of people and one set of permissions.",
+      "items": {
+        "board": {
+          "title": "A board that stays out of the way",
+          "body": "Drag cards between To do, In progress and Done. Filter by assignee, label, type, epic or text, and add issues inline from any column."
+        },
+        "backlog": {
+          "title": "Backlog and sprints",
+          "body": "Reorder the backlog by dragging. Start a sprint with a goal, complete it, and carry unfinished work forward. The sprint report shows scope changes and a burndown."
+        },
+        "wiki": {
+          "title": "A wiki next to the work",
+          "body": "Spaces with their own access levels, nested pages, version history with diff and restore, and inline comments. Type an issue key in a page and it becomes a live link."
+        },
+        "issues": {
+          "title": "Issues with the details that matter",
+          "body": "Rich text descriptions, attachments, threaded comments with mentions, and links such as blocks and is blocked by. Edits warn instead of overwriting someone else's change."
+        },
+        "search": {
+          "title": "Search that finds both",
+          "body": "One full-text search across issues and wiki pages. Type a full issue key to jump straight to it. Pages you cannot access never show up."
+        },
+        "notifications": {
+          "title": "Notifications you can act on",
+          "body": "Mentions, assignments, replies and status changes land in your inbox, with email where configured. Watch an issue to follow it."
+        }
+      }
+    },
+    "keyboard": {
+      "title": "Built for the keyboard",
+      "description": "Create, search and move around without reaching for the mouse. Press ? anywhere to see every shortcut.",
+      "shortcuts": {
+        "search": "Search and jump",
+        "createIssue": "Create an issue",
+        "goToBoard": "Go to the board",
+        "goToIssues": "Go to issues",
+        "goToWiki": "Go to the wiki"
+      }
+    },
+    "selfHosting": {
+      "eyebrow": "Self-hosting",
+      "title": "Your data stays on your server.",
+      "description": "Nothing here depends on a third-party service: it is PostgreSQL, S3-compatible file storage and your own mail server.",
+      "items": {
+        "docker": "Runs on your own server with Docker Compose: the app, PostgreSQL 16, S3-compatible file storage and your SMTP server.",
+        "search": "Search uses PostgreSQL full-text search, so there is no separate search service to run.",
+        "backups": "Nightly database dumps and file sync, with a documented restore and rollback routine.",
+        "edge": "One public entry point, with TLS and security headers handled at the edge."
+      }
+    },
+    "access": {
+      "eyebrow": "Access",
+      "title": "Invitation only, on purpose.",
+      "description": "There is no public signup. People join when a workspace owner invites them, which keeps the app safe on a public server.",
+      "steps": {
+        "invite": {
+          "title": "Get an invite",
+          "body": "A workspace owner sends an invitation to your email address."
+        },
+        "accept": {
+          "title": "Accept it",
+          "body": "Open the link, confirm the prefilled email, and choose your name."
+        },
+        "signIn": {
+          "title": "Sign in",
+          "body": "Enter the six-digit code we email you. Turn on two-factor authentication under Account."
+        }
+      },
+      "securityNote": "Email codes, optional two-factor authentication and per-account session control."
+    },
+    "footer": {
+      "note": "{appName} · Access is by invitation only"
     }
   },
   "workspaces": {
@@ -1142,7 +1292,14 @@
     "noRecentWiki": "No wiki pages updated recently.",
     "unknown": "Unknown",
     "quickCreate": "Quick create",
-    "quickCreateDescription": "The create dialog would open here."
+    "quickCreateDescription": "The create dialog would open here.",
+    "daysLeft": "{days, plural, one {# day left} other {# days left}}",
+    "sprintProgressAria": "{name} progress",
+    "issuesDone": "{completed} of {total, plural, one {# issue} other {# issues}} done",
+    "viewed": "Viewed",
+    "noRecentIssues": "No recently viewed issues.",
+    "noStarredIssues": "No starred issues yet.",
+    "rowMeta": "{label} {meta}"
   },
   "projectSettings": {
     "generalDescription": "The key is fixed once the project is created.",
@@ -1825,5 +1982,13 @@
       "noDescription": "No description yet.",
       "details": "Details"
     }
+  },
+  "uploads": {
+    "uploaded": "Uploaded",
+    "emptyFile": "\"{name}\" is empty",
+    "tooLarge": "\"{name}\" is over the {limit} MB limit",
+    "blockedType": "\"{name}\" is not an allowed file type",
+    "needIssueContext": "Attachments need an issue context",
+    "uploadFailed": "Upload failed"
   }
 }

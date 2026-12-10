@@ -1,6 +1,7 @@
 "use client";
 
 import { FileImage, FileText, RotateCcw, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -30,12 +31,15 @@ function nextLocalId(): string {
 }
 
 /** Client-side pre-flight so an empty or oversized file fails before a round trip. */
-export function validateFile(file: File): string | null {
-  if (file.size === 0) return `"${file.name}" is empty`;
-  if (file.size > MAX_ATTACHMENT_BYTES) return `"${file.name}" is over the ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB limit`;
-  const extension = file.name.includes(".") ? (file.name.split(".").pop() ?? "").toLowerCase() : "";
-  if (BLOCKED_EXTENSIONS.has(extension)) return `"${file.name}" is not an allowed file type`;
-  return null;
+export function useValidateFile(): (file: File) => string | null {
+  const t = useTranslations("uploads");
+  return (file: File) => {
+    if (file.size === 0) return t("emptyFile", { name: file.name });
+    if (file.size > MAX_ATTACHMENT_BYTES) return t("tooLarge", { name: file.name, limit: Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024) });
+    const extension = file.name.includes(".") ? (file.name.split(".").pop() ?? "").toLowerCase() : "";
+    if (BLOCKED_EXTENSIONS.has(extension)) return t("blockedType", { name: file.name });
+    return null;
+  };
 }
 
 export type UploadQueue = {
@@ -60,6 +64,8 @@ export type UploadQueue = {
  * `force()` just asks React to re-read it.
  */
 export function useUploadQueue(parent: UploadParent | null): UploadQueue {
+  const t = useTranslations("uploads");
+  const validateFile = useValidateFile();
   const itemsRef = React.useRef<UploadItem[]>([]);
   const [, force] = React.useReducer((count: number) => count + 1, 0);
   const pendingRef = React.useRef<string[]>([]);
@@ -94,7 +100,7 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
     const parent = parentRef.current;
     if (!item) return;
     if (!parent) {
-      replace(localId, { status: "error", error: "Attachments need an issue context" });
+      replace(localId, { status: "error", error: t("needIssueContext") });
       return;
     }
     activeRef.current += 1;
@@ -103,7 +109,7 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
     abortsRef.current.set(localId, handle.abort);
     handle.promise
       .then((attachment) => replace(localId, { status: "done", progress: 100, attachment, error: undefined }))
-      .catch((error: unknown) => replace(localId, { status: "error", error: error instanceof Error ? error.message : "Upload failed" }))
+      .catch((error: unknown) => replace(localId, { status: "error", error: error instanceof Error ? error.message : t("uploadFailed") }))
       .finally(() => {
         abortsRef.current.delete(localId);
         activeRef.current -= 1;
@@ -174,6 +180,8 @@ type UploadListProps = {
 
 /** Per-file progress with cancel and retry; hidden entirely when there is nothing to show. */
 export function UploadList({ items, onCancel, onRetry, onRemove, className }: UploadListProps) {
+  const t = useTranslations("uploads");
+  const tc = useTranslations("common");
   if (items.length === 0) return null;
   return (
     <ul data-slot="upload-list" className={cn("flex flex-col gap-2", className)}>
@@ -198,23 +206,23 @@ export function UploadList({ items, onCancel, onRetry, onRemove, className }: Up
                   {item.error}
                 </p>
               ) : null}
-              {item.status === "done" ? <p className="text-xs text-muted-foreground">Uploaded</p> : null}
+              {item.status === "done" ? <p className="text-xs text-muted-foreground">{t("uploaded")}</p> : null}
             </div>
             {item.status === "uploading" || item.status === "queued" ? (
               <Button type="button" size="sm" variant="ghost" onClick={() => onCancel?.(item.localId)}>
-                Cancel
+                {tc("cancel")}
               </Button>
             ) : null}
             {item.status === "error" ? (
               <>
                 <Button type="button" size="sm" variant="ghost" onClick={() => onRetry?.(item.localId)}>
-                  <RotateCcw className="size-3.5" /> Retry
+                  <RotateCcw className="size-3.5" /> {tc("retry")}
                 </Button>
                 <Button
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`Remove ${item.file.name}`}
+                  aria-label={tc("removeNamed", { name: item.file.name })}
                   onClick={() => onRemove?.(item.localId)}
                 >
                   <X className="size-4" />
@@ -226,7 +234,7 @@ export function UploadList({ items, onCancel, onRetry, onRemove, className }: Up
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                aria-label={`Remove ${item.file.name}`}
+                aria-label={tc("removeNamed", { name: item.file.name })}
                 onClick={() => onRemove?.(item.localId)}
               >
                 <X className="size-4" />

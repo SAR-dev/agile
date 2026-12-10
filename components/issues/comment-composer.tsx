@@ -10,7 +10,7 @@ import * as Dialog from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { validateFile } from "@/components/uploads/upload-queue";
+import { useValidateFile } from "@/components/uploads/upload-queue";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import { cn } from "@/lib/utils";
 import { type MentionMember, MentionPopover } from "./mention-popover";
@@ -151,6 +151,7 @@ function CommentComposer({
   className,
 }: CommentComposerProps) {
   const t = useTranslations("issues");
+  const validateFile = useValidateFile();
   const placeholderText = placeholder ?? t("leaveComment");
   const [text, setText] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);

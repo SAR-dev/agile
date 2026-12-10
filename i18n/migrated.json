@@ -11,5 +11,11 @@
   "app/admin",
   "components/wiki",
   "components/issues",
-  "app"
+  "app",
+  "components/ai",
+  "components/home",
+  "components/marketing",
+  "components/system",
+  "components/ui",
+  "components/uploads"
 ]

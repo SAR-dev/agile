@@ -10,11 +10,52 @@
       "en": "English",
       "ja": "日本語"
     },
+    "weekdays": {
+      "sun": "日",
+      "mon": "月",
+      "tue": "火",
+      "wed": "水",
+      "thu": "木",
+      "fri": "金",
+      "sat": "土"
+    },
     "loading": "読み込み中…",
     "readOnlyNotice": "ワークスペース設定を変更できるのはオーナーだけです。閲覧はできますが、保存はできません。",
     "untitled": "無題",
     "unknown": "不明",
-    "untitledPage": "無題のページ"
+    "untitledPage": "無題のページ",
+    "close": "閉じる",
+    "cancel": "キャンセル",
+    "retry": "再試行",
+    "more": "その他",
+    "selectPlaceholder": "選択…",
+    "searchPlaceholder": "検索…",
+    "noResultsFound": "結果が見つかりません。",
+    "addPlaceholder": "追加…",
+    "removeNamed": "{name}を削除",
+    "oneTimeCode": "ワンタイムコード",
+    "digitOf": "{length}桁中{index}桁目",
+    "previousMonth": "前の月",
+    "nextMonth": "次の月",
+    "commandPalette": "コマンドパレット",
+    "commandPaletteDescription": "課題やページを検索するか、アクションを実行します。",
+    "pickDate": "日付を選択",
+    "clearDate": "日付をクリア",
+    "priorityAria": "{priority}の優先度",
+    "progress": "進捗",
+    "stepCompleted": "（完了）",
+    "stepCurrent": "（現在のステップ）",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "copyFailed": "コピーできませんでした。テキストを選択して手動でコピーしてください。",
+    "pagination": {
+      "items": "項目",
+      "pagesAria": "{label}のページ",
+      "range": "{label} {total}件中 {from}–{to}件",
+      "pageOf": "{page} / {pageCount}ページ",
+      "previous": "前のページ",
+      "next": "次のページ"
+    }
   },
   "nav": {
     "home": "ホーム",
@@ -337,11 +378,25 @@
     "errorTitle": "問題が発生しました",
     "errorDescription": "このページを読み込めませんでした。もう一度お試しいただくか、ワークスペースに戻ってください。",
     "reference": "参照ID: {id}",
+    "referenceLabel": "参照ID:",
     "retry": "再試行",
     "retrying": "再試行中…",
     "home": "ホーム",
     "notFoundTitle": "ページが見つかりません",
-    "notFoundDescription": "お探しのページは存在しないか、移動しました。"
+    "notFoundDescription": "お探しのページは存在しないか、移動しました。",
+    "shortcuts": {
+      "title": "キーボードショートカット",
+      "description": "テキスト入力欄以外で <kbd>?</kbd> を押すと、この一覧の表示・非表示を切り替えられます。",
+      "groups": {
+        "general": "全般",
+        "navigation": "ナビゲーション"
+      },
+      "items": {
+        "showShortcuts": "キーボードショートカットを表示",
+        "editPage": "ページまたは説明を編集",
+        "closeDialog": "ダイアログまたはパレットを閉じる"
+      }
+    }
   },
   "errors": {
     "invalidInput": "入力が正しくありません",
@@ -381,7 +436,8 @@
       "tooBig": "値が長すぎるか大きすぎます",
       "invalidFormat": "形式が正しくありません",
       "invalidValue": "値が正しくありません"
-    }
+    },
+    "unexpected": "問題が発生しました。もう一度お試しください。"
   },
   "workspace": {
     "workspaceIcon": "ワークスペースのアイコン",
@@ -1106,6 +1162,100 @@
     "metadata": {
       "title": "ワークスペース — 課題、スプリント、Wiki",
       "description": "チーム向けの軽量なセルフホスト型JiraとWiki。招待制。"
+    },
+    "appName": "ワークスペース",
+    "nav": {
+      "label": "ページ内セクション",
+      "features": "機能",
+      "selfHosting": "セルフホスト",
+      "access": "アクセス"
+    },
+    "hero": {
+      "badge": "セルフホスト · 招待制",
+      "title": "課題、スプリント、Wikiをひとつの落ち着いたワークスペースに。",
+      "description": "作業を計画し、考えを書き留めたいチームのための軽量なJiraとWiki。自分たちで管理するサーバー上で動きます。",
+      "secondaryCta": "中身を見る",
+      "inviteNote": "アクセスは招待制です。ワークスペースのオーナーに招待を依頼してください。"
+    },
+    "preview": {
+      "sprintName": "スプリント{number}",
+      "sprintMeta": "バックログを完了 · 残り5日",
+      "blocked": "ブロック中"
+    },
+    "features": {
+      "title": "小さなチームが計画し、作り、記録するために必要なすべて。",
+      "description": "課題とWikiは、ひとつの検索、ひとつのメンバー構成、ひとつの権限を共有します。",
+      "items": {
+        "board": {
+          "title": "邪魔をしないボード",
+          "body": "カードを未着手・進行中・完了の間でドラッグ。担当者、ラベル、種別、エピック、テキストで絞り込み、どの列からでも課題を追加できます。"
+        },
+        "backlog": {
+          "title": "バックログとスプリント",
+          "body": "バックログはドラッグで並べ替え。目標を決めてスプリントを開始し、完了させ、未完了の作業は次へ引き継げます。スプリントレポートではスコープの変化とバーンダウンを確認できます。"
+        },
+        "wiki": {
+          "title": "作業の隣にあるWiki",
+          "body": "独自のアクセスレベルを持つスペース、階層ページ、差分と復元ができる版履歴、インラインコメント。ページに課題キーを入力すると、その場でリンクになります。"
+        },
+        "issues": {
+          "title": "大事な情報がそろう課題",
+          "body": "リッチテキストの説明、添付ファイル、メンション付きのスレッドコメント、ブロックやブロックされているといったリンク。編集時は上書きする前に警告します。"
+        },
+        "search": {
+          "title": "両方を探せる検索",
+          "body": "課題とWikiページをまたぐ全文検索。課題キーを丸ごと入力すれば、その課題へ直接ジャンプできます。アクセスできないページは表示されません。"
+        },
+        "notifications": {
+          "title": "行動につながる通知",
+          "body": "メンション、割り当て、返信、ステータス変更が受信箱に届き、設定に応じてメールでも通知されます。課題をウォッチして追いかけましょう。"
+        }
+      }
+    },
+    "keyboard": {
+      "title": "キーボードのために作られた",
+      "description": "マウスに手を伸ばさずに、作成・検索・移動ができます。どこでも ? を押すと、すべてのショートカットを確認できます。",
+      "shortcuts": {
+        "search": "検索とジャンプ",
+        "createIssue": "課題を作成",
+        "goToBoard": "ボードへ移動",
+        "goToIssues": "課題へ移動",
+        "goToWiki": "Wikiへ移動"
+      }
+    },
+    "selfHosting": {
+      "eyebrow": "セルフホスト",
+      "title": "データはあなたのサーバーに。",
+      "description": "外部サービスに依存しません。PostgreSQL、S3互換のファイルストレージ、そして自前のメールサーバーで動きます。",
+      "items": {
+        "docker": "Docker Composeで自前のサーバー上に動作: アプリ、PostgreSQL 16、S3互換のファイルストレージ、SMTPサーバー。",
+        "search": "検索にはPostgreSQLの全文検索を使うため、別の検索サービスは不要です。",
+        "backups": "毎晩のデータベースダンプとファイル同期。復元とロールバックの手順も文書化されています。",
+        "edge": "公開する入口はひとつ。TLSとセキュリティヘッダーはエッジで処理します。"
+      }
+    },
+    "access": {
+      "eyebrow": "アクセス",
+      "title": "意図的に、招待制。",
+      "description": "公開サインアップはありません。ワークスペースのオーナーに招待された人が参加するため、公開サーバーでも安全に運用できます。",
+      "steps": {
+        "invite": {
+          "title": "招待を受け取る",
+          "body": "ワークスペースのオーナーがあなたのメールアドレスに招待を送ります。"
+        },
+        "accept": {
+          "title": "招待を承認する",
+          "body": "リンクを開き、入力済みのメールアドレスを確認して、名前を入力します。"
+        },
+        "signIn": {
+          "title": "サインインする",
+          "body": "メールで届く6桁のコードを入力します。アカウント設定で二要素認証を有効にできます。"
+        }
+      },
+      "securityNote": "メールのコード、任意の二要素認証、アカウントごとのセッション管理。"
+    },
+    "footer": {
+      "note": "{appName} · アクセスは招待制です"
     }
   },
   "workspaces": {
@@ -1142,7 +1292,14 @@
     "noRecentWiki": "最近更新されたWikiページはありません。",
     "unknown": "不明",
     "quickCreate": "クイック作成",
-    "quickCreateDescription": "ここで作成ダイアログが開きます。"
+    "quickCreateDescription": "ここで作成ダイアログが開きます。",
+    "daysLeft": "残り{days}日",
+    "sprintProgressAria": "{name}の進捗",
+    "issuesDone": "{total}件中{completed}件完了",
+    "viewed": "閲覧",
+    "noRecentIssues": "最近閲覧した課題はありません。",
+    "noStarredIssues": "スター付きの課題はまだありません。",
+    "rowMeta": "{label} {meta}"
   },
   "projectSettings": {
     "generalDescription": "キーはプロジェクト作成後に変更できません。",
@@ -1825,5 +1982,13 @@
       "noDescription": "説明はまだありません。",
       "details": "詳細"
     }
+  },
+  "uploads": {
+    "uploaded": "アップロード済み",
+    "emptyFile": "「{name}」は空です",
+    "tooLarge": "「{name}」は{limit} MBの上限を超えています",
+    "blockedType": "「{name}」は許可されていないファイル形式です",
+    "needIssueContext": "添付ファイルには課題のコンテキストが必要です",
+    "uploadFailed": "アップロードに失敗しました"
   }
 }

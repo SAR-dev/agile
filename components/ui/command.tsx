@@ -2,6 +2,7 @@
 
 import { Command as CommandPrimitive } from "cmdk";
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -22,11 +23,12 @@ function CommandDialog({
   commandProps,
   ...props
 }: React.ComponentProps<typeof Dialog> & { commandProps?: React.ComponentProps<typeof CommandPrimitive> }) {
+  const t = useTranslations("common");
   return (
     <Dialog {...props}>
       <DialogContent showClose={false} className="top-[20%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <DialogDescription className="sr-only">Search issues and pages, or run an action.</DialogDescription>
+        <DialogTitle className="sr-only">{t("commandPalette")}</DialogTitle>
+        <DialogDescription className="sr-only">{t("commandPaletteDescription")}</DialogDescription>
         <Command
           className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-muted-foreground"
           {...commandProps}

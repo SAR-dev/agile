@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,7 +35,7 @@ function Pagination({
   to,
   total,
   onPageChange,
-  label = "items",
+  label,
   className,
 }: {
   page: number;
@@ -46,25 +47,25 @@ function Pagination({
   label?: string;
   className?: string;
 }) {
+  const t = useTranslations("common");
+  const labelText = label ?? t("pagination.items");
   if (pageCount <= 1) return null;
   return (
     <nav
       data-slot="pagination"
-      aria-label={`${label} pages`}
+      aria-label={t("pagination.pagesAria", { label: labelText })}
       className={cn("flex items-center justify-between gap-2 border-t border-border px-3 py-2", className)}
     >
       <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
-        {from}–{to} of {total} {label}
+        {t("pagination.range", { from, to, total, label: labelText })}
       </span>
       <span className="flex items-center gap-1">
-        <span className="mr-1 text-xs tabular-nums text-muted-foreground">
-          Page {page + 1} of {pageCount}
-        </span>
+        <span className="mr-1 text-xs tabular-nums text-muted-foreground">{t("pagination.pageOf", { page: page + 1, pageCount })}</span>
         <Button
           type="button"
           variant="secondary"
           size="icon-sm"
-          aria-label="Previous page"
+          aria-label={t("pagination.previous")}
           disabled={page === 0}
           onClick={() => onPageChange(page - 1)}
         >
@@ -74,7 +75,7 @@ function Pagination({
           type="button"
           variant="secondary"
           size="icon-sm"
-          aria-label="Next page"
+          aria-label={t("pagination.next")}
           disabled={page >= pageCount - 1}
           onClick={() => onPageChange(page + 1)}
         >
