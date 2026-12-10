@@ -231,6 +231,17 @@
       "commented": "commented on an issue you follow",
       "statusChanged": "changed an issue status",
       "pageCommented": "commented on a page"
+    },
+    "issueType": {
+      "story": "Story",
+      "bug": "Bug",
+      "task": "Task",
+      "epic": "Epic"
+    },
+    "issueStatus": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "done": "Done"
     }
   },
   "auth": {
@@ -529,5 +540,24 @@
     "fallback": "notification",
     "openAria": "Open {label}",
     "unknownVerb": "sent you a notification about"
+  },
+  "search": {
+    "title": "Search",
+    "subtitle": "Search issues and wiki pages",
+    "resultsFor": "Results for “{query}”",
+    "placeholder": "Search by word, title or key (e.g. ENG-42)",
+    "queryAria": "Search query",
+    "submitAria": "Submit search",
+    "project": "Project",
+    "space": "Space",
+    "type": "Type",
+    "status": "Status",
+    "assignee": "Assignee",
+    "tabAll": "All",
+    "issues": "Issues",
+    "pages": "Pages",
+    "noResults": "No results. Check the spelling or clear a filter.",
+    "emptyQuery": "Search issues and pages by title, key or text.",
+    "clearFilters": "Clear filters"
   }
 }

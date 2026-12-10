@@ -231,6 +231,17 @@
       "commented": "フォロー中の課題にコメントしました",
       "statusChanged": "課題のステータスを変更しました",
       "pageCommented": "ページにコメントしました"
+    },
+    "issueType": {
+      "story": "ストーリー",
+      "bug": "バグ",
+      "task": "タスク",
+      "epic": "エピック"
+    },
+    "issueStatus": {
+      "todo": "未着手",
+      "in_progress": "進行中",
+      "done": "完了"
     }
   },
   "auth": {
@@ -529,5 +540,24 @@
     "fallback": "通知",
     "openAria": "{label} を開く",
     "unknownVerb": "通知を送信しました"
+  },
+  "search": {
+    "title": "検索",
+    "subtitle": "課題とWikiページを検索",
+    "resultsFor": "「{query}」の検索結果",
+    "placeholder": "単語、タイトル、キーで検索（例: ENG-42）",
+    "queryAria": "検索キーワード",
+    "submitAria": "検索を実行",
+    "project": "プロジェクト",
+    "space": "スペース",
+    "type": "種類",
+    "status": "ステータス",
+    "assignee": "担当者",
+    "tabAll": "すべて",
+    "issues": "課題",
+    "pages": "ページ",
+    "noResults": "結果がありません。表記を確認するか、絞り込みを解除してください。",
+    "emptyQuery": "タイトル、キー、本文で課題とページを検索できます。",
+    "clearFilters": "絞り込みを解除"
   }
 }
