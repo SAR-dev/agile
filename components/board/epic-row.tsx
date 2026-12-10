@@ -1,9 +1,9 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
-import { pluralize } from "@/lib/format/plural";
 import { cn } from "@/lib/utils";
 
 type EpicRowProps = {
@@ -20,6 +20,7 @@ type EpicRowProps = {
 
 /** Epic summary with progress bar; children reveal on expand. */
 function EpicRow({ projectKey, number, title, issueCount, points, completedPoints, children, defaultExpanded, className }: EpicRowProps) {
+  const t = useTranslations("board");
   const [expanded, setExpanded] = useState(defaultExpanded ?? false);
   const total = points ?? 0;
   const done = Math.min(completedPoints ?? 0, total);
@@ -31,7 +32,7 @@ function EpicRow({ projectKey, number, title, issueCount, points, completedPoint
       <div className="flex h-8 items-center gap-2 px-1">
         <button
           type="button"
-          aria-label={expanded ? `Collapse ${title}` : `Expand ${title}`}
+          aria-label={expanded ? t("collapse", { label: title }) : t("expand", { label: title })}
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
           className="rounded-md p-0.5 text-muted-foreground hover:bg-accent"
@@ -41,10 +42,12 @@ function EpicRow({ projectKey, number, title, issueCount, points, completedPoint
         <TypeDot type="epic" />
         <IssueKey projectKey={projectKey} number={number} />
         <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
-        <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">{pluralize(issueCount ?? 0, "issue")}</span>
+        <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
+          {t("issueCount", { count: issueCount ?? 0 })}
+        </span>
         <div
           role="progressbar"
-          aria-label={`Progress for ${title}`}
+          aria-label={t("progressFor", { title })}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
@@ -54,7 +57,7 @@ function EpicRow({ projectKey, number, title, issueCount, points, completedPoint
         </div>
         <span className="w-9 shrink-0 text-right text-xs text-muted-foreground">{percent}%</span>
         <span className="w-14 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">
-          {done}/{total} pts
+          {t("points", { count: `${done}/${total}` })}
         </span>
       </div>
       {expanded && children ? <div className="ml-5 border-l border-border pl-3">{children}</div> : null}

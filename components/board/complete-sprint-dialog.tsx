@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -16,12 +17,6 @@ export type CompleteSprintChoice = {
   /** For `new_sprint`. */
   newSprintName?: string;
 };
-
-const DESTINATIONS: { value: SprintDestination; label: string }[] = [
-  { value: "backlog", label: "Backlog" },
-  { value: "next_sprint", label: "Next sprint" },
-  { value: "new_sprint", label: "New sprint" },
-];
 
 type CompleteSprintDialogProps = {
   open?: boolean;
@@ -44,6 +39,12 @@ function CompleteSprintDialog({
   availableSprints = [],
   onComplete,
 }: CompleteSprintDialogProps) {
+  const t = useTranslations("board");
+  const destinations: { value: SprintDestination; label: string }[] = [
+    { value: "backlog", label: t("destinationBacklog") },
+    { value: "next_sprint", label: t("destinationNextSprint") },
+    { value: "new_sprint", label: t("destinationNewSprint") },
+  ];
   const [internalOpen, setInternalOpen] = useState(false);
   const [destination, setDestination] = useState<SprintDestination>("backlog");
   const [nextSprintId, setNextSprintId] = useState("");
@@ -56,7 +57,7 @@ function CompleteSprintDialog({
     if (next) {
       setDestination("backlog");
       setNextSprintId(availableSprints[0]?.id ?? "");
-      setNewSprintName(`${sprintName} follow-up`);
+      setNewSprintName(t("followUpName", { name: sprintName }));
     }
   };
 
@@ -77,31 +78,29 @@ function CompleteSprintDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger ?? <Button variant="secondary">Complete sprint</Button>}</DialogTrigger>
+      <DialogTrigger asChild>{trigger ?? <Button variant="secondary">{t("completeSprint")}</Button>}</DialogTrigger>
       <DialogContent>
         <div data-slot="complete-sprint-dialog" className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>Complete {sprintName}?</DialogTitle>
+            <DialogTitle>{t("completeSprintTitle", { name: sprintName })}</DialogTitle>
             <DialogDescription>
-              {incompleteCount > 0
-                ? `${incompleteCount} incomplete ${incompleteCount === 1 ? "issue" : "issues"} will be moved. Completed issues stay here.`
-                : "All issues in this sprint are complete."}
+              {incompleteCount > 0 ? t("incompleteMoved", { count: incompleteCount }) : t("allComplete")}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-1.5">
-            <Label htmlFor="incomplete-destination">Move incomplete issues to</Label>
+            <Label htmlFor="incomplete-destination">{t("moveIncompleteTo")}</Label>
             <Select
               value={destination}
               onValueChange={(value) => {
-                const next = DESTINATIONS.find((option) => option.value === value);
+                const next = destinations.find((option) => option.value === value);
                 if (next) setDestination(next.value);
               }}
             >
-              <SelectTrigger id="incomplete-destination" aria-label="Move incomplete issues to">
+              <SelectTrigger id="incomplete-destination" aria-label={t("moveIncompleteTo")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {DESTINATIONS.map((option) => (
+                {destinations.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>
@@ -111,11 +110,11 @@ function CompleteSprintDialog({
           </div>
           {destination === "next_sprint" ? (
             <div className="grid gap-1.5">
-              <Label htmlFor="next-sprint">Move them to</Label>
+              <Label htmlFor="next-sprint">{t("moveThemTo")}</Label>
               {availableSprints.length > 0 ? (
                 <Select value={nextSprintId} onValueChange={setNextSprintId}>
-                  <SelectTrigger id="next-sprint" aria-label="Move unfinished issues to">
-                    <SelectValue placeholder="Choose a sprint" />
+                  <SelectTrigger id="next-sprint" aria-label={t("moveUnfinishedAria")}>
+                    <SelectValue placeholder={t("chooseSprint")} />
                   </SelectTrigger>
                   <SelectContent>
                     {availableSprints.map((sprint) => (
@@ -126,22 +125,22 @@ function CompleteSprintDialog({
                   </SelectContent>
                 </Select>
               ) : (
-                <p className="text-xs text-muted-foreground">No other sprint yet — create one first, or send them to the backlog.</p>
+                <p className="text-xs text-muted-foreground">{t("noOtherSprint")}</p>
               )}
             </div>
           ) : null}
           {destination === "new_sprint" ? (
             <div className="grid gap-1.5">
-              <Label htmlFor="new-sprint-name">New sprint name</Label>
+              <Label htmlFor="new-sprint-name">{t("newSprintName")}</Label>
               <Input id="new-sprint-name" value={newSprintName} onChange={(event) => setNewSprintName(event.target.value)} />
             </div>
           ) : null}
           <DialogFooter>
             <Button variant="secondary" onClick={() => handleOpenChange(false)}>
-              Cancel
+              {t("cancel")}
             </Button>
             <Button onClick={complete} disabled={!canComplete}>
-              Complete sprint
+              {t("completeSprint")}
             </Button>
           </DialogFooter>
         </div>

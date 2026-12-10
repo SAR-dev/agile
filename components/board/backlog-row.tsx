@@ -3,6 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
@@ -41,6 +42,7 @@ function BacklogRow({
   onOpen,
   className,
 }: BacklogRowProps) {
+  const t = useTranslations("board");
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
 
   return (
@@ -57,7 +59,7 @@ function BacklogRow({
     >
       <button
         type="button"
-        aria-label={`Drag ${projectKey}-${number}`}
+        aria-label={t("dragNamed", { label: `${projectKey}-${number}` })}
         data-slot="backlog-row-handle"
         className="touch-none rounded-md p-0.5 text-muted-foreground hover:bg-accent"
         {...attributes}
@@ -68,7 +70,7 @@ function BacklogRow({
       <Checkbox
         checked={selected ?? false}
         onCheckedChange={(checked) => onSelectChange?.(checked === true)}
-        aria-label={`Select ${projectKey}-${number}`}
+        aria-label={t("selectNamed", { label: `${projectKey}-${number}` })}
       />
       <TypeDot type={type} />
       <IssueKey projectKey={projectKey} number={number} />

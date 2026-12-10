@@ -3,6 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { IssueCard } from "@/components/issues/issue-card";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,7 @@ function BoardCardFace({
 }
 
 function SortableCard(props: SortableBoardCardProps) {
+  const t = useTranslations("board");
   const { id, className } = props;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
 
@@ -72,7 +74,7 @@ function SortableCard(props: SortableBoardCardProps) {
       <BoardCardFace {...props} className={className} />
       <button
         type="button"
-        aria-label={`Drag ${props.title}`}
+        aria-label={t("dragNamed", { label: props.title })}
         data-slot="board-card-drag-handle"
         className="absolute top-2 right-2 touch-none rounded-md p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover:opacity-100"
         {...attributes}

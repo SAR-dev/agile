@@ -1,9 +1,9 @@
 "use client";
 
 import { CalendarDays, Play } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { StatusLozenge } from "@/components/ui/lozenge";
-import { pluralize } from "@/lib/format/plural";
 import { cn } from "@/lib/utils";
 
 type SprintSectionHeaderProps = {
@@ -30,6 +30,7 @@ function SprintSectionHeader({
   onStartSprint,
   className,
 }: SprintSectionHeaderProps) {
+  const t = useTranslations("board");
   return (
     <div
       data-slot="sprint-section-header"
@@ -42,14 +43,14 @@ function SprintSectionHeader({
       </span>
       {goal ? <span className="max-w-xs truncate text-xs text-muted-foreground">{goal}</span> : null}
       <span className="text-xs text-muted-foreground">
-        {pluralize(issueCount ?? 0, "issue")} · {points ?? 0} pts
+        {t("issueCount", { count: issueCount ?? 0 })} · {t("points", { count: points ?? 0 })}
       </span>
       <div className="flex-1" />
       {active ? (
         <StatusLozenge status="in_progress" />
       ) : (
         <Button size="sm" onClick={onStartSprint}>
-          <Play className="size-4" /> Start sprint
+          <Play className="size-4" /> {t("startSprint")}
         </Button>
       )}
     </div>
