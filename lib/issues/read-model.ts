@@ -1,0 +1,236 @@
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { users as U } from "@/db/schema/identity";
+import { issues as I, issueEvents as IE, issueLinks as IK, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import { labels as L, projects as P } from "@/db/schema/projects";
+import { sprints as S } from "@/db/schema/sprints";
+import { NotFoundError } from "@/lib/errors";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { formatIssueKey } from "@/lib/utils";
+import { issueByKey, projectByKey } from "./lookup";
+import type { DetailRow, EventType, IssueDetail, IssueEvent, IssueFilters, IssueSummary, Label, Person, Row, Tx } from "./types";
+import { DETAIL, LIST } from "./types";
+
+type Context = {
+  people: Map<string, Person>;
+  labelMap: Map<string, Label[]>;
+  parents: Map<string, { title: string; parentId: string | null }>;
+  keys: Map<string, string>;
+  sprints: Map<string, string>;
+  stats: Map<string, { done: number; total: number }>;
+  blocked: Set<string>;
+};
+
+async function contextFor(rows: Row[]): Promise<Context> {
+  const ids = rows.map((row) => row.id);
+  const userIds = [...new Set(rows.flatMap((row) => [row.reporterId, row.assigneeId]).filter((id): id is string => id !== null))];
+  const parentIds = [...new Set(rows.map((row) => row.parentId).filter((id): id is string => id !== null))];
+  const sprintIds = [...new Set(rows.map((row) => row.sprintId).filter((id): id is string => id !== null))];
+  const projectIds = [...new Set(rows.map((row) => row.projectId))];
+  const [people, labelRows, parentRows, sprintRows, projectRows, childRows, blockedRows] = await Promise.all([
+    db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
+    db
+      .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
+      .from(IL)
+      .innerJoin(L, eq(IL.labelId, L.id))
+      .where(inArray(IL.issueId, ids))
+      .orderBy(L.name),
+    db
+      .select({ id: I.id, title: I.title, parentId: I.parentId })
+      .from(I)
+      .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(I.type, "epic")))),
+    db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
+    db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
+    db
+      .select({
+        parentId: I.parentId,
+        done: sql<number>`count(*) filter (where ${I.status} = 'done')::int`,
+        total: sql<number>`count(*)::int`,
+      })
+      .from(I)
+      .where(and(inArray(I.parentId, ids), isNull(I.deletedAt)))
+      .groupBy(I.parentId),
+    // A done blocker no longer blocks, so resolved issues clear the badge.
+    db
+      .select({ target: IK.targetIssueId })
+      .from(IK)
+      .innerJoin(I, eq(IK.sourceIssueId, I.id))
+      .where(and(eq(IK.type, "blocks"), inArray(IK.targetIssueId, ids), isNull(I.deletedAt), ne(I.status, "done"))),
+  ]);
+  const labelMap = new Map<string, Label[]>();
+  for (const row of labelRows) {
+    const list = labelMap.get(row.issueId) ?? [];
+    list.push({ id: row.id, name: row.name, color: row.color });
+    labelMap.set(row.issueId, list);
+  }
+  return {
+    people: new Map(people.map((row) => [row.id, { id: row.id, name: row.name }])),
+    labelMap,
+    parents: new Map(parentRows.map((row) => [row.id, { title: row.title, parentId: row.parentId }])),
+    keys: new Map(projectRows.map((row) => [row.id, row.key])),
+    sprints: new Map(sprintRows.map((row) => [row.id, row.name])),
+    stats: new Map(
+      childRows
+        .filter((row): row is typeof row & { parentId: string } => row.parentId !== null)
+        .map((row) => [row.parentId, { done: row.done, total: row.total }]),
+    ),
+    blocked: new Set(blockedRows.map((row) => row.target)),
+  };
+}
+
+function toSummary(row: Row, ctx: Context): IssueSummary {
+  const projectKey = ctx.keys.get(row.projectId) ?? "";
+  let epicTitle: string | null = null;
+  let cursor = row.parentId;
+  for (let depth = 0; cursor && depth < 10; depth += 1) {
+    const parent = ctx.parents.get(cursor);
+    if (!parent) break;
+    epicTitle = parent.title;
+    cursor = parent.parentId;
+  }
+  const stats = ctx.stats.get(row.id) ?? { done: 0, total: 0 };
+  return {
+    id: row.id,
+    key: formatIssueKey(projectKey, row.number),
+    createdAt: row.createdAt.toISOString(),
+    projectKey,
+    number: row.number,
+    title: row.title,
+    type: row.type,
+    status: row.status,
+    priority: row.priority,
+    assignee: row.assigneeId ? (ctx.people.get(row.assigneeId) ?? null) : null,
+    reporter: ctx.people.get(row.reporterId) ?? { id: row.reporterId, name: "Unknown" },
+    points: row.estimate === null ? null : Number(row.estimate),
+    labels: ctx.labelMap.get(row.id) ?? [],
+    epicTitle,
+    sprintId: row.sprintId ?? null,
+    sprintName: row.sprintId ? (ctx.sprints.get(row.sprintId) ?? null) : null,
+    rank: row.rank ?? null,
+    updatedAt: row.updatedAt.toISOString(),
+    childDone: stats.done,
+    childTotal: stats.total,
+    blocked: ctx.blocked.has(row.id),
+  };
+}
+
+async function toSummaries(rows: Row[]): Promise<IssueSummary[]> {
+  const ctx = await contextFor(rows);
+  return rows.map((row) => toSummary(row, ctx));
+}
+async function eventsFor(issueId: string): Promise<IssueEvent[]> {
+  const rows = await db
+    .select({ id: IE.id, actorId: IE.actorId, name: U.name, type: IE.type, payload: IE.payload, createdAt: IE.createdAt })
+    .from(IE)
+    .innerJoin(U, eq(IE.actorId, U.id))
+    .where(eq(IE.issueId, issueId))
+    .orderBy(desc(IE.id));
+  return rows.map((row) => ({
+    id: String(row.id),
+    actor: { id: row.actorId, name: row.name },
+    type: row.type === "field_changed" && row.payload.field === "deleted" ? "deleted" : row.type,
+    payload: row.payload,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+export async function writeEvent(tx: Tx, issueId: string, actorId: string, type: EventType, payload: Record<string, unknown>) {
+  await tx.insert(IE).values({ issueId, actorId, type, payload });
+}
+
+export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRow): Promise<IssueDetail> {
+  const [children, links] = await Promise.all([
+    db
+      .select(DETAIL)
+      .from(I)
+      .where(and(eq(I.parentId, issue.id), isNull(I.deletedAt)))
+      .orderBy(asc(I.rank)),
+    db
+      .select({ type: IK.type, source: IK.sourceIssueId, target: IK.targetIssueId })
+      .from(IK)
+      .where(or(eq(IK.sourceIssueId, issue.id), eq(IK.targetIssueId, issue.id)))
+      .orderBy(IK.id),
+  ]);
+  const linkedIds = [...new Set(links.map((link) => (link.source === issue.id ? link.target : link.source)))];
+  const linkedRows = linkedIds.length
+    ? await db
+        .select(DETAIL)
+        .from(I)
+        .innerJoin(P, eq(I.projectId, P.id))
+        .where(and(inArray(I.id, linkedIds), eq(P.workspaceId, workspaceId), isNull(I.deletedAt)))
+    : [];
+  const [summaries, watchers, watching, parents] = await Promise.all([
+    toSummaries([issue, ...children, ...linkedRows]),
+    db.select({ id: U.id, name: U.name }).from(IW).innerJoin(U, eq(IW.userId, U.id)).where(eq(IW.issueId, issue.id)),
+    db
+      .select({ userId: IW.userId })
+      .from(IW)
+      .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId))),
+    issue.parentId
+      ? db.select({ key: P.key, number: I.number }).from(I).innerJoin(P, eq(I.projectId, P.id)).where(eq(I.id, issue.parentId)).limit(1)
+      : Promise.resolve([]),
+  ]);
+  const summary = summaries[0];
+  if (!summary) throw new NotFoundError("Issue not found");
+  const childrenSummaries = summaries.slice(1, 1 + children.length);
+  const linkedById = new Map(summaries.slice(1 + children.length).map((item) => [item.id, item]));
+  return {
+    ...summary,
+    description: issue.descriptionText ?? "",
+    descriptionJson: issue.descriptionJson ?? null,
+    resolvedAt: issue.resolvedAt ? issue.resolvedAt.toISOString() : null,
+    dueDate: issue.dueDate,
+    parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
+    watchers: watchers.map((row) => ({ id: row.id, name: row.name })),
+    watching: watching.length > 0,
+    events: await eventsFor(issue.id),
+    children: childrenSummaries,
+    linked: links.flatMap((link) => {
+      const linked = linkedById.get(link.source === issue.id ? link.target : link.source);
+      if (!linked) return [];
+      const type =
+        link.source === issue.id
+          ? link.type === "relates"
+            ? "relates to"
+            : link.type
+          : link.type === "blocks"
+            ? "is blocked by"
+            : link.type === "duplicates"
+              ? "is duplicated by"
+              : "relates to";
+      return [{ type, issue: linked }];
+    }),
+  };
+}
+
+export async function getByKey(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
+  const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
+  return buildDetail(ctx, workspaceId, issue);
+}
+
+export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssueSummary[]> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
+  if (project) conditions.push(eq(I.projectId, project.id));
+  if (filters.status) conditions.push(eq(I.status, filters.status));
+  if (filters.type) conditions.push(eq(I.type, filters.type));
+  if (filters.assigneeId) conditions.push(eq(I.assigneeId, filters.assigneeId));
+  if (filters.sprintId === null) conditions.push(isNull(I.sprintId));
+  else if (filters.sprintId) conditions.push(eq(I.sprintId, filters.sprintId));
+  if (filters.search) conditions.push(ilike(I.title, `%${filters.search}%`));
+  if (filters.before) conditions.push(sql`${I.rank} < ${filters.before}`);
+  const rows = await db
+    .select(LIST)
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .where(and(...conditions))
+    .orderBy(desc(I.rank))
+    .limit(Math.min(Math.max(filters.limit ?? 50, 1), 200));
+  return toSummaries(rows);
+}
+
+export async function listEvents(ctx: Ctx, workspaceId: string, key: string): Promise<IssueEvent[]> {
+  const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
+  return eventsFor(issue.id);
+}
