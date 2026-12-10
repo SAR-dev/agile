@@ -96,7 +96,7 @@ export function BoardContent({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("boardPage");
-  const te = useTranslations("enums");
+  const _te = useTranslations("enums");
   const ti = useTranslations("issues");
   const ts = useTranslations("shell");
   const [items, setItems] = useState<IssueView[]>(issues);
