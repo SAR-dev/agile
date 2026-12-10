@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { create } from "@/lib/issues/create";
+import { listIssues } from "@/lib/issues/read-model";
+import { assertCan, type Ctx, can } from "@/lib/permissions/can";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { listProjectMembers, setProjectMember } from "@/lib/projects/members";
+import * as projectService from "@/lib/projects/service";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+const WS = "ws-1";
+const PROJECT = "proj-1";
+
+function handCtx(userId: string, role: "owner" | "member", projectRoles?: Map<string, "lead" | "member" | "viewer">): Ctx {
+  return {
+    userId,
+    memberships: new Map([[WS, role]]),
+    systemRole: "user",
+    projectRoles: projectRoles ?? new Map(),
+    restrictedProjects: new Set(projectRoles ? [PROJECT] : []),
+  };
+}
+
+describe("can() per-project roles (pure)", () => {
+  const resource = { workspaceId: WS, projectId: PROJECT };
+
+  it("keeps unrestricted projects on legacy workspace semantics", () => {
+    const member = handCtx("member", "member");
+    expect(can(member, "issue:create", resource)).toBe(true);
+    expect(can(member, "project:update", resource)).toBe(false);
+    expect(can(member, "project:members", resource)).toBe(false);
+  });
+
+  it("workspace owners are implicit leads everywhere", () => {
+    const owner = handCtx("owner", "owner", new Map());
+    expect(can(owner, "project:update", resource)).toBe(true);
+    expect(can(owner, "project:members", resource)).toBe(true);
+    expect(can(owner, "issue:create", resource)).toBe(true);
+  });
+
+  it("viewers can read but not mutate on restricted projects", () => {
+    const viewer = handCtx("viewer", "member", new Map([[PROJECT, "viewer"]]));
+    expect(can(viewer, "project:view", resource)).toBe(true);
+    expect(can(viewer, "issue:view", resource)).toBe(true);
+    expect(can(viewer, "issue:create", resource)).toBe(false);
+    expect(can(viewer, "issue:edit", resource)).toBe(false);
+    expect(can(viewer, "project:update", resource)).toBe(false);
+  });
+
+  it("project members can work but not administer; leads administer the project", () => {
+    const member = handCtx("member", "member", new Map([[PROJECT, "member"]]));
+    expect(can(member, "issue:create", resource)).toBe(true);
+    expect(can(member, "project:update", resource)).toBe(false);
+    expect(can(member, "project:members", resource)).toBe(false);
+    expect(can(member, "workspace:manage", resource)).toBe(false);
+
+    const lead = handCtx("lead", "member", new Map([[PROJECT, "lead"]]));
+    expect(can(lead, "project:update", resource)).toBe(true);
+    expect(can(lead, "project:archive", resource)).toBe(true);
+    expect(can(lead, "project:members", resource)).toBe(true);
+    expect(can(lead, "workspace:manage", resource)).toBe(false);
+  });
+
+  it("unlisted members have no access to restricted projects and assertCan hides them", () => {
+    const outsider = handCtx("outsider", "member", new Map());
+    outsider.restrictedProjects = new Set([PROJECT]);
+    expect(can(outsider, "project:view", resource)).toBe(false);
+    expect(() => assertCan(outsider, "project:view", resource)).toThrow(NotFoundError);
+    expect(() => assertCan(outsider, "issue:create", resource)).toThrow(NotFoundError);
+  });
+
+  it("listed members still get Forbidden (not NotFound) for role failures", () => {
+    const viewer = handCtx("viewer", "member", new Map([[PROJECT, "viewer"]]));
+    expect(() => assertCan(viewer, "issue:create", resource)).toThrow(ForbiddenError);
+  });
+});
+
+describe("project membership restriction (integration)", () => {
+  async function setup() {
+    const owner = await createUser();
+    const memberA = await createUser();
+    const memberB = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    await createMembership({ workspaceId: workspace.id, userId: memberA.id, role: "member" });
+    await createMembership({ workspaceId: workspace.id, userId: memberB.id, role: "member" });
+    const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+    return { owner, memberA, memberB, workspace, project };
+  }
+
+  beforeEach(async () => {
+    await resetTestDb();
+  });
+
+  it("restricts access to listed users once rows exist; owners keep lead", async () => {
+    const s = await setup();
+    const ownerCtx = await loadCtxForUser(s.owner.id);
+    const ctxB = await loadCtxForUser(s.memberB.id);
+
+    // Unrestricted: everyone in.
+    expect((await projectService.listForWorkspace(ctxB, s.workspace.id)).map((p) => p.key)).toContain("ENG");
+
+    await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "viewer" });
+
+    const ctxB2 = await loadCtxForUser(s.memberB.id);
+    const ctxA2 = await loadCtxForUser(s.memberA.id);
+    await expect(projectService.getScoped(ctxB2, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
+    expect((await projectService.listForWorkspace(ctxB2, s.workspace.id)).map((p) => p.key)).not.toContain("ENG");
+    expect(await listIssues(ctxB2, s.workspace.id)).toEqual([]);
+
+    // Viewer can read but not create.
+    const visible = await create(ctxA2, s.workspace.id, { title: "Nope", projectKey: "ENG", type: "task" }).catch(
+      (error: unknown) => error,
+    );
+    expect(visible).toBeInstanceOf(ForbiddenError);
+    await expect(projectService.getScoped(ctxA2, s.workspace.id, "ENG")).resolves.toMatchObject({ key: "ENG" });
+
+    // Promote A to lead: A can now manage members and settings.
+    await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "lead" });
+    const ctxA3 = await loadCtxForUser(s.memberA.id);
+    await projectService.updateSettings(ctxA3, s.workspace.id, "ENG", { name: "Renamed by lead" });
+    await setProjectMember(ctxA3, s.workspace.id, "ENG", { userId: s.memberB.id, role: "member" });
+
+    const ctxB3 = await loadCtxForUser(s.memberB.id);
+    await expect(projectService.getScoped(ctxB3, s.workspace.id, "ENG")).resolves.toMatchObject({ name: "Renamed by lead" });
+    expect((await listProjectMembers(ownerCtx, s.workspace.id, "ENG")).map((row) => [row.userId, row.role])).toEqual(
+      expect.arrayContaining([
+        [s.memberA.id, "lead"],
+        [s.memberB.id, "member"],
+      ]),
+    );
+  });
+
+  it("unlisting everyone reopens the project; non-leads cannot manage members", async () => {
+    const s = await setup();
+    const ownerCtx = await loadCtxForUser(s.owner.id);
+    await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "member" });
+
+    const ctxA = await loadCtxForUser(s.memberA.id);
+    await expect(setProjectMember(ctxA, s.workspace.id, "ENG", { userId: s.memberB.id, role: "member" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+
+    await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: null });
+    const ctxB = await loadCtxForUser(s.memberB.id);
+    await expect(projectService.getScoped(ctxB, s.workspace.id, "ENG")).resolves.toMatchObject({ key: "ENG" });
+    expect(await listProjectMembers(ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+  });
+});
