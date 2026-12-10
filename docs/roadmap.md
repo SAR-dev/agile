@@ -334,3 +334,9 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
   create dialog, and managed from project settings. Follow-ups not in this phase: custom-field
   columns in the issues list/backlog, and mapping Jira custom fields to definitions on import
   (the importer maps types to rows).
+- **Phase 3 — Releases, components, roadmap.** `project_releases` (planned → active → released,
+  archived from anywhere; start/release dates) and `project_components` (optional lead), managed
+  from project settings (migrations 0027–0028). Issues carry nullable `release_id`/`component_id`,
+  edited in the fields column, with Release/Component columns, filter chips, and grouping on the
+  issues list. The project Roadmap page plots release bars on a timeline (with a today marker)
+  plus epic child progress; editing stays on the settings lists.
