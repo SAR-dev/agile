@@ -2,6 +2,7 @@
 
 import type { Editor } from "@tiptap/react";
 import { Check, Code2, Lightbulb, ListTodo, type LucideIcon, Table2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { TypeDot } from "@/components/ui/issue-meta";
@@ -46,6 +47,7 @@ function NodePreview({
 }
 
 export function EditorNodes({ editor, className }: { editor?: Editor | null; className?: string }) {
+  const t = useTranslations("wiki");
   const has = (name: string) => Boolean(editor?.schema.nodes[name]);
   const insert = (run: (current: Editor) => void) => {
     if (editor) run(editor);
@@ -54,30 +56,35 @@ export function EditorNodes({ editor, className }: { editor?: Editor | null; cla
   return (
     <div data-slot="editor-nodes" className={cn("grid gap-2 sm:grid-cols-2", className)}>
       <NodePreview
-        label="Callout"
+        label={t("callout")}
         icon={Lightbulb}
-        insertLabel={editor ? "Insert" : undefined}
+        insertLabel={editor ? t("insert") : undefined}
         onInsert={() =>
-          insert((current) => current.chain().focus().insertContent("<blockquote><p>Callout: add a note.</p></blockquote>").run())
+          insert((current) =>
+            current
+              .chain()
+              .focus()
+              .insertContent(`<blockquote><p>${t("calloutNote")}</p></blockquote>`)
+              .run(),
+          )
         }
       >
         <div className="flex items-start gap-2 rounded-lg border border-border bg-muted p-2 text-sm">
           <Lightbulb className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <span>Callout: decisions made here stay in the page history.</span>
+          <span>{t("calloutExample")}</span>
         </div>
       </NodePreview>
 
-      <NodePreview label="Issue ref" icon={ListTodo}>
+      <NodePreview label={t("issueRef")} icon={ListTodo}>
         <p className="text-sm">
-          Type an issue key like <IssueChip /> to reference an issue — it appears in the page&apos;s related issues and in the issue&apos;s
-          backlinks.
+          {t.rich("issueRefHelp", { key: "ENG-42", chip: (chunks: React.ReactNode) => <IssueChip issueKey={String(chunks)} /> })}
         </p>
       </NodePreview>
 
       <NodePreview
-        label="Task list"
+        label={t("taskList")}
         icon={ListTodo}
-        insertLabel={editor && has("taskList") ? "Insert" : undefined}
+        insertLabel={editor && has("taskList") ? t("insert") : undefined}
         onInsert={() => insert((current) => current.chain().focus().toggleTaskList().run())}
       >
         <ul className="flex flex-col gap-1 text-sm">
@@ -85,32 +92,32 @@ export function EditorNodes({ editor, className }: { editor?: Editor | null; cla
             <span className="flex size-4 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Check className="size-4" />
             </span>
-            <span className="text-muted-foreground line-through">Draft the spec</span>
+            <span className="text-muted-foreground line-through">{t("taskDoneExample")}</span>
           </li>
           <li className="flex items-center gap-2">
-            <span className="size-4 rounded-md border border-border-strong" /> Review with the team
+            <span className="size-4 rounded-md border border-border-strong" /> {t("taskOpenExample")}
           </li>
         </ul>
       </NodePreview>
 
       <NodePreview
-        label="Table"
+        label={t("table")}
         icon={Table2}
-        insertLabel={editor && has("table") ? "Insert" : undefined}
+        insertLabel={editor && has("table") ? t("insert") : undefined}
         onInsert={() => insert((current) => current.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run())}
       >
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border text-xs">
-          <span className="bg-muted px-2 py-1 font-medium">Owner</span>
-          <span className="bg-muted px-2 py-1 font-medium">Status</span>
-          <span className="bg-card px-2 py-1">Platform</span>
-          <span className="bg-card px-2 py-1">In review</span>
+          <span className="bg-muted px-2 py-1 font-medium">{t("tableOwner")}</span>
+          <span className="bg-muted px-2 py-1 font-medium">{t("tableStatus")}</span>
+          <span className="bg-card px-2 py-1">{t("tablePlatform")}</span>
+          <span className="bg-card px-2 py-1">{t("tableInReview")}</span>
         </div>
       </NodePreview>
 
       <NodePreview
-        label="Code block"
+        label={t("codeBlock")}
         icon={Code2}
-        insertLabel={editor ? "Insert" : undefined}
+        insertLabel={editor ? t("insert") : undefined}
         onInsert={() => insert((current) => current.chain().focus().toggleCodeBlock().run())}
       >
         <pre className="overflow-x-auto rounded-lg bg-muted p-2 font-mono text-xs">{"const page = await getPage(id);"}</pre>

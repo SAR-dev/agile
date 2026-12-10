@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2, UserPlus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,8 @@ function isRole(value: string): value is AccessRole {
   return ROLES.includes(value as AccessRole);
 }
 
-export function SpaceAccessTable({ members, onChange, onRemove, onInvite, className, title = "Space access" }: SpaceAccessTableProps) {
+export function SpaceAccessTable({ members, onChange, onRemove, onInvite, className, title }: SpaceAccessTableProps) {
+  const t = useTranslations("wiki");
   const [roles, setRoles] = React.useState<Record<string, AccessRole>>(() => {
     const initial: Record<string, AccessRole> = {};
     for (const member of members) initial[member.id] = member.role;
@@ -43,16 +45,18 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
   return (
     <div data-slot="space-access-table" className={cn("flex flex-col gap-2", className)}>
       <div className={cn("flex items-center gap-2", title ? "justify-between" : "justify-end")}>
-        {title ? <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</p> : null}
+        {title !== null ? (
+          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{title ?? t("spaceAccess")}</p>
+        ) : null}
         <Button type="button" size="sm" variant="secondary" onClick={onInvite}>
-          <UserPlus className="size-4" /> Invite
+          <UserPlus className="size-4" /> {t("invite")}
         </Button>
       </div>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>MEMBER</TableHead>
-            <TableHead>ACCESS</TableHead>
+            <TableHead>{t("memberColumn")}</TableHead>
+            <TableHead>{t("accessColumn")}</TableHead>
             <TableHead className="w-10" />
           </TableRow>
         </TableHeader>
@@ -70,13 +74,13 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
               </TableCell>
               <TableCell>
                 <Select value={roles[member.id] ?? member.role} onValueChange={(value) => updateRole(member.id, value)}>
-                  <SelectTrigger aria-label={`Access for ${member.name}`} className="h-7 w-28">
+                  <SelectTrigger aria-label={t("accessFor", { name: member.name })} className="h-7 w-28">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="edit">Can edit</SelectItem>
-                    <SelectItem value="view">Can view</SelectItem>
+                    <SelectItem value="admin">{t("spaceRoleAdmin")}</SelectItem>
+                    <SelectItem value="edit">{t("spaceRoleEdit")}</SelectItem>
+                    <SelectItem value="view">{t("spaceRoleView")}</SelectItem>
                   </SelectContent>
                 </Select>
               </TableCell>
@@ -85,7 +89,7 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={`Remove ${member.name} from space`}
+                  aria-label={t("removeFromSpace", { name: member.name })}
                   onClick={() => onRemove?.(member.id)}
                 >
                   <Trash2 className="size-4" />
