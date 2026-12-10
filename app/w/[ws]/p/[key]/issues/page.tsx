@@ -6,7 +6,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
-import * as issueService from "@/lib/issues/service";
+import { getByKey, listIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
@@ -33,7 +33,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
 
   const [issues, members, labels, sprintRows] = await Promise.all([
-    issueService.listIssues(ctx, workspace.id, project.key),
+    listIssues(ctx, workspace.id, project.key),
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -73,7 +73,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   const selectedParam = first(query.selected);
   const parsed = selectedParam ? parseIssueKey(selectedParam) : null;
   const selectedDetail = parsed
-    ? await issueService.getByKey(ctx, workspace.id, formatIssueKey(parsed.projectKey, parsed.number)).catch(() => null)
+    ? await getByKey(ctx, workspace.id, formatIssueKey(parsed.projectKey, parsed.number)).catch(() => null)
     : null;
 
   return (

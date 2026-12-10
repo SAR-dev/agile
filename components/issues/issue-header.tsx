@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
-import type { IssueDetail } from "@/lib/issues/service";
+import type { IssueDetail } from "@/lib/issues/types";
 
 export function IssueHeader({
   ws,

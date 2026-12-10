@@ -4,8 +4,8 @@ import { completeSprintAction, createSprintAction, deleteSprintAction, startSpri
 import { db } from "@/db/index";
 import { sprintIssueHistory } from "@/db/schema/sprints";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import * as issueService from "@/lib/issues/service";
-import { listIssues } from "@/lib/issues/service";
+import { create } from "@/lib/issues/create";
+import { listIssues } from "@/lib/issues/read-model";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { sprintBurndown } from "@/lib/sprints/burndown";
@@ -210,7 +210,7 @@ describe("issue ↔ sprint history", () => {
     const sprint = await createSprint(ownerCtx, workspace.id, project.key, { name: "Carrying" });
     const parent = await createIssue({ projectId: project.id, sprintId: sprint.id, type: "story" });
 
-    const child = await issueService.create(ownerCtx, workspace.id, {
+    const child = await create(ownerCtx, workspace.id, {
       projectKey: project.key,
       title: "Subtask",
       type: "subtask",
@@ -248,8 +248,8 @@ describe("backlog ordering", () => {
     const { owner, ownerCtx, workspace, project } = await setup();
     await login(owner);
     // The service allocates ranks; the raw factory would give every issue the same one.
-    const first = await issueService.create(ownerCtx, workspace.id, { projectKey: project.key, title: "First" });
-    const second = await issueService.create(ownerCtx, workspace.id, { projectKey: project.key, title: "Second" });
+    const first = await create(ownerCtx, workspace.id, { projectKey: project.key, title: "First" });
+    const second = await create(ownerCtx, workspace.id, { projectKey: project.key, title: "Second" });
 
     const before = await listIssues(ownerCtx, workspace.id, "ENG", { limit: 50 });
     expect(before[0]?.id).toBe(second.id); // newest first

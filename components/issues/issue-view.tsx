@@ -20,7 +20,7 @@ import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
-import type { IssueDetail } from "@/lib/issues/service";
+import type { IssueDetail } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields";
 

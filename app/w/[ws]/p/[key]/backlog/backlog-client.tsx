@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
-import type { IssueDetail } from "@/lib/issues/service";
+import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
 

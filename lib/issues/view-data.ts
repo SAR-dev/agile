@@ -8,7 +8,8 @@ import type { AttachmentView } from "@/lib/attachments/types";
 import { type CommentNode, listForIssue } from "@/lib/comments/service";
 import type { CommentData } from "@/lib/comments/types";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
-import * as issueService from "@/lib/issues/service";
+import { getByKey, listIssues } from "@/lib/issues/read-model";
+import type { IssueDetail } from "@/lib/issues/types";
 import { type Ctx, can } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
@@ -27,7 +28,7 @@ export type IssueViewData = {
   canModerate: boolean;
   /** The workspace AI server is enabled and the viewer may use it. */
   aiEnabled: boolean;
-  issue: issueService.IssueDetail;
+  issue: IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
   people: { id: string; name: string }[];
@@ -80,7 +81,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
   const parsed = key.split("-");
   const projectKey = parsed[0] ?? "";
   const project = await projectService.getScoped(ctx, workspace.id, projectKey);
-  const issue = await issueService.getByKey(ctx, workspace.id, key);
+  const issue = await getByKey(ctx, workspace.id, key);
 
   const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, aiConfig] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
@@ -90,7 +91,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       .from(sprints)
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
-    issueService.listIssues(ctx, workspace.id, project.key),
+    listIssues(ctx, workspace.id, project.key),
     listForIssue(ctx, workspace.id, key).catch(() => []),
     listAttachmentsForIssue(ctx, issue.id).catch(() => []),
     issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
@@ -109,7 +110,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       title: candidate.title,
     }));
   if (issue.parentKey && !parents.some((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)) {
-    const parent = await issueService.getByKey(ctx, workspace.id, issue.parentKey).catch(() => null);
+    const parent = await getByKey(ctx, workspace.id, issue.parentKey).catch(() => null);
     if (parent) parents.unshift({ id: parent.id, projectKey: parent.projectKey, number: parent.number, title: parent.title });
   }
 

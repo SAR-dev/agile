@@ -10,7 +10,7 @@ import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachment
 import { draftParagraphs } from "@/lib/editor/draft";
 import { plainEditorJson } from "@/lib/editor/plain-json";
 import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
-import type { IssueDetail } from "@/lib/issues/service";
+import type { IssueDetail } from "@/lib/issues/types";
 import { onEditRequest } from "@/lib/shortcuts";
 import { useIssueRefresh } from "./issue-refresh";
 

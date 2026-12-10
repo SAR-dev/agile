@@ -11,7 +11,7 @@ import type { StatusKey } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatDate } from "@/lib/format/date";
-import * as issueService from "@/lib/issues/service";
+import { listIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { sprintBurndown } from "@/lib/sprints/burndown";
@@ -67,8 +67,8 @@ export default async function SprintReportPage({ params }: Props) {
   if (!sprint) notFound();
 
   const [issues, projectIssues] = await Promise.all([
-    issueService.listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
-    issueService.listIssues(ctx, workspace.id, project.key),
+    listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
+    listIssues(ctx, workspace.id, project.key),
   ]);
   const completed = issues.filter((issue) => issue.status === "done");
   const remaining = issues.filter((issue) => issue.status !== "done");

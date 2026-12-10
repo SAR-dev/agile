@@ -7,7 +7,7 @@ import { adminAudit } from "@/db/schema/admin";
 import { users } from "@/db/schema/identity";
 import { findLoginUserByEmail } from "@/lib/auth/user";
 import { env } from "@/lib/env";
-import * as issueService from "@/lib/issues/service";
+import { getByKey } from "@/lib/issues/read-model";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import * as workspaceService from "@/lib/workspaces/service";
 import { createIssue } from "../factories/issues";
@@ -83,7 +83,7 @@ describe("system admin", () => {
 
     const opened = await workspaceService.getBySlugScoped(ctx, workspace.slug);
     expect(opened.role).toBe("owner");
-    const detail = await issueService.getByKey(ctx, workspace.id, `ADM-${issue.number}`);
+    const detail = await getByKey(ctx, workspace.id, `ADM-${issue.number}`);
     expect(detail.id).toBe(issue.id);
   });
 

@@ -11,7 +11,7 @@ import * as aiService from "@/lib/ai/service";
 import * as service from "@/lib/ai/settings-service";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { ValidationError } from "@/lib/errors";
-import * as issueService from "@/lib/issues/service";
+import { getByKey } from "@/lib/issues/read-model";
 import { assertCan } from "@/lib/permissions/can";
 import { getPage } from "@/lib/wiki/pages";
 import { getSpace } from "@/lib/wiki/spaces";
@@ -101,7 +101,7 @@ export async function assistIssueDescriptionAction(input: unknown): Promise<Acti
     const data = assistSchema.parse(input);
     const ctx = await requireCtx();
     assertCan(ctx, "ai:use", { workspaceId: data.workspaceId });
-    const issue = await issueService.getByKey(ctx, data.workspaceId, data.issueKey);
+    const issue = await getByKey(ctx, data.workspaceId, data.issueKey);
     assertCan(ctx, "issue:edit", { workspaceId: data.workspaceId });
     await checkRateLimit(`ai:use:${ctx.userId}`, AI_RATE_LIMITS.useUser.limit, AI_RATE_LIMITS.useUser.windowMs);
     await checkRateLimit(`ai:use:ws:${data.workspaceId}`, AI_RATE_LIMITS.useWorkspace.limit, AI_RATE_LIMITS.useWorkspace.windowMs);

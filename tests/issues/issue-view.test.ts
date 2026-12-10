@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createIssueAction, createIssueOptionsAction, getIssueViewAction, updateIssueAction } from "@/app/actions/issues";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import * as issueService from "@/lib/issues/service";
+import { create } from "@/lib/issues/create";
+import { getByKey } from "@/lib/issues/read-model";
+import { update } from "@/lib/issues/update";
 import { getIssueViewData } from "@/lib/issues/view-data";
 import type { Ctx } from "@/lib/permissions/can";
 import { createIssue } from "../factories/issues";
@@ -76,7 +78,7 @@ beforeEach(async () => {
 describe("getIssueViewData: one loader for the page and the sheet", () => {
   it("returns everything the view renders, including the breadcrumb and options", async () => {
     const { ownerCtx, workspace, project } = await setup();
-    const issue = await issueService.create(ownerCtx, workspace.id, {
+    const issue = await create(ownerCtx, workspace.id, {
       projectKey: project.key,
       title: "View me",
       descriptionJson: RICH_DESCRIPTION,
@@ -159,7 +161,7 @@ describe("createIssueOptionsAction", () => {
 describe("description saves are conflict-checked", () => {
   it("refuses a save based on a stale copy and keeps the newer one", async () => {
     const { ownerCtx, owner, workspace, project } = await setup();
-    const created = await issueService.create(ownerCtx, workspace.id, {
+    const created = await create(ownerCtx, workspace.id, {
       projectKey: project.key,
       title: "Concurrent",
       descriptionJson: RICH_DESCRIPTION,
@@ -167,21 +169,19 @@ describe("description saves are conflict-checked", () => {
     const stale = created.updatedAt;
 
     // Somebody else edits first.
-    await issueService.update(ownerCtx, workspace.id, created.key, { title: "Changed by someone else" });
+    await update(ownerCtx, workspace.id, created.key, { title: "Changed by someone else" });
 
-    const conflicted = await issueService
-      .update(ownerCtx, workspace.id, created.key, {
-        description: "my wording",
-        descriptionJson: { type: "doc", content: [{ type: "paragraph" }] },
-        expectedUpdatedAt: stale,
-      })
-      .catch((error: unknown) => error);
+    const conflicted = await update(ownerCtx, workspace.id, created.key, {
+      description: "my wording",
+      descriptionJson: { type: "doc", content: [{ type: "paragraph" }] },
+      expectedUpdatedAt: stale,
+    }).catch((error: unknown) => error);
     expect(conflicted).toBeInstanceOf(Error);
     expect((conflicted as Error).message).toMatch(/changed while you were editing/i);
 
     // A save based on the current copy goes through.
-    const fresh = await issueService.getByKey(ownerCtx, workspace.id, created.key);
-    const saved = await issueService.update(ownerCtx, workspace.id, created.key, {
+    const fresh = await getByKey(ownerCtx, workspace.id, created.key);
+    const saved = await update(ownerCtx, workspace.id, created.key, {
       description: "my wording",
       descriptionJson: { type: "doc", content: [{ type: "paragraph" }] },
       expectedUpdatedAt: fresh.updatedAt,

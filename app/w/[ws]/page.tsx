@@ -14,7 +14,7 @@ import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { findUserById } from "@/lib/auth/user";
 import { formatDate } from "@/lib/format/date";
-import * as issueService from "@/lib/issues/service";
+import { listIssues } from "@/lib/issues/read-model";
 import * as notificationService from "@/lib/notifications/service";
 import { notificationVerbKey } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -40,7 +40,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const [user, projectRows, issues, notifications, spaces, pages, starredProjectIds, starredSpaceIds, activeSprints] = await Promise.all([
     findUserById(ctx.userId),
     projectService.listForWorkspace(ctx, workspace.id),
-    issueService.listIssues(ctx, workspace.id),
+    listIssues(ctx, workspace.id),
     notificationService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     loadRecentPages(ctx, workspace.id, 6),

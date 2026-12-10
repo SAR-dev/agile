@@ -27,7 +27,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { IssueDetail, IssueSummary } from "@/lib/issues/service";
+import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 
 export type IssueRow = {

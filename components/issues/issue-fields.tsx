@@ -23,7 +23,7 @@ import {
 import { WatcherAvatars } from "@/components/issues/watch-button";
 import { UserAvatar } from "@/components/ui/avatar";
 import { formatDate } from "@/lib/format/date";
-import type { IssueDetail } from "@/lib/issues/service";
+import type { IssueDetail } from "@/lib/issues/types";
 import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
 import { formatIssueKey } from "@/lib/utils";
 

@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { resolveImportedKey } from "@/lib/import/old-keys";
-import * as issueService from "@/lib/issues/service";
+import { getByKey } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { globalSearch } from "@/lib/search/service";
@@ -52,7 +52,7 @@ export default async function SearchPage({
 
   // An exact issue key (`ENG-42`) jumps straight to the issue.
   if (parseIssueKey(q)) {
-    const exact = await issueService.getByKey(ctx, workspace.id, q).catch(() => null);
+    const exact = await getByKey(ctx, workspace.id, q).catch(() => null);
     if (exact) redirect(`/w/${workspace.slug}/issues/${formatIssueKey(exact.projectKey, exact.number)}`);
     // An old Jira key from a migration resolves to the imported issue.
     const imported = await resolveImportedKey(workspace.id, q);

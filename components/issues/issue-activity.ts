@@ -1,7 +1,7 @@
 import type { useTranslations } from "next-intl";
 import type { ActivityEvent } from "@/components/issues/activity-log";
 import { formatDateTime } from "@/lib/format/date";
-import type { IssueEvent } from "@/lib/issues/service";
+import type { IssueEvent } from "@/lib/issues/types";
 
 type IssuesTranslator = ReturnType<typeof useTranslations<"issues">>;
 type EnumsTranslator = ReturnType<typeof useTranslations<"enums">>;

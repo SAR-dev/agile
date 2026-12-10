@@ -13,8 +13,10 @@ import { db } from "@/db/index";
 import { issues } from "@/db/schema/issues";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { create } from "@/lib/issues/create";
+import { getByKey, listEvents, listIssues } from "@/lib/issues/read-model";
 import { createIssueSchema } from "@/lib/issues/schemas";
-import * as service from "@/lib/issues/service";
+import { addLabel, archive, removeLabel, update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { createIssue, createIssueLink, createLabel } from "../factories/issues";
@@ -112,13 +114,13 @@ describe("issue actions: five cases", () => {
     const foreignKey = formatIssueKey(project.key, foreign.number);
     const blocked = await archiveIssueAction({ workspaceId: workspace.id, key: foreignKey });
     expect(blocked).toMatchObject({ ok: false, error: { code: "forbidden" } });
-    await expect(service.archive(ownerCtx, workspace.id, foreignKey)).resolves.toMatchObject({ status: "todo" });
+    await expect(archive(ownerCtx, workspace.id, foreignKey)).resolves.toMatchObject({ status: "todo" });
   });
 
   it("lets an owner archive and a member archive their own issue", async () => {
     const { workspace, project, member, owner, memberCtx } = await setup();
     const own = await createIssue({ projectId: project.id, reporterId: member.id });
-    expect(await service.archive(memberCtx, workspace.id, formatIssueKey(project.key, own.number))).toMatchObject({ status: "todo" });
+    expect(await archive(memberCtx, workspace.id, formatIssueKey(project.key, own.number))).toMatchObject({ status: "todo" });
     const other = await createIssue({ projectId: project.id, reporterId: owner.id });
     await login(owner);
     expect((await archiveIssueAction({ workspaceId: workspace.id, key: formatIssueKey(project.key, other.number) })).ok).toBe(true);
@@ -141,23 +143,21 @@ describe("hierarchy rules", () => {
     const task = await createIssue({ projectId: project.id, reporterId: owner.id, type: "task" });
     const foreignEpic = await createIssue({ projectId: secondProject.id, reporterId: owner.id, type: "epic" });
     const base = { title: "Bad" };
-    await expect(
-      service.create(ownerCtx, workspace.id, { ...base, type: "epic", parentId: epic.id, projectKey: project.key }),
-    ).rejects.toThrow(ValidationError);
-    await expect(service.create(ownerCtx, workspace.id, { ...base, type: "subtask", projectKey: project.key })).rejects.toThrow(
+    await expect(create(ownerCtx, workspace.id, { ...base, type: "epic", parentId: epic.id, projectKey: project.key })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(create(ownerCtx, workspace.id, { ...base, type: "subtask", projectKey: project.key })).rejects.toThrow(ValidationError);
+    await expect(create(ownerCtx, workspace.id, { ...base, type: "task", parentId: task.id, projectKey: project.key })).rejects.toThrow(
       ValidationError,
     );
     await expect(
-      service.create(ownerCtx, workspace.id, { ...base, type: "task", parentId: task.id, projectKey: project.key }),
-    ).rejects.toThrow(ValidationError);
-    await expect(
-      service.create(ownerCtx, workspace.id, { ...base, type: "story", parentId: foreignEpic.id, projectKey: project.key }),
+      create(ownerCtx, workspace.id, { ...base, type: "story", parentId: foreignEpic.id, projectKey: project.key }),
     ).rejects.toThrow(ValidationError);
     const story = await createIssue({ projectId: project.id, reporterId: owner.id, type: "story", parentId: epic.id });
-    await expect(
-      service.create(ownerCtx, workspace.id, { ...base, type: "story", parentId: story.id, projectKey: project.key }),
-    ).rejects.toThrow(ValidationError);
-    const child = await service.create(ownerCtx, workspace.id, {
+    await expect(create(ownerCtx, workspace.id, { ...base, type: "story", parentId: story.id, projectKey: project.key })).rejects.toThrow(
+      ValidationError,
+    );
+    const child = await create(ownerCtx, workspace.id, {
       title: "Child",
       type: "subtask",
       parentId: story.id,
@@ -166,7 +166,7 @@ describe("hierarchy rules", () => {
     expect(child.parentKey).toBe(formatIssueKey(project.key, story.number));
     expect(child.epicTitle).toBe(epic.title);
     expect(child.children).toHaveLength(0);
-    const parent = await service.getByKey(ownerCtx, workspace.id, formatIssueKey(project.key, story.number));
+    const parent = await getByKey(ownerCtx, workspace.id, formatIssueKey(project.key, story.number));
     expect(parent.children.map((item) => item.key)).toContain(child.key);
     expect(parent.childTotal).toBe(1);
   });
@@ -175,7 +175,7 @@ describe("hierarchy rules", () => {
     const { workspace, project, owner, ownerCtx } = await setup();
     const epic = await createIssue({ projectId: project.id, reporterId: owner.id, type: "epic" });
     const story = await createIssue({ projectId: project.id, reporterId: owner.id, type: "story", parentId: epic.id });
-    await expect(service.update(ownerCtx, workspace.id, formatIssueKey(project.key, epic.number), { parentId: story.id })).rejects.toThrow(
+    await expect(update(ownerCtx, workspace.id, formatIssueKey(project.key, epic.number), { parentId: story.id })).rejects.toThrow(
       ValidationError,
     );
   });
@@ -185,9 +185,7 @@ describe("issue invariants", () => {
   it("allocates unique gap-free numbers under concurrency", async () => {
     const { workspace, project, ownerCtx } = await setup();
     const created = await Promise.all(
-      Array.from({ length: 5 }, (_, index) =>
-        service.create(ownerCtx, workspace.id, { title: `Parallel ${index}`, projectKey: project.key }),
-      ),
+      Array.from({ length: 5 }, (_, index) => create(ownerCtx, workspace.id, { title: `Parallel ${index}`, projectKey: project.key })),
     );
     expect(created.map((issue) => issue.number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
     expect(new Set(created.map((issue) => issue.key)).size).toBe(5);
@@ -195,7 +193,7 @@ describe("issue invariants", () => {
 
   it("records activity, soft deletes and hides archived issues", async () => {
     const { workspace, project, owner, ownerCtx } = await setup();
-    const created = await service.create(ownerCtx, workspace.id, {
+    const created = await create(ownerCtx, workspace.id, {
       title: "Tracked",
       descriptionJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] },
       projectKey: project.key,
@@ -206,27 +204,27 @@ describe("issue invariants", () => {
     const done = await setIssueStatusAction({ workspaceId: workspace.id, key: created.key, status: "done" });
     expect(done.ok).toBe(true);
     if (done.ok) expect(done.data.status).toBe("done");
-    expect((await service.listEvents(ownerCtx, workspace.id, created.key)).map((event) => event.type)).toContain("status_changed");
-    const archived = await service.archive(ownerCtx, workspace.id, created.key);
+    expect((await listEvents(ownerCtx, workspace.id, created.key)).map((event) => event.type)).toContain("status_changed");
+    const archived = await archive(ownerCtx, workspace.id, created.key);
     expect(archived.events[0]?.type).toBe("deleted");
-    await expect(service.getByKey(ownerCtx, workspace.id, created.key)).rejects.toThrow(NotFoundError);
-    expect(await service.listIssues(ownerCtx, workspace.id, project.key)).toHaveLength(0);
+    await expect(getByKey(ownerCtx, workspace.id, created.key)).rejects.toThrow(NotFoundError);
+    expect(await listIssues(ownerCtx, workspace.id, project.key)).toHaveLength(0);
   });
 
   it("rejects labels from another project or workspace", async () => {
     const { workspace, project, secondProject, otherProject, ownerCtx } = await setup();
-    const issue = await service.create(ownerCtx, workspace.id, { title: "Labelled", projectKey: project.key });
+    const issue = await create(ownerCtx, workspace.id, { title: "Labelled", projectKey: project.key });
     const local = await createLabel({ projectId: project.id });
     const otherProjectLabel = await createLabel({ projectId: secondProject.id });
     const otherWorkspaceLabel = await createLabel({ projectId: otherProject.id });
-    await expect(service.addLabel(ownerCtx, workspace.id, issue.key, otherProjectLabel.id)).rejects.toThrow(ValidationError);
-    await expect(service.addLabel(ownerCtx, workspace.id, issue.key, otherWorkspaceLabel.id)).rejects.toThrow(ValidationError);
+    await expect(addLabel(ownerCtx, workspace.id, issue.key, otherProjectLabel.id)).rejects.toThrow(ValidationError);
+    await expect(addLabel(ownerCtx, workspace.id, issue.key, otherWorkspaceLabel.id)).rejects.toThrow(ValidationError);
     await expect(
-      service.create(ownerCtx, workspace.id, { title: "Bad label", labelIds: [otherWorkspaceLabel.id], projectKey: project.key }),
+      create(ownerCtx, workspace.id, { title: "Bad label", labelIds: [otherWorkspaceLabel.id], projectKey: project.key }),
     ).rejects.toThrow(ValidationError);
-    expect((await service.addLabel(ownerCtx, workspace.id, issue.key, local.id)).labels).toHaveLength(1);
-    expect((await service.removeLabel(ownerCtx, workspace.id, issue.key, local.id)).labels).toHaveLength(0);
-    expect((await service.listIssues(ownerCtx, workspace.id, project.key, { status: "todo" })).map((row) => row.key)).toContain(issue.key);
+    expect((await addLabel(ownerCtx, workspace.id, issue.key, local.id)).labels).toHaveLength(1);
+    expect((await removeLabel(ownerCtx, workspace.id, issue.key, local.id)).labels).toHaveLength(0);
+    expect((await listIssues(ownerCtx, workspace.id, project.key, { status: "todo" })).map((row) => row.key)).toContain(issue.key);
   });
 
   it("reports blocked issues and linked neighbours", async () => {
@@ -234,11 +232,11 @@ describe("issue invariants", () => {
     const blocker = await createIssue({ projectId: project.id });
     const blocked = await createIssue({ projectId: project.id });
     await createIssueLink({ sourceId: blocker.id, targetId: blocked.id, type: "blocks" });
-    const detail = await service.getByKey(ownerCtx, workspace.id, formatIssueKey(project.key, blocked.number));
+    const detail = await getByKey(ownerCtx, workspace.id, formatIssueKey(project.key, blocked.number));
     expect(detail.blocked).toBe(true);
     expect(detail.linked[0]?.type).toBe("is blocked by");
     expect(detail.linked[0]?.issue.key).toBe(formatIssueKey(project.key, blocker.number));
-    expect(await service.listIssues(ownerCtx, workspace.id, project.key, { type: "task", limit: 1 })).toHaveLength(1);
-    await expect(service.getByKey(ownerCtx, workspace.id, "ENG-999")).rejects.toThrow(NotFoundError);
+    expect(await listIssues(ownerCtx, workspace.id, project.key, { type: "task", limit: 1 })).toHaveLength(1);
+    await expect(getByKey(ownerCtx, workspace.id, "ENG-999")).rejects.toThrow(NotFoundError);
   });
 });

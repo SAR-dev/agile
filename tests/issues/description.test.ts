@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createIssueAction, updateIssueAction } from "@/app/actions/issues";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import { create } from "@/lib/issues/create";
 import { checkDescriptionJson, descriptionContent, isEmptyDescription, plainTextToHtml } from "@/lib/issues/description";
-import * as service from "@/lib/issues/service";
+import { getByKey } from "@/lib/issues/read-model";
+import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { resetTestDb } from "../factories/test-db";
@@ -191,20 +193,20 @@ describe("descriptionContent: the editor is seeded with the stored JSON", () => 
 describe("description round trip through the database", () => {
   it("keeps every mark and node across create, reload and a second save", async () => {
     const { workspace, project, ctx } = await setup();
-    const created = await service.create(ctx, workspace.id, {
+    const created = await create(ctx, workspace.id, {
       projectKey: project.key,
       title: "Round trip",
       descriptionJson: RICH_DOC,
     });
     const key = formatIssueKey(project.key, created.number);
 
-    const reloaded = await service.getByKey(ctx, workspace.id, key);
+    const reloaded = await getByKey(ctx, workspace.id, key);
     expect(reloaded.descriptionJson).toEqual(RICH_DOC);
     // The editor is seeded with this exact object, so saving again cannot flatten it.
     expect(descriptionContent(reloaded)).toEqual(RICH_DOC);
 
-    await service.update(ctx, workspace.id, key, { descriptionJson: RICH_DOC });
-    const second = await service.getByKey(ctx, workspace.id, key);
+    await update(ctx, workspace.id, key, { descriptionJson: RICH_DOC });
+    const second = await getByKey(ctx, workspace.id, key);
     expect(second.descriptionJson).toEqual(RICH_DOC);
     expect(second.description).toBe(reloaded.description);
   });

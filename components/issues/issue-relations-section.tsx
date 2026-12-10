@@ -11,7 +11,7 @@ import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { type IssueRelation, LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import { toIssueType, toStatus } from "@/components/issues/pickers/types";
-import type { IssueDetail } from "@/lib/issues/service";
+import type { IssueDetail } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 
 export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; workspaceId: string; issue: IssueDetail }) {
