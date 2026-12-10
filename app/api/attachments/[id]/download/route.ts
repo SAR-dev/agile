@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import * as service from "@/lib/attachments/service";
+import { downloadUrl } from "@/lib/attachments/download";
 import { jsonFail } from "@/lib/auth/http";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -14,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const ctx = await getCtx();
   if (!ctx) return jsonFail("unauthorized", "Sign in required", 401);
   try {
-    const url = await service.downloadUrl(ctx, id);
+    const url = await downloadUrl(ctx, id);
     return NextResponse.redirect(url, 302);
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof ValidationError) return jsonFail("not_found", "Not found", 404);

@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { UploadList, type UploadQueue } from "@/components/uploads/upload-queue";
-import type { AttachmentView } from "@/lib/attachments/service";
+import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDateTime } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 

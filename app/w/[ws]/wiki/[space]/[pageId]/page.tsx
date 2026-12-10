@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { PageViewClient } from "@/components/wiki/page-view";
-import * as attachmentsService from "@/lib/attachments/service";
+import { listForPage } from "@/lib/attachments/list";
+import type { AttachmentView } from "@/lib/attachments/types";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as wikiService from "@/lib/wiki/service";
@@ -20,7 +21,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     wikiService.getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     wikiService.getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
     wikiService.listTree(ctx, workspace.id, spaceParam).catch(() => [] as wikiService.PageNode[]),
-    attachmentsService.listForPage(ctx, pageId).catch(() => [] as attachmentsService.AttachmentView[]),
+    listForPage(ctx, pageId).catch(() => [] as AttachmentView[]),
     wikiService.listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as wikiService.PageCommentView[]),
   ]);
   const [nav, tc, locale] = await Promise.all([getTranslations("nav"), getTranslations("common"), getLocale()]);

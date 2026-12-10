@@ -3,7 +3,8 @@ import type { MentionMember } from "@/components/issues/mention-popover";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import * as aiSettings from "@/lib/ai/settings-service";
-import * as attachmentService from "@/lib/attachments/service";
+import { listForIssue as listAttachmentsForIssue } from "@/lib/attachments/list";
+import type { AttachmentView } from "@/lib/attachments/types";
 import { type CommentNode, listForIssue } from "@/lib/comments/service";
 import type { CommentData } from "@/lib/comments/types";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
@@ -27,7 +28,7 @@ export type IssueViewData = {
   aiEnabled: boolean;
   issue: issueService.IssueDetail;
   descriptionContent: string | EditorJson;
-  attachments: attachmentService.AttachmentView[];
+  attachments: AttachmentView[];
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string }[];
@@ -90,7 +91,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       .orderBy(sprints.name),
     issueService.listIssues(ctx, workspace.id, project.key),
     listForIssue(ctx, workspace.id, key).catch(() => []),
-    attachmentService.listForIssue(ctx, issue.id).catch(() => []),
+    listAttachmentsForIssue(ctx, issue.id).catch(() => []),
     wikiService.issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as wikiService.PageBacklinkView[]),
     aiSettings.getSettings(workspace.id),
   ]);

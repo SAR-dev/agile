@@ -1,5 +1,5 @@
 import { cancelUploadAction, confirmUploadAction, requestUploadAction } from "@/app/actions/attachments";
-import type { AttachmentView } from "@/lib/attachments/service";
+import type { AttachmentView } from "@/lib/attachments/types";
 
 /** The parent an uploaded file belongs to: an issue or a wiki page. */
 export type UploadParent = { issueId: string } | { pageId: string };

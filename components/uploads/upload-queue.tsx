@@ -6,7 +6,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { BLOCKED_EXTENSIONS, MAX_ATTACHMENT_BYTES } from "@/lib/attachments/limits";
-import type { AttachmentView } from "@/lib/attachments/service";
+import type { AttachmentView } from "@/lib/attachments/types";
 import { startUpload, type UploadParent } from "@/lib/attachments/upload-client";
 import { formatBytes } from "@/lib/format/bytes";
 import { cn } from "@/lib/utils";

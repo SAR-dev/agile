@@ -6,7 +6,7 @@ import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
 import { issueEvents } from "@/db/schema/issues";
-import { listForComments, listForPage, listForWorkspace, listForIssue as listIssueAttachments } from "@/lib/attachments/service";
+import { listForComments, listForPage, listForWorkspace, listForIssue as listIssueAttachments } from "@/lib/attachments/list";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { listForIssue } from "@/lib/comments/service";
 import type { Ctx } from "@/lib/permissions/can";

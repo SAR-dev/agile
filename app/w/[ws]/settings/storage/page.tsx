@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
 import { StatTile } from "@/components/ui/stat-tile";
-import * as attachmentService from "@/lib/attachments/service";
+import { listForWorkspace } from "@/lib/attachments/list";
 import { formatBytes } from "@/lib/format/bytes";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -32,7 +32,7 @@ export default async function StorageSettingsPage({ params }: { params: Promise<
     archive: { label: t("kindArchives"), key: "other" },
   };
 
-  const { files, totalBytes: used } = await attachmentService.listForWorkspace(ctx, workspace.id);
+  const { files, totalBytes: used } = await listForWorkspace(ctx, workspace.id);
 
   const segments: readonly StorageSegment[] = (Object.keys(kindMeta) as FileKind[]).map((kind) => ({
     key: kindMeta[kind].key,
