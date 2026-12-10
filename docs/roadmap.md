@@ -322,3 +322,15 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
 - **Phase 12 — SSO (OIDC).** Optional single-provider sign-in (`OIDC_*` env): authorization-code
   flow with JWKS-verified ID tokens, JIT provisioning with no memberships, account linking from
   Account → Security, TOTP pending sessions preserved, system-admin grants stay CLI-only.
+- **Phase 1 — Custom statuses.** Workspace `statuses` rows (`key`, `category`, color token,
+  rank) replace the fixed enum; board columns are dynamic, completion/reporting bucket by
+  category, and owners manage statuses at `/w/[ws]/settings/statuses` (migrations 0022–0023).
+- **Phase 2 — Issue types + custom fields.** Workspace `issue_types` with `parent_rule`
+  (`none | epic_child | subtask | any`) replace the fixed enum — `validateParent` and the
+  `issues_validate_parent` trigger read the rule, never magic keys (migrations 0024–0026);
+  owners manage types at `/w/[ws]/settings/types`. Per-project custom fields
+  (`project_fields` + EAV `issue_field_values`, kinds text/number/select/user/date/checkbox,
+  kind immutable) are validated on create/update, edited in the issue fields column and the
+  create dialog, and managed from project settings. Follow-ups not in this phase: custom-field
+  columns in the issues list/backlog, and mapping Jira custom fields to definitions on import
+  (the importer maps types to rows).
