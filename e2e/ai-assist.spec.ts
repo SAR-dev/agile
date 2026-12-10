@@ -32,8 +32,9 @@ test("an AI draft can be generated against the workspace server, inserted and sa
   await expect(dialog).toBeHidden();
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(`Mock draft for: Issue: ${key}`)).toBeVisible();
+  // The draft text can appear in more than one place (editor and preview), so take the first match.
+  await expect(page.getByText(`Mock draft for: Issue: ${key}`).first()).toBeVisible();
 
   await page.reload();
-  await expect(page.getByText(`Mock draft for: Issue: ${key}`)).toBeVisible();
+  await expect(page.getByText(`Mock draft for: Issue: ${key}`).first()).toBeVisible();
 });
