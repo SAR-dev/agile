@@ -223,6 +223,10 @@ $COMPOSE run --rm app node cli.js create-workspace \
   --name "My Workspace" --owner-email you@example.com --owner-name "Your Name"
 ```
 
+Once a system admin exists, the same creation is also available in the UI at
+`/admin/workspaces` (**New workspace**); the CLI remains the bootstrap path
+for the first workspace and admin.
+
 ### B7. (Recommended) Make that owner a system admin
 
 System admins reach `/admin` without a workspace membership. 2FA enrollment

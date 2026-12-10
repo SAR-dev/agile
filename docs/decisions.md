@@ -49,6 +49,7 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 ## System admin controls
 
 - **Optional 2FA for system admins.** Enrollment is not required to sign in: a non-enrolled admin gets a full session from either the email-code or magic-link path. Once TOTP is enabled — pre-enrolled by the operator with `cli.js setup-admin-2fa` (the OTP URI and recovery codes are handed over by the operator) or self-enrolled in Account → Security — sign-in creates an `mfa_pending` session that only the TOTP/recovery-code endpoints can clear, exactly like ordinary users.
+- **Workspace creation in the admin UI.** System admins can create a workspace with an owner invite from `/admin/workspaces`; the CLI remains the bootstrap path for the first workspace/admin. The one-time setup link is shown once in the UI as a fallback if email delivery fails.
 - **Full audit for privileged actions.** Role changes, cross-workspace reads, user controls, workspace archive/quota changes and announcements are recorded in `admin_audit`. Repeated workspace reads are deduplicated per minute.
 - **Archived workspaces are hidden.** Members cannot list or open an archived workspace; system admins can still open and restore it. Quota overrides live on the workspace row.
 - **Announcements are instance-wide.** A client component fetches the newest active announcement from `/api/announcements/active` for signed-in users; `startsAt`/`endsAt` control the window and kinds are `info`, `warning` or `maintenance`. Only system admins can create or deactivate them.

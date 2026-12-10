@@ -162,7 +162,7 @@ See `runbook.md` for setup, releases, rollback, nightly Postgres/RustFS backups,
 
 ## Admin operations
 
-Five pages under `/admin`: Overview, Users, Workspaces, Health and Announcements. CLI-only operations are promote/demote admin, admin 2FA setup, workspace creation, backups and releases. `lib/admin/service.ts` owns mutations, `lib/admin/audit.ts` writes to `admin_audit`, and archived workspaces are hidden from members but visible to admins.
+Five pages under `/admin`: Overview, Users, Workspaces, Health and Announcements. CLI-only operations are promote/demote admin and admin 2FA setup; workspace creation is available both via `cli.js` (bootstrap) and the admin UI, and backups/releases are scripts. `lib/admin/service.ts` owns mutations, `lib/admin/audit.ts` writes to `admin_audit`, and archived workspaces are hidden from members but visible to admins.
 
 ## Where to make a change
 

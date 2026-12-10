@@ -1,10 +1,12 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { adminSetWorkspaceArchivedAction, adminSetWorkspaceQuotaAction } from "@/app/actions/admin";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { adminCreateWorkspaceAction, adminSetWorkspaceArchivedAction, adminSetWorkspaceQuotaAction } from "@/app/actions/admin";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -43,10 +46,33 @@ const MB = 1048576;
 
 export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
   const t = useTranslations("admin");
+  const router = useRouter();
   const [archiving, setArchiving] = useState<Row | null>(null);
   const [editingQuota, setEditingQuota] = useState<Row | null>(null);
   const [quotaMb, setQuotaMb] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [created, setCreated] = useState<{ slug: string; name: string; setupUrl: string } | null>(null);
+  const [wsName, setWsName] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [createPending, startCreate] = useTransition();
   const { run, pending } = useAdminAction();
+
+  function submitCreate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    startCreate(async () => {
+      const result = await adminCreateWorkspaceAction({ name: wsName, ownerEmail, ownerName });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setCreated(result.data);
+      setWsName("");
+      setOwnerEmail("");
+      setOwnerName("");
+      router.refresh();
+    });
+  }
 
   function openQuota(workspace: Row) {
     setQuotaMb(workspace.quotaBytes ? String(Math.round(workspace.quotaBytes / MB)) : "");
@@ -56,99 +82,105 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
   const quotaValue = Number(quotaMb);
   const quotaInvalid = quotaMb.trim() !== "" && (!Number.isFinite(quotaValue) || quotaValue < 1);
 
-  if (workspaces.length === 0) {
-    return <EmptyState title={t("noWorkspacesAdmin")} />;
-  }
-
   return (
-    <>
-      <div className="rounded-lg border border-border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-3">{t("workspace")}</TableHead>
-              <TableHead className="text-right max-md:hidden">{t("members")}</TableHead>
-              <TableHead className="text-right max-lg:hidden">{t("projects")}</TableHead>
-              <TableHead className="text-right max-lg:hidden">{t("issues")}</TableHead>
-              <TableHead className="min-w-40 max-sm:hidden">{t("attachments")}</TableHead>
-              <TableHead className="pr-3 text-right">
-                <span className="sr-only">{t("actions")}</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {workspaces.map((workspace) => (
-              <TableRow key={workspace.id} data-workspace-slug={workspace.slug} className="h-12">
-                <TableCell className="max-w-0 min-w-40 pl-3">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium">{workspace.name}</span>
-                    {workspace.archived ? <Lozenge tone="danger">{t("archived")}</Lozenge> : null}
-                  </div>
-                  <Link
-                    href={`/w/${workspace.slug}`}
-                    className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
-                  >
-                    {workspace.slug}
-                  </Link>
-                </TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{workspace.members}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.projects}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.issues}</TableCell>
-                <TableCell className="max-sm:hidden">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">
-                      {workspace.quotaBytes
-                        ? t("storageOf", { used: formatBytes(workspace.storageBytes), quota: formatBytes(workspace.quotaBytes) })
-                        : `${formatBytes(workspace.storageBytes)}${t("noLimit")}`}
-                    </span>
-                    {workspace.quotaBytes ? (
-                      <Progress
-                        value={workspace.storageBytes}
-                        max={workspace.quotaBytes}
-                        aria-label={t("storageUsedBy", { name: workspace.name })}
-                        indicatorClassName={workspace.storageBytes >= workspace.quotaBytes ? "bg-destructive" : undefined}
-                      />
-                    ) : null}
-                  </div>
-                </TableCell>
-                <TableCell className="pr-3">
-                  <div className="flex items-center justify-end gap-1.5">
-                    {workspace.archived ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={pending}
-                        onClick={() =>
-                          run(
-                            () => adminSetWorkspaceArchivedAction({ slug: workspace.slug, archived: false }),
-                            t("restored", { name: workspace.name }),
-                          )
-                        }
-                      >
-                        {t("restore")}
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => setArchiving(workspace)}>
-                        {t("archive")}
-                      </Button>
-                    )}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button size="icon-sm" variant="ghost" aria-label={t("moreActionsFor", { name: workspace.name })}>
-                          <MoreHorizontal />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => openQuota(workspace)}>{t("setAttachmentQuota")}</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="size-4" aria-hidden="true" /> {t("newWorkspace")}
+        </Button>
       </div>
+
+      {workspaces.length === 0 ? (
+        <EmptyState title={t("noWorkspacesAdmin")} />
+      ) : (
+        <div className="rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-3">{t("workspace")}</TableHead>
+                <TableHead className="text-right max-md:hidden">{t("members")}</TableHead>
+                <TableHead className="text-right max-lg:hidden">{t("projects")}</TableHead>
+                <TableHead className="text-right max-lg:hidden">{t("issues")}</TableHead>
+                <TableHead className="min-w-40 max-sm:hidden">{t("attachments")}</TableHead>
+                <TableHead className="pr-3 text-right">
+                  <span className="sr-only">{t("actions")}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {workspaces.map((workspace) => (
+                <TableRow key={workspace.id} data-workspace-slug={workspace.slug} className="h-12">
+                  <TableCell className="max-w-0 min-w-40 pl-3">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium">{workspace.name}</span>
+                      {workspace.archived ? <Lozenge tone="danger">{t("archived")}</Lozenge> : null}
+                    </div>
+                    <Link
+                      href={`/w/${workspace.slug}`}
+                      className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                      {workspace.slug}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{workspace.members}</TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.projects}</TableCell>
+                  <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.issues}</TableCell>
+                  <TableCell className="max-sm:hidden">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs text-muted-foreground">
+                        {workspace.quotaBytes
+                          ? t("storageOf", { used: formatBytes(workspace.storageBytes), quota: formatBytes(workspace.quotaBytes) })
+                          : `${formatBytes(workspace.storageBytes)}${t("noLimit")}`}
+                      </span>
+                      {workspace.quotaBytes ? (
+                        <Progress
+                          value={workspace.storageBytes}
+                          max={workspace.quotaBytes}
+                          aria-label={t("storageUsedBy", { name: workspace.name })}
+                          indicatorClassName={workspace.storageBytes >= workspace.quotaBytes ? "bg-destructive" : undefined}
+                        />
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell className="pr-3">
+                    <div className="flex items-center justify-end gap-1.5">
+                      {workspace.archived ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() =>
+                            run(
+                              () => adminSetWorkspaceArchivedAction({ slug: workspace.slug, archived: false }),
+                              t("restored", { name: workspace.name }),
+                            )
+                          }
+                        >
+                          {t("restore")}
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => setArchiving(workspace)}>
+                          {t("archive")}
+                        </Button>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="icon-sm" variant="ghost" aria-label={t("moreActionsFor", { name: workspace.name })}>
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => openQuota(workspace)}>{t("setAttachmentQuota")}</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       <AlertDialog open={archiving !== null} onOpenChange={(open) => !open && setArchiving(null)}>
         <AlertDialogContent>
@@ -233,6 +265,83 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
           </form>
         </DialogContent>
       </Dialog>
-    </>
+
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          if (!open) setCreated(null);
+        }}
+      >
+        <DialogContent>
+          {created ? (
+            <div className="grid gap-4">
+              <DialogHeader>
+                <DialogTitle>{t("setupLinkTitle", { workspace: created.name })}</DialogTitle>
+                <DialogDescription>{t("setupLinkHint")}</DialogDescription>
+              </DialogHeader>
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  value={created.setupUrl}
+                  aria-label={t("setupLinkTitle", { workspace: created.name })}
+                  className="min-w-0 flex-1 font-mono text-xs"
+                />
+                <CopyButton value={created.setupUrl} />
+              </div>
+              <p className="text-xs text-muted-foreground">{t("createdSlug", { slug: created.slug })}</p>
+              <DialogFooter>
+                <Button onClick={() => setCreateOpen(false)}>{t("done")}</Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form className="grid gap-4" onSubmit={submitCreate}>
+              <DialogHeader>
+                <DialogTitle>{t("newWorkspace")}</DialogTitle>
+                <DialogDescription>{t("createWorkspaceDescription")}</DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="ws-name" className="text-xs font-medium">
+                  {t("workspaceName")}
+                </Label>
+                <Input id="ws-name" value={wsName} onChange={(event) => setWsName(event.target.value)} maxLength={80} required />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="ws-owner-email" className="text-xs font-medium">
+                  {t("ownerEmail")}
+                </Label>
+                <Input
+                  id="ws-owner-email"
+                  type="email"
+                  value={ownerEmail}
+                  onChange={(event) => setOwnerEmail(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="ws-owner-name" className="text-xs font-medium">
+                  {t("ownerName")}
+                </Label>
+                <Input
+                  id="ws-owner-name"
+                  value={ownerName}
+                  onChange={(event) => setOwnerName(event.target.value)}
+                  maxLength={80}
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
+                  {t("cancel")}
+                </Button>
+                <Button type="submit" disabled={createPending}>
+                  {t("createWorkspaceSubmit")}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
