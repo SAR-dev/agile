@@ -1,12 +1,6 @@
 "use client";
 
-import { Image } from "@tiptap/extension-image";
-import { Placeholder } from "@tiptap/extension-placeholder";
-import { TableKit } from "@tiptap/extension-table";
-import { TaskItem } from "@tiptap/extension-task-item";
-import { TaskList } from "@tiptap/extension-task-list";
-import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import { type Editor, EditorContent } from "@tiptap/react";
 import {
   Bold,
   Code2,
@@ -29,6 +23,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import type { EditorJson } from "@/lib/issues/description";
 import { cn } from "@/lib/utils";
 
@@ -110,96 +105,11 @@ export function EditorShell({
 }: EditorShellProps) {
   const t = useTranslations("ai");
   const te = useTranslations("editor");
-  const onChangeRef = React.useRef(onChange);
-  onChangeRef.current = onChange;
-  const uploadImageRef = React.useRef(onUploadImage);
-  uploadImageRef.current = onUploadImage;
-  const onSaveRef = React.useRef(onSave);
-  onSaveRef.current = onSave;
-  const editorRef = React.useRef<Editor | null>(null);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
-  const editor: Editor | null = useEditor(
-    {
-      editable,
-      extensions: [
-        StarterKit,
-        Placeholder.configure({ placeholder: placeholder ?? te("placeholder") }),
-        TaskList,
-        TaskItem.configure({ nested: true }),
-        TableKit,
-        Image,
-      ],
-      content: content ?? "",
-      editorProps: {
-        handlePaste: (_view, event) => takeImages(event.clipboardData?.files, event),
-        handleDrop: (_view, event) => takeImages(event.dataTransfer?.files, event),
-        handleKeyDown: (_view, event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            onSaveRef.current?.();
-            return true;
-          }
-          return false;
-        },
-      },
-      onUpdate: ({ editor: updated }) => onChangeRef.current?.(updated.getHTML()),
-    },
-    [],
-  );
-  editorRef.current = editor;
-
-  // Read/edit toggle.
-  React.useEffect(() => {
-    editor?.setEditable(editable);
-  }, [editor, editable]);
-
-  // Follow the stored document when it changes underneath us (a save, or another
-  // editor's change) — but never while the user has unsaved text of their own.
-  const contentKey = typeof content === "string" ? content : JSON.stringify(content ?? null);
-  const contentRef = React.useRef(content);
-  contentRef.current = content;
-  React.useEffect(() => {
-    if (!editor) return;
-    if (JSON.stringify(editor.getJSON()) === contentKey) return;
-    editor.commands.setContent(contentRef.current ?? "", { emitUpdate: false });
-  }, [editor, contentKey]);
+  const editor = useWikiEditor({ content, placeholder, editable, onChange, onReady, onSave, onUploadImage });
   const [showLink, setShowLink] = React.useState(false);
   const [linkValue, setLinkValue] = React.useState("");
   const [tooltip, setTooltip] = React.useState<{ top: number; left: number } | null>(null);
-  const readyRef = React.useRef(onReady);
-  readyRef.current = onReady;
-
-  React.useEffect(() => {
-    if (editor) readyRef.current?.(editor);
-  }, [editor]);
-
-  /**
-   * Paste and drop of image files route through the uploader so the bytes are stored
-   * as an attachment, then inserted by its signed download URL.
-   *
-   * This lives in `editorProps`, not `editor.on("paste")`: `editorProps` is consulted
-   * before any extension's handler, and returning `true` stops the rest — with a
-   * listener on the event both the editor's own paste plugin and this handler ran, so
-   * one screenshot produced two identical uploads. Every image on the clipboard is
-   * taken, not just the first.
-   */
-  const takeImages = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
-    const images = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"));
-    if (images.length === 0) return false;
-    // Claim the event so the browser never also opens or inserts the file itself.
-    event.preventDefault();
-    void (async () => {
-      for (const file of images) {
-        try {
-          const url = await uploadImageRef.current?.(file);
-          if (url) editorRef.current?.chain().focus().setImage({ src: url }).run();
-        } catch (error) {
-          toast.error(error instanceof Error ? error.message : te("imageUploadFailed"));
-        }
-      }
-    })();
-    return true;
-  };
 
   React.useEffect(() => {
     if (!editor) return;
@@ -318,7 +228,7 @@ export function EditorShell({
               void (async () => {
                 for (const file of files) {
                   try {
-                    const url = await uploadImageRef.current?.(file);
+                    const url = await onUploadImage?.(file);
                     if (url) editor.chain().focus().setImage({ src: url }).run();
                   } catch (error) {
                     toast.error(error instanceof Error ? error.message : te("imageUploadFailed"));
