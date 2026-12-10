@@ -908,7 +908,19 @@
     "boldSelection": "Bold selection",
     "italicSelection": "Italic selection",
     "linkSelection": "Link selection",
-    "imageUploadFailed": "Image upload failed"
+    "imageUploadFailed": "Image upload failed",
+    "heading1": "Heading 1",
+    "heading3": "Heading 3",
+    "normalText": "Normal text",
+    "underline": "Underline",
+    "toolbar": "Formatting toolbar",
+    "moreFormatting": "More formatting",
+    "insert": "Insert",
+    "insertTable": "Table",
+    "insertDivider": "Divider",
+    "fullWidth": "Full width",
+    "expandTree": "Show page tree",
+    "collapseTree": "Hide page tree"
   },
   "issues": {
     "blockedBy": "{count, plural, one {Blocked by # issue} other {Blocked by # issues}}",
@@ -1588,6 +1600,7 @@
     "publish": "Publish",
     "resumedDraft": "You resumed an unsaved draft. The published page stays unchanged until you publish.",
     "pageTitle": "Page title",
+    "giveTitle": "Give this page a title",
     "formattingHint": "Select text for quick formatting, or paste and drag images into the editor.",
     "publishVersion": "Publish version {version}",
     "publishDescription": "Add a short note so readers can follow what changed.",

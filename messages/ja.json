@@ -908,7 +908,19 @@
     "boldSelection": "選択範囲を太字",
     "italicSelection": "選択範囲を斜体",
     "linkSelection": "選択範囲にリンク",
-    "imageUploadFailed": "画像のアップロードに失敗しました"
+    "imageUploadFailed": "画像のアップロードに失敗しました",
+    "heading1": "見出し1",
+    "heading3": "見出し3",
+    "normalText": "通常のテキスト",
+    "underline": "下線",
+    "toolbar": "書式ツールバー",
+    "moreFormatting": "その他の書式",
+    "insert": "挿入",
+    "insertTable": "表",
+    "insertDivider": "区切り線",
+    "fullWidth": "全幅表示",
+    "expandTree": "ページ一覧を表示",
+    "collapseTree": "ページ一覧を隠す"
   },
   "issues": {
     "blockedBy": "ブロッカー {count}件",
@@ -1588,6 +1600,7 @@
     "publish": "公開",
     "resumedDraft": "未保存の下書きを再開しました。公開するまでページの内容は変わりません。",
     "pageTitle": "ページタイトル",
+    "giveTitle": "このページにタイトルを付ける",
     "formattingHint": "テキストを選択するとすばやく書式を設定できます。画像は貼り付けまたはドラッグでエディターに追加できます。",
     "publishVersion": "バージョン{version}を公開",
     "publishDescription": "変更内容がわかるよう、短いメモを追加してください。",

@@ -1,0 +1,377 @@
+"use client";
+
+import type { Editor } from "@tiptap/react";
+import { useEditorState } from "@tiptap/react";
+import type { LucideIcon } from "lucide-react";
+import {
+  Bold,
+  Check,
+  ChevronDown,
+  Code2,
+  Image as ImageIcon,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  ListTodo,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Sparkles,
+  Strikethrough,
+  Table2,
+  Underline,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ToolButton, ToolSeparator } from "./tool-button";
+
+/** One insertable block, shared by the "+ Insert" menu, the `+` floating menu and `/` commands. */
+export type InsertCommand = {
+  id: string;
+  title: string;
+  icon: LucideIcon;
+  run: (editor: Editor) => void;
+};
+
+export function InsertDropdown({ editor, commands, children }: { editor: Editor; commands: InsertCommand[]; children: React.ReactNode }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {commands.map((command) => {
+          const Icon = command.icon;
+          return (
+            <DropdownMenuItem key={command.id} onSelect={() => command.run(editor)}>
+              <Icon className="size-4" /> {command.title}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export type WikiToolbarProps = {
+  editor: Editor;
+  insertCommands: InsertCommand[];
+  onUploadImage?: (file: File) => Promise<string | null>;
+  /** AI assist button; `onAiAssist` receives a snapshot of the editor text. */
+  onAiAssist?: (currentText: string) => void;
+  aiLabel?: string;
+  fullWidth: boolean;
+  onToggleFullWidth: () => void;
+  treeOpen?: boolean;
+  onToggleTree?: () => void;
+  linkOpen: boolean;
+  onLinkOpenChange: (open: boolean) => void;
+  rightSlot?: React.ReactNode;
+};
+
+export function WikiToolbar({
+  editor,
+  insertCommands,
+  onUploadImage,
+  onAiAssist,
+  aiLabel,
+  fullWidth,
+  onToggleFullWidth,
+  treeOpen,
+  onToggleTree,
+  linkOpen,
+  onLinkOpenChange,
+  rightSlot,
+}: WikiToolbarProps) {
+  const te = useTranslations("editor");
+  const tc = useTranslations("common");
+  // Re-render on every transaction so `isActive` states stay current.
+  useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
+
+  const imageInputRef = React.useRef<HTMLInputElement>(null);
+  const [linkValue, setLinkValue] = React.useState("");
+
+  React.useEffect(() => {
+    if (linkOpen) setLinkValue(String(editor.getAttributes("link").href ?? ""));
+  }, [linkOpen, editor]);
+
+  const isHeading = (level: 1 | 2 | 3) => editor.isActive("heading", { level });
+  const styleLabel = isHeading(1)
+    ? te("heading1")
+    : isHeading(2)
+      ? te("heading2")
+      : isHeading(3)
+        ? te("heading3")
+        : editor.isActive("blockquote")
+          ? te("quote")
+          : editor.isActive("codeBlock")
+            ? te("codeBlock")
+            : te("normalText");
+
+  const listTools: { label: string; icon: LucideIcon; active: boolean; onClick: () => void }[] = [
+    {
+      label: te("bulletList"),
+      icon: List,
+      active: editor.isActive("bulletList"),
+      onClick: () => editor.chain().focus().toggleBulletList().run(),
+    },
+    {
+      label: te("numberedList"),
+      icon: ListOrdered,
+      active: editor.isActive("orderedList"),
+      onClick: () => editor.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      label: te("taskList"),
+      icon: ListTodo,
+      active: editor.isActive("taskList"),
+      onClick: () => editor.chain().focus().toggleTaskList().run(),
+    },
+  ];
+
+  const insertTable = () => editor.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run();
+
+  const uploadImages = (files: FileList | null) => {
+    const selected = Array.from(files ?? []);
+    void (async () => {
+      for (const file of selected) {
+        try {
+          const url = await onUploadImage?.(file);
+          if (url) editor.chain().focus().setImage({ src: url }).run();
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : te("imageUploadFailed"));
+        }
+      }
+    })();
+  };
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={te("toolbar")}
+      data-slot="wiki-toolbar"
+      className="sticky top-0 z-20 flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-2 py-1.5"
+    >
+      {onToggleTree ? (
+        <span className="hidden lg:inline-flex">
+          <ToolButton label={treeOpen ? te("collapseTree") : te("expandTree")} active={treeOpen} onClick={onToggleTree}>
+            {treeOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+          </ToolButton>
+        </span>
+      ) : null}
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-sm font-normal">
+            {styleLabel} <ChevronDown className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuCheckboxItem
+            checked={editor.isActive("paragraph") && !isHeading(1) && !isHeading(2) && !isHeading(3)}
+            onCheckedChange={(checked) => {
+              if (checked) editor.chain().focus().setParagraph().run();
+            }}
+          >
+            {te("normalText")}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={isHeading(1)} onCheckedChange={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>
+            {te("heading1")}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={isHeading(2)} onCheckedChange={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+            {te("heading2")}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={isHeading(3)} onCheckedChange={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
+            {te("heading3")}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem
+            checked={editor.isActive("blockquote")}
+            onCheckedChange={() => editor.chain().focus().toggleBlockquote().run()}
+          >
+            {te("quote")}
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem
+            checked={editor.isActive("codeBlock")}
+            onCheckedChange={() => editor.chain().focus().toggleCodeBlock().run()}
+          >
+            {te("codeBlock")}
+          </DropdownMenuCheckboxItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <ToolSeparator />
+
+      <ToolButton label={te("bold")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+        <Bold className="size-4" />
+      </ToolButton>
+      <ToolButton label={te("italic")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+        <Italic className="size-4" />
+      </ToolButton>
+      <ToolButton
+        label={te("underline")}
+        active={editor.isActive("underline")}
+        onClick={() => editor.chain().focus().toggleUnderline().run()}
+      >
+        <Underline className="size-4" />
+      </ToolButton>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <ToolButton label={te("moreFormatting")}>
+            <MoreHorizontal className="size-4" />
+          </ToolButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuItem onSelect={() => editor.chain().focus().toggleStrike().run()}>
+            <Strikethrough className="size-4" /> {te("strikethrough")}
+            {editor.isActive("strike") ? <Check className="size-4 ml-auto" /> : null}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => editor.chain().focus().toggleCode().run()}>
+            <Code2 className="size-4" /> {te("inlineCode")}
+            {editor.isActive("code") ? <Check className="size-4 ml-auto" /> : null}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <ToolSeparator />
+
+      {/* Lists and table collapse into the overflow menu on narrow screens. */}
+      <span className="hidden items-center gap-0.5 md:flex">
+        {listTools.map((tool) => {
+          const Icon = tool.icon;
+          return (
+            <ToolButton key={tool.label} label={tool.label} active={tool.active} onClick={tool.onClick}>
+              <Icon className="size-4" />
+            </ToolButton>
+          );
+        })}
+        <ToolButton label={te("insertTable")} onClick={insertTable}>
+          <Table2 className="size-4" />
+        </ToolButton>
+      </span>
+
+      <span className="md:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <ToolButton label={tc("more")}>
+              <MoreHorizontal className="size-4" />
+            </ToolButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {listTools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <DropdownMenuItem key={tool.label} onSelect={tool.onClick}>
+                  <Icon className="size-4" /> {tool.label}
+                  {tool.active ? <Check className="size-4 ml-auto" /> : null}
+                </DropdownMenuItem>
+              );
+            })}
+            <DropdownMenuItem onSelect={insertTable}>
+              <Table2 className="size-4" /> {te("insertTable")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </span>
+
+      <ToolSeparator />
+
+      <Popover open={linkOpen} onOpenChange={onLinkOpenChange}>
+        <PopoverTrigger asChild>
+          <ToolButton label={te("addLink")} active={editor.isActive("link")}>
+            <Link2 className="size-4" />
+          </ToolButton>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80">
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const href = linkValue.trim();
+              if (href) editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+              onLinkOpenChange(false);
+              setLinkValue("");
+            }}
+          >
+            <Input
+              aria-label={te("linkUrl")}
+              placeholder={te("linkPlaceholder")}
+              value={linkValue}
+              onChange={(event) => setLinkValue(event.target.value)}
+              className="h-7 min-w-0 flex-1"
+              autoFocus
+            />
+            <Button type="submit" size="sm">
+              {te("apply")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                editor.chain().focus().unsetLink().run();
+                onLinkOpenChange(false);
+              }}
+            >
+              {te("remove")}
+            </Button>
+          </form>
+        </PopoverContent>
+      </Popover>
+
+      {onUploadImage ? (
+        <>
+          <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
+            <ImageIcon className="size-4" />
+          </ToolButton>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(event) => {
+              uploadImages(event.target.files);
+              event.target.value = "";
+            }}
+          />
+        </>
+      ) : null}
+
+      <InsertDropdown editor={editor} commands={insertCommands}>
+        <Button type="button" size="sm" variant="subtle" className="ml-1 h-7 gap-1">
+          <Plus className="size-4" /> {te("insert")} <ChevronDown className="size-4" />
+        </Button>
+      </InsertDropdown>
+
+      <div className="ml-auto flex items-center gap-2">
+        {onAiAssist ? (
+          <ToolButton label={aiLabel ?? te("toolbar")} onClick={() => onAiAssist(editor.getText())}>
+            <Sparkles className="size-4" />
+          </ToolButton>
+        ) : null}
+        <ToolButton label={te("fullWidth")} active={fullWidth} onClick={onToggleFullWidth} aria-pressed={fullWidth}>
+          {fullWidth ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        </ToolButton>
+        {rightSlot}
+      </div>
+    </div>
+  );
+}

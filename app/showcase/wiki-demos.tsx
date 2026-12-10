@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { EditorNodes } from "@/components/wiki/editor-nodes";
 import { EditorShell } from "@/components/wiki/editor-shell";
 import { type CommentThreadData, InlineCommentMarker, InlineCommentPopover } from "@/components/wiki/inline-comment";
@@ -171,6 +172,15 @@ export default function WikiShowcase() {
       <Section title={t("sectionEditor")}>
         <EditorShell content={EDITOR_CONTENT} onReady={setEditor} onChange={() => undefined} />
         <EditorNodes editor={editor} />
+        <PageEditor content={EDITOR_CONTENT} onChange={() => undefined} onUploadImage={async () => null}>
+          <textarea
+            aria-label="Page title"
+            placeholder="Give this page a title"
+            defaultValue="Release checklist"
+            rows={1}
+            className="w-full resize-none bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60"
+          />
+        </PageEditor>
       </Section>
 
       <Section title={t("sectionOutline")}>

@@ -1,12 +1,7 @@
 "use client";
 
-import { Image } from "@tiptap/extension-image";
-import { TableKit } from "@tiptap/extension-table";
-import { TaskItem } from "@tiptap/extension-task-item";
-import { TaskList } from "@tiptap/extension-task-list";
-import { type Editor, generateHTML, type JSONContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import { Trash2 } from "lucide-react";
+import type { Editor } from "@tiptap/react";
+import { Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -15,7 +10,6 @@ import { toast } from "sonner";
 import { assistPageSummaryAction } from "@/app/actions/ai";
 import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki";
 import { AiAssistDialog } from "@/components/ai/ai-assist-dialog";
-import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -27,29 +21,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
-import { EditorNodes } from "@/components/wiki/editor-nodes";
-import { EditorShell } from "@/components/wiki/editor-shell";
+import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import { draftParagraphs } from "@/lib/editor/draft";
+import type { EditorJson } from "@/lib/issues/description";
 import type { TreePage } from "../../space-tree-client";
 import { SpaceTreeClient } from "../../space-tree-client";
-
-/** Same extension set as the editor, so JSON converts to the markup it renders. */
-const CONTENT_EXTENSIONS = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image];
 
 type PageEditorClientProps = {
   workspaceSlug: string;
@@ -72,7 +55,7 @@ type PageEditorClientProps = {
 };
 
 export function PageEditorClient(props: PageEditorClientProps) {
-  const { workspaceSlug, workspaceId, spaceKey, spaceName, pageId } = props;
+  const { workspaceSlug, workspaceId, spaceKey, pageId } = props;
   const router = useRouter();
   const t = useTranslations("wikiPage");
   const tw = useTranslations("wiki");
@@ -83,33 +66,27 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const [aiDialog, setAiDialog] = React.useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const [title, setTitle] = React.useState(props.title);
   const [saveState, setSaveState] = React.useState<DraftSaveState>("saved");
-  const [editor, setEditor] = React.useState<Editor | null>(null);
   const [conflict, setConflict] = React.useState(false);
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [discardOpen, setDiscardOpen] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [versionMessage, setVersionMessage] = React.useState("");
   const editorRef = React.useRef<Editor | null>(null);
+  const titleAreaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const timer = React.useRef<number | undefined>(undefined);
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
 
-  // Seeded once at mount; the editor owns the content afterwards.
-  // generateHTML needs the browser DOM (ProseMirror's DOMSerializer); the editor
-  // renders client-side, so the server can skip it.
-  const [initialHtml] = React.useState(() =>
-    typeof window === "undefined" || !props.initialContentJson
-      ? ""
-      : generateHTML(props.initialContentJson as JSONContent, CONTENT_EXTENSIONS),
-  );
-  const publishedHtml = React.useMemo(
-    () =>
-      typeof window === "undefined" || !props.publishedContentJson
-        ? ""
-        : generateHTML(props.publishedContentJson as JSONContent, CONTENT_EXTENSIONS),
-    [props.publishedContentJson],
-  );
-
   React.useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // Auto-grow the borderless title field as its (wrapped) text grows.
+  const growTitle = React.useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, []);
+  React.useEffect(() => {
+    growTitle(titleAreaRef.current);
+  }, [growTitle]);
 
   const insertAiDraft = (text: string) => {
     const current = editorRef.current;
@@ -200,67 +177,64 @@ export function PageEditorClient(props: PageEditorClientProps) {
       return;
     }
     window.clearTimeout(timer.current);
-    editorRef.current?.commands.setContent(publishedHtml);
+    editorRef.current?.commands.setContent((props.publishedContentJson ?? "") as EditorJson);
     setTitle(props.title);
+    requestAnimationFrame(() => growTitle(titleAreaRef.current));
     setSaveState("saved");
     toast.success(t("draftDiscarded"));
     router.refresh();
   };
 
   return (
-    <div className="flex gap-5 p-5">
-      <aside className="hidden w-48 shrink-0 lg:block">
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{tw("pageTreeAria")}</p>
-        <SpaceTreeClient
-          workspaceSlug={workspaceSlug}
-          workspaceId={workspaceId}
-          spaceKey={spaceKey}
-          pages={props.pages}
-          canEdit
-          className="mt-2"
-        />
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link href={base}>{spaceName}</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link href={`${base}/${pageId}`}>{props.title}</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{t("edit")}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-
-        <PageHeader
-          title={title.trim() || tc("untitledPage")}
-          meta={
-            <span className="flex items-center gap-2">
-              <span>{t("editing")}</span>
-              <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} />
-              <span>{t("versionShort", { version: props.version })}</span>
-            </span>
+    <div className="flex flex-col">
+      <PageEditor
+        content={(props.initialContentJson ?? undefined) as EditorJson | undefined}
+        onChange={markChanged}
+        onReady={(current) => {
+          editorRef.current = current;
+        }}
+        onUploadImage={async (file) => {
+          try {
+            const view = await uploadFile({ pageId }, file);
+            return view.downloadUrl;
+          } catch {
+            toast.error(te("imageUploadFailed"));
+            return null;
           }
-          actions={
-            <>
-              <Button variant="secondary" onClick={() => setDiscardOpen(true)}>
-                <Trash2 className="size-4" /> {t("discardDraft")}
-              </Button>
-              <Button onClick={() => setPublishOpen(true)}>{t("publish")}</Button>
-            </>
-          }
-        />
-
+        }}
+        onAiAssist={props.aiEnabled ? (currentText) => setAiDialog({ open: true, currentText }) : undefined}
+        aiLabel={props.aiEnabled ? tai("summary.button") : undefined}
+        sidebar={
+          <>
+            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{tw("pageTreeAria")}</p>
+            <SpaceTreeClient
+              workspaceSlug={workspaceSlug}
+              workspaceId={workspaceId}
+              spaceKey={spaceKey}
+              pages={props.pages}
+              canEdit
+              className="mt-2"
+            />
+          </>
+        }
+        toolbarRight={
+          <>
+            <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} />
+            <span className="text-xs text-muted-foreground">{t("versionShort", { version: props.version })}</span>
+            <Button variant="secondary" size="sm" onClick={() => setDiscardOpen(true)}>
+              <Trash2 className="size-4" /> {t("discardDraft")}
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={`${base}/${pageId}`}>
+                <X className="size-4" /> {tc("close")}
+              </Link>
+            </Button>
+            <Button size="sm" onClick={() => setPublishOpen(true)}>
+              {t("publish")}
+            </Button>
+          </>
+        }
+      >
         {conflict ? (
           <ConflictBanner
             editorName={props.editor}
@@ -274,70 +248,50 @@ export function PageEditorClient(props: PageEditorClientProps) {
         ) : null}
 
         {props.hasDraft ? (
-          <Alert variant="info">
+          <Alert variant="info" className="mb-4">
             <AlertDescription>{t("resumedDraft")}</AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="page-title">{t("pageTitle")}</Label>
-          <Input
-            id="page-title"
-            aria-label={t("pageTitle")}
-            placeholder={tc("untitledPage")}
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              markChanged();
-            }}
-          />
-        </div>
-
-        <EditorShell
-          content={initialHtml}
-          onChange={markChanged}
-          onReady={(current) => {
-            editorRef.current = current;
-            setEditor(current);
+        <textarea
+          ref={titleAreaRef}
+          id="page-title"
+          aria-label={t("pageTitle")}
+          placeholder={t("giveTitle")}
+          value={title}
+          rows={1}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            growTitle(event.currentTarget);
+            markChanged();
           }}
-          onUploadImage={async (file) => {
-            try {
-              const view = await uploadFile({ pageId }, file);
-              return view.downloadUrl;
-            } catch {
-              toast.error(te("imageUploadFailed"));
-              return null;
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              editorRef.current?.chain().focus().run();
             }
           }}
-          ai={
-            props.aiEnabled
-              ? { enabled: true, label: tai("summary.button"), onGenerate: (currentText) => setAiDialog({ open: true, currentText }) }
-              : undefined
-          }
+          className="w-full resize-none rounded-md bg-transparent text-2xl font-semibold outline-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/40"
         />
-        <AiAssistDialog
-          currentText={aiDialog.currentText}
-          open={aiDialog.open}
-          onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
-          onInsert={insertAiDraft}
-          onReplace={replaceAiDraft}
-          labels={{ title: tai("summary.button"), description: tai("summary.description"), generate: tai("summary.generate") }}
-          request={({ currentText, instruction }) =>
-            assistPageSummaryAction({
-              workspaceId,
-              spaceKey,
-              pageId,
-              currentText: currentText || undefined,
-              instruction: instruction || undefined,
-            })
-          }
-        />
-        <EditorNodes editor={editor} />
+      </PageEditor>
 
-        <Alert variant="info">
-          <AlertDescription>{t("formattingHint")}</AlertDescription>
-        </Alert>
-      </div>
+      <AiAssistDialog
+        currentText={aiDialog.currentText}
+        open={aiDialog.open}
+        onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
+        onInsert={insertAiDraft}
+        onReplace={replaceAiDraft}
+        labels={{ title: tai("summary.button"), description: tai("summary.description"), generate: tai("summary.generate") }}
+        request={({ currentText, instruction }) =>
+          assistPageSummaryAction({
+            workspaceId,
+            spaceKey,
+            pageId,
+            currentText: currentText || undefined,
+            instruction: instruction || undefined,
+          })
+        }
+      />
 
       <Dialog open={publishOpen} onOpenChange={setPublishOpen}>
         <DialogContent>

@@ -1,6 +1,7 @@
 "use client";
 
-import { type Editor, EditorContent } from "@tiptap/react";
+import { type Editor, EditorContent, useEditorState } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import {
   Bold,
   Code2,
@@ -23,6 +24,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import type { EditorJson } from "@/lib/issues/description";
 import { cn } from "@/lib/utils";
@@ -50,34 +52,6 @@ export type EditorShellProps = {
   className?: string;
 };
 
-function ToolButton({
-  label,
-  active,
-  onClick,
-  children,
-}: {
-  label: string;
-  active?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-        active && "bg-primary-subtle text-primary-strong",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
 export function EditorShell({
   content,
   placeholder,
@@ -93,29 +67,10 @@ export function EditorShell({
   const te = useTranslations("editor");
   const imageInputRef = React.useRef<HTMLInputElement>(null);
   const editor = useWikiEditor({ content, placeholder, editable, onChange, onReady, onSave, onUploadImage });
+  // Re-render on every transaction so toolbar `isActive` states stay current.
+  useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
   const [showLink, setShowLink] = React.useState(false);
   const [linkValue, setLinkValue] = React.useState("");
-  const [tooltip, setTooltip] = React.useState<{ top: number; left: number } | null>(null);
-
-  React.useEffect(() => {
-    if (!editor) return;
-    const update = () => {
-      const { from, to, empty } = editor.state.selection;
-      if (empty) {
-        setTooltip(null);
-        return;
-      }
-      const start = editor.view.coordsAtPos(from);
-      const end = editor.view.coordsAtPos(to);
-      setTooltip({ top: start.top - 8, left: (start.left + end.left) / 2 });
-    };
-    editor.on("selectionUpdate", update);
-    editor.on("transaction", update);
-    return () => {
-      editor.off("selectionUpdate", update);
-      editor.off("transaction", update);
-    };
-  }, [editor]);
 
   if (!editor) {
     return (
@@ -283,33 +238,21 @@ export function EditorShell({
         className="wiki-prose px-4 py-3"
       />
       <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div>
-      {tooltip ? (
-        <div
-          data-slot="editor-bubble-menu"
-          role="toolbar"
-          aria-label={te("selectionFormatting")}
-          style={{ top: tooltip.top, left: tooltip.left }}
-          className="fixed z-50 flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md"
+      <BubbleMenu editor={editor} className="z-50 flex gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md">
+        <ToolButton label={te("boldSelection")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <Bold className="size-4" />
+        </ToolButton>
+        <ToolButton
+          label={te("italicSelection")}
+          active={editor.isActive("italic")}
+          onClick={() => editor.chain().focus().toggleItalic().run()}
         >
-          <ToolButton
-            label={te("boldSelection")}
-            active={editor.isActive("bold")}
-            onClick={() => editor.chain().focus().toggleBold().run()}
-          >
-            <Bold className="size-4" />
-          </ToolButton>
-          <ToolButton
-            label={te("italicSelection")}
-            active={editor.isActive("italic")}
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-          >
-            <Italic className="size-4" />
-          </ToolButton>
-          <ToolButton label={te("linkSelection")} onClick={() => setShowLink(true)}>
-            <Link2 className="size-4" />
-          </ToolButton>
-        </div>
-      ) : null}
+          <Italic className="size-4" />
+        </ToolButton>
+        <ToolButton label={te("linkSelection")} onClick={() => setShowLink(true)}>
+          <Link2 className="size-4" />
+        </ToolButton>
+      </BubbleMenu>
     </div>
   );
 }
