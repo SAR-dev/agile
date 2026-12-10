@@ -350,3 +350,10 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
   `component:`, `parent:`, `due:`, `field_<key>:` — unknown keys fall back to full text, and
   nothing builds SQL from raw text. Saved views gained a `shared` flag (migration 0029):
   workspace members see shared views, only the creator can share/unshare/delete.
+- **Phase 6 — Reporting and dashboards.** Velocity (completed points per finished sprint from
+  `sprint_issue_history`) and cumulative flow (issues per status category per day over 30 days,
+  derived from `status_changed` event payloads, legacy keys mapped) chart on the project sprints
+  page (`lib/reports/`, no new tables). The workspace dashboard (`/w/[ws]/dashboard`, sidebar
+  item) is a fixed widget grid: My open issues, active sprint progress, recent activity, and
+  saved views (deep-linked through the Phase 5 chip→params mapping). Epic/release progress
+  continues to live on the roadmap page from Phase 3.
