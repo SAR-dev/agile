@@ -44,7 +44,6 @@ function toView(issue: IssueSummary, sprintId: string | null, labels: { untitled
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
   const assigneeId = str(a.id) || str(r.assigneeId);
   const type = str(r.type);
-  const status = str(r.status);
   const priority = str(r.priority);
   const rawLabels = Array.isArray(r.labels) ? r.labels : Array.isArray(r.labelNames) ? r.labelNames : [];
   const labelNames = rawLabels.map((label) => (typeof label === "string" ? label : str(row(label).name))).filter(Boolean);
@@ -54,7 +53,9 @@ function toView(issue: IssueSummary, sprintId: string | null, labels: { untitled
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
     title: str(r.title, labels.untitled),
     type: type === "story" || type === "bug" || type === "epic" ? type : "task",
-    status: status === "in_progress" || status === "done" ? status : "todo",
+    status: issue.status,
+    statusName: issue.statusName,
+    category: issue.category,
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
@@ -111,7 +112,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   const selectedParam = first(query.selected);
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
   const selectedDetail: IssueDetail | null = selectedKey ? await getByKey(ctx, workspace.id, selectedKey).catch(() => null) : null;
-  const incomplete = (sprintIssueRows[currentIndex] ?? []).filter((issue) => issue.status !== "done").length;
+  const incomplete = (sprintIssueRows[currentIndex] ?? []).filter((issue) => issue.category !== "done").length;
 
   return (
     <>

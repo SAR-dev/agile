@@ -24,7 +24,7 @@ import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { formatIssueKey } from "@/lib/utils";
@@ -37,7 +37,9 @@ export type IssueView = {
   number: number;
   title: string;
   type: IssueType;
-  status: StatusKey;
+  status: string;
+  statusName: string;
+  category: StatusCategory;
   priority: Priority;
   assignee: BoardPerson | null;
   points: number;
@@ -52,6 +54,7 @@ type Props = {
   workspaceId: string;
   projectKey: string;
   issues: IssueView[];
+  statuses: { key: string; name: string; category: StatusCategory }[];
   people: BoardPerson[];
   labels: { id: string; name: string }[];
   currentUserId: string;
@@ -66,7 +69,6 @@ const collisionDetection: CollisionDetection = (args) => {
   return pointer.length > 0 ? pointer : closestCorners(args);
 };
 
-const COLUMNS: StatusKey[] = ["todo", "in_progress", "done"];
 const DEFAULT_FILTERS: BoardFilters = {
   query: "",
   assigneeId: "",
@@ -83,6 +85,7 @@ export function BoardContent({
   workspaceId,
   projectKey,
   issues,
+  statuses,
   people,
   labels,
   currentUserId,
@@ -99,7 +102,7 @@ export function BoardContent({
   const [items, setItems] = useState<IssueView[]>(issues);
   const [filters, setFilters] = useState<BoardFilters>({ ...DEFAULT_FILTERS, epic: initialEpic ?? "" });
   const [selected, setSelected] = useState<string | null>(selectedKey);
-  const [createStatus, setCreateStatus] = useState<StatusKey | null>(null);
+  const [createStatus, setCreateStatus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -107,7 +110,8 @@ export function BoardContent({
   useEffect(() => setItems(issues), [issues]);
   useEffect(() => setSelected(selectedKey), [selectedKey]);
 
-  const statusName = (status: StatusKey) => te(`issueStatus.${status}`);
+  const statusByKey = new Map(statuses.map((status) => [status.key, status]));
+  const statusName = (key: string) => statusByKey.get(key)?.name ?? key;
 
   const visible = items.filter((issue) => {
     const query = filters.query.trim().toLowerCase();
@@ -140,7 +144,7 @@ export function BoardContent({
     router.replace(buildUrl(null), { scroll: false });
   };
 
-  const persistMove = async (issue: IssueView, status: StatusKey, rank: string | null, previous: IssueView[]) => {
+  const persistMove = async (issue: IssueView, status: string, rank: string | null, previous: IssueView[]) => {
     const key = formatIssueKey(projectKey, issue.number);
     const result = await updateIssueAction({ workspaceId, key, status, ...(rank ? { rank } : {}) });
     if (!result.ok) {
@@ -158,7 +162,7 @@ export function BoardContent({
     if (!dragged) return;
     const target = String(over.id);
     const overIssue = items.find((issue) => issue.id === target);
-    const status = COLUMNS.find((column) => column === target) ?? overIssue?.status;
+    const status = statusByKey.has(target) ? target : overIssue?.status;
     if (!status) return;
     // Cards render with the largest rank first, so a rank between `over` (below) and
     // the card above it puts the dragged card exactly where it was dropped. Without
@@ -194,7 +198,8 @@ export function BoardContent({
     void persistMove(dragged, status, rank, previous);
   };
 
-  const renderColumn = (status: StatusKey) => {
+  const renderColumn = (status: string) => {
+    const meta = statusByKey.get(status);
     const list = visible.filter((issue) => issue.status === status);
     const groups: { label: string; items: IssueView[] }[] = [];
     if (filters.groupBy === "none") {
@@ -212,8 +217,8 @@ export function BoardContent({
       <BoardColumn
         key={status}
         id={status}
-        name={statusName(status)}
-        status={status}
+        name={meta?.name ?? statusName(status)}
+        category={meta?.category ?? "todo"}
         count={list.length}
         points={list.reduce((sum, issue) => sum + issue.points, 0)}
         onCreate={() => setCreateStatus(status)}
@@ -290,13 +295,16 @@ export function BoardContent({
           <EmptyState
             title={t("noIssues")}
             action={
-              <Button type="button" onClick={() => setCreateStatus("todo")}>
+              <Button
+                type="button"
+                onClick={() => setCreateStatus(statuses.find((s) => s.category === "todo")?.key ?? statuses[0]?.key ?? "todo")}
+              >
                 {ts("createIssue")}
               </Button>
             }
           />
         ) : null}
-        <div className="flex gap-4 overflow-x-auto pt-1">{COLUMNS.map((column) => renderColumn(column))}</div>
+        <div className="flex gap-4 overflow-x-auto pt-1">{statuses.map((column) => renderColumn(column.key))}</div>
       </div>
       <DragOverlay>
         {activeIssue ? (

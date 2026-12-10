@@ -47,7 +47,7 @@ function SprintSectionHeader({
       </span>
       <div className="flex-1" />
       {active ? (
-        <StatusLozenge status="in_progress" />
+        <StatusLozenge category="doing" />
       ) : (
         <Button size="sm" onClick={onStartSprint}>
           <Play className="size-4" /> {t("startSprint")}

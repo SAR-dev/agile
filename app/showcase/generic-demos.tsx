@@ -276,7 +276,7 @@ export default function GenericShowcase() {
             <HoverCardContent>
               <p className="text-sm font-semibold">{t("hoverIssueTitle")}</p>
               <div className="mt-1.5">
-                <StatusLozenge status="in_progress" />
+                <StatusLozenge category="doing" />
               </div>
             </HoverCardContent>
           </HoverCard>

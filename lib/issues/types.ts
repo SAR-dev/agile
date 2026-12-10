@@ -1,6 +1,7 @@
 import type { db } from "@/db/index";
 import type { issueEvents as IE } from "@/db/schema/issues";
 import { issues as I } from "@/db/schema/issues";
+import type { StatusCategory } from "@/lib/workspaces/statuses";
 
 export type Row = Pick<typeof I.$inferSelect, keyof typeof LIST>;
 export type DetailRow = Row & {
@@ -23,7 +24,7 @@ export const LIST = {
   type: I.type,
   parentId: I.parentId,
   title: I.title,
-  status: I.status,
+  statusId: I.statusId,
   priority: I.priority,
   assigneeId: I.assigneeId,
   reporterId: I.reporterId,
@@ -41,7 +42,7 @@ export const DETAIL = {
 };
 export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
 export type IssueFilters = {
-  status?: Row["status"];
+  status?: string;
   type?: Row["type"];
   assigneeId?: string | null;
   sprintId?: string | null;
@@ -57,7 +58,10 @@ type Base = {
   number: number;
   title: string;
   type: Row["type"];
-  status: Row["status"];
+  /** Status key (stable slug), its display name, and its reporting category. */
+  status: string;
+  statusName: string;
+  category: StatusCategory;
   priority: Row["priority"];
 };
 type Meta = {
@@ -104,7 +108,16 @@ const _RELATION_STORAGE: Record<LinkRelation, { source: "self" | "other"; type: 
   "is duplicated by": { source: "other", type: "duplicates" },
 };
 
-export type LinkableIssue = { id: string; projectKey: string; number: number; title: string; status: Row["status"]; type: Row["type"] };
+export type LinkableIssue = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  status: string;
+  statusName: string;
+  category: StatusCategory;
+  type: Row["type"];
+};
 
 export type CreateIssueOptions = {
   projects: { key: string; name: string }[];

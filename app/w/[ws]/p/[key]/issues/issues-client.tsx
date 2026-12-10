@@ -18,7 +18,6 @@ import {
   type SprintOption,
   toIssueType,
   toPriority,
-  toStatus,
 } from "@/components/issues/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -38,6 +37,8 @@ export type IssueRow = {
   title: string;
   type: IssueSummary["type"];
   status: IssueSummary["status"];
+  statusName: IssueSummary["statusName"];
+  category: IssueSummary["category"];
   priority: IssueSummary["priority"];
   assignee: { id: string; name: string } | null;
   reporter: { id: string; name: string };
@@ -56,6 +57,7 @@ type Props = {
   projectId: string;
   projectKey: string;
   initialSavedFilters: StoredFilter[];
+  statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   rows: IssueRow[];
   selectedDetail: IssueDetail | null;
   people: IssuePerson[];
@@ -72,6 +74,7 @@ export function IssuesContent({
   projectId,
   projectKey,
   initialSavedFilters,
+  statuses,
   rows,
   selectedDetail,
   people,
@@ -179,7 +182,7 @@ export function IssuesContent({
     const text = query.trim().toLowerCase();
     if (text && !`${issue.key} ${issue.title} ${issue.labels.map((label) => label.name).join(" ")}`.toLowerCase().includes(text))
       return false;
-    if (active.includes("open") && issue.status === "done") return false;
+    if (active.includes("open") && issue.category === "done") return false;
     if (active.includes("mine") && issue.assignee?.id !== currentUserId) return false;
     if (active.includes("blocked") && !issue.blocked) return false;
     if (active.includes("high") && !["high", "highest"].includes(issue.priority)) return false;
@@ -262,6 +265,7 @@ export function IssuesContent({
         projectKey={projectKey}
         selected={sorted.filter((issue) => selected.includes(issue.id))}
         people={people}
+        statuses={statuses}
         onClear={() => setSelected([])}
       />
       {sorted.length === 0 ? (
@@ -353,7 +357,7 @@ export function IssuesContent({
                   ) : null}
                   {show("Status") ? (
                     <TableCell>
-                      <StatusLozenge status={toStatus(issue.status)} />
+                      <StatusLozenge category={issue.category} label={issue.statusName} />
                     </TableCell>
                   ) : null}
                   {show("Priority") ? (

@@ -3,18 +3,29 @@
 import { useTranslations } from "next-intl";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import { PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { type Option, OptionPicker, type PickerProps } from "./option-picker";
 
-export function StatusPicker(props: PickerProps<StatusKey>) {
+export type StatusOption = { key: string; name: string; category: StatusCategory };
+
+/** Status picker over the workspace's statuses; falls back to the classic three when none are passed (demos). */
+export function StatusPicker({ statuses, ...props }: PickerProps<string> & { statuses?: StatusOption[] }) {
   const t = useTranslations("issues");
   const te = useTranslations("enums");
-  const options: Option<StatusKey>[] = [
-    { value: "todo", label: te("issueStatus.todo"), badge: <StatusLozenge status="todo" /> },
-    { value: "in_progress", label: te("issueStatus.in_progress"), badge: <StatusLozenge status="in_progress" /> },
-    { value: "done", label: te("issueStatus.done"), badge: <StatusLozenge status="done" /> },
-  ];
+  const source: StatusOption[] =
+    statuses && statuses.length > 0
+      ? statuses
+      : [
+          { key: "todo", name: te("issueStatus.todo"), category: "todo" },
+          { key: "in_progress", name: te("issueStatus.in_progress"), category: "doing" },
+          { key: "done", name: te("issueStatus.done"), category: "done" },
+        ];
+  const options: Option<string>[] = source.map((status) => ({
+    value: status.key,
+    label: status.name,
+    badge: <StatusLozenge category={status.category} label={status.name} />,
+  }));
   return <OptionPicker label={t("status")} options={options} {...props} />;
 }
 export function PriorityPicker(props: PickerProps<Priority>) {

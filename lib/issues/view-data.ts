@@ -14,6 +14,7 @@ import { listWorklogs, type WorklogView } from "@/lib/issues/worklogs";
 import { type Ctx, can } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
+import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import type { PageBacklinkView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -38,6 +39,7 @@ export type IssueViewData = {
   parents: { id: string; projectKey: string; number: number; title: string }[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  statuses: StatusView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
   breadcrumb: string[];
 };
@@ -85,7 +87,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
   const project = await projectService.getScoped(ctx, workspace.id, projectKey);
   const issue = await getByKey(ctx, workspace.id, key);
 
-  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, worklogViews, aiConfig] = await Promise.all([
+  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, worklogViews, workspaceStatuses, aiConfig] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -98,6 +100,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     listAttachmentsForIssue(ctx, issue.id).catch(() => []),
     issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
     listWorklogs(ctx, workspace.id, key).catch(() => [] as WorklogView[]),
+    listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
     aiSettings.getSettings(workspace.id),
   ]);
 
@@ -131,6 +134,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     parents,
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
+    statuses: workspaceStatuses,
     discussion: {
       comments: threadComments,
       members: members.map(({ id, name, email }) => ({ id, name, email })),

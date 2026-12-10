@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
-import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
 type BacklogRowProps = {
@@ -17,7 +17,8 @@ type BacklogRowProps = {
   title: string;
   type: IssueType;
   priority: Priority;
-  status: StatusKey;
+  category: StatusCategory;
+  statusName?: string;
   points?: number | null;
   assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
   selected?: boolean;
@@ -34,7 +35,8 @@ function BacklogRow({
   title,
   type,
   priority,
-  status,
+  category,
+  statusName,
   points,
   assignee,
   selected,
@@ -77,7 +79,7 @@ function BacklogRow({
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary">
         {title}
       </button>
-      <StatusLozenge status={status} />
+      <StatusLozenge category={category} label={statusName} />
       <PriorityIcon priority={priority} />
       {points != null ? <span className="text-xs text-muted-foreground">{points}</span> : null}
       {assignee ? <UserAvatar id={assignee.id} name={assignee.name} src={assignee.avatarUrl} className="size-5" /> : null}

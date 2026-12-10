@@ -15,12 +15,12 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { issueEventType, issuePriority, issueStatus, issueType, linkType } from "./enums";
+import { issueEventType, issuePriority, issueType, linkType } from "./enums";
 import { users } from "./identity";
 import { labels, projects } from "./projects";
 import { rankText } from "./rank";
 import { sprints } from "./sprints";
-import { workspaces } from "./workspaces";
+import { statuses, workspaces } from "./workspaces";
 
 export const issues = pgTable(
   "issues",
@@ -35,7 +35,10 @@ export const issues = pgTable(
     title: varchar("title", { length: 255 }).notNull(),
     descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
     descriptionText: text("description_text"),
-    status: issueStatus("status").notNull().default("todo"),
+    /** Phase 1: the status row this issue sits in. */
+    statusId: uuid("status_id")
+      .notNull()
+      .references(() => statuses.id, { onDelete: "restrict" }),
     priority: issuePriority("priority").notNull().default("medium"),
     assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
     reporterId: uuid("reporter_id")
@@ -53,7 +56,7 @@ export const issues = pgTable(
   (t) => [
     unique("issues_project_number_uq").on(t.projectId, t.number),
     index("issues_project_sprint_rank_idx").on(t.projectId, t.sprintId, t.rank),
-    index("issues_project_status_idx").on(t.projectId, t.status).where(sql`${t.deletedAt} is null`),
+    index("issues_project_status_idx").on(t.projectId, t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),
     index("issues_parent_idx").on(t.parentId),
     index("issues_sprint_idx").on(t.sprintId),

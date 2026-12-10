@@ -12,6 +12,7 @@ import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { IssuesContent } from "./issues-client";
 
 type Props = {
@@ -33,7 +34,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
 
-  const [issues, members, labels, sprintRows, savedFilters] = await Promise.all([
+  const [issues, members, labels, sprintRows, savedFilters, workspaceStatuses] = await Promise.all([
     listIssues(ctx, workspace.id, project.key),
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -43,6 +44,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
     listSavedFilters(ctx, workspace.id, project.id),
+    listStatuses(ctx, workspace.id),
   ]);
   const [t, nav, locale] = await Promise.all([getTranslations("issuesPage"), getTranslations("nav"), getLocale()]);
 
@@ -54,6 +56,8 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     title: issue.title,
     type: issue.type,
     status: issue.status,
+    statusName: issue.statusName,
+    category: issue.category,
     priority: issue.priority,
     assignee: issue.assignee,
     reporter: issue.reporter,
@@ -88,6 +92,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           projectId={project.id}
           projectKey={project.key}
           initialSavedFilters={savedFilters}
+          statuses={workspaceStatuses}
           rows={rows}
           selectedDetail={selectedDetail}
           people={people}

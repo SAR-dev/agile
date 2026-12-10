@@ -3,6 +3,8 @@ import { pgEnum } from "drizzle-orm/pg-core";
 export const workspaceRole = pgEnum("workspace_role", ["owner", "member"]);
 export const issueType = pgEnum("issue_type", ["epic", "story", "task", "bug", "subtask"]);
 export const issueStatus = pgEnum("issue_status", ["todo", "in_progress", "done"]);
+/** Bucket every custom status belongs to; completion/reporting key off this, never the key. */
+export const statusCategory = pgEnum("status_category", ["todo", "doing", "done"]);
 export const issuePriority = pgEnum("issue_priority", ["highest", "high", "medium", "low", "lowest"]);
 export const linkType = pgEnum("link_type", ["blocks", "relates", "duplicates"]);
 export const sprintState = pgEnum("sprint_state", ["planned", "active", "completed"]);

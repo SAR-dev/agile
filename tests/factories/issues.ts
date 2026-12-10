@@ -6,6 +6,7 @@ import { labels, projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
+import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { createUser } from "./workspaces";
 
 function suffix(): string {
@@ -18,7 +19,7 @@ export async function createIssue(input: {
   number?: number;
   title?: string;
   type?: "epic" | "story" | "task" | "bug" | "subtask";
-  status?: "todo" | "in_progress" | "done";
+  status?: string;
   priority?: "highest" | "high" | "medium" | "low" | "lowest";
   parentId?: string | null;
   assigneeId?: string | null;
@@ -29,6 +30,9 @@ export async function createIssue(input: {
 }) {
   const reporterId = input.reporterId ?? (await createUser()).id;
   const [project] = await db.select().from(projects).where(eq(projects.id, input.projectId)).limit(1);
+  const workspaceId = project?.workspaceId ?? "";
+  await ensureDefaultStatuses(workspaceId);
+  const statusRow = (input.status ? await resolveStatus(workspaceId, input.status) : null) ?? (await defaultStatus(workspaceId));
   const number = input.number ?? project?.nextIssueNumber ?? 1;
   await db
     .update(projects)
@@ -42,7 +46,7 @@ export async function createIssue(input: {
       type: input.type ?? "task",
       parentId: input.parentId ?? null,
       title: input.title ?? `Issue ${suffix()}`,
-      status: input.status ?? "todo",
+      statusId: statusRow.id,
       priority: input.priority ?? "medium",
       assigneeId: input.assigneeId ?? null,
       reporterId,

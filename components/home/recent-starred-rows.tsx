@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
-import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
 export type IssueListRow = {
@@ -8,7 +8,8 @@ export type IssueListRow = {
   projectKey: string;
   number: number;
   title: string;
-  status: StatusKey;
+  statusName: string;
+  category: StatusCategory;
   type?: IssueType;
   /** Already formatted for display, e.g. "2h ago". */
   meta?: string;
@@ -32,7 +33,7 @@ function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsP
           <TypeDot type={row.type ?? "task"} />
           <IssueKey projectKey={row.projectKey} number={row.number} />
           <span className="min-w-0 flex-1 truncate text-sm">{row.title}</span>
-          <StatusLozenge status={row.status} />
+          <StatusLozenge category={row.category} label={row.statusName} />
           {row.meta ? (
             <span
               className="w-14 shrink-0 text-right text-xs text-muted-foreground"

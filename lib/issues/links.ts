@@ -2,6 +2,7 @@ import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I, issueLinks as IK } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -134,9 +135,19 @@ export async function searchIssues(ctx: Ctx, workspaceId: string, query: string,
   assertCan(ctx, "issue:view", { workspaceId });
   const term = query.trim();
   return db
-    .select({ id: I.id, projectKey: P.key, number: I.number, title: I.title, status: I.status, type: I.type })
+    .select({
+      id: I.id,
+      projectKey: P.key,
+      number: I.number,
+      title: I.title,
+      status: ST.key,
+      statusName: ST.name,
+      category: ST.category,
+      type: I.type,
+    })
     .from(I)
     .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
     .where(
       and(
         eq(P.workspaceId, workspaceId),

@@ -1,7 +1,8 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
 import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -136,10 +137,11 @@ export async function completeSprint(
   }
 
   const members = await db
-    .select({ id: I.id, status: I.status, estimate: I.estimate })
+    .select({ id: I.id, category: ST.category, estimate: I.estimate })
     .from(I)
+    .innerJoin(ST, eq(ST.id, I.statusId))
     .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
-  const unfinished = members.filter((issue) => issue.status !== "done");
+  const unfinished = members.filter((issue) => issue.category !== "done");
   const stamp = now();
 
   await db.transaction(async (tx) => {
@@ -147,11 +149,20 @@ export async function completeSprint(
       await tx
         .update(I)
         .set({ sprintId: targetSprintId })
-        .where(and(eq(I.sprintId, sprint.id), ne(I.status, "done"), isNull(I.deletedAt)));
+        .where(
+          and(
+            eq(I.sprintId, sprint.id),
+            inArray(
+              I.id,
+              unfinished.map((issue) => issue.id),
+            ),
+            isNull(I.deletedAt),
+          ),
+        );
     }
     for (const issue of members) {
       const outcome =
-        issue.status === "done" ? "completed" : input.destination === "backlog" ? "incomplete_to_backlog" : "incomplete_to_sprint";
+        issue.category === "done" ? "completed" : input.destination === "backlog" ? "incomplete_to_backlog" : "incomplete_to_sprint";
       const closed = await tx
         .update(H)
         .set({ removedAt: stamp, outcome, estimateAtEnd: issue.estimate })

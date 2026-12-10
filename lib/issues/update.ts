@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { labels as L } from "@/db/schema/projects";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
@@ -10,6 +11,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
+import { resolveStatus } from "@/lib/workspaces/statuses";
 import { issueByKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateIssueInput } from "./schemas";
@@ -25,6 +27,13 @@ export async function update(
   const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
   if (expected && Number.isNaN(expected.getTime())) throw new ValidationError("Invalid save marker");
+  const [currentStatus] = await db
+    .select()
+    .from(ST)
+    .where(eq(ST.id, issue.statusId ?? ""))
+    .limit(1);
+  const targetStatus = input.status !== undefined ? await resolveStatus(workspaceId, input.status) : null;
+  if (input.status !== undefined && !targetStatus) throw new ValidationError("Unknown status", { status: "invalid" });
   const updatedKey = await db.transaction(async (tx) => {
     const type = input.type ?? issue.type;
     const parentId = input.parentId === undefined ? issue.parentId : input.parentId;
@@ -58,10 +67,19 @@ export async function update(
       changes.priority = input.priority;
       field("priority", issue.priority, input.priority);
     }
-    if (input.status !== undefined && input.status !== issue.status) {
-      changes.status = input.status;
-      changes.resolvedAt = input.status === "done" ? new Date() : null;
-      events.push({ type: "status_changed", payload: { field: "status", from: issue.status, to: input.status } });
+    if (targetStatus && targetStatus.id !== issue.statusId) {
+      changes.statusId = targetStatus.id;
+      changes.resolvedAt = targetStatus.category === "done" ? (currentStatus?.category === "done" ? issue.resolvedAt : new Date()) : null;
+      events.push({
+        type: "status_changed",
+        payload: {
+          field: "status",
+          from: currentStatus?.key ?? "todo",
+          to: targetStatus.key,
+          toCategory: targetStatus.category,
+          fromCategory: currentStatus?.category ?? "todo",
+        },
+      });
     }
     if (input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId) {
       changes.assigneeId = input.assigneeId;
@@ -138,7 +156,7 @@ export async function update(
   if (input.assigneeId && input.assigneeId !== issue.assigneeId && input.assigneeId !== ctx.userId) {
     recipients.push({ userId: input.assigneeId, type: "assigned" });
   }
-  if (input.status !== undefined && input.status !== issue.status) {
+  if (targetStatus && targetStatus.id !== issue.statusId) {
     const watchers = await db.select({ userId: IW.userId }).from(IW).where(eq(IW.issueId, issue.id));
     for (const watcher of watchers) {
       if (watcher.userId !== ctx.userId) recipients.push({ userId: watcher.userId, type: "status_changed" });
@@ -157,7 +175,7 @@ export async function update(
   return getByKey(ctx, workspaceId, updatedKey);
 }
 
-export async function setStatus(ctx: Ctx, workspaceId: string, key: string, status: Row["status"]): Promise<IssueDetail> {
+export async function setStatus(ctx: Ctx, workspaceId: string, key: string, status: string): Promise<IssueDetail> {
   return update(ctx, workspaceId, key, { status });
 }
 

@@ -26,7 +26,7 @@ import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { StartSprintDialog } from "@/components/board/start-sprint-dialog";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { IssueKey } from "@/components/ui/issue-meta";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import { Section } from "./section";
 
 type DemoCard = SortableBoardCardProps & { column: "todo" | "in_progress" };
@@ -59,7 +59,8 @@ const BACKLOG_ITEMS: BacklogItem[] = [
     title: "Show last active date in session list",
     type: "task",
     priority: "low",
-    status: "todo",
+    category: "todo",
+    statusName: "To do",
     points: 2,
   },
   {
@@ -69,7 +70,8 @@ const BACKLOG_ITEMS: BacklogItem[] = [
     title: "Session revocation does not invalidate tokens",
     type: "bug",
     priority: "high",
-    status: "todo",
+    category: "todo",
+    statusName: "To do",
     points: 3,
   },
   {
@@ -79,7 +81,8 @@ const BACKLOG_ITEMS: BacklogItem[] = [
     title: "Add workspace invite audit event",
     type: "story",
     priority: "medium",
-    status: "in_progress",
+    category: "doing",
+    statusName: "In progress",
     points: 5,
   },
 ];
@@ -112,13 +115,13 @@ function BoardDragDemo() {
     });
   };
 
-  const renderColumn = (column: DemoCard["column"], name: string, status: StatusKey) => {
+  const renderColumn = (column: DemoCard["column"], name: string, category: StatusCategory) => {
     const items = cards.filter((card) => card.column === column);
     return (
       <BoardColumn
         id={column}
         name={name}
-        status={status}
+        category={category}
         count={items.length}
         points={items.reduce((sum, card) => sum + (card.points ?? 0), 0)}
       >
@@ -151,7 +154,7 @@ function BoardDragDemo() {
     >
       <div className="flex gap-4 overflow-x-auto">
         {renderColumn("todo", te("issueStatus.todo"), "todo")}
-        {renderColumn("in_progress", te("issueStatus.in_progress"), "in_progress")}
+        {renderColumn("in_progress", te("issueStatus.in_progress"), "doing")}
       </div>
       <DragOverlay>
         {activeCard ? (

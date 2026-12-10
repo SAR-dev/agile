@@ -3,12 +3,11 @@
 import { useTranslations } from "next-intl";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueSheet } from "@/components/issues/issue-sheet";
-import type { StatusKey } from "@/components/ui/lozenge";
 
 type Props = {
   workspaceId: string;
   projectKey: string;
-  createStatus: StatusKey | null;
+  createStatus: string | null;
   onCloseCreate: () => void;
   selectedKey: string | null;
   onCloseIssue: () => void;

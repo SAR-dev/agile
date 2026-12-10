@@ -18,7 +18,6 @@ import {
   type SprintOption,
   toIssueType,
   toPriority,
-  toStatus,
 } from "@/components/issues/pickers/types";
 import { WatcherAvatars } from "@/components/issues/watch-button";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -31,6 +30,7 @@ type Props = {
   workspaceId: string;
   issue: IssueDetail;
   people: IssuePerson[];
+  statuses?: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
@@ -39,7 +39,7 @@ type Props = {
 };
 
 /** Right-hand editable field column shared by the full issue page and panel. */
-export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels, parents, compact }: Props) {
+export function IssueFieldsClient({ workspaceId, issue, people, statuses, sprints, labels, parents, compact }: Props) {
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
   const locale = useLocale();
@@ -101,7 +101,8 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
   const statusRow = (
     <FieldRow label={t("status")} busy={pendingField === "status"}>
       <StatusPicker
-        value={pick("status", toStatus(issue.status))}
+        statuses={statuses}
+        value={pick("status", issue.status)}
         onValueChange={(value) => {
           setOverrides((current) => ({ ...current, status: value }));
           setPendingField("status");

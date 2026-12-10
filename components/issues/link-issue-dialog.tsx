@@ -7,12 +7,21 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
-import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, formatIssueKey } from "@/lib/utils";
 import { type IssueRelation, RELATION_KEYS } from "./linked-issues";
 
-export type LinkableIssue = { id: string; projectKey: string; number: number; title: string; status: StatusKey; type: IssueType };
+export type LinkableIssue = {
+  id: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  status: string;
+  statusName: string;
+  category: StatusCategory;
+  type: IssueType;
+};
 
 const RELATIONS: IssueRelation[] = ["blocks", "is blocked by", "relates to", "duplicates", "is duplicated by"];
 
@@ -143,7 +152,7 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
               <TypeDot type={issue.type} />
               <IssueKey projectKey={issue.projectKey} number={issue.number} />
               <span className="min-w-0 flex-1 truncate">{issue.title}</span>
-              <StatusLozenge status={issue.status} />
+              <StatusLozenge category={issue.category} label={issue.statusName} />
             </button>
           ))}
         </div>

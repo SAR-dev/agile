@@ -25,7 +25,7 @@ import { IssueSheet } from "@/components/issues/issue-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -36,7 +36,9 @@ export type IssueView = {
   number: number;
   title: string;
   type: IssueType;
-  status: StatusKey;
+  status: string;
+  statusName: string;
+  category: StatusCategory;
   priority: Priority;
   assignee: { id: string; name: string } | null;
   points: number;
@@ -194,7 +196,8 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
           title={issue.title}
           type={issue.type}
           priority={issue.priority}
-          status={issue.status}
+          category={issue.category}
+          statusName={issue.statusName}
           points={issue.points}
           assignee={issue.assignee}
           selected={selectedIds.includes(issue.id)}

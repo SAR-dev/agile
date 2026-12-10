@@ -8,7 +8,6 @@ import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
-import type { StatusKey } from "@/components/ui/lozenge";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -36,7 +35,7 @@ type CreateIssueDialogProps = {
   labels?: LabelOption[];
   parents?: ParentOption[];
   /** Board column "Create" starts the issue in that column's status. */
-  defaultStatus?: StatusKey;
+  defaultStatus?: string;
   /** Backlog section "Create" starts the issue in that sprint. */
   defaultSprintId?: string;
   /** The epics page creates epics and nothing else. */

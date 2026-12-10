@@ -1,5 +1,6 @@
 import type { issues } from "@/db/schema/issues";
 import type { SpaceAccess } from "@/lib/permissions/can";
+import type { StatusCategory } from "@/lib/workspaces/statuses";
 import type { IssueRef } from "./content";
 
 export type SpaceView = {
@@ -36,7 +37,9 @@ export type RelatedIssue = {
   projectKey: string;
   number: number;
   title: string;
-  status: (typeof issues.$inferSelect)["status"];
+  status: string;
+  statusName: string;
+  category: StatusCategory;
 };
 
 export type PageView = {

@@ -34,6 +34,8 @@ const childIssues: ChildIssue[] = [
     number: 45,
     title: "Auto-advance the six OTP boxes",
     status: "done",
+    statusName: "Done",
+    category: "done",
     type: "story",
     points: 3,
     assignee: rafi,
@@ -44,20 +46,52 @@ const childIssues: ChildIssue[] = [
     number: 46,
     title: "Support pasting a full code",
     status: "in_progress",
+    statusName: "In progress",
+    category: "doing",
     type: "task",
     points: 2,
     assignee: ana,
   },
-  { id: "ch3", projectKey: "ENG", number: 47, title: "Show a generic verification error", status: "todo", type: "bug", points: 1 },
+  {
+    id: "ch3",
+    projectKey: "ENG",
+    number: 47,
+    title: "Show a generic verification error",
+    status: "todo",
+    statusName: "To do",
+    category: "todo",
+    type: "bug",
+    points: 1,
+  },
 ];
 const linkGroups: LinkGroup[] = [
   {
     relation: "blocks",
-    issues: [{ id: "lk1", projectKey: "ENG", number: 41, title: "Rate limit the login code endpoint", status: "todo" }],
+    issues: [
+      {
+        id: "lk1",
+        projectKey: "ENG",
+        number: 41,
+        title: "Rate limit the login code endpoint",
+        status: "todo",
+        statusName: "To do",
+        category: "todo",
+      },
+    ],
   },
   {
     relation: "relates to",
-    issues: [{ id: "lk2", projectKey: "ENG", number: 44, title: "Recovery codes download is blank", status: "done" }],
+    issues: [
+      {
+        id: "lk2",
+        projectKey: "ENG",
+        number: 44,
+        title: "Recovery codes download is blank",
+        status: "done",
+        statusName: "Done",
+        category: "done",
+      },
+    ],
   },
 ];
 
@@ -177,10 +211,11 @@ export default function IssuesShowcase() {
             projectKey="ENG"
             number={38}
             title={t("chipSixBox")}
-            status="in_progress"
+            category="doing"
+            statusName="In progress"
             onClick={() => toast.success(t("openKey", { key: formatIssueKey("ENG", 38) }))}
           />
-          <IssueChip projectKey="ENG" number={44} title={t("chipRecoveryCodes")} status="done" />
+          <IssueChip projectKey="ENG" number={44} title={t("chipRecoveryCodes")} category="done" statusName="Done" />
           <BlockedBadge count={1} onOpen={() => toast.success(t("openBlockers"))} />
           <BlockedBadge count={2} />
           <WatchButton watching={watching} count={3} onToggle={setWatching} />

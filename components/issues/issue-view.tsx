@@ -39,6 +39,7 @@ type Props = {
   parents: ParentOption[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
@@ -65,6 +66,7 @@ export function IssueView({
   parents,
   mentionedIn,
   worklogs,
+  statuses,
   discussion,
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
@@ -118,6 +120,7 @@ export function IssueView({
           workspaceId={workspaceId}
           issue={issue}
           people={people}
+          statuses={statuses}
           sprints={sprints}
           labels={labels}
           parents={parents}
@@ -173,7 +176,15 @@ export function IssueView({
             events={events}
           />
         </div>
-        <IssueFieldsClient workspaceId={workspaceId} issue={issue} people={people} sprints={sprints} labels={labels} parents={parents} />
+        <IssueFieldsClient
+          workspaceId={workspaceId}
+          issue={issue}
+          people={people}
+          statuses={statuses}
+          sprints={sprints}
+          labels={labels}
+          parents={parents}
+        />
       </div>
     </div>
   );

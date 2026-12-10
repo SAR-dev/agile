@@ -11,6 +11,7 @@ import type { JiraSourceIssue } from "@/lib/import/jira-model";
 import { rankBetween } from "@/lib/rank";
 import { putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
+import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { PRIORITY, type richText, STATUS, TYPE } from "./mapping";
 import { refFor } from "./refs";
 import type { ImportContext, ImportOutcome, WarnFn } from "./types";
@@ -27,6 +28,10 @@ export async function writeIssue(
   description: Description,
   warn: WarnFn,
 ): Promise<void> {
+  await ensureDefaultStatuses(context.workspace.id);
+  const statusRow =
+    (await resolveStatus(context.workspace.id, STATUS[source.statusName.toLowerCase()] ?? "todo")) ??
+    (await defaultStatus(context.workspace.id));
   await db.transaction(async (tx) => {
     const [project] = await tx
       .select({ nextIssueNumber: projects.nextIssueNumber })
@@ -71,7 +76,7 @@ export async function writeIssue(
         title: source.summary.slice(0, 255),
         descriptionJson: description?.json as Record<string, unknown> | null,
         descriptionText: description?.text ?? null,
-        status: STATUS[source.statusName.toLowerCase()] ?? "todo",
+        statusId: statusRow.id,
         priority: PRIORITY[source.priorityName.toLowerCase()] ?? "medium",
         assigneeId: null,
         reporterId: issueReporterId,

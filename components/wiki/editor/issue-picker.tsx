@@ -80,7 +80,7 @@ export function IssuePicker({
               <TypeDot type={toIssueType(issue.type)} />
               <IssueKey projectKey={issue.projectKey} number={issue.number} />
               <span className="min-w-0 flex-1 truncate">{issue.title}</span>
-              <StatusLozenge status={issue.status} />
+              <StatusLozenge category={issue.category} label={issue.statusName} />
             </button>
           ))}
           {!loading && results.length === 0 ? (

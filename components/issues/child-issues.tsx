@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
-import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
 import { cn, formatIssueKey } from "@/lib/utils";
 import type { IssuePerson } from "./pickers/types";
@@ -15,7 +15,9 @@ export type ChildIssue = {
   projectKey: string;
   number: number;
   title: string;
-  status: StatusKey;
+  status: string;
+  statusName: string;
+  category: StatusCategory;
   type: IssueType;
   points?: number;
   assignee?: IssuePerson;
@@ -31,7 +33,7 @@ type ChildIssuesProps = {
 /** Child issue list with a done/total progress bar and an "Add child" action. */
 function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
   const t = useTranslations("issues");
-  const done = issues.filter((issue) => issue.status === "done").length;
+  const done = issues.filter((issue) => issue.category === "done").length;
   // An empty section should say nothing and offer one action, not fill the page.
   if (issues.length === 0) {
     return (
@@ -68,7 +70,7 @@ function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
             <TypeDot type={issue.type} />
             <IssueKey projectKey={issue.projectKey} number={issue.number} />
             <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
-            <StatusLozenge status={issue.status} />
+            <StatusLozenge category={issue.category} label={issue.statusName} />
             {issue.points !== undefined ? <span className="font-mono text-xs text-muted-foreground">{issue.points}</span> : null}
             {issue.assignee ? (
               <UserAvatar id={issue.assignee.id} name={issue.assignee.name} src={issue.assignee.avatarUrl} className="size-5" />

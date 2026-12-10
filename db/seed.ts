@@ -18,6 +18,7 @@ import {
   spaces,
   sprintIssueHistory,
   sprints,
+  statuses,
   userSettings,
   users,
   workspaces,
@@ -43,6 +44,9 @@ const ids = {
   pageVersion: "00000000-0000-4000-8000-000000000072",
   pageComment: "00000000-0000-4000-8000-000000000073",
   notification: "00000000-0000-4000-8000-000000000080",
+  statusTodo: "00000000-0000-4000-8000-0000000000a0",
+  statusInProgress: "00000000-0000-4000-8000-0000000000a1",
+  statusDone: "00000000-0000-4000-8000-0000000000a2",
 } as const;
 
 function doc(text: string): Record<string, unknown> {
@@ -93,6 +97,23 @@ export async function seed(): Promise<void> {
     .onConflictDoNothing();
 
   await db
+    .insert(statuses)
+    .values([
+      { id: ids.statusTodo, workspaceId: ids.workspace, key: "todo", name: "To do", category: "todo", color: "todo", rank: "a0" },
+      {
+        id: ids.statusInProgress,
+        workspaceId: ids.workspace,
+        key: "in_progress",
+        name: "In progress",
+        category: "doing",
+        color: "progress",
+        rank: "a1",
+      },
+      { id: ids.statusDone, workspaceId: ids.workspace, key: "done", name: "Done", category: "done", color: "done", rank: "a2" },
+    ])
+    .onConflictDoNothing();
+
+  await db
     .insert(labels)
     .values([
       { id: ids.labelFrontend, projectId: ids.project, name: "frontend", color: "#3b82f6" },
@@ -116,6 +137,7 @@ export async function seed(): Promise<void> {
         title: "Demo launch",
         descriptionJson: doc("An epic that groups the demo work."),
         descriptionText: "An epic that groups the demo work.",
+        statusId: ids.statusTodo,
         priority: "high",
         reporterId: ids.owner,
         assigneeId: ids.owner,
@@ -130,7 +152,7 @@ export async function seed(): Promise<void> {
         title: "Set up the demo workspace",
         descriptionJson: doc("Invite the demo team and create a project."),
         descriptionText: "Invite the demo team and create a project.",
-        status: "in_progress",
+        statusId: ids.statusInProgress,
         reporterId: ids.owner,
         assigneeId: ids.member,
         sprintId: ids.sprint,
@@ -146,6 +168,7 @@ export async function seed(): Promise<void> {
         title: "Write the welcome page",
         descriptionJson: doc("Draft a short welcome page in the wiki."),
         descriptionText: "Draft a short welcome page in the wiki.",
+        statusId: ids.statusTodo,
         reporterId: ids.owner,
         assigneeId: ids.member,
         estimate: "1.0",

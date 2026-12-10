@@ -1,7 +1,8 @@
-import { bigint, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
-import { workspaceRole } from "./enums";
+import { statusCategory, workspaceRole } from "./enums";
 import { users } from "./identity";
+import { rankText } from "./rank";
 
 export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -57,4 +58,28 @@ export const invites = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("invites_workspace_idx").on(t.workspaceId)],
+);
+
+/**
+ * Workspace issue statuses (roadmap Phase 1). `key` is the stable slug stored
+ * in events/filters; `category` drives completion/reporting; `color` picks one
+ * of the three Warm Paper status token sets (todo/progress/done).
+ */
+export const statuses = pgTable(
+  "statuses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    category: statusCategory("category").notNull(),
+    color: text("color").notNull().default("todo"),
+    rank: rankText("rank"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("statuses_workspace_key_uq").on(t.workspaceId, t.key), index("statuses_workspace_rank_idx").on(t.workspaceId, t.rank)],
 );

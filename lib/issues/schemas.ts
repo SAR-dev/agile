@@ -11,7 +11,7 @@ const issueFields = z.object({
   title: z.string().min(1).max(255),
   type: z.enum(["epic", "story", "task", "bug", "subtask"]),
   priority: z.enum(["highest", "high", "medium", "low", "lowest"]),
-  status: z.enum(["todo", "in_progress", "done"]),
+  status: z.string().min(1).max(64),
   assigneeId: z.uuid().nullable(),
   parentId: z.uuid().nullable(),
   sprintId: z.uuid().nullable(),

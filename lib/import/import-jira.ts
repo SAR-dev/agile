@@ -21,6 +21,7 @@ import { applyParentsSprintsAndLinks } from "@/lib/import/jira-writer/write-pare
 import { resolveProject } from "@/lib/import/jira-writer/write-project";
 import { writeSourceSprints } from "@/lib/import/jira-writer/write-sprints";
 import type { ImportWarning } from "@/lib/import/types";
+import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 
 export { verifyJiraImport } from "@/lib/import/jira-writer/verify";
 export type { ImportContext, ImportOutcome };
@@ -75,11 +76,15 @@ export async function importJiraIssues(context: ImportContext, csv: JiraReadResu
           continue;
         }
         // --update re-applies the source fields; history rows stay as they are.
+        await ensureDefaultStatuses(context.workspace.id);
+        const statusRow =
+          (await resolveStatus(context.workspace.id, STATUS[source.statusName.toLowerCase()] ?? "todo")) ??
+          (await defaultStatus(context.workspace.id));
         await db
           .update(issues)
           .set({
             title: source.summary.slice(0, 255),
-            status: STATUS[source.statusName.toLowerCase()] ?? "todo",
+            statusId: statusRow.id,
             priority: PRIORITY[source.priorityName.toLowerCase()] ?? "medium",
             descriptionJson: description?.json as Record<string, unknown> | null,
             descriptionText: description?.text ?? null,

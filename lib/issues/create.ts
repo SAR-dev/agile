@@ -3,11 +3,12 @@ import { db } from "@/db/index";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { one } from "@/lib/db/one";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { recordSprintJoin } from "@/lib/sprints/history";
 import { formatIssueKey } from "@/lib/utils";
+import { defaultStatus, resolveStatus } from "@/lib/workspaces/statuses";
 import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateIssueInput } from "./schemas";
@@ -16,6 +17,8 @@ import { descriptionValues, validateLabels, validateParent, validateRefs } from 
 
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  const statusRow = input.status ? await resolveStatus(workspaceId, input.status) : await defaultStatus(workspaceId);
+  if (!statusRow) throw new ValidationError("Unknown status", { status: "invalid" });
   const key = await db.transaction(async (tx) => {
     const type = input.type ?? "task";
     const parentId = input.parentId ?? null;
@@ -56,7 +59,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
           title: input.title,
           descriptionJson: values.descriptionJson,
           descriptionText: values.descriptionText,
-          status: input.status ?? "todo",
+          statusId: statusRow.id,
           priority: input.priority ?? "medium",
           assigneeId: input.assigneeId ?? null,
           reporterId: ctx.userId,

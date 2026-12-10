@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/format/date";
@@ -17,8 +17,8 @@ import { CreateSprintButton, SprintRowActions } from "./sprints-client";
 
 type Props = { params: Promise<{ ws: string; key: string }> };
 
-const STATE_STATUS: Record<"planned" | "active" | "completed", StatusKey> = {
-  active: "in_progress",
+const STATE_STATUS: Record<"planned" | "active" | "completed", StatusCategory> = {
+  active: "doing",
   planned: "todo",
   completed: "done",
 };
@@ -75,7 +75,7 @@ export default async function SprintsPage({ params }: Props) {
                       </Link>
                     </TableCell>
                     <TableCell>
-                      <StatusLozenge status={STATE_STATUS[sprint.state]} />
+                      <StatusLozenge category={STATE_STATUS[sprint.state]} />
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {formatDate(sprint.startDate, locale)} – {formatDate(sprint.endDate, locale)}

@@ -27,7 +27,9 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
     projectKey: child.projectKey,
     number: child.number,
     title: child.title,
-    status: toStatus(child.status),
+    status: child.status,
+    statusName: child.statusName,
+    category: child.category,
     type: toIssueType(child.type),
     points: child.points ?? undefined,
     assignee: child.assignee ?? undefined,
@@ -42,7 +44,9 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
       projectKey: linked.projectKey,
       number: linked.number,
       title: linked.title,
-      status: toStatus(linked.status),
+      status: linked.status,
+      statusName: linked.statusName,
+      category: linked.category,
     });
     if (!groups.includes(group)) groups.push(group);
   }
