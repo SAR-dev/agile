@@ -108,7 +108,10 @@ describe("invite acceptance", () => {
     const email = randomEmail("invitee");
     const token = newToken();
     await insertInvite(workspace.id, user.id, token, { email });
-    await db.update(invites).set({ locale: "ja" }).where(eq(invites.tokenHash, sha256Hex(token)));
+    await db
+      .update(invites)
+      .set({ locale: "ja" })
+      .where(eq(invites.tokenHash, sha256Hex(token)));
 
     const first = await acceptInvite(token, "Invitee");
     const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, first.userId));
@@ -119,7 +122,10 @@ describe("invite acceptance", () => {
     if (!other) throw new Error("missing workspace");
     const second = newToken();
     await insertInvite(other.id, user.id, second, { email });
-    await db.update(invites).set({ locale: "en" }).where(eq(invites.tokenHash, sha256Hex(second)));
+    await db
+      .update(invites)
+      .set({ locale: "en" })
+      .where(eq(invites.tokenHash, sha256Hex(second)));
     await acceptInvite(second, "Ignored Name");
     const [unchanged] = await db.select().from(userSettings).where(eq(userSettings.userId, first.userId));
     expect(unchanged?.locale).toBe("ja");
