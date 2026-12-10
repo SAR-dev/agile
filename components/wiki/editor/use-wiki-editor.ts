@@ -69,7 +69,7 @@ export function useWikiEditor({
       extensions: [...editorExtensions(placeholder ?? te("placeholder")), ...(extraExtensionsRef.current ?? [])],
       content: content ?? "",
       editorProps: {
-        handlePaste: (view, event) => {
+        handlePaste: (_view, event) => {
           if (takeImages(event.clipboardData?.files, event)) return true;
           const fetchEmbed = pasteUrlRef.current;
           const current = editorRef.current;
