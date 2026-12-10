@@ -1761,6 +1761,7 @@
       "pickAssignee": "Pick an assignee",
       "addWatchers": "Add watchers",
       "switchesToggles": "Switches, toggles, progress, spinner",
+      "cursors": "Cursors (pointer on actions, text beam in fields)",
       "notifications": "Notifications",
       "list": "List",
       "board": "Board",

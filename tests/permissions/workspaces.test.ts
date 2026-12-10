@@ -126,6 +126,16 @@ describe("member roles and removal", () => {
     expect(row?.revokedAt).not.toBeNull();
   });
 
+  it("lets a member leave, blocks the last owner, and hides the workspace from outsiders", async () => {
+    const { workspace, member, owner, memberCtx, ownerCtx, outsiderCtx } = await setup();
+    await expect(service.leaveWorkspace(ownerCtx, workspace.slug)).rejects.toThrow(ValidationError);
+    expect(await roleOf(workspace.id, owner.id)).toBe("owner");
+    await expect(service.leaveWorkspace(outsiderCtx, workspace.slug)).rejects.toThrow(NotFoundError);
+    await expect(service.leaveWorkspace(memberCtx, workspace.slug)).resolves.toEqual({ workspaceId: workspace.id });
+    expect(await roleOf(workspace.id, member.id)).toBeUndefined();
+    expect(await roleOf(workspace.id, owner.id)).toBe("owner");
+  });
+
   it("rejects cross-workspace paired ids without changing either workspace", async () => {
     const { workspace, ownerCtx } = await setup();
     const otherOwner = await createUser();

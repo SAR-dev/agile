@@ -40,7 +40,7 @@ function DropdownMenuItem({
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "relative flex h-7 cursor-default items-center gap-2 rounded-md px-2 text-sm outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent [&_svg]:size-4 [&_svg]:shrink-0",
+        "relative flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent [&_svg]:size-4 [&_svg]:shrink-0",
         variant === "destructive" && "text-destructive data-[highlighted]:bg-destructive/10",
         className,
       )}
@@ -60,7 +60,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       checked={checked}
       className={cn(
-        "relative flex h-7 cursor-default items-center gap-2 rounded-md pr-2 pl-7 text-sm outline-none select-none data-[highlighted]:bg-accent",
+        "relative flex h-7 cursor-pointer items-center gap-2 rounded-md pr-2 pl-7 text-sm outline-none select-none data-[highlighted]:bg-accent",
         className,
       )}
       {...props}

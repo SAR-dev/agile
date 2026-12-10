@@ -200,6 +200,14 @@ export async function changeRole(ctx: Ctx, slug: string, userId: string, role: W
   return updated;
 }
 
+export async function leaveWorkspace(ctx: Ctx, slug: string): Promise<{ workspaceId: string }> {
+  const workspace = await getBySlugScoped(ctx, slug);
+  await loadMembership(workspace.id, ctx.userId);
+  await assertNotLastOwner(workspace.id, ctx.userId, "member");
+  await db.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, ctx.userId)));
+  return { workspaceId: workspace.id };
+}
+
 export async function removeMember(ctx: Ctx, slug: string, userId: string): Promise<{ userId: string }> {
   const workspace = await getBySlugScoped(ctx, slug);
   assertCan(ctx, "member:remove", { workspaceId: workspace.id });

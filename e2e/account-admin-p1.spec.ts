@@ -177,3 +177,32 @@ test("I10: the health page reports services, records and job queue", async ({ br
     await context.close();
   }
 });
+
+test("H8: leaving a workspace removes it for good", async ({ browser, baseURL }) => {
+  const url = baseURL ?? "http://localhost:4000";
+  const slug = `leave-${Date.now().toString().slice(-6)}`;
+  const otherEmail = `leave-owner-${Date.now()}@example.test`;
+  await addMember(otherEmail, "Leave Owner", "demo", "member");
+  await createSingleOwnerWorkspace(slug, otherEmail);
+
+  const user = await namedUser(browser, url, "leave-user");
+  try {
+    await addMember(user.email, user.name, slug, "member");
+    const page = await user.context.newPage();
+    await page.goto("/account/workspaces");
+    const row = page.getByRole("row").filter({ hasText: slug });
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: /More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Leave workspace" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Leave workspace" }).click();
+    await expect(page.getByText(/You left/)).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: slug })).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole("row").filter({ hasText: slug })).toHaveCount(0);
+    await page.goto(`/w/${slug}`);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  } finally {
+    await user.context.close();
+  }
+});

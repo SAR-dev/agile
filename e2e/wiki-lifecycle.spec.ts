@@ -67,7 +67,8 @@ test("G2: a stale editor gets a conflict banner and can overwrite", async ({ bro
     await pageB.getByRole("button", { name: "Publish" }).first().click();
     await pageB.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
     await expect(pageB.locator('[data-slot="conflict-banner"]')).toContainText("This page was updated elsewhere");
-    await expect(pageB.getByRole("button", { name: "Overwrite" })).toBeVisible();
+    await pageB.getByRole("button", { name: "Overwrite" }).click();
+    await expect(pageB.getByText(markerB)).toBeVisible();
   } finally {
     await first.close();
     await second.close();
@@ -83,6 +84,8 @@ test("G3: version history shows a diff and can restore an older version", async 
   await page.getByRole("button", { name: /^Restore Version 1$/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Restore", exact: true }).click();
   await expect(page.getByText(/Restored as v\d+/)).toBeVisible();
+  await page.goto(PAGE_URL);
+  await expect(page.getByText("Welcome to the demo wiki.")).toBeVisible();
 });
 
 test("G4: space access is enforced on edit, history and search results", async ({ browser, baseURL }) => {
