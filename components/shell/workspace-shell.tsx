@@ -105,6 +105,7 @@ function sidebarFor({
         item("users", t("users"), "/admin/users"),
         item("workspaces", t("workspaces"), "/admin/workspaces"),
         item("health", t("health"), "/admin/health"),
+        item("audit", t("auditLog"), "/admin/audit"),
         item("announcements", t("announcements"), "/admin/announcements"),
       ],
     };

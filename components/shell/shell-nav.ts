@@ -89,12 +89,12 @@ export function settingsNavFromPath(pathname: string): string {
   return "general";
 }
 
-export type AdminPage = "overview" | "users" | "workspaces" | "health" | "announcements";
+export type AdminPage = "overview" | "users" | "workspaces" | "health" | "audit" | "announcements";
 
 /** `/admin/users` → `users` (which admin nav item is active). */
 export function adminPageFromPath(pathname: string): AdminPage {
   const parts = segments(pathname);
   if (parts[0] !== "admin") return "overview";
   const page = parts[1];
-  return page === "users" || page === "workspaces" || page === "health" || page === "announcements" ? page : "overview";
+  return page === "users" || page === "workspaces" || page === "health" || page === "audit" || page === "announcements" ? page : "overview";
 }
