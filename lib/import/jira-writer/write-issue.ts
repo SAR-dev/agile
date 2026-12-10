@@ -1,0 +1,155 @@
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { fileTypeFromBuffer } from "file-type";
+import { db } from "@/db/index";
+import { attachments as attachmentTable } from "@/db/schema/attachments";
+import { importRefs } from "@/db/schema/import";
+import { issueEvents, issueLabels, issues, issueWatchers } from "@/db/schema/issues";
+import { labels, projects } from "@/db/schema/projects";
+import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
+import type { JiraSourceIssue } from "@/lib/import/jira-model";
+import { rankBetween } from "@/lib/rank";
+import { putObject } from "@/lib/storage/s3";
+import { now } from "@/lib/time";
+import { PRIORITY, type richText, STATUS, TYPE } from "./mapping";
+import { refFor } from "./refs";
+import type { ImportContext, ImportOutcome, WarnFn } from "./types";
+
+type Description = ReturnType<typeof richText> | null;
+
+export async function writeIssue(
+  context: ImportContext,
+  outcome: ImportOutcome,
+  source: JiraSourceIssue,
+  projectId: string,
+  reporterId: string,
+  issueReporterId: string,
+  description: Description,
+  warn: WarnFn,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [project] = await tx
+      .select({ nextIssueNumber: projects.nextIssueNumber })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .for("update");
+    const [last] = await tx
+      .select({ rank: issues.rank })
+      .from(issues)
+      .where(eq(issues.projectId, projectId))
+      .orderBy(desc(issues.rank))
+      .limit(1);
+    const rank = rankBetween(last?.rank ?? null, null);
+    const allocated = project?.nextIssueNumber ?? 1;
+    await tx
+      .update(projects)
+      .set({ nextIssueNumber: allocated + 1 })
+      .where(eq(projects.id, projectId));
+
+    let type = TYPE[source.typeName.toLowerCase()] ?? "task";
+    let parentId: string | null = null;
+    if (type === "subtask") {
+      parentId = source.parentKey ? await refFor(context.workspace.id, "jira", `issue:${source.parentKey}`) : null;
+      const [parent] = parentId ? await tx.select({ type: issues.type }).from(issues).where(eq(issues.id, parentId)).limit(1) : [];
+      if (!parent || !["story", "task", "bug"].includes(parent.type)) {
+        warn({
+          code: "parent.invalid",
+          message: `Sub-task parent ${source.parentKey ?? "?"} is invalid; imported as a task`,
+          item: source.key,
+        });
+        type = "task";
+        parentId = null;
+      }
+    }
+    const [created] = await tx
+      .insert(issues)
+      .values({
+        projectId,
+        number: allocated,
+        type,
+        parentId,
+        title: source.summary.slice(0, 255),
+        descriptionJson: description?.json as Record<string, unknown> | null,
+        descriptionText: description?.text ?? null,
+        status: STATUS[source.statusName.toLowerCase()] ?? "todo",
+        priority: PRIORITY[source.priorityName.toLowerCase()] ?? "medium",
+        assigneeId: null,
+        reporterId: issueReporterId,
+        estimate: source.storyPoints === null ? null : source.storyPoints.toFixed(1),
+        rank,
+        createdAt: source.created ? new Date(source.created) : now(),
+        updatedAt: source.updated ? new Date(source.updated) : source.created ? new Date(source.created) : now(),
+      })
+      .returning({ id: issues.id });
+    const issueId = created?.id;
+    if (!issueId) throw new Error("issue insert returned no row");
+    outcome.counts.issues = (outcome.counts.issues ?? 0) + 1;
+
+    await tx.insert(issueWatchers).values({ issueId, userId: reporterId }).onConflictDoNothing();
+    await tx.insert(issueEvents).values({ issueId, actorId: reporterId, type: "created", payload: { source: "jira", key: source.key } });
+    const status = STATUS[source.statusName.toLowerCase()] ?? "todo";
+    if (status !== "todo") {
+      // Burndown reads status events, so keep the source timestamp.
+      await tx.insert(issueEvents).values({
+        issueId,
+        actorId: reporterId,
+        type: "status_changed",
+        payload: { from: "todo", to: status, source: "jira" },
+        createdAt: source.updated ? new Date(source.updated) : now(),
+      });
+    }
+
+    for (const labelName of [...new Set(source.labels)]) {
+      let [label] = await tx
+        .select({ id: labels.id })
+        .from(labels)
+        .where(and(eq(labels.projectId, projectId), eq(labels.name, labelName)))
+        .limit(1);
+      if (!label) {
+        [label] = await tx.insert(labels).values({ projectId, name: labelName, color: "#6B6157" }).returning({ id: labels.id });
+        outcome.counts.labels = (outcome.counts.labels ?? 0) + 1;
+      }
+      if (label) await tx.insert(issueLabels).values({ issueId, labelId: label.id }).onConflictDoNothing();
+    }
+
+    for (const attachment of source.attachments ?? []) {
+      try {
+        const sniffed = await fileTypeFromBuffer(attachment.bytes);
+        if (sniffed && SNIFFED_BLOCKED_EXTENSIONS.has(sniffed.ext)) {
+          warn({ code: "attachment.blocked", message: `${attachment.filename} is an executable file`, item: source.key });
+          continue;
+        }
+        const id = randomUUID();
+        const storageKey = `${context.workspace.id}/${issueId}/${id}-${attachment.filename.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120)}`;
+        const mime =
+          sniffed?.mime ?? EXTENSION_MIME[attachment.filename.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
+        await putObject(storageKey, attachment.bytes, mime);
+        await tx.insert(attachmentTable).values({
+          id,
+          workspaceId: context.workspace.id,
+          uploaderId: reporterId,
+          issueId,
+          filename: attachment.filename,
+          mimeType: mime,
+          sizeBytes: attachment.bytes.length,
+          storageKey,
+          status: "ready",
+        });
+        outcome.counts.attachments = (outcome.counts.attachments ?? 0) + 1;
+      } catch (error) {
+        warn({ code: "attachment.failed", message: (error as Error).message.slice(0, 120), item: source.key });
+      }
+    }
+
+    await tx
+      .insert(importRefs)
+      .values({
+        workspaceId: context.workspace.id,
+        source: "jira",
+        externalId: `issue:${source.key}`,
+        entityType: "issue",
+        entityId: issueId,
+      })
+      .onConflictDoNothing();
+  });
+}
