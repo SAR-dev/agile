@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 import { PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
@@ -40,16 +40,24 @@ export function PriorityPicker(props: PickerProps<Priority>) {
   ];
   return <OptionPicker label={t("priority")} options={options} {...props} />;
 }
-export function TypePicker(props: PickerProps<IssueType>) {
+export function TypePicker({ types, ...props }: PickerProps<string> & { types?: { key: string; name: string; color: string }[] }) {
   const t = useTranslations("issues");
   const te = useTranslations("enums");
-  const options: Option<IssueType>[] = [
-    { value: "story", label: te("issueType.story"), icon: <TypeDot type="story" /> },
-    { value: "bug", label: te("issueType.bug"), icon: <TypeDot type="bug" /> },
-    { value: "task", label: te("issueType.task"), icon: <TypeDot type="task" /> },
-    { value: "epic", label: te("issueType.epic"), icon: <TypeDot type="epic" /> },
-    { value: "subtask", label: te("issueType.subtask"), icon: <TypeDot type="subtask" /> },
-  ];
+  const source =
+    types && types.length > 0
+      ? types
+      : [
+          { key: "story", name: te("issueType.story"), color: "story" },
+          { key: "bug", name: te("issueType.bug"), color: "bug" },
+          { key: "task", name: te("issueType.task"), color: "task" },
+          { key: "epic", name: te("issueType.epic"), color: "epic" },
+          { key: "subtask", name: te("issueType.subtask"), color: "task" },
+        ];
+  const options: Option<string>[] = source.map((option) => ({
+    value: option.key,
+    label: option.name,
+    icon: <TypeDot type={option.key} color={option.color} label={option.name} />,
+  }));
   return <OptionPicker label={t("type")} options={options} {...props} />;
 }
 export function EstimatePicker(props: PickerProps<number | null>) {

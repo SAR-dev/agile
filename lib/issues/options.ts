@@ -5,13 +5,15 @@ import { labels as L, projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { memberships as M } from "@/db/schema/workspaces";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { listFields } from "@/lib/projects/fields";
+import { listTypes, typesByKey } from "@/lib/workspaces/issue-types";
 import { listIssues } from "./read-model";
 import type { CreateIssueOptions } from "./types";
 
 export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectKey?: string | null): Promise<CreateIssueOptions> {
   assertCan(ctx, "issue:create", { workspaceId });
   const scoped = projectKey ? and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)) : null;
-  const [projects, people, sprints, labels, epics] = await Promise.all([
+  const [projects, people, sprints, labels, epics, types, fields] = await Promise.all([
     db.select({ key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)).orderBy(P.key),
     db.select({ id: U.id, name: U.name }).from(U).innerJoin(M, eq(M.userId, U.id)).where(eq(M.workspaceId, workspaceId)).orderBy(U.name),
     scoped
@@ -26,14 +28,19 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
       ? db.select({ id: L.id, name: L.name }).from(L).innerJoin(P, eq(P.id, L.projectId)).where(scoped).orderBy(L.name)
       : Promise.resolve([]),
     scoped && projectKey ? listIssues(ctx, workspaceId, projectKey, { limit: 200 }) : Promise.resolve([]),
+    listTypes(ctx, workspaceId),
+    scoped && projectKey ? listFields(ctx, workspaceId, projectKey) : Promise.resolve([]),
   ]);
+  const typeByKey = await typesByKey(workspaceId);
   return {
     projects,
     people,
     sprints,
     labels,
+    types: types.map((row) => ({ id: row.id, key: row.key, name: row.name, color: row.color, parentRule: row.parentRule })),
+    fields,
     parents: epics
-      .filter((row) => row.type === "epic")
+      .filter((row) => typeByKey.get(row.type)?.parentRule === "none")
       .map((row) => ({ id: row.id, projectKey: row.projectKey, number: row.number, title: row.title })),
   };
 }

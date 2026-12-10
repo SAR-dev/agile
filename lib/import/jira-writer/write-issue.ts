@@ -6,11 +6,13 @@ import { attachments as attachmentTable } from "@/db/schema/attachments";
 import { importRefs } from "@/db/schema/import";
 import { issueEvents, issueLabels, issues, issueWatchers } from "@/db/schema/issues";
 import { labels, projects } from "@/db/schema/projects";
+import { issueTypes } from "@/db/schema/workspaces";
 import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
 import type { JiraSourceIssue } from "@/lib/import/jira-model";
 import { rankBetween } from "@/lib/rank";
 import { putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
+import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { PRIORITY, type richText, STATUS, TYPE } from "./mapping";
 import { refFor } from "./refs";
@@ -29,9 +31,14 @@ export async function writeIssue(
   warn: WarnFn,
 ): Promise<void> {
   await ensureDefaultStatuses(context.workspace.id);
+  await ensureDefaultTypes(context.workspace.id);
   const statusRow =
     (await resolveStatus(context.workspace.id, STATUS[source.statusName.toLowerCase()] ?? "todo")) ??
     (await defaultStatus(context.workspace.id));
+  let typeRow =
+    (await resolveType(context.workspace.id, TYPE[source.typeName.toLowerCase()] ?? "task")) ??
+    (await resolveType(context.workspace.id, "task")) ??
+    (await defaultType(context.workspace.id));
   await db.transaction(async (tx) => {
     const [project] = await tx
       .select({ nextIssueNumber: projects.nextIssueNumber })
@@ -51,18 +58,20 @@ export async function writeIssue(
       .set({ nextIssueNumber: allocated + 1 })
       .where(eq(projects.id, projectId));
 
-    let type = TYPE[source.typeName.toLowerCase()] ?? "task";
     let parentId: string | null = null;
-    if (type === "subtask") {
+    if (typeRow.parentRule === "subtask") {
       parentId = source.parentKey ? await refFor(context.workspace.id, "jira", `issue:${source.parentKey}`) : null;
-      const [parent] = parentId ? await tx.select({ type: issues.type }).from(issues).where(eq(issues.id, parentId)).limit(1) : [];
-      if (!parent || !["story", "task", "bug"].includes(parent.type)) {
+      const [parent] = parentId ? await tx.select({ typeId: issues.typeId }).from(issues).where(eq(issues.id, parentId)).limit(1) : [];
+      const [parentType] = parent?.typeId
+        ? await tx.select({ parentRule: issueTypes.parentRule }).from(issueTypes).where(eq(issueTypes.id, parent.typeId)).limit(1)
+        : [];
+      if (!parent || parentType?.parentRule !== "epic_child") {
         warn({
           code: "parent.invalid",
           message: `Sub-task parent ${source.parentKey ?? "?"} is invalid; imported as a task`,
           item: source.key,
         });
-        type = "task";
+        typeRow = (await resolveType(context.workspace.id, "task")) ?? (await defaultType(context.workspace.id));
         parentId = null;
       }
     }
@@ -71,7 +80,7 @@ export async function writeIssue(
       .values({
         projectId,
         number: allocated,
-        type,
+        typeId: typeRow.id,
         parentId,
         title: source.summary.slice(0, 255),
         descriptionJson: description?.json as Record<string, unknown> | null,

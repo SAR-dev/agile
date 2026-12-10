@@ -40,6 +40,8 @@ type Props = {
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
+  types?: { key: string; name: string; color: string }[];
+  fields?: import("@/lib/projects/fields").ProjectFieldView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
@@ -67,6 +69,8 @@ export function IssueView({
   mentionedIn,
   worklogs,
   statuses,
+  types,
+  fields,
   discussion,
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
@@ -121,6 +125,8 @@ export function IssueView({
           issue={issue}
           people={people}
           statuses={statuses}
+          types={types}
+          fields={fields}
           sprints={sprints}
           labels={labels}
           parents={parents}
@@ -181,6 +187,8 @@ export function IssueView({
           issue={issue}
           people={people}
           statuses={statuses}
+          types={types}
+          fields={fields}
           sprints={sprints}
           labels={labels}
           parents={parents}

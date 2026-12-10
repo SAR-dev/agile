@@ -3,8 +3,10 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listAllFields } from "@/lib/projects/fields";
 import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
+import { ProjectFieldsClient } from "./fields-client";
 import { ProjectSettingsContent } from "./project-settings-client";
 
 type Props = { params: Promise<{ ws: string; key: string }> };
@@ -17,10 +19,11 @@ export default async function ProjectSettingsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [labels, members, nav] = await Promise.all([
+  const [labels, members, nav, fields] = await Promise.all([
     projectService.listLabels(ctx, workspace.id, key),
     workspaceService.listMembers(ctx, ws),
     getTranslations("nav"),
+    listAllFields(ctx, workspace.id, key),
   ]);
 
   const view = {
@@ -42,6 +45,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
           canArchive={workspace.role === "owner"}
           workspaceId={workspace.id}
         />
+        <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={workspace.role === "owner"} />
       </div>
     </>
   );

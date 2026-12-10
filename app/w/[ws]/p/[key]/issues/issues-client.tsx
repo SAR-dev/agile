@@ -11,14 +11,7 @@ import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
-import {
-  type IssuePerson,
-  type LabelOption,
-  type ParentOption,
-  type SprintOption,
-  toIssueType,
-  toPriority,
-} from "@/components/issues/pickers/types";
+import { type IssuePerson, type LabelOption, type ParentOption, type SprintOption, toPriority } from "@/components/issues/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -36,6 +29,9 @@ export type IssueRow = {
   number: number;
   title: string;
   type: IssueSummary["type"];
+  typeName: IssueSummary["typeName"];
+  typeColor: IssueSummary["typeColor"];
+  typeParentRule: IssueSummary["typeParentRule"];
   status: IssueSummary["status"];
   statusName: IssueSummary["statusName"];
   category: IssueSummary["category"];
@@ -226,7 +222,7 @@ export function IssuesContent({
     router.refresh();
   };
   const parents: ParentOption[] = rows
-    .filter((issue) => issue.type === "epic")
+    .filter((issue) => issue.typeParentRule === "none")
     .map((issue) => ({ id: issue.id, projectKey: issue.projectKey, number: issue.number, title: issue.title }));
   return (
     <div className="flex flex-col gap-3">
@@ -352,7 +348,7 @@ export function IssuesContent({
                   ) : null}
                   {show("Type") ? (
                     <TableCell>
-                      <TypeDot type={toIssueType(issue.type)} />
+                      <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
                     </TableCell>
                   ) : null}
                   {show("Status") ? (

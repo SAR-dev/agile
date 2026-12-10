@@ -32,6 +32,31 @@ export const createLabelSchema = labelScope.extend(labelFields.shape);
 export const renameLabelSchema = labelScope.extend({ labelId: z.uuid(), name: labelFields.shape.name });
 export const deleteLabelSchema = labelScope.extend({ labelId: z.uuid() });
 
+export const fieldKindSchema = z.enum(["text", "number", "select", "user", "date", "checkbox"]);
+
+const fieldScope = z.object({ workspaceId: z.uuid(), projectKey: projectKeySchema });
+
+export const createFieldSchema = fieldScope.extend({
+  label: z.string().trim().min(1).max(80),
+  kind: fieldKindSchema,
+  required: z.boolean().optional(),
+  options: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+});
+
+/** Kind is immutable after creation; label, required and select options can change. */
+export const updateFieldSchema = fieldScope.extend({
+  fieldId: z.uuid(),
+  label: z.string().trim().min(1).max(80).optional(),
+  required: z.boolean().optional(),
+  options: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+});
+
+export const fieldTargetSchema = fieldScope.extend({ fieldId: z.uuid() });
+
+export const reorderFieldsSchema = fieldScope.extend({
+  orderedIds: z.array(z.uuid()).max(100),
+});
+
 export const toggleStarSchema = z.object({
   workspaceId: z.uuid(),
   targetType: z.enum(["project", "space"]),

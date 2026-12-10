@@ -2,15 +2,17 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
-import { labels as L } from "@/db/schema/projects";
-import { statuses as ST } from "@/db/schema/workspaces";
+import { labels as L, projectFields } from "@/db/schema/projects";
+import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import type { Ctx } from "@/lib/permissions/can";
+import { readCustomValues, validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
+import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { resolveStatus } from "@/lib/workspaces/statuses";
 import { issueByKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
@@ -34,10 +36,19 @@ export async function update(
     .limit(1);
   const targetStatus = input.status !== undefined ? await resolveStatus(workspaceId, input.status) : null;
   if (input.status !== undefined && !targetStatus) throw new ValidationError("Unknown status", { status: "invalid" });
+  const [currentType] = await db
+    .select()
+    .from(IT)
+    .where(eq(IT.id, issue.typeId ?? ""))
+    .limit(1);
+  if (input.type !== undefined) await ensureDefaultTypes(workspaceId);
+  const targetType = input.type !== undefined ? await resolveType(workspaceId, input.type) : null;
+  if (input.type !== undefined && !targetType) throw new ValidationError("Unknown issue type", { type: "invalid" });
+  const effectiveType = targetType ?? currentType ?? { key: "task", name: "Task", parentRule: "epic_child" as const };
   const updatedKey = await db.transaction(async (tx) => {
-    const type = input.type ?? issue.type;
+    const type = effectiveType.key;
     const parentId = input.parentId === undefined ? issue.parentId : input.parentId;
-    await validateParent(tx, type, parentId, project.id, issue.id);
+    await validateParent(tx, effectiveType, parentId, project.id, issue.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);
     await validateRefs(
       tx,
@@ -55,9 +66,9 @@ export async function update(
       changes.title = input.title;
       field("title", issue.title, input.title);
     }
-    if (input.type !== undefined && input.type !== issue.type) {
-      changes.type = input.type;
-      field("type", issue.type, input.type);
+    if (targetType && targetType.id !== issue.typeId) {
+      changes.typeId = targetType.id;
+      field("type", currentType?.key ?? type, targetType.key);
     }
     if (input.parentId !== undefined && input.parentId !== issue.parentId) {
       changes.parentId = parentId;
@@ -107,6 +118,23 @@ export async function update(
     if (input.dueDate !== undefined && input.dueDate !== issue.dueDate) {
       changes.dueDate = input.dueDate;
       field("dueDate", issue.dueDate, input.dueDate);
+    }
+    if (input.customFields !== undefined) {
+      const normalized = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: false });
+      const currentValues = (await readCustomValues([issue.id])).get(issue.id) ?? {};
+      const fieldRows = await tx.select().from(projectFields).where(eq(projectFields.projectId, project.id));
+      const byId = new Map(fieldRows.map((row) => [row.id, row]));
+      for (const [fieldId, value] of normalized) {
+        const before = currentValues[fieldId] ?? null;
+        if (JSON.stringify(before) !== JSON.stringify(value)) {
+          const definition = byId.get(fieldId);
+          events.push({
+            type: "field_changed",
+            payload: { field: `custom:${definition?.key ?? fieldId}`, label: definition?.label, from: before, to: value },
+          });
+        }
+      }
+      await writeCustomValues(tx, issue.id, normalized);
     }
     if (input.description !== undefined || input.descriptionJson !== undefined) {
       const values = descriptionValues(input);

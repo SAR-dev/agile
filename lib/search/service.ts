@@ -4,10 +4,11 @@ import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
-import { statuses as ST } from "@/db/schema/workspaces";
+import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
+import { typesByKey } from "@/lib/workspaces/issue-types";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 
 /** URL-driven filters shared by the search page and the command palette. */
@@ -29,8 +30,6 @@ export type SearchInput = {
   pageLimit?: number;
 };
 
-type IssueRow = typeof I.$inferSelect;
-
 export type IssueHit = {
   id: string;
   projectKey: string;
@@ -40,7 +39,10 @@ export type IssueHit = {
   status: string;
   statusName: string;
   category: StatusCategory;
-  type: IssueRow["type"];
+  /** Issue type key (stable slug). */
+  type: string;
+  typeName: string;
+  typeColor: string;
   assignee: { id: string; name: string } | null;
   projectName: string;
   snippet: string;
@@ -69,7 +71,6 @@ export type PaletteData = {
   pages: { id: string; title: string; spaceKey: string }[];
 };
 
-const ISSUE_TYPES = ["epic", "story", "task", "bug", "subtask"] as const;
 const MAX_TERMS = 8;
 const MAX_TERM_LENGTH = 40;
 const SNIPPET_LENGTH = 160;
@@ -164,8 +165,10 @@ export async function globalSearch(
   const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
   if (q) issueConditions.push(issueMatchSql(q));
   if (filters.project) issueConditions.push(eq(P.key, filters.project));
-  if (filters.type && (ISSUE_TYPES as readonly string[]).includes(filters.type)) {
-    issueConditions.push(eq(I.type, filters.type as (typeof ISSUE_TYPES)[number]));
+  if (filters.type) {
+    const byKey = await typesByKey(workspaceId);
+    const found = byKey.get(filters.type);
+    issueConditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
   if (filters.status) {
     issueConditions.push(eq(ST.key, filters.status));
@@ -194,7 +197,9 @@ export async function globalSearch(
         status: ST.key,
         statusName: ST.name,
         category: ST.category,
-        type: I.type,
+        type: IT.key,
+        typeName: IT.name,
+        typeColor: IT.color,
         assigneeId: I.assigneeId,
         updatedAt: I.updatedAt,
         descriptionText: I.descriptionText,
@@ -205,6 +210,7 @@ export async function globalSearch(
       .from(I)
       .innerJoin(P, eq(I.projectId, P.id))
       .innerJoin(ST, eq(ST.id, I.statusId))
+      .innerJoin(IT, eq(IT.id, I.typeId))
       .leftJoin(U, eq(U.id, I.assigneeId))
       .where(and(...issueConditions))
       .orderBy(...issueOrder)
@@ -243,6 +249,8 @@ export async function globalSearch(
       statusName: row.statusName,
       category: row.category,
       type: row.type,
+      typeName: row.typeName,
+      typeColor: row.typeColor,
       assignee: row.assigneeId && row.assigneeName ? { id: row.assigneeId, name: row.assigneeName } : null,
       projectName: row.projectName,
       snippet: snippetOf(row.descriptionText, q),

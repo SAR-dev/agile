@@ -15,12 +15,12 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { issueEventType, issuePriority, issueType, linkType } from "./enums";
+import { issueEventType, issuePriority, linkType } from "./enums";
 import { users } from "./identity";
-import { labels, projects } from "./projects";
+import { labels, projectFields, projects } from "./projects";
 import { rankText } from "./rank";
 import { sprints } from "./sprints";
-import { statuses, workspaces } from "./workspaces";
+import { issueTypes, statuses, workspaces } from "./workspaces";
 
 export const issues = pgTable(
   "issues",
@@ -30,7 +30,10 @@ export const issues = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
-    type: issueType("type").notNull().default("task"),
+    /** Phase 2: the issue-type row this issue carries (the old enum column dropped in 0026). */
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => issueTypes.id, { onDelete: "restrict" }),
     parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "restrict" }),
     title: varchar("title", { length: 255 }).notNull(),
     descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
@@ -174,4 +177,20 @@ export const worklogs = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("worklogs_issue_idx").on(t.issueId), index("worklogs_user_idx").on(t.userId)],
+);
+
+/** Custom field values, one row per (issue, field); `value` is typed JSON per field kind. */
+export const issueFieldValues = pgTable(
+  "issue_field_values",
+  {
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    fieldId: uuid("field_id")
+      .notNull()
+      .references(() => projectFields.id, { onDelete: "cascade" }),
+    value: jsonb("value"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.fieldId] }), index("issue_field_values_field_idx").on(t.fieldId)],
 );

@@ -45,7 +45,6 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
   const assigneeId = str(a.id) || str(r.assigneeId);
-  const type = str(r.type);
   const priority = str(r.priority);
   const rawLabels = Array.isArray(r.labels) ? r.labels : Array.isArray(r.labelNames) ? r.labelNames : [];
   const labelNames = rawLabels.map((label) => (typeof label === "string" ? label : str(row(label).name))).filter(Boolean);
@@ -54,7 +53,10 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
     title: str(r.title, labels.untitled),
-    type: type === "story" || type === "bug" || type === "epic" ? type : "task",
+    type: issue.type,
+    typeName: issue.typeName,
+    typeColor: issue.typeColor,
+    typeParentRule: issue.typeParentRule,
     status: issue.status,
     statusName: issue.statusName,
     category: issue.category,

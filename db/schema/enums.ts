@@ -1,10 +1,12 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 
 export const workspaceRole = pgEnum("workspace_role", ["owner", "member"]);
-export const issueType = pgEnum("issue_type", ["epic", "story", "task", "bug", "subtask"]);
-export const issueStatus = pgEnum("issue_status", ["todo", "in_progress", "done"]);
 /** Bucket every custom status belongs to; completion/reporting key off this, never the key. */
 export const statusCategory = pgEnum("status_category", ["todo", "doing", "done"]);
+/** How an issue type may nest: `none` = no parent (epic-like), `epic_child` = may sit under a `none`, `subtask` = must sit under an `epic_child`, `any` = free-form parent. */
+export const parentRule = pgEnum("parent_rule", ["none", "epic_child", "subtask", "any"]);
+/** Custom field kinds (roadmap Phase 2). */
+export const fieldKind = pgEnum("field_kind", ["text", "number", "select", "user", "date", "checkbox"]);
 export const issuePriority = pgEnum("issue_priority", ["highest", "high", "medium", "low", "lowest"]);
 export const linkType = pgEnum("link_type", ["blocks", "relates", "duplicates"]);
 export const sprintState = pgEnum("sprint_state", ["planned", "active", "completed"]);

@@ -19,6 +19,8 @@ export const DEMO_LINK_ISSUES: LinkableIssue[] = [
     statusName: "In progress",
     category: "doing",
     type: "story",
+    typeName: "Story",
+    typeColor: "story",
   },
   {
     id: "l2",
@@ -29,6 +31,8 @@ export const DEMO_LINK_ISSUES: LinkableIssue[] = [
     statusName: "To do",
     category: "todo",
     type: "task",
+    typeName: "Task",
+    typeColor: "task",
   },
   {
     id: "l3",
@@ -39,5 +43,7 @@ export const DEMO_LINK_ISSUES: LinkableIssue[] = [
     statusName: "Done",
     category: "done",
     type: "bug",
+    typeName: "Bug",
+    typeColor: "bug",
   },
 ];

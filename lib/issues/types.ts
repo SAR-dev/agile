@@ -1,6 +1,7 @@
 import type { db } from "@/db/index";
 import type { issueEvents as IE } from "@/db/schema/issues";
 import { issues as I } from "@/db/schema/issues";
+import type { ParentRule } from "@/lib/workspaces/issue-types";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 
 export type Row = Pick<typeof I.$inferSelect, keyof typeof LIST>;
@@ -21,7 +22,7 @@ export const LIST = {
   projectId: I.projectId,
   createdAt: I.createdAt,
   number: I.number,
-  type: I.type,
+  typeId: I.typeId,
   parentId: I.parentId,
   title: I.title,
   statusId: I.statusId,
@@ -43,7 +44,7 @@ export const DETAIL = {
 export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
 export type IssueFilters = {
   status?: string;
-  type?: Row["type"];
+  type?: string;
   assigneeId?: string | null;
   sprintId?: string | null;
   search?: string;
@@ -57,7 +58,11 @@ type Base = {
   projectKey: string;
   number: number;
   title: string;
-  type: Row["type"];
+  /** Issue type key (stable slug), its display name, and its dot colour token. */
+  type: string;
+  typeName: string;
+  typeColor: string;
+  typeParentRule: ParentRule;
   /** Status key (stable slug), its display name, and its reporting category. */
   status: string;
   statusName: string;
@@ -82,6 +87,8 @@ type Meta = {
 type Extra = {
   description: string;
   descriptionJson: Record<string, unknown> | null;
+  /** Custom field values by field id (detail views only). */
+  customFields: Record<string, unknown>;
   dueDate: string | null;
   /** When the issue first reached `done`, not the last time anything changed. */
   resolvedAt: string | null;
@@ -116,7 +123,9 @@ export type LinkableIssue = {
   status: string;
   statusName: string;
   category: StatusCategory;
-  type: Row["type"];
+  type: string;
+  typeName: string;
+  typeColor: string;
 };
 
 export type CreateIssueOptions = {
@@ -124,6 +133,8 @@ export type CreateIssueOptions = {
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string }[];
+  types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
+  fields: import("@/lib/projects/fields").ProjectFieldView[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
 };
 

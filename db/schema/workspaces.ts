@@ -1,6 +1,6 @@
 import { bigint, index, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
-import { statusCategory, workspaceRole } from "./enums";
+import { parentRule, statusCategory, workspaceRole } from "./enums";
 import { users } from "./identity";
 import { rankText } from "./rank";
 
@@ -82,4 +82,30 @@ export const statuses = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("statuses_workspace_key_uq").on(t.workspaceId, t.key), index("statuses_workspace_rank_idx").on(t.workspaceId, t.rank)],
+);
+
+/**
+ * Workspace issue types (roadmap Phase 2). `key` is the stable slug; `color`
+ * picks one of the existing type-dot token sets; `parentRule` drives nesting.
+ */
+export const issueTypes = pgTable(
+  "issue_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    color: text("color").notNull().default("task"),
+    parentRule: parentRule("parent_rule").notNull(),
+    rank: rankText("rank"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("issue_types_workspace_key_uq").on(t.workspaceId, t.key),
+    index("issue_types_workspace_rank_idx").on(t.workspaceId, t.rank),
+  ],
 );

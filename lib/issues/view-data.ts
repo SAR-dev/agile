@@ -12,10 +12,12 @@ import { getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail } from "@/lib/issues/types";
 import { listWorklogs, type WorklogView } from "@/lib/issues/worklogs";
 import { type Ctx, can } from "@/lib/permissions/can";
+import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import type { PageBacklinkView } from "@/lib/wiki/types";
+import { type IssueTypeView, listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 
@@ -40,6 +42,8 @@ export type IssueViewData = {
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
   statuses: StatusView[];
+  types: IssueTypeView[];
+  fields: ProjectFieldView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
   breadcrumb: string[];
 };
@@ -87,29 +91,43 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
   const project = await projectService.getScoped(ctx, workspace.id, projectKey);
   const issue = await getByKey(ctx, workspace.id, key);
 
-  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, worklogViews, workspaceStatuses, aiConfig] =
-    await Promise.all([
-      workspaceService.listMembers(ctx, ws),
-      projectService.listLabels(ctx, workspace.id, project.key),
-      db
-        .select({ id: sprints.id, name: sprints.name, state: sprints.state })
-        .from(sprints)
-        .where(eq(sprints.projectId, project.id))
-        .orderBy(sprints.name),
-      listIssues(ctx, workspace.id, project.key),
-      listForIssue(ctx, workspace.id, key).catch(() => []),
-      listAttachmentsForIssue(ctx, issue.id).catch(() => []),
-      issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
-      listWorklogs(ctx, workspace.id, key).catch(() => [] as WorklogView[]),
-      listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
-      aiSettings.getSettings(workspace.id),
-    ]);
+  const [
+    members,
+    labels,
+    sprintRows,
+    candidates,
+    comments,
+    attachmentViews,
+    mentionedIn,
+    worklogViews,
+    workspaceStatuses,
+    workspaceTypes,
+    projectFieldsList,
+    aiConfig,
+  ] = await Promise.all([
+    workspaceService.listMembers(ctx, ws),
+    projectService.listLabels(ctx, workspace.id, project.key),
+    db
+      .select({ id: sprints.id, name: sprints.name, state: sprints.state })
+      .from(sprints)
+      .where(eq(sprints.projectId, project.id))
+      .orderBy(sprints.name),
+    listIssues(ctx, workspace.id, project.key),
+    listForIssue(ctx, workspace.id, key).catch(() => []),
+    listAttachmentsForIssue(ctx, issue.id).catch(() => []),
+    issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
+    listWorklogs(ctx, workspace.id, key).catch(() => [] as WorklogView[]),
+    listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
+    listTypes(ctx, workspace.id).catch(() => [] as IssueTypeView[]),
+    listFields(ctx, workspace.id, project.key).catch(() => [] as ProjectFieldView[]),
+    aiSettings.getSettings(workspace.id),
+  ]);
 
   const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   // The real parent, even when it falls outside the candidate list the picker gets.
   const parents = candidates
-    .filter((candidate) => candidate.id !== issue.id && (candidate.type === "epic" || issue.type === "subtask"))
+    .filter((candidate) => candidate.id !== issue.id && (candidate.typeParentRule === "none" || issue.typeParentRule === "subtask"))
     .map((candidate) => ({
       id: candidate.id,
       projectKey: candidate.projectKey,
@@ -136,6 +154,8 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
     statuses: workspaceStatuses,
+    types: workspaceTypes,
+    fields: projectFieldsList,
     discussion: {
       comments: threadComments,
       members: members.map(({ id, name, email }) => ({ id, name, email })),

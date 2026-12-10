@@ -85,7 +85,8 @@ export function settingsNavFromPath(pathname: string): string {
   const parts = segments(pathname);
   if (parts[0] !== "w" || parts[2] !== "settings") return "general";
   const first = parts[3];
-  if (first === "members" || first === "invites" || first === "statuses" || first === "storage" || first === "ai") return first;
+  if (first === "members" || first === "invites" || first === "statuses" || first === "types" || first === "storage" || first === "ai")
+    return first;
   return "general";
 }
 

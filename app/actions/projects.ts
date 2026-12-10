@@ -7,13 +7,18 @@ import { projects as P, stars } from "@/db/schema/projects";
 import { spaces as SP } from "@/db/schema/wiki";
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
+import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import {
   archiveProjectSchema,
+  createFieldSchema,
   createLabelSchema,
   createProjectSchema,
   deleteLabelSchema,
+  fieldTargetSchema,
   renameLabelSchema,
+  reorderFieldsSchema,
   toggleStarSchema,
+  updateFieldSchema,
   updateProjectSchema,
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
@@ -91,6 +96,56 @@ export async function deleteLabelAction(input: unknown): Promise<ActionResult<{ 
     const deleted = await service.deleteLabel(ctx, project.workspaceId, project.key, data.labelId);
     refreshWorkspacePages();
     return deleted;
+  });
+}
+
+export async function createFieldAction(input: unknown): Promise<ActionResult<ProjectFieldView>> {
+  return runAction(async () => {
+    const data = createFieldSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createField(ctx, data.workspaceId, data.projectKey, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function updateFieldAction(input: unknown): Promise<ActionResult<ProjectFieldView>> {
+  return runAction(async () => {
+    const data = updateFieldSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await updateField(ctx, data.workspaceId, data.projectKey, data.fieldId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function archiveFieldAction(input: unknown): Promise<ActionResult<ProjectFieldView>> {
+  return runAction(async () => {
+    const data = fieldTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const archived = await archiveField(ctx, data.workspaceId, data.projectKey, data.fieldId);
+    refreshWorkspacePages();
+    return archived;
+  });
+}
+
+export async function restoreFieldAction(input: unknown): Promise<ActionResult<ProjectFieldView>> {
+  return runAction(async () => {
+    const data = fieldTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const restored = await restoreField(ctx, data.workspaceId, data.projectKey, data.fieldId);
+    refreshWorkspacePages();
+    return restored;
+  });
+}
+
+export async function reorderFieldsAction(input: unknown): Promise<ActionResult<ProjectFieldView[]>> {
+  return runAction(async () => {
+    const data = reorderFieldsSchema.parse(input);
+    const ctx = await requireCtx();
+    const reordered = await reorderFields(ctx, data.workspaceId, data.projectKey, data.orderedIds);
+    refreshWorkspacePages();
+    return reordered;
   });
 }
 

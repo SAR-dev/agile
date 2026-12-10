@@ -6,6 +6,7 @@ import {
   comments,
   issueLabels,
   issues,
+  issueTypes,
   labels,
   memberships,
   notifications,
@@ -44,6 +45,11 @@ const ids = {
   pageVersion: "00000000-0000-4000-8000-000000000072",
   pageComment: "00000000-0000-4000-8000-000000000073",
   notification: "00000000-0000-4000-8000-000000000080",
+  typeEpic: "00000000-0000-4000-8000-0000000000b0",
+  typeStory: "00000000-0000-4000-8000-0000000000b1",
+  typeTask: "00000000-0000-4000-8000-0000000000b2",
+  typeBug: "00000000-0000-4000-8000-0000000000b3",
+  typeSubtask: "00000000-0000-4000-8000-0000000000b4",
   statusTodo: "00000000-0000-4000-8000-0000000000a0",
   statusInProgress: "00000000-0000-4000-8000-0000000000a1",
   statusDone: "00000000-0000-4000-8000-0000000000a2",
@@ -114,6 +120,25 @@ export async function seed(): Promise<void> {
     .onConflictDoNothing();
 
   await db
+    .insert(issueTypes)
+    .values([
+      { id: ids.typeEpic, workspaceId: ids.workspace, key: "epic", name: "Epic", color: "epic", parentRule: "none", rank: "a0" },
+      { id: ids.typeStory, workspaceId: ids.workspace, key: "story", name: "Story", color: "story", parentRule: "epic_child", rank: "a1" },
+      { id: ids.typeTask, workspaceId: ids.workspace, key: "task", name: "Task", color: "task", parentRule: "epic_child", rank: "a2" },
+      { id: ids.typeBug, workspaceId: ids.workspace, key: "bug", name: "Bug", color: "bug", parentRule: "epic_child", rank: "a3" },
+      {
+        id: ids.typeSubtask,
+        workspaceId: ids.workspace,
+        key: "subtask",
+        name: "Subtask",
+        color: "task",
+        parentRule: "subtask",
+        rank: "a4",
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
     .insert(labels)
     .values([
       { id: ids.labelFrontend, projectId: ids.project, name: "frontend", color: "#3b82f6" },
@@ -133,7 +158,7 @@ export async function seed(): Promise<void> {
         id: ids.epic,
         projectId: ids.project,
         number: 1,
-        type: "epic",
+        typeId: ids.typeEpic,
         title: "Demo launch",
         descriptionJson: doc("An epic that groups the demo work."),
         descriptionText: "An epic that groups the demo work.",
@@ -147,7 +172,7 @@ export async function seed(): Promise<void> {
         id: ids.story,
         projectId: ids.project,
         number: 2,
-        type: "story",
+        typeId: ids.typeStory,
         parentId: ids.epic,
         title: "Set up the demo workspace",
         descriptionJson: doc("Invite the demo team and create a project."),
@@ -163,7 +188,7 @@ export async function seed(): Promise<void> {
         id: ids.subtask,
         projectId: ids.project,
         number: 3,
-        type: "subtask",
+        typeId: ids.typeSubtask,
         parentId: ids.story,
         title: "Write the welcome page",
         descriptionJson: doc("Draft a short welcome page in the wiki."),

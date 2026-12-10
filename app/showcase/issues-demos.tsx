@@ -8,6 +8,7 @@ import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { BulkActionBar } from "@/components/issues/bulk-action-bar";
 import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import { FieldRow } from "@/components/issues/field-row";
 import { FilterBar, type FilterChip } from "@/components/issues/filter-bar";
 import { InlineTitle } from "@/components/issues/inline-title";
@@ -37,6 +38,8 @@ const childIssues: ChildIssue[] = [
     statusName: "Done",
     category: "done",
     type: "story",
+    typeName: "Story",
+    typeColor: "story",
     points: 3,
     assignee: rafi,
   },
@@ -49,6 +52,8 @@ const childIssues: ChildIssue[] = [
     statusName: "In progress",
     category: "doing",
     type: "task",
+    typeName: "Task",
+    typeColor: "task",
     points: 2,
     assignee: ana,
   },
@@ -61,6 +66,8 @@ const childIssues: ChildIssue[] = [
     statusName: "To do",
     category: "todo",
     type: "bug",
+    typeName: "Bug",
+    typeColor: "bug",
     points: 1,
   },
 ];
@@ -201,6 +208,108 @@ export default function IssuesShowcase() {
           </PickerRow>
           <PickerRow name={ti("dueDate")}>
             <DueDatePicker defaultValue="2026-12-18" />
+          </PickerRow>
+          <PickerRow name="Custom text">
+            <CustomFieldInput
+              field={{
+                id: "f-text",
+                key: "custom-text",
+                label: "Custom text",
+                kind: "text",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value="Demo value"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom number">
+            <CustomFieldInput
+              field={{
+                id: "f-number",
+                key: "custom-number",
+                label: "Custom number",
+                kind: "number",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value={7}
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom select">
+            <CustomFieldInput
+              field={{
+                id: "f-select",
+                key: "custom-select",
+                label: "Custom select",
+                kind: "select",
+                required: false,
+                options: ["Low", "High"],
+                rank: null,
+                archived: false,
+              }}
+              value="Low"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom checkbox">
+            <CustomFieldInput
+              field={{
+                id: "f-check",
+                key: "custom-check",
+                label: "Custom checkbox",
+                kind: "checkbox",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom date">
+            <CustomFieldInput
+              field={{
+                id: "f-date",
+                key: "custom-date",
+                label: "Custom date",
+                kind: "date",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value="2026-12-24"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom user">
+            <CustomFieldInput
+              field={{
+                id: "f-user",
+                key: "custom-user",
+                label: "Custom user",
+                kind: "user",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value="u1"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
           </PickerRow>
         </div>
       </Section>

@@ -40,6 +40,8 @@ const makeCard = (id: string, number: number, title: string, column: DemoCard["c
   points,
   projectKey: "ENG",
   type: "story",
+  typeName: "Story",
+  typeColor: "story",
   priority: "medium",
   epic: "Auth",
   assignee: { id: "u1", name: "Rafi Sayed" },

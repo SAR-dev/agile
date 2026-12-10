@@ -23,7 +23,7 @@ import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
@@ -36,7 +36,10 @@ export type IssueView = {
   projectKey: string;
   number: number;
   title: string;
-  type: IssueType;
+  type: string;
+  typeName: string;
+  typeColor: string;
+  typeParentRule: "none" | "epic_child" | "subtask" | "any";
   status: string;
   statusName: string;
   category: StatusCategory;
@@ -251,6 +254,8 @@ export function BoardContent({
                       number={issue.number}
                       title={issue.title}
                       type={issue.type}
+                      typeName={issue.typeName}
+                      typeColor={issue.typeColor}
                       priority={issue.priority}
                       points={issue.points}
                       epic={issue.epicTitle || null}
@@ -315,6 +320,8 @@ export function BoardContent({
               number={activeIssue.number}
               title={activeIssue.title}
               type={activeIssue.type}
+              typeName={activeIssue.typeName}
+              typeColor={activeIssue.typeColor}
               priority={activeIssue.priority}
               points={activeIssue.points}
               epic={activeIssue.epicTitle || null}

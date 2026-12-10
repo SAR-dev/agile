@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
+import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +8,9 @@ type IssueCardProps = {
   projectKey: string;
   number: number;
   title: string;
-  type: IssueType;
+  type: string;
+  typeColor?: string;
+  typeName?: string;
   priority: Priority;
   points?: number | null;
   epic?: string | null;
@@ -25,6 +27,8 @@ function IssueCard({
   number,
   title,
   type,
+  typeColor,
+  typeName,
   priority,
   points,
   epic,
@@ -52,7 +56,7 @@ function IssueCard({
       <p className="line-clamp-2 text-sm">{title}</p>
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <TypeDot type={type} />
+          <TypeDot type={type} color={typeColor} label={typeName} />
           <IssueKey projectKey={projectKey} number={number} />
           {epic ? (
             <Lozenge className="min-w-0">

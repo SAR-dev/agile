@@ -2,14 +2,19 @@
 
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan } from "@/lib/permissions/can";
+import { archiveType, createType, type IssueTypeView, reorderTypes, restoreType, updateType } from "@/lib/workspaces/issue-types";
 import {
   changeRoleSchema,
   createStatusSchema,
+  createTypeSchema,
   leaveWorkspaceSchema,
   memberTargetSchema,
   reorderStatusesSchema,
+  reorderTypesSchema,
   statusTargetSchema,
+  typeTargetSchema,
   updateStatusSchema,
+  updateTypeSchema,
   updateWorkspaceSchema,
 } from "@/lib/workspaces/schemas";
 import * as service from "@/lib/workspaces/service";
@@ -105,6 +110,61 @@ export async function restoreStatusAction(input: unknown): Promise<ActionResult<
     const restored = await restoreStatus(ctx, workspace.id, data.statusId);
     refreshWorkspacePages();
     return restored;
+  });
+}
+
+export async function createTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = createTypeSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const created = await createType(ctx, workspace.id, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function updateTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = updateTypeSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const updated = await updateType(ctx, workspace.id, data.typeId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function archiveTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = typeTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const archived = await archiveType(ctx, workspace.id, data.typeId);
+    refreshWorkspacePages();
+    return archived;
+  });
+}
+
+export async function restoreTypeAction(input: unknown): Promise<ActionResult<IssueTypeView>> {
+  return runAction(async () => {
+    const data = typeTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const restored = await restoreType(ctx, workspace.id, data.typeId);
+    refreshWorkspacePages();
+    return restored;
+  });
+}
+
+export async function reorderTypesAction(input: unknown): Promise<ActionResult<IssueTypeView[]>> {
+  return runAction(async () => {
+    const data = reorderTypesSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const reordered = await reorderTypes(ctx, workspace.id, data.orderedIds);
+    refreshWorkspacePages();
+    return reordered;
   });
 }
 

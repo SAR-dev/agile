@@ -5,7 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { IssueCard } from "@/components/issues/issue-card";
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 import { cn } from "@/lib/utils";
 
 type SortableBoardCardProps = {
@@ -13,7 +13,9 @@ type SortableBoardCardProps = {
   projectKey: string;
   number: number;
   title: string;
-  type: IssueType;
+  type: string;
+  typeName: string;
+  typeColor: string;
   priority: Priority;
   points?: number | null;
   epic?: string | null;
@@ -31,6 +33,8 @@ function BoardCardFace({
   number,
   title,
   type,
+  typeName,
+  typeColor,
   priority,
   points,
   epic,
@@ -47,6 +51,8 @@ function BoardCardFace({
       number={number}
       title={title}
       type={type}
+      typeName={typeName}
+      typeColor={typeColor}
       priority={priority}
       points={points}
       epic={epic}

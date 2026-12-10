@@ -24,7 +24,7 @@ import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
@@ -35,7 +35,10 @@ export type IssueView = {
   projectKey: string;
   number: number;
   title: string;
-  type: IssueType;
+  type: string;
+  typeName: string;
+  typeColor: string;
+  typeParentRule: "none" | "epic_child" | "subtask" | "any";
   status: string;
   statusName: string;
   category: StatusCategory;
@@ -195,6 +198,8 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
           number={issue.number}
           title={issue.title}
           type={issue.type}
+          typeColor={issue.typeColor}
+          typeName={issue.typeName}
           priority={issue.priority}
           category={issue.category}
           statusName={issue.statusName}

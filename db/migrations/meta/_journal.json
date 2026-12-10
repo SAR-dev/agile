@@ -169,6 +169,27 @@
       "when": 1796913699119,
       "tag": "0023_drop_issue_status_enum",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796914573701,
+      "tag": "0024_issue_types_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796914584892,
+      "tag": "0025_issue_field_values_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796915267166,
+      "tag": "0026_drop_issue_type_enum",
+      "breakpoints": true
     }
   ]
 }

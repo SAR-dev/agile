@@ -1,5 +1,5 @@
 import { useTranslations } from "next-intl";
-import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
+import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +10,9 @@ export type IssueListRow = {
   title: string;
   statusName: string;
   category: StatusCategory;
-  type?: IssueType;
+  type?: string;
+  typeColor?: string;
+  typeName?: string;
   /** Already formatted for display, e.g. "2h ago". */
   meta?: string;
 };
@@ -30,7 +32,7 @@ function IssueRows({ items, slot, emptyLabel, metaLabel, className }: IssueRowsP
       {items.length === 0 ? <p className="px-2 py-3 text-xs text-muted-foreground">{emptyLabel}</p> : null}
       {items.map((row) => (
         <div key={row.id} data-slot="issue-row" className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60">
-          <TypeDot type={row.type ?? "task"} />
+          <TypeDot type={row.type ?? "task"} color={row.typeColor} label={row.typeName} />
           <IssueKey projectKey={row.projectKey} number={row.number} />
           <span className="min-w-0 flex-1 truncate text-sm">{row.title}</span>
           <StatusLozenge category={row.category} label={row.statusName} />

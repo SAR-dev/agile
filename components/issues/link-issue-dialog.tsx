@@ -6,7 +6,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
+import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -20,7 +20,9 @@ export type LinkableIssue = {
   status: string;
   statusName: string;
   category: StatusCategory;
-  type: IssueType;
+  type: string;
+  typeName: string;
+  typeColor: string;
 };
 
 const RELATIONS: IssueRelation[] = ["blocks", "is blocked by", "relates to", "duplicates", "is duplicated by"];
@@ -149,7 +151,7 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
               className="flex h-8 w-full items-center gap-2 border-b border-border px-2 text-left text-sm outline-none last:border-b-0 hover:bg-accent data-[selected=true]:bg-primary-subtle"
               data-selected={issue.id === selectedId}
             >
-              <TypeDot type={issue.type} />
+              <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
               <IssueKey projectKey={issue.projectKey} number={issue.number} />
               <span className="min-w-0 flex-1 truncate">{issue.title}</span>
               <StatusLozenge category={issue.category} label={issue.statusName} />

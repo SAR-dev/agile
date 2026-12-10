@@ -5,10 +5,12 @@ import { projects as P } from "@/db/schema/projects";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { rankBetween } from "@/lib/rank";
 import { recordSprintJoin } from "@/lib/sprints/history";
 import { formatIssueKey } from "@/lib/utils";
-import { defaultStatus, resolveStatus } from "@/lib/workspaces/statuses";
+import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
+import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateIssueInput } from "./schemas";
@@ -17,14 +19,19 @@ import { descriptionValues, validateLabels, validateParent, validateRefs } from 
 
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  await ensureDefaultStatuses(workspaceId);
+  await ensureDefaultTypes(workspaceId);
   const statusRow = input.status ? await resolveStatus(workspaceId, input.status) : await defaultStatus(workspaceId);
   if (!statusRow) throw new ValidationError("Unknown status", { status: "invalid" });
+  const typeRow = input.type ? await resolveType(workspaceId, input.type) : await defaultType(workspaceId);
+  if (!typeRow) throw new ValidationError("Unknown issue type", { type: "invalid" });
   const key = await db.transaction(async (tx) => {
-    const type = input.type ?? "task";
+    const type = typeRow.key;
     const parentId = input.parentId ?? null;
-    await validateParent(tx, type, parentId, project.id);
+    await validateParent(tx, typeRow, parentId, project.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);
     await validateRefs(tx, input, project.id, workspaceId);
+    const customValues = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: true });
     const last = await one(
       tx
         .select({ rank: I.rank })
@@ -54,7 +61,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
         .values({
           projectId: project.id,
           number: allocated.number,
-          type,
+          typeId: typeRow.id,
           parentId,
           title: input.title,
           descriptionJson: values.descriptionJson,
@@ -71,6 +78,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
         .returning(),
     );
     if (!issue) throw new NotFoundError("Issue could not be created");
+    await writeCustomValues(tx, issue.id, customValues);
     // A subtask belongs to the same sprint as its parent unless told otherwise.
     if (issue.sprintId) await recordSprintJoin(tx, issue.sprintId, issue.id, issue.estimate);
     const labelIds = [...new Set(input.labelIds ?? [])];

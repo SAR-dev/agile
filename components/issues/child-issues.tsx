@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
+import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -18,7 +18,9 @@ export type ChildIssue = {
   status: string;
   statusName: string;
   category: StatusCategory;
-  type: IssueType;
+  type: string;
+  typeName: string;
+  typeColor: string;
   points?: number;
   assignee?: IssuePerson;
 };
@@ -67,7 +69,7 @@ function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
             onClick={() => onOpen?.(issue)}
             className="flex h-8 items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
           >
-            <TypeDot type={issue.type} />
+            <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
             <IssueKey projectKey={issue.projectKey} number={issue.number} />
             <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
             <StatusLozenge category={issue.category} label={issue.statusName} />

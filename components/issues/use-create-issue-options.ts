@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { createIssueOptionsAction } from "@/app/actions/issues";
+import type { ProjectFieldView } from "@/lib/projects/fields";
+import type { ParentRule } from "@/lib/workspaces/issue-types";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers/types";
 
 export type CreateIssueOptionsData = {
@@ -10,6 +12,8 @@ export type CreateIssueOptionsData = {
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
+  types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
+  fields: ProjectFieldView[];
 };
 
 export function useCreateIssueOptions({

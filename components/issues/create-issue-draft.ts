@@ -1,8 +1,8 @@
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 
 export type NewIssueDraft = {
   projectKey: string;
-  type: IssueType;
+  type: string;
   priority: Priority;
   title: string;
   description: string;
@@ -11,19 +11,21 @@ export type NewIssueDraft = {
   parentId?: string | null;
   labelIds?: string[];
   estimate?: number | null;
+  customFields?: Record<string, unknown>;
 };
 
 /** Everything the form remembers per project, so a half-finished issue survives a mis-click. */
 export type StoredDraft = {
   title: string;
   descriptionJson: Record<string, unknown> | null;
-  type: IssueType;
+  type: string;
   priority: Priority;
   assigneeId: string;
   sprintId: string;
   parentId: string;
   labelIds: string[];
   estimate: number | null;
+  customFields: Record<string, unknown>;
 };
 
 export const EMPTY_DRAFT: StoredDraft = {
@@ -36,6 +38,7 @@ export const EMPTY_DRAFT: StoredDraft = {
   parentId: "",
   labelIds: [],
   estimate: null,
+  customFields: {},
 };
 
 export function draftKey(workspaceId: string, projectKey: string): string {
@@ -47,7 +50,12 @@ export function readDraft(workspaceId: string, projectKey: string): StoredDraft 
     const raw = window.localStorage.getItem(draftKey(workspaceId, projectKey));
     if (!raw) return { ...EMPTY_DRAFT };
     const parsed = JSON.parse(raw) as Partial<StoredDraft>;
-    return { ...EMPTY_DRAFT, ...parsed, labelIds: Array.isArray(parsed.labelIds) ? parsed.labelIds : [] };
+    return {
+      ...EMPTY_DRAFT,
+      ...parsed,
+      labelIds: Array.isArray(parsed.labelIds) ? parsed.labelIds : [],
+      customFields: parsed.customFields && typeof parsed.customFields === "object" ? parsed.customFields : {},
+    };
   } catch {
     return { ...EMPTY_DRAFT };
   }

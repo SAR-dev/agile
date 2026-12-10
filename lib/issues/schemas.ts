@@ -9,7 +9,7 @@ const keyScope = scope.extend({ key: issueKeySchema });
 
 const issueFields = z.object({
   title: z.string().min(1).max(255),
-  type: z.enum(["epic", "story", "task", "bug", "subtask"]),
+  type: z.string().min(1).max(64),
   priority: z.enum(["highest", "high", "medium", "low", "lowest"]),
   status: z.string().min(1).max(64),
   assigneeId: z.uuid().nullable(),
@@ -26,6 +26,8 @@ const issueFields = z.object({
       return year >= 1900 && year <= 2999;
     }, "Due date must be a plausible year")
     .nullable(),
+  /** Custom field values by field id; validated against the project's field definitions. */
+  customFields: z.record(z.uuid(), z.unknown()).optional(),
   description: z.string().max(20000).nullable(),
   descriptionJson: descriptionJsonSchema.nullable(),
   /** The `updatedAt` the editor was seeded with; a mismatch means somebody else saved first. */

@@ -4,10 +4,11 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Input } from "@/components/ui/input";
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
+import { CustomFieldInput } from "./custom-field-input";
 import { AssigneePicker, ParentPicker, SprintPicker } from "./pickers/entity-pickers";
 import { EstimatePicker } from "./pickers/enum-pickers";
 import { LabelsPicker } from "./pickers/labels-picker";
@@ -27,9 +28,12 @@ export type CreateIssueFieldsProps = {
   id: string;
   projectKey: string;
   onKeyChange: (value: string) => void;
-  type: IssueType;
-  onTypeChange: (value: IssueType) => void;
-  issueTypeLabels: Record<IssueType, string>;
+  type: string;
+  onTypeChange: (value: string) => void;
+  types: { key: string; name: string }[];
+  fields: import("@/lib/projects/fields").ProjectFieldView[];
+  customValues: Record<string, unknown>;
+  onCustomFieldChange: (fieldId: string, value: unknown) => void;
   title: string;
   onTitleChange: (value: string) => void;
   summaryRef: React.RefObject<HTMLInputElement | null>;
@@ -57,12 +61,16 @@ export type CreateIssueFieldsProps = {
 
 export function CreateIssueFields(props: CreateIssueFieldsProps) {
   const t = useTranslations("issues");
+  const te = useTranslations("enums");
   const {
     id,
     onKeyChange,
     type,
     onTypeChange,
-    issueTypeLabels,
+    types,
+    fields,
+    customValues,
+    onCustomFieldChange,
     title,
     onTitleChange,
     summaryRef,
@@ -122,14 +130,23 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={`${id}-type`}>{t("type")}</Label>
-          <Select value={type} onValueChange={(value) => onTypeChange(value as IssueType)}>
+          <Select value={type} onValueChange={onTypeChange}>
             <SelectTrigger id={`${id}-type`} aria-label={t("type")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(["task", "story", "bug", "epic", "subtask"] as IssueType[]).map((item) => (
-                <SelectItem key={item} value={item}>
-                  {issueTypeLabels[item]}
+              {(types.length > 0
+                ? types
+                : [
+                    { key: "task", name: te("issueType.task") },
+                    { key: "story", name: te("issueType.story") },
+                    { key: "bug", name: te("issueType.bug") },
+                    { key: "epic", name: te("issueType.epic") },
+                    { key: "subtask", name: te("issueType.subtask") },
+                  ]
+              ).map((item) => (
+                <SelectItem key={item.key} value={item.key}>
+                  {item.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -218,6 +235,26 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
           {fieldError("parentId")}
         </div>
       </div>
+
+      {fields.length > 0 ? (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {fields.map((field) => (
+            <div key={field.id} className="grid gap-1.5">
+              <Label>
+                {field.label}
+                {field.required ? " *" : ""}
+              </Label>
+              <CustomFieldInput
+                field={field}
+                value={customValues[field.id]}
+                people={options.people}
+                onChange={(value) => onCustomFieldChange(field.id, value)}
+              />
+              {fieldError(field.key)}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

@@ -4,10 +4,12 @@ import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE, issueLinks as IK, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { labels as L, projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
-import { statuses as ST } from "@/db/schema/workspaces";
+import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { readCustomValues } from "@/lib/projects/fields";
 import { formatIssueKey } from "@/lib/utils";
+import { type ParentRule, typesByKey } from "@/lib/workspaces/issue-types";
 import { statusesByKey } from "@/lib/workspaces/statuses";
 import { issueByKey, projectByKey } from "./lookup";
 import type { DetailRow, EventType, IssueDetail, IssueEvent, IssueFilters, IssueSummary, Label, Person, Row, Tx } from "./types";
@@ -20,6 +22,7 @@ type Context = {
   keys: Map<string, string>;
   sprints: Map<string, string>;
   statuses: Map<string, { key: string; name: string; category: IssueSummary["category"] }>;
+  issueTypes: Map<string, { key: string; name: string; color: string; parentRule: ParentRule }>;
   stats: Map<string, { done: number; total: number }>;
   blocked: Set<string>;
 };
@@ -30,8 +33,9 @@ async function contextFor(rows: Row[]): Promise<Context> {
   const parentIds = [...new Set(rows.map((row) => row.parentId).filter((id): id is string => id !== null))];
   const sprintIds = [...new Set(rows.map((row) => row.sprintId).filter((id): id is string => id !== null))];
   const statusIds = [...new Set(rows.map((row) => row.statusId).filter((id): id is string => id !== null))];
+  const typeIds = [...new Set(rows.map((row) => row.typeId).filter((id): id is string => id !== null))];
   const projectIds = [...new Set(rows.map((row) => row.projectId))];
-  const [people, labelRows, parentRows, sprintRows, statusRows, projectRows, childRows, blockedRows] = await Promise.all([
+  const [people, labelRows, parentRows, sprintRows, statusRows, typeRows, projectRows, childRows, blockedRows] = await Promise.all([
     db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
     db
       .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
@@ -42,9 +46,14 @@ async function contextFor(rows: Row[]): Promise<Context> {
     db
       .select({ id: I.id, title: I.title, parentId: I.parentId })
       .from(I)
-      .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(I.type, "epic")))),
+      .innerJoin(IT, eq(IT.id, I.typeId))
+      .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
     db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
     db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
+    db
+      .select({ id: IT.id, key: IT.key, name: IT.name, color: IT.color, parentRule: IT.parentRule })
+      .from(IT)
+      .where(inArray(IT.id, typeIds)),
     db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
     db
       .select({
@@ -77,6 +86,7 @@ async function contextFor(rows: Row[]): Promise<Context> {
     keys: new Map(projectRows.map((row) => [row.id, row.key])),
     sprints: new Map(sprintRows.map((row) => [row.id, row.name])),
     statuses: new Map(statusRows.map((row) => [row.id, { key: row.key, name: row.name, category: row.category }])),
+    issueTypes: new Map(typeRows.map((row) => [row.id, { key: row.key, name: row.name, color: row.color, parentRule: row.parentRule }])),
     stats: new Map(
       childRows
         .filter((row): row is typeof row & { parentId: string } => row.parentId !== null)
@@ -98,6 +108,7 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
   }
   const stats = ctx.stats.get(row.id) ?? { done: 0, total: 0 };
   const status = ctx.statuses.get(row.statusId ?? "") ?? { key: "todo", name: "To do", category: "todo" as const };
+  const issueType = ctx.issueTypes.get(row.typeId ?? "") ?? { key: "task", name: "Task", color: "task", parentRule: "epic_child" as const };
   return {
     id: row.id,
     key: formatIssueKey(projectKey, row.number),
@@ -105,7 +116,10 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     projectKey,
     number: row.number,
     title: row.title,
-    type: row.type,
+    type: issueType.key,
+    typeName: issueType.name,
+    typeColor: issueType.color,
+    typeParentRule: issueType.parentRule,
     status: status.key,
     statusName: status.name,
     category: status.category,
@@ -189,6 +203,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     ...summary,
     description: issue.descriptionText ?? "",
     descriptionJson: issue.descriptionJson ?? null,
+    customFields: (await readCustomValues([issue.id])).get(issue.id) ?? {},
     resolvedAt: issue.resolvedAt ? issue.resolvedAt.toISOString() : null,
     dueDate: issue.dueDate,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
@@ -229,7 +244,11 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     const found = byKey.get(filters.status);
     conditions.push(found ? eq(I.statusId, found.id) : sql`false`);
   }
-  if (filters.type) conditions.push(eq(I.type, filters.type));
+  if (filters.type) {
+    const byKey = await typesByKey(workspaceId);
+    const found = byKey.get(filters.type);
+    conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
+  }
   if (filters.assigneeId) conditions.push(eq(I.assigneeId, filters.assigneeId));
   if (filters.sprintId === null) conditions.push(isNull(I.sprintId));
   else if (filters.sprintId) conditions.push(eq(I.sprintId, filters.sprintId));

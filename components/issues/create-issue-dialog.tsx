@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -34,12 +34,14 @@ type CreateIssueDialogProps = {
   sprints?: SprintOption[];
   labels?: LabelOption[];
   parents?: ParentOption[];
+  types?: import("@/lib/workspaces/issue-types").IssueTypeView[];
+  fields?: import("@/lib/projects/fields").ProjectFieldView[];
   /** Board column "Create" starts the issue in that column's status. */
   defaultStatus?: string;
   /** Backlog section "Create" starts the issue in that sprint. */
   defaultSprintId?: string;
   /** The epics page creates epics and nothing else. */
-  defaultType?: IssueType;
+  defaultType?: string;
   /** "Add child" opens the dialog already parented to this issue. */
   defaultParentId?: string;
   className?: string;
@@ -58,6 +60,8 @@ function CreateIssueDialog({
   sprints = [],
   labels = [],
   parents = [],
+  types = [],
+  fields = [],
   defaultStatus,
   defaultSprintId,
   defaultType,
@@ -67,13 +71,6 @@ function CreateIssueDialog({
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const validateFile = useValidateFile();
-  const issueTypeLabels: Record<IssueType, string> = {
-    story: te("issueType.story"),
-    bug: te("issueType.bug"),
-    task: te("issueType.task"),
-    epic: te("issueType.epic"),
-    subtask: te("issueType.subtask"),
-  };
   const priorityLabels: Record<Priority, string> = {
     highest: te("priority.highest"),
     high: te("priority.high"),
@@ -104,6 +101,7 @@ function CreateIssueDialog({
     parentId,
     labelIds,
     estimate,
+    customFields,
     descriptionJson,
     descriptionSeed,
     staged,
@@ -119,7 +117,7 @@ function CreateIssueDialog({
     projectKey,
     key,
     setKey,
-    initial: { projects, people, sprints, labels, parents },
+    initial: { projects, people, sprints, labels, parents, types, fields },
   });
 
   /** Keeps every valid file and names the ones that were turned away. */
@@ -188,6 +186,7 @@ function CreateIssueDialog({
       parentId: parentId || null,
       labelIds,
       estimate,
+      customFields,
     };
     if (!workspaceId || !key) {
       onCreate?.(draft);
@@ -214,6 +213,7 @@ function CreateIssueDialog({
       description: draft.description,
       descriptionJson: json ?? null,
       ...(estimate === null ? {} : { estimate }),
+      ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
     });
     if (!result.ok) {
       setBusy(false);
@@ -330,7 +330,10 @@ function CreateIssueDialog({
             onKeyChange={setKey}
             type={type}
             onTypeChange={form.setType}
-            issueTypeLabels={issueTypeLabels}
+            types={options.types}
+            fields={options.fields}
+            customValues={customFields}
+            onCustomFieldChange={(fieldId, value) => form.setCustomFields((prev) => ({ ...prev, [fieldId]: value }))}
             title={title}
             onTitleChange={form.setTitle}
             summaryRef={summaryRef}

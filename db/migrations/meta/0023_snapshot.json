@@ -2000,14 +2000,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "status": {
-          "name": "status",
-          "type": "issue_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'todo'"
-        },
         "status_id": {
           "name": "status_id",
           "type": "uuid",
@@ -5087,15 +5079,6 @@
         "medium",
         "low",
         "lowest"
-      ]
-    },
-    "public.issue_status": {
-      "name": "issue_status",
-      "schema": "public",
-      "values": [
-        "todo",
-        "in_progress",
-        "done"
       ]
     },
     "public.issue_type": {

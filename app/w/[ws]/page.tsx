@@ -116,7 +116,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
                           href={`${base}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
                           className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
                         >
-                          <TypeDot type={issue.type} />
+                          <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
                           <IssueKey projectKey={issue.projectKey} number={issue.number} />
                           <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
                           <PriorityIcon priority={issue.priority} />

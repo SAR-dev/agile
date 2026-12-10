@@ -44,6 +44,8 @@ export default async function IssuePage({ params }: Props) {
           mentionedIn={data.mentionedIn}
           worklogs={data.worklogs}
           statuses={data.statuses}
+          types={data.types}
+          fields={data.fields}
           discussion={data.discussion}
         />
       </div>
