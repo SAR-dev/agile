@@ -1,4 +1,5 @@
 import { count } from "drizzle-orm";
+import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
@@ -11,6 +12,7 @@ export const instant = false;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const ctx = await requireAdminPage();
+  const [t, nav] = await Promise.all([getTranslations("admin"), getTranslations("nav")]);
   const { q = "" } = await searchParams;
   const needle = q.trim().toLowerCase();
 
@@ -34,9 +36,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <ShellBreadcrumb items={["System admin", "Users"]} />
+      <ShellBreadcrumb items={[nav("systemAdmin"), nav("users")]} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Users" meta={needle ? `${visible.length} of ${rows.length} accounts match` : `${rows.length} accounts`} />
+        <PageHeader
+          title={nav("users")}
+          meta={needle ? t("accountsMatch", { visible: visible.length, total: rows.length }) : t("accounts", { count: rows.length })}
+        />
         <AdminUsersClient
           query={q}
           currentUserId={ctx.userId}
