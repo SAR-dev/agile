@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction, updateIssueAction } from "@/app/actions/issues";
@@ -13,12 +14,6 @@ import { formatIssueKey } from "@/lib/utils";
 type SelectedIssue = { id: string; projectKey: string; number: number };
 type Person = { id: string; name: string };
 type Status = "todo" | "in_progress" | "done";
-
-const STATUSES: { value: Status; label: string }[] = [
-  { value: "todo", label: "To do" },
-  { value: "in_progress", label: "In progress" },
-  { value: "done", label: "Done" },
-];
 
 /** Multi-select toolbar: applies status and assignee changes to every selected issue. */
 export function BulkSelectionBar({
@@ -35,13 +30,20 @@ export function BulkSelectionBar({
   onClear: () => void;
 }) {
   const router = useRouter();
+  const t = useTranslations("issues");
+  const te = useTranslations("enums");
+  const statuses: { value: Status; label: string }[] = [
+    { value: "todo", label: te("issueStatus.todo") },
+    { value: "in_progress", label: te("issueStatus.in_progress") },
+    { value: "done", label: te("issueStatus.done") },
+  ];
   const [statusOpen, setStatusOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
   const finish = (label: string, failures: number) => {
-    if (failures > 0) toast.error(`${failures} of ${selected.length} issues could not be updated`);
+    if (failures > 0) toast.error(t("bulkUpdateFailed", { failures, total: selected.length }));
     else toast.success(label);
     setStatusOpen(false);
     setAssignOpen(false);
@@ -64,7 +66,7 @@ export function BulkSelectionBar({
       if (!result.ok) failures += 1;
     }
     setBusy(false);
-    finish(`Status changed on ${selected.length - failures} issues`, failures);
+    finish(t("statusChangedOn", { count: selected.length - failures }), failures);
   };
 
   const applyAssignee = async (assigneeId: string | null) => {
@@ -79,7 +81,7 @@ export function BulkSelectionBar({
       if (!result.ok) failures += 1;
     }
     setBusy(false);
-    finish(`Assignee changed on ${selected.length - failures} issues`, failures);
+    finish(t("assigneeChangedOn", { count: selected.length - failures }), failures);
   };
 
   const matches = people.filter((person) => person.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 20);
@@ -96,11 +98,11 @@ export function BulkSelectionBar({
       <Dialog open={statusOpen} onOpenChange={setStatusOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Change status</DialogTitle>
-            <DialogDescription>Applies to {selected.length} selected issues.</DialogDescription>
+            <DialogTitle>{t("changeStatus")}</DialogTitle>
+            <DialogDescription>{t("appliesToSelected", { count: selected.length })}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            {STATUSES.map((status) => (
+            {statuses.map((status) => (
               <Button key={status.value} type="button" variant="secondary" disabled={busy} onClick={() => void applyStatus(status.value)}>
                 {status.label}
               </Button>
@@ -112,13 +114,18 @@ export function BulkSelectionBar({
       <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Change assignee</DialogTitle>
-            <DialogDescription>Applies to {selected.length} selected issues.</DialogDescription>
+            <DialogTitle>{t("changeAssignee")}</DialogTitle>
+            <DialogDescription>{t("appliesToSelected", { count: selected.length })}</DialogDescription>
           </DialogHeader>
-          <Input aria-label="Search people" placeholder="Search people" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <Input
+            aria-label={t("searchPeople")}
+            placeholder={t("searchPeople")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void applyAssignee(null)}>
-              Unassigned
+              {t("unassigned")}
             </Button>
             {matches.map((person) => (
               <Button key={person.id} type="button" variant="secondary" disabled={busy} onClick={() => void applyAssignee(person.id)}>

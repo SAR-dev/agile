@@ -92,4 +92,4 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
   );
 }
 
-export { LinkedIssues };
+export { LinkedIssues, RELATION_KEYS };
