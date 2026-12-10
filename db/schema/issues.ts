@@ -151,3 +151,24 @@ export const savedFilters = pgTable(
     index("saved_filters_user_project_idx").on(t.userId, t.projectId),
   ],
 );
+
+/** Time logged against an issue, by the hour (minutes). Soft-deleted like comments. */
+export const worklogs = pgTable(
+  "worklogs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    minutes: integer("minutes").notNull(),
+    startedOn: date("started_on").notNull(),
+    comment: text("comment").notNull().default(""),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("worklogs_issue_idx").on(t.issueId), index("worklogs_user_idx").on(t.userId)],
+);

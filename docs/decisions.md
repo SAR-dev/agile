@@ -31,7 +31,7 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 
 - **Postgres 16 + Drizzle.** Generated `tsvector` columns with GIN/trigram indexes implement search; no separate search service and no vector embeddings. Japanese has no word boundaries for the `simple` configuration, so body matches also use `ILIKE` backed by `pg_trgm` GIN indexes (no extra extension or service).
 - **Fractional ranking.** `rank text COLLATE 'C'` with `rankBetween()` means moving an issue inserts between neighbours without renumbering the whole list.
-- **Soft delete** for issues, comments, pages and attachments; reads filter with `isNull(deletedAt)`. Activity is kept in `issue_events`.
+- **Soft delete** for issues, comments, pages, page comments, attachments and worklogs; reads filter with `isNull(deletedAt)`. Activity is kept in `issue_events`.
 - **Sprint history is written on every move.** `sprint_issue_history` closes a row when an issue leaves a sprint, so completion and burndown are computed from history plus status events rather than guesses.
 - **Two-phase presigned uploads.** Bytes go browser → RustFS directly; the server validates before the presign and again on confirmation (size, MIME sniff, blocked executables, quota). Downloads are permission-gated and use short-lived signed URLs.
 - **Attachments by path.** Description images reference `/api/attachments/<id>/download`, never a signed URL or external host, so stored documents stay valid and safe.

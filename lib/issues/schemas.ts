@@ -60,6 +60,14 @@ export const saveSavedFilterSchema = scope.extend({
 });
 export type SavedFilterInput = z.infer<typeof saveSavedFilterSchema>;
 
+export const addWorklogSchema = keyScope.extend({
+  minutes: z.number().int().min(1).max(60000),
+  startedOn: z.iso.date(),
+  comment: z.string().trim().max(1000).default(""),
+});
+export const deleteWorklogSchema = keyScope.extend({ worklogId: z.uuid() });
+export type AddWorklogInput = z.infer<typeof addWorklogSchema>;
+
 export const linkRelation = z.enum(["blocks", "is blocked by", "relates to", "duplicates", "is duplicated by"]);
 export const linkIssueSchema = keyScope.extend({ targetKey: issueKeySchema, relation: linkRelation });
 export const unlinkIssueSchema = keyScope.extend({ targetId: z.uuid(), relation: linkRelation });

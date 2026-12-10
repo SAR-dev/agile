@@ -42,6 +42,7 @@ export default async function IssuePage({ params }: Props) {
           labels={data.labels}
           parents={data.parents}
           mentionedIn={data.mentionedIn}
+          worklogs={data.worklogs}
           discussion={data.discussion}
         />
       </div>

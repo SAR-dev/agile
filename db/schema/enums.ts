@@ -20,6 +20,8 @@ export const issueEventType = pgEnum("issue_event_type", [
   "link_removed",
   "comment_added",
   "attachment_added",
+  "worklog_added",
+  "worklog_removed",
 ]);
 export const spaceAccess = pgEnum("space_access", ["none", "view", "edit", "admin"]);
 export const mentionSource = pgEnum("mention_source", ["issue", "comment", "page", "page_comment"]);

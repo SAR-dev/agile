@@ -17,10 +17,12 @@ import type { MentionMember } from "@/components/issues/mention-popover";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { useIssueDescriptionDraft } from "@/components/issues/use-issue-description-draft";
 import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
+import { WorklogsSection } from "@/components/issues/worklogs-section";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
 import type { IssueDetail } from "@/lib/issues/types";
+import type { WorklogView } from "@/lib/issues/worklogs";
 import { formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields";
 
@@ -36,6 +38,7 @@ type Props = {
   labels: LabelOption[];
   parents: ParentOption[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
+  worklogs: WorklogView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
@@ -61,6 +64,7 @@ export function IssueView({
   labels,
   parents,
   mentionedIn,
+  worklogs,
   discussion,
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
@@ -156,6 +160,7 @@ export function IssueView({
           />
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
+          <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />
           <IssueMentionedIn ws={ws} pages={mentionedIn} />
           <IssueDiscussionTabs
             workspaceId={workspaceId}

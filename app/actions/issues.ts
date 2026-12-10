@@ -9,9 +9,11 @@ import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
 import { createIssueOptions } from "@/lib/issues/options";
 import { listSavedFilters, type SavedFilterView, saveSavedFilter } from "@/lib/issues/saved-filters";
 import {
+  addWorklogSchema,
   archiveIssueSchema,
   createIssueOptionsSchema,
   createIssueSchema,
+  deleteWorklogSchema,
   issueKeySchema,
   labelMutationSchema,
   linkIssueSchema,
@@ -26,6 +28,7 @@ import {
 import type { CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
 import { addLabel, archive, removeLabel, setStatus, toggleWatcher, update } from "@/lib/issues/update";
 import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
+import { addWorklog, deleteWorklog, type WorklogView } from "@/lib/issues/worklogs";
 import { assertCan } from "@/lib/permissions/can";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -98,6 +101,26 @@ export async function saveSavedFilterAction(input: unknown): Promise<ActionResul
     const data = saveSavedFilterSchema.parse(input);
     const ctx = await requireCtx();
     return saveSavedFilter(ctx, data);
+  });
+}
+
+export async function addWorklogAction(input: unknown): Promise<ActionResult<WorklogView>> {
+  return runAction(async () => {
+    const data = addWorklogSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await addWorklog(ctx, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function deleteWorklogAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = deleteWorklogSchema.parse(input);
+    const ctx = await requireCtx();
+    const removed = await deleteWorklog(ctx, data.workspaceId, data.key, data.worklogId);
+    refreshWorkspacePages();
+    return removed;
   });
 }
 
