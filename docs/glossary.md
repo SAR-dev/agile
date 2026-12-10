@@ -60,7 +60,7 @@ Plain-language meanings for the words used in the app and in the other documents
 
 ## Japanese terms
 
-The Japanese UI uses these terms, aligned with Atlassian's Japanese terms so people migrating from Jira and Confluence recognise them. A later review can refine the list; the same table is in `ai-integration.md` (Appendix F).
+The Japanese UI uses these terms, aligned with Atlassian's Japanese terms so people migrating from Jira and Confluence recognise them. A later review can refine the list.
 
 | English        | Japanese             | English                   | Japanese         |
 | -------------- | -------------------- | ------------------------- | ---------------- |

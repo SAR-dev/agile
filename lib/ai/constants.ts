@@ -1,4 +1,4 @@
-/** Provider limits and caps (docs/ai-integration.md, sections 6.3 and 6.5). */
+/** Provider limits, caps and rate limits. */
 export const TEST_TIMEOUT_MS = 10_000;
 export const ASSIST_TIMEOUT_MS = 45_000;
 export const MAX_RESPONSE_BYTES = 1024 * 1024;

@@ -17,7 +17,7 @@ const LANGUAGE_LINES: Record<Locale, string> = {
 };
 
 /**
- * Draft-issue-description prompt (docs/ai-integration.md, Appendix C). The system
+ * Draft-issue-description prompt. The system
  * prompt stays in English; only the language line follows the output locale.
  */
 export function buildIssueDraftPrompt(input: IssueDraftInput): { system: string; user: string } {
@@ -49,7 +49,7 @@ const SUMMARY_LANGUAGE_LINES: Record<Locale, string> = {
   ja: "Write the summary in Japanese (日本語), in polite style (です・ます調). Use '- ' for bullets.",
 };
 
-/** Page-summary prompt (docs/ai-integration.md, Appendix C). */
+/** Page-summary prompt. */
 export function buildPageSummaryPrompt(input: PageSummaryInput): { system: string; user: string } {
   const system = [
     "You summarise wiki pages for a software team.",

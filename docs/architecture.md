@@ -111,7 +111,7 @@ Two-phase upload: `requestUploadAction` validates name/size/type/quota and retur
 
 ### AI assist
 
-`lib/ai/` owns the workspace AI server: `settings-service.ts` stores one OpenAI-compatible configuration per workspace (owner-managed under Settings → AI, key encrypted), `url-policy.ts` validates the URL against SSRF (pinned DNS address, no redirects, metadata blocked, private networks only with `AI_ALLOW_PRIVATE_NETWORK=1`), and `client.ts` makes the non-streaming chat-completions call. `service.ts` drafts issue descriptions and summarises wiki pages; the output is always previewed and inserted by the user, never saved automatically. Prompts and completions are never stored or logged. See `ai-integration.md`.
+`lib/ai/` owns the workspace AI server: `settings-service.ts` stores one OpenAI-compatible configuration per workspace (owner-managed under Settings → AI, key encrypted), `url-policy.ts` validates the URL against SSRF (pinned DNS address, no redirects, metadata blocked, private networks only with `AI_ALLOW_PRIVATE_NETWORK=1`), and `client.ts` makes the non-streaming chat-completions call. `service.ts` drafts issue descriptions and summarises wiki pages; the output is always previewed and inserted by the user, never saved automatically. Prompts and completions are never stored or logged.
 
 ### Notifications and jobs
 
@@ -181,4 +181,4 @@ Five pages under `/admin`: Overview, Users, Workspaces, Health and Announcements
 
 ## Non-goals
 
-No public signup, dark theme, real-time co-editing, an AI chat assistant, live Jira/Confluence integrations, per-project roles or public registration. (Workspace AI is opt-in and limited to user-triggered drafts; see `ai-integration.md`. A one-off Jira/Confluence importer is a migration, not an integration; it lives in `lib/import`.)
+No public signup, dark theme, real-time co-editing, an AI chat assistant, live Jira/Confluence integrations, per-project roles or public registration. (Workspace AI is opt-in and limited to user-triggered drafts. A one-off Jira/Confluence importer is a migration, not an integration; it lives in `lib/import`.)

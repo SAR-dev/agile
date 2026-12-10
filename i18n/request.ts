@@ -9,7 +9,7 @@ import { resolveLocale } from "./resolve";
 
 /**
  * Request-scoped next-intl configuration. The locale is resolved on the server
- * only: a client cannot choose it (see docs/ai-integration.md, section 9).
+ * only: a client cannot choose it.
  */
 export default getRequestConfig(async () => {
   const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);

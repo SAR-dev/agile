@@ -65,7 +65,6 @@ export function classifyAddress(address: string): AddressClass {
 /**
  * Validates a workspace-configured AI base URL and returns the pinned address the
  * client must connect to. Redirects are never followed by the caller.
- * Rules: docs/ai-integration.md, section 6.1.
  */
 export async function validateAiBaseUrl(raw: string, options: UrlPolicyOptions): Promise<ValidatedUrl> {
   let url: URL;
