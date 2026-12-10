@@ -99,7 +99,7 @@ const CONTENT_STYLES = [
 
 export function EditorShell({
   content,
-  placeholder = "Start writing…",
+  placeholder,
   editable = true,
   onChange,
   onReady,
@@ -109,6 +109,7 @@ export function EditorShell({
   className,
 }: EditorShellProps) {
   const t = useTranslations("ai");
+  const te = useTranslations("editor");
   const onChangeRef = React.useRef(onChange);
   onChangeRef.current = onChange;
   const uploadImageRef = React.useRef(onUploadImage);
@@ -120,7 +121,14 @@ export function EditorShell({
   const editor: Editor | null = useEditor(
     {
       editable,
-      extensions: [StarterKit, Placeholder.configure({ placeholder }), TaskList, TaskItem.configure({ nested: true }), TableKit, Image],
+      extensions: [
+        StarterKit,
+        Placeholder.configure({ placeholder: placeholder ?? te("placeholder") }),
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        TableKit,
+        Image,
+      ],
       content: content ?? "",
       editorProps: {
         handlePaste: (_view, event) => takeImages(event.clipboardData?.files, event),
@@ -186,7 +194,7 @@ export function EditorShell({
           const url = await uploadImageRef.current?.(file);
           if (url) editorRef.current?.chain().focus().setImage({ src: url }).run();
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : "Image upload failed");
+          toast.error(error instanceof Error ? error.message : te("imageUploadFailed"));
         }
       }
     })();
@@ -219,7 +227,7 @@ export function EditorShell({
         data-slot="editor-shell"
         className={cn("flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground", className)}
       >
-        <Spinner /> Loading editor…
+        <Spinner /> {te("loading")}
       </div>
     );
   }
@@ -228,62 +236,74 @@ export function EditorShell({
     <div data-slot="editor-shell" className={cn("flex flex-col rounded-lg border border-border bg-card", className)}>
       {editable ? (
         <div data-slot="editor-toolbar" className="flex flex-wrap items-center gap-0.5 border-b border-border p-1.5">
-          <ToolButton label="Bold" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <ToolButton label={te("bold")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
             <Bold className="size-4" />
           </ToolButton>
-          <ToolButton label="Italic" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <ToolButton label={te("italic")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
             <Italic className="size-4" />
           </ToolButton>
-          <ToolButton label="Strikethrough" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}>
+          <ToolButton
+            label={te("strikethrough")}
+            active={editor.isActive("strike")}
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+          >
             <Strikethrough className="size-4" />
           </ToolButton>
-          <ToolButton label="Inline code" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
+          <ToolButton label={te("inlineCode")} active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
             <Code2 className="size-4" />
           </ToolButton>
           <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
           <ToolButton
-            label="Heading 2"
+            label={te("heading2")}
             active={editor.isActive("heading", { level: 2 })}
             onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
           >
             <Heading2 className="size-4" />
           </ToolButton>
           <ToolButton
-            label="Bullet list"
+            label={te("bulletList")}
             active={editor.isActive("bulletList")}
             onClick={() => editor.chain().focus().toggleBulletList().run()}
           >
             <List className="size-4" />
           </ToolButton>
           <ToolButton
-            label="Numbered list"
+            label={te("numberedList")}
             active={editor.isActive("orderedList")}
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
           >
             <ListOrdered className="size-4" />
           </ToolButton>
-          <ToolButton label="Task list" active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>
+          <ToolButton
+            label={te("taskList")}
+            active={editor.isActive("taskList")}
+            onClick={() => editor.chain().focus().toggleTaskList().run()}
+          >
             <ListTodo className="size-4" />
           </ToolButton>
           <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-          <ToolButton label="Quote" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+          <ToolButton
+            label={te("quote")}
+            active={editor.isActive("blockquote")}
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          >
             <TextQuote className="size-4" />
           </ToolButton>
           <ToolButton
-            label="Code block"
+            label={te("codeBlock")}
             active={editor.isActive("codeBlock")}
             onClick={() => editor.chain().focus().toggleCodeBlock().run()}
           >
             <SquareCode className="size-4" />
           </ToolButton>
-          <ToolButton label="Add link" active={editor.isActive("link")} onClick={() => setShowLink((open) => !open)}>
+          <ToolButton label={te("addLink")} active={editor.isActive("link")} onClick={() => setShowLink((open) => !open)}>
             <Link2 className="size-4" />
           </ToolButton>
-          <ToolButton label="Remove link" onClick={() => editor.chain().focus().unsetLink().run()}>
+          <ToolButton label={te("removeLink")} onClick={() => editor.chain().focus().unsetLink().run()}>
             <Unlink className="size-4" />
           </ToolButton>
           <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-          <ToolButton label="Insert image" onClick={() => imageInputRef.current?.click()}>
+          <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
             <ImageIcon className="size-4" />
           </ToolButton>
           <input
@@ -301,7 +321,7 @@ export function EditorShell({
                     const url = await uploadImageRef.current?.(file);
                     if (url) editor.chain().focus().setImage({ src: url }).run();
                   } catch (error) {
-                    toast.error(error instanceof Error ? error.message : "Image upload failed");
+                    toast.error(error instanceof Error ? error.message : te("imageUploadFailed"));
                   }
                 }
               })();
@@ -329,14 +349,14 @@ export function EditorShell({
           }}
         >
           <Input
-            aria-label="Link URL"
-            placeholder="Paste a link…"
+            aria-label={te("linkUrl")}
+            placeholder={te("linkPlaceholder")}
             value={linkValue}
             onChange={(event) => setLinkValue(event.target.value)}
             className="h-7 max-w-64"
           />
           <Button type="submit" size="sm">
-            Apply
+            {te("apply")}
           </Button>
           <Button
             type="button"
@@ -347,13 +367,13 @@ export function EditorShell({
               setShowLink(false);
             }}
           >
-            Remove
+            {te("remove")}
           </Button>
         </form>
       ) : null}
       <EditorContent
         editor={editor}
-        aria-label="Page content"
+        aria-label={te("contentAria")}
         onClick={(event) => {
           // Read-only mode does not handle clicks, so follow links ourselves.
           if (editable) return;
@@ -366,28 +386,30 @@ export function EditorShell({
         }}
         className={cn("px-4 py-3 text-sm", CONTENT_STYLES)}
       />
-      <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-        Select text for quick formatting · paste or drop images to attach them
-      </div>
+      <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div>
       {tooltip ? (
         <div
           data-slot="editor-bubble-menu"
           role="toolbar"
-          aria-label="Selection formatting"
+          aria-label={te("selectionFormatting")}
           style={{ top: tooltip.top, left: tooltip.left }}
           className="fixed z-50 flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md"
         >
-          <ToolButton label="Bold selection" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <ToolButton
+            label={te("boldSelection")}
+            active={editor.isActive("bold")}
+            onClick={() => editor.chain().focus().toggleBold().run()}
+          >
             <Bold className="size-4" />
           </ToolButton>
           <ToolButton
-            label="Italic selection"
+            label={te("italicSelection")}
             active={editor.isActive("italic")}
             onClick={() => editor.chain().focus().toggleItalic().run()}
           >
             <Italic className="size-4" />
           </ToolButton>
-          <ToolButton label="Link selection" onClick={() => setShowLink(true)}>
+          <ToolButton label={te("linkSelection")} onClick={() => setShowLink(true)}>
             <Link2 className="size-4" />
           </ToolButton>
         </div>

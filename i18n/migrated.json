@@ -8,5 +8,6 @@
   "app/w/[ws]/notifications",
   "app/w/[ws]/search",
   "components/board",
-  "app/admin"
+  "app/admin",
+  "components/wiki"
 ]
