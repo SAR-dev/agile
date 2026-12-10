@@ -212,21 +212,25 @@ export function Topbar({
         ))}
       </nav>
       <div className="flex-1" />
-      <button
-        type="button"
-        onClick={onSearch}
-        aria-label={t("searchOrJump")}
-        className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-sm text-muted-foreground hover:border-border-strong lg:w-60 lg:justify-between lg:px-2.5"
-      >
-        <span className="flex items-center gap-2">
-          <Search className="size-4" />
-          <span className="hidden lg:inline">{t("searchOrJump")}</span>
-        </span>
-        <kbd className="hidden font-mono text-[11px] lg:inline">{t("commandKey")}</kbd>
-      </button>
-      <Button size="default" onClick={onCreate}>
-        {t("create")}
-      </Button>
+      {onSearch ? (
+        <button
+          type="button"
+          onClick={onSearch}
+          aria-label={t("searchOrJump")}
+          className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-border bg-card text-sm text-muted-foreground hover:border-border-strong lg:w-60 lg:justify-between lg:px-2.5"
+        >
+          <span className="flex items-center gap-2">
+            <Search className="size-4" />
+            <span className="hidden lg:inline">{t("searchOrJump")}</span>
+          </span>
+          <kbd className="hidden font-mono text-[11px] lg:inline">{t("commandKey")}</kbd>
+        </button>
+      ) : null}
+      {onCreate ? (
+        <Button size="default" onClick={onCreate}>
+          {t("create")}
+        </Button>
+      ) : null}
       {actions}
     </header>
   );
