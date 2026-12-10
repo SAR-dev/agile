@@ -863,6 +863,22 @@
     "link": "Link",
     "linkedIssues": "Linked issues",
     "linkIssue": "Link issue",
-    "removeLinkTo": "Remove link to {key}"
+    "removeLinkTo": "Remove link to {key}",
+    "noChildIssues": "No child issues",
+    "add": "Add",
+    "childIssues": "Child issues",
+    "doneOfTotal": "{done}/{total} done",
+    "addChild": "Add child",
+    "childProgressAria": "{done} of {total} child issues done",
+    "issueFallback": "Issue",
+    "issueDetails": "Issue details",
+    "issueLoadFailed": "That issue could not be loaded.",
+    "tryAgain": "Try again",
+    "loadingIssue": "Loading issue…",
+    "mentionSomeone": "Mention someone",
+    "searchPeople": "Search people",
+    "searchPeoplePlaceholder": "Search people…",
+    "people": "People",
+    "noPeopleFound": "No people found."
   }
 }

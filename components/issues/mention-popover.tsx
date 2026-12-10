@@ -1,6 +1,7 @@
 "use client";
 
 import { AtSign } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,7 @@ function handleFor(member: MentionMember) {
 
 /** Searchable workspace-member picker with keyboard selection, inserted at the caret by the composer. */
 function MentionPopover({ children, members = [], onSelect, open, onOpenChange, query, onQueryChange, className }: MentionPopoverProps) {
+  const t = useTranslations("issues");
   const [internalOpen, setInternalOpen] = React.useState(false);
   const [internalQuery, setInternalQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
@@ -78,17 +80,17 @@ function MentionPopover({ children, members = [], onSelect, open, onOpenChange, 
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent data-slot="mention-popover" align="start" className={cn("w-64 max-w-[calc(100vw-2rem)] p-2", className)}>
         <div className="flex items-center gap-1.5 px-1 pb-2 text-[11px] font-semibold tracking-wide uppercase text-muted-foreground">
-          <AtSign className="size-4" /> Mention someone
+          <AtSign className="size-4" /> {t("mentionSomeone")}
         </div>
         <Input
-          aria-label="Search people"
-          placeholder="Search people…"
+          aria-label={t("searchPeople")}
+          placeholder={t("searchPeoplePlaceholder")}
           value={query ?? internalQuery}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onKeyDown}
         />
-        <div data-slot="mention-results" role="listbox" aria-label="People" className="mt-1 flex max-h-56 flex-col overflow-y-auto">
-          {results.length === 0 ? <p className="p-2 text-sm text-muted-foreground">No people found.</p> : null}
+        <div data-slot="mention-results" role="listbox" aria-label={t("people")} className="mt-1 flex max-h-56 flex-col overflow-y-auto">
+          {results.length === 0 ? <p className="p-2 text-sm text-muted-foreground">{t("noPeopleFound")}</p> : null}
           {results.map((member, index) => (
             <button
               key={member.id}

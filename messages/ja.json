@@ -863,6 +863,22 @@
     "link": "リンク",
     "linkedIssues": "関連する課題",
     "linkIssue": "課題をリンク",
-    "removeLinkTo": "{key} へのリンクを削除"
+    "removeLinkTo": "{key} へのリンクを削除",
+    "noChildIssues": "子課題はありません",
+    "add": "追加",
+    "childIssues": "子課題",
+    "doneOfTotal": "{done}/{total} 完了",
+    "addChild": "子課題を追加",
+    "childProgressAria": "子課題 {done}/{total} 件完了",
+    "issueFallback": "課題",
+    "issueDetails": "課題の詳細",
+    "issueLoadFailed": "その課題を読み込めませんでした。",
+    "tryAgain": "再試行",
+    "loadingIssue": "課題を読み込み中…",
+    "mentionSomeone": "メンションする",
+    "searchPeople": "ユーザーを検索",
+    "searchPeoplePlaceholder": "ユーザーを検索…",
+    "people": "ユーザー",
+    "noPeopleFound": "ユーザーが見つかりません。"
   }
 }
