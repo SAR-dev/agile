@@ -697,6 +697,7 @@
     "followUpName": "{name} の続き"
   },
   "admin": {
+    "cancel": "キャンセル",
     "promoteNote": "管理者の昇格・降格はサーバー上のCLIで行います。",
     "usersHint": "システム管理者 {admins}人 · 無効化 {deactivated}人",
     "archivedHint": "アーカイブ {count}件",

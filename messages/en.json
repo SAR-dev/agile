@@ -697,6 +697,7 @@
     "followUpName": "{name} follow-up"
   },
   "admin": {
+    "cancel": "Cancel",
     "promoteNote": "Promote and demote admins with the CLI on the server.",
     "usersHint": "{admins, plural, one {# system admin} other {# system admins}} · {deactivated} deactivated",
     "archivedHint": "{count} archived",
