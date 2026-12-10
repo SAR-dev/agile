@@ -1,0 +1,106 @@
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { attachments as A } from "@/db/schema/attachments";
+import { comments as C } from "@/db/schema/comments";
+import { users as U } from "@/db/schema/identity";
+import { issues as I } from "@/db/schema/issues";
+import { projects as P } from "@/db/schema/projects";
+import { pages as WP, spaces as WS } from "@/db/schema/wiki";
+import { NotFoundError } from "@/lib/errors";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { fileKind } from "./filename";
+import { issueWorkspace, pageResource, toView } from "./shared";
+import type { AttachmentView, WorkspaceFileView } from "./types";
+
+/** Ready, non-deleted attachments that belong to a page. */
+export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentView[]> {
+  const resource = await pageResource(pageId, ctx.userId);
+  if (!resource) throw new NotFoundError("Not found");
+  assertCan(ctx, "page:view", resource);
+  const rows = await db
+    .select({ a: A, name: U.name })
+    .from(A)
+    .innerJoin(U, eq(A.uploaderId, U.id))
+    .where(and(eq(A.pageId, pageId), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(A.createdAt);
+  return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
+}
+
+/**
+ * Ready attachments grouped by the comment they belong to. Comment files are stored
+ * with `commentId` and no `issueId`, so an issue-level list never sees them — this is
+ * what puts them back on the comment. Scoped to the workspace through the comment's
+ * issue, never by comment id alone.
+ */
+export async function listForComments(ctx: Ctx, workspaceId: string, commentIds: string[]): Promise<Map<string, AttachmentView[]>> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const grouped = new Map<string, AttachmentView[]>();
+  if (commentIds.length === 0) return grouped;
+  const rows = await db
+    .select({ a: A, uploaderName: U.name, commentId: A.commentId })
+    .from(A)
+    .innerJoin(U, eq(U.id, A.uploaderId))
+    .innerJoin(C, eq(C.id, A.commentId))
+    .innerJoin(I, eq(I.id, C.issueId))
+    .innerJoin(P, eq(P.id, I.projectId))
+    .where(and(eq(P.workspaceId, workspaceId), inArray(A.commentId, commentIds), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(A.createdAt);
+  for (const row of rows) {
+    if (!row.commentId) continue;
+    const list = grouped.get(row.commentId) ?? [];
+    list.push(toView({ ...row.a, uploaderName: row.uploaderName }));
+    grouped.set(row.commentId, list);
+  }
+  return grouped;
+}
+
+/** Every ready attachment in the workspace plus the total size — the storage settings screen. */
+export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{ files: WorkspaceFileView[]; totalBytes: number }> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  const rows = await db
+    .select({
+      id: A.id,
+      filename: A.filename,
+      mimeType: A.mimeType,
+      sizeBytes: A.sizeBytes,
+      createdAt: A.createdAt,
+      uploaderId: A.uploaderId,
+      uploaderName: U.name,
+      issueNumber: I.number,
+      projectKey: P.key,
+      spaceKey: WS.key,
+    })
+    .from(A)
+    .innerJoin(U, eq(U.id, A.uploaderId))
+    // Comment attachments point at the comment's issue.
+    .leftJoin(C, eq(C.id, A.commentId))
+    .leftJoin(I, eq(I.id, sql`coalesce(${A.issueId}, ${C.issueId})`))
+    .leftJoin(P, eq(P.id, I.projectId))
+    .leftJoin(WP, eq(WP.id, A.pageId))
+    .leftJoin(WS, eq(WS.id, WP.spaceId))
+    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)));
+
+  const files = rows.map((row) => ({
+    id: row.id,
+    name: row.filename,
+    sizeBytes: row.sizeBytes,
+    kind: fileKind(row.mimeType),
+    attachedTo: row.projectKey && row.issueNumber !== null ? `${row.projectKey}-${row.issueNumber}` : (row.spaceKey ?? ""),
+    uploader: { id: row.uploaderId, name: row.uploaderName },
+    createdAt: row.createdAt.toISOString(),
+  }));
+  return { files, totalBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0) };
+}
+
+export async function listForIssue(ctx: Ctx, issueId: string): Promise<AttachmentView[]> {
+  const issue = await issueWorkspace(issueId);
+  if (!issue) throw new NotFoundError("Not found");
+  assertCan(ctx, "attachment:download", { workspaceId: issue.workspaceId });
+  const rows = await db
+    .select({ a: A, name: U.name })
+    .from(A)
+    .innerJoin(U, eq(A.uploaderId, U.id))
+    .where(and(eq(A.issueId, issueId), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(A.createdAt);
+  return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
+}
