@@ -61,8 +61,13 @@ export const saveSavedFilterSchema = scope.extend({
   projectId: z.uuid(),
   name: z.string().trim().min(1).max(80),
   query: savedFilterQuerySchema,
+  /** Phase 5: share this view with everyone in the workspace. */
+  shared: z.boolean().optional(),
 });
 export type SavedFilterInput = z.infer<typeof saveSavedFilterSchema>;
+
+export const deleteSavedFilterSchema = scope.extend({ id: z.uuid() });
+export const setSavedFilterSharedSchema = scope.extend({ id: z.uuid(), shared: z.boolean() });
 
 export const addWorklogSchema = keyScope.extend({
   minutes: z.number().int().min(1).max(60000),

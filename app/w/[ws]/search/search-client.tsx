@@ -167,6 +167,7 @@ export function SearchClient({
           <Search className="size-4" aria-hidden="true" />
         </Button>
       </form>
+      <p className="-mt-3 max-w-xl font-mono text-[11px] text-muted-foreground">{t("syntaxHint")}</p>
 
       <div className="flex flex-col gap-2">
         {groups.map((group) => (

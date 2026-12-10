@@ -7,12 +7,19 @@ import type { ActionResult } from "@/lib/action-result";
 import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
 import { createIssueOptions } from "@/lib/issues/options";
-import { listSavedFilters, type SavedFilterView, saveSavedFilter } from "@/lib/issues/saved-filters";
+import {
+  deleteSavedFilter,
+  listSavedFilters,
+  type SavedFilterView,
+  saveSavedFilter,
+  setSavedFilterShared,
+} from "@/lib/issues/saved-filters";
 import {
   addWorklogSchema,
   archiveIssueSchema,
   createIssueOptionsSchema,
   createIssueSchema,
+  deleteSavedFilterSchema,
   deleteWorklogSchema,
   issueKeySchema,
   labelMutationSchema,
@@ -20,6 +27,7 @@ import {
   listSavedFiltersSchema,
   saveSavedFilterSchema,
   searchIssuesSchema,
+  setSavedFilterSharedSchema,
   setStatusSchema,
   unlinkIssueSchema,
   updateIssueSchema,
@@ -101,6 +109,22 @@ export async function saveSavedFilterAction(input: unknown): Promise<ActionResul
     const data = saveSavedFilterSchema.parse(input);
     const ctx = await requireCtx();
     return saveSavedFilter(ctx, data);
+  });
+}
+
+export async function deleteSavedFilterAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = deleteSavedFilterSchema.parse(input);
+    const ctx = await requireCtx();
+    return deleteSavedFilter(ctx, data.workspaceId, data.id);
+  });
+}
+
+export async function setSavedFilterSharedAction(input: unknown): Promise<ActionResult<SavedFilterView>> {
+  return runAction(async () => {
+    const data = setSavedFilterSharedSchema.parse(input);
+    const ctx = await requireCtx();
+    return setSavedFilterShared(ctx, data.workspaceId, data.id, data.shared);
   });
 }
 

@@ -1,7 +1,14 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
-import { issues as I, issueEvents as IE, issueLinks as IK, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import {
+  issues as I,
+  issueEvents as IE,
+  issueFieldValues as IFV,
+  issueLinks as IK,
+  issueLabels as IL,
+  issueWatchers as IW,
+} from "@/db/schema/issues";
 import { labels as L, projects as P, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
@@ -263,18 +270,58 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
   if (filters.assigneeId) conditions.push(eq(I.assigneeId, filters.assigneeId));
+  if (filters.unassigned) conditions.push(isNull(I.assigneeId));
+  if (filters.category) conditions.push(eq(ST.category, filters.category));
+  if (filters.openOnly) conditions.push(ne(ST.category, "done"));
+  if (filters.sprintState) conditions.push(eq(S.state, filters.sprintState));
+  if (filters.parentId) conditions.push(eq(I.parentId, filters.parentId));
+  if (filters.priorities && filters.priorities.length > 0) conditions.push(inArray(I.priority, filters.priorities as Row["priority"][]));
+  if (filters.labelIds && filters.labelIds.length > 0) {
+    conditions.push(inArray(I.id, db.select({ id: IL.issueId }).from(IL).where(inArray(IL.labelId, filters.labelIds))));
+  }
+  if (filters.blockedOnly) {
+    conditions.push(
+      sql`exists (select 1 from "issue_links" il join "issues" src on src.id = il.source_issue_id join "statuses" sst on sst.id = src.status_id where il.type = 'blocks' and il.target_issue_id = "issues"."id" and sst.category <> 'done' and src.deleted_at is null)`,
+    );
+  }
+  if (filters.noDueDate) conditions.push(isNull(I.dueDate));
+  if (filters.dueFrom) conditions.push(sql`${I.dueDate} >= ${filters.dueFrom}`);
+  if (filters.dueTo) conditions.push(sql`${I.dueDate} <= ${filters.dueTo}`);
+  if (filters.dueBefore) conditions.push(sql`${I.dueDate} < ${filters.dueBefore}`);
+  for (const check of filters.customEquals ?? []) {
+    conditions.push(
+      inArray(
+        I.id,
+        db
+          .select({ id: IFV.issueId })
+          .from(IFV)
+          .where(and(eq(IFV.fieldId, check.fieldId), sql`${IFV.value} = ${JSON.stringify(check.value)}::jsonb`)),
+      ),
+    );
+  }
   if (filters.releaseId === null) conditions.push(isNull(I.releaseId));
   else if (filters.releaseId) conditions.push(eq(I.releaseId, filters.releaseId));
   if (filters.componentId === null) conditions.push(isNull(I.componentId));
   else if (filters.componentId) conditions.push(eq(I.componentId, filters.componentId));
   if (filters.sprintId === null) conditions.push(isNull(I.sprintId));
   else if (filters.sprintId) conditions.push(eq(I.sprintId, filters.sprintId));
-  if (filters.search) conditions.push(ilike(I.title, `%${filters.search}%`));
+  if (filters.search) {
+    const term = `%${filters.search}%`;
+    const textMatch = or(
+      ilike(I.title, term),
+      ilike(I.descriptionText, term),
+      ilike(sql`${P.key} || '-' || ${I.number}::text`, term),
+      inArray(I.id, db.select({ id: IL.issueId }).from(IL).innerJoin(L, eq(IL.labelId, L.id)).where(ilike(L.name, term))),
+    );
+    if (textMatch) conditions.push(textMatch);
+  }
   if (filters.before) conditions.push(sql`${I.rank} < ${filters.before}`);
   const rows = await db
     .select(LIST)
     .from(I)
     .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
+    .leftJoin(S, eq(S.id, I.sprintId))
     .where(and(...conditions))
     .orderBy(desc(I.rank))
     .limit(Math.min(Math.max(filters.limit ?? 50, 1), 200));

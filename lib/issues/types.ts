@@ -44,13 +44,35 @@ export const DETAIL = {
   resolvedAt: I.resolvedAt,
 };
 export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
+/**
+ * Resolved (id/key-based) filter model executed in SQL by `listIssues` — the
+ * one execution path for the issues list, board server loads and search.
+ * Name-based queries (JQL-lite) are resolved to this shape before execution.
+ */
 export type IssueFilters = {
   status?: string;
+  category?: StatusCategory;
+  /** Exclude done-category issues (the "open" chip). */
+  openOnly?: boolean;
   type?: string;
   assigneeId?: string | null;
+  unassigned?: boolean;
   sprintId?: string | null;
+  sprintState?: "planned" | "active" | "completed";
   releaseId?: string | null;
   componentId?: string | null;
+  parentId?: string;
+  /** Issues carrying at least one of these labels. */
+  labelIds?: string[];
+  priorities?: string[];
+  blockedOnly?: boolean;
+  dueFrom?: string;
+  dueTo?: string;
+  /** Due strictly before this ISO date (overdue windows). */
+  dueBefore?: string;
+  noDueDate?: boolean;
+  /** Custom-field equality checks (typed values, compared as jsonb). */
+  customEquals?: { fieldId: string; value: unknown }[];
   search?: string;
   limit?: number;
   before?: string;

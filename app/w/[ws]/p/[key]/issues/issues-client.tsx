@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createIssueAction, saveSavedFilterAction } from "@/app/actions/issues";
+import { createIssueAction, deleteSavedFilterAction, saveSavedFilterAction, setSavedFilterSharedAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
@@ -65,7 +65,55 @@ type Props = {
   labels: LabelOption[];
   releases: { id: string; name: string }[];
   components: { id: string; name: string }[];
+  /** Active server-side filter params (everything except `selected`). */
+  filterParams: Record<string, string>;
+  queryText: string;
+  parentOptions: ParentOption[];
 };
+
+/** Maps a filter chip id to its URL param(s); the server executes the params. */
+function chipParams(params: Record<string, string>, chip: string, on: boolean): Record<string, string> {
+  const next = { ...params };
+  const set = (key: string, value: string) => {
+    if (on) next[key] = value;
+    else delete next[key];
+  };
+  if (chip === "open") set("open", "1");
+  else if (chip === "mine") {
+    if (on) next.assignee = "me";
+    else if (next.assignee === "me") delete next.assignee;
+  } else if (chip === "blocked") set("blocked", "1");
+  else if (chip === "high") set("priorities", "high,highest");
+  else if (chip === "bug") {
+    if (on) next.type = "bug";
+    else if (next.type === "bug") delete next.type;
+  } else if (chip.startsWith("release:")) {
+    const id = chip.slice("release:".length);
+    if (on) next.release = id;
+    else if (next.release === id) delete next.release;
+  } else if (chip.startsWith("component:")) {
+    const id = chip.slice("component:".length);
+    if (on) next.component = id;
+    else if (next.component === id) delete next.component;
+  }
+  return next;
+}
+
+function chipsToParams(chips: string[]): Record<string, string> {
+  return chips.reduce<Record<string, string>>((acc, chip) => chipParams(acc, chip, true), {});
+}
+
+function activeChipsFromParams(params: Record<string, string>): string[] {
+  return [
+    ...(params.open === "1" ? ["open"] : []),
+    ...(params.assignee === "me" ? ["mine"] : []),
+    ...(params.blocked === "1" ? ["blocked"] : []),
+    ...(params.priorities?.includes("high") ? ["high"] : []),
+    ...(params.type === "bug" ? ["bug"] : []),
+    ...(params.release ? [`release:${params.release}`] : []),
+    ...(params.component ? [`component:${params.component}`] : []),
+  ];
+}
 
 const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Release", "Component", "Points", "Labels", "Updated"];
 const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
@@ -84,14 +132,40 @@ export function IssuesContent({
   labels,
   releases,
   components,
+  filterParams,
+  queryText,
+  parentOptions,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("issuesPage");
   const ti = useTranslations("issues");
   const te = useTranslations("enums");
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState<string[]>([]);
+  const [query, setQuery] = useState(queryText);
+  const queryTimer = useRef<number | undefined>(undefined);
+  useEffect(() => setQuery(queryText), [queryText]);
+  const active = activeChipsFromParams(filterParams);
+
+  const replaceParams = (next: Record<string, string>) => {
+    const qs = new URLSearchParams(next).toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+  const toggleChip = (chip: string) => replaceParams(chipParams(filterParams, chip, !active.includes(chip)));
+  const applyChips = (chips: string[], text: string) => {
+    const next = chipsToParams(chips);
+    if (text.trim()) next.q = text.trim();
+    replaceParams(next);
+  };
+  const onQueryChange = (value: string) => {
+    setQuery(value);
+    window.clearTimeout(queryTimer.current);
+    queryTimer.current = window.setTimeout(() => {
+      const next = { ...filterParams };
+      if (value.trim()) next.q = value.trim();
+      else delete next.q;
+      replaceParams(next);
+    }, 350);
+  };
   const [sort, setSort] = useState("Updated");
   const [groupBy, setGroupBy] = useState("None");
   const [hidden, setHidden] = useState<string[]>([]);
@@ -146,14 +220,31 @@ export function IssuesContent({
   }, [projectKey, projectId, workspaceId]);
 
   const saveStoredFilter = (filter: StoredFilter) => {
-    void saveSavedFilterAction({ workspaceId, projectId, name: filter.label, query: { chips: filter.chips, query: filter.query } }).then(
-      (result) => {
-        if (result.ok) setServerSaved((prev) => [...prev.filter((p) => p.label !== result.data.label), result.data]);
-      },
-    );
+    void saveSavedFilterAction({
+      workspaceId,
+      projectId,
+      name: filter.label,
+      query: { chips: filter.chips, query: filter.query },
+      shared: filter.shared ?? false,
+    }).then((result) => {
+      if (result.ok) setServerSaved((prev) => [...prev.filter((p) => !(p.mine !== false && p.label === result.data.label)), result.data]);
+      else toast.error(result.error.message);
+    });
   };
 
-  const currentUserId = people[0]?.id ?? "";
+  const toggleStoredShared = (filter: StoredFilter, shared: boolean) => {
+    void setSavedFilterSharedAction({ workspaceId, id: filter.id, shared }).then((result) => {
+      if (result.ok) setServerSaved((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
+      else toast.error(result.error.message);
+    });
+  };
+
+  const deleteStored = (filter: StoredFilter) => {
+    void deleteSavedFilterAction({ workspaceId, id: filter.id }).then((result) => {
+      if (result.ok) setServerSaved((prev) => prev.filter((item) => item.id !== filter.id));
+      else toast.error(result.error.message);
+    });
+  };
 
   const columnLabels: Record<string, string> = {
     Key: t("columnKey"),
@@ -194,22 +285,9 @@ export function IssuesContent({
       active: active.includes(`component:${component.id}`),
     })),
   ];
-  const visible = rows.filter((issue) => {
-    const text = query.trim().toLowerCase();
-    if (text && !`${issue.key} ${issue.title} ${issue.labels.map((label) => label.name).join(" ")}`.toLowerCase().includes(text))
-      return false;
-    if (active.includes("open") && issue.category === "done") return false;
-    if (active.includes("mine") && issue.assignee?.id !== currentUserId) return false;
-    if (active.includes("blocked") && !issue.blocked) return false;
-    if (active.includes("high") && !["high", "highest"].includes(issue.priority)) return false;
-    if (active.includes("bug") && issue.type !== "bug") return false;
-    for (const chip of active) {
-      if (chip.startsWith("release:") && issue.releaseId !== chip.slice("release:".length)) return false;
-      if (chip.startsWith("component:") && issue.componentId !== chip.slice("component:".length)) return false;
-    }
-    return true;
-  });
-  const sorted = [...visible].sort((a, b) => {
+  // Filtering already happened server-side from the URL params; sorting and
+  // grouping stay client-side over the returned window.
+  const sorted = [...rows].sort((a, b) => {
     if (sort === "Priority") return (PRIORITY_ORDER[a.priority] ?? 2) - (PRIORITY_ORDER[b.priority] ?? 2);
     return b.number - a.number;
   });
@@ -233,9 +311,10 @@ export function IssuesContent({
 
   const openIssue = (issue: IssueRow) => {
     const key = formatIssueKey(issue.projectKey, issue.number);
-    router.replace(`${pathname}?selected=${key}`, { scroll: false });
+    const params = new URLSearchParams({ ...filterParams, selected: key });
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
-  const closeIssue = () => router.replace(pathname, { scroll: false });
+  const closeIssue = () => replaceParams(filterParams);
   const show = (column: string) => !hidden.includes(column);
   const colSpan = COLUMNS.filter(show).length;
   const inlineCreate = async (title: string) => {
@@ -247,9 +326,7 @@ export function IssuesContent({
     toast.success(t("issueCreated"));
     router.refresh();
   };
-  const parents: ParentOption[] = rows
-    .filter((issue) => issue.typeParentRule === "none")
-    .map((issue) => ({ id: issue.id, projectKey: issue.projectKey, number: issue.number, title: issue.title }));
+  const parents: ParentOption[] = parentOptions;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -260,9 +337,9 @@ export function IssuesContent({
       </div>
       <FilterBar
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={onQueryChange}
         filters={chips}
-        onToggleFilter={(id) => setActive((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))}
+        onToggleFilter={toggleChip}
         sort={sort}
         onSortChange={setSort}
         groupBy={groupBy}
@@ -274,13 +351,12 @@ export function IssuesContent({
           setHidden((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
         }}
         savedFilters={savedFilters}
-        onApplySaved={(id) => setActive(id === "mine" ? ["mine", "open"] : [id])}
-        onApplyFilterState={({ chips, query: savedQuery }) => {
-          setActive(chips);
-          setQuery(savedQuery);
-        }}
+        onApplySaved={(id) => applyChips(id === "mine" ? ["mine", "open"] : [id], "")}
+        onApplyFilterState={({ chips, query: savedQuery }) => applyChips(chips, savedQuery)}
         storedFilters={serverSaved}
         onSaveStoredFilter={saveStoredFilter}
+        onToggleStoredShared={toggleStoredShared}
+        onDeleteStored={deleteStored}
       />
       <BulkSelectionBar
         workspaceId={workspaceId}
@@ -298,7 +374,7 @@ export function IssuesContent({
               type="button"
               onClick={() => {
                 setQuery("");
-                setActive([]);
+                replaceParams({});
               }}
             >
               {t("clearFilters")}

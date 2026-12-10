@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { matchesClientFilters } from "@/lib/issues/filter-model";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { formatIssueKey } from "@/lib/utils";
@@ -116,17 +117,30 @@ export function BoardContent({
   const statusByKey = new Map(statuses.map((status) => [status.key, status]));
   const statusName = (key: string) => statusByKey.get(key)?.name ?? key;
 
-  const visible = items.filter((issue) => {
-    const query = filters.query.trim().toLowerCase();
-    if (query && !`${formatIssueKey(issue.projectKey, issue.number)} ${issue.title}`.toLowerCase().includes(query)) return false;
-    if (filters.assigneeId && issue.assignee?.id !== filters.assigneeId) return false;
-    if (filters.label && !issue.labels.includes(filters.label)) return false;
-    if (filters.type && issue.type !== filters.type) return false;
-    if (filters.epic && issue.epicTitle !== filters.epic) return false;
-    if (filters.mine && issue.assignee?.id !== currentUserId) return false;
-    if (filters.blocked && !issue.blocked) return false;
-    return true;
-  });
+  // Shared filter predicate (lib/issues/filter-model): the board filters its
+  // loaded sprint window in the browser with the same model the server runs.
+  const visible = items.filter((issue) =>
+    matchesClientFilters(
+      {
+        key: formatIssueKey(issue.projectKey, issue.number),
+        title: issue.title,
+        labels: issue.labels,
+        assigneeId: issue.assignee?.id ?? null,
+        type: issue.type,
+        epicTitle: issue.epicTitle,
+        blocked: issue.blocked,
+      },
+      {
+        text: filters.query,
+        assigneeId: filters.assigneeId || undefined,
+        label: filters.label || undefined,
+        typeKey: filters.type || undefined,
+        epicTitle: filters.epic || undefined,
+        mineForUserId: filters.mine ? currentUserId : undefined,
+        blockedOnly: filters.blocked,
+      },
+    ),
+  );
   const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
   const activeIssue = items.find((issue) => issue.id === activeId) ?? null;
 
