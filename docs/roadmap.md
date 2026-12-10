@@ -340,3 +340,13 @@ _Shipped on the `roadmap` branch; release tag recorded once cut._
   edited in the fields column, with Release/Component columns, filter chips, and grouping on the
   issues list. The project Roadmap page plots release bars on a timeline (with a today marker)
   plus epic child progress; editing stays on the settings lists.
+- **Phase 5 — Advanced search.** `listIssues` executes one resolved filter model in SQL
+  (category/open-only, sprint state, labels, parent, priorities, blocked-only, due windows,
+  custom-field equality, unassigned); the issues list drives it from URL params (chips and the
+  text box are links/debounced replaces, sorting/grouping stay client-side), and the board
+  shares the model's client predicate (`lib/issues/filter-model.ts`). JQL-lite
+  (`lib/search/query.ts`, pure parser) powers the search page and palette: `key:`, `assignee:`
+  (`me` or name), `status:`, `category:`, `label:`, `sprint:`, `type:`, `release:`,
+  `component:`, `parent:`, `due:`, `field_<key>:` — unknown keys fall back to full text, and
+  nothing builds SQL from raw text. Saved views gained a `shared` flag (migration 0029):
+  workspace members see shared views, only the creator can share/unshare/delete.
