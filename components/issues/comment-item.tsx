@@ -1,6 +1,7 @@
 "use client";
 
 import { CornerUpLeft, FileImage, FileText, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
@@ -63,6 +64,8 @@ function CommentItem({
   onReact,
   className,
 }: CommentItemProps) {
+  const t = useTranslations("issues");
+  const locale = useLocale();
   const refresh = useIssueRefresh();
   const [body, setBody] = React.useState(comment.body);
   const [removed, setRemoved] = React.useState(false);
@@ -89,7 +92,7 @@ function CommentItem({
   };
   const saveEdit = async () => {
     const value = editText.trim();
-    if (!value) return setError("A comment cannot be empty.");
+    if (!value) return setError(t("commentEmpty"));
     if (!live || !workspaceId || !issueKey) {
       setBody(value);
       setEdited(true);
@@ -105,7 +108,7 @@ function CommentItem({
     setBody(value);
     setEdited(true);
     setEditOpen(false);
-    toast.success("Comment updated");
+    toast.success(t("commentUpdated"));
     refresh();
   };
   const remove = async () => {
@@ -120,7 +123,7 @@ function CommentItem({
     setBusy(false);
     if (!result.ok) return toast.error(result.error.message);
     setRemoved(true);
-    toast.success("Comment deleted");
+    toast.success(t("commentDeletedToast"));
     refresh();
   };
   const react = async (emoji: string) => {
@@ -136,26 +139,26 @@ function CommentItem({
       <div className="min-w-0 flex-1">
         <div className={cn("flex flex-wrap items-baseline gap-x-2", !isDeleted && "max-md:pr-32")}>
           <span className="text-sm font-semibold">{comment.author.name}</span>
-          <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt)}</span>
-          {isEdited ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
-          {isDeleted ? <span className="text-xs text-muted-foreground">(deleted)</span> : null}
+          <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt, locale)}</span>
+          {isEdited ? <span className="text-xs text-muted-foreground">{t("editedMarker")}</span> : null}
+          {isDeleted ? <span className="text-xs text-muted-foreground">{t("deletedMarker")}</span> : null}
         </div>
         {isDeleted ? (
-          <p className="mt-1 text-sm text-muted-foreground italic">This comment was deleted.</p>
+          <p className="mt-1 text-sm text-muted-foreground italic">{t("commentDeleted")}</p>
         ) : (
           <>
             {editOpen ? (
               <div className="mt-1 flex flex-col gap-1.5">
                 <Textarea
-                  aria-label="Edit comment"
+                  aria-label={t("editComment")}
                   value={editText}
                   onChange={(event) => setEditText(event.target.value)}
                   className="min-h-16"
                 />
                 <InlineError message={error} />
                 <div className="flex justify-end gap-1">
-                  <SmallButton label="Cancel" onClick={cancelEdit} />
-                  <SmallButton label="Save" primary disabled={busy || !editText.trim()} onClick={() => void saveEdit()} />
+                  <SmallButton label={t("cancel")} onClick={cancelEdit} />
+                  <SmallButton label={t("save")} primary disabled={busy || !editText.trim()} onClick={() => void saveEdit()} />
                 </div>
               </div>
             ) : (
@@ -191,7 +194,7 @@ function CommentItem({
                   members={members}
                   parentId={comment.id}
                   autoFocus
-                  placeholder="Write a reply…"
+                  placeholder={t("writeReplyPlaceholder")}
                   onSubmit={(value) => {
                     onReply?.(value);
                     setReplyOpen(false);
@@ -213,10 +216,10 @@ function CommentItem({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="text-xs font-semibold">{reply.author.name}</span>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt)}</span>
-                      {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">(edited)</span> : null}
+                      <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt, locale)}</span>
+                      {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">{t("editedMarker")}</span> : null}
                     </div>
-                    <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? "This reply was deleted." : reply.body}</p>
+                    <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? t("replyDeleted") : reply.body}</p>
                     {reply.attachments?.length ? (
                       <div data-slot="comment-attachments" className="mt-1.5 flex flex-wrap gap-1.5">
                         {reply.attachments.map((file) => (
@@ -244,11 +247,11 @@ function CommentItem({
       </div>
       {!isDeleted ? (
         <div data-slot="comment-toolbar" className={TOOLBAR}>
-          <ToolButton label="Reply to comment" icon={CornerUpLeft} onClick={() => setReplyOpen(!replyOpen)} />
-          {canEdit ? <ToolButton label="Edit comment" icon={Pencil} onClick={startEdit} /> : null}
+          <ToolButton label={t("replyToComment")} icon={CornerUpLeft} onClick={() => setReplyOpen(!replyOpen)} />
+          {canEdit ? <ToolButton label={t("editComment")} icon={Pencil} onClick={startEdit} /> : null}
           <Menu.DropdownMenu>
             <Menu.DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="React to comment">
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("reactToComment")}>
                 <SmilePlus className="size-4" />
               </Button>
             </Menu.DropdownMenuTrigger>
@@ -260,7 +263,7 @@ function CommentItem({
               ))}
             </Menu.DropdownMenuContent>
           </Menu.DropdownMenu>
-          {canDelete ? <ToolButton label="Delete comment" icon={Trash2} onClick={() => setConfirmOpen(true)} danger /> : null}
+          {canDelete ? <ToolButton label={t("deleteComment")} icon={Trash2} onClick={() => setConfirmOpen(true)} danger /> : null}
         </div>
       ) : null}
       <DeleteConfirm open={confirmOpen} onOpenChange={setConfirmOpen} busy={busy} onConfirm={() => void remove()} />
@@ -290,13 +293,14 @@ function CommentThread({
   canModerate = false,
   className,
 }: CommentThreadProps) {
+  const t = useTranslations("issues");
   const refresh = useIssueRefresh();
   const context = { workspaceId, issueKey, members };
   const ordered = [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
       <CommentComposer {...context} issueId={issueId} onSuccess={() => refresh()} />
-      {ordered.length === 0 ? <EmptyState title="No comments yet. Start the conversation." /> : null}
+      {ordered.length === 0 ? <EmptyState title={t("noComments")} /> : null}
       {ordered.length > 0 ? (
         <div className="flex flex-col rounded-lg border border-border bg-card px-3">
           {ordered.map((comment) => {
@@ -317,17 +321,18 @@ type DiscussionTabsProps = {
 
 /** Shared Comments / Activity tabs for the full page and the side panel. */
 function DiscussionTabs({ comments, thread, events }: DiscussionTabsProps) {
+  const t = useTranslations("issues");
   return (
     <Tabs defaultValue="comments">
       <TabsList>
-        <TabsTrigger value="comments">Comments</TabsTrigger>
-        <TabsTrigger value="activity">Activity</TabsTrigger>
+        <TabsTrigger value="comments">{t("comments")}</TabsTrigger>
+        <TabsTrigger value="activity">{t("activity")}</TabsTrigger>
       </TabsList>
       <TabsContent value="comments" className="pt-3">
         {comments ? (
           <CommentThread comments={comments} {...thread} />
         ) : (
-          <p className="text-sm text-muted-foreground">Comments are loading.</p>
+          <p className="text-sm text-muted-foreground">{t("commentsLoading")}</p>
         )}
       </TabsContent>
       <TabsContent value="activity" className="pt-3">

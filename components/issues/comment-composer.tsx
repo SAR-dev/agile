@@ -1,6 +1,7 @@
 "use client";
 
 import { AtSign, type LucideIcon, Paperclip, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
@@ -94,17 +95,18 @@ function DeleteConfirm({
   busy: boolean;
   onConfirm: () => void;
 }) {
+  const t = useTranslations("issues");
   return (
     <Dialog.AlertDialog open={open} onOpenChange={onOpenChange}>
       <Dialog.AlertDialogContent>
         <Dialog.AlertDialogHeader>
-          <Dialog.AlertDialogTitle>Delete this comment?</Dialog.AlertDialogTitle>
-          <Dialog.AlertDialogDescription>The comment text will be removed. Replies to it stay on the issue.</Dialog.AlertDialogDescription>
+          <Dialog.AlertDialogTitle>{t("deleteCommentTitle")}</Dialog.AlertDialogTitle>
+          <Dialog.AlertDialogDescription>{t("deleteCommentBody")}</Dialog.AlertDialogDescription>
         </Dialog.AlertDialogHeader>
         <Dialog.AlertDialogFooter>
-          <Dialog.AlertDialogCancel>Cancel</Dialog.AlertDialogCancel>
+          <Dialog.AlertDialogCancel>{t("cancel")}</Dialog.AlertDialogCancel>
           <Dialog.AlertDialogAction disabled={busy} onClick={onConfirm} className={DESTRUCTIVE}>
-            Delete
+            {t("delete")}
           </Dialog.AlertDialogAction>
         </Dialog.AlertDialogFooter>
       </Dialog.AlertDialogContent>
@@ -118,10 +120,11 @@ function ReactionChip({
   reaction: { emoji: string; count: number; reacted?: boolean };
   onReact: (emoji: string) => void;
 }) {
+  const t = useTranslations("issues");
   return (
     <button
       type="button"
-      aria-label={`React ${reaction.emoji}, ${reaction.count}`}
+      aria-label={t("reactAria", { emoji: reaction.emoji, count: reaction.count })}
       aria-pressed={reaction.reacted}
       onClick={() => onReact(reaction.emoji)}
       className={cn(CHIP, reaction.reacted && "border-primary/30 bg-primary-subtle text-primary-strong")}
@@ -144,9 +147,11 @@ function CommentComposer({
   onAttach,
   onSuccess,
   onCancel,
-  placeholder = "Leave a comment…",
+  placeholder,
   className,
 }: CommentComposerProps) {
+  const t = useTranslations("issues");
+  const placeholderText = placeholder ?? t("leaveComment");
   const [text, setText] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
@@ -218,7 +223,7 @@ function CommentComposer({
     setFiles((current) => {
       const next = [...current, ...added];
       if (next.length > MAX_FILES_PER_COMMENT) {
-        toast.error(`Attach up to ${MAX_FILES_PER_COMMENT} files per comment`);
+        toast.error(t("maxFilesPerComment", { max: MAX_FILES_PER_COMMENT }));
         return current;
       }
       return next;
@@ -237,11 +242,11 @@ function CommentComposer({
   const submit = async () => {
     const body = text.trim();
     if (!body) {
-      setError("Write a comment first.");
+      setError(t("commentEmpty"));
       return;
     }
     if (body.length > 5000) {
-      setError("Keep comments under 5000 characters.");
+      setError(t("commentTooLong"));
       return;
     }
     if (!workspaceId || !issueKey) {
@@ -257,7 +262,7 @@ function CommentComposer({
     if (files.length > 0) {
       if (!issueId) {
         setSending(false);
-        setError("Attachments need an issue context");
+        setError(t("attachmentsNeedIssue"));
         return;
       }
       const failures: string[] = [];
@@ -272,13 +277,13 @@ function CommentComposer({
           uploadedRef.current.set(pending.id, view.id);
           attachmentIds.push(view.id);
         } catch (uploadError) {
-          failures.push(uploadError instanceof Error ? uploadError.message : "Upload failed");
+          failures.push(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));
         }
       }
       const firstError = failures[0];
       if (attachmentIds.length < files.length) {
         setSending(false);
-        setError(firstError || "Upload failed");
+        setError(firstError || t("uploadFailed"));
         return;
       }
     }
@@ -296,7 +301,7 @@ function CommentComposer({
     setFiles([]);
     uploadedRef.current.clear();
     onSuccess?.();
-    toast.success(parentId ? "Reply added" : "Comment added");
+    toast.success(parentId ? t("replyAdded") : t("commentAdded"));
   };
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey || (compact && !event.shiftKey))) {
@@ -312,10 +317,10 @@ function CommentComposer({
     >
       <Textarea
         ref={textareaRef}
-        aria-label={parentId ? "Write a reply" : "Write a comment"}
+        aria-label={parentId ? t("writeReplyAria") : t("writeCommentAria")}
         aria-invalid={Boolean(error)}
         autoFocus={autoFocus}
-        placeholder={placeholder}
+        placeholder={placeholderText}
         value={text}
         onChange={onChange}
         onKeyDown={onKeyDown}
@@ -323,12 +328,12 @@ function CommentComposer({
       />
       <InlineError message={error} />
       {files.length > 0 ? (
-        <ul aria-label="Files to attach" className="flex flex-wrap gap-1">
+        <ul aria-label={t("filesToAttach")} className="flex flex-wrap gap-1">
           {files.map(({ id, file }) => (
             <li key={id} className={CHIP}>
               <Paperclip className="size-3" aria-hidden="true" />
               <span className="max-w-36 truncate">{file.name}</span>
-              <button type="button" aria-label={`Remove ${file.name}`} onClick={() => removeFile(id)}>
+              <button type="button" aria-label={t("removeFile", { name: file.name })} onClick={() => removeFile(id)}>
                 <X className="size-3" />
               </button>
             </li>
@@ -340,7 +345,7 @@ function CommentComposer({
         type="file"
         multiple
         className="sr-only"
-        aria-label="Attach files"
+        aria-label={t("attachFiles")}
         onChange={(event) => {
           const picked = Array.from(event.target.files ?? []);
           if (picked.length) addFiles(picked);
@@ -356,25 +361,24 @@ function CommentComposer({
           onQueryChange={setMentionQuery}
           onSelect={insertMention}
         >
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Mention someone">
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("mentionSomeone")}>
             <AtSign className="size-4" />
           </Button>
         </MentionPopover>
-        <ToolButton label="Attach a file" icon={Paperclip} disabled={sending} onClick={() => fileInputRef.current?.click()} />
+        <ToolButton label={t("attachFile")} icon={Paperclip} disabled={sending} onClick={() => fileInputRef.current?.click()} />
         {!compact ? (
           <span className="ml-1 hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
-            <Kbd>⌘</Kbd>
-            <Kbd>↵</Kbd> to submit
+            {t.rich("submitHint", { kbd: (chunks: React.ReactNode) => <Kbd>{chunks}</Kbd> })}
           </span>
         ) : null}
         <div className="flex-1" />
         {onCancel || text ? (
           <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={cancel}>
-            Cancel
+            {t("cancel")}
           </Button>
         ) : null}
         <Button type="button" size="sm" disabled={!text.trim() || sending} onClick={() => void submit()}>
-          {parentId ? "Reply" : "Comment"}
+          {parentId ? t("reply") : t("comment")}
         </Button>
       </div>
     </div>

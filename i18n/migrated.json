@@ -9,5 +9,6 @@
   "app/w/[ws]/search",
   "components/board",
   "app/admin",
-  "components/wiki"
+  "components/wiki",
+  "components/issues"
 ]
