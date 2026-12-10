@@ -515,6 +515,19 @@
   },
   "notifications": {
     "unread": "Unread",
-    "markReadAria": "Mark notification from {name} as read"
+    "markReadAria": "Mark notification from {name} as read",
+    "title": "Notifications",
+    "someone": "Someone",
+    "meta": "{count} unread · times shown in UTC",
+    "markAllRead": "Mark all read",
+    "allMarkedRead": "All notifications marked as read",
+    "settings": "Settings",
+    "tabAll": "All",
+    "tabMentions": "Mentions",
+    "allCaughtUp": "You're all caught up",
+    "manageSettings": "Manage notification settings",
+    "fallback": "notification",
+    "openAria": "Open {label}",
+    "unknownVerb": "sent you a notification about"
   }
 }

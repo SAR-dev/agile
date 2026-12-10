@@ -4,5 +4,6 @@
   "components/shell",
   "app/account",
   "app/w/[ws]/settings",
-  "components/notifications"
+  "components/notifications",
+  "app/w/[ws]/notifications"
 ]

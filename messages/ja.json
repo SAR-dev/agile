@@ -515,6 +515,19 @@
   },
   "notifications": {
     "unread": "未読",
-    "markReadAria": "{name} からの通知を既読にする"
+    "markReadAria": "{name} からの通知を既読にする",
+    "title": "通知",
+    "someone": "誰か",
+    "meta": "{count}件未読 · 時刻はUTC",
+    "markAllRead": "すべて既読にする",
+    "allMarkedRead": "すべての通知を既読にしました",
+    "settings": "設定",
+    "tabAll": "すべて",
+    "tabMentions": "メンション",
+    "allCaughtUp": "未読はありません",
+    "manageSettings": "通知設定を管理",
+    "fallback": "通知",
+    "openAria": "{label} を開く",
+    "unknownVerb": "通知を送信しました"
   }
 }
