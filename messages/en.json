@@ -1926,7 +1926,9 @@
       "threadUpdated": "Thread updated",
       "pageArchitecture": "Architecture overview",
       "pageQ4": "Q4 planning notes",
-      "pageListAvailable": "The page list is available to every member of the space."
+      "pageListAvailable": "The page list is available to every member of the space.",
+      "pageTitleAria": "Page title",
+      "pageTitlePlaceholder": "Give this page a title"
     },
     "wikiExtra": {
       "sectionDraftConflicts": "Draft state and conflicts",
