@@ -41,6 +41,7 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 ## Security and operations
 
 - **Cookie and origin rules.** `__Host-session` is always `HttpOnly; Secure; SameSite=Lax`; route handlers verify `Origin`; codes/tokens are hashed or encrypted and compared in constant time. Auth changes require a manual security review.
+- **REST API v1 (roadmap Phase 7).** Route handlers now also serve the public API under `/api/v1/…` (issues CRUD + transitions, projects, sprints, search, wiki read, token admin). Bearer API tokens are workspace-scoped and built into a confined `Ctx`; `read`/`write` scopes are enforced inside `can()`, and system-admin bypass is confined to the token's workspace. `/api/v1/openapi.json` is generated from the route Zod schemas.
 - **Rate limits in Postgres.** A single atomic fixed-window counter backs login, verification, TOTP, resend, session and invite limits. Route handlers share `rateLimitGuard()`.
 - **One public entry point.** Caddy terminates TLS and sets security headers; Postgres and RustFS stay on the Compose network. The `files.` host forwards paths unchanged so S3 signatures remain valid.
 - **Backups must be proven.** Nightly `pg_dump` plus RustFS sync, scheduled on the host; monthly restores into a scratch database. A backup that was never restored is not a backup.

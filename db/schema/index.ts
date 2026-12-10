@@ -1,5 +1,6 @@
 export * from "./admin";
 export * from "./ai";
+export * from "./api";
 export * from "./attachments";
 export * from "./citext";
 export * from "./comments";
