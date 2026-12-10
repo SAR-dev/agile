@@ -43,6 +43,23 @@ Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issue
 
 Subtasks inherit their parent's sprint unless you choose another. Deleting an issue is a soft delete; its activity history remains.
 
+## AI assistance
+
+A workspace can connect its own OpenAI-compatible AI server (OpenAI, OpenRouter, vLLM, LM Studio, Ollama and similar). The feature is optional and stays off until a workspace owner sets it up.
+
+- **Connect a server (owners).** Open **Settings → AI**, enter the **Base URL** (the API root, for example `https://api.openai.com/v1` or `http://192.168.1.20:11434/v1`), the **Model** name and, if the server needs one, the **API key**. Choose **Save changes**, then **Test connection** to check it, and switch on **Enabled**. The saved key is shown only as a mask; leave the key field empty to keep it, or choose **Remove saved key** to delete it.
+- **Draft an issue description.** Open an issue and choose **Edit** next to the description. The **AI draft** button (a sparkle icon) in the editor toolbar opens a dialog: add an optional instruction such as "focus on steps to reproduce", then choose **Generate draft**. Review the result and choose **Insert below**, **Replace description** (asks first) or **Discard**. Nothing is saved until you press **Save**.
+- The draft is written in your interface language; the dialog shows which language that is. You can ask for a different language in the instruction.
+- Issue and page content is sent to the workspace's AI server when you use these features. Members can use AI on work they can edit; only owners can change the server settings.
+
+## Language
+
+The app is available in English and Japanese.
+
+- **Signed in:** open **Account → Profile** and choose a language under **Language**. The choice is saved to your account and applies on every device.
+- **Signed out:** use the language links at the bottom of the sign-in page. They apply to this browser until you sign in.
+- The interface, dates, emails and error messages change language. What people write - issues, pages, comments, labels and names - is never translated.
+
 ## Boards, backlog and sprints
 
 - **Board** shows the active sprint in three columns (To do, In progress, Done). Drag a card to change its status; cards show key, title, assignee, priority, points and a blocked badge. Quick filters narrow by assignee, label, type, epic and text.

@@ -1,6 +1,6 @@
 # AI integration: bring your own AI server
 
-Status: implementation plan, not yet built. Audience: maintainers and operators.
+Status: implemented, with end-to-end coverage for the core flows (AI settings, AI draft, language switching). Audience: maintainers and operators.
 
 Revision: now includes full English and Japanese UI support (section 9), so the AI screens ship translated from day one. Items marked **Decided** were confirmed by the project owner; items marked **Proposed** are defaults chosen by this plan. The open questions were answered by the project owner on 2026-12-09 and are recorded at the end of section 12.
 
@@ -640,6 +640,8 @@ Questions resolved by the project owner on 2026-12-09:
 - The new date formatters also apply `user_settings.timezone`: **separate PR**.
 - Default for a new user with no preference: **the browser language, then `en`**.
 - Japanese search (9.9): **after L3, based on feedback**.
+
+No answer changed during implementation: the decisions above still match the shipped behaviour.
 
 ## 13. Documentation changes
 
