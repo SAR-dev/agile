@@ -13,7 +13,8 @@ import { setIssueStatusAction, toggleWatcherAction, updateIssueAction } from "@/
 import type { ActivityEvent } from "@/components/issues/activity-log";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import type { ChildIssue } from "@/components/issues/child-issues";
-import { type CommentData, DiscussionTabs } from "@/components/issues/comment-item";
+import type { CommentData } from "@/components/issues/comment-item";
+import { DiscussionTabs } from "@/components/issues/comment-thread";
 import { FieldRow } from "@/components/issues/field-row";
 import { InlineTitle } from "@/components/issues/inline-title";
 import type { LinkGroup } from "@/components/issues/linked-issues";

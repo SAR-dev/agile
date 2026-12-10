@@ -2,9 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-log";
-import { type CommentData, CommentThread } from "@/components/issues/comment-item";
+import { CommentThread } from "@/components/issues/comment-thread";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { CommentData } from "@/lib/comments/types";
 
 export function IssueDiscussionTabs({
   workspaceId,
