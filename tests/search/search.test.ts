@@ -8,7 +8,7 @@ import { sprints } from "@/db/schema/sprints";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import type { Ctx } from "@/lib/permissions/can";
 import { globalSearch } from "@/lib/search/service";
-import { getActiveSprint } from "@/lib/sprints/service";
+import { getActiveSprint } from "@/lib/sprints/queries";
 import * as wikiService from "@/lib/wiki/service";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";

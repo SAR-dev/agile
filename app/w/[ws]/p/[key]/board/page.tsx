@@ -7,7 +7,7 @@ import { formatDate } from "@/lib/format/date";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import { getActiveSprint, listForProject } from "@/lib/sprints/service";
+import { getActiveSprint, listForProject } from "@/lib/sprints/queries";
 import { daysUntil } from "@/lib/time";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BoardContent, type IssueView } from "./board-client";

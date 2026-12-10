@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/format/date";
 import { getByKey, type IssueDetail, type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import * as sprintService from "@/lib/sprints/service";
+import { listForProject } from "@/lib/sprints/queries";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BacklogActions } from "./backlog-actions-client";
 import { BacklogContent, type IssueView } from "./backlog-client";
@@ -76,7 +76,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   // Same source as the Sprints table, so dates and state never disagree between the two views.
   // Summaries expose the sprint name, not its id, so load each section by filter.
-  const sprintRows = (await sprintService.listForProject(ctx, workspace.id, project.key)).filter((sprint) => sprint.state !== "completed");
+  const sprintRows = (await listForProject(ctx, workspace.id, project.key)).filter((sprint) => sprint.state !== "completed");
   const [unscheduledRows, ...sprintIssueRows] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, { sprintId: null }),
     ...sprintRows.map((sprint) => listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id })),

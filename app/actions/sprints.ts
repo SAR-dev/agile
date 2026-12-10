@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
-import * as service from "@/lib/sprints/service";
+import { completeSprint, createSprint, deleteSprint, startSprint, updateSprint } from "@/lib/sprints/lifecycle";
+import type { CompleteSprintResult, SprintStats } from "@/lib/sprints/types";
 import { requireCtx, runAction } from "./_result";
 
 const projectKey = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
@@ -25,19 +26,19 @@ const completeSprintSchema = sprintRef.extend({
 });
 
 /** Plan a sprint (`planned`). */
-export async function createSprintAction(input: unknown): Promise<ActionResult<service.SprintStats>> {
+export async function createSprintAction(input: unknown): Promise<ActionResult<SprintStats>> {
   return runAction(async () => {
     const data = createSprintSchema.parse(input);
     const ctx = await requireCtx();
-    return service.createSprint(ctx, data.workspaceId, data.projectKey, data);
+    return createSprint(ctx, data.workspaceId, data.projectKey, data);
   });
 }
 
-export async function updateSprintAction(input: unknown): Promise<ActionResult<service.SprintStats>> {
+export async function updateSprintAction(input: unknown): Promise<ActionResult<SprintStats>> {
   return runAction(async () => {
     const data = updateSprintSchema.parse(input);
     const ctx = await requireCtx();
-    return service.updateSprint(ctx, data.workspaceId, data.projectKey, data.sprintId, data);
+    return updateSprint(ctx, data.workspaceId, data.projectKey, data.sprintId, data);
   });
 }
 
@@ -45,24 +46,24 @@ export async function deleteSprintAction(input: unknown): Promise<ActionResult<{
   return runAction(async () => {
     const data = sprintRef.parse(input);
     const ctx = await requireCtx();
-    return service.deleteSprint(ctx, data.workspaceId, data.projectKey, data.sprintId);
+    return deleteSprint(ctx, data.workspaceId, data.projectKey, data.sprintId);
   });
 }
 
 /** `planned → active`; only one active sprint per project. */
-export async function startSprintAction(input: unknown): Promise<ActionResult<service.SprintStats>> {
+export async function startSprintAction(input: unknown): Promise<ActionResult<SprintStats>> {
   return runAction(async () => {
     const data = sprintRef.parse(input);
     const ctx = await requireCtx();
-    return service.startSprint(ctx, data.workspaceId, data.projectKey, data.sprintId);
+    return startSprint(ctx, data.workspaceId, data.projectKey, data.sprintId);
   });
 }
 
 /** `active → completed`, moving unfinished issues and recording `sprint_issue_history`. */
-export async function completeSprintAction(input: unknown): Promise<ActionResult<service.CompleteSprintResult>> {
+export async function completeSprintAction(input: unknown): Promise<ActionResult<CompleteSprintResult>> {
   return runAction(async () => {
     const data = completeSprintSchema.parse(input);
     const ctx = await requireCtx();
-    return service.completeSprint(ctx, data.workspaceId, data.projectKey, data.sprintId, data);
+    return completeSprint(ctx, data.workspaceId, data.projectKey, data.sprintId, data);
   });
 }

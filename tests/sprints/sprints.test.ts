@@ -5,7 +5,7 @@ import { stars } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import type { Ctx } from "@/lib/permissions/can";
 import { starredProjectIds } from "@/lib/projects/service";
-import { getSprintScoped, listActiveForWorkspace, listForProject } from "@/lib/sprints/service";
+import { getSprintScoped, listActiveForWorkspace, listForProject } from "@/lib/sprints/queries";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";

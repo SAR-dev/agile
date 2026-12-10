@@ -19,7 +19,7 @@ import * as notificationService from "@/lib/notifications/service";
 import { notificationVerbKey } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import * as sprintService from "@/lib/sprints/service";
+import { listActiveForWorkspace } from "@/lib/sprints/queries";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as wikiService from "@/lib/wiki/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -45,7 +45,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     wikiService.recentPages(ctx, workspace.id, 6),
     projectService.starredProjectIds(ctx, workspace.id),
     wikiService.starredSpaceIds(ctx, workspace.id),
-    sprintService.listActiveForWorkspace(ctx, workspace.id),
+    listActiveForWorkspace(ctx, workspace.id),
   ]);
 
   const base = `/w/${workspace.slug}`;

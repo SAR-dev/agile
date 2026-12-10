@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import * as sprintService from "@/lib/sprints/service";
+import { listForProject } from "@/lib/sprints/queries";
 import * as workspaceService from "@/lib/workspaces/service";
 import { CreateSprintButton, SprintRowActions } from "./sprints-client";
 
@@ -31,7 +31,7 @@ export default async function SprintsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const sprints = await sprintService.listForProject(ctx, workspace.id, project.key);
+  const sprints = await listForProject(ctx, workspace.id, project.key);
   const [t, nav, locale] = await Promise.all([getTranslations("sprints"), getTranslations("nav"), getLocale()]);
 
   return (

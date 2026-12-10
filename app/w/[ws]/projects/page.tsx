@@ -4,7 +4,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
-import * as sprintService from "@/lib/sprints/service";
+import { getActiveSprint } from "@/lib/sprints/queries";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ProjectsClient } from "./projects-client";
 
@@ -25,7 +25,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
     getTranslations("issues"),
     getLocale(),
   ]);
-  const activeSprints = await Promise.all(projects.map((project) => sprintService.getActiveSprint(ctx, workspace.id, project.key)));
+  const activeSprints = await Promise.all(projects.map((project) => getActiveSprint(ctx, workspace.id, project.key)));
 
   const rows = projects.map((project, index) => {
     const active = activeSprints[index] ?? null;
