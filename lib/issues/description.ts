@@ -1,151 +1,18 @@
 import { z } from "zod";
+import { checkContentJson, type EditorJson, isPlainObject } from "@/lib/editor/validate-content";
 
 /**
  * Issue descriptions are TipTap documents written by the browser and are untrusted
- * (golden rule 5), so every save is checked for structure before it is stored:
- * allowed node and mark types only, bounded depth, node count and size, safe heading
- * levels, safe link protocols and attachment-only image sources.
- *
- * The check is deliberately independent of TipTap: it validates the shape the editor
- * produces, not the editor itself.
+ * (golden rule 5), so every save is checked for structure before it is stored.
+ * The checks live in `lib/editor/validate-content.ts`, shared with wiki content;
+ * this module keeps the description-specific helpers (HTML fallback, local drafts).
  */
 
-/**
- * ProseMirror document JSON. TipTap's own `JSONContent` type lives in `@tiptap/core`,
- * which is not a direct dependency, so the shape is declared structurally here.
- */
-export type EditorJson = {
-  type?: string;
-  attrs?: Record<string, unknown>;
-  content?: EditorJson[];
-  marks?: { type: string; attrs?: Record<string, unknown> }[];
-  text?: string;
-};
-
-const MAX_DEPTH = 20;
-const MAX_NODES = 4000;
-const MAX_TEXT = 20000;
-const MAX_JSON_CHARS = 400_000;
-const MAX_ATTR_STRING = 2000;
-
-/** Every node type the issue editor can produce (StarterKit + task list + tables + image). */
-const NODE_TYPES = new Set([
-  "doc",
-  "paragraph",
-  "text",
-  "hardBreak",
-  "heading",
-  "horizontalRule",
-  "blockquote",
-  "codeBlock",
-  "bulletList",
-  "orderedList",
-  "listItem",
-  "taskList",
-  "taskItem",
-  "image",
-  "table",
-  "tableRow",
-  "tableHeader",
-  "tableCell",
-]);
-
-const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
-
-/** Inline images only ever point at this workspace's attachment downloads. */
-const ATTACHMENT_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
-
-/** Links may be absolute http(s), a mailto/tel, or a same-site path or anchor. */
-const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/|#)/i;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function checkAttrs(type: string, attrs: Record<string, unknown>): string | null {
-  if (type === "heading") {
-    const level = attrs.level;
-    if (typeof level !== "number" || !Number.isInteger(level) || level < 1 || level > 6) {
-      return "Description contains an invalid heading level";
-    }
-  }
-  if (type === "image") {
-    const src = attrs.src;
-    if (typeof src !== "string" || !ATTACHMENT_SRC.test(src)) return "Description contains an image that is not an attachment";
-    for (const key of ["alt", "title"] as const) {
-      const value = attrs[key];
-      if (value !== undefined && value !== null && (typeof value !== "string" || value.length > MAX_ATTR_STRING)) {
-        return "Description contains an invalid image label";
-      }
-    }
-    return null;
-  }
-  for (const [key, value] of Object.entries(attrs)) {
-    if (value === null) continue;
-    if (typeof value === "number" || typeof value === "boolean") continue;
-    if (typeof value === "string") {
-      if (value.length > MAX_ATTR_STRING) return `Description attribute "${key}" is too long`;
-      if (key === "href" && !SAFE_HREF.test(value)) return "Description contains an unsafe link";
-      continue;
-    }
-    return `Description attribute "${key}" has an unsupported value`;
-  }
-  return null;
-}
-
-function checkMarks(marks: unknown): string | null {
-  if (!Array.isArray(marks)) return "Description contains invalid formatting";
-  for (const mark of marks) {
-    if (!isPlainObject(mark)) return "Description contains invalid formatting";
-    if (typeof mark.type !== "string" || !MARK_TYPES.has(mark.type)) {
-      return `Description contains unsupported formatting (${String(mark.type)})`;
-    }
-    if (mark.attrs !== undefined) {
-      if (!isPlainObject(mark.attrs)) return "Description contains invalid formatting";
-      const problem = checkAttrs("mark", mark.attrs);
-      if (problem) return problem;
-    }
-  }
-  return null;
-}
-
-function checkNode(value: unknown, depth: number, counter: { nodes: number }): string | null {
-  if (depth > MAX_DEPTH) return "Description is nested too deeply";
-  counter.nodes += 1;
-  if (counter.nodes > MAX_NODES) return "Description has too many parts";
-  if (!isPlainObject(value)) return "Description contains an invalid part";
-
-  const type = value.type;
-  if (typeof type !== "string" || !NODE_TYPES.has(type)) return `Description contains an unsupported block (${String(type)})`;
-  if (value.attrs !== undefined) {
-    if (!isPlainObject(value.attrs)) return "Description contains invalid attributes";
-    const problem = checkAttrs(type, value.attrs);
-    if (problem) return problem;
-  }
-  if (value.marks !== undefined) {
-    const problem = checkMarks(value.marks);
-    if (problem) return problem;
-  }
-  if (value.text !== undefined) {
-    if (typeof value.text !== "string") return "Description contains invalid text";
-    if (value.text.length > MAX_TEXT) return "Description text is too long";
-  }
-  if (value.content !== undefined) {
-    if (!Array.isArray(value.content)) return "Description contains invalid blocks";
-    for (const child of value.content) {
-      const problem = checkNode(child, depth + 1, counter);
-      if (problem) return problem;
-    }
-  }
-  return null;
-}
+export type { EditorJson };
 
 /** Returns a human-readable problem, or null when the document is acceptable. */
 export function checkDescriptionJson(value: unknown): string | null {
-  if (!isPlainObject(value)) return "Description must be a document";
-  if (value.type !== "doc") return "Description must be a document";
-  if (JSON.stringify(value).length > MAX_JSON_CHARS) return "Description is too large";
-  return checkNode(value, 0, { nodes: 0 });
+  return checkContentJson(value, { label: "Description" });
 }
 
 export const descriptionJsonSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {

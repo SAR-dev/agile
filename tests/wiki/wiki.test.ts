@@ -13,6 +13,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { issueRefsFromJson } from "@/lib/wiki/content";
+import { createTemplateSchema, publishSchema, saveDraftSchema } from "@/lib/wiki/schemas";
 import * as service from "@/lib/wiki/service";
 import { createIssue } from "../factories/issues";
 import { resetTestDb, testDb } from "../factories/test-db";
@@ -731,5 +732,56 @@ describe("page view reads", () => {
 
     expect(await service.starredSpaceIds(ownerCtx, workspace.id)).toEqual([space.id]);
     await expect(service.starredSpaceIds(outsiderCtx, workspace.id)).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("wiki content validation (golden rule 5)", () => {
+  const scope = { workspaceId: "00000000-0000-4000-8000-000000000001", spaceKey: "ENG", pageId: "00000000-0000-4000-8000-000000000002" };
+  const validDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] };
+
+  it("accepts a well-formed document for drafts, publish and templates", () => {
+    expect(saveDraftSchema.safeParse({ ...scope, title: "Doc", contentJson: validDoc, baseVersionId: null }).success).toBe(true);
+    expect(publishSchema.safeParse({ ...scope, title: "Doc", contentJson: validDoc, message: null, baseVersionId: null }).success).toBe(
+      true,
+    );
+    expect(
+      createTemplateSchema.safeParse({ workspaceId: scope.workspaceId, name: "T", description: null, contentJson: validDoc }).success,
+    ).toBe(true);
+    expect(
+      createTemplateSchema.safeParse({ workspaceId: scope.workspaceId, name: "T", description: null, contentJson: null }).success,
+    ).toBe(true);
+  });
+
+  it("rejects documents that are not a doc root and unsupported node or mark types", () => {
+    expect(saveDraftSchema.safeParse({ ...scope, title: "Doc", contentJson: {}, baseVersionId: null }).success).toBe(false);
+    const script = { type: "doc", content: [{ type: "script", content: [] }] };
+    expect(publishSchema.safeParse({ ...scope, title: "Doc", contentJson: script, message: null, baseVersionId: null }).success).toBe(
+      false,
+    );
+    const badMark = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "onClick" }] }] }],
+    };
+    expect(saveDraftSchema.safeParse({ ...scope, title: "Doc", contentJson: badMark, baseVersionId: null }).success).toBe(false);
+  });
+
+  it("rejects unsafe links, non-attachment images and oversized documents", () => {
+    const badLink = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] },
+      ],
+    };
+    expect(saveDraftSchema.safeParse({ ...scope, title: "Doc", contentJson: badLink, baseVersionId: null }).success).toBe(false);
+    const badImage = { type: "doc", content: [{ type: "image", attrs: { src: "https://evil.test/x.png" } }] };
+    expect(publishSchema.safeParse({ ...scope, title: "Doc", contentJson: badImage, message: null, baseVersionId: null }).success).toBe(
+      false,
+    );
+    const huge = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(400_001) }] }] };
+    expect(saveDraftSchema.safeParse({ ...scope, title: "Doc", contentJson: huge, baseVersionId: null }).success).toBe(false);
+    const badTemplate = { type: "doc", content: [{ type: "script" }] };
+    expect(
+      createTemplateSchema.safeParse({ workspaceId: scope.workspaceId, name: "T", description: null, contentJson: badTemplate }).success,
+    ).toBe(false);
   });
 });
