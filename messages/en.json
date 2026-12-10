@@ -907,6 +907,20 @@
     "uploadHint": "Images and files up to 25 MB",
     "previewNamed": "Preview {name}",
     "deleteNamed": "Delete {name}",
-    "downloadNamed": "Download {name}"
+    "downloadNamed": "Download {name}",
+    "assignee": "Assignee",
+    "details": "Details",
+    "reporter": "Reporter",
+    "type": "Type",
+    "sprint": "Sprint",
+    "estimate": "Estimate",
+    "labelsField": "Labels",
+    "dueDate": "Due date",
+    "parent": "Parent",
+    "watchers": "Watchers",
+    "created": "Created",
+    "updated": "Updated",
+    "resolvedField": "Resolved",
+    "labelCreated": "Label “{name}” created"
   }
 }

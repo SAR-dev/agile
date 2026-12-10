@@ -907,6 +907,20 @@
     "uploadHint": "画像とファイル、最大25 MB",
     "previewNamed": "{name} をプレビュー",
     "deleteNamed": "{name} を削除",
-    "downloadNamed": "{name} をダウンロード"
+    "downloadNamed": "{name} をダウンロード",
+    "assignee": "担当者",
+    "details": "詳細",
+    "reporter": "報告者",
+    "type": "種類",
+    "sprint": "スプリント",
+    "estimate": "見積もり",
+    "labelsField": "ラベル",
+    "dueDate": "期限",
+    "parent": "親課題",
+    "watchers": "ウォッチャー",
+    "created": "作成日",
+    "updated": "更新日",
+    "resolvedField": "解決日",
+    "labelCreated": "ラベル「{name}」を作成しました"
   }
 }
