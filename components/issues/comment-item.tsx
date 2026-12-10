@@ -15,22 +15,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 import { type ActivityEvent, ActivityLog } from "./activity-log";
-import { CommentComposer, DeleteConfirm, InlineError, ReactionChip, SmallButton, ToolButton } from "./comment-composer";
+import { CommentComposer } from "./comment-composer";
+import { DeleteConfirm, InlineError, ReactionChip, SmallButton, ToolButton } from "./comment-primitives";
 import type { MentionMember } from "./mention-popover";
-import type { IssuePerson } from "./pickers";
 
-export type CommentReaction = { emoji: string; count: number; reacted?: boolean };
-export type CommentReply = { id: string; author: IssuePerson; body: string; createdAt: string; edited?: boolean; deleted?: boolean };
-export type CommentAttachment = { id: string; name: string; size: number; kind: "image" | "file"; downloadUrl: string };
+export type { CommentAttachment, CommentData, CommentReaction, CommentReply } from "@/lib/comments/types";
 
-export type CommentData = CommentReply & {
-  editedAt?: string | null;
-  deletedAt?: string | null;
-  reactions?: CommentReaction[];
-  /** Files linked to the comment; they are stored under the comment, not the issue. */
-  attachments?: CommentAttachment[];
-  replies?: CommentData[];
-};
+import type { CommentData } from "@/lib/comments/types";
 
 const EMOJIS = ["👍", "🎉", "❤️", "👀", "🚀"] as const;
 const TOOLBAR =
