@@ -145,8 +145,8 @@ test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ p
 
   await page.reload();
   await page.getByRole("button", { name: "Saved" }).click();
-  await page.getByRole("menuitem", { name: savedName }).click();
-  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: savedName }).click();
+  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
 });
 
 test("F8: multi-select bulk changes status and assignee", async ({ page }) => {

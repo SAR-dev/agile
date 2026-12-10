@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { matchesClientFilters } from "@/lib/issues/filter-model";
+import { coerceFieldValue, parseSearchQuery } from "@/lib/search/query";
+
+describe("parseSearchQuery", () => {
+  it("parses the documented JQL-lite example", () => {
+    const parsed = parseSearchQuery(
+      "key:DEMO-42 assignee:me status:done category:doing label:urgent sprint:active type:bug field_severity:high login broken",
+    );
+    expect(parsed.issueKey).toEqual({ projectKey: "DEMO", number: 42 });
+    expect(parsed.assignee).toBe("me");
+    expect(parsed.status).toBe("done");
+    expect(parsed.category).toBe("doing");
+    expect(parsed.labels).toEqual(["urgent"]);
+    expect(parsed.sprint).toBe("active");
+    expect(parsed.type).toBe("bug");
+    expect(parsed.fields).toEqual([{ key: "severity", value: "high" }]);
+    expect(parsed.text).toBe("login broken");
+  });
+
+  it("falls back to full text for unknown keys and invalid values", () => {
+    const parsed = parseSearchQuery("foo:bar category:sideways due:soon key:notakey");
+    expect(parsed.text).toBe("foo:bar category:sideways due:soon key:notakey");
+    expect(parsed.category).toBeUndefined();
+    expect(parsed.due).toBeUndefined();
+    expect(parsed.issueKey).toBeUndefined();
+  });
+
+  it("keeps quoted phrases together and accepts quoted values", () => {
+    const parsed = parseSearchQuery('"six box" label:"needs review" assignee:"Demo Member"');
+    expect(parsed.text).toBe("six box");
+    expect(parsed.labels).toEqual(["needs review"]);
+    expect(parsed.assignee).toBe("Demo Member");
+  });
+
+  it("accepts valid due specs and repeatable labels", () => {
+    expect(parseSearchQuery("due:overdue").due).toBe("overdue");
+    expect(parseSearchQuery("due:2027-01-15").due).toBe("2027-01-15");
+    expect(parseSearchQuery("label:a label:b").labels).toEqual(["a", "b"]);
+  });
+
+  it("returns empty text when only filters are present", () => {
+    expect(parseSearchQuery("type:bug").text).toBe("");
+    expect(parseSearchQuery("").text).toBe("");
+  });
+});
+
+describe("coerceFieldValue", () => {
+  it("coerces numbers, checkboxes and dates; rejects invalid shapes", () => {
+    expect(coerceFieldValue("number", "8")).toEqual({ ok: true, value: 8 });
+    expect(coerceFieldValue("number", "abc")).toEqual({ ok: false });
+    expect(coerceFieldValue("checkbox", "true")).toEqual({ ok: true, value: true });
+    expect(coerceFieldValue("checkbox", "yes")).toEqual({ ok: false });
+    expect(coerceFieldValue("date", "2027-01-15")).toEqual({ ok: true, value: "2027-01-15" });
+    expect(coerceFieldValue("date", "15/01/2027")).toEqual({ ok: false });
+    expect(coerceFieldValue("text", " hello ")).toEqual({ ok: true, value: "hello" });
+    expect(coerceFieldValue("select", "High")).toEqual({ ok: true, value: "High" });
+  });
+});
+
+describe("matchesClientFilters", () => {
+  const issue = {
+    key: "ENG-1",
+    title: "Login broken",
+    labels: ["urgent", "auth"],
+    assigneeId: "u1",
+    type: "bug",
+    epicTitle: "Auth epic",
+    blocked: true,
+  };
+
+  it("matches text against key, title and labels", () => {
+    expect(matchesClientFilters(issue, { text: "eng-1" })).toBe(true);
+    expect(matchesClientFilters(issue, { text: "URGENT" })).toBe(true);
+    expect(matchesClientFilters(issue, { text: "missing" })).toBe(false);
+  });
+
+  it("checks assignee, label, type, epic, mine and blocked", () => {
+    expect(matchesClientFilters(issue, { assigneeId: "u1" })).toBe(true);
+    expect(matchesClientFilters(issue, { assigneeId: "u2" })).toBe(false);
+    expect(matchesClientFilters(issue, { label: "auth" })).toBe(true);
+    expect(matchesClientFilters(issue, { typeKey: "bug" })).toBe(true);
+    expect(matchesClientFilters(issue, { typeKey: "task" })).toBe(false);
+    expect(matchesClientFilters(issue, { epicTitle: "Auth epic" })).toBe(true);
+    expect(matchesClientFilters(issue, { mineForUserId: "u1" })).toBe(true);
+    expect(matchesClientFilters(issue, { mineForUserId: "u9" })).toBe(false);
+    expect(matchesClientFilters(issue, { blockedOnly: true })).toBe(true);
+    expect(matchesClientFilters({ ...issue, blocked: false }, { blockedOnly: true })).toBe(false);
+  });
+});

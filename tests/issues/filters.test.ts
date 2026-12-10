@@ -1,0 +1,172 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db/index";
+import { sprints } from "@/db/schema/sprints";
+import { NotFoundError } from "@/lib/errors";
+import { create } from "@/lib/issues/create";
+import { listIssues } from "@/lib/issues/read-model";
+import { deleteSavedFilter, listSavedFilters, saveSavedFilter, setSavedFilterShared } from "@/lib/issues/saved-filters";
+import type { Ctx } from "@/lib/permissions/can";
+import { createField } from "@/lib/projects/fields";
+import { attachLabel, createIssue, createIssueLink, createLabel, createSprint } from "../factories/issues";
+import { resetTestDb } from "../factories/test-db";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
+
+vi.mock("@/db/index", async () => {
+  const { testDb } = await import("../factories/test-db");
+  return { db: testDb };
+});
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+async function setup() {
+  const owner = await createUser();
+  const member = await createUser();
+  const workspace = await createWorkspace({ ownerId: owner.id });
+  await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
+  const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+  const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
+    userId,
+    memberships: new Map([[workspace.id, role]]),
+    systemRole: "user",
+  });
+  return {
+    owner,
+    member,
+    workspace,
+    project,
+    ownerCtx: ctxFor(owner.id, "owner"),
+    memberCtx: ctxFor(member.id, "member"),
+  };
+}
+
+const titles = (rows: { title: string }[]) => rows.map((row) => row.title).sort();
+
+beforeEach(async () => {
+  await resetTestDb();
+});
+
+describe("listIssues structured filters", () => {
+  it("filters by category, openOnly, type and priorities", async () => {
+    const s = await setup();
+    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Todo bug", type: "bug", priority: "highest" });
+    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Doing task", status: "in_progress", priority: "low" });
+    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Done task", status: "done" });
+
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { category: "doing" }))).toEqual(["Doing task"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { openOnly: true }))).toEqual(["Doing task", "Todo bug"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { type: "bug" }))).toEqual(["Todo bug"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { priorities: ["highest", "high"] }))).toEqual(["Todo bug"]);
+  });
+
+  it("filters by sprint state, labels, parent, assignee and due windows", async () => {
+    const s = await setup();
+    const planned = await createSprint({ projectId: s.project.id, name: "Planned one" });
+    const active = await createSprint({ projectId: s.project.id, name: "Active one" });
+    await db.update(sprints).set({ state: "active" }).where(eq(sprints.id, active.id));
+
+    const epic = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Epic", type: "epic" });
+    const child = await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Child",
+      type: "story",
+      parentId: epic.id,
+      sprintId: active.id,
+      assigneeId: s.member.id,
+      dueDate: "2026-12-20",
+    });
+    const other = await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Other",
+      sprintId: planned.id,
+      dueDate: "2027-03-01",
+    });
+    void child;
+    const label = await createLabel({ projectId: s.project.id, name: "urgent" });
+    await attachLabel(other.id, label.id);
+
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { sprintState: "active" }))).toEqual(["Child"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { labelIds: [label.id] }))).toEqual(["Other"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { parentId: epic.id }))).toEqual(["Child"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { assigneeId: s.member.id }))).toEqual(["Child"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { unassigned: true }))).toEqual(["Epic", "Other"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { dueFrom: "2026-01-01", dueTo: "2026-12-31" }))).toEqual(["Child"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { dueBefore: "2027-01-01" }))).toEqual(["Child"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { noDueDate: true }))).toEqual(["Epic"]);
+  });
+
+  it("filters blocked-only and custom-field equality", async () => {
+    const s = await setup();
+    const severity = await createField(s.ownerCtx, s.workspace.id, "ENG", { label: "Severity", kind: "select", options: ["High", "Low"] });
+    const blocker = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Blocker" });
+    const blocked = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Blocked one" });
+    await createIssueLink({ sourceId: blocker.id, targetId: blocked.id, type: "blocks", createdBy: s.owner.id });
+    await create(s.ownerCtx, s.workspace.id, {
+      title: "Severe",
+      projectKey: "ENG",
+      type: "task",
+      customFields: { [severity.id]: "High" },
+    });
+    await create(s.ownerCtx, s.workspace.id, {
+      title: "Mild",
+      projectKey: "ENG",
+      type: "task",
+      customFields: { [severity.id]: "Low" },
+    });
+
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { blockedOnly: true }))).toEqual(["Blocked one"]);
+    expect(
+      titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { customEquals: [{ fieldId: severity.id, value: "High" }] })),
+    ).toEqual(["Severe"]);
+  });
+
+  it("searches title, description, key and label names", async () => {
+    const s = await setup();
+    const label = await createLabel({ projectId: s.project.id, name: "onboarding" });
+    const issue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Plain title" });
+    await attachLabel(issue.id, label.id);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { search: "onboarding" }))).toEqual(["Plain title"]);
+    expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { search: "ENG-1" }))).toEqual(["Plain title"]);
+  });
+});
+
+describe("saved view sharing", () => {
+  it("shares views with workspace members; only the creator can unshare or delete", async () => {
+    const s = await setup();
+    const saved = await saveSavedFilter(s.ownerCtx, {
+      workspaceId: s.workspace.id,
+      projectId: s.project.id,
+      name: "Team bugs",
+      query: { chips: ["bug"], query: "" },
+      shared: true,
+    });
+    expect(saved).toMatchObject({ shared: true, mine: true });
+
+    const memberSees = await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id);
+    expect(memberSees).toHaveLength(1);
+    expect(memberSees[0]).toMatchObject({ label: "Team bugs", shared: true, mine: false });
+
+    await expect(deleteSavedFilter(s.memberCtx, s.workspace.id, saved.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(setSavedFilterShared(s.memberCtx, s.workspace.id, saved.id, false)).rejects.toBeInstanceOf(NotFoundError);
+
+    await setSavedFilterShared(s.ownerCtx, s.workspace.id, saved.id, false);
+    expect(await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id)).toEqual([]);
+
+    const deleted = await deleteSavedFilter(s.ownerCtx, s.workspace.id, saved.id);
+    expect(deleted.id).toBe(saved.id);
+    expect(await listSavedFilters(s.ownerCtx, s.workspace.id, s.project.id)).toEqual([]);
+  });
+
+  it("keeps private views invisible to other members", async () => {
+    const s = await setup();
+    await saveSavedFilter(s.ownerCtx, {
+      workspaceId: s.workspace.id,
+      projectId: s.project.id,
+      name: "Private",
+      query: { chips: [], query: "x" },
+    });
+    expect(await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id)).toEqual([]);
+    expect(await listSavedFilters(s.ownerCtx, s.workspace.id, s.project.id)).toHaveLength(1);
+  });
+});
