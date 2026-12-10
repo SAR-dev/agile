@@ -5,7 +5,7 @@ import { sprints } from "@/db/schema/sprints";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { listForIssue as listAttachmentsForIssue } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
-import { type CommentNode, listForIssue } from "@/lib/comments/service";
+import { type CommentNode, listForIssue } from "@/lib/comments/read-model";
 import type { CommentData } from "@/lib/comments/types";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
 import { getByKey, listIssues } from "@/lib/issues/read-model";

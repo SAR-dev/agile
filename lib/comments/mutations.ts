@@ -1,0 +1,132 @@
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { db } from "@/db/index";
+import { commentReactions, comments } from "@/db/schema/comments";
+import { issueWatchers } from "@/db/schema/issues";
+import { mentions } from "@/db/schema/notifications";
+import { one } from "@/lib/db/one";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import type { Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+import { diffMentions, parseMentions } from "./mentions";
+import { type CommentNode, singleNode } from "./read-model";
+import type { CreateCommentInput, UpdateCommentInput } from "./schemas";
+import { assertAuthor, commentInIssue, issueByKey, type Notice, notifyAll } from "./shared";
+
+export async function create(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  input: Omit<CreateCommentInput, "workspaceId" | "key">,
+): Promise<CommentNode> {
+  const issue = await issueByKey(ctx, workspaceId, key, "issue:comment");
+  const mentioned = (await parseMentions(input.body, workspaceId)).filter((id) => id !== ctx.userId);
+  const written = await db.transaction(async (tx) => {
+    let parentAuthor: string | null = null;
+    if (input.parentId) {
+      const parent = await one(
+        tx
+          .select({ authorId: comments.authorId })
+          .from(comments)
+          .where(
+            and(
+              eq(comments.id, input.parentId),
+              eq(comments.issueId, issue.id),
+              isNull(comments.parentCommentId),
+              isNull(comments.deletedAt),
+            ),
+          )
+          .limit(1),
+      );
+      if (!parent) throw new ValidationError("Replies must target a top-level comment in this issue", { parentId: "invalid" });
+      parentAuthor = parent.authorId;
+    }
+    const [row] = await tx
+      .insert(comments)
+      .values({
+        issueId: issue.id,
+        authorId: ctx.userId,
+        parentCommentId: input.parentId ?? null,
+        bodyText: input.body,
+        bodyJson: input.bodyJson ?? {},
+      })
+      .returning({ id: comments.id });
+    if (!row) throw new NotFoundError("Comment could not be created");
+    if (mentioned.length > 0) {
+      await tx
+        .insert(mentions)
+        .values(mentioned.map((userId) => ({ sourceType: "comment" as const, sourceId: row.id, userId })))
+        .onConflictDoNothing();
+    }
+    const watchers = await tx.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id));
+    return { id: row.id, parentAuthor, watchers: watchers.map((watcher) => watcher.userId) };
+  });
+
+  const notified = new Set([ctx.userId, ...mentioned, ...(written.parentAuthor ? [written.parentAuthor] : [])]);
+  const notices: Notice[] = mentioned.map((userId) => ({ userId, type: "mentioned" }));
+  if (written.parentAuthor) notices.push({ userId: written.parentAuthor, type: "replied" });
+  for (const userId of written.watchers) if (!notified.has(userId)) notices.push({ userId, type: "commented" });
+  await notifyAll(workspaceId, ctx.userId, issue.id, written.id, input.body, notices);
+  return singleNode(written.id);
+}
+
+export async function update(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  commentId: string,
+  input: Omit<UpdateCommentInput, "workspaceId" | "key" | "commentId">,
+): Promise<CommentNode> {
+  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
+  const current = await commentInIssue(issue.id, commentId);
+  assertAuthor(ctx, workspaceId, current.authorId, "comment:edit");
+  if (current.deletedAt) throw new NotFoundError("Comment not found");
+  const mentioned = (await parseMentions(input.body, workspaceId)).filter((id) => id !== ctx.userId);
+  const added = await db.transaction(async (tx) => {
+    const scope = and(eq(mentions.sourceType, "comment"), eq(mentions.sourceId, commentId));
+    const previous = (await tx.select({ userId: mentions.userId }).from(mentions).where(scope)).map((row) => row.userId);
+    const diff = diffMentions(previous, mentioned);
+    if (diff.removed.length > 0) await tx.delete(mentions).where(and(scope, inArray(mentions.userId, diff.removed)));
+    if (diff.added.length > 0) {
+      await tx
+        .insert(mentions)
+        .values(diff.added.map((userId) => ({ sourceType: "comment" as const, sourceId: commentId, userId })))
+        .onConflictDoNothing();
+    }
+    await tx
+      .update(comments)
+      .set({ bodyText: input.body, bodyJson: input.bodyJson ?? {}, editedAt: now() })
+      .where(eq(comments.id, commentId));
+    return diff.added;
+  });
+  const notices: Notice[] = added.filter((id) => id !== ctx.userId).map((userId) => ({ userId, type: "mentioned" }));
+  await notifyAll(workspaceId, ctx.userId, issue.id, commentId, input.body, notices);
+  return singleNode(commentId);
+}
+
+export async function remove(ctx: Ctx, workspaceId: string, key: string, commentId: string): Promise<{ id: string }> {
+  const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
+  const current = await commentInIssue(issue.id, commentId);
+  assertAuthor(ctx, workspaceId, current.authorId, "comment:delete");
+  await db
+    .update(comments)
+    .set({ deletedAt: now(), bodyText: "", bodyJson: {} })
+    .where(and(eq(comments.id, commentId), isNull(comments.deletedAt)));
+  return { id: commentId };
+}
+
+export async function toggleReaction(ctx: Ctx, workspaceId: string, key: string, commentId: string, emoji: string): Promise<CommentNode> {
+  const issue = await issueByKey(ctx, workspaceId, key, "issue:comment");
+  const current = await commentInIssue(issue.id, commentId);
+  if (current.deletedAt) throw new NotFoundError("Comment not found");
+  await db.transaction(async (tx) => {
+    const scope = and(
+      eq(commentReactions.commentId, commentId),
+      eq(commentReactions.userId, ctx.userId),
+      eq(commentReactions.emoji, emoji),
+    );
+    const existing = await one(tx.select({ commentId: commentReactions.commentId }).from(commentReactions).where(scope).limit(1));
+    if (existing) await tx.delete(commentReactions).where(scope);
+    else await tx.insert(commentReactions).values({ commentId, userId: ctx.userId, emoji });
+  });
+  return singleNode(commentId);
+}

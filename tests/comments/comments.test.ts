@@ -5,8 +5,9 @@ import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
 import { notifications } from "@/db/schema/notifications";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
+import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
+import { listForIssue } from "@/lib/comments/read-model";
 import { createCommentSchema } from "@/lib/comments/schemas";
-import * as service from "@/lib/comments/service";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
@@ -112,20 +113,20 @@ describe("comment actions: five cases", () => {
     expect((await updateCommentAction({ workspaceId: workspace.id, key, commentId: created.data.id, body: "edited" })).ok).toBe(true);
     const reaction = await toggleReactionAction({ workspaceId: workspace.id, key, commentId: created.data.id, emoji: "👍" });
     expect(reaction.ok && reaction.data.reactions["👍"]).toEqual([member.id]);
-    const foreign = await service.create(ownerCtx, workspace.id, key, { body: "owner" });
+    const foreign = await create(ownerCtx, workspace.id, key, { body: "owner" });
     expect(await deleteCommentAction({ workspaceId: workspace.id, key, commentId: foreign.id })).toMatchObject({
       ok: false,
       error: { code: "forbidden" },
     });
-    await expect(service.update(memberCtx, workspace.id, key, foreign.id, { body: "nope" })).rejects.toThrow("Forbidden");
+    await expect(update(memberCtx, workspace.id, key, foreign.id, { body: "nope" })).rejects.toThrow("Forbidden");
     expect((await deleteCommentAction({ workspaceId: workspace.id, key, commentId: created.data.id })).ok).toBe(true);
   });
 
   it("lets an owner delete and edit any comment", async () => {
     const { workspace, key, memberCtx, ownerCtx } = await setup();
-    const created = await service.create(memberCtx, workspace.id, key, { body: "from member" });
-    expect((await service.update(ownerCtx, workspace.id, key, created.id, { body: "by owner" })).body).toBe("by owner");
-    expect(await service.remove(ownerCtx, workspace.id, key, created.id)).toEqual({ id: created.id });
+    const created = await create(memberCtx, workspace.id, key, { body: "from member" });
+    expect((await update(ownerCtx, workspace.id, key, created.id, { body: "by owner" })).body).toBe("by owner");
+    expect(await remove(ownerCtx, workspace.id, key, created.id)).toEqual({ id: created.id });
   });
 
   it("rejects invalid input without writing", async () => {
@@ -143,17 +144,17 @@ describe("comment actions: five cases", () => {
 describe("comment invariants", () => {
   it("nests one level only and rejects foreign parents", async () => {
     const { workspace, key, ownerCtx, memberCtx, outsider, otherIssue } = await setup();
-    const parent = await service.create(ownerCtx, workspace.id, key, { body: "parent" });
-    const reply = await service.create(memberCtx, workspace.id, key, { body: "reply", parentId: parent.id });
-    await expect(service.create(ownerCtx, workspace.id, key, { body: "third", parentId: reply.id })).rejects.toThrow(ValidationError);
+    const parent = await create(ownerCtx, workspace.id, key, { body: "parent" });
+    const reply = await create(memberCtx, workspace.id, key, { body: "reply", parentId: parent.id });
+    await expect(create(ownerCtx, workspace.id, key, { body: "third", parentId: reply.id })).rejects.toThrow(ValidationError);
     const foreign = await db
       .insert(comments)
       .values({ issueId: otherIssue.id, authorId: outsider.id, bodyText: "foreign", bodyJson: {} })
       .returning();
     const foreignId = foreign[0]?.id;
     if (!foreignId) throw new Error("No foreign comment");
-    await expect(service.create(ownerCtx, workspace.id, key, { body: "cross", parentId: foreignId })).rejects.toThrow(ValidationError);
-    const list = await service.listForIssue(ownerCtx, workspace.id, key);
+    await expect(create(ownerCtx, workspace.id, key, { body: "cross", parentId: foreignId })).rejects.toThrow(ValidationError);
+    const list = await listForIssue(ownerCtx, workspace.id, key);
     expect(list).toHaveLength(1);
     expect(list[0]?.replies.map((item) => item.id)).toEqual([reply.id]);
     expect(list[0]?.replies[0]?.replies).toHaveLength(0);
@@ -167,30 +168,30 @@ describe("comment invariants", () => {
       .returning();
     const foreignId = foreign[0]?.id;
     if (!foreignId) throw new Error("No foreign comment");
-    await expect(service.update(memberCtx, workspace.id, key, foreignId, { body: "nope" })).rejects.toThrow(NotFoundError);
-    await expect(service.remove(memberCtx, workspace.id, key, foreignId)).rejects.toThrow(NotFoundError);
-    await expect(service.toggleReaction(memberCtx, workspace.id, key, foreignId, "👍")).rejects.toThrow(NotFoundError);
+    await expect(update(memberCtx, workspace.id, key, foreignId, { body: "nope" })).rejects.toThrow(NotFoundError);
+    await expect(remove(memberCtx, workspace.id, key, foreignId)).rejects.toThrow(NotFoundError);
+    await expect(toggleReaction(memberCtx, workspace.id, key, foreignId, "👍")).rejects.toThrow(NotFoundError);
   });
 
   it("keeps an edited tombstone with its author and cleared body", async () => {
     const { workspace, key, memberCtx, ownerCtx, member } = await setup();
-    const created = await service.create(memberCtx, workspace.id, key, { body: "original" });
-    const edited = await service.update(memberCtx, workspace.id, key, created.id, { body: "revised" });
+    const created = await create(memberCtx, workspace.id, key, { body: "original" });
+    const edited = await update(memberCtx, workspace.id, key, created.id, { body: "revised" });
     expect(edited.body).toBe("revised");
     expect(edited.editedAt).not.toBeNull();
-    await service.remove(ownerCtx, workspace.id, key, created.id);
-    const [node] = await service.listForIssue(ownerCtx, workspace.id, key);
+    await remove(ownerCtx, workspace.id, key, created.id);
+    const [node] = await listForIssue(ownerCtx, workspace.id, key);
     expect(node).toMatchObject({ id: created.id, author: { id: member.id }, body: "", bodyJson: {} });
     expect(node?.deletedAt).toEqual(expect.any(String));
-    await expect(service.update(memberCtx, workspace.id, key, created.id, { body: "again" })).rejects.toThrow(NotFoundError);
+    await expect(update(memberCtx, workspace.id, key, created.id, { body: "again" })).rejects.toThrow(NotFoundError);
   });
 
   it("toggles a reaction on and off", async () => {
     const { workspace, key, memberCtx } = await setup();
-    const created = await service.create(memberCtx, workspace.id, key, { body: "react" });
-    const on = await service.toggleReaction(memberCtx, workspace.id, key, created.id, "👍");
+    const created = await create(memberCtx, workspace.id, key, { body: "react" });
+    const on = await toggleReaction(memberCtx, workspace.id, key, created.id, "👍");
     expect(on.reactions["👍"]).toEqual([memberCtx.userId]);
-    const off = await service.toggleReaction(memberCtx, workspace.id, key, created.id, "👍");
+    const off = await toggleReaction(memberCtx, workspace.id, key, created.id, "👍");
     expect(off.reactions["👍"]).toBeUndefined();
   });
 });
@@ -198,7 +199,7 @@ describe("comment invariants", () => {
 describe("mentions and notifications", () => {
   it("stores a mention row and an in-app notification, never for non-members", async () => {
     const { workspace, key, issue, alice, outsider, memberCtx } = await setup();
-    const created = await service.create(memberCtx, workspace.id, key, {
+    const created = await create(memberCtx, workspace.id, key, {
       body: `hi @${alice.name} and @${alice.email} plus @${outsider.name}`,
     });
     expect((await mentionsFor(created.id)).map((row) => row.userId)).toEqual([alice.id]);
@@ -218,8 +219,8 @@ describe("mentions and notifications", () => {
   it("notifies a parent author on reply and issue watchers on new comments", async () => {
     const { workspace, key, issue, owner, bob, ownerCtx, memberCtx } = await setup();
     await createWatcher({ issueId: issue.id, userId: bob.id });
-    const parent = await service.create(ownerCtx, workspace.id, key, { body: "question" });
-    const reply = await service.create(memberCtx, workspace.id, key, { body: "answer", parentId: parent.id });
+    const parent = await create(ownerCtx, workspace.id, key, { body: "question" });
+    const reply = await create(memberCtx, workspace.id, key, { body: "answer", parentId: parent.id });
     expect((await notificationsFor(owner.id)).map((row) => row.type)).toEqual(["replied"]);
     expect((await notificationsFor(owner.id))[0]).toMatchObject({ commentId: reply.id, type: "replied" });
     expect((await notificationsFor(bob.id)).map((row) => row.type)).toEqual(["commented", "commented"]);
@@ -227,8 +228,8 @@ describe("mentions and notifications", () => {
 
   it("re-diffs mentions on edit and notifies only newly mentioned users", async () => {
     const { workspace, key, alice, bob, memberCtx } = await setup();
-    const created = await service.create(memberCtx, workspace.id, key, { body: `ping @${alice.name}` });
-    await service.update(memberCtx, workspace.id, key, created.id, { body: `ping @${bob.name}` });
+    const created = await create(memberCtx, workspace.id, key, { body: `ping @${alice.name}` });
+    await update(memberCtx, workspace.id, key, created.id, { body: `ping @${bob.name}` });
     expect((await mentionsFor(created.id)).map((row) => row.userId)).toEqual([bob.id]);
     expect((await notificationsFor(bob.id)).map((row) => row.type)).toEqual(["mentioned"]);
     expect(await notificationsFor(alice.id)).toHaveLength(1);
