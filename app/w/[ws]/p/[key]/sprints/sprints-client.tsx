@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { createSprintAction, deleteSprintAction, startSprintAction, updateSprintAction } from "@/app/actions/sprints";
@@ -31,18 +32,19 @@ type SprintRow = {
 /** Plans a sprint; it starts as `planned` and is started from its row. */
 export function CreateSprintButton({ workspaceId, projectKey }: { workspaceId: string; projectKey: string }) {
   const router = useRouter();
+  const t = useTranslations("sprints");
   const create = async (data: SprintFormData) => {
     const result = await createSprintAction({ workspaceId, projectKey, ...data });
     if (!result.ok) return toast.error(result.error.message);
-    toast.success(`${result.data.name} planned`);
+    toast.success(t("planned", { name: result.data.name }));
     router.refresh();
   };
   return (
     <StartSprintDialog
-      title="Create sprint"
+      title={t("createSprint")}
       trigger={
         <Button type="button">
-          <Plus className="size-4" /> Create sprint
+          <Plus className="size-4" /> {t("createSprint")}
         </Button>
       }
       onStart={(data) => void create(data)}
@@ -53,6 +55,8 @@ export function CreateSprintButton({ workspaceId, projectKey }: { workspaceId: s
 /** Row actions: start, edit and delete a planned sprint; open the board for an active one. */
 export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspaceId: string; projectKey: string; sprint: SprintRow }) {
   const router = useRouter();
+  const t = useTranslations("sprints");
+  const terr = useTranslations("errors");
   const [editOpen, setEditOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -60,7 +64,7 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
     setBusy(true);
     const result = await promise;
     setBusy(false);
-    if (!result.ok) return toast.error(result.error?.message ?? "Something went wrong");
+    if (!result.ok) return toast.error(result.error?.message ?? terr("internal"));
     toast.success(success);
     router.refresh();
   };
@@ -75,45 +79,41 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
         variant="secondary"
         size="sm"
         disabled={busy}
-        onClick={() => void run(startSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), `${sprint.name} started`)}
+        onClick={() => void run(startSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("started", { name: sprint.name }))}
       >
-        Start
+        {t("start")}
       </Button>
       <StartSprintDialog
         open={editOpen}
         onOpenChange={setEditOpen}
-        title="Edit sprint"
-        submitLabel="Save changes"
+        title={t("editSprint")}
+        submitLabel={t("saveChanges")}
         defaultName={sprint.name}
         defaultStartDate={sprint.startDate ?? undefined}
         defaultEndDate={sprint.endDate ?? undefined}
         defaultGoal={sprint.goal ?? undefined}
         trigger={
           <Button type="button" variant="ghost" size="sm" disabled={busy}>
-            Edit
+            {t("edit")}
           </Button>
         }
-        onStart={(data) => void run(updateSprintAction({ workspaceId, projectKey, sprintId: sprint.id, ...data }), "Sprint updated")}
+        onStart={(data) => void run(updateSprintAction({ workspaceId, projectKey, sprintId: sprint.id, ...data }), t("updated"))}
       />
       <AlertDialog>
         <AlertDialogTrigger asChild>
           <Button type="button" variant="ghost" size="sm" disabled={busy}>
-            Delete
+            {t("delete")}
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {sprint.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Only a sprint that has not started can be deleted. Its issues stay where they are.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("deleteTitle", { name: sprint.name })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => void run(deleteSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), "Sprint deleted")}
-            >
-              Delete sprint
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void run(deleteSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("deleted"))}>
+              {t("deleteSprint")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

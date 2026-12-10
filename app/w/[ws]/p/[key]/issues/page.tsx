@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
-import { pluralize } from "@/lib/format/plural";
 import * as issueService from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -42,6 +42,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
   ]);
+  const [t, nav, locale] = await Promise.all([getTranslations("issuesPage"), getTranslations("nav"), getLocale()]);
 
   const rows = issues.map((issue) => ({
     id: issue.id,
@@ -58,7 +59,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     labels: issue.labels.map(({ id, name }) => ({ id, name })),
     epicTitle: issue.epicTitle,
     sprintName: issue.sprintName,
-    updatedAt: formatDate(issue.updatedAt),
+    updatedAt: formatDate(issue.updatedAt, locale),
     childDone: issue.childDone,
     childTotal: issue.childTotal,
     blocked: issue.blocked,
@@ -77,9 +78,9 @@ export default async function IssuesPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, "Issues"]} />
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("issues")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title="Issues" meta={`${pluralize(rows.length, "issue")} in ${project.key}`} />
+        <PageHeader title={nav("issues")} meta={t("meta", { count: rows.length, key: project.key })} />
         <IssuesContent
           workspaceId={workspace.id}
           projectKey={project.key}

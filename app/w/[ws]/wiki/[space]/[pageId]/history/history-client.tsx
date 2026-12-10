@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { getVersionAction, restoreVersionAction } from "@/app/actions/wiki";
@@ -60,6 +61,9 @@ export function HistoryClient({
   versions,
 }: HistoryClientProps) {
   const router = useRouter();
+  const t = useTranslations("wikiPage");
+  const tw = useTranslations("wiki");
+  const terr = useTranslations("errors");
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
   const [selectedId, setSelectedId] = React.useState(() => {
     const linked = initialVersionId ? versions.find((version) => version.id === initialVersionId) : undefined;
@@ -84,12 +88,12 @@ export function HistoryClient({
       const result = await getVersionAction({ workspaceId, spaceKey, pageId, versionNumber: selected.versionNumber });
       if (token !== request.current) return;
       if (!result.ok) {
-        toast.error(result.error?.message ?? "Could not load this version");
+        toast.error(result.error?.message ?? t("loadVersionFailed"));
         return;
       }
       setSelectedText(jsonToPlainText(result.data.contentJson));
     })();
-  }, [selected, workspaceId, spaceKey, pageId]);
+  }, [selected, workspaceId, spaceKey, pageId, t]);
 
   const restore = async () => {
     if (restoreNumber === null) return;
@@ -97,27 +101,27 @@ export function HistoryClient({
     const result = await restoreVersionAction({ workspaceId, spaceKey, pageId, versionNumber: restoreNumber });
     setRestoring(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
     setRestoreNumber(null);
-    toast.success(`Restored as v${result.data.versionNumber}`);
+    toast.success(t("restoredAs", { version: result.data.versionNumber }));
     router.refresh();
   };
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
-        title="Version history"
+        title={tw("versionHistory")}
         meta={pageTitle}
         actions={
           <>
             <Button asChild variant="secondary">
               <Link href={`${base}/${pageId}`}>
-                <ArrowLeft className="size-4" /> Back to page
+                <ArrowLeft className="size-4" /> {t("backToPage")}
               </Link>
             </Button>
-            <CopyButton value={`${base}/${pageId}/history${selected ? `?v=${selected.id}` : ""}`} label="Copy link to version" />
+            <CopyButton value={`${base}/${pageId}/history${selected ? `?v=${selected.id}` : ""}`} label={t("copyLinkToVersion")} />
           </>
         }
       />
@@ -137,15 +141,19 @@ export function HistoryClient({
             }
           />
           {selectedText !== null ? (
-            <DiffViewer before={selectedText} after={currentText} title={`${selected.label} → ${current.label}`} />
+            <DiffViewer
+              before={selectedText}
+              after={currentText}
+              title={t("compareTitle", { before: selected.label, after: current.label })}
+            />
           ) : (
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner /> Loading version…
+              <Spinner /> {t("loadingVersion")}
             </span>
           )}
         </>
       ) : (
-        <EmptyState title="No saved versions for this page yet." />
+        <EmptyState title={t("noVersions")} />
       )}
 
       <AlertDialog
@@ -156,15 +164,13 @@ export function HistoryClient({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Restore {pending?.label ?? "this version"}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Restoring publishes it as a new version on top of the current one. The current version stays in the history.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("restoreTitle", { label: pending?.label ?? t("thisVersion") })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("restoreDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction disabled={restoring} onClick={() => void restore()}>
-              {restoring ? "Restoring…" : "Restore"}
+              {restoring ? t("restoring") : t("restore")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

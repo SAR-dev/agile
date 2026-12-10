@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,6 @@ import type { StatusKey } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/format/date";
-import { pluralize } from "@/lib/format/plural";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import * as sprintService from "@/lib/sprints/service";
@@ -32,35 +32,33 @@ export default async function SprintsPage({ params }: Props) {
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const sprints = await sprintService.listForProject(ctx, workspace.id, project.key);
+  const [t, nav, locale] = await Promise.all([getTranslations("sprints"), getTranslations("nav"), getLocale()]);
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, "Sprints"]} />
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("sprints")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
-          title="Sprints"
-          meta={pluralize(sprints.length, "sprint")}
+          title={nav("sprints")}
+          meta={t("sprintCount", { count: sprints.length })}
           actions={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
         />
         {sprints.length === 0 ? (
-          <EmptyState
-            title="No sprints yet. Create one and plan issues in the backlog."
-            action={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />}
-          />
+          <EmptyState title={t("noSprints")} action={<CreateSprintButton workspaceId={workspace.id} projectKey={project.key} />} />
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Sprint</TableHead>
-                <TableHead>State</TableHead>
-                <TableHead>Dates</TableHead>
-                <TableHead>Goal</TableHead>
-                <TableHead>Issues</TableHead>
-                <TableHead>Committed</TableHead>
-                <TableHead>Completed</TableHead>
-                <TableHead>Open</TableHead>
+                <TableHead>{t("columnSprint")}</TableHead>
+                <TableHead>{t("columnState")}</TableHead>
+                <TableHead>{t("columnDates")}</TableHead>
+                <TableHead>{t("columnGoal")}</TableHead>
+                <TableHead>{t("columnIssues")}</TableHead>
+                <TableHead>{t("columnCommitted")}</TableHead>
+                <TableHead>{t("columnCompleted")}</TableHead>
+                <TableHead>{t("columnOpen")}</TableHead>
                 <TableHead>
-                  <span className="sr-only">Action</span>
+                  <span className="sr-only">{t("columnAction")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -68,7 +66,7 @@ export default async function SprintsPage({ params }: Props) {
               {sprints.map((sprint) => {
                 const isReport = sprint.state === "completed";
                 const href = isReport ? `/w/${ws}/p/${project.key}/sprints/${sprint.id}` : `/w/${ws}/p/${project.key}/backlog`;
-                const label = isReport ? "Report" : sprint.state === "active" ? "Board" : "Plan";
+                const label = isReport ? t("report") : sprint.state === "active" ? nav("board") : t("plan");
                 return (
                   <TableRow key={sprint.id}>
                     <TableCell>
@@ -80,7 +78,7 @@ export default async function SprintsPage({ params }: Props) {
                       <StatusLozenge status={STATE_STATUS[sprint.state]} />
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
-                      {formatDate(sprint.startDate)} – {formatDate(sprint.endDate)}
+                      {formatDate(sprint.startDate, locale)} – {formatDate(sprint.endDate, locale)}
                     </TableCell>
                     <TableCell className="max-w-xs truncate text-xs text-muted-foreground">{sprint.goal ?? "—"}</TableCell>
                     <TableCell className="font-mono text-xs">{sprint.issueCount}</TableCell>

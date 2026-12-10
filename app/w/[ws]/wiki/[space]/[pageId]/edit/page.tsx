@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { formatDate } from "@/lib/format/date";
@@ -32,6 +33,12 @@ export default async function WikiPageEditor({
   ]);
   if (!page.canEdit) notFound();
   const aiConfig = await aiSettings.getSettings(workspace.id);
+  const [nav, t, tc, locale] = await Promise.all([
+    getTranslations("nav"),
+    getTranslations("wikiPage"),
+    getTranslations("common"),
+    getLocale(),
+  ]);
 
   // Seed order: the user's draft, then a template (only before the first
   // published version), then the published content.
@@ -41,7 +48,7 @@ export default async function WikiPageEditor({
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name, page.title, "Edit"]} />
+      <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name, page.title, t("edit")]} />
       <PageEditorClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -53,8 +60,8 @@ export default async function WikiPageEditor({
         publishedContentJson={page.contentJson}
         baseVersionId={baseVersionId}
         version={page.versionNumber ?? 0}
-        editor={page.editor?.name ?? "Unknown"}
-        updated={formatDate(page.updatedAt)}
+        editor={page.editor?.name ?? tc("unknown")}
+        updated={formatDate(page.updatedAt, locale)}
         hasDraft={Boolean(draft)}
         aiEnabled={aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id })}
         pages={tree.map((node) => ({ id: node.id, title: node.title, parentId: node.parentId ?? undefined, archived: node.archived }))}

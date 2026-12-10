@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { toast } from "sonner";
 import { IssueCard } from "@/components/issues/issue-card";
@@ -40,69 +41,71 @@ import WikiShowcase from "./wiki-demos";
 const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
 
 export default function Showcase() {
+  const t = useTranslations("showcase");
+  const te = useTranslations("enums");
   return (
     <TooltipProvider>
       <div className="mx-auto max-w-4xl px-6 py-8">
-        <h1 className="text-2xl font-semibold">Component showcase</h1>
-        <p className="text-muted-foreground">Warm Paper design system. Review here before building pages.</p>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        <p className="text-muted-foreground">{t("subtitle")}</p>
 
-        <Section title="Buttons">
+        <Section title={t("buttons")}>
           <div className="flex flex-wrap items-center gap-2">
-            <Button>+ Create</Button>
-            <Button variant="secondary">Secondary</Button>
-            <Button variant="subtle">Subtle</Button>
-            <Button variant="ghost">Ghost</Button>
-            <Button variant="destructive">Delete</Button>
-            <Button variant="link">Link</Button>
-            <Button size="sm">Small (28px)</Button>
-            <Button size="icon" variant="secondary" aria-label="Add">
+            <Button>{t("create")}</Button>
+            <Button variant="secondary">{t("secondary")}</Button>
+            <Button variant="subtle">{t("subtle")}</Button>
+            <Button variant="ghost">{t("ghost")}</Button>
+            <Button variant="destructive">{t("delete")}</Button>
+            <Button variant="link">{t("link")}</Button>
+            <Button size="sm">{t("small")}</Button>
+            <Button size="icon" variant="secondary" aria-label={t("add")}>
               <Plus />
             </Button>
-            <Button disabled>Disabled</Button>
+            <Button disabled>{t("disabled")}</Button>
           </div>
         </Section>
 
-        <Section title="Fields">
+        <Section title={t("fields")}>
           <div className="grid max-w-md gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" placeholder="Your name" />
+              <Label htmlFor="name">{t("name")}</Label>
+              <Input id="name" placeholder={t("yourName")} />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="bad">Email (invalid)</Label>
+              <Label htmlFor="bad">{t("emailInvalid")}</Label>
               <Input id="bad" aria-invalid defaultValue="ana@" />
             </div>
             <Select defaultValue="in_progress">
-              <SelectTrigger aria-label="Status">
+              <SelectTrigger aria-label={t("status")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="todo">To do</SelectItem>
-                <SelectItem value="in_progress">In progress</SelectItem>
-                <SelectItem value="done">Done</SelectItem>
+                <SelectItem value="todo">{te("issueStatus.todo")}</SelectItem>
+                <SelectItem value="in_progress">{te("issueStatus.in_progress")}</SelectItem>
+                <SelectItem value="done">{te("issueStatus.done")}</SelectItem>
               </SelectContent>
             </Select>
-            <Textarea placeholder="Description" />
+            <Textarea placeholder={t("description")} />
             <div className="flex items-center gap-2">
               <Checkbox id="c1" defaultChecked />
-              <Label htmlFor="c1">Email me about mentions</Label>
+              <Label htmlFor="c1">{t("emailMentions")}</Label>
             </div>
           </div>
         </Section>
 
-        <Section title="Lozenges, priority, types, avatars">
+        <Section title={t("lozenges")}>
           <div className="flex flex-wrap items-center gap-3">
             <StatusLozenge status="todo" />
             <StatusLozenge status="in_progress" />
             <StatusLozenge status="done" />
-            <Lozenge>Auth</Lozenge>
-            <Lozenge tone="danger">Blocked</Lozenge>
+            <Lozenge>{t("authLabel")}</Lozenge>
+            <Lozenge tone="danger">{t("blocked")}</Lozenge>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {PRIORITIES.map((p) => (
               <span key={p} className="flex items-center gap-1 text-xs">
                 <PriorityIcon priority={p} />
-                {p}
+                {te(`priority.${p}`)}
               </span>
             ))}
             <TypeDot type="story" />
@@ -116,29 +119,29 @@ export default function Showcase() {
           </div>
         </Section>
 
-        <Section title="Issue card">
+        <Section title={t("issueCard")}>
           <div className="max-w-xs">
             <IssueCard
               projectKey="ENG"
               number={38}
-              title="Six-box code input with paste support and auto-advance"
+              title={t("sampleIssueTitle")}
               type="story"
               priority="high"
               points={5}
-              epic="Auth"
+              epic={t("authLabel")}
               assignee={{ id: "u1", name: "Rafi Sayed" }}
             />
           </div>
         </Section>
 
-        <Section title="Table">
+        <Section title={t("table")}>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>KEY</TableHead>
-                <TableHead>TITLE</TableHead>
-                <TableHead>STATUS</TableHead>
-                <TableHead>ASSIGNEE</TableHead>
+                <TableHead>{t("keyColumn")}</TableHead>
+                <TableHead>{t("titleColumn")}</TableHead>
+                <TableHead>{t("statusColumn")}</TableHead>
+                <TableHead>{t("assigneeColumn")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -146,7 +149,7 @@ export default function Showcase() {
                 <TableCell>
                   <IssueKey projectKey="ENG" number={41} />
                 </TableCell>
-                <TableCell>Rate limit the login code endpoint</TableCell>
+                <TableCell>{t("sampleRateLimit")}</TableCell>
                 <TableCell>
                   <StatusLozenge status="todo" />
                 </TableCell>
@@ -158,7 +161,7 @@ export default function Showcase() {
                 <TableCell>
                   <IssueKey projectKey="ENG" number={38} />
                 </TableCell>
-                <TableCell>Six-box code input</TableCell>
+                <TableCell>{t("sampleSixBox")}</TableCell>
                 <TableCell>
                   <StatusLozenge status="in_progress" />
                 </TableCell>
@@ -170,83 +173,83 @@ export default function Showcase() {
           </Table>
         </Section>
 
-        <Section title="Tabs">
+        <Section title={t("tabs")}>
           <Tabs defaultValue="comments">
             <TabsList>
-              <TabsTrigger value="comments">Comments</TabsTrigger>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="comments">{t("comments")}</TabsTrigger>
+              <TabsTrigger value="activity">{t("activity")}</TabsTrigger>
             </TabsList>
             <TabsContent value="comments" className="pt-3 text-muted-foreground">
-              Comments go here.
+              {t("commentsGoHere")}
             </TabsContent>
             <TabsContent value="activity" className="pt-3 text-muted-foreground">
-              Activity log goes here.
+              {t("activityGoesHere")}
             </TabsContent>
           </Tabs>
         </Section>
 
-        <Section title="Overlays">
+        <Section title={t("overlays")}>
           <div className="flex flex-wrap items-center gap-2">
             <Dialog>
               <DialogTrigger asChild>
-                <Button variant="secondary">Dialog</Button>
+                <Button variant="secondary">{t("dialog")}</Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Archive project?</DialogTitle>
-                  <DialogDescription>The project and its issues become read-only. You can restore it later.</DialogDescription>
+                  <DialogTitle>{t("archiveProjectTitle")}</DialogTitle>
+                  <DialogDescription>{t("archiveProjectDescription")}</DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
-                  <Button variant="secondary">Cancel</Button>
-                  <Button variant="destructive">Archive</Button>
+                  <Button variant="secondary">{t("cancel")}</Button>
+                  <Button variant="destructive">{t("archive")}</Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="secondary">Issue panel (sheet)</Button>
+                <Button variant="secondary">{t("issuePanelSheet")}</Button>
               </SheetTrigger>
               <SheetContent>
                 <SheetHeader>
-                  <SheetTitle>ENG-38 Six-box code input</SheetTitle>
-                  <SheetDescription>Side panel at about 60% width.</SheetDescription>
+                  <SheetTitle>{t("sheetTitle")}</SheetTitle>
+                  <SheetDescription>{t("sheetDescription")}</SheetDescription>
                 </SheetHeader>
               </SheetContent>
             </Sheet>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="secondary">Menu</Button>
+                <Button variant="secondary">{t("menu")}</Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem>Copy link</DropdownMenuItem>
-                <DropdownMenuItem>Move to sprint</DropdownMenuItem>
+                <DropdownMenuItem>{t("copyLink")}</DropdownMenuItem>
+                <DropdownMenuItem>{t("moveToSprint")}</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
+                <DropdownMenuItem variant="destructive">{t("delete")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="secondary">Popover</Button>
+                <Button variant="secondary">{t("popover")}</Button>
               </PopoverTrigger>
-              <PopoverContent>Link issue search goes here.</PopoverContent>
+              <PopoverContent>{t("popoverContent")}</PopoverContent>
             </Popover>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost">Tooltip</Button>
+                <Button variant="ghost">{t("tooltip")}</Button>
               </TooltipTrigger>
-              <TooltipContent>Copy key (Y)</TooltipContent>
+              <TooltipContent>{t("copyKey")}</TooltipContent>
             </Tooltip>
             <Button
               variant="secondary"
-              onClick={() => toast.success("Issue created", { action: { label: "Undo", onClick: () => undefined } })}
+              onClick={() => toast.success(t("issueCreated"), { action: { label: t("undo"), onClick: () => undefined } })}
             >
-              Toast
+              {t("toast")}
             </Button>
           </div>
         </Section>
 
-        <Section title="Empty and loading">
-          <EmptyState title="No issues match these filters" action={<Button variant="secondary">Clear filters</Button>} />
+        <Section title={t("emptyAndLoading")}>
+          <EmptyState title={t("noIssuesMatch")} action={<Button variant="secondary">{t("clearFilters")}</Button>} />
           <div className="grid grid-cols-1 gap-2">
             <Skeleton className="h-8" />
             <Skeleton className="h-8" />
@@ -257,7 +260,7 @@ export default function Showcase() {
         <GenericShowcase />
         <IssuesShowcase />
         <BoardShowcase />
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading wiki demos…</p>}>
+        <Suspense fallback={<p className="text-sm text-muted-foreground">{t("loadingWikiDemos")}</p>}>
           <WikiShowcase />
         </Suspense>
         <NotificationsHomeShowcase />

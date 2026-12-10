@@ -14,6 +14,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction } from "@/app/actions/issues";
@@ -62,12 +63,7 @@ const collisionDetection: CollisionDetection = (args) => {
   return pointer.length > 0 ? pointer : closestCorners(args);
 };
 
-const COLUMNS: { status: StatusKey; name: string }[] = [
-  { status: "todo", name: "To do" },
-  { status: "in_progress", name: "In progress" },
-  { status: "done", name: "Done" },
-];
-const STATUS_LABEL: Record<StatusKey, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
+const COLUMNS: StatusKey[] = ["todo", "in_progress", "done"];
 const DEFAULT_FILTERS: BoardFilters = {
   query: "",
   assigneeId: "",
@@ -93,6 +89,10 @@ export function BoardContent({
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useTranslations("boardPage");
+  const te = useTranslations("enums");
+  const ti = useTranslations("issues");
+  const ts = useTranslations("shell");
   const [items, setItems] = useState<IssueView[]>(issues);
   const [filters, setFilters] = useState<BoardFilters>({ ...DEFAULT_FILTERS, epic: initialEpic ?? "" });
   const [selected, setSelected] = useState<string | null>(selectedKey);
@@ -103,6 +103,8 @@ export function BoardContent({
 
   useEffect(() => setItems(issues), [issues]);
   useEffect(() => setSelected(selectedKey), [selectedKey]);
+
+  const statusName = (status: StatusKey) => te(`issueStatus.${status}`);
 
   const visible = items.filter((issue) => {
     const query = filters.query.trim().toLowerCase();
@@ -143,7 +145,7 @@ export function BoardContent({
       toast.error(result.error.message);
       return;
     }
-    toast.success(`${key} moved to ${STATUS_LABEL[status]}`);
+    toast.success(t("movedTo", { key, status: statusName(status) }));
   };
 
   const endDrag = ({ active, over }: DragEndEvent) => {
@@ -153,7 +155,7 @@ export function BoardContent({
     if (!dragged) return;
     const target = String(over.id);
     const overIssue = items.find((issue) => issue.id === target);
-    const status = COLUMNS.find((column) => column.status === target)?.status ?? overIssue?.status;
+    const status = COLUMNS.find((column) => column === target) ?? overIssue?.status;
     if (!status) return;
     const previous = items;
     setItems((prev) => {
@@ -173,7 +175,7 @@ export function BoardContent({
     void persistStatus(dragged, status, previous);
   };
 
-  const renderColumn = ({ status, name }: { status: StatusKey; name: string }) => {
+  const renderColumn = (status: StatusKey) => {
     const list = visible.filter((issue) => issue.status === status);
     const groups: { label: string; items: IssueView[] }[] = [];
     if (filters.groupBy === "none") {
@@ -181,7 +183,7 @@ export function BoardContent({
     } else {
       const byKey = new Map<string, IssueView[]>();
       for (const issue of list) {
-        const key = filters.groupBy === "assignee" ? (issue.assignee?.name ?? "Unassigned") : issue.epicTitle || "No epic";
+        const key = filters.groupBy === "assignee" ? (issue.assignee?.name ?? ti("unassigned")) : issue.epicTitle || t("noEpic");
         byKey.set(key, [...(byKey.get(key) ?? []), issue]);
       }
       for (const [label, groupItems] of byKey) groups.push({ label, items: groupItems });
@@ -191,7 +193,7 @@ export function BoardContent({
       <BoardColumn
         key={status}
         id={status}
-        name={name}
+        name={statusName(status)}
         status={status}
         count={list.length}
         points={list.reduce((sum, issue) => sum + issue.points, 0)}
@@ -239,7 +241,7 @@ export function BoardContent({
         </SortableContext>
         {list.length === 0 ? (
           <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-            Drop issues here
+            {t("dropIssues")}
           </div>
         ) : null}
       </BoardColumn>
@@ -267,10 +269,10 @@ export function BoardContent({
         />
         {items.length === 0 ? (
           <EmptyState
-            title="No issues yet. Create one to start the board."
+            title={t("noIssues")}
             action={
               <Button type="button" onClick={() => setCreateStatus("todo")}>
-                Create issue
+                {ts("createIssue")}
               </Button>
             }
           />

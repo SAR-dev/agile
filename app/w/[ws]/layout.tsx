@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import type * as React from "react";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { findUserById } from "@/lib/auth/user";
@@ -17,9 +18,10 @@ export default async function WorkspaceLayout({ params, children }: { params: Pr
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
 
-  const [workspace, user] = await Promise.all([
+  const [workspace, user, te] = await Promise.all([
     workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound()),
     findUserById(ctx.userId),
+    getTranslations("enums"),
   ]);
 
   return (
@@ -31,7 +33,7 @@ export default async function WorkspaceLayout({ params, children }: { params: Pr
         initials: workspace.name.slice(0, 2).toUpperCase(),
         role: workspace.role,
       }}
-      user={{ id: ctx.userId, name: user?.name ?? "Member" }}
+      user={{ id: ctx.userId, name: user?.name ?? te("workspaceRole.member") }}
     >
       {children}
     </WorkspaceShell>

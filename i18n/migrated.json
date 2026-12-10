@@ -10,5 +10,6 @@
   "components/board",
   "app/admin",
   "components/wiki",
-  "components/issues"
+  "components/issues",
+  "app"
 ]

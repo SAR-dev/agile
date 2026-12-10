@@ -2,6 +2,7 @@
 
 import { Star } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { toggleStarAction } from "@/app/actions/projects";
@@ -9,7 +10,6 @@ import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageCard } from "@/components/wiki/page-card";
 import { SpaceCard } from "@/components/wiki/space-card";
-import { pluralize } from "@/lib/format/plural";
 import { cn } from "@/lib/utils";
 import { type PageItem, type SpaceItem, WikiHomeActions } from "./wiki-home-actions";
 
@@ -29,6 +29,8 @@ const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foregr
 
 export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, drafts, currentUserName, isOwner }: WikiHomeClientProps) {
   const router = useRouter();
+  const t = useTranslations("wikiHome");
+  const nav = useTranslations("nav");
   const [stars, setStars] = React.useState<ReadonlySet<string>>(
     () => new Set(spaces.filter((space) => space.starred).map((space) => space.id)),
   );
@@ -49,7 +51,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
       else next.delete(space.id);
       return next;
     });
-    toast.success(result.data.starred ? `Starred ${space.name}` : `Removed ${space.name} from starred`);
+    toast.success(result.data.starred ? t("starredToast", { name: space.name }) : t("unstarredToast", { name: space.name }));
   };
 
   const openSpace = (spaceKey: string) => router.push(`/w/${workspaceSlug}/wiki/${spaceKey}`);
@@ -64,15 +66,15 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
-        title="Wiki"
-        meta={pluralize(spaces.length, "space")}
+        title={nav("wiki")}
+        meta={t("spaceCount", { count: spaces.length })}
         actions={
           <WikiHomeActions workspaceSlug={workspaceSlug} workspaceId={workspaceId} spaces={spaces} pages={pages} isOwner={isOwner} />
         }
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>Spaces</h2>
+        <h2 className={SECTION_TITLE}>{t("spaces")}</h2>
         {spaces.length ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {spaces.map((space) => (
@@ -87,7 +89,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
                 />
                 <button
                   type="button"
-                  aria-label={stars.has(space.id) ? `Unstar ${space.name}` : `Star ${space.name}`}
+                  aria-label={stars.has(space.id) ? t("unstar", { name: space.name }) : t("star", { name: space.name })}
                   aria-pressed={stars.has(space.id)}
                   onClick={() => toggleStar(space)}
                   className="absolute top-3 right-11 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -98,13 +100,13 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
             ))}
           </div>
         ) : (
-          <EmptyState title="No spaces yet." />
+          <EmptyState title={t("noSpaces")} />
         )}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="flex flex-col gap-2">
-          <h2 className={SECTION_TITLE}>Starred</h2>
+          <h2 className={SECTION_TITLE}>{t("starred")}</h2>
           {starredSpaces.length ? (
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
               {starredSpaces.map((space) => (
@@ -121,11 +123,11 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
               ))}
             </div>
           ) : (
-            <EmptyState title="Star a space to find it quickly." />
+            <EmptyState title={t("starHint")} />
           )}
         </section>
         <section className="flex flex-col gap-2">
-          <h2 className={SECTION_TITLE}>My drafts</h2>
+          <h2 className={SECTION_TITLE}>{t("myDrafts")}</h2>
           {drafts.length ? (
             <div className="grid gap-3">
               {drafts.map((draft) => (
@@ -140,13 +142,13 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
               ))}
             </div>
           ) : (
-            <EmptyState title="Unpublished edits from the editor show up here." />
+            <EmptyState title={t("draftsHint")} />
           )}
         </section>
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>Recently updated pages</h2>
+        <h2 className={SECTION_TITLE}>{t("recentlyUpdated")}</h2>
         {recentPages.length ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {recentPages.map((page) => (
@@ -162,7 +164,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
             ))}
           </div>
         ) : (
-          <EmptyState title="Pages you update will show up here." />
+          <EmptyState title={t("recentHint")} />
         )}
       </section>
     </div>

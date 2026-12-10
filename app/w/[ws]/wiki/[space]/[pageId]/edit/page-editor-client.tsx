@@ -74,7 +74,12 @@ type PageEditorClientProps = {
 export function PageEditorClient(props: PageEditorClientProps) {
   const { workspaceSlug, workspaceId, spaceKey, spaceName, pageId } = props;
   const router = useRouter();
-  const t = useTranslations("ai");
+  const t = useTranslations("wikiPage");
+  const tw = useTranslations("wiki");
+  const tai = useTranslations("ai");
+  const te = useTranslations("editor");
+  const terr = useTranslations("errors");
+  const tc = useTranslations("common");
   const [aiDialog, setAiDialog] = React.useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
   const [title, setTitle] = React.useState(props.title);
   const [saveState, setSaveState] = React.useState<DraftSaveState>("saved");
@@ -133,17 +138,17 @@ export function PageEditorClient(props: PageEditorClientProps) {
       workspaceId,
       spaceKey,
       pageId,
-      title: titleRef.current.trim() || "Untitled page",
+      title: titleRef.current.trim() || tc("untitledPage"),
       contentJson: current.getJSON(),
       baseVersionId: props.baseVersionId,
     });
     if (!result.ok) {
       setSaveState("unsaved");
-      toast.error(result.error?.message ?? "Draft could not be saved");
+      toast.error(result.error?.message ?? t("draftSaveFailed"));
       return;
     }
     setSaveState("saved");
-  }, [workspaceId, spaceKey, pageId, props.baseVersionId]);
+  }, [workspaceId, spaceKey, pageId, props.baseVersionId, t, tc]);
 
   const markChanged = React.useCallback(() => {
     window.clearTimeout(timer.current);
@@ -160,7 +165,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         workspaceId,
         spaceKey,
         pageId,
-        title: title.trim() || "Untitled page",
+        title: title.trim() || tc("untitledPage"),
         contentJson: current.getJSON(),
         message: versionMessage.trim() || null,
         baseVersionId: props.baseVersionId,
@@ -169,7 +174,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
       setPublishOpen(false);
       setVersionMessage("");
       if (!result.ok) {
-        toast.error(result.error?.message ?? "Something went wrong");
+        toast.error(result.error?.message ?? terr("internal"));
         return;
       }
       window.clearTimeout(timer.current);
@@ -181,31 +186,31 @@ export function PageEditorClient(props: PageEditorClientProps) {
         return;
       }
       setConflict(false);
-      toast.success(`Published v${result.data.versionNumber}`);
+      toast.success(t("publishedVersion", { version: result.data.versionNumber }));
       router.push(`${base}/${pageId}`);
     },
-    [base, workspaceId, spaceKey, pageId, title, versionMessage, props.baseVersionId, router],
+    [base, workspaceId, spaceKey, pageId, title, versionMessage, props.baseVersionId, router, t, tc, terr],
   );
 
   const discardDraft = async () => {
     setDiscardOpen(false);
     const result = await discardDraftAction({ workspaceId, spaceKey, pageId });
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
     window.clearTimeout(timer.current);
     editorRef.current?.commands.setContent(publishedHtml);
     setTitle(props.title);
     setSaveState("saved");
-    toast.success("Draft discarded");
+    toast.success(t("draftDiscarded"));
     router.refresh();
   };
 
   return (
     <div className="flex gap-5 p-5">
       <aside className="hidden w-48 shrink-0 lg:block">
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Pages</p>
+        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{tw("pageTreeAria")}</p>
         <SpaceTreeClient
           workspaceSlug={workspaceSlug}
           workspaceId={workspaceId}
@@ -232,26 +237,26 @@ export function PageEditorClient(props: PageEditorClientProps) {
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage>Edit</BreadcrumbPage>
+              <BreadcrumbPage>{t("edit")}</BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
 
         <PageHeader
-          title={title.trim() || "Untitled page"}
+          title={title.trim() || tc("untitledPage")}
           meta={
             <span className="flex items-center gap-2">
-              <span>Editing</span>
-              <DraftSavedIndicator state={saveState} savedAt="just now" />
-              <span>· v{props.version}</span>
+              <span>{t("editing")}</span>
+              <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} />
+              <span>{t("versionShort", { version: props.version })}</span>
             </span>
           }
           actions={
             <>
               <Button variant="secondary" onClick={() => setDiscardOpen(true)}>
-                <Trash2 className="size-4" /> Discard draft
+                <Trash2 className="size-4" /> {t("discardDraft")}
               </Button>
-              <Button onClick={() => setPublishOpen(true)}>Publish</Button>
+              <Button onClick={() => setPublishOpen(true)}>{t("publish")}</Button>
             </>
           }
         />
@@ -270,16 +275,16 @@ export function PageEditorClient(props: PageEditorClientProps) {
 
         {props.hasDraft ? (
           <Alert variant="info">
-            <AlertDescription>You resumed an unsaved draft. The published page stays unchanged until you publish.</AlertDescription>
+            <AlertDescription>{t("resumedDraft")}</AlertDescription>
           </Alert>
         ) : null}
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="page-title">Page title</Label>
+          <Label htmlFor="page-title">{t("pageTitle")}</Label>
           <Input
             id="page-title"
-            aria-label="Page title"
-            placeholder="Untitled page"
+            aria-label={t("pageTitle")}
+            placeholder={tc("untitledPage")}
             value={title}
             onChange={(event) => {
               setTitle(event.target.value);
@@ -300,13 +305,13 @@ export function PageEditorClient(props: PageEditorClientProps) {
               const view = await uploadFile({ pageId }, file);
               return view.downloadUrl;
             } catch {
-              toast.error("Image upload failed");
+              toast.error(te("imageUploadFailed"));
               return null;
             }
           }}
           ai={
             props.aiEnabled
-              ? { enabled: true, label: t("summary.button"), onGenerate: (currentText) => setAiDialog({ open: true, currentText }) }
+              ? { enabled: true, label: tai("summary.button"), onGenerate: (currentText) => setAiDialog({ open: true, currentText }) }
               : undefined
           }
         />
@@ -316,7 +321,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
           onOpenChange={(open) => setAiDialog((current) => ({ ...current, open }))}
           onInsert={insertAiDraft}
           onReplace={replaceAiDraft}
-          labels={{ title: t("summary.button"), description: t("summary.description"), generate: t("summary.generate") }}
+          labels={{ title: tai("summary.button"), description: tai("summary.description"), generate: tai("summary.generate") }}
           request={({ currentText, instruction }) =>
             assistPageSummaryAction({
               workspaceId,
@@ -330,7 +335,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         <EditorNodes editor={editor} />
 
         <Alert variant="info">
-          <AlertDescription>Select text for quick formatting, or paste and drag images into the editor.</AlertDescription>
+          <AlertDescription>{t("formattingHint")}</AlertDescription>
         </Alert>
       </div>
 
@@ -338,24 +343,24 @@ export function PageEditorClient(props: PageEditorClientProps) {
         <DialogContent>
           <div className="flex flex-col gap-4">
             <DialogHeader>
-              <DialogTitle>Publish version {props.version + 1}</DialogTitle>
-              <DialogDescription>Add a short note so readers can follow what changed.</DialogDescription>
+              <DialogTitle>{t("publishVersion", { version: props.version + 1 })}</DialogTitle>
+              <DialogDescription>{t("publishDescription")}</DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="version-message">Version message (optional)</Label>
+              <Label htmlFor="version-message">{t("versionMessage")}</Label>
               <Textarea
                 id="version-message"
-                placeholder="Clarify session lifetime"
+                placeholder={t("versionMessagePlaceholder")}
                 value={versionMessage}
                 onChange={(event) => setVersionMessage(event.target.value)}
               />
             </div>
             <DialogFooter>
               <Button type="button" variant="secondary" onClick={() => setPublishOpen(false)}>
-                Cancel
+                {t("cancel")}
               </Button>
               <Button disabled={publishing} onClick={() => void publish(false)}>
-                {publishing ? "Publishing…" : "Publish"}
+                {publishing ? t("publishing") : t("publish")}
               </Button>
             </DialogFooter>
           </div>
@@ -365,16 +370,16 @@ export function PageEditorClient(props: PageEditorClientProps) {
       <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard this draft?</AlertDialogTitle>
-            <AlertDialogDescription>Your unpublished edits will be removed. The published page stays unchanged.</AlertDialogDescription>
+            <AlertDialogTitle>{t("discardTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("discardDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => void discardDraft()}
             >
-              Discard draft
+              {t("discardDraft")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

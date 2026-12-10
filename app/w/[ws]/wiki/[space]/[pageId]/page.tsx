@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import * as attachmentsService from "@/lib/attachments/service";
 import { formatDate } from "@/lib/format/date";
@@ -22,6 +23,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
     attachmentsService.listForPage(ctx, pageId).catch(() => [] as attachmentsService.AttachmentView[]),
     wikiService.listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as wikiService.PageCommentView[]),
   ]);
+  const [nav, tc, locale] = await Promise.all([getTranslations("nav"), getTranslations("common"), getLocale()]);
 
   const base = `/w/${ws}/wiki/${space.key}`;
   const breadcrumb = [
@@ -32,7 +34,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, "Wiki", space.name]} />
+      <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name]} />
       <PageViewClient
         workspaceSlug={ws}
         workspaceId={workspace.id}
@@ -43,8 +45,8 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         title={page.title}
         contentJson={page.contentJson}
         version={page.versionNumber ?? 0}
-        editor={page.editor?.name ?? "Unknown"}
-        updated={formatDate(page.updatedAt)}
+        editor={page.editor?.name ?? tc("unknown")}
+        updated={formatDate(page.updatedAt, locale)}
         archived={page.archived}
         canEdit={page.canEdit}
         canManage={space.access === "admin"}

@@ -1,6 +1,7 @@
 import { ExternalLink, ListFilter } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { EpicRow } from "@/components/board/epic-row";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
@@ -8,7 +9,6 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
-import { pluralize } from "@/lib/format/plural";
 import { type IssueSummary, listIssues } from "@/lib/issues/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -34,7 +34,7 @@ function count(value: unknown): number {
 }
 
 /** Normalize a service row into the plain shape the epic rows render. */
-function toView(issue: IssueSummary): IssueView {
+function toView(issue: IssueSummary, labels: { untitled: string; unassigned: string }): IssueView {
   const r = row(issue);
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
@@ -46,11 +46,11 @@ function toView(issue: IssueSummary): IssueView {
     id: str(r.id),
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
-    title: str(r.title, "Untitled"),
+    title: str(r.title, labels.untitled),
     type: type === "story" || type === "bug" || type === "epic" ? type : "task",
     status: status === "in_progress" || status === "done" ? status : "todo",
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
-    assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, "Unassigned")) } : null,
+    assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
     labels: [],
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
@@ -68,7 +68,15 @@ export default async function EpicsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const issues = (await listIssues(ctx, workspace.id, project.key)).map(toView);
+  const [t, nav, tc, ti] = await Promise.all([
+    getTranslations("epics"),
+    getTranslations("nav"),
+    getTranslations("common"),
+    getTranslations("issues"),
+  ]);
+  const issues = (await listIssues(ctx, workspace.id, project.key)).map((issue) =>
+    toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }),
+  );
 
   const byEpic = new Map<string, IssueView[]>();
   for (const issue of issues) {
@@ -87,18 +95,15 @@ export default async function EpicsPage({ params }: Props) {
 
   return (
     <>
-      <ShellBreadcrumb items={[workspace.name, project.key, "Epics"]} />
+      <ShellBreadcrumb items={[workspace.name, project.key, nav("epics")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
-          title="Epics"
-          meta={pluralize(epics.length, "epic")}
+          title={nav("epics")}
+          meta={t("epicCount", { count: epics.length })}
           actions={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />}
         />
         {epics.length === 0 ? (
-          <EmptyState
-            title="No epics yet. Add an epic to group related issues."
-            action={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />}
-          />
+          <EmptyState title={t("empty")} action={<CreateEpicButton workspaceId={workspace.id} projectKey={project.key} />} />
         ) : (
           <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
             {epics.map((epic) => (
@@ -127,13 +132,13 @@ export default async function EpicsPage({ params }: Props) {
                   {epic.owner ? <UserAvatar id={epic.owner.id} name={epic.owner.name} className="size-5" /> : null}
                   <ListFilter className="size-4 text-muted-foreground" aria-hidden="true" />
                   <span className="text-xs text-muted-foreground">
-                    {epic.childDone}/{epic.childTotal} children done
+                    {t("childrenDone", { done: epic.childDone, total: epic.childTotal })}
                   </span>
                   <Button asChild variant="link" size="sm">
-                    <Link href={`/w/${ws}/p/${project.key}/board?epic=${encodeURIComponent(epic.title)}`}>Board</Link>
+                    <Link href={`/w/${ws}/p/${project.key}/board?epic=${encodeURIComponent(epic.title)}`}>{nav("board")}</Link>
                   </Button>
                   <Button asChild variant="link" size="sm">
-                    <Link href={`/w/${ws}/p/${project.key}/backlog?epic=${encodeURIComponent(epic.title)}`}>Backlog</Link>
+                    <Link href={`/w/${ws}/p/${project.key}/backlog?epic=${encodeURIComponent(epic.title)}`}>{nav("backlog")}</Link>
                   </Button>
                 </div>
               </div>

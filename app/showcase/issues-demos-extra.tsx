@@ -1,6 +1,7 @@
 "use client";
 
 import { AtSign } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { type ActivityEvent, ActivityLog, ActivityLogItem } from "@/components/issues/activity-log";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
@@ -54,51 +55,52 @@ const demoEvents: ActivityEvent[] = [
 
 /** Remaining issue demos: discussion, history and attachments. */
 export function IssuesShowcaseExtra() {
+  const t = useTranslations("showcase.issuesExtra");
   return (
     <>
-      <Section title="Comments">
+      <Section title={t("sectionComments")}>
         <div className="max-w-2xl">
           <CommentComposer
-            onSubmit={(body) => toast.success("Comment added", { description: body.slice(0, 60) })}
-            onAttach={(files) => toast.success(`${files.length} file(s) attached`)}
+            onSubmit={(body) => toast.success(t("commentAdded"), { description: body.slice(0, 60) })}
+            onAttach={(files) => toast.success(t("filesAttached", { count: files.length }))}
           />
           <div className="mt-3 flex flex-col">
             {demoComments.map((comment) => (
               <CommentItem
                 key={comment.id}
                 comment={comment}
-                onReply={(body) => toast.success("Reply added", { description: body.slice(0, 60) })}
-                onEdit={() => toast.success("Edit comment")}
-                onDelete={() => toast.success("Comment deleted")}
-                onReact={(emoji) => toast.success(`Reacted ${emoji}`)}
+                onReply={(body) => toast.success(t("replyAdded"), { description: body.slice(0, 60) })}
+                onEdit={() => toast.success(t("editComment"))}
+                onDelete={() => toast.success(t("commentDeleted"))}
+                onReact={(emoji) => toast.success(t("reacted", { emoji }))}
               />
             ))}
           </div>
-          <MentionPopover onSelect={(user) => toast.success(`Mentioned ${user.name}`)}>
+          <MentionPopover onSelect={(user) => toast.success(t("mentioned", { name: user.name }))}>
             <Button type="button" variant="secondary" size="sm">
-              <AtSign className="size-4" /> Mention
+              <AtSign className="size-4" /> {t("mention")}
             </Button>
           </MentionPopover>
         </div>
       </Section>
-      <Section title="Activity">
+      <Section title={t("sectionActivity")}>
         <div className="max-w-xl">
           <ActivityLogItem event={demoEvents[0]} />
           <ActivityLog events={demoEvents} />
         </div>
       </Section>
-      <Section title="Attachments">
+      <Section title={t("sectionAttachments")}>
         <div className="flex max-w-2xl flex-col gap-3">
-          <AttachmentDropzone onFiles={(files) => toast.success(`${files.length} file(s) queued`)} />
-          <AttachmentGrid attachments={demoAttachments} onOpen={(item) => toast.success(`Preview ${item.name}`)} />
+          <AttachmentDropzone onFiles={(files) => toast.success(t("filesQueued", { count: files.length }))} />
+          <AttachmentGrid attachments={demoAttachments} onOpen={(item) => toast.success(t("preview", { name: item.name }))} />
           <div className="rounded-lg border border-border bg-card px-2">
             {demoAttachments.map((item) => (
               <AttachmentRow
                 key={item.id}
                 attachment={item}
-                onOpen={() => toast.success(`Open ${item.name}`)}
-                onDownload={() => toast.success(`Download ${item.name}`)}
-                onDelete={() => toast.success(`Delete ${item.name}`)}
+                onOpen={() => toast.success(t("open", { name: item.name }))}
+                onDownload={() => toast.success(t("download", { name: item.name }))}
+                onDelete={() => toast.success(t("delete", { name: item.name }))}
               />
             ))}
           </div>
@@ -106,10 +108,10 @@ export function IssuesShowcaseExtra() {
             items={demoLightboxItems}
             trigger={
               <Button type="button" variant="secondary" size="sm">
-                Open preview
+                {t("openPreview")}
               </Button>
             }
-            onDownload={(item) => toast.success(`Download ${item.name}`)}
+            onDownload={(item) => toast.success(t("download", { name: item.name }))}
           />
         </div>
       </Section>

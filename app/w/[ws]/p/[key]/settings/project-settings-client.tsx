@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -42,6 +43,8 @@ type ProjectView = {
 
 type Props = { project: ProjectView; people: PersonOption[]; canArchive: boolean; workspaceId: string };
 
+const SPRINT_LENGTHS = [1, 2, 3, 4] as const;
+
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
     <section className="flex max-w-2xl flex-col gap-3 rounded-lg border border-border bg-card p-4">
@@ -56,12 +59,14 @@ function Section({ title, description, children }: { title: string; description:
 
 /** Project settings: general fields, labels, sprint defaults and the owner-only danger zone. */
 export function ProjectSettingsContent({ project, people, canArchive, workspaceId }: Props) {
+  const t = useTranslations("projectSettings");
+  const nav = useTranslations("nav");
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [lead, setLead] = useState(project.lead.id);
   const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
-  const [defaultLength, setDefaultLength] = useState("2 weeks");
+  const [defaultLength, setDefaultLength] = useState("2");
 
   const save = async () => {
     const result = await updateProjectSettingsAction({
@@ -72,7 +77,7 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       leadId: lead || null,
     });
     if (!result.ok) toast.error(result.error.message);
-    else toast.success("Project settings saved");
+    else toast.success(t("saved"));
   };
 
   const addLabel = async () => {
@@ -85,7 +90,7 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
     }
     setLabels((prev) => [...prev, { id: result.data.id, name: result.data.name, tone: "neutral" }]);
     setNewLabel("");
-    toast.success(`Label "${value}" added`);
+    toast.success(t("labelAdded", { name: value }));
   };
   const renameLabel = async (id: string, value: string) => {
     const result = await renameLabelAction({ workspaceId, projectKey: project.key, labelId: id, name: value });
@@ -94,7 +99,7 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       return;
     }
     setLabels((prev) => prev.map((label) => (label.id === id ? { ...label, name: value } : label)));
-    toast.success("Label renamed");
+    toast.success(t("labelRenamed"));
   };
   const deleteLabel = async (id: string) => {
     const result = await deleteLabelAction({ workspaceId, projectKey: project.key, labelId: id });
@@ -103,41 +108,41 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       return;
     }
     setLabels((prev) => prev.filter((label) => label.id !== id));
-    toast.success("Label deleted");
+    toast.success(t("labelDeleted"));
   };
 
   const archive = async () => {
     const result = await archiveProjectAction({ workspaceId, key: project.key });
     if (!result.ok) toast.error(result.error.message);
-    else toast.success("Project archived");
+    else toast.success(t("projectArchived"));
   };
 
   return (
     <Tabs defaultValue="general" className="flex flex-col gap-4">
       <TabsList>
-        <TabsTrigger value="general">General</TabsTrigger>
-        <TabsTrigger value="labels">Labels</TabsTrigger>
-        <TabsTrigger value="sprints">Sprint defaults</TabsTrigger>
-        <TabsTrigger value="danger">Danger zone</TabsTrigger>
+        <TabsTrigger value="general">{nav("general")}</TabsTrigger>
+        <TabsTrigger value="labels">{t("labels")}</TabsTrigger>
+        <TabsTrigger value="sprints">{t("sprintDefaults")}</TabsTrigger>
+        <TabsTrigger value="danger">{t("dangerZone")}</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
-        <Section title="General" description="The key is fixed once the project is created.">
+        <Section title={nav("general")} description={t("generalDescription")}>
           <div className="grid gap-1.5">
-            <Label htmlFor="project-name">Name</Label>
+            <Label htmlFor="project-name">{t("name")}</Label>
             <Input id="project-name" value={name} onChange={(event) => setName(event.target.value)} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="project-key">Key</Label>
+            <Label htmlFor="project-key">{t("key")}</Label>
             <Input id="project-key" value={project.key} readOnly className="font-mono text-muted-foreground" />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="project-description">Description</Label>
+            <Label htmlFor="project-description">{t("description")}</Label>
             <Textarea id="project-description" value={description} onChange={(event) => setDescription(event.target.value)} rows={3} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="project-lead">Lead</Label>
+            <Label htmlFor="project-lead">{t("lead")}</Label>
             <Select value={lead} onValueChange={setLead}>
-              <SelectTrigger id="project-lead" aria-label="Project lead">
+              <SelectTrigger id="project-lead" aria-label={t("projectLead")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -151,29 +156,29 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
           </div>
           <div className="flex justify-end">
             <Button type="button" onClick={save}>
-              Save changes
+              {t("saveChanges")}
             </Button>
           </div>
         </Section>
       </TabsContent>
       <TabsContent value="labels">
-        <Section title="Labels" description="Owners and members can add and rename labels in the prototype.">
+        <Section title={t("labels")} description={t("labelsDescription")}>
           <div className="flex gap-2">
             <Input
-              aria-label="New label name"
-              placeholder="New label"
+              aria-label={t("newLabelAria")}
+              placeholder={t("newLabelPlaceholder")}
               value={newLabel}
               onChange={(event) => setNewLabel(event.target.value)}
             />
             <Button type="button" onClick={addLabel} disabled={!newLabel.trim()}>
-              <Plus className="size-4" /> Add
+              <Plus className="size-4" /> {t("add")}
             </Button>
           </div>
           <ul className="divide-y divide-border rounded-lg border border-border">
             {labels.map((label) => (
               <li key={label.id} className="flex items-center gap-2 p-2">
                 <Input
-                  aria-label={`Rename ${label.name}`}
+                  aria-label={t("renameLabelAria", { name: label.name })}
                   value={label.name}
                   onChange={(event) =>
                     setLabels((prev) => prev.map((item) => (item.id === label.id ? { ...item, name: event.target.value } : item)))
@@ -181,14 +186,14 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
                   className="max-w-xs"
                 />
                 <Button type="button" variant="secondary" size="sm" onClick={() => renameLabel(label.id, label.name)}>
-                  Rename
+                  {t("rename")}
                 </Button>
                 <div className="flex-1" />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Delete ${label.name}`}
+                  aria-label={t("deleteLabelAria", { name: label.name })}
                   onClick={() => deleteLabel(label.id)}
                 >
                   <Trash2 className="size-4 text-destructive" />
@@ -199,25 +204,28 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
         </Section>
       </TabsContent>
       <TabsContent value="sprints">
-        <Section title="Sprint defaults" description="Used when a sprint is created from the backlog.">
+        <Section title={t("sprintDefaults")} description={t("sprintDefaultsDescription")}>
           <div className="grid max-w-xs gap-1.5">
-            <Label htmlFor="sprint-length">Default sprint length</Label>
+            <Label htmlFor="sprint-length">{t("defaultSprintLength")}</Label>
             <Select value={defaultLength} onValueChange={setDefaultLength}>
-              <SelectTrigger id="sprint-length" aria-label="Default sprint length">
+              <SelectTrigger id="sprint-length" aria-label={t("defaultSprintLength")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {["1 week", "2 weeks", "3 weeks", "4 weeks"].map((length) => (
-                  <SelectItem key={length} value={length}>
-                    {length}
+                {SPRINT_LENGTHS.map((weeks) => (
+                  <SelectItem key={weeks} value={String(weeks)}>
+                    {t("weeks", { count: weeks })}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="flex justify-end">
-            <Button type="button" onClick={() => toast.success(`Default sprint length set to ${defaultLength}`)}>
-              Save defaults
+            <Button
+              type="button"
+              onClick={() => toast.success(t("defaultLengthSet", { length: t("weeks", { count: Number(defaultLength) }) }))}
+            >
+              {t("saveDefaults")}
             </Button>
           </div>
         </Section>
@@ -225,33 +233,31 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       <TabsContent value="danger">
         <section className="flex max-w-2xl flex-col gap-2 rounded-lg border border-destructive/40 bg-card p-4">
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <AlertTriangle className="size-4 text-destructive" /> Danger zone
+            <AlertTriangle className="size-4 text-destructive" /> {t("dangerZone")}
           </h2>
-          <p className="text-xs text-muted-foreground">Archiving makes this project read-only until it is restored.</p>
+          <p className="text-xs text-muted-foreground">{t("archiveDescription")}</p>
           {canArchive ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button type="button" variant="destructive" className="w-fit">
-                  Archive project
+                  {t("archiveProject")}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Archive {project.name}?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Issues stay in place but nobody can edit them until the project is restored.
-                  </AlertDialogDescription>
+                  <AlertDialogTitle>{t("archiveTitle", { name: project.name })}</AlertDialogTitle>
+                  <AlertDialogDescription>{t("archiveBody")}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
                   <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={archive}>
-                    Archive
+                    {t("archive")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
           ) : (
-            <p className="text-xs text-muted-foreground">Only workspace owners can archive this project.</p>
+            <p className="text-xs text-muted-foreground">{t("onlyOwnersArchive")}</p>
           )}
         </section>
       </TabsContent>

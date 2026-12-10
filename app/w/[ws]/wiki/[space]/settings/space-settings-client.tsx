@@ -2,6 +2,7 @@
 
 import { Archive, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import {
@@ -51,6 +52,10 @@ const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foregr
 export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
   const { workspaceSlug, workspaceId, spaceKey, canManage } = props;
   const router = useRouter();
+  const t = useTranslations("spaceSettings");
+  const tw = useTranslations("wiki");
+  const tn = useTranslations("nav");
+  const terr = useTranslations("errors");
   const [name, setName] = React.useState(props.spaceName);
   const [description, setDescription] = React.useState(props.description);
   const [icon, setIcon] = React.useState(props.icon);
@@ -77,30 +82,30 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     });
     setSaving(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
-    toast.success("Space settings saved");
+    toast.success(t("settingsSaved"));
     router.refresh();
   };
 
   const setMemberRole = async (id: string, role: AccessRole) => {
     const result = await setSpaceMemberAction({ workspaceId, spaceKey, userId: id, access: role });
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
-    toast.success("Access updated");
+    toast.success(t("accessUpdated"));
     router.refresh();
   };
 
   const removeMember = async (id: string) => {
     const result = await removeSpaceMemberAction({ workspaceId, spaceKey, userId: id });
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
-    toast.success("Member removed from space");
+    toast.success(t("memberRemoved"));
     router.refresh();
   };
 
@@ -109,10 +114,10 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     const result = await restorePageAction({ workspaceId, spaceKey, pageId });
     setBusyPageId(null);
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
-    toast.success(`Restored ${title}`);
+    toast.success(t("restoredPage", { title }));
     router.refresh();
   };
 
@@ -121,11 +126,11 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     const result = await archiveSpaceAction({ workspaceId, spaceKey });
     setArchiving(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
     setArchiveOpen(false);
-    toast.success("Space archived");
+    toast.success(t("spaceArchived"));
     router.push(`/w/${workspaceSlug}/wiki`);
   };
 
@@ -134,10 +139,10 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     const result = await restoreSpaceAction({ workspaceId, spaceKey });
     setRestoring(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
-    toast.success("Space restored");
+    toast.success(t("spaceRestored"));
     router.refresh();
   };
 
@@ -152,43 +157,43 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     });
     setCreatingTemplate(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? "Something went wrong");
+      toast.error(result.error?.message ?? terr("internal"));
       return;
     }
     setTemplateName("");
     setTemplateDescription("");
-    toast.success(`Template “${result.data.name}” created`);
+    toast.success(t("templateCreated", { name: result.data.name }));
     router.refresh();
   };
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-      <PageHeader title="Space settings" meta={spaceKey} />
+      <PageHeader title={t("title")} meta={spaceKey} />
 
       {!canManage ? (
         <Alert variant="info">
-          <AlertTitle>View-only access</AlertTitle>
-          <AlertDescription>You can read these settings, but a space admin or workspace owner must make changes.</AlertDescription>
+          <AlertTitle>{t("viewOnlyTitle")}</AlertTitle>
+          <AlertDescription>{t("viewOnlyDescription")}</AlertDescription>
         </Alert>
       ) : null}
 
       <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4">
-        <h2 className="text-lg font-semibold">General</h2>
+        <h2 className="text-lg font-semibold">{tn("general")}</h2>
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveGeneral(event)}>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="settings-name">Name</Label>
+            <Label htmlFor="settings-name">{t("name")}</Label>
             <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} disabled={!canManage} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="settings-key">Key</Label>
+            <Label htmlFor="settings-key">{t("key")}</Label>
             <Input id="settings-key" value={spaceKey} readOnly disabled />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="settings-icon">Icon (emoji)</Label>
+            <Label htmlFor="settings-icon">{t("icon")}</Label>
             <Input id="settings-icon" value={icon} onChange={(event) => setIcon(event.target.value)} disabled={!canManage} maxLength={4} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="settings-access">Default access for members</Label>
+            <Label htmlFor="settings-access">{t("defaultAccess")}</Label>
             <Select
               value={access}
               onValueChange={(value) => setAccess(value === "none" || value === "view" || value === "edit" ? value : "view")}
@@ -198,14 +203,14 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">No access</SelectItem>
-                <SelectItem value="view">Can view</SelectItem>
-                <SelectItem value="edit">Can edit</SelectItem>
+                <SelectItem value="none">{t("noAccess")}</SelectItem>
+                <SelectItem value="view">{tw("spaceRoleView")}</SelectItem>
+                <SelectItem value="edit">{tw("spaceRoleEdit")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="settings-description">Description</Label>
+            <Label htmlFor="settings-description">{t("description")}</Label>
             <Textarea
               id="settings-description"
               value={description}
@@ -215,26 +220,26 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
           </div>
           <div className="flex justify-end sm:col-span-2">
             <Button type="submit" disabled={!canManage || saving}>
-              {saving ? "Saving…" : "Save changes"}
+              {saving ? tw("saving") : t("saveChanges")}
             </Button>
           </div>
         </form>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>Access</h2>
+        <h2 className={SECTION_TITLE}>{t("access")}</h2>
         <SpaceAccessTable
           title={null}
           members={props.members}
           onChange={canManage ? (id: string, role: AccessRole) => void setMemberRole(id, role) : undefined}
           onRemove={canManage ? (id) => void removeMember(id) : undefined}
-          onInvite={canManage ? () => toast.info("Invites are managed from workspace settings → Members") : undefined}
+          onInvite={canManage ? () => toast.info(t("invitesManaged")) : undefined}
           className={canManage ? undefined : "pointer-events-none opacity-60"}
         />
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>Archived pages</h2>
+        <h2 className={SECTION_TITLE}>{t("archivedPages")}</h2>
         {props.archivedPages.length ? (
           <ul className="flex flex-col gap-1 rounded-lg border border-border bg-card p-2">
             {props.archivedPages.map((page) => (
@@ -247,20 +252,20 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
                   disabled={!canManage || busyPageId !== null}
                   onClick={() => void restorePage(page.id, page.title)}
                 >
-                  <RotateCcw className="size-4" /> Restore
+                  <RotateCcw className="size-4" /> {t("restore")}
                 </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <EmptyState title="No archived pages in this space." />
+          <EmptyState title={t("noArchivedPages")} />
         )}
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>Page templates</h2>
+        <h2 className={SECTION_TITLE}>{t("pageTemplates")}</h2>
         <form className="flex max-w-lg flex-col gap-2" onSubmit={(event) => void createTemplate(event)}>
-          <Label htmlFor="template-name">Template name</Label>
+          <Label htmlFor="template-name">{t("templateName")}</Label>
           <Input
             id="template-name"
             value={templateName}
@@ -268,7 +273,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
             required
             onChange={(event) => setTemplateName(event.target.value)}
           />
-          <Label htmlFor="template-description">Description</Label>
+          <Label htmlFor="template-description">{t("description")}</Label>
           <Input
             id="template-description"
             value={templateDescription}
@@ -277,32 +282,32 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
           />
           <div className="flex justify-end">
             <Button type="submit" size="sm" disabled={!canManage || creatingTemplate || !templateName.trim()}>
-              {creatingTemplate ? "Creating…" : "Create template"}
+              {creatingTemplate ? t("creating") : t("createTemplate")}
             </Button>
           </div>
         </form>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className={SECTION_TITLE}>Danger zone</h2>
+        <h2 className={SECTION_TITLE}>{t("dangerZone")}</h2>
         {props.archived ? (
           <Alert>
             <RotateCcw className="size-4" aria-hidden="true" />
-            <AlertTitle>This space is archived</AlertTitle>
+            <AlertTitle>{t("archivedTitle")}</AlertTitle>
             <AlertDescription>
-              Restore it to bring its pages back to the wiki tree.
+              {t("archivedBody")}
               <Button size="sm" className="mt-2" disabled={!canManage || restoring} onClick={() => void restoreSpace()}>
-                {restoring ? "Restoring…" : "Restore space"}
+                {restoring ? t("restoring") : t("restoreSpace")}
               </Button>
             </AlertDescription>
           </Alert>
         ) : (
           <Alert variant="destructive">
-            <AlertTitle>Archive this space</AlertTitle>
+            <AlertTitle>{t("archiveTitle")}</AlertTitle>
             <AlertDescription>
-              The space and its pages leave the wiki tree.
+              {t("archiveBody")}
               <Button variant="destructive" size="sm" className="mt-2" disabled={!canManage} onClick={() => setArchiveOpen(true)}>
-                Archive space
+                {t("archiveSpace")}
               </Button>
             </AlertDescription>
           </Alert>
@@ -312,17 +317,17 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Archive {props.spaceName}?</AlertDialogTitle>
-            <AlertDialogDescription>Members will no longer see this space. Its pages remain in history.</AlertDialogDescription>
+            <AlertDialogTitle>{t("archiveDialogTitle", { name: props.spaceName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("archiveDialogBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={archiving}
               onClick={() => void archiveSpace()}
             >
-              {archiving ? "Archiving…" : "Archive space"}
+              {archiving ? t("archiving") : t("archiveSpace")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
