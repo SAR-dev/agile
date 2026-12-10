@@ -29,7 +29,7 @@ The reasoning behind choices that are not obvious from the code. When a new deci
 
 ## Data and storage
 
-- **Postgres 16 + Drizzle.** Generated `tsvector` columns with GIN/trigram indexes implement search; no separate search service and no vector embeddings.
+- **Postgres 16 + Drizzle.** Generated `tsvector` columns with GIN/trigram indexes implement search; no separate search service and no vector embeddings. Japanese has no word boundaries for the `simple` configuration, so body matches also use `ILIKE` backed by `pg_trgm` GIN indexes (no extra extension or service).
 - **Fractional ranking.** `rank text COLLATE 'C'` with `rankBetween()` means moving an issue inserts between neighbours without renumbering the whole list.
 - **Soft delete** for issues, comments, pages and attachments; reads filter with `isNull(deletedAt)`. Activity is kept in `issue_events`.
 - **Sprint history is written on every move.** `sprint_issue_history` closes a row when an issue leaves a sprint, so completion and burndown are computed from history plus status events rather than guesses.

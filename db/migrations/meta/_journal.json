@@ -78,6 +78,13 @@
       "when": 1796858175762,
       "tag": "0010_workspace_ai_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796877641781,
+      "tag": "0011_japanese_search",
+      "breakpoints": true
     }
   ]
 }

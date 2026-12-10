@@ -532,7 +532,7 @@ Today an error's English `message` is returned verbatim by `runAction()`. The pl
 
 ### 9.9 Japanese content and search (not in scope)
 
-Search indexes text with `to_tsvector('simple', …)` and queries with `to_tsquery('simple', …)`. A run of Japanese characters without spaces or punctuation becomes one token, so searching for a word inside a Japanese sentence usually finds nothing. Translating the UI does not fix this, and Japanese users will notice. `pg_trgm` is already installed (`0000_extensions.sql`), so a later change could add a trigram or `ILIKE` fallback, or `pg_bigm`. It is not part of this plan; revisit after L3 based on feedback (decided).
+Search indexes text with `to_tsvector('simple', …)` and queries with `to_tsquery('simple', …)`. A run of Japanese characters without spaces or punctuation becomes one token, so searching for a word inside a Japanese sentence usually finds nothing. Translating the UI does not fix this, and Japanese users will notice. `pg_trgm` is already installed (`0000_extensions.sql`), so a later change could add a trigram or `ILIKE` fallback, or `pg_bigm`. Implemented after L3 with `pg_trgm`: the search service falls back to `ILIKE` on title and body, backed by trigram GIN indexes, so Japanese substrings match without a new extension or search service.
 
 ## 10. Tests
 
