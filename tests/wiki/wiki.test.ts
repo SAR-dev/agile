@@ -784,4 +784,16 @@ describe("wiki content validation (golden rule 5)", () => {
       createTemplateSchema.safeParse({ workspaceId: scope.workspaceId, name: "T", description: null, contentJson: badTemplate }).success,
     ).toBe(false);
   });
+
+  it("accepts panels with a known kind and rejects unknown kinds", () => {
+    const panel = {
+      type: "doc",
+      content: [
+        { type: "panel", attrs: { kind: "warning" }, content: [{ type: "paragraph", content: [{ type: "text", text: "careful" }] }] },
+      ],
+    };
+    expect(publishSchema.safeParse({ ...scope, title: "Doc", contentJson: panel, message: null, baseVersionId: null }).success).toBe(true);
+    const badPanel = { type: "doc", content: [{ type: "panel", attrs: { kind: "bogus" }, content: [{ type: "paragraph" }] }] };
+    expect(saveDraftSchema.safeParse({ ...scope, title: "Doc", contentJson: badPanel, baseVersionId: null }).success).toBe(false);
+  });
 });

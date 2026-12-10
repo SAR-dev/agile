@@ -34,6 +34,17 @@ describe("html to TipTap", () => {
     expect(json.content[4]).toMatchObject({ attrs: { language: "sql" }, content: [{ text: "select 1;" }] });
   });
 
+  it("maps panels and falls back to info for unknown kinds", () => {
+    const { json, warnings } = htmlToTiptap(
+      '<div data-panel="success" class="wiki-panel"><p>done</p></div><div data-panel="bogus"><p>careful</p></div><div><p>plain</p></div>',
+    );
+    expect(json.content[0]).toMatchObject({ type: "panel", attrs: { kind: "success" } });
+    expect(json.content[1]).toMatchObject({ type: "panel", attrs: { kind: "info" } });
+    expect(json.content[2]?.type).toBe("paragraph");
+    expect(warnings.map((warning) => warning.code)).toContain("panel.kind");
+    expect(descriptionJsonSchema.safeParse(json).success).toBe(true);
+  });
+
   it("keeps attachment images and drops images without a servable source", () => {
     const kept = htmlToTiptap(`<p><img src="${IMAGE}"></p>`);
     expect(kept.json.content[0]?.content?.[0]?.type).toBe("image");

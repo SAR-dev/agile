@@ -64,7 +64,11 @@ export function EditorNodes({ editor, className }: { editor?: Editor | null; cla
             current
               .chain()
               .focus()
-              .insertContent(`<blockquote><p>${t("calloutNote")}</p></blockquote>`)
+              .insertContent({
+                type: "panel",
+                attrs: { kind: "info" },
+                content: [{ type: "paragraph", content: [{ type: "text", text: t("calloutNote") }] }],
+              })
               .run(),
           )
         }

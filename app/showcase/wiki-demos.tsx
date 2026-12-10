@@ -183,6 +183,26 @@ export default function WikiShowcase() {
         </PageEditor>
       </Section>
 
+      <Section title={t("sectionPanels")}>
+        <div className="wiki-prose flex max-w-[760px] flex-col">
+          <div data-panel="info" className="wiki-panel">
+            <p>{t("panelInfo")}</p>
+          </div>
+          <div data-panel="note" className="wiki-panel">
+            <p>{t("panelNote")}</p>
+          </div>
+          <div data-panel="success" className="wiki-panel">
+            <p>{t("panelSuccess")}</p>
+          </div>
+          <div data-panel="warning" className="wiki-panel">
+            <p>{t("panelWarning")}</p>
+          </div>
+          <div data-panel="error" className="wiki-panel">
+            <p>{t("panelError")}</p>
+          </div>
+        </div>
+      </Section>
+
       <Section title={t("sectionOutline")}>
         <div className="flex flex-wrap gap-6">
           <Outline items={OUTLINE} activeId={outlineActive} onSelect={setOutlineActive} className="w-48" />

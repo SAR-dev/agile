@@ -6,6 +6,7 @@
  * allowlist tags and attributes and drop unsafe URLs (plan §8: "sanitize
  * rich text on render").
  */
+import { isPanelKind } from "@/lib/editor/validate-content";
 
 const ALLOWED_TAGS = new Set([
   "p",
@@ -36,6 +37,7 @@ const ALLOWED_TAGS = new Set([
   "td",
   "img",
   "input",
+  "div",
 ]);
 
 const ALLOWED_ATTRS: Record<string, string[]> = {
@@ -46,6 +48,7 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   li: ["data-checked"],
   th: ["colspan", "rowspan"],
   td: ["colspan", "rowspan"],
+  div: ["data-panel", "class"],
 };
 
 /** http(s), mailto, or same-site relative references only. */
@@ -53,6 +56,16 @@ const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
 
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
+  if (tag === "div") {
+    // Panels are the only allowed divs: `<div data-panel="<kind>">` with an
+    // allowlisted kind. Anything else is unwrapped, keeping its children.
+    if (!isPanelKind(element.getAttribute("data-panel"))) {
+      sanitizeElementChildren(element, document);
+      element.replaceWith(...Array.from(element.children));
+      return;
+    }
+    element.setAttribute("class", "wiki-panel");
+  }
   if (!ALLOWED_TAGS.has(tag)) {
     // Unknown container: unwrap it, keeping the (sanitized) children.
     sanitizeElementChildren(element, document);

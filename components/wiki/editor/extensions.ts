@@ -5,6 +5,7 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import type { Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { Panel } from "./panel";
 
 /**
  * The single extension list for every TipTap surface (issue descriptions, the
@@ -15,6 +16,6 @@ import StarterKit from "@tiptap/starter-kit";
  * second copy. The placeholder extension is editor-only and therefore kept
  * out of `contentExtensions`.
  */
-export const contentExtensions: Extensions = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image];
+export const contentExtensions: Extensions = [StarterKit, TaskList, TaskItem.configure({ nested: true }), TableKit, Image, Panel];
 
 export const editorExtensions = (placeholder: string): Extensions => [...contentExtensions, Placeholder.configure({ placeholder })];

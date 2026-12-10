@@ -33,6 +33,14 @@ export type ContentValidationOptions = {
   extraNodeTypes?: readonly string[];
 };
 
+/** Panel (`panel` node) kinds, mirroring the editor extension in `components/wiki/editor/panel.ts`. */
+export const PANEL_KINDS = ["info", "note", "success", "warning", "error"] as const;
+export type PanelKind = (typeof PANEL_KINDS)[number];
+
+export function isPanelKind(value: unknown): value is PanelKind {
+  return typeof value === "string" && (PANEL_KINDS as readonly string[]).includes(value);
+}
+
 const MAX_DEPTH = 20;
 const MAX_NODES = 4000;
 const MAX_TEXT = 20000;
@@ -59,6 +67,7 @@ const BASE_NODE_TYPES = new Set([
   "tableRow",
   "tableHeader",
   "tableCell",
+  "panel",
 ]);
 
 const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
@@ -79,6 +88,13 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     if (typeof level !== "number" || !Number.isInteger(level) || level < 1 || level > 6) {
       return `${label} contains an invalid heading level`;
     }
+  }
+  if (type === "panel") {
+    const kind = attrs.kind;
+    if (kind !== undefined && kind !== null && !isPanelKind(kind)) {
+      return `${label} contains an invalid panel kind`;
+    }
+    return null;
   }
   if (type === "image") {
     const src = attrs.src;

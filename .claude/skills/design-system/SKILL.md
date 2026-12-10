@@ -18,23 +18,24 @@ Warm Paper is the only visual system: this skill wins on color, font, radius and
 
 ## Tokens (all live in `app/globals.css`; use token classes, never raw hex)
 
-| Use                          | Class                                                                     | Value                                   |
-| ---------------------------- | ------------------------------------------------------------------------- | --------------------------------------- |
-| Page background              | `bg-background`                                                           | `#FBFAF7`                               |
-| Cards, inputs, popovers      | `bg-card`, `bg-popover`                                                   | `#FFFFFF`                               |
-| Sidebar, column/section fill | `bg-sidebar`, `bg-muted`                                                  | `#F7F4EE`                               |
-| Rail, hover, secondary       | `bg-rail`, `bg-accent`, `bg-secondary`                                    | `#F1EDE5`                               |
-| Borders                      | `border-border` / `border-border-strong`                                  | `#E3DDD0` / `#D3CBBB`                   |
-| Text / muted text            | `text-foreground` / `text-muted-foreground`                               | `#2B2622` / `#6F655B`                   |
-| Primary (teal)               | `bg-primary`, hover `bg-primary-strong`                                   | `#0F766E` / `#0B5F58`                   |
-| Selected nav, subtle button  | `bg-primary-subtle text-primary-strong`                                   | `#E6F2F0`                               |
-| Danger                       | `bg-destructive`, `text-destructive`                                      | `#C9372C`                               |
-| Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green                     |
-| Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted                     |
-| Issue type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple              |
-| Rail icon, neutral lozenge   | `text-rail-foreground`, `text-neutral-strong`                             | `#6B6157` / `#5C5249`                   |
-| Danger lozenge               | `bg-danger-subtle text-danger-strong`                                     | `#FBE4E1` / `#9B2A20`                   |
-| Avatar tints                 | `bg-avatar-1` to `bg-avatar-6` (`UserAvatar` hashes the user id)          | soft amber / mint / blue / pink / lilac |
+| Use                          | Class                                                                     | Value                                               |
+| ---------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------- |
+| Page background              | `bg-background`                                                           | `#FBFAF7`                                           |
+| Cards, inputs, popovers      | `bg-card`, `bg-popover`                                                   | `#FFFFFF`                                           |
+| Sidebar, column/section fill | `bg-sidebar`, `bg-muted`                                                  | `#F7F4EE`                                           |
+| Rail, hover, secondary       | `bg-rail`, `bg-accent`, `bg-secondary`                                    | `#F1EDE5`                                           |
+| Borders                      | `border-border` / `border-border-strong`                                  | `#E3DDD0` / `#D3CBBB`                               |
+| Text / muted text            | `text-foreground` / `text-muted-foreground`                               | `#2B2622` / `#6F655B`                               |
+| Primary (teal)               | `bg-primary`, hover `bg-primary-strong`                                   | `#0F766E` / `#0B5F58`                               |
+| Selected nav, subtle button  | `bg-primary-subtle text-primary-strong`                                   | `#E6F2F0`                                           |
+| Danger                       | `bg-destructive`, `text-destructive`                                      | `#C9372C`                                           |
+| Status                       | `status-todo-*`, `status-progress-*`, `status-done-*` (`bg`, `fg`, `bar`) | gray / blue / green                                 |
+| Priority                     | `text-priority-high`, `-medium`, `-low`                                   | red / amber / muted                                 |
+| Issue type dot               | `bg-type-story`, `-bug`, `-task`, `-epic`                                 | teal / red / blue / purple                          |
+| Rail icon, neutral lozenge   | `text-rail-foreground`, `text-neutral-strong`                             | `#6B6157` / `#5C5249`                               |
+| Danger lozenge               | `bg-danger-subtle text-danger-strong`                                     | `#FBE4E1` / `#9B2A20`                               |
+| Avatar tints                 | `bg-avatar-1` to `bg-avatar-6` (`UserAvatar` hashes the user id)          | soft amber / mint / blue / pink / lilac             |
+| Panel kinds                  | `--panel-{info,note,success,warning,error}-{bg,border,fg}`                | blue / amber / green / orange / red, glyph + colour |
 
 Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`, add a row above. Do not add colors inside components.
 

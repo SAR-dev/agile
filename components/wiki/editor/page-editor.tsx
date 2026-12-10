@@ -2,7 +2,7 @@
 
 import { type Editor, EditorContent } from "@tiptap/react";
 import { BubbleMenu, FloatingMenu } from "@tiptap/react/menus";
-import { Bold, Italic, Link2, ListTodo, Minus, Plus, SquareCode, Table2, Underline } from "lucide-react";
+import { Bold, Info, Italic, Link2, ListTodo, Minus, Plus, SquareCode, Table2, Underline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -55,6 +55,17 @@ export function PageEditor({
   const editor = useWikiEditor({ content, placeholder, onChange, onReady, onUploadImage });
 
   const insertCommands: InsertCommand[] = [
+    {
+      id: "panel",
+      title: te("insertPanel"),
+      icon: Info,
+      run: (current) =>
+        current
+          .chain()
+          .focus()
+          .insertContent({ type: "panel", attrs: { kind: "info" }, content: [{ type: "paragraph" }] })
+          .run(),
+    },
     {
       id: "table",
       title: te("insertTable"),
