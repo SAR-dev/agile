@@ -263,6 +263,44 @@ Recorded here so they are not re-litigated per phase (see `docs/decisions.md`):
 Phases 9, 10 and 12 are wiki/identity tracks and can run in parallel with the issue-core track
 (1–8) in any order relative to it.
 
+## Bulk execution plan
+
+Phases group into four bulks. Bulk A is genuinely parallel work (disjoint modules); Bulks B
+and C are sequential chains packaged as single milestones; Bulk D is last and spike-gated.
+
+### Bulk A — independent phases, any order, safe in parallel (S–M each)
+
+| Phase                               | Why it fits                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| 0 — Quick wins + saved views        | No prerequisites; saved views are a Phase 5 prerequisite, so doing it early only helps |
+| 4 — Time tracking                   | New table + issue-page dialog; touches nothing the other bulk-A phases touch           |
+| 9 — Wiki issue macro + embeds       | Wiki track; editor nodes only, no issue-core changes                                   |
+| 10 — Wiki page permissions + extras | Wiki track; ACL joins in wiki read paths only                                          |
+| 12 — SSO (OIDC)                     | Identity track; auth route handlers only, invite-only invariant unchanged              |
+
+### Bulk B — issue core, strictly sequential (1 → 2 → 3 → 5 → 6)
+
+1. **Custom statuses** first: board columns, sprint completion and reports all key off the
+   category model it introduces.
+2. **Types + custom fields** immediately after: not technically coupled to Phase 1, but both
+   rewrite `lib/issues/*`, the board and the filters — sequencing avoids file-level conflicts.
+3. **Releases/components/roadmap**, then **advanced search** (needs saved views from Phase 0
+   and custom fields from Phase 2), then **reporting/dashboards** (needs 1 + 3 + 5).
+
+### Bulk C — platform, strictly sequential (7 → 8 → 11)
+
+REST API + tokens first (later phases expose/consume it), then webhooks + automations on top of
+the token/event plumbing, then per-project roles so API tokens inherit the project checks.
+
+### Bulk D — real-time co-editing (13, spike-gated)
+
+Only after Bulk A's wiki phases (9, 10) ship: the spike needs the macro node in the shared
+extension list and page ACLs to authorize socket joins.
+
+Parallelism note: the wiki track (9, 10) and identity track (12) share no files with the
+issue-core track, so Bulk A items can run alongside Bulk B/C chains; within a chain, order is
+not optional.
+
 ## Appendix: shipped phases
 
 _None yet. When a phase ships, move its summary here with the release tag and update
