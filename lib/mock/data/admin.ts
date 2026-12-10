@@ -1,0 +1,103 @@
+import type { AdminAuditEntry, AdminHealth, Announcement, Invite, Member, PendingInvite, Session, StorageFile } from "@/lib/mock/types";
+import { PEOPLE } from "./people";
+import { WORKSPACES } from "./workspaces";
+
+export const MEMBERS: Member[] = PEOPLE.map((person, index) => ({
+  person,
+  role: index === 0 ? "owner" : "member",
+  joinedAt: `2026-0${9 + (index % 2)}-1${index + 1}T09:00:00Z`,
+  lastActive: `2026-12-0${6 - (index % 4)}T10:00:00Z`,
+}));
+
+export const INVITES: Invite[] = [
+  {
+    id: "inv-1",
+    email: "new.person@example.test",
+    role: "member",
+    invitedBy: PEOPLE[0],
+    sentAt: "2026-12-05T10:00:00Z",
+    expiresAt: "2026-12-12T10:00:00Z",
+    state: "pending",
+  },
+  {
+    id: "inv-2",
+    email: "another@example.test",
+    role: "owner",
+    invitedBy: PEOPLE[0],
+    sentAt: "2026-12-04T10:00:00Z",
+    expiresAt: "2026-12-11T10:00:00Z",
+    state: "pending",
+  },
+  {
+    id: "inv-3",
+    email: "jo@example.test",
+    role: "member",
+    invitedBy: PEOPLE[1],
+    sentAt: "2026-11-20T10:00:00Z",
+    expiresAt: "2026-11-27T10:00:00Z",
+    state: "accepted",
+  },
+  {
+    id: "inv-4",
+    email: "old@example.test",
+    role: "member",
+    invitedBy: PEOPLE[0],
+    sentAt: "2026-11-10T10:00:00Z",
+    expiresAt: "2026-11-17T10:00:00Z",
+    state: "expired",
+  },
+];
+
+export const SESSIONS: Session[] = [
+  { id: "ses-1", device: "MacBook Pro", browser: "Chrome 141", ip: "203.0.113.12", lastActive: "2026-12-06T11:55:00Z", current: true },
+  { id: "ses-2", device: "iPhone 16", browser: "Safari 26", ip: "198.51.100.44", lastActive: "2026-12-05T20:10:00Z", current: false },
+  { id: "ses-3", device: "ThinkPad", browser: "Firefox 145", ip: "192.0.2.77", lastActive: "2026-11-28T08:30:00Z", current: false },
+];
+
+export const STORAGE_FILES: StorageFile[] = [
+  { id: "f1", name: "login-flow.png", sizeBytes: 2_400_000, uploader: PEOPLE[0], attachedTo: "ENG-42", kind: "image" },
+  { id: "f2", name: "auth-spec.pdf", sizeBytes: 1_100_000, uploader: PEOPLE[1], attachedTo: "Authentication overview", kind: "document" },
+  { id: "f3", name: "sprint-12.zip", sizeBytes: 5_800_000, uploader: PEOPLE[2], attachedTo: "ENG-45", kind: "archive" },
+  { id: "f4", name: "session-table.png", sizeBytes: 860_000, uploader: PEOPLE[3], attachedTo: "ENG-61", kind: "image" },
+];
+
+export const PENDING_INVITES: Record<string, PendingInvite> = {
+  "invite-demo-token": {
+    token: "invite-demo-token",
+    workspace: WORKSPACES[0],
+    inviter: PEOPLE[0],
+    email: "new.person@example.test",
+    state: "valid",
+  },
+  "invite-expired-token": {
+    token: "invite-expired-token",
+    workspace: WORKSPACES[0],
+    inviter: PEOPLE[0],
+    email: "late@example.test",
+    state: "expired",
+  },
+};
+
+export const ADMIN_AUDIT: AdminAuditEntry[] = [
+  { id: "audit-1", action: "admin:promote", actor: "CLI", targetType: "user", createdAt: "2026-12-08T09:00:00Z" },
+  { id: "audit-2", action: "workspace:archive", actor: PEOPLE[0].name, targetType: "workspace", createdAt: "2026-12-08T10:30:00Z" },
+  { id: "audit-3", action: "announcement:create", actor: PEOPLE[0].name, targetType: "announcement", createdAt: "2026-12-08T11:15:00Z" },
+];
+
+export const ADMIN_HEALTH: AdminHealth = {
+  database: "ok",
+  latencyMs: 3,
+  jobs: { created: 0, active: 0, failed: 0 },
+  storageBytes: STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
+  lastBackup: "2026-12-08T02:00:00Z",
+};
+
+export const ANNOUNCEMENTS: Announcement[] = [
+  {
+    id: "announcement-1",
+    message: "Scheduled maintenance starts at 22:00 UTC.",
+    kind: "maintenance",
+    active: true,
+    endsAt: "2026-12-09T23:00:00Z",
+  },
+];
