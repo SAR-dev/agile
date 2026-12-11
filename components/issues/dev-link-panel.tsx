@@ -105,7 +105,7 @@ function DevelopmentPanel({ links = [], loading, error, onRetry, disabled, class
               type="button"
               disabled={disabled}
               onClick={onRetry}
-              className="text-sm font-medium text-primary-strong underline-offset-2 hover:underline disabled:opacity-50"
+              className="inline-flex min-h-6 items-center px-1 text-sm font-medium text-primary-strong underline-offset-2 hover:underline disabled:opacity-50"
             >
               {tc("retry")}
             </button>
