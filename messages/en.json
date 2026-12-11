@@ -286,6 +286,10 @@
       "due_soon": {
         "label": "Due soon",
         "description": "An issue assigned to you is due today or tomorrow"
+      },
+      "role_changed": {
+        "label": "Project role changes",
+        "description": "Your role in a project was added, removed or changed"
       }
     },
     "workspaceRole": {
@@ -304,7 +308,8 @@
       "commented": "commented on an issue you follow",
       "statusChanged": "changed an issue status",
       "pageCommented": "commented on a page",
-      "dueSoon": "has an issue due soon"
+      "dueSoon": "has an issue due soon",
+      "roleChanged": "changed your role in"
     },
     "issueType": {
       "story": "Story",
@@ -1633,7 +1638,11 @@
     "cycleAutomation": "Automatic cycles",
     "cycleAutomationHint": "When on, the next sprint is planned ahead automatically and an ended sprint rolls its unfinished work into it. Starting a sprint stays manual.",
     "cycleWeeks": "Cycle length",
-    "cycleWeeksOption": "{count, plural, one {# week} other {# weeks}}"
+    "cycleWeeksOption": "{count, plural, one {# week} other {# weeks}}",
+    "memberChangesTitle": "Recent role changes",
+    "noMemberChanges": "No role changes recorded yet.",
+    "memberChangeLine": "{target}: {from} → {to}",
+    "memberChangeBy": "by {actor} · {date}"
   },
   "projects": {
     "activeCount": "{count} active",
@@ -2421,7 +2430,8 @@
         "status_changed": "changed the status of",
         "page_commented": "commented on your wiki page",
         "other": "updated",
-        "due_soon": "has an issue due soon"
+        "due_soon": "has an issue due soon",
+        "role_changed": "changed your project role in"
       },
       "fallbackTarget": "a page",
       "subject": "{actor} {verb} {target}",

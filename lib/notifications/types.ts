@@ -2,7 +2,7 @@
 export type NotificationView = {
   id: string;
   actor: { id: string; name: string };
-  type: "assigned" | "mentioned" | "replied" | "commented" | "status_changed" | "page_commented" | "due_soon";
+  type: "assigned" | "mentioned" | "replied" | "commented" | "status_changed" | "page_commented" | "due_soon" | "role_changed";
   issueKey: string | null;
   issueTitle: string | null;
   pageTitle: string | null;
@@ -34,6 +34,8 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
       return "page";
     case "due_soon":
       return "assigned";
+    case "role_changed":
+      return "assigned";
     default:
       return "reply";
   }
@@ -56,6 +58,8 @@ export function notificationVerbKey(type: NotificationView["type"]) {
       return "notificationVerb.pageCommented" as const;
     case "due_soon":
       return "notificationVerb.dueSoon" as const;
+    case "role_changed":
+      return "notificationVerb.roleChanged" as const;
   }
 }
 

@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { formatDate } from "@/lib/format/date";
 import { isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listComponents } from "@/lib/projects/components";
 import { listAllFields } from "@/lib/projects/fields";
-import { listProjectMembers } from "@/lib/projects/members";
+import { listMemberChanges, listProjectMembers } from "@/lib/projects/members";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -26,7 +27,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [labels, members, nav, fields, releases, components, projectMembers] = await Promise.all([
+  const [labels, members, nav, fields, releases, components, projectMembers, memberChanges, locale] = await Promise.all([
     projectService.listLabels(ctx, workspace.id, key),
     workspaceService.listMembers(ctx, ws),
     getTranslations("nav"),
@@ -34,6 +35,8 @@ export default async function ProjectSettingsPage({ params }: Props) {
     listReleases(ctx, workspace.id, key),
     listComponents(ctx, workspace.id, key),
     listProjectMembers(ctx, workspace.id, key).catch(() => []),
+    listMemberChanges(ctx, workspace.id, key).catch(() => []),
+    getLocale(),
   ]);
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
 
@@ -65,6 +68,14 @@ export default async function ProjectSettingsPage({ params }: Props) {
           initial={projectMembers}
           primaryLeadId={project.leadId ?? null}
           canManage={canManageProject}
+          changes={memberChanges.map((change) => ({
+            id: change.id,
+            targetName: change.targetName,
+            actorName: change.actorName,
+            fromRole: change.fromRole,
+            toRole: change.toRole,
+            date: formatDate(change.createdAt, locale),
+          }))}
         />
         <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={canManageProject} />
         <ReleasesClient workspaceId={workspace.id} projectKey={project.key} initial={releases} canManage={canManageProject} />

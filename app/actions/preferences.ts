@@ -10,7 +10,7 @@ import * as service from "@/lib/preferences/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const preferenceSchema = z.object({
-  type: z.enum(["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented", "due_soon"]),
+  type: z.enum(["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented", "due_soon", "role_changed"]),
   channel: z.enum(["inApp", "email"]),
   enabled: z.boolean(),
 });

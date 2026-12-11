@@ -119,6 +119,31 @@ export const projectMembers = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.userId] }), index("project_members_user_idx").on(t.userId)],
 );
 
+/**
+ * Auditable trail of per-project role changes (E3): one row per actual
+ * add/remove/role change, written in the same transaction as the change.
+ * `fromRole`/`toRole` are null on the "not listed" side.
+ */
+export const projectMemberChanges = pgTable(
+  "project_member_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    targetUserId: uuid("target_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    fromRole: projectRole("from_role"),
+    toRole: projectRole("to_role"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("project_member_changes_project_created_idx").on(t.projectId, t.createdAt.desc())],
+);
+
 export const stars = pgTable(
   "stars",
   {

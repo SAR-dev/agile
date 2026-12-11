@@ -2,11 +2,12 @@ import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
-import { labels, projectMembers, projects, stars } from "@/db/schema/projects";
+import { labels, projectMemberChanges, projectMembers, projects, stars } from "@/db/schema/projects";
 import { spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx, can } from "@/lib/permissions/can";
+import { notifyUser } from "@/lib/notifications/bus";
+import { assertCan, type Ctx, can, type ProjectRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -81,17 +82,72 @@ async function assertLead(workspaceId: string, leadId?: string | null): Promise<
  * open project the primary lead is only the displayed pointer: writing a row
  * there would silently lock every other member out.
  */
-async function upsertLeadRole(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], projectId: string, leadId: string) {
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export type MemberRoleChange = {
+  projectId: string;
+  actorId: string;
+  targetUserId: string;
+  fromRole: ProjectRole | null;
+  toRole: ProjectRole | null;
+};
+
+/** Append the E3 audit row inside the caller's transaction, so trail and change commit together. */
+export async function recordMemberChange(tx: Tx, change: MemberRoleChange): Promise<void> {
+  await tx.insert(projectMemberChanges).values({
+    projectId: change.projectId,
+    actorId: change.actorId,
+    targetUserId: change.targetUserId,
+    fromRole: change.fromRole,
+    toRole: change.toRole,
+  });
+}
+
+/**
+ * Notify the affected user about their project role change (E3). Self-changes
+ * are recorded in the audit trail but not notified — leads already see them
+ * in project settings.
+ */
+export async function notifyMemberRoleChanged(input: {
+  workspaceId: string;
+  projectKey: string;
+  actorId: string;
+  targetUserId: string;
+  fromRole: ProjectRole | null;
+  toRole: ProjectRole | null;
+}): Promise<void> {
+  if (input.actorId === input.targetUserId) return;
+  await notifyUser({
+    userId: input.targetUserId,
+    workspaceId: input.workspaceId,
+    actorId: input.actorId,
+    type: "role_changed",
+    payload: {
+      projectKey: input.projectKey,
+      targetLabel: input.projectKey,
+      fromRole: input.fromRole,
+      toRole: input.toRole,
+    },
+  });
+}
+
+async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promise<{ userId: string; fromRole: ProjectRole | null } | null> {
   const [anyRow] = await tx
     .select({ userId: projectMembers.userId })
     .from(projectMembers)
     .where(eq(projectMembers.projectId, projectId))
     .limit(1);
-  if (!anyRow) return;
+  if (!anyRow) return null;
+  const [existing] = await tx
+    .select({ role: projectMembers.role })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, leadId)))
+    .limit(1);
   await tx
     .insert(projectMembers)
     .values({ projectId, userId: leadId, role: "lead" })
     .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role: "lead" } });
+  return { userId: leadId, fromRole: existing?.role ?? null };
 }
 
 export async function create(
@@ -139,7 +195,7 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
   if (input.cycleWeeks !== undefined && (!Number.isInteger(input.cycleWeeks) || input.cycleWeeks < 1 || input.cycleWeeks > 12)) {
     throw new ValidationError("Cycle length must be between 1 and 12 weeks", { cycleWeeks: "invalid" });
   }
-  const updated = await db.transaction(async (tx) => {
+  const { row: updated, leadChange } = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(projects)
       .set({
@@ -153,10 +209,33 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
       .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
       .returning();
     if (!row) throw new NotFoundError("Project not found");
-    // Setting a primary lead grants the lead role in the same transaction (E1).
-    if (input.leadId) await upsertLeadRole(tx, project.id, input.leadId);
-    return row;
+    // Setting a primary lead grants the lead role in the same transaction (E1);
+    // an actual role upgrade joins the audit trail (E3) in that transaction.
+    let leadChange: { userId: string; fromRole: ProjectRole | null } | null = null;
+    if (input.leadId) {
+      leadChange = await upsertLeadRole(tx, project.id, input.leadId);
+      if (leadChange && leadChange.fromRole !== "lead") {
+        await recordMemberChange(tx, {
+          projectId: project.id,
+          actorId: ctx.userId,
+          targetUserId: input.leadId,
+          fromRole: leadChange.fromRole,
+          toRole: "lead",
+        });
+      }
+    }
+    return { row, leadChange };
   });
+  if (leadChange && leadChange.fromRole !== "lead") {
+    await notifyMemberRoleChanged({
+      workspaceId,
+      projectKey: project.key,
+      actorId: ctx.userId,
+      targetUserId: leadChange.userId,
+      fromRole: leadChange.fromRole,
+      toRole: "lead",
+    });
+  }
   return updated;
 }
 

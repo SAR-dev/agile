@@ -20,6 +20,7 @@ const TYPES: readonly NotificationView["type"][] = [
   "status_changed",
   "page_commented",
   "due_soon",
+  "role_changed",
 ];
 const KNOWN = new Set<string>(TYPES);
 

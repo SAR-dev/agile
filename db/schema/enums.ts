@@ -42,6 +42,7 @@ export const notificationType = pgEnum("notification_type", [
   "status_changed",
   "page_commented",
   "due_soon",
+  "role_changed",
 ]);
 export const starTarget = pgEnum("star_target", ["project", "space"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);

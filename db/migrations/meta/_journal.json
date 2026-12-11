@@ -281,6 +281,13 @@
       "when": 1797019170143,
       "tag": "0039_due_alerts_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797020471458,
+      "tag": "0040_project_member_changes",
+      "breakpoints": true
     }
   ]
 }

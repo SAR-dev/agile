@@ -8,6 +8,8 @@ export type NotificationEmailInput = {
   issueKey: string | null;
   issueTitle: string | null;
   pageTitle: string | null;
+  /** Fallback target for notifications with neither an issue nor a page (e.g. role changes). */
+  targetLabel?: string | null;
   excerpt: string | null;
   href: string;
   locale: Locale;
@@ -21,7 +23,9 @@ function escapeHtml(value: string): string {
 export function notificationEmail(input: NotificationEmailInput): EmailMessage {
   const t = createEmailTranslator(input.locale, "notification");
   const verb = t(emailVerbKey(input.type));
-  const target = input.issueKey ? `${input.issueKey} ${input.issueTitle ?? ""}`.trim() : (input.pageTitle ?? t("fallbackTarget"));
+  const target = input.issueKey
+    ? `${input.issueKey} ${input.issueTitle ?? ""}`.trim()
+    : (input.pageTitle ?? input.targetLabel ?? t("fallbackTarget"));
   const excerpt = input.excerpt?.trim() || null;
 
   return {

@@ -286,6 +286,10 @@
       "due_soon": {
         "label": "期限まもなく",
         "description": "担当課題の期限が今日か明日です"
+      },
+      "role_changed": {
+        "label": "プロジェクトの役割変更",
+        "description": "プロジェクトでのあなたの役割が追加・削除・変更されました"
       }
     },
     "workspaceRole": {
@@ -304,7 +308,8 @@
       "commented": "フォロー中の課題にコメントしました",
       "statusChanged": "課題のステータスを変更しました",
       "pageCommented": "ページにコメントしました",
-      "dueSoon": "担当課題の期限が近づいています"
+      "dueSoon": "担当課題の期限が近づいています",
+      "roleChanged": "プロジェクトでのあなたの役割を変更しました"
     },
     "issueType": {
       "story": "ストーリー",
@@ -1633,7 +1638,11 @@
     "cycleAutomation": "サイクルの自動化",
     "cycleAutomationHint": "オンにすると、次のスプリントが自動で計画され、終了したスプリントの未完了作業がそちらへ引き継がれます。スプリントの開始は手動のままです。",
     "cycleWeeks": "サイクルの長さ",
-    "cycleWeeksOption": "{count}週間"
+    "cycleWeeksOption": "{count}週間",
+    "memberChangesTitle": "最近の役割変更",
+    "noMemberChanges": "役割変更の記録はまだありません。",
+    "memberChangeLine": "{target}: {from} → {to}",
+    "memberChangeBy": "{actor} · {date}"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -2421,7 +2430,8 @@
         "status_changed": "課題のステータスを変更しました",
         "page_commented": "ページにコメントしました",
         "other": "通知しました",
-        "due_soon": "担当課題の期限が近づいています"
+        "due_soon": "担当課題の期限が近づいています",
+        "role_changed": "プロジェクトでのあなたの役割を変更しました"
       },
       "fallbackTarget": "ページ",
       "subject": "{actor}さんが{verb}: {target}",

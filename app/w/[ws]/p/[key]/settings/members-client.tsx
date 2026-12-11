@@ -13,6 +13,15 @@ const NONE = "__none__";
 
 type Person = { id: string; name: string; email: string; role: "owner" | "member" };
 
+export type MemberChangeRow = {
+  id: string;
+  targetName: string;
+  actorName: string;
+  fromRole: ProjectRole | null;
+  toRole: ProjectRole | null;
+  date: string;
+};
+
 /**
  * Per-project membership (Phase 11): while nobody is listed the project is
  * open to every workspace member; the first row restricts it to listed users.
@@ -24,6 +33,7 @@ export function ProjectMembersClient({
   initial,
   primaryLeadId,
   canManage,
+  changes = [],
 }: {
   workspaceId: string;
   projectKey: string;
@@ -32,6 +42,8 @@ export function ProjectMembersClient({
   /** The project's primary lead (`projects.lead_id`), marked when listed (E1). */
   primaryLeadId?: string | null;
   canManage: boolean;
+  /** Recent role-change audit rows (E3); empty for viewers who cannot manage members. */
+  changes?: MemberChangeRow[];
 }) {
   const t = useTranslations("projectSettings");
   const tw = useTranslations("wave0.members");
@@ -58,6 +70,15 @@ export function ProjectMembersClient({
       toast.success(t("memberSaved"));
     });
   };
+
+  const roleLabel = (role: ProjectRole | null) =>
+    role === null
+      ? t("memberNotListed")
+      : role === "viewer"
+        ? t("memberRoleViewer")
+        : role === "lead"
+          ? t("memberRoleLead")
+          : t("memberRoleMember");
 
   return (
     <section className="rounded-lg border border-border bg-card p-4">
@@ -98,6 +119,27 @@ export function ProjectMembersClient({
           </div>
         ))}
       </div>
+      {canManage ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{t("memberChangesTitle")}</h3>
+          {changes.length > 0 ? (
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {changes.map((change) => (
+                <li key={change.id} className="flex flex-wrap items-baseline gap-x-2 px-3 py-1.5 text-sm">
+                  <span className="font-medium">
+                    {t("memberChangeLine", { target: change.targetName, from: roleLabel(change.fromRole), to: roleLabel(change.toRole) })}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {t("memberChangeBy", { actor: change.actorName, date: change.date })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("noMemberChanges")}</p>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

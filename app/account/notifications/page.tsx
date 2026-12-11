@@ -33,6 +33,10 @@ export default async function NotificationSettingsPage() {
       label: enums("notificationType.due_soon.label"),
       description: enums("notificationType.due_soon.description"),
     },
+    role_changed: {
+      label: enums("notificationType.role_changed.label"),
+      description: enums("notificationType.role_changed.description"),
+    },
   };
 
   const preferences = await preferencesService.listPreferences(ctx);
