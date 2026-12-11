@@ -10,7 +10,17 @@ export { AUTOMATION_TRIGGERS, type AutomationTrigger } from "./evaluate";
 
 import { AUTOMATION_TRIGGERS, type AutomationTrigger } from "./evaluate";
 
-export const AUTOMATION_ACTION_TYPES = ["set_status", "set_field", "assign", "add_comment", "call_webhook"] as const;
+export const AUTOMATION_ACTION_TYPES = [
+  "set_status",
+  "set_field",
+  "assign",
+  "add_comment",
+  "call_webhook",
+  "complete_children",
+  "rollup_estimate",
+] as const;
+/** `assign` sentinel: assign the issue to its reporter (recipe affordance, B5). */
+export const ASSIGN_REPORTER = "reporter";
 export type AutomationAction = { type: (typeof AUTOMATION_ACTION_TYPES)[number]; [key: string]: unknown };
 
 export type RuleView = {

@@ -1,16 +1,20 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
 import { automationRules } from "@/db/schema/api";
+import { issues as I } from "@/db/schema/issues";
 import { projects as P, projectFields as PF } from "@/db/schema/projects";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { create as createComment } from "@/lib/comments/mutations";
 import type { IssueDetail } from "@/lib/issues/types";
 import { update as updateIssue } from "@/lib/issues/update";
 import { logger } from "@/lib/logger";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { formatIssueKey } from "@/lib/utils";
 import { emitWebhookEvent } from "@/lib/webhooks/emit";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { type Condition, type EvaluableIssue, matchesConditions } from "./evaluate";
-import type { AutomationAction } from "./service";
+import { ASSIGN_REPORTER, type AutomationAction } from "./service";
 
 /**
  * Automation execution (roadmap Phase 8). Rules run as their creator through
@@ -54,9 +58,45 @@ async function applyAction(workspaceId: string, rule: RuleRow, detail: IssueDeta
     case "set_status":
       await updateIssue(ownerCtx, workspaceId, detail.key, { status: String(action.status) });
       return;
-    case "assign":
-      await updateIssue(ownerCtx, workspaceId, detail.key, { assigneeId: String(action.assigneeId) });
+    case "assign": {
+      const assigneeId = action.assigneeId === ASSIGN_REPORTER ? detail.reporter.id : String(action.assigneeId);
+      await updateIssue(ownerCtx, workspaceId, detail.key, { assigneeId });
       return;
+    }
+    case "complete_children": {
+      // Epic-done cascade (B5 recipe): finish every open direct child.
+      const doneStatus = (await listStatuses(ownerCtx, workspaceId)).find((status) => status.category === "done");
+      if (!doneStatus) return;
+      const children = await db
+        .select({ projectKey: P.key, number: I.number })
+        .from(I)
+        .innerJoin(P, eq(P.id, I.projectId))
+        .innerJoin(ST, eq(ST.id, I.statusId))
+        .where(and(eq(I.parentId, detail.id), isNull(I.deletedAt), ne(ST.category, "done")));
+      for (const child of children) {
+        await updateIssue(ownerCtx, workspaceId, formatIssueKey(child.projectKey, child.number), { status: doneStatus.key });
+      }
+      return;
+    }
+    case "rollup_estimate": {
+      // Subtask estimate rollup (B5 recipe): the parent's estimate becomes the
+      // sum of its direct children's estimates.
+      if (!detail.parentId) return;
+      const [parent] = await db
+        .select({ projectKey: P.key, number: I.number })
+        .from(I)
+        .innerJoin(P, eq(P.id, I.projectId))
+        .where(eq(I.id, detail.parentId))
+        .limit(1);
+      if (!parent) return;
+      const siblings = await db
+        .select({ estimate: I.estimate })
+        .from(I)
+        .where(and(eq(I.parentId, detail.parentId), isNull(I.deletedAt)));
+      const total = siblings.reduce((sum, row) => sum + Number(row.estimate ?? 0), 0);
+      await updateIssue(ownerCtx, workspaceId, formatIssueKey(parent.projectKey, parent.number), { estimate: total });
+      return;
+    }
     case "set_field": {
       const field = String(action.field);
       const value = action.value ?? null;

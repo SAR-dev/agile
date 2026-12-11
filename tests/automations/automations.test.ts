@@ -5,6 +5,7 @@ import { comments } from "@/db/schema/comments";
 import { issues } from "@/db/schema/issues";
 import { scanDueDateRules } from "@/lib/automations/due-scan";
 import { type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
+import { AUTOMATION_RECIPES } from "@/lib/automations/recipes";
 import { createRule, deleteRule, listRules, updateRule } from "@/lib/automations/service";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { create } from "@/lib/issues/create";
@@ -242,5 +243,76 @@ describe("automation rules", () => {
       .where(eq(issues.id, issue.id));
     expect((await scanDueDateRules(today)).fired).toBe(1);
     expect(await comCount()).toBe(2);
+  });
+});
+
+describe("recipe gallery engines (B5)", () => {
+  it("every catalogue recipe passes rule validation", async () => {
+    const s = await setup();
+    for (const recipe of AUTOMATION_RECIPES) {
+      const created = await createRule(s.ownerCtx, s.workspace.id, {
+        name: recipe.id,
+        trigger: recipe.trigger,
+        conditions: recipe.conditions,
+        actions: recipe.actions,
+        enabled: true,
+      });
+      expect(created.name).toBe(recipe.id);
+    }
+    expect(await listRules(s.ownerCtx, s.workspace.id)).toHaveLength(AUTOMATION_RECIPES.length);
+  });
+
+  it("assigns new issues to their reporter via the sentinel", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Assign to creator",
+      trigger: "issue.created",
+      conditions: [],
+      actions: [{ type: "assign", assigneeId: "reporter" }],
+    });
+    const created = await create(s.memberCtx, s.workspace.id, { projectKey: "ENG", title: "Mine", type: "task" });
+    expect(created.assignee?.id).toBe(s.member.id);
+  });
+
+  it("completes open children when an epic is done", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Epic done cascade",
+      trigger: "issue.status_changed",
+      conditions: [
+        { field: "category", op: "eq", value: "done" },
+        { field: "type", op: "eq", value: "epic" },
+      ],
+      actions: [{ type: "complete_children" }],
+    });
+    const epic = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Big epic", type: "epic" });
+    const childA = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Child A", parentId: epic.id });
+    const childB = await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Child B",
+      parentId: epic.id,
+      status: "done",
+    });
+    void childB;
+
+    await update(s.ownerCtx, s.workspace.id, epic.key, { status: "done" });
+    expect((await getByKey(s.ownerCtx, s.workspace.id, `ENG-${childA.number}`)).category).toBe("done");
+  });
+
+  it("rolls subtask estimates up into the parent on creation", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Subtask rollup",
+      trigger: "issue.created",
+      conditions: [{ field: "type", op: "eq", value: "subtask" }],
+      actions: [{ type: "rollup_estimate" }],
+    });
+    const parent = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Parent story", type: "story" });
+    await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Sub one", type: "subtask", parentId: parent.id, estimate: 4 });
+    await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Sub two", type: "subtask", parentId: parent.id, estimate: 3 });
+
+    const after = await getByKey(s.ownerCtx, s.workspace.id, parent.key);
+    expect(after.points).toBe(7);
   });
 });

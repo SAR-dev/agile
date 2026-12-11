@@ -1,0 +1,55 @@
+import type { Condition } from "./evaluate";
+
+/** Client-safe mirror of the server's AutomationAction (no db imports here). */
+export type RecipeAction = { type: string; [key: string]: unknown };
+
+/**
+ * One-click automation starters (B5 recipe gallery). Pure data, client-safe
+ * (no server imports), so the settings client can offer them directly; the
+ * translated name/description live in the workspace messages keyed by `id`.
+ */
+export type AutomationRecipe = {
+  id: string;
+  trigger: string;
+  conditions: Condition[];
+  actions: RecipeAction[];
+};
+
+export const AUTOMATION_RECIPES: AutomationRecipe[] = [
+  {
+    id: "assign-to-creator",
+    trigger: "issue.created",
+    conditions: [],
+    actions: [{ type: "assign", assigneeId: "reporter" }],
+  },
+  {
+    id: "due-soon-notify",
+    trigger: "due_date_approaching",
+    conditions: [{ field: "dueWithinDays", op: "eq", value: 1 }],
+    actions: [{ type: "add_comment", body: "Due soon — please take a look." }],
+  },
+  {
+    id: "epic-done-cascade",
+    trigger: "issue.status_changed",
+    conditions: [
+      { field: "category", op: "eq", value: "done" },
+      { field: "type", op: "eq", value: "epic" },
+    ],
+    actions: [{ type: "complete_children" }],
+  },
+  {
+    id: "subtask-estimate-rollup",
+    trigger: "issue.created",
+    conditions: [{ field: "type", op: "eq", value: "subtask" }],
+    actions: [{ type: "rollup_estimate" }],
+  },
+  {
+    id: "hot-bug-comment",
+    trigger: "issue.created",
+    conditions: [
+      { field: "type", op: "eq", value: "bug" },
+      { field: "priority", op: "eq", value: "highest" },
+    ],
+    actions: [{ type: "add_comment", body: "Hot bug — please triage." }],
+  },
+];

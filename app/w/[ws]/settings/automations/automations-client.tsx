@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { CalendarClock, Flame, Layers, ListChecks, type LucideIcon, Plus, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AUTOMATION_TRIGGERS } from "@/lib/automations/evaluate";
+import { AUTOMATION_RECIPES, type AutomationRecipe } from "@/lib/automations/recipes";
 import type { RuleView } from "@/lib/automations/service";
 
 function parseJsonArray(raw: string, field: string): unknown[] | null {
@@ -23,7 +25,15 @@ function parseJsonArray(raw: string, field: string): unknown[] | null {
   }
 }
 
-/** Owner-managed automation rules: trigger + JSON conditions/actions (v1 form fields, no visual builder). */
+const RECIPE_ICONS: Record<string, LucideIcon> = {
+  "assign-to-creator": UserPlus,
+  "due-soon-notify": CalendarClock,
+  "epic-done-cascade": Layers,
+  "subtask-estimate-rollup": ListChecks,
+  "hot-bug-comment": Flame,
+};
+
+/** Owner-managed automation rules: recipe gallery + trigger + JSON conditions/actions (v1 form fields, no visual builder). */
 export function AutomationsClient({ slug, initial, canManage }: { slug: string; initial: RuleView[]; canManage: boolean }) {
   const t = useTranslations("workspace");
   const [rows, setRows] = React.useState(initial);
@@ -32,8 +42,22 @@ export function AutomationsClient({ slug, initial, canManage }: { slug: string; 
   const [conditions, setConditions] = React.useState("[]");
   const [actions, setActions] = React.useState('[{"type":"set_field","field":"priority","value":"high"}]');
   const [busy, setBusy] = React.useState(false);
+  const [appliedRecipe, setAppliedRecipe] = React.useState<string | null>(null);
 
   React.useEffect(() => setRows(initial), [initial]);
+
+  const recipeNameKey = (id: string) =>
+    `automationRecipe${id
+      .split("-")
+      .map((part) => part[0]?.toUpperCase() + part.slice(1))
+      .join("")}` as never;
+  const applyRecipe = (recipe: AutomationRecipe) => {
+    setName(t(recipeNameKey(recipe.id)));
+    setTrigger(recipe.trigger);
+    setConditions(JSON.stringify(recipe.conditions));
+    setActions(JSON.stringify(recipe.actions));
+    setAppliedRecipe(recipe.id);
+  };
 
   const create = async () => {
     const trimmed = name.trim();
@@ -78,6 +102,24 @@ export function AutomationsClient({ slug, initial, canManage }: { slug: string; 
     <div className="flex flex-col gap-4">
       <section className="rounded-lg border border-border bg-card p-4">
         <h2 className="mb-3 text-base font-semibold">{t("automationsTitle")}</h2>
+        {canManage ? (
+          <div className="mb-4 flex flex-col gap-2">
+            <p className="text-sm font-medium">{t("automationRecipesTitle")}</p>
+            <OptionCardGrid>
+              {AUTOMATION_RECIPES.map((recipe) => (
+                <OptionCard
+                  key={recipe.id}
+                  title={t(recipeNameKey(recipe.id))}
+                  description={t(`${recipeNameKey(recipe.id)}Desc` as never)}
+                  icon={RECIPE_ICONS[recipe.id]}
+                  selected={appliedRecipe === recipe.id}
+                  useLabel={t("automationRecipeUse")}
+                  onUse={() => applyRecipe(recipe)}
+                />
+              ))}
+            </OptionCardGrid>
+          </div>
+        ) : null}
         <div className="divide-y divide-border rounded-lg border border-border">
           {rows.map((row) => (
             <div key={row.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
