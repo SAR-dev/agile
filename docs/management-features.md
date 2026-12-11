@@ -140,6 +140,19 @@ Change these in place (and on `/showcase`) instead of creating copies.
 
 ## Wave 1 — Trust & honesty (S–M)
 
+**Status: complete and verified** (2026-12-11, `4d8b986`). G5 create-branch
+button, A15 docs drift, A2a honest counts on board/backlog/issues/epics/
+roadmap/reports/search, A8 snapshot burndown + history carryover, A1 epics
+and sprint-report rebuilds on real relations/`sprint_issue_history` (partial
+history marked, never estimated), A4 create-dialog parity incl. watchers,
+A6/F1+F2 auto-watch and add/remove-other-watchers, A3 webhook secret
+lifecycle (show-once, rotate in place, test ping, manual retry; encryption/
+signing/backoff retries already existed), E1 lead unification (migration
+`0036` additive backfill; member role authoritative; primary-lead invariant)
+and E2 last-lead guard. Browser-verified; biome/tsc/i18n clean, 675 Vitest
+tests and targeted Playwright specs (sprint-cycle, board-dnd, attachments,
+wiki-editor, showcase-overflow) green.
+
 Fix surfaces that lie, complete documented behaviour, and remove traps.
 Most items are prerequisites for later waves; G5 and A15 are independent
 quick wins that fit here.
