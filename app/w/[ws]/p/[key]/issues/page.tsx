@@ -173,6 +173,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     componentId: issue.componentId,
     componentName: issue.componentName,
     updatedAt: formatDate(issue.updatedAt, locale),
+    dueDate: issue.dueDate,
     childDone: issue.childDone,
     childTotal: issue.childTotal,
     blocked: issue.blocked,

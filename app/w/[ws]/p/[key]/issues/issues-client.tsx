@@ -14,7 +14,9 @@ import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/com
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultCount } from "@/components/ui/result-count";
+import { RowToneLegend } from "@/components/ui/row-tone";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
+import { tonesPresent } from "@/lib/issues/row-tone";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 import { IssuesTable } from "./issues-table";
@@ -45,6 +47,7 @@ export type IssueRow = {
   componentId: string | null;
   componentName: string | null;
   updatedAt: string;
+  dueDate: string | null;
   childDone: number;
   childTotal: number;
   blocked: boolean;
@@ -216,6 +219,8 @@ export function IssuesContent({
     router.refresh();
   };
   const parents: ParentOption[] = parentOptions;
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const presentTones = tonesPresent(sorted, todayISO);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -271,17 +276,21 @@ export function IssuesContent({
           }
         />
       ) : (
-        <IssuesTable
-          groups={groups}
-          groupBy={groupBy}
-          colSpan={colSpan}
-          show={show}
-          selected={selected}
-          sortedIds={sorted.map((issue) => issue.id)}
-          onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
-          onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
-          onOpen={openIssue}
-        />
+        <>
+          {presentTones.length > 0 ? <RowToneLegend tones={presentTones} className="px-1" /> : null}
+          <IssuesTable
+            groups={groups}
+            groupBy={groupBy}
+            colSpan={colSpan}
+            todayISO={todayISO}
+            show={show}
+            selected={selected}
+            sortedIds={sorted.map((issue) => issue.id)}
+            onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
+            onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
+            onOpen={openIssue}
+          />
+        </>
       )}
       {totalIssues !== undefined && totalIssues > rows.length ? <ResultCount shown={rows.length} total={totalIssues} /> : null}
       <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />

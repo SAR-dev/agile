@@ -35,6 +35,7 @@ export const LIST = {
   estimate: I.estimate,
   rank: I.rank,
   updatedAt: I.updatedAt,
+  dueDate: I.dueDate,
 };
 export const DETAIL = {
   ...LIST,
@@ -110,6 +111,7 @@ type Meta = {
   /** Fractional index inside its list; needed to re-order without a full reload. */
   rank: string | null;
   updatedAt: string;
+  dueDate: string | null;
   /** Direct parent issue, when this issue is a child/subtask. */
   parentId: string | null;
   childDone: number;

@@ -155,6 +155,7 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     componentName: row.componentId ? (ctx.components.get(row.componentId) ?? null) : null,
     rank: row.rank ?? null,
     updatedAt: row.updatedAt.toISOString(),
+    dueDate: row.dueDate ?? null,
     parentId: row.parentId ?? null,
     childDone: stats.done,
     childTotal: stats.total,
