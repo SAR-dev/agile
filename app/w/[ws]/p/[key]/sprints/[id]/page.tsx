@@ -12,11 +12,12 @@ import { StatusLozenge } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatDate } from "@/lib/format/date";
-import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { sprintBurndown } from "@/lib/sprints/burndown";
-import { getSprintScoped, sprintCarryoverCount } from "@/lib/sprints/queries";
+import { getSprintScoped } from "@/lib/sprints/queries";
+import { sprintReportData } from "@/lib/sprints/report";
+import { type SprintScopeEntry, scopeWeight } from "@/lib/sprints/scope";
 import { formatIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SprintReportActions } from "./sprint-report-actions-client";
@@ -70,28 +71,41 @@ export default async function SprintReportPage({ params }: Props) {
   const sprint = await getSprintScoped(ctx, workspace.id, project.key, id);
   if (!sprint) notFound();
 
-  const [issues, sprintIssueTotal, carried] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
-    countIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
-    sprintCarryoverCount(ctx, workspace.id, project.key, sprint.id),
-  ]);
-  const completed = issues.filter((issue) => issue.category === "done");
-  const remaining = issues.filter((issue) => issue.category !== "done");
-  const pointsCommitted = issues.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
-  const pointsCompleted = completed.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
-
+  // History-based figures (A1): scope, completions and carryover all come from
+  // sprint_issue_history, so issues that completed and later moved still count.
+  const report = await sprintReportData(ctx, workspace.id, project.key, sprint.id);
   const [t, locale] = await Promise.all([getTranslations("sprints"), getLocale()]);
-  const scopeChanges: ScopeChange[] = issues.slice(0, 3).map(
-    (issue): ScopeChange => ({
-      id: `scope-${issue.id}`,
-      projectKey: issue.projectKey,
-      number: issue.number,
-      title: issue.title,
-      change: issue.blocked ? "removed" : "added",
-      points: issue.points ?? undefined,
-      when: issue.blocked ? t("scopeMidSprint") : t("scopeStart"),
-    }),
-  );
+
+  const entryById = new Map<string, SprintScopeEntry>();
+  for (const entry of [...report.completedEntries, ...report.remainingEntries, ...report.removedEntries])
+    entryById.set(entry.issueId, entry);
+  const toReportIssue = (entry: SprintScopeEntry): ReportIssue => ({
+    id: entry.issueId,
+    projectKey: entry.projectKey,
+    number: entry.number,
+    title: entry.title,
+    points: scopeWeight(entry),
+    statusName: entry.statusName,
+    category: entry.category as StatusCategory,
+    blocked: entry.blocked,
+  });
+  const completed = report.completedEntries.map(toReportIssue);
+  const remaining = report.remainingEntries.map(toReportIssue);
+  const scopeChanges: ScopeChange[] = report.scopeChanges.flatMap((change) => {
+    const entry = entryById.get(change.issueId);
+    if (!entry) return [];
+    return [
+      {
+        id: `scope-${change.issueId}-${change.change}`,
+        projectKey: entry.projectKey,
+        number: entry.number,
+        title: entry.title,
+        change: change.change,
+        points: change.points ?? undefined,
+        when: formatDate(change.at.toISOString(), locale),
+      },
+    ];
+  });
   const burndown = await sprintBurndown(ctx, workspace.id, project.key, sprint.id);
 
   return (
@@ -111,10 +125,14 @@ export default async function SprintReportPage({ params }: Props) {
           actions={<SprintReportActions />}
         />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label={t("committedPoints")} value={pointsCommitted} hint={t("completedHint", { count: pointsCompleted })} />
-          <StatTile label={t("completedIssues")} value={completed.length} hint={t("ofInSprint", { count: issues.length })} />
-          <StatTile label={t("notCompleted")} value={remaining.length} hint={t("carriedHint")} />
-          <StatTile label={t("carriedOver")} value={carried} hint={t("carriedOverHint")} />
+          <StatTile
+            label={t("committedPoints")}
+            value={report.committedPoints}
+            hint={t("completedHint", { count: report.completedPoints })}
+          />
+          <StatTile label={t("completedIssues")} value={report.completedIssues} hint={t("ofInSprint", { count: report.scopeSize })} />
+          <StatTile label={t("notCompleted")} value={report.notCompletedIssues} hint={t("carriedHint")} />
+          <StatTile label={t("carriedOver")} value={report.carriedOver} hint={t("carriedOverHint")} />
         </div>
         <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
           <h2 className="text-base font-semibold">{t("burndown")}</h2>
@@ -134,10 +152,12 @@ export default async function SprintReportPage({ params }: Props) {
             </p>
           </section>
         </div>
-        {sprintIssueTotal > issues.length ? <ResultCount shown={issues.length} total={sprintIssueTotal} /> : null}
+        {report.scopeSize > completed.length + remaining.length ? (
+          <ResultCount shown={completed.length + remaining.length} total={report.scopeSize} />
+        ) : null}
         <section className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">{t("scopeChanges")}</h2>
-          <ScopeChangeList changes={scopeChanges} />
+          <ScopeChangeList changes={scopeChanges} partialHistory={!report.hasHistory} />
         </section>
       </div>
     </>

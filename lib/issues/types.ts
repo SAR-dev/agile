@@ -110,8 +110,13 @@ type Meta = {
   /** Fractional index inside its list; needed to re-order without a full reload. */
   rank: string | null;
   updatedAt: string;
+  /** Direct parent issue, when this issue is a child/subtask. */
+  parentId: string | null;
   childDone: number;
   childTotal: number;
+  /** Summed estimates of direct children (done children separately). */
+  childPoints: number;
+  childDonePoints: number;
   blocked: boolean;
 };
 type Extra = {

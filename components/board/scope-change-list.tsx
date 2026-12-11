@@ -67,12 +67,12 @@ function ScopeChangeList({ changes, partialHistory, loading, error, className }:
   }
   if (rows.length === 0) {
     return (
-      <p
-        data-slot="scope-change-list"
-        className={cn("rounded-lg border border-dashed border-border-strong px-3 py-4 text-sm text-muted-foreground", className)}
-      >
-        {td("noChanges")}
-      </p>
+      <div data-slot="scope-change-list" className={cn("flex flex-col items-start gap-1.5", className)}>
+        {partialHistory ? <Lozenge>{tp("partialHistory")}</Lozenge> : null}
+        <p className="w-full rounded-lg border border-dashed border-border-strong px-3 py-4 text-sm text-muted-foreground">
+          {partialHistory ? tp("partialHistory") : td("noChanges")}
+        </p>
+      </div>
     );
   }
   return (

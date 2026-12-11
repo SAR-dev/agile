@@ -32,7 +32,7 @@ type Context = {
   issueTypes: Map<string, { key: string; name: string; color: string; parentRule: ParentRule }>;
   releases: Map<string, string>;
   components: Map<string, string>;
-  stats: Map<string, { done: number; total: number }>;
+  stats: Map<string, { done: number; total: number; points: number; donePoints: number }>;
   blocked: Set<string>;
 };
 
@@ -72,6 +72,8 @@ async function contextFor(rows: Row[]): Promise<Context> {
           parentId: I.parentId,
           done: sql<number>`count(*) filter (where ${ST.category} = 'done')::int`,
           total: sql<number>`count(*)::int`,
+          points: sql<number>`coalesce(sum(${I.estimate}), 0)::double precision`,
+          donePoints: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)::double precision`,
         })
         .from(I)
         .innerJoin(ST, eq(ST.id, I.statusId))
@@ -106,7 +108,7 @@ async function contextFor(rows: Row[]): Promise<Context> {
     stats: new Map(
       childRows
         .filter((row): row is typeof row & { parentId: string } => row.parentId !== null)
-        .map((row) => [row.parentId, { done: row.done, total: row.total }]),
+        .map((row) => [row.parentId, { done: row.done, total: row.total, points: Number(row.points), donePoints: Number(row.donePoints) }]),
     ),
     blocked: new Set(blockedRows.map((row) => row.target)),
   };
@@ -122,7 +124,7 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     epicTitle = parent.title;
     cursor = parent.parentId;
   }
-  const stats = ctx.stats.get(row.id) ?? { done: 0, total: 0 };
+  const stats = ctx.stats.get(row.id) ?? { done: 0, total: 0, points: 0, donePoints: 0 };
   const status = ctx.statuses.get(row.statusId ?? "") ?? { key: "todo", name: "To do", category: "todo" as const };
   const issueType = ctx.issueTypes.get(row.typeId ?? "") ?? { key: "task", name: "Task", color: "task", parentRule: "epic_child" as const };
   return {
@@ -153,8 +155,11 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     componentName: row.componentId ? (ctx.components.get(row.componentId) ?? null) : null,
     rank: row.rank ?? null,
     updatedAt: row.updatedAt.toISOString(),
+    parentId: row.parentId ?? null,
     childDone: stats.done,
     childTotal: stats.total,
+    childPoints: stats.points,
+    childDonePoints: stats.donePoints,
     blocked: ctx.blocked.has(row.id),
   };
 }

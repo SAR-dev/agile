@@ -170,6 +170,32 @@ describe("countIssues honest totals (A2a)", () => {
     expect(await countIssues(s.memberCtx, s.workspace.id, "ENG")).toBe(1);
   });
 
+  it("summarizes direct-child counts and points on the parent issue (A1 epics)", async () => {
+    const s = await setup();
+    const epic = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Platform epic", type: "epic", estimate: 20 });
+    await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Child done",
+      parentId: epic.id,
+      estimate: 3,
+      status: "done",
+    });
+    const open = await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Child open",
+      parentId: epic.id,
+      estimate: 5,
+    });
+    const rows = await listIssues(s.ownerCtx, s.workspace.id, "ENG");
+    const epicRow = rows.find((row) => row.id === epic.id);
+    expect(epicRow).toMatchObject({ childTotal: 2, childDone: 1, childPoints: 8, childDonePoints: 3 });
+    const openRow = rows.find((row) => row.id === open.id);
+    expect(openRow?.parentId).toBe(epic.id);
+    expect(openRow).toMatchObject({ childTotal: 0, childPoints: 0 });
+  });
+
   it("rejects outsiders with not found, like listIssues", async () => {
     const s = await setup();
     const outsider = await createUser();
