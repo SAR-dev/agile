@@ -6,6 +6,8 @@ Research notes for making day-to-day management easier in this app, combining:
 - patterns from Linear (triage, cycles, inbox, insights, keyboard flows),
 - Jira (automation template library, issue templates, dashboards),
 - Plane (self-hosted peer: layouts, cycles, modules, triage),
+- OpenProject (Gantt scheduling, workflows, custom actions, baselines,
+  project templates, team planner, date alerts),
 - Outline/Confluence/Notion wiki practices (verified pages, page analytics, TOC).
 
 Nothing here is committed scope. `docs/roadmap.md` still owns Bulk A
@@ -338,6 +340,93 @@ compliance-style use appears; drafts+publish already cover solo editing.
 
 ---
 
+## Part D — OpenProject patterns (planning rigor)
+
+OpenProject's centre of gravity is planning rigour rather than inbox speed:
+Gantt scheduling with dependencies, per-type workflows, baselines, and
+portfolio/lifecycle governance. Most of its core (types, statuses, custom
+fields, relations, watchers, boards, backlogs, roadmaps, worklogs, wiki,
+REST API) already exists here; the distinctive gaps worth adopting:
+
+### D1. Gantt-lite timeline with dependencies — P2, M–L
+
+Issues/epics/releases as bars with drag reschedule and arrows from existing
+"blocks" links; automatic vs manual scheduling modes. Needs issue **start
+dates** first (audit §1: only `dueDate` exists) — the roadmap page today is
+release bars only. Sequence: start dates + read-only timeline, then drag
+editing, then dependency-aware auto-scheduling.
+
+### D2. Status transition rules per type — P2, M (OpenProject workflows)
+
+Legal transitions per issue type (e.g. Bug can't skip Triage), optionally
+with required fields per transition. Today any status → any status.
+Natural home: workspace type settings, enforced in `update()` like
+parent rules.
+
+### D3. Custom actions — P2, M (OpenProject custom actions)
+
+Named one-click buttons on an issue that run a set of field changes
+("Escalate", "Ready for QA"). Our automations are event-triggered only;
+custom actions reuse the same action execution with a manual trigger,
+and become the surface for the B5 recipe gallery.
+
+### D4. Baselines — P2, M (OpenProject baseline comparison)
+
+Snapshot a filtered issue set (fields + positions) and diff later —
+"what changed in this sprint scope since Monday". Fixes the fabricated
+scope-change surface (A1) properly by recording history against a named
+baseline instead of synthesising it at report time.
+
+### D5. Project templates — P2, M (OpenProject project templates)
+
+Clone a project's structure — custom fields, labels, components, spaces,
+release cadence skeleton — as the starting point for new projects.
+Directly fills the onboarding gap (A16): today only statuses/types
+lazy-seed defaults.
+
+### D6. Team planner / workload — P3, M (OpenProject team planner)
+
+Per-person calendar of assignments with overallocation highlighting
+(placeholder/role users are out of scope for our invitation-only model).
+Assignee swimlanes exist; person×time capacity does not.
+
+### D7. Date alerts & iCalendar feeds — P2, S–M (OpenProject date alerts/calendar)
+
+Personal notifications when your issues' due dates approach (automation
+due-scan exists; personal alerts don't — `docs/notifications.md` lists
+due-date notifications as absent), plus `.ics` subscription feeds for
+due dates/sprints so external calendars stay current.
+
+### D8. Attribute highlighting — P2, S (OpenProject attribute highlighting)
+
+Conditional highlighting in the issues table (overdue, due-soon,
+unassigned aging, blocked) so attention-needed rows are visible at a
+glance during grooming/triage. Cheap once B1/A9 land.
+
+### D9. Repo integration lite — P3, M (OpenProject GitHub/GitLab)
+
+Commit/PR references on issues and PR-merged → status transition via
+inbound webhook into the automation engine (outbound webhooks exist;
+inbound dev-loop is the gap). Pairs with the Jira recipe of the same name.
+
+### D10. CSV import/export UI — P2, S(export)/M(import) (OpenProject work-package import)
+
+Export is the quick win (also B9); import wraps the existing CLI importer
+(A16) in a guided UI with field mapping + dry-run report.
+
+### Not adopted from OpenProject
+
+Portfolio/programmes and project phases/gates (ceremony beyond this app's
+scale — a project "stage" field would cover most of the value if ever
+needed), budgets/labour-cost/unit-cost reporting (finance workflow),
+meetings module, forums (wiki comments cover discussion), placeholder
+users (contradicts invitation-only), share-work-package-to-outsiders
+(same security caution as C12), external file-system integrations
+(Nextcloud/OneDrive — attachments are self-hosted), BIM/construction
+verticals, and enterprise-only add-ons generally.
+
+---
+
 ## Suggested sequencing
 
 **Wave 1 — trust & honesty (mostly S):** A1 fabricated surfaces, A3 webhook
@@ -346,26 +435,33 @@ A2 honest counts, A15 docs drift.
 
 **Wave 2 — daily management loop (S–M):** B11→A11 dedupe first, then
 B5 recipes, A12 clone/restore, A13 label colours, B6 cycle automation
-(cadence + rollover + capacity), A7 template authoring, C4 TOC, C6 duplicate.
+(cadence + rollover + capacity), A7 template authoring, C4 TOC, C6 duplicate,
+D7 date alerts + iCalendar, D8 attribute highlighting, D10 CSV export.
 
 **Wave 3 — structural (M–L):** B2 realtime bell (+priority inbox/snooze),
 B1 triage, B3 issue templates (+B4 recurring), A5 server bulk endpoint,
 A9/A10 view persistence, C1–C3 wiki governance (owners/verification,
-stale radar, watch).
+stale radar, watch), D2 transition rules, D3 custom actions, D4 baselines,
+D5 project templates.
 
-**Wave 4 — breadth (M):** B8 calendar/inline-edit, B9 insights + CSV
-export, B7 status updates, C5/C9 wiki analytics/inbox, A14 search
-boolean layer + pagination, B10 keyboard expansion, A16 onboarding.
+**Wave 4 — breadth (M):** B8 calendar/inline-edit, B9 insights, B7 status
+updates, C5/C9 wiki analytics/inbox, A14 search boolean layer + pagination,
+B10 keyboard expansion, A16 onboarding, D1 Gantt-lite (after start dates),
+D6 team planner, D9 repo integration lite, D10 import UI.
 
 **Explicitly not recommended now:** Notion-style database blocks (off-model
 for a Jira+wiki scope), suggested-edit workflows (C14), share links (C12)
 without a security design pass, AI chat/Q&A (roadmap non-goal + A16 notes),
-and any plugin marketplace (roadmap non-goal).
+any plugin marketplace (roadmap non-goal), and OpenProject-style
+portfolio/phase-gate governance, budgets/cost reporting, meetings and
+forums modules (see Part D).
 
 ---
 
 _Sources: codebase audit of `develop` (2026-12-11); Linear docs (triage,
 cycles, inbox, insights, project updates); Atlassian Jira automation
 template library and best-practices guides; Plane (self-hosted feature
-pages); Outline/Confluence/Notion wiki governance patterns. Roadmap Bulk A
-(co-editing) remains in `docs/roadmap.md`._
+pages); OpenProject feature documentation (work packages, Gantt/chart
+scheduling, workflows, custom actions, baselines, project templates, team
+planner, date alerts); Outline/Confluence/Notion wiki governance patterns.
+Roadmap Bulk A (co-editing) remains in `docs/roadmap.md`._
