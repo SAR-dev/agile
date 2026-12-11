@@ -7,6 +7,7 @@ import { one } from "@/lib/db/one";
 import { ValidationError } from "@/lib/errors";
 import type { ParentRule } from "@/lib/workspaces/issue-types";
 import type { Tx } from "./types";
+import { projectViewerIds } from "./viewers";
 
 export function plainText(value: unknown): string {
   if (typeof value === "string") return value;
@@ -139,6 +140,10 @@ export async function validateRefs(
       .where(and(eq(M.workspaceId, workspaceId), inArray(M.userId, input.watcherIds)));
     if (members.length !== new Set(input.watcherIds).size) {
       throw new ValidationError("Watchers must be workspace members", { watcherIds: "invalid" });
+    }
+    const visible = await projectViewerIds(tx, workspaceId, projectId, input.watcherIds);
+    if (visible.length !== new Set(input.watcherIds).size) {
+      throw new ValidationError("Watchers must be able to view the project", { watcherIds: "invalid" });
     }
   }
 }

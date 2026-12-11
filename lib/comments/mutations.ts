@@ -6,6 +6,7 @@ import { mentions } from "@/db/schema/notifications";
 import { fireCommentAdded } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { projectViewerIds } from "@/lib/issues/viewers";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { diffMentions, parseMentions } from "./mentions";
@@ -60,7 +61,8 @@ export async function create(
     }
     // Auto-watch (F1): commenting subscribes the author, and every mentioned
     // user, to the issue.
-    const autoWatch = [...new Set([ctx.userId, ...mentioned])];
+    // Only mentioned users who can open the project are subscribed.
+    const autoWatch = [...new Set([ctx.userId, ...(await projectViewerIds(tx, workspaceId, issue.projectId, mentioned))])];
     await tx
       .insert(issueWatchers)
       .values(autoWatch.map((userId) => ({ issueId: issue.id, userId })))
@@ -101,10 +103,13 @@ export async function update(
         .values(diff.added.map((userId) => ({ sourceType: "comment" as const, sourceId: commentId, userId })))
         .onConflictDoNothing();
       // Auto-watch (F1): users newly mentioned by an edit start watching too.
-      await tx
-        .insert(issueWatchers)
-        .values(diff.added.map((userId) => ({ issueId: issue.id, userId })))
-        .onConflictDoNothing();
+      const watchable = await projectViewerIds(tx, workspaceId, issue.projectId, diff.added);
+      if (watchable.length > 0) {
+        await tx
+          .insert(issueWatchers)
+          .values(watchable.map((userId) => ({ issueId: issue.id, userId })))
+          .onConflictDoNothing();
+      }
     }
     await tx
       .update(comments)

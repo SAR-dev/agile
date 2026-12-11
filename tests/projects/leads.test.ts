@@ -30,12 +30,27 @@ beforeEach(async () => {
 });
 
 describe("primary lead invariant (E1)", () => {
-  it("creating a project with a lead grants the lead role in the same transaction", async () => {
+  it("creating a project with a lead keeps it open (a member row would restrict it)", async () => {
     const s = await setup();
     const project = await create(s.ownerCtx, s.workspace.id, { key: "ENG", name: "Engine", leadId: s.member.id });
     expect(project.leadId).toBe(s.member.id);
+    expect(await listProjectMembers(s.ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+  });
+
+  it("setting the lead on an open project does not restrict it", async () => {
+    const s = await setup();
+    await createProject({ workspaceId: s.workspace.id, key: "ENG" });
+    await updateSettings(s.ownerCtx, s.workspace.id, "ENG", { leadId: s.member.id });
+    expect(await listProjectMembers(s.ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+  });
+
+  it("setting the lead on a restricted project grants the lead role", async () => {
+    const s = await setup();
+    await createProject({ workspaceId: s.workspace.id, key: "ENG" });
+    await setProjectMember(s.ownerCtx, s.workspace.id, "ENG", { userId: s.owner.id, role: "lead" });
+    await updateSettings(s.ownerCtx, s.workspace.id, "ENG", { leadId: s.member.id });
     const members = await listProjectMembers(s.ownerCtx, s.workspace.id, "ENG");
-    expect(members).toEqual([expect.objectContaining({ userId: s.member.id, role: "lead" })]);
+    expect(members).toEqual(expect.arrayContaining([expect.objectContaining({ userId: s.member.id, role: "lead" })]));
   });
 
   it("setting the lead upgrades an existing member row to lead", async () => {

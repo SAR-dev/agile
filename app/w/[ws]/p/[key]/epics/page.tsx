@@ -80,7 +80,7 @@ export default async function EpicsPage({ params }: Props) {
     getTranslations("issues"),
   ]);
   const [issueRows, totalIssues] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key),
+    listIssues(ctx, workspace.id, project.key, { limit: 200 }),
     countIssues(ctx, workspace.id, project.key),
   ]);
   const issues = issueRows.map((issue) => toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }));

@@ -8,8 +8,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { IssueKey } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
-import { StatusLozenge } from "@/components/ui/lozenge";
-import { ResultCount } from "@/components/ui/result-count";
+import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -74,7 +73,7 @@ export default async function SprintReportPage({ params }: Props) {
   // History-based figures (A1): scope, completions and carryover all come from
   // sprint_issue_history, so issues that completed and later moved still count.
   const report = await sprintReportData(ctx, workspace.id, project.key, sprint.id);
-  const [t, locale] = await Promise.all([getTranslations("sprints"), getLocale()]);
+  const [t, tp, locale] = await Promise.all([getTranslations("sprints"), getTranslations("wave0.partial"), getLocale()]);
 
   const entryById = new Map<string, SprintScopeEntry>();
   for (const entry of [...report.completedEntries, ...report.remainingEntries, ...report.removedEntries])
@@ -120,6 +119,7 @@ export default async function SprintReportPage({ params }: Props) {
                 {formatDate(sprint.startDate, locale)} – {formatDate(sprint.endDate, locale)}
               </span>
               <span>· {sprint.goal}</span>
+              {report.partialHistory ? <Lozenge>{tp("partialHistory")}</Lozenge> : null}
             </span>
           }
           actions={<SprintReportActions />}
@@ -152,12 +152,9 @@ export default async function SprintReportPage({ params }: Props) {
             </p>
           </section>
         </div>
-        {report.scopeSize > completed.length + remaining.length ? (
-          <ResultCount shown={completed.length + remaining.length} total={report.scopeSize} />
-        ) : null}
         <section className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">{t("scopeChanges")}</h2>
-          <ScopeChangeList changes={scopeChanges} partialHistory={!report.hasHistory} />
+          <ScopeChangeList changes={scopeChanges} partialHistory={report.partialHistory} />
         </section>
       </div>
     </>

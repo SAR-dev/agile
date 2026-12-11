@@ -67,8 +67,19 @@ async function assertLead(workspaceId: string, leadId?: string | null): Promise<
   if (!member) throw new ValidationError("Project lead must belong to this workspace", { leadId: "foreign" });
 }
 
-/** Primary lead ⇒ lead role (E1): the member role stays authoritative for permissions. */
+/**
+ * Primary lead ⇒ lead role (E1): the member role stays authoritative for
+ * permissions. Any `project_members` row makes a project restricted, so on an
+ * open project the primary lead is only the displayed pointer: writing a row
+ * there would silently lock every other member out.
+ */
 async function upsertLeadRole(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], projectId: string, leadId: string) {
+  const [anyRow] = await tx
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .where(eq(projectMembers.projectId, projectId))
+    .limit(1);
+  if (!anyRow) return;
   await tx
     .insert(projectMembers)
     .values({ projectId, userId: leadId, role: "lead" })

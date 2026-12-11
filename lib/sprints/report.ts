@@ -10,6 +10,8 @@ export type SprintScopeChangeEntry = {
 
 export type SprintReportData = {
   hasHistory: boolean;
+  /** Some scope entries predate `sprint_issue_history`: figures show what history exists, never estimates. */
+  partialHistory: boolean;
   committedPoints: number;
   completedPoints: number;
   completedIssues: number;
@@ -87,6 +89,7 @@ export async function sprintReportData(ctx: Ctx, workspaceId: string, projectKey
 
   return {
     hasHistory,
+    partialHistory: entries.length > 0 && (!hasHistory || entries.some((entry) => entry.addedAt === null)),
     committedPoints: entries.reduce((sum, entry) => sum + scopeWeight(entry), 0),
     completedPoints,
     completedIssues: completed.length,
