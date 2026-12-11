@@ -47,6 +47,21 @@ test("pages outside the app shell carry the site navbar, and its brand returns t
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("the top-bar sign-out button ends the session", async ({ context, page, baseURL }) => {
+  await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
+  await page.goto("/w/demo");
+
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /sign out/i })
+    .click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  // The session is really gone: a workspace page now redirects back to sign-in.
+  await page.goto("/w/demo");
+  await expect(page).toHaveURL(/\/login/);
+});
+
 test("the workspace shell icon and workspace name link back to the root page", async ({ context, page, baseURL }) => {
   await signInAs(context, baseURL ?? "http://localhost:4000", "owner@example.test");
   await page.goto("/w/demo");

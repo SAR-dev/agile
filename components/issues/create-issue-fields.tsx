@@ -111,8 +111,9 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
               <SelectContent>
                 {options.projects.map((project) => (
                   <SelectItem key={project.key} value={project.key}>
-                    <span className="font-mono text-xs">{project.key}</span>
-                    <span className="truncate text-muted-foreground">{project.name}</span>
+                    <span className="truncate text-muted-foreground">
+                      [{project.key}] {project.name}
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>

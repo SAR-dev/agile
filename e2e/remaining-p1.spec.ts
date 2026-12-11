@@ -91,7 +91,7 @@ test("F5/F6: completing a sprint can move work to a new sprint, and the report r
     await row.getByRole("button", { name: "Start", exact: true }).click();
     await expect(page.getByText(`${name} started`)).toBeVisible();
 
-    await page.getByRole("button", { name: "+ Create" }).click();
+    await page.getByRole("button", { name: "Create Issue", exact: true }).click();
     const issueDialog = page.getByRole("dialog", { name: /New issue in/ });
     const summary = `Unfinished ${stamp}`;
     await issueDialog.getByLabel("Summary").fill(summary);

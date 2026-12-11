@@ -20,6 +20,7 @@ import {
   settingsNavFromPath,
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
+import { SignOutButton } from "@/components/shell/sign-out-button";
 import { openCreate, openPalette } from "@/lib/shortcuts";
 
 export type ShellWorkspace = { slug: string; name: string; initials: string; role?: "owner" | "member" };
@@ -189,10 +190,13 @@ export function WorkspaceShell({
   workspace,
   user,
   children,
+  signedIn = Boolean(workspace.slug),
 }: {
   workspace: ShellWorkspace;
   user: { id: string; name: string };
   children: React.ReactNode;
+  /** Slug-less shells (admin, account) pass this explicitly; signed-out guests hide sign-out. */
+  signedIn?: boolean;
 }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
@@ -252,9 +256,12 @@ export function WorkspaceShell({
             onSearch={workspace.slug ? openPalette : undefined}
             onCreate={workspace.slug ? openCreate : undefined}
             actions={
-              <NotificationBell
-                data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
-              />
+              <>
+                <NotificationBell
+                  data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+                />
+                {signedIn ? <SignOutButton /> : null}
+              </>
             }
           />
         }

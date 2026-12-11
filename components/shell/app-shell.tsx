@@ -16,6 +16,7 @@ import {
   ListTodo,
   Mail,
   Megaphone,
+  Plus,
   Search,
   Settings,
   ShieldCheck,
@@ -239,8 +240,9 @@ export function Topbar({
         </button>
       ) : null}
       {onCreate ? (
-        <Button size="default" onClick={onCreate}>
-          {t("create")}
+        <Button size="default" onClick={onCreate} aria-label={t("createIssue")}>
+          <Plus className="size-4" aria-hidden="true" />
+          <span className="max-sm:sr-only">{t("createIssue")}</span>
         </Button>
       ) : null}
       {actions}

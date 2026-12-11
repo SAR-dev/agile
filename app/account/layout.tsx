@@ -25,7 +25,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
     : { slug: "", name: "Account", initials: user?.name.slice(0, 2).toUpperCase() ?? "··" };
 
   return (
-    <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? "Guest" }}>
+    <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? "Guest" }} signedIn={Boolean(ctx)}>
       {children}
     </WorkspaceShell>
   );

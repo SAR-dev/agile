@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { SignOutButton } from "@/components/shell/sign-out-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,7 @@ export function SiteNavbar({ signedIn = false }: { signedIn?: boolean }) {
           <Button asChild variant="ghost" size="sm">
             <Link href="/showcase">{t("nav.showcase")}</Link>
           </Button>
+          {signedIn ? <SignOutButton /> : null}
           <Button asChild size="sm">
             {signedIn ? <Link href="/w">{tn("yourWorkspaces")}</Link> : <Link href="/login">{ta("signIn")}</Link>}
           </Button>

@@ -33,7 +33,7 @@ test("plans, starts and completes a sprint", async ({ page }) => {
   await expect(row).toContainText("In progress");
 
   // Put an issue in it through the create dialog's sprint picker.
-  await page.getByRole("button", { name: "+ Create" }).click();
+  await page.getByRole("button", { name: "Create Issue", exact: true }).click();
   const issueDialog = page.getByRole("dialog", { name: /New issue in/ });
   const summary = `Rolled over ${stamp}`;
   await issueDialog.getByLabel("Summary").fill(summary);
@@ -85,7 +85,7 @@ test("completing a sprint moves unfinished issues to the chosen next sprint and 
 
   // Two issues in the active sprint; the create dialog's sprint picker puts them there.
   async function createInCurrentSprint(summary: string): Promise<string> {
-    await page.getByRole("button", { name: "+ Create" }).click();
+    await page.getByRole("button", { name: "Create Issue", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: /New issue in/ });
     await dialog.getByLabel("Summary").fill(summary);
     await dialog.getByRole("button", { name: /Sprint: none/i }).click();
