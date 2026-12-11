@@ -16,7 +16,7 @@ import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { sprintBurndown } from "@/lib/sprints/burndown";
-import { getSprintScoped } from "@/lib/sprints/queries";
+import { getSprintScoped, sprintCarryoverCount } from "@/lib/sprints/queries";
 import { formatIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SprintReportActions } from "./sprint-report-actions-client";
@@ -70,14 +70,13 @@ export default async function SprintReportPage({ params }: Props) {
   const sprint = await getSprintScoped(ctx, workspace.id, project.key, id);
   if (!sprint) notFound();
 
-  const [issues, projectIssues, sprintIssueTotal] = await Promise.all([
+  const [issues, sprintIssueTotal, carried] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
-    listIssues(ctx, workspace.id, project.key),
     countIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
+    sprintCarryoverCount(ctx, workspace.id, project.key, sprint.id),
   ]);
   const completed = issues.filter((issue) => issue.category === "done");
   const remaining = issues.filter((issue) => issue.category !== "done");
-  const carried = projectIssues.filter((issue) => issue.sprintId === null && issue.category !== "done").length;
   const pointsCommitted = issues.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
   const pointsCompleted = completed.reduce((sum, issue) => sum + (issue.points ?? 0), 0);
 
@@ -115,7 +114,7 @@ export default async function SprintReportPage({ params }: Props) {
           <StatTile label={t("committedPoints")} value={pointsCommitted} hint={t("completedHint", { count: pointsCompleted })} />
           <StatTile label={t("completedIssues")} value={completed.length} hint={t("ofInSprint", { count: issues.length })} />
           <StatTile label={t("notCompleted")} value={remaining.length} hint={t("carriedHint")} />
-          <StatTile label={t("carriedOver")} value={carried} hint={t("withoutSprint")} />
+          <StatTile label={t("carriedOver")} value={carried} hint={t("carriedOverHint")} />
         </div>
         <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
           <h2 className="text-base font-semibold">{t("burndown")}</h2>

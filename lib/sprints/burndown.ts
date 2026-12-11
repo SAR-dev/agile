@@ -10,9 +10,11 @@ import type { BurndownPoint } from "./types";
 
 /**
  * Simple burndown built from history: committed points minus everything finished by
- * that day. Completion dates come from the `status_changed → done` event, falling
- * back to `updatedAt` for issues whose transition predates the event log. Days after
- * today carry no actual value while the sprint is still running.
+ * that day, weighted by each issue's `estimateAtAdd` snapshot (current estimate as
+ * fallback for pre-history rows; plain issue counts when the sprint has no points).
+ * Completion dates come from the `status_changed → done` event, falling back to
+ * `updatedAt` for issues whose transition predates the event log. Days after today
+ * carry no actual value while the sprint is still running.
  */
 export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<BurndownPoint[]> {
   assertCan(ctx, "issue:view", { workspaceId });
@@ -23,8 +25,18 @@ export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: 
   const end = sprint.endDate ?? dateOnly(sprint.completedAt ?? new Date());
   if (start > end) return [];
 
-  // Everything that ever belonged to this sprint defines its scope.
-  const historyIssueIds = (await db.select({ issueId: H.issueId }).from(H).where(eq(H.sprintId, sprint.id))).map((row) => row.issueId);
+  // Everything that ever belonged to this sprint defines its scope. Each issue's
+  // weight is its estimate snapshot from when it joined (latest stint wins), so
+  // mid-sprint estimate edits do not rewrite history; issues that predate the
+  // history fall back to their current estimate (A8).
+  const historyRows = await db
+    .select({ issueId: H.issueId, estimateAtAdd: H.estimateAtAdd, addedAt: H.addedAt })
+    .from(H)
+    .where(eq(H.sprintId, sprint.id))
+    .orderBy(H.addedAt);
+  const historyIssueIds = historyRows.map((row) => row.issueId);
+  const snapshotByIssue = new Map<string, string | null>();
+  for (const row of historyRows) snapshotByIssue.set(row.issueId, row.estimateAtAdd);
   const current = await db
     .select({ id: I.id, estimate: I.estimate, category: ST.category, updatedAt: I.updatedAt })
     .from(I)
@@ -43,9 +55,15 @@ export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: 
 
   const issueIds = [...scope.keys()];
   if (issueIds.length === 0) return [];
-  const points = (id: string) => Number(scope.get(id)?.estimate ?? 0);
-  const committed = issueIds.reduce((sum, id) => sum + points(id), 0);
-  if (committed <= 0) return [];
+  const snapshotPoints = (id: string) => {
+    const snapshot = snapshotByIssue.get(id);
+    return snapshot !== undefined && snapshot !== null ? Number(snapshot) : Number(scope.get(id)?.estimate ?? 0);
+  };
+  const committedPoints = issueIds.reduce((sum, id) => sum + snapshotPoints(id), 0);
+  // Points-less teams still get a burndown: fall back to counting issues.
+  const countMode = committedPoints <= 0;
+  const points = (id: string) => (countMode ? 1 : snapshotPoints(id));
+  const committed = countMode ? issueIds.length : committedPoints;
 
   // Earliest "done" per issue; the event log is the history, `updatedAt` the fallback.
   const finishedAt = new Map<string, Date>();

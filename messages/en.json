@@ -1681,7 +1681,8 @@
     "scopeStart": "Start",
     "linkCopied": "Link copied",
     "copyLinkFailed": "Could not copy the link",
-    "copyLink": "Copy link"
+    "copyLink": "Copy link",
+    "carriedOverHint": "rolled over at completion"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",

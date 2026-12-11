@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { updateIssueAction } from "@/app/actions/issues";
 import { completeSprintAction, createSprintAction, deleteSprintAction, startSprintAction, updateSprintAction } from "@/app/actions/sprints";
 import { db } from "@/db/index";
+import { issues as issuesTable } from "@/db/schema/issues";
 import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create } from "@/lib/issues/create";
@@ -11,7 +12,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { sprintBurndown } from "@/lib/sprints/burndown";
 import { completeSprint, createSprint, deleteSprint, startSprint } from "@/lib/sprints/lifecycle";
-import { listForProject } from "@/lib/sprints/queries";
+import { listForProject, sprintCarryoverCount } from "@/lib/sprints/queries";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -308,6 +309,57 @@ describe("burndown from history", () => {
     // Days already past carry an actual value; days ahead of today do not.
     expect(points.some((point) => point.actual === 8)).toBe(true);
     expect(points.at(-1)?.actual).toBeNull();
+  });
+
+  it("weights issues by their estimateAtAdd snapshot, not the current estimate", async () => {
+    const { ownerCtx, workspace, project } = await setup();
+    const sprint = await createSprint(ownerCtx, workspace.id, project.key, {
+      name: "Snapshots",
+      startDate: dayOffset(-5),
+      endDate: dayOffset(5),
+    });
+    await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
+    const issue = await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 5 });
+    await db.insert(sprintIssueHistory).values({ sprintId: sprint.id, issueId: issue.id, estimateAtAdd: "5" });
+    // Estimating up mid-sprint must not rewrite the committed scope.
+    await db.update(issuesTable).set({ estimate: "9" }).where(eq(issuesTable.id, issue.id));
+
+    const points = await sprintBurndown(ownerCtx, workspace.id, project.key, sprint.id);
+    expect(points[0]?.ideal).toBe(5);
+  });
+
+  it("falls back to issue counts for points-less teams", async () => {
+    const { ownerCtx, workspace, project } = await setup();
+    const sprint = await createSprint(ownerCtx, workspace.id, project.key, {
+      name: "Counts",
+      startDate: dayOffset(-5),
+      endDate: dayOffset(5),
+    });
+    await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
+    await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: null });
+    await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: null, status: "done" });
+
+    const points = await sprintBurndown(ownerCtx, workspace.id, project.key, sprint.id);
+    expect(points.length).toBeGreaterThan(3);
+    expect(points[0]?.ideal).toBe(2);
+    expect(points.at(-1)?.ideal).toBe(0);
+  });
+
+  it("counts only this sprint's actual rollover as carried over", async () => {
+    const { ownerCtx, workspace, project } = await setup();
+    const sprint = await createSprint(ownerCtx, workspace.id, project.key, {
+      name: "Carry",
+      startDate: dayOffset(-5),
+      endDate: dayOffset(5),
+    });
+    await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
+    await createIssue({ projectId: project.id, sprintId: sprint.id, status: "done" });
+    await createIssue({ projectId: project.id, sprintId: sprint.id });
+    await createIssue({ projectId: project.id, title: "Backlog issue outside the sprint" });
+
+    expect(await sprintCarryoverCount(ownerCtx, workspace.id, project.key, sprint.id)).toBe(0);
+    await completeSprint(ownerCtx, workspace.id, project.key, sprint.id, { destination: "backlog" });
+    expect(await sprintCarryoverCount(ownerCtx, workspace.id, project.key, sprint.id)).toBe(1);
   });
 
   it("is empty for a sprint with no issues and closed to outsiders", async () => {

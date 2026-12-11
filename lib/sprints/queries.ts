@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { sprints as S } from "@/db/schema/sprints";
+import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
 import { statuses as ST } from "@/db/schema/workspaces";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { daysUntil } from "@/lib/time";
@@ -120,6 +120,21 @@ export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: 
     pointsCommitted: row.committed,
     pointsCompleted: row.completed,
   }));
+}
+
+/**
+ * Issues this sprint actually carried over at completion: distinct issues whose
+ * history row for this sprint closed as incomplete_to_backlog/incomplete_to_sprint.
+ * Zero while the sprint is still running (outcomes are written at completion).
+ */
+export async function sprintCarryoverCount(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<number> {
+  const sprint = await getSprintScoped(ctx, workspaceId, projectKey, sprintId);
+  if (!sprint) return 0;
+  const [row] = await db
+    .select({ value: sql<number>`count(distinct ${H.issueId})::int` })
+    .from(H)
+    .where(and(eq(H.sprintId, sprint.id), sql`${H.outcome} in ('incomplete_to_backlog', 'incomplete_to_sprint')`));
+  return row?.value ?? 0;
 }
 
 /** One sprint inside a project, or null — the sprint report. */
