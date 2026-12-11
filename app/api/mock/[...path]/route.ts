@@ -26,8 +26,9 @@ function maybe(data: unknown): Response {
  *   /invites/:token, /admin[/users|/workspaces|/audit|/health], /announcements, /me
  */
 export async function GET(request: Request, { params }: RouteContext) {
-  // Fixtures are for demos/screenshots only — never serve them in production.
-  if (process.env.NODE_ENV === "production") return notFound();
+  // Fixtures are for demos/screenshots only — never serve them in production
+  // unless the operator explicitly opts in (CI e2e runs a production build).
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_MOCK_API !== "1") return notFound();
   const { path } = await params;
   const [resource, second, ...rest] = path;
   const url = new URL(request.url);
