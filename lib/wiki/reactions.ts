@@ -29,17 +29,19 @@ export async function togglePageReaction(
   emoji: string,
 ): Promise<PageReactionView[]> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
-  const existing = await db
-    .select({ pageId: pageReactions.pageId })
-    .from(pageReactions)
-    .where(and(eq(pageReactions.pageId, page.id), eq(pageReactions.userId, ctx.userId), eq(pageReactions.emoji, emoji)))
-    .limit(1);
-  if (existing.length > 0) {
-    await db
-      .delete(pageReactions)
-      .where(and(eq(pageReactions.pageId, page.id), eq(pageReactions.userId, ctx.userId), eq(pageReactions.emoji, emoji)));
-  } else {
-    await db.insert(pageReactions).values({ pageId: page.id, userId: ctx.userId, emoji });
-  }
+  await db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ pageId: pageReactions.pageId })
+      .from(pageReactions)
+      .where(and(eq(pageReactions.pageId, page.id), eq(pageReactions.userId, ctx.userId), eq(pageReactions.emoji, emoji)))
+      .limit(1);
+    if (existing.length > 0) {
+      await tx
+        .delete(pageReactions)
+        .where(and(eq(pageReactions.pageId, page.id), eq(pageReactions.userId, ctx.userId), eq(pageReactions.emoji, emoji)));
+    } else {
+      await tx.insert(pageReactions).values({ pageId: page.id, userId: ctx.userId, emoji }).onConflictDoNothing();
+    }
+  });
   return pageReactionCounts(page.id, ctx.userId);
 }

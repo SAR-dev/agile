@@ -239,6 +239,13 @@
       "when": 1796945393724,
       "tag": "0033_project_members",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796952291539,
+      "tag": "0034_sprint_one_active_idx",
+      "breakpoints": true
     }
   ]
 }

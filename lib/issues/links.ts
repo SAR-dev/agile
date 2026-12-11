@@ -5,7 +5,7 @@ import { projects as P } from "@/db/schema/projects";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { issueByKey, splitKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
@@ -26,7 +26,7 @@ const INVERSE_RELATION: Record<LinkRelation, LinkRelation> = {
   "is duplicated by": "duplicates",
 };
 
-type LinkTarget = { id: string; projectKey: string; number: number; title: string };
+type LinkTarget = { id: string; projectId: string; projectKey: string; number: number; title: string };
 
 async function issueInWorkspace(q: Tx | typeof db, workspaceId: string, match: { id: string } | { key: string }): Promise<LinkTarget> {
   const conditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
@@ -37,7 +37,7 @@ async function issueInWorkspace(q: Tx | typeof db, workspaceId: string, match: {
   }
   const row = await one(
     q
-      .select({ id: I.id, projectKey: P.key, number: I.number, title: I.title })
+      .select({ id: I.id, projectId: P.id, projectKey: P.key, number: I.number, title: I.title })
       .from(I)
       .innerJoin(P, eq(I.projectId, P.id))
       .where(and(...conditions))
@@ -58,6 +58,7 @@ export async function linkIssue(
   const storage = RELATION_STORAGE[relation];
   await db.transaction(async (tx) => {
     const target = await issueInWorkspace(tx, workspaceId, { key: targetKey });
+    assertCan(ctx, "issue:view", { workspaceId, projectId: target.projectId });
     if (target.id === issue.id) throw new ValidationError("An issue cannot link to itself", { targetKey: "invalid" });
     // The DB keeps relates rows canonical: the lower id is the source.
     let sourceId = storage.source === "self" ? issue.id : target.id;
@@ -104,6 +105,7 @@ export async function unlinkIssue(
   const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
   const storage = RELATION_STORAGE[relation];
   const target = await issueInWorkspace(db, workspaceId, { id: targetId });
+  assertCan(ctx, "issue:view", { workspaceId, projectId: target.projectId });
   if (target.id === issue.id) throw new ValidationError("An issue cannot link to itself", { targetId: "invalid" });
   const sourceId = storage.source === "self" ? issue.id : target.id;
   const targetLinkId = storage.source === "self" ? target.id : issue.id;
@@ -155,6 +157,9 @@ export async function searchIssues(ctx: Ctx, workspaceId: string, query: string,
       and(
         eq(P.workspaceId, workspaceId),
         isNull(I.deletedAt),
+        roleIn(ctx, workspaceId) !== "owner"
+          ? sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`
+          : undefined,
         term ? or(ilike(I.title, `%${term}%`), ilike(sql`${P.key} || '-' || ${I.number}::text`, `%${term}%`)) : undefined,
       ),
     )

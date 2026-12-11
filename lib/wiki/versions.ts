@@ -93,26 +93,31 @@ export async function restoreVersion(
   );
   if (!old) throw new NotFoundError("Version not found");
 
-  const [maxRow] = await db
-    .select({ max: sql<number>`coalesce(max(${pageVersions.versionNumber}), 0)::int` })
-    .from(pageVersions)
-    .where(eq(pageVersions.pageId, page.id));
-  const next = (maxRow?.max ?? 0) + 1;
-  const [version] = await db
-    .insert(pageVersions)
-    .values({
-      pageId: page.id,
-      versionNumber: next,
-      title: old.title,
-      contentJson: old.contentJson,
-      authorId: ctx.userId,
-      message: `Restored version ${versionNumber}`,
-    })
-    .returning({ id: pageVersions.id });
-  if (!version) throw new ValidationError("Version could not be created");
-  await db
-    .update(pages)
-    .set({ title: old.title, currentVersionId: version.id, contentText: textFromJson(old.contentJson), updatedAt: now() })
-    .where(eq(pages.id, page.id));
+  // Same transactional allocation as publish (see lib/wiki/drafts.ts).
+  const next = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
+    const [maxRow] = await tx
+      .select({ max: sql<number>`coalesce(max(${pageVersions.versionNumber}), 0)::int` })
+      .from(pageVersions)
+      .where(eq(pageVersions.pageId, page.id));
+    const versionNumberNext = (maxRow?.max ?? 0) + 1;
+    const [version] = await tx
+      .insert(pageVersions)
+      .values({
+        pageId: page.id,
+        versionNumber: versionNumberNext,
+        title: old.title,
+        contentJson: old.contentJson,
+        authorId: ctx.userId,
+        message: `Restored version ${versionNumber}`,
+      })
+      .returning({ id: pageVersions.id });
+    if (!version) throw new ValidationError("Version could not be created");
+    await tx
+      .update(pages)
+      .set({ title: old.title, currentVersionId: version.id, contentText: textFromJson(old.contentJson), updatedAt: now() })
+      .where(eq(pages.id, page.id));
+    return versionNumberNext;
+  });
   return { versionNumber: next, conflict: false };
 }

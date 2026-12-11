@@ -1,3 +1,5 @@
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
@@ -5,13 +7,47 @@ import { decryptSecret } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import { NotFoundError } from "@/lib/errors";
 import { type DeliveryView, signPayload } from "./service";
-import { validateWebhookUrl } from "./url-guard";
+import { type ValidatedWebhookUrl, validateWebhookUrl } from "./url-guard";
 
 export const MAX_ATTEMPTS = 5;
 
-export type WebhookFetch = (url: string, init: RequestInit) => Promise<{ status: number }>;
+export type WebhookPost = (target: ValidatedWebhookUrl, body: string, headers: Record<string, string>) => Promise<{ status: number }>;
 
-const defaultFetch: WebhookFetch = (url, init) => fetch(url, init);
+/**
+ * Connects to the address validated by the URL guard, never re-resolving:
+ * this closes the DNS-rebinding race between validation and connection
+ * (same pattern as lib/ai/client.ts). Host header and TLS SNI use the hostname.
+ */
+const pinnedPost: WebhookPost = (target, body, headers) =>
+  new Promise((resolve, reject) => {
+    const endpoint = new URL(target.url);
+    const transport = endpoint.protocol === "https:" ? httpsRequest : httpRequest;
+    const request = transport(
+      {
+        hostname: target.hostname,
+        port: endpoint.port || undefined,
+        path: `${endpoint.pathname}${endpoint.search}`,
+        method: "POST",
+        headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...headers },
+        lookup: (_hostname, options, callback) => {
+          if (options.all) callback(null, [{ address: target.address, family: target.family }]);
+          else callback(null, target.address, target.family);
+        },
+        timeout: 10_000,
+      },
+      (response) => {
+        let size = 0;
+        response.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > 64 * 1024) request.destroy(new Error("oversized response"));
+        });
+        response.on("end", () => resolve({ status: response.statusCode ?? 0 }));
+      },
+    );
+    request.on("timeout", () => request.destroy(new Error("webhook delivery timed out")));
+    request.on("error", reject);
+    request.end(body);
+  });
 
 function toView(row: typeof webhookDeliveries.$inferSelect): DeliveryView {
   return {
@@ -30,9 +66,9 @@ function toView(row: typeof webhookDeliveries.$inferSelect): DeliveryView {
  * One delivery attempt (the worker's `webhook.deliver` handler mirrors this
  * against pg). Increments the attempt ledger; 2xx marks delivered, otherwise
  * the row stays pending until MAX_ATTEMPTS and then fails. Never follows
- * redirects and re-validates the target URL on every attempt.
+ * redirects and re-validates (and pins) the target URL on every attempt.
  */
-export async function deliverById(deliveryId: string, fetchImpl: WebhookFetch = defaultFetch): Promise<DeliveryView> {
+export async function deliverById(deliveryId: string, post: WebhookPost = pinnedPost): Promise<DeliveryView> {
   const [joined] = await db
     .select({ delivery: webhookDeliveries, url: webhookSubscriptions.url, secret: webhookSubscriptions.secret })
     .from(webhookDeliveries)
@@ -56,7 +92,7 @@ export async function deliverById(deliveryId: string, fetchImpl: WebhookFetch = 
       status: attempts >= MAX_ATTEMPTS ? "failed" : "pending",
     });
 
-  let target: string;
+  let target: ValidatedWebhookUrl;
   try {
     target = await validateWebhookUrl(url, env.AI_ALLOW_PRIVATE_NETWORK);
   } catch (error) {
@@ -72,17 +108,10 @@ export async function deliverById(deliveryId: string, fetchImpl: WebhookFetch = 
   });
   let response: { status: number };
   try {
-    response = await fetchImpl(target, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-agile-event": delivery.event,
-        "x-agile-delivery": delivery.id,
-        "x-agile-signature": `sha256=${signPayload(decryptSecret(secret), body)}`,
-      },
-      body,
-      redirect: "manual",
-      signal: AbortSignal.timeout(10_000),
+    response = await post(target, body, {
+      "x-agile-event": delivery.event,
+      "x-agile-delivery": delivery.id,
+      "x-agile-signature": `sha256=${signPayload(decryptSecret(secret), body)}`,
     });
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Fetch failed", null);

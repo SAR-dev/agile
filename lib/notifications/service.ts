@@ -105,10 +105,20 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string, tab: Notif
 
 export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number> {
   assertCan(ctx, "workspace:view", { workspaceId });
+  const conditions: SQL[] = [
+    eq(notifications.userId, ctx.userId),
+    eq(notifications.workspaceId, workspaceId),
+    isNull(notifications.readAt),
+  ];
+  if (!isOwnerIn(ctx, workspaceId)) {
+    conditions.push(
+      sql`(${notifications.issueId} is null or not exists (select 1 from "issues" i join "project_members" r on r.project_id = i.project_id where i.id = ${notifications.issueId}) or exists (select 1 from "issues" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.issueId} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(notifications)
-    .where(and(eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId), isNull(notifications.readAt)));
+    .where(and(...conditions));
   return rows[0]?.count ?? 0;
 }
 

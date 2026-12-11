@@ -59,7 +59,7 @@ export async function createSubscription(
   input: { url: string; events: string[] },
 ): Promise<SubscriptionView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const url = await validateWebhookUrl(input.url, env.AI_ALLOW_PRIVATE_NETWORK);
+  const { url } = await validateWebhookUrl(input.url, env.AI_ALLOW_PRIVATE_NETWORK);
   const secret = randomBytes(32).toString("base64url");
   const [row] = await db
     .insert(webhookSubscriptions)

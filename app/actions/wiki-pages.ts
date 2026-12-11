@@ -1,6 +1,7 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
@@ -184,7 +185,8 @@ export async function createTemplateAction(input: unknown): Promise<ActionResult
 export async function fetchLinkEmbedAction(input: unknown): Promise<ActionResult<LinkEmbedData>> {
   return runAction(async () => {
     const data = schemas.fetchLinkEmbedSchema.parse(input);
-    await requireCtx();
+    const ctx = await requireCtx();
+    await checkRateLimit(`link-embed:${ctx.userId}`, 30, 60_000);
     return fetchLinkEmbed(data.url);
   });
 }

@@ -1,5 +1,8 @@
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { db } from "@/db/index";
+import { users } from "@/db/schema/identity";
 import { rateLimitGuard } from "@/lib/auth/http";
 import { ConflictError, ForbiddenError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -28,6 +31,9 @@ export async function getApiCtx(request: Request): Promise<Ctx | null> {
   const { row } = verified;
   if (row.revokedAt) return null;
 
+  const [account] = await db.select({ deactivatedAt: users.deactivatedAt }).from(users).where(eq(users.id, row.createdBy)).limit(1);
+  if (!account || account.deactivatedAt) return null;
+
   const base = await loadCtxForUser(row.createdBy);
   const role = base.memberships.get(row.workspaceId);
   if (!role && base.systemRole !== "admin") return null;
@@ -38,6 +44,9 @@ export async function getApiCtx(request: Request): Promise<Ctx | null> {
     userId: row.createdBy,
     memberships,
     systemRole: base.systemRole,
+    // Carry per-project roles so restricted projects keep gating token requests too.
+    projectRoles: base.projectRoles,
+    restrictedProjects: base.restrictedProjects,
     apiTokenId: row.id,
     apiWorkspaceId: row.workspaceId,
     apiScopes: row.scopes as ApiScope[],

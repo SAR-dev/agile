@@ -213,28 +213,36 @@ function decryptWebhookSecret(stored) {
   return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]).toString("utf8");
 }
 
+/** Mirrors classifyAddress in lib/ai/url-policy.ts — keep the two in sync. */
 function classifyIp(address) {
-  if (net.isIPv6(address)) {
-    const a = address.toLowerCase();
-    if (a === "::" || a.startsWith("ff")) return "blocked";
-    if (
-      a === "::1" ||
-      a.startsWith("fc") ||
-      a.startsWith("fd") ||
-      a.startsWith("fe8") ||
-      a.startsWith("fe9") ||
-      a.startsWith("fea") ||
-      a.startsWith("feb")
-    )
-      return "private";
+  const version = net.isIP(address);
+  if (version === 4) {
+    const parts = address.split(".");
+    if (parts.length !== 4) return "blocked";
+    const octets = parts.map((part) => (/^\d{1,3}$/.test(part) ? Number(part) : NaN));
+    if (!octets.every((octet) => Number.isInteger(octet) && octet >= 0 && octet <= 255)) return "blocked";
+    const [a, b] = octets;
+    if (a === 169 && b === 254) return "blocked"; // link-local, cloud metadata
+    if (address === "100.100.100.200") return "blocked"; // Alibaba metadata
+    if (a === 127) return "private";
+    if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return "private";
+    if (a === 100 && b >= 64 && b <= 127) return "private"; // carrier-grade NAT
+    if (a === 0 || a >= 224) return "blocked";
     return "public";
   }
-  const [a, b] = address.split(".").map(Number);
-  if (a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) return "private";
-  if (a === 0 || a === 100 || a >= 224) return "blocked";
-  if (a === 192 && b === 0) return "blocked";
-  if ((a === 198 && b === 51) || (a === 203 && b === 0)) return "blocked";
-  return "public";
+  if (version === 6) {
+    const lower = address.toLowerCase();
+    if (lower === "::") return "blocked";
+    if (lower === "::1") return "private";
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
+    if (mapped?.[1]) return classifyIp(mapped[1]);
+    if (lower === "fd00:ec2::254") return "blocked"; // AWS IMDSv6
+    if (/^fe[89ab]/.test(lower)) return "blocked"; // fe80::/10 link-local
+    if (/^f[cd]/.test(lower)) return "private"; // unique local
+    if (lower.startsWith("ff")) return "blocked"; // multicast
+    return "public";
+  }
+  return "blocked";
 }
 
 async function assertWebhookUrl(raw) {
@@ -251,7 +259,40 @@ async function assertWebhookUrl(raw) {
   const allowPrivate = process.env.AI_ALLOW_PRIVATE_NETWORK === "1" || process.env.AI_ALLOW_PRIVATE_NETWORK === "true";
   if (hasPrivate && !allowPrivate) throw new Error("webhook URL resolves to a private address");
   if (url.protocol === "http:" && !hasPrivate) throw new Error("public webhook URLs must use https");
-  return url.toString();
+  const pinned = addresses[0];
+  return { url, hostname, address: pinned.address, family: pinned.family };
+}
+
+/** Connects to the validated address without re-resolving (DNS-rebinding safe; mirrors lib/ai/client.ts). */
+function postWebhookPinned(target, body, headers) {
+  return new Promise((resolve, reject) => {
+    const transport = target.url.protocol === "https:" ? require("node:https") : require("node:http");
+    const request = transport.request(
+      {
+        hostname: target.hostname,
+        port: target.url.port || undefined,
+        path: `${target.url.pathname}${target.url.search}`,
+        method: "POST",
+        headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...headers },
+        lookup: (_hostname, options, callback) => {
+          if (options.all) callback(null, [{ address: target.address, family: target.family }]);
+          else callback(null, target.address, target.family);
+        },
+        timeout: 10_000,
+      },
+      (response) => {
+        let size = 0;
+        response.on("data", (chunk) => {
+          size += chunk.length;
+          if (size > 64 * 1024) request.destroy(new Error("oversized response"));
+        });
+        response.on("end", () => resolve({ status: response.statusCode ?? 0 }));
+      },
+    );
+    request.on("timeout", () => request.destroy(new Error("webhook delivery timed out")));
+    request.on("error", reject);
+    request.end(body);
+  });
 }
 
 async function handleWebhookDeliver(jobs) {
@@ -296,17 +337,10 @@ async function handleWebhookDeliver(jobs) {
     const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
     let response;
     try {
-      response = await fetch(target, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-agile-event": row.event,
-          "x-agile-delivery": deliveryId,
-          "x-agile-signature": `sha256=${signature}`,
-        },
-        body,
-        redirect: "manual",
-        signal: AbortSignal.timeout(10_000),
+      response = await postWebhookPinned(target, body, {
+        "x-agile-event": row.event,
+        "x-agile-delivery": deliveryId,
+        "x-agile-signature": `sha256=${signature}`,
       });
     } catch (error) {
       await fail(error.message, null);

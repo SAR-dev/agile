@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
@@ -30,20 +30,28 @@ export async function requestUpload(
 
   const segment = target.kind === "page" ? `pages/${target.pageId}` : target.issueId;
   const storageKey = `${target.workspaceId}/${segment}/${randomUUID()}-${sanitizeName(input.filename)}`;
-  const [row] = await db
-    .insert(A)
-    .values({
-      workspaceId: target.workspaceId,
-      uploaderId: ctx.userId,
-      issueId: target.kind === "issue" ? target.issueId : null,
-      pageId: target.kind === "page" ? target.pageId : null,
-      filename: input.filename,
-      mimeType: input.mimeType,
-      sizeBytes: input.sizeBytes,
-      storageKey,
-      status: "pending",
-    })
-    .returning({ id: A.id });
+  // Quota reservation is atomic: the advisory lock serializes pending-row
+  // creation per workspace so concurrent requests cannot oversubscribe it.
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${target.workspaceId}))`);
+    await validateUpload(input.filename, input.sizeBytes, target.workspaceId, tx);
+    const [inserted] = await tx
+      .insert(A)
+      .values({
+        workspaceId: target.workspaceId,
+        uploaderId: ctx.userId,
+        issueId: target.kind === "issue" ? target.issueId : null,
+        pageId: target.kind === "page" ? target.pageId : null,
+        filename: input.filename,
+        mimeType: input.mimeType,
+        sizeBytes: input.sizeBytes,
+        storageKey,
+        status: "pending",
+      })
+      .returning({ id: A.id });
+    return inserted;
+  });
+  if (!row) throw new ValidationError("Upload could not be started");
 
   const uploadUrl = await presignPut(storageKey, input.mimeType, input.sizeBytes, UPLOAD_TTL);
   return { attachmentId: row.id, uploadUrl, method: "PUT", contentType: input.mimeType, expiresInSeconds: UPLOAD_TTL };

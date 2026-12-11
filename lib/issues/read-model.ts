@@ -202,7 +202,17 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
         .select(DETAIL)
         .from(I)
         .innerJoin(P, eq(I.projectId, P.id))
-        .where(and(inArray(I.id, linkedIds), eq(P.workspaceId, workspaceId), isNull(I.deletedAt)))
+        .where(
+          and(
+            inArray(I.id, linkedIds),
+            eq(P.workspaceId, workspaceId),
+            isNull(I.deletedAt),
+            // Linked issues in restricted projects stay hidden from unlisted members.
+            roleIn(ctx, workspaceId) !== "owner"
+              ? sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`
+              : undefined,
+          ),
+        )
     : [];
   const [summaries, watchers, watching, parents] = await Promise.all([
     toSummaries([issue, ...children, ...linkedRows]),

@@ -22,7 +22,7 @@ export async function issueByKey(ctx: Ctx, workspaceId: string, key: string, act
       .limit(1),
   );
   if (!project) throw new NotFoundError("Issue not found");
-  assertCan(ctx, action, { workspaceId: project.workspaceId });
+  assertCan(ctx, action, { workspaceId: project.workspaceId, projectId: project.id });
   const issue = await one(
     db
       .select({ id: issues.id })

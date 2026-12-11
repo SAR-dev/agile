@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
+import { safeEqualHex, sha256Hex } from "@/lib/auth/crypto";
 import { clientIp, sessionFor, userAgent } from "@/lib/auth/http";
 import { completeOidcLogin, OidcError, oidcConfig } from "@/lib/auth/oidc";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
   const next = safeNext(store.get("oidc_next")?.value);
   for (const name of FLOW_COOKIES) store.delete(name);
 
-  if (!code || !state || !expectedState || !nonce || state !== expectedState) return redirectTo(failPath);
+  if (!code || !state || !expectedState || !nonce || !safeEqualHex(sha256Hex(state), sha256Hex(expectedState))) return redirectTo(failPath);
   try {
     await checkRateLimit(`oidc:callback:${clientIp(request)}`, 10, 15 * 60_000);
   } catch (error) {

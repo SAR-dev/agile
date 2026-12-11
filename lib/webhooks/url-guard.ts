@@ -2,13 +2,17 @@ import { lookup } from "node:dns/promises";
 import { classifyAddress } from "@/lib/ai/url-policy";
 import { ValidationError } from "@/lib/errors";
 
+export type ValidatedWebhookUrl = { url: string; hostname: string; address: string; family: number };
+
 /**
  * SSRF guard for webhook target URLs (workspace-configured, like AI base
  * URLs): scheme allowlist, DNS resolution with private/reserved range
- * classification, https required for public targets. Deliveries never follow
- * redirects. Private targets additionally need AI_ALLOW_PRIVATE_NETWORK=1.
+ * classification, https required for public targets. Returns the pinned
+ * address the delivery must connect to (never re-resolving: that closes the
+ * DNS-rebinding race between validation and connection). Redirects are never
+ * followed by the caller. Private targets additionally need the flag.
  */
-export async function validateWebhookUrl(raw: string, allowPrivateNetwork: boolean): Promise<string> {
+export async function validateWebhookUrl(raw: string, allowPrivateNetwork: boolean): Promise<ValidatedWebhookUrl> {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -37,5 +41,7 @@ export async function validateWebhookUrl(raw: string, allowPrivateNetwork: boole
     });
   }
   if (url.protocol === "http:" && !hasPrivate) throw new ValidationError("Public webhook URLs must use https", { url: "cleartextPublic" });
-  return url.toString();
+  const pinned = addresses[0];
+  if (!pinned) throw new ValidationError("Webhook URL does not resolve", { url: "unresolved" });
+  return { url: url.toString(), hostname, address: pinned.address, family: pinned.family };
 }

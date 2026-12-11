@@ -75,7 +75,10 @@ describe("webhook subscriptions", () => {
     const s = await setup();
     // URL guard directly (dev env sets AI_ALLOW_PRIVATE_NETWORK=1 for local AI).
     await expect(validateWebhookUrl("http://127.0.0.1:9000/hook", false)).rejects.toBeInstanceOf(ValidationError);
-    await expect(validateWebhookUrl("https://example.com/hook", false)).resolves.toBe("https://example.com/hook");
+    await expect(validateWebhookUrl("https://example.com/hook", false)).resolves.toMatchObject({
+      url: "https://example.com/hook",
+      hostname: "example.com",
+    });
     await expect(
       createSubscription(s.ownerCtx, s.workspace.id, { url: "http://example.com/hook", events: ["issue.created"] }),
     ).rejects.toBeInstanceOf(ValidationError);
@@ -107,8 +110,8 @@ describe("emission and delivery", () => {
     const [stored] = await db.select().from(webhookSubscriptions).where(eq(webhookSubscriptions.id, sub.id));
 
     let seen: { url: string; headers: Record<string, string>; body: string } | null = null;
-    const result = await deliverById(delivery?.id ?? "", async (url, init) => {
-      seen = { url, headers: init.headers as Record<string, string>, body: String(init.body) };
+    const result = await deliverById(delivery?.id ?? "", async (target, body, headers) => {
+      seen = { url: target.url, headers, body };
       return { status: 204 };
     });
     expect(result).toMatchObject({ status: "delivered", attempts: 1, lastStatusCode: 204 });

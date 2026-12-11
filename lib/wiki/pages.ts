@@ -19,7 +19,7 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       parentId: pages.parentId,
       title: pages.title,
       rank: pages.rank,
-      contentText: pages.contentText,
+      excerpt: sql<string | null>`left(${pages.contentText}, 140)`,
       inheritSpaceAccess: pages.inheritSpaceAccess,
       grantAccess: pagePermissions.access,
       versionNumber: pageVersions.versionNumber,
@@ -50,7 +50,7 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       title: row.title,
       rank: row.rank,
       versionNumber: row.versionNumber,
-      excerpt: row.contentText ? row.contentText.slice(0, 140) : null,
+      excerpt: row.excerpt,
       editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "Unknown" } : null,
       updatedAt: row.updatedAt.toISOString(),
       archived: row.archived,
@@ -68,21 +68,30 @@ export async function createPage(
   if (input.parentId) {
     parentId = (await pageInSpace(space.id, input.parentId)).id;
   }
-  const siblings = await db
-    .select({ rank: pages.rank })
-    .from(pages)
-    .where(
-      and(eq(pages.spaceId, space.id), parentId === null ? isNull(pages.parentId) : eq(pages.parentId, parentId), isNull(pages.deletedAt)),
-    );
-  const lastRank =
-    siblings
-      .map((row) => row.rank ?? "")
-      .sort()
-      .at(-1) || null;
-  const [row] = await db
-    .insert(pages)
-    .values({ spaceId: space.id, parentId, title: input.title, rank: rankBetween(lastRank, null), createdBy: ctx.userId })
-    .returning({ id: pages.id });
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${space.id}))`);
+    const siblings = await tx
+      .select({ rank: pages.rank })
+      .from(pages)
+      .where(
+        and(
+          eq(pages.spaceId, space.id),
+          parentId === null ? isNull(pages.parentId) : eq(pages.parentId, parentId),
+          isNull(pages.deletedAt),
+        ),
+      );
+    const lastRank =
+      siblings
+        .map((sibling) => sibling.rank ?? "")
+        .sort()
+        .at(-1) || null;
+    const [inserted] = await tx
+      .insert(pages)
+      .values({ spaceId: space.id, parentId, title: input.title, rank: rankBetween(lastRank, null), createdBy: ctx.userId })
+      .returning({ id: pages.id });
+    return inserted;
+  });
+  if (!row) throw new ValidationError("Page could not be created");
   return { id: row.id, title: input.title };
 }
 
@@ -121,31 +130,34 @@ export async function movePage(ctx: Ctx, workspaceId: string, spaceKey: string, 
     newParentId = parent.id;
   }
 
-  const siblingRows = await db
-    .select({ id: pages.id, rank: pages.rank })
-    .from(pages)
-    .where(
-      and(
-        eq(pages.spaceId, page.spaceId),
-        newParentId === null ? isNull(pages.parentId) : eq(pages.parentId, newParentId),
-        isNull(pages.deletedAt),
-      ),
-    );
-  const siblings = siblingRows.filter((row) => row.id !== page.id).sort((a, b) => ((a.rank ?? "") < (b.rank ?? "") ? -1 : 1));
-  let beforeRank: string | null = null;
-  let afterRank: string | null = null;
-  if (input.beforeId) {
-    const index = siblings.findIndex((row) => row.id === input.beforeId);
-    if (index === -1) throw new ValidationError("Move target not found in this space");
-    beforeRank = siblings.slice(0, index).at(-1)?.rank ?? null;
-    afterRank = siblings[index].rank ?? null;
-  } else {
-    beforeRank = siblings.at(-1)?.rank ?? null;
-  }
-  await db
-    .update(pages)
-    .set({ parentId: newParentId, rank: rankBetween(beforeRank, afterRank), updatedAt: now() })
-    .where(eq(pages.id, page.id));
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.spaceId}))`);
+    const siblingRows = await tx
+      .select({ id: pages.id, rank: pages.rank })
+      .from(pages)
+      .where(
+        and(
+          eq(pages.spaceId, page.spaceId),
+          newParentId === null ? isNull(pages.parentId) : eq(pages.parentId, newParentId),
+          isNull(pages.deletedAt),
+        ),
+      );
+    const siblings = siblingRows.filter((row) => row.id !== page.id).sort((a, b) => ((a.rank ?? "") < (b.rank ?? "") ? -1 : 1));
+    let beforeRank: string | null = null;
+    let afterRank: string | null = null;
+    if (input.beforeId) {
+      const index = siblings.findIndex((row) => row.id === input.beforeId);
+      if (index === -1) throw new ValidationError("Move target not found in this space");
+      beforeRank = siblings.slice(0, index).at(-1)?.rank ?? null;
+      afterRank = siblings[index].rank ?? null;
+    } else {
+      beforeRank = siblings.at(-1)?.rank ?? null;
+    }
+    await tx
+      .update(pages)
+      .set({ parentId: newParentId, rank: rankBetween(beforeRank, afterRank), updatedAt: now() })
+      .where(eq(pages.id, page.id));
+  });
 }
 
 export async function archivePage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<void> {

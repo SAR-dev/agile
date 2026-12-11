@@ -21,19 +21,20 @@ function toView(row: typeof savedFilters.$inferSelect, userId: string): SavedFil
   return { id: row.id, label: row.name, chips: row.query.chips, query: row.query.query, shared: row.shared, mine: row.userId === userId };
 }
 
-async function assertProjectInWorkspace(workspaceId: string, projectId: string): Promise<void> {
+async function assertProjectInWorkspace(ctx: Ctx, workspaceId: string, projectId: string): Promise<void> {
   const [project] = await db
     .select({ id: projects.id })
     .from(projects)
     .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
     .limit(1);
   if (!project) throw new NotFoundError("Project not found");
+  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
 }
 
 /** The caller's own saved filters plus views other members shared with the workspace. */
 export async function listSavedFilters(ctx: Ctx, workspaceId: string, projectId: string): Promise<SavedFilterView[]> {
   assertCan(ctx, "issue:view", { workspaceId });
-  await assertProjectInWorkspace(workspaceId, projectId);
+  await assertProjectInWorkspace(ctx, workspaceId, projectId);
   const rows = await db
     .select()
     .from(savedFilters)
@@ -45,7 +46,7 @@ export async function listSavedFilters(ctx: Ctx, workspaceId: string, projectId:
 /** Saves (or overwrites, by name) one of the caller's filters for a project. */
 export async function saveSavedFilter(ctx: Ctx, input: SavedFilterInput): Promise<SavedFilterView> {
   assertCan(ctx, "issue:view", { workspaceId: input.workspaceId });
-  await assertProjectInWorkspace(input.workspaceId, input.projectId);
+  await assertProjectInWorkspace(ctx, input.workspaceId, input.projectId);
   const shared = input.shared ?? false;
   const [row] = await db
     .insert(savedFilters)

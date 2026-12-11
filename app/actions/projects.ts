@@ -6,7 +6,7 @@ import { db } from "@/db/index";
 import { projects as P, stars } from "@/db/schema/projects";
 import { spaces as SP } from "@/db/schema/wiki";
 import type { ActionResult } from "@/lib/action-result";
-import { assertCan } from "@/lib/permissions/can";
+import { assertCan, can } from "@/lib/permissions/can";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import { setProjectMember } from "@/lib/projects/members";
@@ -32,6 +32,7 @@ import {
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
 import { getScoped } from "@/lib/projects/service";
+import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -253,15 +254,20 @@ export async function starredNavAction(
         .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, "space"), eq(SP.workspaceId, workspace.id), isNull(SP.archivedAt)))
         .orderBy(SP.name),
     ]);
+    const visibleProjects = projects.filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }));
+    const accessibleSpaceIds = new Set(
+      (await listSpaces(ctx, workspace.id)).filter((space) => space.access !== "none").map((space) => space.id),
+    );
+    const visibleSpaces = spaces.filter((space) => accessibleSpaceIds.has(space.id));
     return {
       items: [
-        ...projects.map((project) => ({
+        ...visibleProjects.map((project) => ({
           id: `project:${project.id}`,
           label: project.name,
           href: `/w/${workspace.slug}/p/${project.key}/board`,
           kind: "project" as const,
         })),
-        ...spaces.map((space) => ({
+        ...visibleSpaces.map((space) => ({
           id: `space:${space.id}`,
           label: space.name,
           href: `/w/${workspace.slug}/wiki/${space.key}`,

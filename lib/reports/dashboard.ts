@@ -83,7 +83,15 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
       .select({ id: SF.id, name: SF.name, shared: SF.shared, userId: SF.userId, query: SF.query, projectKey: P.key })
       .from(SF)
       .innerJoin(P, eq(P.id, SF.projectId))
-      .where(and(eq(SF.workspaceId, workspaceId), or(eq(SF.userId, ctx.userId), eq(SF.shared, true))))
+      .where(
+        and(
+          eq(SF.workspaceId, workspaceId),
+          or(eq(SF.userId, ctx.userId), eq(SF.shared, true)),
+          isOwnerIn(ctx, workspaceId)
+            ? undefined
+            : sql`(not exists (select 1 from "project_members" r where r.project_id = ${P.id}) or exists (select 1 from "project_members" pm where pm.project_id = ${P.id} and pm.user_id = ${ctx.userId}))`,
+        ),
+      )
       .orderBy(desc(SF.updatedAt))
       .limit(8),
     db.select({ id: P.id, key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)),

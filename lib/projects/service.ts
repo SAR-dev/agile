@@ -3,7 +3,7 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { labels, projects, stars } from "@/db/schema/projects";
-import { spaces } from "@/db/schema/wiki";
+import { spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
@@ -204,24 +204,36 @@ export async function toggleStar(
     assertCan(ctx, "project:view", { workspaceId, projectId: project.id });
   } else {
     const [space] = await db
-      .select({ id: spaces.id })
+      .select({ id: spaces.id, defaultAccess: spaces.defaultAccess, memberAccess: spaceMembers.access })
       .from(spaces)
+      .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
       .where(and(eq(spaces.id, targetId), eq(spaces.workspaceId, workspaceId)))
       .limit(1);
     if (!space) throw new NotFoundError("Space not found");
+    assertCan(ctx, "page:view", {
+      workspaceId,
+      space: { defaultAccess: space.defaultAccess, memberAccess: space.memberAccess },
+    });
   }
 
-  const existing = await db
-    .select({ targetId: stars.targetId })
-    .from(stars)
-    .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)))
-    .limit(1);
-  if (existing.length > 0) {
-    await db.delete(stars).where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)));
-    return { starred: false };
-  }
-  await db.insert(stars).values({ userId: ctx.userId, targetType, targetId, createdAt: now() });
-  return { starred: true };
+  return db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ targetId: stars.targetId })
+      .from(stars)
+      .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)))
+      .limit(1);
+    if (existing.length > 0) {
+      await tx.delete(stars).where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)));
+      return { starred: false };
+    }
+    await tx
+      .insert(stars)
+      .values({ userId: ctx.userId, targetType, targetId, createdAt: now() })
+      .onConflictDoNothing({
+        target: [stars.userId, stars.targetType, stars.targetId],
+      });
+    return { starred: true };
+  });
 }
 
 /** Ids of the caller's starred projects in this workspace (home page, sidebar). */
