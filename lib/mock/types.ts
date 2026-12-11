@@ -113,6 +113,134 @@ export interface Issue {
   childDone: number;
   childTotal: number;
   comments: Comment[];
+  releaseId?: string;
+  componentId?: string;
+  /** Custom field values by field id (Phase 2). */
+  customFields?: Record<string, unknown>;
+}
+
+export interface WorkspaceStatus {
+  id: string;
+  workspaceId: string;
+  key: string;
+  name: string;
+  category: "todo" | "doing" | "done";
+  color: string;
+  rank: string | null;
+  archived: boolean;
+}
+
+export interface IssueTypeDef {
+  id: string;
+  workspaceId: string;
+  key: string;
+  name: string;
+  color: string;
+  parentRule: "none" | "epic_child" | "subtask" | "any";
+  rank: string | null;
+  archived: boolean;
+}
+
+export interface ProjectFieldDef {
+  id: string;
+  projectId: string;
+  key: string;
+  label: string;
+  kind: "text" | "number" | "select" | "user" | "date" | "checkbox";
+  required: boolean;
+  options: string[] | null;
+  rank: string | null;
+  archived: boolean;
+}
+
+export interface Release {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  name: string;
+  state: "planned" | "active" | "released" | "archived";
+  startDate: string | null;
+  releaseDate: string | null;
+}
+
+export interface Component {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  name: string;
+  lead?: Person;
+}
+
+export interface Worklog {
+  id: string;
+  issueId: string;
+  author: Person;
+  minutes: number;
+  startedOn: string;
+  comment: string;
+  createdAt: string;
+}
+
+export interface SavedFilter {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  label: string;
+  chips: string[];
+  query: string;
+  shared: boolean;
+  mine: boolean;
+}
+
+export interface ApiTokenInfo {
+  id: string;
+  workspaceId: string;
+  name: string;
+  /** Display prefix only — the mock never holds usable tokens. */
+  prefix: string;
+  scopes: ("read" | "write")[];
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface WebhookSubscription {
+  id: string;
+  workspaceId: string;
+  url: string;
+  events: string[];
+  createdBy: Person;
+  createdAt: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  workspaceId: string;
+  subscriptionId: string;
+  event: string;
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  lastStatusCode: number | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export interface AutomationRule {
+  id: string;
+  workspaceId: string;
+  name: string;
+  trigger: string;
+  conditions: Record<string, unknown>[];
+  actions: Record<string, unknown>[];
+  enabled: boolean;
+  createdBy: Person;
+  createdAt: string;
+}
+
+export interface ProjectMember {
+  projectKey: string;
+  person: Person;
+  role: "lead" | "member" | "viewer";
 }
 
 export interface Space {

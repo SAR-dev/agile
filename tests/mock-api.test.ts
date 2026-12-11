@@ -42,6 +42,30 @@ describe("mockApi", () => {
     expect(demo && (await mockApi.issues(demo.id, "DEMO")).length).toBeGreaterThan(0);
   });
 
+  it("serves planning fixtures scoped by workspace and project", async () => {
+    const acme = await mockApi.workspace("acme");
+    const northwind = await mockApi.workspace("northwind");
+    if (!acme || !northwind) throw new Error("fixture workspaces missing");
+    expect((await mockApi.statuses(acme.id)).map((status) => status.key)).toContain("in_review");
+    expect(await mockApi.statuses(northwind.id)).toEqual([]);
+    expect((await mockApi.fields(acme.id, "ENG")).map((field) => field.key)).toEqual(["severity", "reviewer"]);
+    expect((await mockApi.releases(acme.id, "ENG"))[0]).toMatchObject({ name: "v1.0 Launch" });
+    expect((await mockApi.tokens(acme.id))[0]?.prefix).toBe("agt_demo1234");
+    expect(await mockApi.worklogs(acme.id, "ENG-42")).toHaveLength(2);
+    expect(await mockApi.worklogs(acme.id, "ENG-999")).toEqual([]);
+  });
+
+  it("derives the roadmap and dashboard from the same fixtures", async () => {
+    const demo = await mockApi.workspace("demo");
+    if (!demo) throw new Error("fixture workspace missing");
+    const roadmap = await mockApi.roadmap(demo.id, "DEMO");
+    expect(roadmap.releases).toHaveLength(2);
+    expect(roadmap.epics.every((epic) => epic.total >= epic.done)).toBe(true);
+    const dashboard = await mockApi.dashboard(demo.id);
+    expect(dashboard.myOpenIssues.every((issue) => issue.status !== "done")).toBe(true);
+    expect(dashboard.savedViews.length).toBeGreaterThan(0);
+  });
+
   it("formats dates deterministically in UTC", () => {
     expect(formatDate("2026-12-06T10:00:00Z")).toBe("Dec 6");
   });

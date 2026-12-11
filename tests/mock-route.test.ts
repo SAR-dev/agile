@@ -56,6 +56,47 @@ describe("GET /api/mock/[...path]", () => {
     expect(pages.every((page) => page.spaceKey === "AUTH")).toBe(true);
   });
 
+  it("serves the planning surface added since the original fixture list", async () => {
+    const statuses = (await data(["workspaces", "demo", "statuses"])) as { key: string; category: string }[];
+    expect(statuses[0]).toMatchObject({ key: "todo", category: "todo" });
+    expect(statuses.some((status) => status.key === "in_review" && status.category === "doing")).toBe(true);
+    const types = (await data(["workspaces", "demo", "types"])) as { key: string; parentRule: string }[];
+    expect(types[0]).toMatchObject({ key: "epic", parentRule: "none" });
+    const firstOf = async (path: string[]) => ((await data(path)) as Record<string, unknown>[])[0];
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "fields"])).toMatchObject({ key: "severity", kind: "select" });
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "releases"])).toMatchObject({ name: "v1.0 Launch", state: "active" });
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "components"])).toMatchObject({ name: "Authentication" });
+    expect(await data(["workspaces", "demo", "projects", "ENG", "labels"])).toBeInstanceOf(Array);
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "sprints"])).toMatchObject({ state: "active" });
+    const members = (await data(["workspaces", "demo", "projects", "ENG", "members"])) as { role: string }[];
+    expect(members.some((member) => member.role === "viewer")).toBe(true);
+    const roadmap = (await data(["workspaces", "demo", "projects", "ENG", "roadmap"])) as { releases: { name: string }[] };
+    expect(roadmap.releases[0]).toMatchObject({ name: "v1.0 Launch" });
+    expect(await firstOf(["workspaces", "demo", "issue", "ENG-42", "worklogs"])).toMatchObject({ minutes: 90 });
+    const savedFilters = (await data(["workspaces", "demo", "saved-filters"])) as { label: string; shared: boolean }[];
+    expect(savedFilters.some((filter) => filter.label === "Team bugs" && filter.shared)).toBe(true);
+    expect(await firstOf(["workspaces", "demo", "tokens"])).toMatchObject({
+      name: "ci",
+      prefix: "agt_demo1234",
+      scopes: ["read", "write"],
+    });
+    expect(await firstOf(["workspaces", "demo", "webhooks"])).toMatchObject({ url: "https://example.com/hooks/agile" });
+    expect(await firstOf(["workspaces", "demo", "deliveries"])).toMatchObject({ event: "issue.created", status: "delivered" });
+    expect(await firstOf(["workspaces", "demo", "automations"])).toMatchObject({ name: "Bugs are high priority" });
+  });
+
+  it("serves the dashboard aggregate and substring search", async () => {
+    const dashboard = (await data(["workspaces", "demo", "dashboard"])) as {
+      myOpenIssues: { title: string }[];
+      sprints: { state: string }[];
+    };
+    expect(dashboard.myOpenIssues.length).toBeGreaterThan(0);
+    expect(dashboard.sprints.every((sprint) => sprint.state === "active")).toBe(true);
+
+    const hits = (await data(["workspaces", "demo", "search"], "?q=login")) as { issues: { title: string }[] };
+    expect(hits.issues.some((issue) => issue.title.includes("login"))).toBe(true);
+  });
+
   it("returns not found instead of the workspace for unknown nested resources", async () => {
     expect((await get(["workspaces", "demo", "unknown"])).status).toBe(404);
     expect((await get(["workspaces", "missing"])).status).toBe(404);

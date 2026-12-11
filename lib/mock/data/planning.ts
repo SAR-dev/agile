@@ -1,0 +1,249 @@
+import type {
+  ApiTokenInfo,
+  AutomationRule,
+  Component,
+  IssueTypeDef,
+  ProjectFieldDef,
+  ProjectMember,
+  Release,
+  SavedFilter,
+  WebhookDelivery,
+  WebhookSubscription,
+  Worklog,
+  WorkspaceStatus,
+} from "@/lib/mock/types";
+import { PEOPLE } from "./people";
+
+/** Phase 1: workspace statuses (category drives boards/reporting). */
+export const STATUSES: WorkspaceStatus[] = [
+  { id: "st-todo", workspaceId: "ws-acme", key: "todo", name: "To do", category: "todo", color: "todo", rank: "a0", archived: false },
+  {
+    id: "st-progress",
+    workspaceId: "ws-acme",
+    key: "in_progress",
+    name: "In progress",
+    category: "doing",
+    color: "progress",
+    rank: "a1",
+    archived: false,
+  },
+  {
+    id: "st-review",
+    workspaceId: "ws-acme",
+    key: "in_review",
+    name: "In review",
+    category: "doing",
+    color: "progress",
+    rank: "a2",
+    archived: false,
+  },
+  { id: "st-done", workspaceId: "ws-acme", key: "done", name: "Done", category: "done", color: "done", rank: "a3", archived: false },
+];
+
+/** Phase 2: configurable issue types with parent rules. */
+export const ISSUE_TYPES: IssueTypeDef[] = [
+  { id: "it-epic", workspaceId: "ws-acme", key: "epic", name: "Epic", color: "epic", parentRule: "none", rank: "a0", archived: false },
+  {
+    id: "it-story",
+    workspaceId: "ws-acme",
+    key: "story",
+    name: "Story",
+    color: "story",
+    parentRule: "epic_child",
+    rank: "a1",
+    archived: false,
+  },
+  {
+    id: "it-task",
+    workspaceId: "ws-acme",
+    key: "task",
+    name: "Task",
+    color: "task",
+    parentRule: "epic_child",
+    rank: "a2",
+    archived: false,
+  },
+  { id: "it-bug", workspaceId: "ws-acme", key: "bug", name: "Bug", color: "bug", parentRule: "epic_child", rank: "a3", archived: false },
+  {
+    id: "it-subtask",
+    workspaceId: "ws-acme",
+    key: "subtask",
+    name: "Subtask",
+    color: "task",
+    parentRule: "subtask",
+    rank: "a4",
+    archived: false,
+  },
+];
+
+/** Phase 2: per-project custom fields (ENG = p-eng). */
+export const PROJECT_FIELDS: ProjectFieldDef[] = [
+  {
+    id: "f-severity",
+    projectId: "p-eng",
+    key: "severity",
+    label: "Severity",
+    kind: "select",
+    required: false,
+    options: ["Low", "Medium", "High"],
+    rank: "a0",
+    archived: false,
+  },
+  {
+    id: "f-reviewer",
+    projectId: "p-eng",
+    key: "reviewer",
+    label: "Reviewer",
+    kind: "user",
+    required: true,
+    options: null,
+    rank: "a1",
+    archived: false,
+  },
+];
+
+/** Phase 3: releases and components. */
+export const RELEASES: Release[] = [
+  {
+    id: "rel-1.0",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    name: "v1.0 Launch",
+    state: "active",
+    startDate: "2026-12-01",
+    releaseDate: "2026-12-20",
+  },
+  {
+    id: "rel-1.1",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    name: "v1.1",
+    state: "planned",
+    startDate: "2027-01-05",
+    releaseDate: "2027-01-30",
+  },
+];
+
+export const COMPONENTS: Component[] = [
+  { id: "cmp-auth", workspaceId: "ws-acme", projectKey: "ENG", name: "Authentication", lead: PEOPLE[1] },
+  { id: "cmp-billing", workspaceId: "ws-acme", projectKey: "ENG", name: "Billing", lead: PEOPLE[2] },
+];
+
+/** Phase 4: worklogs keyed by issue id. */
+export const WORKLOGS: Worklog[] = [
+  {
+    id: "w-1",
+    issueId: "i-42",
+    author: PEOPLE[0],
+    minutes: 90,
+    startedOn: "2026-12-05",
+    comment: "OTP boxes",
+    createdAt: "2026-12-05T10:00:00Z",
+  },
+  {
+    id: "w-2",
+    issueId: "i-42",
+    author: PEOPLE[2],
+    minutes: 45,
+    startedOn: "2026-12-06",
+    comment: "Paste handling",
+    createdAt: "2026-12-06T11:00:00Z",
+  },
+];
+
+/** Phase 0/5: saved filters (own + shared). */
+export const SAVED_FILTERS: SavedFilter[] = [
+  {
+    id: "sf-1",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    label: "My open issues",
+    chips: ["mine", "open"],
+    query: "",
+    shared: false,
+    mine: true,
+  },
+  { id: "sf-2", workspaceId: "ws-acme", projectKey: "ENG", label: "Team bugs", chips: ["bug"], query: "", shared: true, mine: false },
+];
+
+/** Phase 7: token metadata only (prefixes, never usable secrets). */
+export const API_TOKENS: ApiTokenInfo[] = [
+  {
+    id: "tok-1",
+    workspaceId: "ws-acme",
+    name: "ci",
+    prefix: "agt_demo1234",
+    scopes: ["read", "write"],
+    lastUsedAt: "2026-12-06T09:00:00Z",
+    revokedAt: null,
+    createdAt: "2026-11-01T09:00:00Z",
+  },
+  {
+    id: "tok-2",
+    workspaceId: "ws-acme",
+    name: "reports",
+    prefix: "agt_demo5678",
+    scopes: ["read"],
+    lastUsedAt: null,
+    revokedAt: "2026-12-01T09:00:00Z",
+    createdAt: "2026-11-15T09:00:00Z",
+  },
+];
+
+/** Phase 8: webhook subscriptions + deliveries, automation rules. */
+export const WEBHOOK_SUBSCRIPTIONS: WebhookSubscription[] = [
+  {
+    id: "wh-1",
+    workspaceId: "ws-acme",
+    url: "https://example.com/hooks/agile",
+    events: ["issue.created", "issue.status_changed"],
+    createdBy: PEOPLE[0],
+    createdAt: "2026-11-20T09:00:00Z",
+  },
+];
+
+export const WEBHOOK_DELIVERIES: WebhookDelivery[] = [
+  {
+    id: "wd-1",
+    workspaceId: "ws-acme",
+    subscriptionId: "wh-1",
+    event: "issue.created",
+    status: "delivered",
+    attempts: 1,
+    lastStatusCode: 200,
+    lastError: null,
+    createdAt: "2026-12-06T09:05:00Z",
+  },
+  {
+    id: "wd-2",
+    workspaceId: "ws-acme",
+    subscriptionId: "wh-1",
+    event: "issue.status_changed",
+    status: "failed",
+    attempts: 5,
+    lastStatusCode: 500,
+    lastError: "HTTP 500",
+    createdAt: "2026-12-06T10:05:00Z",
+  },
+];
+
+export const AUTOMATION_RULES: AutomationRule[] = [
+  {
+    id: "ar-1",
+    workspaceId: "ws-acme",
+    name: "Bugs are high priority",
+    trigger: "issue.created",
+    conditions: [{ field: "type", op: "eq", value: "bug" }],
+    actions: [{ type: "set_field", field: "priority", value: "high" }],
+    enabled: true,
+    createdBy: PEOPLE[0],
+    createdAt: "2026-11-25T09:00:00Z",
+  },
+];
+
+/** Phase 11: ENG is restricted to the listed members. */
+export const PROJECT_MEMBERS: ProjectMember[] = [
+  { projectKey: "ENG", person: PEOPLE[0], role: "lead" },
+  { projectKey: "ENG", person: PEOPLE[1], role: "member" },
+  { projectKey: "ENG", person: PEOPLE[2], role: "viewer" },
+];

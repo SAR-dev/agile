@@ -11,6 +11,20 @@ import {
 import { ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
+import {
+  API_TOKENS,
+  AUTOMATION_RULES,
+  COMPONENTS,
+  ISSUE_TYPES,
+  PROJECT_FIELDS,
+  PROJECT_MEMBERS,
+  RELEASES,
+  SAVED_FILTERS,
+  STATUSES,
+  WEBHOOK_DELIVERIES,
+  WEBHOOK_SUBSCRIPTIONS,
+  WORKLOGS,
+} from "@/lib/mock/data/planning";
 import { PROJECTS } from "@/lib/mock/data/projects";
 import { PAGE_VERSIONS, PAGES, SPACES } from "@/lib/mock/data/wiki";
 import { WORKSPACES } from "@/lib/mock/data/workspaces";
@@ -18,19 +32,33 @@ import type {
   AdminAuditEntry,
   AdminHealth,
   Announcement,
+  ApiTokenInfo,
+  AutomationRule,
+  Component,
   Invite,
   Issue,
+  IssueTypeDef,
   Member,
   NotificationItem,
   PageVersion,
   PendingInvite,
   Person,
   Project,
+  ProjectFieldDef,
+  ProjectLabel,
+  ProjectMember,
+  Release,
+  SavedFilter,
   Session,
   Space,
+  Sprint,
   StorageFile,
+  WebhookDelivery,
+  WebhookSubscription,
   WikiPage,
+  Worklog,
   Workspace,
+  WorkspaceStatus,
 } from "@/lib/mock/types";
 
 // Formatting and key parsing live with the real code (`lib/format/date`, `lib/utils`);
@@ -139,6 +167,95 @@ export const mockApi = {
   announcements: async (): Promise<Announcement[]> => ANNOUNCEMENTS,
 
   storageUsed: async (_workspaceId: string): Promise<number> => STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
+
+  // --- Phases 0–11 planning surface (kept in step with the real API) ---
+
+  statuses: async (workspaceId: string): Promise<WorkspaceStatus[]> => byWorkspace(STATUSES, workspaceId),
+
+  issueTypes: async (workspaceId: string): Promise<IssueTypeDef[]> => byWorkspace(ISSUE_TYPES, workspaceId),
+
+  fields: async (workspaceId: string, key: string): Promise<ProjectFieldDef[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? PROJECT_FIELDS.filter((field) => field.projectId === project.id) : [];
+  },
+
+  releases: async (workspaceId: string, key?: string): Promise<Release[]> =>
+    byWorkspace(RELEASES, workspaceId).filter((release) => !key || release.projectKey === projectKey(key)),
+
+  components: async (workspaceId: string, key?: string): Promise<Component[]> =>
+    byWorkspace(COMPONENTS, workspaceId).filter((component) => !key || component.projectKey === projectKey(key)),
+
+  labels: async (workspaceId: string, key: string): Promise<ProjectLabel[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project?.labels ?? [];
+  },
+
+  sprints: async (workspaceId: string, key: string): Promise<Sprint[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project?.sprints ?? [];
+  },
+
+  projectMembers: async (workspaceId: string, key: string): Promise<ProjectMember[]> =>
+    PROJECT_MEMBERS.filter(
+      (row) => row.projectKey === projectKey(key) && byWorkspace(PROJECTS, workspaceId).some((p) => p.key === row.projectKey),
+    ),
+
+  worklogs: async (workspaceId: string, issueKey: string): Promise<Worklog[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    return issue ? WORKLOGS.filter((log) => log.issueId === issue.id) : [];
+  },
+
+  savedFilters: async (workspaceId: string): Promise<SavedFilter[]> => byWorkspace(SAVED_FILTERS, workspaceId),
+
+  tokens: async (workspaceId: string): Promise<ApiTokenInfo[]> => byWorkspace(API_TOKENS, workspaceId),
+
+  webhooks: async (workspaceId: string): Promise<WebhookSubscription[]> => byWorkspace(WEBHOOK_SUBSCRIPTIONS, workspaceId),
+
+  deliveries: async (workspaceId: string): Promise<WebhookDelivery[]> => byWorkspace(WEBHOOK_DELIVERIES, workspaceId),
+
+  automations: async (workspaceId: string): Promise<AutomationRule[]> => byWorkspace(AUTOMATION_RULES, workspaceId),
+
+  /** Phase 3 roadmap: release bars plus epic child progress derived from the fixtures. */
+  roadmap: async (workspaceId: string, key: string) => {
+    const projectIssues = await mockApi.issues(workspaceId, key);
+    const epics = projectIssues
+      .filter((issue) => issue.type === "epic")
+      .map((epic) => {
+        const children = projectIssues.filter((issue) => issue.epic === epic.title);
+        return {
+          id: epic.id,
+          key: `${epic.projectKey}-${epic.number}`,
+          title: epic.title,
+          done: children.filter((child) => child.status === "done").length,
+          total: children.length,
+        };
+      });
+    return { releases: await mockApi.releases(workspaceId, key), epics };
+  },
+
+  /** Phase 6 dashboard aggregate: my open issues, active sprints, recent activity, saved views. */
+  dashboard: async (workspaceId: string) => ({
+    myOpenIssues: byWorkspace(ISSUES, workspaceId).filter((issue) => issue.assignee?.id === CURRENT_USER.id && issue.status !== "done"),
+    sprints: byWorkspace(PROJECTS, workspaceId).flatMap((project) =>
+      project.sprints.filter((sprint) => sprint.state === "active").map((sprint) => ({ ...sprint, projectKey: project.key })),
+    ),
+    recentActivity: byWorkspace(NOTIFICATIONS, workspaceId),
+    savedViews: byWorkspace(SAVED_FILTERS, workspaceId),
+  }),
+
+  /** Phase 5 search: case-insensitive substring over issue/page titles (JQL-lite keys are not parsed in the mock). */
+  search: async (workspaceId: string, q: string) => {
+    const needle = q.trim().toLowerCase();
+    const issues = needle
+      ? byWorkspace(ISSUES, workspaceId).filter((issue) =>
+          `${issue.projectKey}-${issue.number} ${issue.title}`.toLowerCase().includes(needle),
+        )
+      : byWorkspace(ISSUES, workspaceId);
+    const pages = needle
+      ? byWorkspace(PAGES, workspaceId).filter((page) => `${page.title} ${page.snippet}`.toLowerCase().includes(needle))
+      : byWorkspace(PAGES, workspaceId);
+    return { issues, pages };
+  },
 };
 
 /** Shape returned by the GET /api/mock/[...path] route. */
