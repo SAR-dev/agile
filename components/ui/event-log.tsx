@@ -112,7 +112,7 @@ function EventLog({ items = [], loading, error, onRetry, onRetryAll, disabled, c
                   aria-expanded={isOpen}
                   disabled={disabled}
                   onClick={() => toggle(item.id)}
-                  className="rounded-md p-0.5 text-muted-foreground hover:bg-accent disabled:opacity-50"
+                  className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent disabled:opacity-50"
                 >
                   <ExpandIcon className="size-4" />
                 </button>
