@@ -210,6 +210,19 @@ authoritative lead.
 
 ## Wave 2 — Daily management loop (S–M)
 
+**Status: complete and verified** (2026-12-11, `bd4584d`). A11a due-scan
+dedupe (`2840354`), B5 recipe gallery (`92765b2`), A12a clone/restore
+(`4244785`), A13 label colours (`02bd7fa`), B6 cycle automation (`2a9f8eb`),
+A7 wiki template authoring (`6e53792`), C4 TOC + heading anchors (`7398ac3`),
+C6 duplicate page (`2bc6874`), D7 due alerts + iCalendar feeds (`4f33482`),
+D8 row tones (`e53f474`), D10a CSV export (`0e8dc04`), A14a tolerant search
+(`39be215`), B10a G-chords (`d084759`), E3 role-change audit (`937f95d`), E9
+bulk members (`98a62d2`) and F8 grouped watcher digest (`bd4584d`). Migrations
+`0037`–`0040` additive (dedupe table, cycle fields, due-alert/feed token,
+member-change audit + two notification enum values). Biome/tsc/i18n clean,
+full Vitest suite green, build compiled, targeted Playwright (sprint-cycle,
+palette) green; each item browser-verified desktop/mobile where UI changed.
+
 Small-to-medium items that remove everyday friction using existing engines
 (automations, notifications, velocity, views). No new infrastructure.
 

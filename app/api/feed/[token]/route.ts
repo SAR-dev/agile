@@ -6,7 +6,7 @@ import { getFeedCalendar, resolveFeedUserId } from "@/lib/feeds/service";
  * `/api/feed/<token>` and the subscription-friendly `/api/feed/<token>.ics`.
  * Unknown tokens 404 without revealing anything.
  */
-export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token: raw } = await params;
   const token = raw.endsWith(".ics") ? raw.slice(0, -4) : raw;
   const userId = await resolveFeedUserId(token);

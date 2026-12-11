@@ -22,17 +22,17 @@ Manual-only checklist for a human reviewer at 1280px and 390px, in **both Englis
 
 ## Board, list and shell
 
-| Done | Surface              | Notes                                                                        |
-| ---- | -------------------- | ---------------------------------------------------------------------------- |
-| [ ]  | Active sprint header | Real name, dates, days left, goal, points; "No active sprint" state          |
-| [ ]  | Kanban columns       | To do / In progress / Done with counts and drag between columns              |
-| [ ]  | Issue cards          | ~68px: type dot, key, title, labels, blocked badge, priority, points, avatar |
-| [ ]  | Quick filters        | Assignee, label, type, epic and text narrow the board                        |
-| [ ]  | Issue list           | Sortable columns, group by, column visibility, built-in/saved filters        |
-| [ ]  | Command palette      | `⌘K` groups issues/pages/actions; jump actions and `C` create work           |
-| [ ]  | Global shortcuts     | `C`, `/`, `G` chords (`B`/`I`/`W`/`H`/`D`/`E`/`S`/`R`/`N`), `E`, `?`, `Esc`; no phantom keys              |
-| [ ]  | Sidebar and STARRED  | Starred projects/spaces, active state follows URL, empty section hidden      |
-| [ ]  | Notification bell    | Unread count, recent items, mark read, link to inbox                         |
+| Done | Surface              | Notes                                                                                        |
+| ---- | -------------------- | -------------------------------------------------------------------------------------------- |
+| [ ]  | Active sprint header | Real name, dates, days left, goal, points; "No active sprint" state                          |
+| [ ]  | Kanban columns       | To do / In progress / Done with counts and drag between columns                              |
+| [ ]  | Issue cards          | ~68px: type dot, key, title, labels, blocked badge, priority, points, avatar                 |
+| [ ]  | Quick filters        | Assignee, label, type, epic and text narrow the board                                        |
+| [ ]  | Issue list           | Sortable columns, group by, column visibility, built-in/saved filters                        |
+| [ ]  | Command palette      | `⌘K` groups issues/pages/actions; jump actions and `C` create work                           |
+| [ ]  | Global shortcuts     | `C`, `/`, `G` chords (`B`/`I`/`W`/`H`/`D`/`E`/`S`/`R`/`N`), `E`, `?`, `Esc`; no phantom keys |
+| [ ]  | Sidebar and STARRED  | Starred projects/spaces, active state follows URL, empty section hidden                      |
+| [ ]  | Notification bell    | Unread count, recent items, mark read, link to inbox                                         |
 
 ## Issues, attachments and wiki
 

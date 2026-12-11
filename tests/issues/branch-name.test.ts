@@ -39,7 +39,7 @@ describe("createBranchCommand", () => {
   });
 
   it("truncates long titles at a hyphen boundary within 48 chars", () => {
-    const command = createBranchCommand({ name: "Ana Novak" }, "ENG-42", "a".repeat(30) + " " + "b".repeat(30));
+    const command = createBranchCommand({ name: "Ana Novak" }, "ENG-42", `${"a".repeat(30)} ${"b".repeat(30)}`);
     const branch = command.replace("git checkout -b ana-novak/ENG-42-", "");
     expect(branch.length).toBeLessThanOrEqual(48);
     expect(branch.endsWith("-")).toBe(false);
