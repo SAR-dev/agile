@@ -167,7 +167,7 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
 function ChecklistProgressChip({ done, total, className }: { done: number; total: number; className?: string }) {
   const t = useTranslations("wave0.checklist");
   return (
-    <Lozenge data-slot="checklist-progress-chip" className={className} aria-label={t("progress", { done, total })}>
+    <Lozenge data-slot="checklist-progress-chip" className={className} role="img" aria-label={t("progress", { done, total })}>
       <ListChecks className="size-3" aria-hidden="true" />
       <span aria-hidden="true">
         {done}/{total}
