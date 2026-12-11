@@ -2395,5 +2395,333 @@
     "blockedType": "\"{name}\" is not an allowed file type",
     "needIssueContext": "Attachments need an issue context",
     "uploadFailed": "Upload failed"
+  },
+  "wave0": {
+    "secret": {
+      "title": "Secret created",
+      "description": "Copy this secret now and store it somewhere safe.",
+      "label": "Secret",
+      "wontShowAgain": "This secret won't be shown again. If you lose it, rotate it to get a new one.",
+      "rotate": "Rotate secret",
+      "reveal": "Reveal secret",
+      "hide": "Hide secret"
+    },
+    "eventLog": {
+      "empty": "No events yet.",
+      "loading": "Loading events…",
+      "error": "Events couldn't be loaded.",
+      "retry": "Retry",
+      "details": "Details"
+    },
+    "resultCount": {
+      "showing": "Showing {shown} of {total}",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "allShown": "Showing all {total}"
+    },
+    "watcher": {
+      "add": "Add watcher",
+      "empty": "No watchers yet.",
+      "expires": "Until {date}"
+    },
+    "watchReason": {
+      "reporter": "Reporter",
+      "assignee": "Assignee",
+      "mentioned": "Mentioned",
+      "commenter": "Commenter",
+      "manual": "Manual"
+    },
+    "labelColor": {
+      "label": "Label colour",
+      "neutral": "Grey",
+      "teal": "Teal",
+      "blue": "Blue",
+      "green": "Green",
+      "amber": "Amber",
+      "red": "Red",
+      "purple": "Purple"
+    },
+    "optionCard": {
+      "use": "Use"
+    },
+    "schedule": {
+      "label": "Schedule",
+      "cadence": "Cadence",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "weekdays": "Weekdays",
+      "monthDay": "Day of month",
+      "startDate": "Start date",
+      "nextRuns": "Next runs",
+      "previewEmpty": "Pick a start date to preview runs."
+    },
+    "capacity": {
+      "title": "Capacity",
+      "committed": "{committed} committed",
+      "average": "{velocity} average",
+      "overCapacity": "Over capacity",
+      "noVelocity": "No velocity yet"
+    },
+    "headingAnchor": {
+      "copyLink": "Copy link to this heading"
+    },
+    "rowTone": {
+      "legend": "Row colours",
+      "overdue": "Overdue",
+      "dueSoon": "Due soon",
+      "unassigned": "Unassigned",
+      "blocked": "Blocked"
+    },
+    "perItem": {
+      "empty": "No results yet.",
+      "loading": "Working…",
+      "summary": "{success} succeeded · {failed} failed",
+      "retryFailed": "Retry failed",
+      "skipped": "Skipped"
+    },
+    "snooze": {
+      "trigger": "Snooze",
+      "title": "Snooze until",
+      "laterToday": "Later today",
+      "tomorrow": "Tomorrow",
+      "nextWeek": "Next week",
+      "custom": "Custom date",
+      "apply": "Snooze"
+    },
+    "savedView": {
+      "trigger": "Views",
+      "saveCurrent": "Save current view",
+      "rename": "Rename",
+      "setDefault": "Set as default",
+      "delete": "Delete view",
+      "defaultBadge": "Default",
+      "empty": "No saved views yet."
+    },
+    "display": {
+      "trigger": "Display",
+      "title": "Display options",
+      "sort": "Sort",
+      "group": "Group",
+      "columns": "Columns",
+      "cardFields": "Card fields",
+      "none": "None"
+    },
+    "review": {
+      "accept": "Accept",
+      "decline": "Decline",
+      "duplicate": "Mark duplicate",
+      "snooze": "Snooze",
+      "acceptHint": "Accept issue",
+      "declineHint": "Decline issue",
+      "duplicateHint": "Mark as duplicate",
+      "snoozeHint": "Snooze issue"
+    },
+    "checklist": {
+      "title": "Checklist",
+      "addPlaceholder": "Add an item…",
+      "add": "Add item",
+      "empty": "No checklist items yet.",
+      "remove": "Remove item",
+      "moveUp": "Move item up",
+      "moveDown": "Move item down",
+      "progress": "{done} of {total} done",
+      "edit": "Edit item"
+    },
+    "fieldMapping": {
+      "title": "Field mapping",
+      "source": "Source field",
+      "target": "Target field",
+      "unmapped": "Unmapped",
+      "warning": "This field is not mapped yet.",
+      "empty": "No fields to map.",
+      "dryRun": "Dry-run summary"
+    },
+    "transition": {
+      "title": "Allowed transitions",
+      "from": "From",
+      "to": "To",
+      "requiredField": "Required field",
+      "empty": "No statuses yet.",
+      "cellAria": "Allow {from} to {to}"
+    },
+    "condition": {
+      "title": "Conditions",
+      "actionsTitle": "Actions",
+      "field": "Field",
+      "operator": "Operator",
+      "value": "Value",
+      "addCondition": "Add condition",
+      "addAction": "Add action",
+      "removeRow": "Remove row",
+      "dryRun": "Dry run",
+      "emptyConditions": "No conditions. Add one to narrow the match.",
+      "emptyActions": "No actions yet.",
+      "matched": "{matched} of {total} match",
+      "equals": "is",
+      "notEquals": "is not",
+      "contains": "contains",
+      "before": "is before",
+      "after": "is after"
+    },
+    "setDiff": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed",
+      "noChanges": "No changes between these snapshots.",
+      "emptyGroup": "Nothing here."
+    },
+    "verification": {
+      "verified": "Verified",
+      "reviewDue": "Review due",
+      "stale": "Stale",
+      "unverified": "Unverified",
+      "owner": "Owner",
+      "checkedY": "Checked {date}"
+    },
+    "dev": {
+      "title": "Development",
+      "empty": "No development activity linked yet.",
+      "loading": "Loading development activity…",
+      "error": "Development activity couldn't be loaded.",
+      "branch": "Branch",
+      "pr": "Pull request",
+      "mr": "Merge request",
+      "commit": "Commit",
+      "deployment": "Deployment",
+      "open": "Open"
+    },
+    "health": {
+      "onTrack": "On track",
+      "atRisk": "At risk",
+      "offTrack": "Off track"
+    },
+    "calendar": {
+      "today": "Today",
+      "more": "{count} more"
+    },
+    "editableCell": {
+      "edit": "Edit cell",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "wip": {
+      "label": "{count}/{limit}",
+      "overLimitAria": "{count} items, limit {limit} exceeded",
+      "withinLimitAria": "{count} items, limit {limit}"
+    },
+    "query": {
+      "label": "Search query",
+      "suggestions": "Suggestions",
+      "clear": "Clear query"
+    },
+    "setup": {
+      "title": "Get started",
+      "empty": "All set. Nothing left to do here.",
+      "progress": "{done} of {total} done"
+    },
+    "watch": {
+      "watchPage": "Watch page",
+      "watchSpace": "Watch space",
+      "watchingPage": "Watching page",
+      "watchingSpace": "Watching space"
+    },
+    "template": {
+      "issueKind": "Issue templates",
+      "wikiKind": "Wiki templates",
+      "saveAsTemplate": "Save as template"
+    },
+    "members": {
+      "primaryLead": "Primary lead",
+      "lead": "Lead",
+      "leadsToReview": "Lead roles to review",
+      "leadsToReviewBody": "These people hold the lead role but are not the primary lead. Review whether each should stay a lead.",
+      "bulkAdd": "Bulk add"
+    },
+    "outline": {
+      "empty": "No headings on this page yet."
+    },
+    "notificationAction": {
+      "snooze": "Snooze",
+      "archive": "Archive",
+      "done": "Mark done",
+      "live": "Live",
+      "connecting": "Connecting…"
+    },
+    "partial": {
+      "partialHistory": "Partial history"
+    },
+    "createFields": {
+      "status": "Status",
+      "dueDate": "Due date",
+      "release": "Release",
+      "component": "Component",
+      "watchers": "Watchers"
+    },
+    "noAccess": {
+      "requestAccess": "Request access",
+      "requestPending": "Request pending",
+      "requested": "Your request was sent to a project lead."
+    },
+    "samples": {
+      "longSecretTitle": "A very long webhook secret that keeps going and going for the showcase demo",
+      "eventCreated": "Webhook delivered",
+      "eventFailed": "Delivery failed",
+      "eventDetail": "POST /api/integrations/github returned 503. This delivery will be retried with backoff.",
+      "retrying": "Retrying",
+      "delivered": "Delivered",
+      "longEventTitle": "A deliberately long event title that should truncate gracefully in a narrow panel without breaking the layout of the history list at all",
+      "issueOne": "Fix login redirect loop",
+      "issueTwo": "A very long issue title about session expiry handling that wraps onto a second line in the review queue",
+      "issueThree": "Update onboarding copy",
+      "pageTitle": "Onboarding guide",
+      "spaceName": "Engineering handbook",
+      "recipeOne": "Auto-assign to creator",
+      "recipeOneDesc": "New issues go to the person who created them.",
+      "recipeTwo": "Nudge stale items",
+      "recipeTwoDesc": "Comment when an issue sits untouched for a week.",
+      "recipeThree": "Due-soon alert",
+      "recipeThreeDesc": "Notify the assignee a day before the due date.",
+      "capture": "Capture login errors",
+      "captureDesc": "Create a triage issue for each new error fingerprint.",
+      "checklistOne": "Write the release notes",
+      "checklistTwo": "No regressions in the smoke suite",
+      "checklistThree": "Update the changelog and announce",
+      "mappingSource": "Assignee email",
+      "mappingSourceTwo": "Severity",
+      "dryRunSummary": "3 of 4 fields mapped. 1 field needs attention before import.",
+      "statusUpdate": "Checkout cleanup is nearly done. Remaining risk is the payment provider sandbox, which we are verifying with the vendor this week.",
+      "heading": "Getting set up",
+      "viewBacklog": "My backlog",
+      "viewBoard": "Sprint board",
+      "labelBug": "bug",
+      "labelFeature": "feature",
+      "leadReviewName": "Rafi Sayed",
+      "branchName": "ana/ENG-42-session-fix",
+      "prTitle": "ENG-42 Fix session redirect loop",
+      "commitLabel": "a1b2c3d",
+      "deployLabel": "v1.2.0 to production",
+      "queryHint": "Try status:done assignee:Ana"
+    },
+    "showcase": {
+      "secretLogCounts": "Wave 0 — secrets, event log, result counts",
+      "watchersLabels": "Wave 0 — watchers and label colours",
+      "optionsScheduleCapacity": "Wave 0 — option cards, schedule, capacity",
+      "headingRowTone": "Wave 0 — heading anchors and row tones",
+      "resultsSnooze": "Wave 0 — per-item results and snooze",
+      "savedDisplayReview": "Wave 0 — saved views, display options, review queue",
+      "checklistMapping": "Wave 0 — checklist and field mapping",
+      "transitionCondition": "Wave 0 — transition matrix and condition builder",
+      "diffVerificationDev": "Wave 0 — set diff, verification, development links",
+      "healthCalendarEditable": "Wave 0 — health, month calendar, editable cells",
+      "wipQuerySetup": "Wave 0 — WIP limits, query input, setup checklist",
+      "extensions": "Wave 0 — extensions to existing components",
+      "newItem": "New item",
+      "stepProfile": "Create your workspace profile",
+      "stepProject": "Create your first project",
+      "stepInvite": "Invite a teammate",
+      "stepIssue": "Create your first issue",
+      "stepWiki": "Publish a wiki page"
+    }
   }
 }

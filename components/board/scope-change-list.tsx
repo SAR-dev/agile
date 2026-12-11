@@ -1,6 +1,8 @@
 import { Minus, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { IssueKey } from "@/components/ui/issue-meta";
+import { Lozenge } from "@/components/ui/lozenge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 type ScopeChange = {
@@ -15,6 +17,10 @@ type ScopeChange = {
 
 type ScopeChangeListProps = {
   changes?: ScopeChange[];
+  /** Wave 0 extension (A1): history predates sprint_issue_history — show what exists, marked partial, never estimated. */
+  partialHistory?: boolean;
+  loading?: boolean;
+  error?: string | null;
   className?: string;
 };
 
@@ -32,34 +38,75 @@ const SAMPLE: ScopeChange[] = [
   { id: "s3", projectKey: "ENG", number: 57, title: "Show last active date in session list", change: "added", points: 3, when: "Thu" },
 ];
 
-/** Sprint scope changes: an explicit + / - marker, never color alone. */
-function ScopeChangeList({ changes = SAMPLE, className }: ScopeChangeListProps) {
+/** Sprint scope changes: an explicit + / - marker, never color alone. Wave 0: real-data empty/loading/error and partial-history states. */
+function ScopeChangeList({ changes, partialHistory, loading, error, className }: ScopeChangeListProps) {
   const t = useTranslations("board");
+  const tp = useTranslations("wave0.partial");
+  const tc = useTranslations("common");
+  const td = useTranslations("wave0.setDiff");
+  const rows = changes ?? SAMPLE;
+  if (loading) {
+    return (
+      <div data-slot="scope-change-list" aria-busy="true" className={cn("flex flex-col gap-2", className)}>
+        <span className="sr-only">{tc("loading")}</span>
+        <Skeleton className="h-8" />
+        <Skeleton className="h-8" />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div
+        data-slot="scope-change-list"
+        role="alert"
+        className={cn("rounded-lg border border-border bg-card px-3 py-2 text-sm text-destructive", className)}
+      >
+        {error}
+      </div>
+    );
+  }
+  if (rows.length === 0) {
+    return (
+      <p
+        data-slot="scope-change-list"
+        className={cn("rounded-lg border border-dashed border-border-strong px-3 py-4 text-sm text-muted-foreground", className)}
+      >
+        {td("noChanges")}
+      </p>
+    );
+  }
   return (
-    <ul data-slot="scope-change-list" className={cn("divide-y divide-border rounded-lg border border-border", className)}>
-      {changes.map((item) => {
-        const added = item.change === "added";
-        const Icon = added ? Plus : Minus;
-        return (
-          <li key={item.id} className="flex h-8 items-center gap-2 px-2 text-sm">
-            <span
-              role="img"
-              aria-label={added ? t("addedToSprint") : t("removedFromSprint")}
-              className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-md",
-                added ? "bg-status-done-bg text-status-done-fg" : "bg-secondary text-destructive",
-              )}
-            >
-              <Icon className="size-4" />
-            </span>
-            <IssueKey projectKey={item.projectKey} number={item.number} />
-            <span className="min-w-0 flex-1 truncate">{item.title}</span>
-            {item.points != null ? <span className="text-xs text-muted-foreground">{t("points", { count: item.points })}</span> : null}
-            {item.when ? <span className="text-xs text-muted-foreground">{item.when}</span> : null}
-          </li>
-        );
-      })}
-    </ul>
+    <div data-slot="scope-change-list" className={cn("flex flex-col gap-1.5", className)}>
+      {partialHistory ? (
+        <span className="self-start">
+          <Lozenge>{tp("partialHistory")}</Lozenge>
+        </span>
+      ) : null}
+      <ul className="divide-y divide-border rounded-lg border border-border">
+        {rows.map((item) => {
+          const added = item.change === "added";
+          const Icon = added ? Plus : Minus;
+          return (
+            <li key={item.id} className="flex h-8 items-center gap-2 px-2 text-sm">
+              <span
+                role="img"
+                aria-label={added ? t("addedToSprint") : t("removedFromSprint")}
+                className={cn(
+                  "flex size-4 shrink-0 items-center justify-center rounded-md",
+                  added ? "bg-status-done-bg text-status-done-fg" : "bg-secondary text-destructive",
+                )}
+              >
+                <Icon className="size-4" />
+              </span>
+              <IssueKey projectKey={item.projectKey} number={item.number} />
+              <span className="min-w-0 flex-1 truncate">{item.title}</span>
+              {item.points != null ? <span className="text-xs text-muted-foreground">{t("points", { count: item.points })}</span> : null}
+              {item.when ? <span className="text-xs text-muted-foreground">{item.when}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

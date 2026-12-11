@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
+import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
 type EpicRowProps = {
@@ -13,14 +14,28 @@ type EpicRowProps = {
   issueCount?: number;
   points?: number;
   completedPoints?: number;
+  /** Wave 0 extension (A1): history is incomplete — marked, never estimated. */
+  partialHistory?: boolean;
   children?: ReactNode;
   defaultExpanded?: boolean;
   className?: string;
 };
 
 /** Epic summary with progress bar; children reveal on expand. */
-function EpicRow({ projectKey, number, title, issueCount, points, completedPoints, children, defaultExpanded, className }: EpicRowProps) {
+function EpicRow({
+  projectKey,
+  number,
+  title,
+  issueCount,
+  points,
+  completedPoints,
+  partialHistory,
+  children,
+  defaultExpanded,
+  className,
+}: EpicRowProps) {
   const t = useTranslations("board");
+  const tp = useTranslations("wave0.partial");
   const [expanded, setExpanded] = useState(defaultExpanded ?? false);
   const total = points ?? 0;
   const done = Math.min(completedPoints ?? 0, total);
@@ -42,6 +57,7 @@ function EpicRow({ projectKey, number, title, issueCount, points, completedPoint
         <TypeDot type="epic" />
         <IssueKey projectKey={projectKey} number={number} />
         <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
+        {partialHistory ? <Lozenge className="hidden shrink-0 sm:inline-flex">{tp("partialHistory")}</Lozenge> : null}
         <span className="hidden text-xs whitespace-nowrap text-muted-foreground sm:inline">
           {t("issueCount", { count: issueCount ?? 0 })}
         </span>

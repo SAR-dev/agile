@@ -12,7 +12,11 @@ export type WikiTemplate = {
   title: string;
   description: string;
   icon?: "page" | "meeting" | "decision" | "roadmap";
+  /** Wave 0 extension: issue templates sit beside wiki templates. */
+  kind?: "wiki" | "issue";
 };
+
+export type TemplateKind = "wiki" | "issue";
 
 const ICONS: Record<NonNullable<WikiTemplate["icon"]>, LucideIcon> = {
   page: FileText,
@@ -25,18 +29,47 @@ type TemplatePickerProps = {
   templates: WikiTemplate[];
   selectedId?: string;
   onSelect?: (id: string) => void;
+  /** Wave 0 extension: show the wiki/issue kind tabs (auto-on when both kinds are present). */
+  showKindTabs?: boolean;
+  kind?: TemplateKind;
+  onKindChange?: (kind: TemplateKind) => void;
+  /** Wave 0 extension: "save as template" action, rendered only when wired. */
+  onSaveAsTemplate?: () => void;
   className?: string;
 };
 
-export function TemplatePicker({ templates, selectedId, onSelect, className }: TemplatePickerProps) {
+export function TemplatePicker({
+  templates,
+  selectedId,
+  onSelect,
+  showKindTabs,
+  kind,
+  onKindChange,
+  onSaveAsTemplate,
+  className,
+}: TemplatePickerProps) {
   const t = useTranslations("wiki");
+  const tw = useTranslations("wave0.template");
   const [query, setQuery] = React.useState("");
-  const visible = templates.filter((template) => `${template.title} ${template.description}`.toLowerCase().includes(query.toLowerCase()));
+  const [internalKind, setInternalKind] = React.useState<TemplateKind>("wiki");
+  const activeKind = kind ?? internalKind;
+  const hasBothKinds =
+    templates.some((template) => template.kind === "issue") && templates.some((template) => (template.kind ?? "wiki") === "wiki");
+  const tabsVisible = showKindTabs ?? hasBothKinds;
+  const visible = templates.filter(
+    (template) =>
+      (!tabsVisible || (template.kind ?? "wiki") === activeKind) &&
+      `${template.title} ${template.description}`.toLowerCase().includes(query.toLowerCase()),
+  );
+  const pickKind = (next: TemplateKind) => {
+    setInternalKind(next);
+    onKindChange?.(next);
+  };
 
   return (
     <div data-slot="template-picker" className={cn("flex flex-col gap-3 rounded-lg border border-border bg-card p-3", className)}>
-      <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-32 flex-1">
           <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
           <Input
             aria-label={t("searchTemplates")}
@@ -49,7 +82,31 @@ export function TemplatePicker({ templates, selectedId, onSelect, className }: T
         <Button type="button" variant="secondary" onClick={() => onSelect?.("blank")}>
           {t("blankPage")}
         </Button>
+        {onSaveAsTemplate ? (
+          <Button type="button" variant="ghost" onClick={onSaveAsTemplate}>
+            {tw("saveAsTemplate")}
+          </Button>
+        ) : null}
       </div>
+      {tabsVisible ? (
+        <div className="flex items-center gap-1" role="tablist" aria-label={tw("wikiKind")}>
+          {(["wiki", "issue"] as TemplateKind[]).map((candidate) => (
+            <button
+              key={candidate}
+              type="button"
+              role="tab"
+              aria-selected={candidate === activeKind}
+              onClick={() => pickKind(candidate)}
+              className={cn(
+                "h-7 rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/40",
+                candidate === activeKind ? "bg-primary-subtle text-primary-strong" : "text-muted-foreground hover:bg-accent",
+              )}
+            >
+              {candidate === "wiki" ? tw("wikiKind") : tw("issueKind")}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         {visible.map((template) => {
           const Icon = ICONS[template.icon ?? "page"];

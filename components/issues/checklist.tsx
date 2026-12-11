@@ -1,0 +1,180 @@
+"use client";
+
+import { ArrowDown, ArrowUp, ListChecks, Plus, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Lozenge } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+import { checklistProgress } from "@/lib/wave0";
+
+export type ChecklistItem = {
+  id: string;
+  label: string;
+  done: boolean;
+};
+
+type ChecklistProps = {
+  title?: string;
+  items?: ChecklistItem[];
+  onToggle?: (id: string, done: boolean) => void;
+  onAdd?: (label: string) => void;
+  onEdit?: (id: string, label: string) => void;
+  onRemove?: (id: string) => void;
+  onMove?: (id: string, direction: "up" | "down") => void;
+  disabled?: boolean;
+  className?: string;
+};
+
+/** Structured checklist items (acceptance criteria / definition of done), distinct from subtasks (Wave 0). */
+function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMove, disabled, className }: ChecklistProps) {
+  const t = useTranslations("wave0.checklist");
+  const [draft, setDraft] = React.useState("");
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editValue, setEditValue] = React.useState("");
+  const progress = checklistProgress(items);
+
+  const submitAdd = () => {
+    const label = draft.trim();
+    if (!label) return;
+    onAdd?.(label);
+    setDraft("");
+  };
+
+  const submitEdit = (id: string) => {
+    const label = editValue.trim();
+    if (label) onEdit?.(id, label);
+    setEditingId(null);
+  };
+
+  return (
+    <div data-slot="checklist" className={cn("flex flex-col gap-2 rounded-lg border border-border bg-card p-3", className)}>
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-semibold">{title ?? t("title")}</span>
+        <span className="text-xs text-muted-foreground">{t("progress", { done: progress.done, total: progress.total })}</span>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {items.map((item, index) => (
+            <li key={item.id} className="flex items-center gap-2">
+              <Checkbox
+                id={`checklist-${item.id}`}
+                checked={item.done}
+                disabled={disabled}
+                aria-label={item.label}
+                onCheckedChange={(checked) => onToggle?.(item.id, checked === true)}
+              />
+              {editingId === item.id ? (
+                <Input
+                  aria-label={t("edit")}
+                  value={editValue}
+                  disabled={disabled}
+                  className="flex-1"
+                  onChange={(event) => setEditValue(event.target.value)}
+                  onBlur={() => submitEdit(item.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") submitEdit(item.id);
+                    if (event.key === "Escape") setEditingId(null);
+                  }}
+                />
+              ) : (
+                <Label
+                  htmlFor={`checklist-${item.id}`}
+                  className={cn("min-w-0 flex-1 cursor-text truncate font-normal", item.done && "text-muted-foreground line-through")}
+                  onDoubleClick={() => {
+                    if (onEdit && !disabled) {
+                      setEditingId(item.id);
+                      setEditValue(item.label);
+                    }
+                  }}
+                >
+                  {item.label}
+                </Label>
+              )}
+              {onMove ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={disabled || index === 0}
+                    aria-label={t("moveUp")}
+                    onClick={() => onMove(item.id, "up")}
+                  >
+                    <ArrowUp className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={disabled || index === items.length - 1}
+                    aria-label={t("moveDown")}
+                    onClick={() => onMove(item.id, "down")}
+                  >
+                    <ArrowDown className="size-4" />
+                  </Button>
+                </>
+              ) : null}
+              {onRemove ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={disabled}
+                  aria-label={t("remove")}
+                  onClick={() => onRemove(item.id)}
+                >
+                  <X className="size-4" />
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {onAdd ? (
+        <div className="flex items-center gap-2">
+          <Input
+            aria-label={t("addPlaceholder")}
+            placeholder={t("addPlaceholder")}
+            value={draft}
+            disabled={disabled}
+            className="flex-1"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                submitAdd();
+              }
+            }}
+          />
+          <Button type="button" variant="secondary" size="sm" disabled={disabled || !draft.trim()} onClick={submitAdd}>
+            <Plus className="size-4" /> {t("add")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** "n/m" rollup chip for cards and lists (Wave 0). */
+function ChecklistProgressChip({ done, total, className }: { done: number; total: number; className?: string }) {
+  const t = useTranslations("wave0.checklist");
+  return (
+    <Lozenge data-slot="checklist-progress-chip" className={className} aria-label={t("progress", { done, total })}>
+      <ListChecks className="size-3" aria-hidden="true" />
+      <span aria-hidden="true">
+        {done}/{total}
+      </span>
+    </Lozenge>
+  );
+}
+
+export type { ChecklistProps };
+export { Checklist, ChecklistProgressChip };

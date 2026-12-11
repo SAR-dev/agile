@@ -38,6 +38,9 @@ import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
 import SettingsShowcase from "./settings-demos";
 import SystemShowcase from "./system-demos";
+import Wave0Showcase from "./wave0-demos";
+import Wave0Showcase2 from "./wave0-demos-2";
+import Wave0ExtensionsShowcase from "./wave0-demos-extra";
 import WikiShowcase from "./wiki-demos";
 
 const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
@@ -267,6 +270,9 @@ export default function Showcase() {
           <WikiShowcase />
         </Suspense>
         <NotificationsHomeShowcase />
+        <Wave0Showcase />
+        <Wave0Showcase2 />
+        <Wave0ExtensionsShowcase />
         <SettingsShowcase />
         <SystemShowcase />
         <AuthShowcase />

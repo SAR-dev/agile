@@ -14,10 +14,11 @@ type CopyButtonProps = {
   iconOnly?: boolean;
   variant?: React.ComponentProps<typeof Button>["variant"];
   className?: string;
+  disabled?: boolean;
 };
 
 /** Copies `value` to the clipboard and flips to a check for 2 seconds. Never logs the value. */
-function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary", className }: CopyButtonProps) {
+function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary", className, disabled }: CopyButtonProps) {
   const t = useTranslations("common");
   const [copied, setCopied] = React.useState(false);
   const timer = React.useRef<number | undefined>(undefined);
@@ -47,6 +48,7 @@ function CopyButton({ value, label, copiedLabel, iconOnly, variant = "secondary"
         size={iconOnly ? "icon-sm" : "sm"}
         aria-label={iconOnly ? buttonLabel : undefined}
         onClick={copy}
+        disabled={disabled}
         className={className}
       >
         <Icon />

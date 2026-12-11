@@ -8,21 +8,40 @@ import { cn } from "@/lib/utils";
 
 type IssuePerson = { id: string; name: string; avatarUrl?: string | null };
 
+export type WatchTarget = "issue" | "page" | "space";
+
 type WatchButtonProps = {
   watching?: boolean;
   count?: number;
+  /** Wave 0 extension: page/space targets beside the issue target. */
+  target?: WatchTarget;
+  /** Optional temporary-watch expiry (pre-formatted), shown as a muted suffix. */
+  expiryLabel?: string;
   onToggle?: (watching: boolean) => void;
   className?: string;
 };
 
-/** Watch toggle with the current watcher count. */
-function WatchButton({ watching = false, count = 0, onToggle, className }: WatchButtonProps) {
+/** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. */
+function WatchButton({ watching = false, count = 0, target = "issue", expiryLabel, onToggle, className }: WatchButtonProps) {
   const t = useTranslations("issues");
+  const tw = useTranslations("wave0.watch");
   const Icon = watching ? EyeOff : Eye;
+  const label = watching
+    ? target === "page"
+      ? tw("watchingPage")
+      : target === "space"
+        ? tw("watchingSpace")
+        : t("watching")
+    : target === "page"
+      ? tw("watchPage")
+      : target === "space"
+        ? tw("watchSpace")
+        : t("watch");
   return (
     <Button
       type="button"
       data-slot="watch-button"
+      data-watch-target={target}
       variant="secondary"
       size="sm"
       aria-pressed={watching}
@@ -31,8 +50,9 @@ function WatchButton({ watching = false, count = 0, onToggle, className }: Watch
       onClick={() => onToggle?.(!watching)}
     >
       <Icon className="size-4" />
-      {watching ? t("watching") : t("watch")}
+      {label}
       <span className="font-mono text-xs text-muted-foreground">{count}</span>
+      {expiryLabel ? <span className="text-xs whitespace-nowrap text-muted-foreground">{expiryLabel}</span> : null}
     </Button>
   );
 }

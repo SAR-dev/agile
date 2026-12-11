@@ -2395,5 +2395,333 @@
     "blockedType": "「{name}」は許可されていないファイル形式です",
     "needIssueContext": "添付ファイルには課題のコンテキストが必要です",
     "uploadFailed": "アップロードに失敗しました"
+  },
+  "wave0": {
+    "secret": {
+      "title": "シークレットを作成しました",
+      "description": "このシークレットを今すぐコピーして、安全な場所に保存してください。",
+      "label": "シークレット",
+      "wontShowAgain": "このシークレットは再表示されません。失くした場合は、ローテーションして新しいシークレットを取得してください。",
+      "rotate": "シークレットをローテーション",
+      "reveal": "シークレットを表示",
+      "hide": "シークレットを非表示"
+    },
+    "eventLog": {
+      "empty": "イベントはまだありません。",
+      "loading": "イベントを読み込んでいます…",
+      "error": "イベントを読み込めませんでした。",
+      "retry": "再試行",
+      "details": "詳細"
+    },
+    "resultCount": {
+      "showing": "{total} 件中 {shown} 件を表示",
+      "loadMore": "さらに読み込む",
+      "loading": "読み込んでいます…",
+      "allShown": "全 {total} 件を表示しています"
+    },
+    "watcher": {
+      "add": "ウォッチャーを追加",
+      "empty": "ウォッチャーはまだいません。",
+      "expires": "{date} まで"
+    },
+    "watchReason": {
+      "reporter": "起票者",
+      "assignee": "担当者",
+      "mentioned": "メンションされた人",
+      "commenter": "コメントした人",
+      "manual": "手動"
+    },
+    "labelColor": {
+      "label": "ラベルの色",
+      "neutral": "グレー",
+      "teal": "ティール",
+      "blue": "ブルー",
+      "green": "グリーン",
+      "amber": "アンバー",
+      "red": "レッド",
+      "purple": "パープル"
+    },
+    "optionCard": {
+      "use": "使う"
+    },
+    "schedule": {
+      "label": "スケジュール",
+      "cadence": "頻度",
+      "daily": "毎日",
+      "weekly": "毎週",
+      "monthly": "毎月",
+      "weekdays": "曜日",
+      "monthDay": "月の日",
+      "startDate": "開始日",
+      "nextRuns": "次の実行",
+      "previewEmpty": "開始日を選ぶと次の実行が表示されます。"
+    },
+    "capacity": {
+      "title": "キャパシティ",
+      "committed": "{committed} 件コミット済み",
+      "average": "平均 {velocity}",
+      "overCapacity": "キャパシティ超過",
+      "noVelocity": "ベロシティはまだありません"
+    },
+    "headingAnchor": {
+      "copyLink": "この見出しへのリンクをコピー"
+    },
+    "rowTone": {
+      "legend": "行の色分け",
+      "overdue": "期限超過",
+      "dueSoon": "まもなく期限",
+      "unassigned": "未割当",
+      "blocked": "ブロック中"
+    },
+    "perItem": {
+      "empty": "結果はまだありません。",
+      "loading": "処理しています…",
+      "summary": "{success} 件成功 · {failed} 件失敗",
+      "retryFailed": "失敗分を再試行",
+      "skipped": "スキップ"
+    },
+    "snooze": {
+      "trigger": "スヌーズ",
+      "title": "スヌーズ期限",
+      "laterToday": "今日あとで",
+      "tomorrow": "明日",
+      "nextWeek": "来週",
+      "custom": "日付を指定",
+      "apply": "スヌーズ"
+    },
+    "savedView": {
+      "trigger": "ビュー",
+      "saveCurrent": "現在のビューを保存",
+      "rename": "名前を変更",
+      "setDefault": "デフォルトに設定",
+      "delete": "ビューを削除",
+      "defaultBadge": "デフォルト",
+      "empty": "保存済みビューはまだありません。"
+    },
+    "display": {
+      "trigger": "表示",
+      "title": "表示オプション",
+      "sort": "並び替え",
+      "group": "グループ化",
+      "columns": "列",
+      "cardFields": "カードの項目",
+      "none": "なし"
+    },
+    "review": {
+      "accept": "承認",
+      "decline": "却下",
+      "duplicate": "重複としてマーク",
+      "snooze": "スヌーズ",
+      "acceptHint": "課題を承認",
+      "declineHint": "課題を却下",
+      "duplicateHint": "重複としてマーク",
+      "snoozeHint": "課題をスヌーズ"
+    },
+    "checklist": {
+      "title": "チェックリスト",
+      "addPlaceholder": "項目を追加…",
+      "add": "項目を追加",
+      "empty": "チェックリスト項目はまだありません。",
+      "remove": "項目を削除",
+      "moveUp": "項目を上へ移動",
+      "moveDown": "項目を下へ移動",
+      "progress": "{total} 件中 {done} 件完了",
+      "edit": "項目を編集"
+    },
+    "fieldMapping": {
+      "title": "フィールドマッピング",
+      "source": "ソースフィールド",
+      "target": "ターゲットフィールド",
+      "unmapped": "未マッピング",
+      "warning": "このフィールドはまだマッピングされていません。",
+      "empty": "マッピングするフィールドはありません。",
+      "dryRun": "ドライラン結果"
+    },
+    "transition": {
+      "title": "遷移可能状態",
+      "from": "遷移元",
+      "to": "遷移先",
+      "requiredField": "必須フィールド",
+      "empty": "状態はまだありません。",
+      "cellAria": "{from} から {to} への遷移を許可"
+    },
+    "condition": {
+      "title": "条件",
+      "actionsTitle": "アクション",
+      "field": "フィールド",
+      "operator": "演算子",
+      "value": "値",
+      "addCondition": "条件を追加",
+      "addAction": "アクションを追加",
+      "removeRow": "行を削除",
+      "dryRun": "ドライラン",
+      "emptyConditions": "条件はありません。条件を追加して絞り込んでください。",
+      "emptyActions": "アクションはまだありません。",
+      "matched": "{total} 件中 {matched} 件一致",
+      "equals": "である",
+      "notEquals": "でない",
+      "contains": "を含む",
+      "before": "より前である",
+      "after": "より後である"
+    },
+    "setDiff": {
+      "added": "追加",
+      "removed": "削除",
+      "changed": "変更",
+      "noChanges": "これらのスナップショット間に変更はありません。",
+      "emptyGroup": "ここには何もありません。"
+    },
+    "verification": {
+      "verified": "確認済み",
+      "reviewDue": "レビュー期限",
+      "stale": "古くなっています",
+      "unverified": "未確認",
+      "owner": "オーナー",
+      "checkedY": "{date} に確認"
+    },
+    "dev": {
+      "title": "開発",
+      "empty": "開発アクティビティはまだ関連付けられていません。",
+      "loading": "開発アクティビティを読み込んでいます…",
+      "error": "開発アクティビティを読み込めませんでした。",
+      "branch": "ブランチ",
+      "pr": "プルリクエスト",
+      "mr": "マージリクエスト",
+      "commit": "コミット",
+      "deployment": "デプロイメント",
+      "open": "開く"
+    },
+    "health": {
+      "onTrack": "順調",
+      "atRisk": "リスクあり",
+      "offTrack": "遅れています"
+    },
+    "calendar": {
+      "today": "今日",
+      "more": "あと {count} 件"
+    },
+    "editableCell": {
+      "edit": "セルを編集",
+      "save": "保存",
+      "cancel": "キャンセル"
+    },
+    "wip": {
+      "label": "{count}/{limit}",
+      "overLimitAria": "{count} 件（上限 {limit} を超過）",
+      "withinLimitAria": "{count} 件（上限 {limit}）"
+    },
+    "query": {
+      "label": "検索クエリ",
+      "suggestions": "候補",
+      "clear": "クエリをクリア"
+    },
+    "setup": {
+      "title": "はじめに",
+      "empty": "すべて完了しています。残りの作業はありません。",
+      "progress": "{total} 件中 {done} 件完了"
+    },
+    "watch": {
+      "watchPage": "ページをウォッチ",
+      "watchSpace": "スペースをウォッチ",
+      "watchingPage": "ページをウォッチ中",
+      "watchingSpace": "スペースをウォッチ中"
+    },
+    "template": {
+      "issueKind": "課題テンプレート",
+      "wikiKind": "Wikiテンプレート",
+      "saveAsTemplate": "テンプレートとして保存"
+    },
+    "members": {
+      "primaryLead": "プライマリリード",
+      "lead": "リード",
+      "leadsToReview": "確認するリード権限",
+      "leadsToReviewBody": "プライマリリードではないのにリード権限を持つ人がいます。各人がリードのままでよいか確認してください。",
+      "bulkAdd": "一括追加"
+    },
+    "outline": {
+      "empty": "このページには見出しがまだありません。"
+    },
+    "notificationAction": {
+      "snooze": "スヌーズ",
+      "archive": "アーカイブ",
+      "done": "完了としてマーク",
+      "live": "ライブ",
+      "connecting": "接続しています…"
+    },
+    "partial": {
+      "partialHistory": "履歴が部分的です"
+    },
+    "createFields": {
+      "status": "状態",
+      "dueDate": "期限",
+      "release": "リリース",
+      "component": "コンポーネント",
+      "watchers": "ウォッチャー"
+    },
+    "noAccess": {
+      "requestAccess": "アクセスをリクエスト",
+      "requestPending": "リクエスト保留中",
+      "requested": "リクエストをプロジェクトリードに送信しました。"
+    },
+    "samples": {
+      "longSecretTitle": "ショーケースデモ用に長く続く、非常に長いWebhookシークレットのタイトルの例です",
+      "eventCreated": "Webhookを配信しました",
+      "eventFailed": "配信に失敗しました",
+      "eventDetail": "POST /api/integrations/github が 503 を返しました。この配信はバックオフ付きで再試行されます。",
+      "retrying": "再試行中",
+      "delivered": "配信済み",
+      "longEventTitle": "狭いパネルでも履歴リストのレイアウトを崩さずにきれいに省略されるよう、意図的に長いイベントタイトルの例です",
+      "issueOne": "ログインのリダイレクトループを修正",
+      "issueTwo": "レビューキューで2行目に折り返す、セッション有効期限処理についての非常に長い課題タイトルの例です",
+      "issueThree": "オンボーディング文案を更新",
+      "pageTitle": "オンボーディングガイド",
+      "spaceName": "エンジニアリングハンドブック",
+      "recipeOne": "起票者に自動割当",
+      "recipeOneDesc": "新しい課題は起票者に割り当てられます。",
+      "recipeTwo": "滞留課題をリマインド",
+      "recipeTwoDesc": "1週間手つかずの課題にコメントします。",
+      "recipeThree": "期限まもなくアラート",
+      "recipeThreeDesc": "期限の1日前に担当者へ通知します。",
+      "capture": "ログインエラーをキャプチャ",
+      "captureDesc": "新しいエラーの指紋ごとにトリアージ課題を作成します。",
+      "checklistOne": "リリースノートを作成",
+      "checklistTwo": "スモークスイートにリグレッションなし",
+      "checklistThree": "変更履歴を更新してアナウンス",
+      "mappingSource": "担当者のメール",
+      "mappingSourceTwo": "重大度",
+      "dryRunSummary": "4フィールド中3つがマッピング済みです。インポート前に1フィールドの確認が必要です。",
+      "statusUpdate": "チェックアウトのクリーンアップはほぼ完了しました。残りのリスクは決済プロバイダのサンドボックスで、今週ベンダーと検証しています。",
+      "heading": "セットアップ",
+      "viewBacklog": "自分のバックログ",
+      "viewBoard": "スプリントボード",
+      "labelBug": "バグ",
+      "labelFeature": "機能",
+      "leadReviewName": "Rafi Sayed",
+      "branchName": "ana/ENG-42-session-fix",
+      "prTitle": "ENG-42 セッションのリダイレクトループを修正",
+      "commitLabel": "a1b2c3d",
+      "deployLabel": "v1.2.0 を本番環境にデプロイ",
+      "queryHint": "status:done assignee:Ana と入力してみてください"
+    },
+    "showcase": {
+      "secretLogCounts": "Wave 0 — シークレット、イベントログ、件数表示",
+      "watchersLabels": "Wave 0 — ウォッチャーとラベルの色",
+      "optionsScheduleCapacity": "Wave 0 — オプションカード、スケジュール、キャパシティ",
+      "headingRowTone": "Wave 0 — 見出しアンカーと行の色分け",
+      "resultsSnooze": "Wave 0 — 項目別結果とスヌーズ",
+      "savedDisplayReview": "Wave 0 — 保存ビュー、表示オプション、レビューキュー",
+      "checklistMapping": "Wave 0 — チェックリストとフィールドマッピング",
+      "transitionCondition": "Wave 0 — 遷移マトリクスと条件ビルダー",
+      "diffVerificationDev": "Wave 0 — 差分、確認バッジ、開発リンク",
+      "healthCalendarEditable": "Wave 0 — ヘルス、月カレンダー、セル編集",
+      "wipQuerySetup": "Wave 0 — WIP制限、クエリ入力、セットアップ",
+      "extensions": "Wave 0 — 既存コンポーネントの拡張",
+      "newItem": "新しい項目",
+      "stepProfile": "ワークスペースプロフィールを作成",
+      "stepProject": "最初のプロジェクトを作成",
+      "stepInvite": "チームメイトを招待",
+      "stepIssue": "最初の課題を作成",
+      "stepWiki": "Wikiページを公開"
+    }
   }
 }

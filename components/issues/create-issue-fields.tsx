@@ -6,6 +6,7 @@ import type * as React from "react";
 import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { namedCopy, screenshotFileName } from "@/lib/attachments/upload-client";
 import { CustomFieldInput } from "./custom-field-input";
@@ -57,7 +58,110 @@ export type CreateIssueFieldsProps = {
   parentId: string;
   onParentChange: (value: string) => void;
   options: CreateIssueOptionsData;
+  /** Wave 0 extension (A4): status at creation. Rendered only when statuses are supplied. */
+  status?: string;
+  onStatusChange?: (value: string) => void;
+  statuses?: { key: string; name: string }[];
+  /** Wave 0 extension (A4): due date at creation. ISO date string (yyyy-mm-dd). */
+  dueDate?: string;
+  onDueDateChange?: (value: string) => void;
+  /** Wave 0 extension (A4): release at creation. Rendered only when releases are supplied. */
+  releaseId?: string;
+  onReleaseChange?: (value: string) => void;
+  releases?: { key: string; name: string }[];
+  /** Wave 0 extension (A4): component at creation. Rendered only when components are supplied. */
+  componentId?: string;
+  onComponentChange?: (value: string) => void;
+  components?: { key: string; name: string }[];
+  /** Wave 0 extension (A4): watchers at creation. Rendered only when watcher options are supplied. */
+  watcherIds?: string[];
+  onWatcherIdsChange?: (value: string[]) => void;
+  watcherOptions?: { id: string; name: string }[];
 };
+
+/** Wave 0 extension fields for the create dialog (A4): status, due date, release, component, watchers. */
+export function CreateIssueExtraFields(props: {
+  id: string;
+  status?: string;
+  onStatusChange?: (value: string) => void;
+  statuses?: { key: string; name: string }[];
+  dueDate?: string;
+  onDueDateChange?: (value: string) => void;
+  releaseId?: string;
+  onReleaseChange?: (value: string) => void;
+  releases?: { key: string; name: string }[];
+  componentId?: string;
+  onComponentChange?: (value: string) => void;
+  components?: { key: string; name: string }[];
+  watcherIds?: string[];
+  onWatcherIdsChange?: (value: string[]) => void;
+  watcherOptions?: { id: string; name: string }[];
+  disabled?: boolean;
+}) {
+  const t = useTranslations("wave0.createFields");
+  const { id } = props;
+  const hasStatus = Boolean(props.statuses?.length && props.onStatusChange);
+  const hasDue = Boolean(props.onDueDateChange);
+  const hasRelease = Boolean(props.releases?.length && props.onReleaseChange);
+  const hasComponent = Boolean(props.components?.length && props.onComponentChange);
+  const hasWatchers = Boolean(props.watcherOptions?.length && props.onWatcherIdsChange);
+  if (!hasStatus && !hasDue && !hasRelease && !hasComponent && !hasWatchers) return null;
+
+  const namedSelect = (
+    fieldId: string,
+    label: string,
+    value: string | undefined,
+    options: { key: string; name: string }[],
+    onChange: ((value: string) => void) | undefined,
+  ) => (
+    <div className="grid gap-1.5" key={fieldId}>
+      <Label htmlFor={`${id}-${fieldId}`}>{label}</Label>
+      <Select value={value} onValueChange={onChange} disabled={props.disabled}>
+        <SelectTrigger id={`${id}-${fieldId}`} aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.key} value={option.key}>
+              {option.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  return (
+    <div data-slot="create-issue-extra-fields" className="mt-3 grid grid-cols-2 gap-3">
+      {hasStatus ? namedSelect("status", t("status"), props.status, props.statuses ?? [], props.onStatusChange) : null}
+      {hasDue ? (
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${id}-due-date`}>{t("dueDate")}</Label>
+          <Input
+            id={`${id}-due-date`}
+            type="date"
+            value={props.dueDate ?? ""}
+            disabled={props.disabled}
+            onChange={(event) => props.onDueDateChange?.(event.target.value)}
+          />
+        </div>
+      ) : null}
+      {hasRelease ? namedSelect("release", t("release"), props.releaseId, props.releases ?? [], props.onReleaseChange) : null}
+      {hasComponent ? namedSelect("component", t("component"), props.componentId, props.components ?? [], props.onComponentChange) : null}
+      {hasWatchers ? (
+        <div className="grid gap-1.5">
+          <Label>{t("watchers")}</Label>
+          <MultiSelect
+            options={(props.watcherOptions ?? []).map((person) => ({ value: person.id, label: person.name }))}
+            values={props.watcherIds ?? []}
+            onValuesChange={(values) => props.onWatcherIdsChange?.(values)}
+            placeholder={t("watchers")}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function CreateIssueFields(props: CreateIssueFieldsProps) {
   const t = useTranslations("issues");
@@ -236,6 +340,24 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
           {fieldError("parentId")}
         </div>
       </div>
+
+      <CreateIssueExtraFields
+        id={id}
+        status={props.status}
+        onStatusChange={props.onStatusChange}
+        statuses={props.statuses}
+        dueDate={props.dueDate}
+        onDueDateChange={props.onDueDateChange}
+        releaseId={props.releaseId}
+        onReleaseChange={props.onReleaseChange}
+        releases={props.releases}
+        componentId={props.componentId}
+        onComponentChange={props.onComponentChange}
+        components={props.components}
+        watcherIds={props.watcherIds}
+        onWatcherIdsChange={props.onWatcherIdsChange}
+        watcherOptions={props.watcherOptions}
+      />
 
       {fields.length > 0 ? (
         <div className="mt-3 grid grid-cols-2 gap-3">

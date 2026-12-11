@@ -1,10 +1,11 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Trash2, TriangleAlert, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -15,6 +16,10 @@ export type Member = {
   name: string;
   email: string;
   role: MemberRole;
+  /** Wave 0 extension (project members): holds the lead role. */
+  isLead?: boolean;
+  /** Wave 0 extension (project members): the one primary lead shown in the UI. */
+  isPrimaryLead?: boolean;
 };
 
 const SAMPLE_MEMBERS: readonly Member[] = [
@@ -30,14 +35,21 @@ export function MembersTable({
   onRoleChange,
   onRemove,
   footer,
+  leadRolesToReview,
+  onBulkAdd,
 }: {
   members?: readonly Member[];
   onRoleChange?: (id: string, role: MemberRole) => void;
   onRemove?: (id: string) => void;
   /** Rendered inside the card under the rows, e.g. `Pagination`. */
   footer?: React.ReactNode;
+  /** Wave 0 extension: extra lead-role holders for a lead to review (E1). */
+  leadRolesToReview?: readonly { id: string; name: string }[];
+  /** Wave 0 extension: bulk-add entry point (E9), rendered only when wired. */
+  onBulkAdd?: () => void;
 }) {
   const t = useTranslations("workspace");
+  const tw = useTranslations("wave0.members");
   const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly Member[]>(members);
   const roles: MemberRole[] = ["owner", "member"];
@@ -56,6 +68,29 @@ export function MembersTable({
 
   return (
     <div data-slot="members-table" className="rounded-lg border border-border bg-card">
+      {leadRolesToReview && leadRolesToReview.length > 0 ? (
+        <div role="note" className="flex items-start gap-2 border-b border-border px-3 py-2.5">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-panel-note-fg" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">{tw("leadsToReview")}</p>
+            <p className="text-xs break-words text-muted-foreground">{tw("leadsToReviewBody")}</p>
+            <ul className="mt-1 flex flex-wrap gap-1">
+              {leadRolesToReview.map((person) => (
+                <li key={person.id}>
+                  <Lozenge>{person.name}</Lozenge>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+      {onBulkAdd ? (
+        <div className="flex items-center justify-end border-b border-border px-3 py-2">
+          <Button type="button" variant="secondary" size="sm" onClick={onBulkAdd}>
+            <UserPlus className="size-4" /> {tw("bulkAdd")}
+          </Button>
+        </div>
+      ) : null}
       <Table containerClassName="max-h-[640px] overflow-y-auto">
         <TableHeader sticky>
           <TableRow className="hover:bg-transparent">
@@ -76,6 +111,13 @@ export function MembersTable({
                     <span className="truncate font-medium">{member.name}</span>
                     <span className="truncate text-xs text-muted-foreground">{member.email}</span>
                   </span>
+                  {member.isPrimaryLead ? (
+                    <Lozenge tone="done" className="shrink-0">
+                      {tw("primaryLead")}
+                    </Lozenge>
+                  ) : member.isLead ? (
+                    <Lozenge className="shrink-0">{tw("lead")}</Lozenge>
+                  ) : null}
                 </span>
               </TableCell>
               <TableCell className="w-32">

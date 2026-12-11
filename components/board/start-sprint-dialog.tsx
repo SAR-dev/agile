@@ -23,7 +23,8 @@ type StartSprintDialogProps = {
   onStart?: (data: SprintFormData) => void;
 };
 
-const BASE_FORM: SprintFormData = { name: "Sprint 15", startDate: "2026-12-07", endDate: "2026-12-18", goal: "" };
+/** Wave 0 extension (A8): empty defaults — callers pass real defaults for edit flows. */
+const BASE_FORM: SprintFormData = { name: "", startDate: "", endDate: "", goal: "" };
 
 /** Sprint setup form: name, date range and goal. Works controlled or via its own trigger. */
 function StartSprintDialog({
