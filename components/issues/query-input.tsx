@@ -118,7 +118,7 @@ function QueryInput({
               type="button"
               disabled={disabled}
               onClick={() => append(suggestion)}
-              className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
+              className="inline-flex min-h-6 items-center rounded-md border border-border bg-card px-1.5 font-mono text-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
             >
               {suggestion}
             </button>
