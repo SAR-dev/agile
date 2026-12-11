@@ -20,6 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <WorkspaceShell
       workspace={{ slug: "", name: nav("systemAdmin"), initials: "SA" }}
       user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin") }}
+      signedIn
     >
       {children}
     </WorkspaceShell>
