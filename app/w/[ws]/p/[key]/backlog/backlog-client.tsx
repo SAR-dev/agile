@@ -263,8 +263,6 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
           count={selectedIds.length}
           onClear={() => setSelectedIds([])}
           onMove={() => moveSelected(sections[0]?.id ?? null)}
-          onAssign={() => toast.success(t("assigneeUpdated"))}
-          onDelete={() => toast.success(t("issuesDeleted"))}
         />
         <div className="flex gap-4">
           <aside className="hidden w-44 shrink-0 flex-col gap-0.5 border-r border-border pr-3 md:flex">

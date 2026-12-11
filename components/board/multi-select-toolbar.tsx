@@ -29,18 +29,26 @@ function MultiSelectToolbar({ count, onClear, onMove, onAssign, onSetPriority, o
     >
       <span className="text-xs font-medium">{t("selected", { count })}</span>
       <span aria-hidden="true" className="h-4 w-px bg-border" />
-      <Button size="sm" variant="ghost" onClick={onMove}>
-        <ArrowRight className="size-4" /> {t("move")}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={onAssign}>
-        <UserRound className="size-4" /> {t("assign")}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={onSetPriority}>
-        {t("setPriority")}
-      </Button>
-      <Button size="sm" variant="ghost" onClick={onDelete} className="text-destructive">
-        <Trash2 className="size-4" /> {t("delete")}
-      </Button>
+      {onMove ? (
+        <Button size="sm" variant="ghost" onClick={onMove}>
+          <ArrowRight className="size-4" /> {t("move")}
+        </Button>
+      ) : null}
+      {onAssign ? (
+        <Button size="sm" variant="ghost" onClick={onAssign}>
+          <UserRound className="size-4" /> {t("assign")}
+        </Button>
+      ) : null}
+      {onSetPriority ? (
+        <Button size="sm" variant="ghost" onClick={onSetPriority}>
+          {t("setPriority")}
+        </Button>
+      ) : null}
+      {onDelete ? (
+        <Button size="sm" variant="ghost" onClick={onDelete} className="text-destructive">
+          <Trash2 className="size-4" /> {t("delete")}
+        </Button>
+      ) : null}
       <div className="flex-1" />
       <Button size="icon-sm" variant="ghost" onClick={onClear} aria-label={t("clearSelection")}>
         <X className="size-4" />

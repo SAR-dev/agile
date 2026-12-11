@@ -24,7 +24,7 @@ const SAMPLE_MEMBERS: readonly Member[] = [
   { id: "u-mira", name: "Mira Patel", email: "mira@acme.dev", role: "member" },
 ];
 
-/** Workspace members for Settings > Members. Local state keeps the prototype interactive. */
+/** Workspace members for Settings > Members. Rows are local state; role/remove changes delegate to the parent's server actions. */
 export function MembersTable({
   members = SAMPLE_MEMBERS,
   onRoleChange,
