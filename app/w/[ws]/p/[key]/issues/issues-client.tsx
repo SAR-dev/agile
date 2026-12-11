@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
+import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
 import { tonesPresent } from "@/lib/issues/row-tone";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
@@ -219,6 +220,34 @@ export function IssuesContent({
     router.refresh();
   };
   const parents: ParentOption[] = parentOptions;
+
+  const exportCsv = () => {
+    downloadCsv(
+      csvFilename([projectKey, "issues"]),
+      buildIssuesCsv(
+        rows.map((row) => ({
+          key: formatIssueKey(row.projectKey, row.number),
+          title: row.title,
+          typeName: row.typeName,
+          statusName: row.statusName,
+          category: row.category,
+          priority: row.priority,
+          assigneeName: row.assignee?.name ?? null,
+          reporterName: row.reporter.name,
+          points: row.points,
+          labels: row.labels.map((label) => label.name),
+          epicTitle: row.epicTitle,
+          sprintName: row.sprintName,
+          dueDate: row.dueDate,
+          updatedAt: row.updatedAt,
+          blocked: row.blocked,
+        })),
+      ),
+    );
+    if (totalIssues !== undefined && totalIssues > rows.length) {
+      toast.warning(t("exportTruncated", { shown: rows.length, total: totalIssues }));
+    }
+  };
   const todayISO = new Date().toISOString().slice(0, 10);
   const presentTones = tonesPresent(sorted, todayISO);
   return (
@@ -226,6 +255,9 @@ export function IssuesContent({
       <div className="flex items-center gap-2">
         <Button type="button" onClick={() => setCreateOpen(true)}>
           {ti("createIssue")}
+        </Button>
+        <Button type="button" variant="secondary" disabled={rows.length === 0} onClick={exportCsv}>
+          {t("exportCsv")}
         </Button>
         <span className="text-xs text-muted-foreground">{t("selectRowHint")}</span>
       </div>

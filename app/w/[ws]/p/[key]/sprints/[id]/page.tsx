@@ -122,7 +122,35 @@ export default async function SprintReportPage({ params }: Props) {
               {report.partialHistory ? <Lozenge>{tp("partialHistory")}</Lozenge> : null}
             </span>
           }
-          actions={<SprintReportActions />}
+          actions={
+            <SprintReportActions
+              projectKey={project.key}
+              sprintName={sprint.name}
+              rows={[
+                ...report.completedEntries.map((entry) => ({
+                  key: formatIssueKey(entry.projectKey, entry.number),
+                  title: entry.title,
+                  statusName: entry.statusName,
+                  points: scopeWeight(entry),
+                  outcome: "completed",
+                })),
+                ...report.remainingEntries.map((entry) => ({
+                  key: formatIssueKey(entry.projectKey, entry.number),
+                  title: entry.title,
+                  statusName: entry.statusName,
+                  points: scopeWeight(entry),
+                  outcome: "carried_over",
+                })),
+                ...report.removedEntries.map((entry) => ({
+                  key: formatIssueKey(entry.projectKey, entry.number),
+                  title: entry.title,
+                  statusName: entry.statusName,
+                  points: scopeWeight(entry),
+                  outcome: entry.outcome ?? "removed",
+                })),
+              ]}
+            />
+          }
         />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile

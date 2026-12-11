@@ -1344,7 +1344,8 @@
     "issueCloned": "Issue cloned",
     "trash": "Trash",
     "restoreIssue": "Restore",
-    "trashEmpty": "No archived issues"
+    "trashEmpty": "No archived issues",
+    "openIssueTone": "{base} · {tone}"
   },
   "landing": {
     "metadata": {
@@ -1718,7 +1719,8 @@
     "linkCopied": "Link copied",
     "copyLinkFailed": "Could not copy the link",
     "copyLink": "Copy link",
-    "carriedOverHint": "rolled over at completion"
+    "carriedOverHint": "rolled over at completion",
+    "exportCsv": "Export CSV"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -1842,7 +1844,9 @@
     "allIssues": "All issues",
     "noEpic": "No epic",
     "noRelease": "No release",
-    "noComponent": "No component"
+    "noComponent": "No component",
+    "exportCsv": "Export CSV",
+    "exportTruncated": "Exported the {shown} loaded issues; {total} match the filters."
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",

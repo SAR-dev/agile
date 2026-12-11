@@ -1344,7 +1344,8 @@
     "issueCloned": "課題を複製しました",
     "trash": "ゴミ箱",
     "restoreIssue": "復元",
-    "trashEmpty": "アーカイブされた課題はありません"
+    "trashEmpty": "アーカイブされた課題はありません",
+    "openIssueTone": "{base} · {tone}"
   },
   "landing": {
     "metadata": {
@@ -1718,7 +1719,8 @@
     "linkCopied": "リンクをコピーしました",
     "copyLinkFailed": "リンクをコピーできませんでした",
     "copyLink": "リンクをコピー",
-    "carriedOverHint": "完了時に持ち越された課題"
+    "carriedOverHint": "完了時に持ち越された課題",
+    "exportCsv": "CSVをエクスポート"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -1842,7 +1844,9 @@
     "allIssues": "すべての課題",
     "noEpic": "エピックなし",
     "noRelease": "リリースなし",
-    "noComponent": "コンポーネントなし"
+    "noComponent": "コンポーネントなし",
+    "exportCsv": "CSVをエクスポート",
+    "exportTruncated": "読み込み済みの{shown}件をエクスポートしました（フィルターには合計{total}件が一致します）。"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",

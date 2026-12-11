@@ -98,7 +98,11 @@ export function IssuesTable({
                 if (event.key === "Enter") onOpen(issue);
               }}
               tabIndex={0}
-              aria-label={`${ti("openIssue", { key: issue.key, title: issue.title })}${toneLabel(issue) ? ` · ${toneLabel(issue)}` : ""}`}
+              aria-label={
+                toneLabel(issue)
+                  ? ti("openIssueTone", { base: ti("openIssue", { key: issue.key, title: issue.title }), tone: toneLabel(issue) })
+                  : ti("openIssue", { key: issue.key, title: issue.title })
+              }
               data-tone={toneOf(issue)}
               className={cn("cursor-pointer", rowToneClass(toneOf(issue)))}
             >
