@@ -50,7 +50,7 @@ function EpicRow({
           aria-label={expanded ? t("collapse", { label: title }) : t("expand", { label: title })}
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
-          className="rounded-md p-0.5 text-muted-foreground hover:bg-accent"
+          className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
         >
           <Icon className="size-4" />
         </button>
