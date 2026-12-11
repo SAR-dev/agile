@@ -61,7 +61,9 @@ function ReviewRow({ issue, onAccept, onDecline, onDuplicate, onSnooze, disabled
             <Button type="button" size="sm" disabled={disabled} aria-label={t("acceptHint")} onClick={onAccept}>
               <Check className="size-4" /> {t("accept")}
             </Button>
-            <Kbd aria-hidden="true" className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline-flex">1</Kbd>
+            <Kbd aria-hidden="true" className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
+              1
+            </Kbd>
           </span>
         ) : null}
         {onDuplicate ? (
@@ -69,7 +71,9 @@ function ReviewRow({ issue, onAccept, onDecline, onDuplicate, onSnooze, disabled
             <Button type="button" variant="secondary" size="sm" disabled={disabled} aria-label={t("duplicateHint")} onClick={onDuplicate}>
               <Copy className="size-4" /> {t("duplicate")}
             </Button>
-            <Kbd aria-hidden="true" className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline-flex">3</Kbd>
+            <Kbd aria-hidden="true" className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
+              3
+            </Kbd>
           </span>
         ) : null}
         {onDecline ? (
@@ -77,7 +81,9 @@ function ReviewRow({ issue, onAccept, onDecline, onDuplicate, onSnooze, disabled
             <Button type="button" variant="ghost" size="sm" disabled={disabled} aria-label={t("declineHint")} onClick={onDecline}>
               <X className="size-4" /> {t("decline")}
             </Button>
-            <Kbd aria-hidden="true" className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline-flex">2</Kbd>
+            <Kbd aria-hidden="true" className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline-flex">
+              2
+            </Kbd>
           </span>
         ) : null}
         {onSnooze ? <SnoozeMenu disabled={disabled} triggerLabel={t("snooze")} onSnooze={onSnooze} /> : null}
