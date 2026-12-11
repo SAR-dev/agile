@@ -21,17 +21,12 @@ export function Outline({ items, activeId, onSelect, variant = "default", classN
   const isSidebar = variant === "sidebar";
   if (items.length === 0) {
     return (
-      <nav
-        data-slot="outline"
-        data-variant={variant}
-        aria-label={t("onThisPage")}
-        className={cn("flex min-w-0 flex-col gap-2", isSidebar && "sticky top-6", className)}
-      >
+      <div data-slot="outline" data-variant={variant} className={cn("flex min-w-0 flex-col gap-2", isSidebar && "sticky top-6", className)}>
         <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
           <ListTree className="size-4" /> {t("onThisPage")}
         </p>
         <p className="text-sm text-muted-foreground">{tw("empty")}</p>
-      </nav>
+      </div>
     );
   }
   return (
