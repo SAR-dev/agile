@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
+import { issues } from "./issues";
 import { workspaces } from "./workspaces";
 
 /**
@@ -97,5 +98,29 @@ export const automationRules = pgTable(
   (t) => [
     index("automation_rules_workspace_idx").on(t.workspaceId),
     index("automation_rules_trigger_workspace_idx").on(t.trigger, t.workspaceId).where(sql`${t.enabled} = true`),
+  ],
+);
+
+/**
+ * One row per (rule, issue, due date) firing of the daily due-date scan, so a
+ * rule fires at most once per issue per due date instead of spamming daily
+ * (A11a). Changing the due date is a new row — it legitimately refires.
+ */
+export const automationRuleFires = pgTable(
+  "automation_rule_fires",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => automationRules.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    dueDate: date("due_date").notNull(),
+    firedAt: timestamp("fired_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("automation_rule_fires_rule_issue_due_uq").on(t.ruleId, t.issueId, t.dueDate),
+    index("automation_rule_fires_issue_idx").on(t.issueId),
   ],
 );

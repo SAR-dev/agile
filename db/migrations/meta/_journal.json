@@ -260,6 +260,13 @@
       "when": 1797012768924,
       "tag": "0036_project_lead_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797016788847,
+      "tag": "0037_automation_rule_fires",
+      "breakpoints": true
     }
   ]
 }

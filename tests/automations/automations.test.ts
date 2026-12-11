@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
+import { issues } from "@/db/schema/issues";
 import { scanDueDateRules } from "@/lib/automations/due-scan";
 import { type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
 import { createRule, deleteRule, listRules, updateRule } from "@/lib/automations/service";
@@ -207,5 +208,39 @@ describe("automation rules", () => {
     const laterComments = await db.select().from(comments).where(eq(comments.issueId, later.id));
     expect(soonComments).toHaveLength(1);
     expect(laterComments).toHaveLength(0);
+  });
+
+  it("dedupes per rule+issue+due date and refires when the due date moves (A11a)", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Nudge once",
+      trigger: "due_date_approaching",
+      conditions: [{ field: "dueWithinDays", op: "eq", value: 3 }],
+      actions: [{ type: "add_comment", body: "Due soon" }],
+    });
+    const today = new Date();
+    const due = new Date(today);
+    due.setUTCDate(due.getUTCDate() + 2);
+    const issue = await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Once only",
+      type: "task",
+      dueDate: due.toISOString().slice(0, 10),
+    });
+    const comCount = async () => (await db.select().from(comments).where(eq(comments.issueId, issue.id))).length;
+
+    expect((await scanDueDateRules(today)).fired).toBe(1);
+    expect((await scanDueDateRules(today)).fired).toBe(0);
+    expect(await comCount()).toBe(1);
+
+    const moved = new Date(today);
+    moved.setUTCDate(moved.getUTCDate() + 1);
+    await db
+      .update(issues)
+      .set({ dueDate: moved.toISOString().slice(0, 10) })
+      .where(eq(issues.id, issue.id));
+    expect((await scanDueDateRules(today)).fired).toBe(1);
+    expect(await comCount()).toBe(2);
   });
 });
