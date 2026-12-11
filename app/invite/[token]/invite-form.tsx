@@ -24,8 +24,8 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
     }
     setPending(true);
     const result = await postJson<{ workspaceId: string }>("/api/auth/invite", { token, name: trimmed });
-    setPending(false);
     if (!result.ok) {
+      setPending(false);
       setError(result.error.message);
       return;
     }

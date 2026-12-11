@@ -22,8 +22,8 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
     if (locked || pending) return;
     setPending(true);
     const result = await postJson<{ mfaRequired: boolean }>("/api/auth/verify-code", { email, code: value });
-    setPending(false);
     if (!result.ok) {
+      setPending(false);
       setInvalid(true);
       setLocked(result.error.code === "rate_limited");
       return;
