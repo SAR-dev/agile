@@ -19,6 +19,11 @@ export type ConditionBuilderProps = {
   actions?: ActionRow[];
   fieldOptions?: { value: string; label: string }[];
   actionOptions?: { value: string; label: string }[];
+  /**
+   * Optional pickable values keyed by field. When a field has options here the
+   * value cell renders a Select (labels stay translated); otherwise free text.
+   */
+  valueOptions?: Record<string, { value: string; label: string }[]>;
   onConditionsChange?: (conditions: ConditionRow[]) => void;
   onActionsChange?: (actions: ActionRow[]) => void;
   onDryRun?: () => void;
@@ -36,6 +41,7 @@ export function ConditionBuilder({
   actions = [],
   fieldOptions = [],
   actionOptions = [],
+  valueOptions,
   onConditionsChange,
   onActionsChange,
   onDryRun,
@@ -49,7 +55,17 @@ export function ConditionBuilder({
   const nextId = (prefix: string) => `${prefix}-${Date.now()}-${counter++}`;
 
   const updateCondition = (id: string, patch: Partial<ConditionRow>) =>
-    onConditionsChange?.(conditions.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+    onConditionsChange?.(
+      conditions.map((row) => {
+        if (row.id !== id) return row;
+        // Changing field: drop a value the new field cannot take from its options.
+        if (patch.field !== undefined && patch.field !== row.field) {
+          const options = valueOptions?.[patch.field] ?? [];
+          if (options.length > 0 && !options.some((option) => option.value === row.value)) return { ...row, ...patch, value: "" };
+        }
+        return { ...row, ...patch };
+      }),
+    );
   const updateAction = (id: string, patch: Partial<ActionRow>) =>
     onActionsChange?.(actions.map((row) => (row.id === id ? { ...row, ...patch } : row)));
 
@@ -118,12 +134,31 @@ export function ConditionBuilder({
                 </span>
                 <span className="grid gap-1">
                   <Label className="sr-only">{t("value")}</Label>
-                  <Input
-                    aria-label={t("value")}
-                    value={row.value}
-                    disabled={disabled}
-                    onChange={(event) => updateCondition(row.id, { value: event.target.value })}
-                  />
+                  {(valueOptions?.[row.field]?.length ?? 0) > 0 ? (
+                    <Select
+                      value={row.value || undefined}
+                      onValueChange={(value) => updateCondition(row.id, { value })}
+                      disabled={disabled}
+                    >
+                      <SelectTrigger aria-label={t("value")}>
+                        <SelectValue placeholder={t("value")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(valueOptions?.[row.field] ?? []).map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      aria-label={t("value")}
+                      value={row.value}
+                      disabled={disabled}
+                      onChange={(event) => updateCondition(row.id, { value: event.target.value })}
+                    />
+                  )}
                 </span>
                 {onConditionsChange ? (
                   <Button

@@ -14,10 +14,17 @@ export type FieldMappingRow = {
   required?: boolean;
 };
 
+/** A target option: a plain string is its own label (back-compat); objects carry a translated label. */
+export type FieldMappingTargetOption = string | { value: string; label: string };
+
 type FieldMappingTableProps = {
   mappings?: FieldMappingRow[];
-  /** Target field options offered in each row's picker; the row's own target is always kept selectable. */
-  targetOptions?: string[];
+  /**
+   * Target field options offered in each row's picker; the row's own target is
+   * always kept selectable. `target` values are the option values — plain
+   * strings keep working with themselves as labels.
+   */
+  targetOptions?: FieldMappingTargetOption[];
   onChange?: (id: string, target: string) => void;
   /** Dry-run summary line shown under the table when supplied (e.g. from a dry run). */
   dryRunSummary?: string;
@@ -50,7 +57,11 @@ function FieldMappingTable({ mappings = [], targetOptions = [], onChange, dryRun
         <TableBody>
           {mappings.map((row) => {
             const isUnmapped = unmapped.has(row.id);
-            const options = row.target && !targetOptions.includes(row.target) ? [row.target, ...targetOptions] : targetOptions;
+            const normalized = targetOptions.map((option) => (typeof option === "string" ? { value: option, label: option } : option));
+            const options =
+              row.target && !normalized.some((option) => option.value === row.target)
+                ? [{ value: row.target, label: row.target }, ...normalized]
+                : normalized;
             return (
               <TableRow key={row.id} className={cn(isUnmapped && "bg-panel-note-bg/40")}>
                 <TableCell className="max-w-48 truncate">
@@ -73,8 +84,8 @@ function FieldMappingTable({ mappings = [], targetOptions = [], onChange, dryRun
                     </SelectTrigger>
                     <SelectContent>
                       {options.map((option) => (
-                        <SelectItem key={option} value={option}>
-                          {option}
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectContent>

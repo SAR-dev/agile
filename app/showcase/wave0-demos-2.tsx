@@ -26,6 +26,7 @@ import { Section } from "./section";
 export default function Wave0Showcase2() {
   const t = useTranslations("wave0");
   const te = useTranslations("enums");
+  const ti = useTranslations("issues");
 
   const [display, setDisplay] = React.useState<DisplayOptionsValue>({
     sort: "due",
@@ -39,9 +40,9 @@ export default function Wave0Showcase2() {
     { id: "c3", label: t("samples.checklistThree"), done: false },
   ]);
   const [mappings, setMappings] = React.useState<FieldMappingRow[]>([
-    { id: "f1", source: t("samples.mappingSource"), target: "Assignee" },
+    { id: "f1", source: t("samples.mappingSource"), target: "assignee" },
     { id: "f2", source: t("samples.mappingSourceTwo"), required: true },
-    { id: "f3", source: "Title", target: "Summary" },
+    { id: "f3", source: ti("summary"), target: "summary" },
   ]);
   const statuses = ["todo", "in_progress", "done"];
   const [transitions, setTransitions] = React.useState<Transition[]>([
@@ -184,7 +185,12 @@ export default function Wave0Showcase2() {
           </div>
           <FieldMappingTable
             mappings={mappings}
-            targetOptions={["Assignee", "Priority", "Summary", "Labels"]}
+            targetOptions={[
+              { value: "assignee", label: ti("assignee") },
+              { value: "priority", label: ti("priority") },
+              { value: "summary", label: ti("summary") },
+              { value: "labels", label: ti("labelsField") },
+            ]}
             onChange={(id, target) => setMappings((rows) => rows.map((row) => (row.id === id ? { ...row, target } : row)))}
             dryRunSummary={t("samples.dryRunSummary")}
           />
@@ -217,6 +223,13 @@ export default function Wave0Showcase2() {
               { value: "notify", label: t("samples.recipeTwo") },
               { value: "assign", label: t("samples.recipeOne") },
             ]}
+            valueOptions={{
+              status: statuses.map((status) => ({ value: status, label: te(`issueStatus.${status}`) })),
+              priority: (["highest", "high", "medium", "low", "lowest"] as const).map((priority) => ({
+                value: priority,
+                label: te(`priority.${priority}`),
+              })),
+            }}
             onConditionsChange={setConditions}
             onActionsChange={setActions}
             onDryRun={() => setDryResult({ matched: 12, total: 40 })}
