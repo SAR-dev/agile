@@ -101,6 +101,8 @@ export default async function SearchPage({
         filters={filters}
         issueResults={issueResults}
         pageResults={pageResults}
+        issueTotal={hits.issueTotal}
+        pageTotal={hits.pageTotal}
         projectOptions={projects.map((project) => ({ value: project.key, label: `[${project.key}] ${project.name}` }))}
         spaceOptions={spaces.map((space) => ({ value: space.key, label: space.name }))}
         peopleOptions={members.map((member) => ({ value: member.id, label: member.name }))}

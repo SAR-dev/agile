@@ -6,7 +6,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
-import { getByKey, listIssues } from "@/lib/issues/read-model";
+import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import type { IssueFilters } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -78,7 +78,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     limit: 200,
   };
 
-  const [issues, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses] = await Promise.all([
+  const [issues, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses, totalIssues] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, filters),
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -91,6 +91,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
       .orderBy(sprints.name),
     listSavedFilters(ctx, workspace.id, project.id),
     listStatuses(ctx, workspace.id),
+    countIssues(ctx, workspace.id, project.key, filters),
   ]);
   const [t, nav, locale] = await Promise.all([getTranslations("issuesPage"), getTranslations("nav"), getLocale()]);
   // Parent candidates for the create dialog must not shrink with the active filters.
@@ -152,6 +153,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           initialSavedFilters={savedFilters}
           statuses={workspaceStatuses}
           rows={rows}
+          totalIssues={totalIssues}
           selectedDetail={selectedDetail}
           people={people}
           sprints={sprintOptions}

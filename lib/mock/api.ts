@@ -270,7 +270,7 @@ export const mockApi = {
     const pages = needle
       ? byWorkspace(PAGES, workspaceId).filter((page) => `${page.title} ${page.snippet}`.toLowerCase().includes(needle))
       : byWorkspace(PAGES, workspaceId);
-    return { issues, pages };
+    return { issues, pages, issueTotal: issues.length, pageTotal: pages.length };
   },
 };
 

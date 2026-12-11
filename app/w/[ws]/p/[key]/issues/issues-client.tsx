@@ -13,6 +13,7 @@ import { IssueSheet } from "@/components/issues/issue-sheet";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ResultCount } from "@/components/ui/result-count";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
@@ -56,6 +57,8 @@ type Props = {
   initialSavedFilters: StoredFilter[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   rows: IssueRow[];
+  /** Server-side total matching the active filters (A2a honest counts). */
+  totalIssues?: number;
   selectedDetail: IssueDetail | null;
   people: IssuePerson[];
   sprints: SprintOption[];
@@ -79,6 +82,7 @@ export function IssuesContent({
   initialSavedFilters,
   statuses,
   rows,
+  totalIssues,
   selectedDetail,
   people,
   sprints,
@@ -279,6 +283,7 @@ export function IssuesContent({
           onOpen={openIssue}
         />
       )}
+      {totalIssues !== undefined && totalIssues > rows.length ? <ResultCount shown={rows.length} total={totalIssues} /> : null}
       <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />
       <CreateIssueDialog
         open={createOpen}

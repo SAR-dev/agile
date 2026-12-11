@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
 import { matchesClientFilters } from "@/lib/issues/filter-model";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
@@ -62,6 +63,8 @@ type Props = {
   people: BoardPerson[];
   labels: { id: string; name: string }[];
   currentUserId: string;
+  /** Server-side total matching the loaded window (A2a honest counts). */
+  totalIssues?: number;
   selectedKey: string | null;
   selectedDetail: IssueDetail | null;
   initialEpic: string | null;
@@ -93,6 +96,7 @@ export function BoardContent({
   people,
   labels,
   currentUserId,
+  totalIssues,
   selectedKey,
   selectedDetail,
   initialEpic,
@@ -324,6 +328,7 @@ export function BoardContent({
           />
         ) : null}
         <div className="flex gap-4 overflow-x-auto pt-1">{statuses.map((column) => renderColumn(column.key))}</div>
+        {totalIssues !== undefined && totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
       </div>
       <DragOverlay>
         {activeIssue ? (

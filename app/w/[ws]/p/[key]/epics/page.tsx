@@ -9,7 +9,8 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
-import { listIssues } from "@/lib/issues/read-model";
+import { ResultCount } from "@/components/ui/result-count";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import type { IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -78,9 +79,11 @@ export default async function EpicsPage({ params }: Props) {
     getTranslations("common"),
     getTranslations("issues"),
   ]);
-  const issues = (await listIssues(ctx, workspace.id, project.key)).map((issue) =>
-    toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }),
-  );
+  const [issueRows, totalIssues] = await Promise.all([
+    listIssues(ctx, workspace.id, project.key),
+    countIssues(ctx, workspace.id, project.key),
+  ]);
+  const issues = issueRows.map((issue) => toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
 
   const byEpic = new Map<string, IssueView[]>();
   for (const issue of issues) {
@@ -149,6 +152,7 @@ export default async function EpicsPage({ params }: Props) {
             ))}
           </div>
         )}
+        {totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
       </div>
     </>
   );

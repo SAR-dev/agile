@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
-import { getByKey, listIssues } from "@/lib/issues/read-model";
+import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -85,6 +85,14 @@ export default async function BacklogPage({ params, searchParams }: Props) {
     listIssues(ctx, workspace.id, project.key, { sprintId: null }),
     ...sprintRows.map((sprint) => listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id })),
   ]);
+  const [backlogTotal, ...sprintTotals] = await Promise.all([
+    countIssues(ctx, workspace.id, project.key, { sprintId: null }),
+    ...sprintRows.map((sprint) => countIssues(ctx, workspace.id, project.key, { sprintId: sprint.id })),
+  ]);
+  const sectionTotals: Record<string, number> = {
+    backlog: backlogTotal,
+    ...Object.fromEntries(sprintRows.map((sprint, index) => [sprint.id, sprintTotals[index] ?? 0])),
+  };
   const [t, nav, tc, ti, locale] = await Promise.all([
     getTranslations("backlog"),
     getTranslations("nav"),
@@ -140,6 +148,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
           projectKey={project.key}
           sprints={sprints}
           issues={issues}
+          sectionTotals={sectionTotals}
           selectedDetail={selectedDetail}
           initialEpic={first(query.epic)}
         />

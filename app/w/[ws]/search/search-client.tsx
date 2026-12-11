@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +100,8 @@ export function SearchClient({
   filters,
   issueResults,
   pageResults,
+  issueTotal,
+  pageTotal,
   projectOptions,
   spaceOptions,
   peopleOptions,
@@ -109,6 +112,8 @@ export function SearchClient({
   filters: Filters;
   issueResults: IssueResult[];
   pageResults: PageResult[];
+  issueTotal?: number;
+  pageTotal?: number;
   projectOptions: Option[];
   spaceOptions: Option[];
   peopleOptions: Option[];
@@ -221,12 +226,18 @@ export function SearchClient({
                   <section className="flex flex-col gap-2">
                     <h2 className="text-base font-semibold">{t("issues")}</h2>
                     <IssueResults results={issueResults} base={base} />
+                    {issueTotal !== undefined && issueTotal > issueResults.length ? (
+                      <ResultCount shown={issueResults.length} total={issueTotal} />
+                    ) : null}
                   </section>
                 ) : null}
                 {tab !== "issues" && hasPages ? (
                   <section className="flex flex-col gap-2">
                     <h2 className="text-base font-semibold">{t("pages")}</h2>
                     <PageResults results={pageResults} base={base} />
+                    {pageTotal !== undefined && pageTotal > pageResults.length ? (
+                      <ResultCount shown={pageResults.length} total={pageTotal} />
+                    ) : null}
                   </section>
                 ) : null}
               </>

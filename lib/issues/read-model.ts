@@ -264,9 +264,17 @@ export async function getByKey(ctx: Ctx, workspaceId: string, key: string): Prom
   return buildDetail(ctx, workspaceId, issue);
 }
 
-export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssueSummary[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
-  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+/**
+ * Shared WHERE conditions for issue lists and counts, so a "Showing X of N"
+ * footer can never disagree with the list it describes (A2a). The queries
+ * must join projects, statuses and sprints for the conditions to resolve.
+ */
+async function listConditions(
+  ctx: Ctx,
+  workspaceId: string,
+  project: Awaited<ReturnType<typeof projectByKey>> | null,
+  filters: IssueFilters,
+) {
   const conditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
   if (project) conditions.push(eq(I.projectId, project.id));
   // Workspace-wide lists must not leak restricted projects (Phase 11) to unlisted members.
@@ -332,6 +340,13 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     if (textMatch) conditions.push(textMatch);
   }
   if (filters.before) conditions.push(sql`${I.rank} < ${filters.before}`);
+  return conditions;
+}
+
+export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssueSummary[]> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters);
   const rows = await db
     .select(LIST)
     .from(I)
@@ -342,6 +357,21 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     .orderBy(desc(I.rank))
     .limit(Math.min(Math.max(filters.limit ?? 50, 1), 200));
   return toSummaries(rows);
+}
+
+/** Total issues matching the same filters as `listIssues` (the `limit` window is ignored). Used for honest "Showing X of N" footers. */
+export async function countIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<number> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters);
+  const [row] = await db
+    .select({ value: sql<number>`count(*)::int` })
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
+    .leftJoin(S, eq(S.id, I.sprintId))
+    .where(and(...conditions));
+  return row?.value ?? 0;
 }
 
 export async function listEvents(ctx: Ctx, workspaceId: string, key: string): Promise<IssueEvent[]> {

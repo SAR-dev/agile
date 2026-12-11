@@ -4,7 +4,7 @@ import { SprintActions } from "@/components/board/sprint-actions";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
-import { getByKey, listIssues } from "@/lib/issues/read-model";
+import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -79,11 +79,12 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [issueRows, sprint, sprintRows, workspaceStatuses] = await Promise.all([
+  const [issueRows, sprint, sprintRows, workspaceStatuses, totalIssues] = await Promise.all([
     listIssues(ctx, workspace.id, project.key),
     getActiveSprint(ctx, workspace.id, project.key),
     listForProject(ctx, workspace.id, project.key),
     listStatuses(ctx, workspace.id),
+    countIssues(ctx, workspace.id, project.key),
   ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const [t, nav, ti, tc, locale] = await Promise.all([
@@ -155,6 +156,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
           people={people}
           labels={labels}
           currentUserId={ctx.userId}
+          totalIssues={totalIssues}
           selectedKey={selectedKey}
           selectedDetail={selectedDetail}
           initialEpic={first(query.epic)}

@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Priority } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -67,6 +68,8 @@ type Props = {
   projectKey: string;
   sprints: SprintView[];
   issues: IssueView[];
+  /** Server totals per section id ("backlog" or sprint id) for honest counts (A2a). */
+  sectionTotals?: Record<string, number>;
   selectedDetail: IssueDetail | null;
   initialEpic: string | null;
 };
@@ -83,7 +86,7 @@ function SectionDropZone({ id, children }: { id: string; children: ReactNode }) 
 }
 
 /** Backlog sections with epic filtering, multi-select, dnd-kit moves and the issue panel. */
-export function BacklogContent({ workspaceId, projectKey, sprints, issues, selectedDetail, initialEpic }: Props) {
+export function BacklogContent({ workspaceId, projectKey, sprints, issues, sectionTotals, selectedDetail, initialEpic }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("backlog");
@@ -240,6 +243,11 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             ) : null}
           </SectionDropZone>
         )}
+        {(() => {
+          const total = sectionTotals?.[id];
+          const shown = issues.filter((issue) => (id === "backlog" ? issue.sprintId === null : issue.sprintId === id)).length;
+          return total !== undefined && total > shown ? <ResultCount shown={shown} total={total} /> : null;
+        })()}
         {isCollapsed ? null : (
           <CreateIssueDialog
             workspaceId={workspaceId}

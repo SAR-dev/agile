@@ -109,6 +109,20 @@ describe("globalSearch: workspace scoping", () => {
     expect(otherProject.key).toBe("OPS");
   });
 
+  it("reports full totals beyond the result window (A2a)", async () => {
+    const { ownerCtx, project, workspace } = await setup();
+    for (let i = 0; i < 3; i++) {
+      await createIssue({ projectId: project.id, title: `Deploy window ${i}` });
+    }
+    const hits = await globalSearch(ownerCtx, workspace.id, { q: "deploy", issueLimit: 2 });
+    expect(hits.issues).toHaveLength(2);
+    expect(hits.issueTotal).toBe(3);
+    expect(hits.pageTotal).toBe(0);
+
+    const bugs = await globalSearch(ownerCtx, workspace.id, { q: "deploy", filters: { type: "bug" } });
+    expect(bugs.issueTotal).toBe(0);
+  });
+
   it("returns recent issues and pages when the query is empty", async () => {
     const { ownerCtx, project, workspace } = await setup();
     await createIssue({ projectId: project.id, title: "Anything at all" });

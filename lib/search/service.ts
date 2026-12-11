@@ -159,7 +159,7 @@ export async function globalSearch(
   ctx: Ctx,
   workspaceId: string,
   input: SearchInput = {},
-): Promise<{ issues: IssueHit[]; pages: PageHit[] }> {
+): Promise<{ issues: IssueHit[]; pages: PageHit[]; issueTotal: number; pageTotal: number }> {
   assertCan(ctx, "issue:view", { workspaceId });
   const q = (input.q ?? "").trim();
   const parsed = parseSearchQuery(q);
@@ -200,7 +200,7 @@ export async function globalSearch(
   const issueOrder = text ? [issueRankSql(text), desc(I.updatedAt)] : [desc(I.updatedAt)];
   const pageOrder = q ? [pageRankSql(q), desc(PG.updatedAt)] : [desc(PG.updatedAt)];
 
-  const [issueRows, pageRows] = await Promise.all([
+  const [issueRows, pageRows, issueCountRows, pageCountRows] = await Promise.all([
     db
       .select({
         id: I.id,
@@ -247,6 +247,19 @@ export async function globalSearch(
       .where(and(...pageConditions))
       .orderBy(...pageOrder)
       .limit(limitOf(input.pageLimit, 20)),
+    // Honest totals for "Showing X of N" (A2a): same conditions, no window.
+    db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(I)
+      .innerJoin(P, eq(I.projectId, P.id))
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(...issueConditions)),
+    db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(PG)
+      .innerJoin(SP, eq(PG.spaceId, SP.id))
+      .leftJoin(SM, and(eq(SM.spaceId, SP.id), eq(SM.userId, ctx.userId)))
+      .where(and(...pageConditions)),
   ]);
 
   const paths = await buildPagePaths(pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })));
@@ -279,5 +292,7 @@ export async function globalSearch(
       editor: row.editorName,
       updatedAt: row.updatedAt,
     })),
+    issueTotal: issueCountRows[0]?.value ?? 0,
+    pageTotal: pageCountRows[0]?.value ?? 0,
   };
 }

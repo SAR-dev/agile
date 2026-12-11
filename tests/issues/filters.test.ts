@@ -4,10 +4,11 @@ import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { NotFoundError } from "@/lib/errors";
 import { create } from "@/lib/issues/create";
-import { listIssues } from "@/lib/issues/read-model";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { deleteSavedFilter, listSavedFilters, saveSavedFilter, setSavedFilterShared } from "@/lib/issues/saved-filters";
 import type { Ctx } from "@/lib/permissions/can";
 import { createField } from "@/lib/projects/fields";
+import { setProjectMember } from "@/lib/projects/members";
 import { attachLabel, createIssue, createIssueLink, createLabel, createSprint } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -128,6 +129,52 @@ describe("listIssues structured filters", () => {
     await attachLabel(issue.id, label.id);
     expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { search: "onboarding" }))).toEqual(["Plain title"]);
     expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { search: "ENG-1" }))).toEqual(["Plain title"]);
+  });
+});
+
+describe("countIssues honest totals (A2a)", () => {
+  it("matches listIssues under the same filters and ignores the limit window", async () => {
+    const s = await setup();
+    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Todo bug", type: "bug", priority: "highest" });
+    await createIssue({
+      projectId: s.project.id,
+      reporterId: s.owner.id,
+      title: "Doing task",
+      status: "in_progress",
+      priority: "low",
+      assigneeId: s.member.id,
+    });
+    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Done task", status: "done" });
+
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG")).toBe(3);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { category: "doing" })).toBe(1);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { openOnly: true })).toBe(2);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { priorities: ["highest"] })).toBe(1);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { assigneeId: s.member.id })).toBe(1);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { sprintId: null })).toBe(3);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { search: "bug" })).toBe(1);
+    // The count is the full total even when the list window is smaller.
+    expect(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { limit: 2 })).toHaveLength(2);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { limit: 2 })).toBe(3);
+  });
+
+  it("does not leak restricted projects into workspace-wide counts", async () => {
+    const s = await setup();
+    const secret = await createProject({ workspaceId: s.workspace.id, key: "SEC" });
+    await setProjectMember(s.ownerCtx, s.workspace.id, "SEC", { userId: s.owner.id, role: "lead" });
+    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Open issue" });
+    await createIssue({ projectId: secret.id, reporterId: s.owner.id, title: "Secret issue" });
+
+    expect(await countIssues(s.memberCtx, s.workspace.id)).toBe(1);
+    expect(await countIssues(s.ownerCtx, s.workspace.id)).toBe(2);
+    expect(await countIssues(s.memberCtx, s.workspace.id, "ENG")).toBe(1);
+  });
+
+  it("rejects outsiders with not found, like listIssues", async () => {
+    const s = await setup();
+    const outsider = await createUser();
+    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    await expect(countIssues(outsiderCtx, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
   });
 });
 

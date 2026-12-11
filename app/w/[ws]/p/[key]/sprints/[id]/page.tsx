@@ -9,9 +9,10 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { IssueKey } from "@/components/ui/issue-meta";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { StatusLozenge } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
 import { StatTile } from "@/components/ui/stat-tile";
 import { formatDate } from "@/lib/format/date";
-import { listIssues } from "@/lib/issues/read-model";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { sprintBurndown } from "@/lib/sprints/burndown";
@@ -69,9 +70,10 @@ export default async function SprintReportPage({ params }: Props) {
   const sprint = await getSprintScoped(ctx, workspace.id, project.key, id);
   if (!sprint) notFound();
 
-  const [issues, projectIssues] = await Promise.all([
+  const [issues, projectIssues, sprintIssueTotal] = await Promise.all([
     listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
     listIssues(ctx, workspace.id, project.key),
+    countIssues(ctx, workspace.id, project.key, { sprintId: sprint.id }),
   ]);
   const completed = issues.filter((issue) => issue.category === "done");
   const remaining = issues.filter((issue) => issue.category !== "done");
@@ -133,6 +135,7 @@ export default async function SprintReportPage({ params }: Props) {
             </p>
           </section>
         </div>
+        {sprintIssueTotal > issues.length ? <ResultCount shown={issues.length} total={sprintIssueTotal} /> : null}
         <section className="flex flex-col gap-2">
           <h2 className="text-base font-semibold">{t("scopeChanges")}</h2>
           <ScopeChangeList changes={scopeChanges} />

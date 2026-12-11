@@ -107,8 +107,13 @@ describe("GET /api/mock/[...path]", () => {
     expect(dashboard.myOpenIssues.length).toBeGreaterThan(0);
     expect(dashboard.sprints.every((sprint) => sprint.state === "active")).toBe(true);
 
-    const hits = (await data(["workspaces", "demo", "search"], "?q=login")) as { issues: { title: string }[] };
+    const hits = (await data(["workspaces", "demo", "search"], "?q=login")) as {
+      issues: { title: string }[];
+      issueTotal: number;
+      pageTotal: number;
+    };
     expect(hits.issues.some((issue) => issue.title.includes("login"))).toBe(true);
+    expect(hits.issueTotal).toBe(hits.issues.length);
   });
 
   it("returns not found instead of the workspace for unknown nested resources", async () => {
