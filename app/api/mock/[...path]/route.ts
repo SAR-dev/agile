@@ -19,8 +19,10 @@ function maybe(data: unknown): Response {
 /**
  * Read-only fixture API used by demos and the screenshot smoke job.
  * Paths mirror the documented list in README.md:
- *   /workspaces, /workspaces/:slug[/projects[/:key]|/issues|/issue/:key|/spaces[/:key]|
- *     /pages[/:space[/:page[/versions]]]|/notifications|/members|/invites|/sessions|/storage|/people]
+ *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap]]|
+ *     /issues|/issue/:key[/worklogs]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
+ *     /notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
+ *     /saved-filters|/dashboard|/search|/tokens|/webhooks|/deliveries|/automations]
  *   /invites/:token, /admin[/users|/workspaces|/audit|/health], /announcements, /me
  */
 export async function GET(request: Request, { params }: RouteContext) {
@@ -41,12 +43,56 @@ export async function GET(request: Request, { params }: RouteContext) {
       switch (section) {
         case "people":
           return ok(await mockApi.people());
-        case "projects":
-          return tail[0] ? maybe(await mockApi.project(workspace.id, tail[0])) : ok(await mockApi.projects(workspace.id));
+        case "projects": {
+          if (!tail[0]) return ok(await mockApi.projects(workspace.id));
+          const project = await mockApi.project(workspace.id, tail[0]);
+          if (!project) return notFound();
+          switch (tail[1]) {
+            case undefined:
+              return ok(project);
+            case "fields":
+              return ok(await mockApi.fields(workspace.id, tail[0]));
+            case "releases":
+              return ok(await mockApi.releases(workspace.id, tail[0]));
+            case "components":
+              return ok(await mockApi.components(workspace.id, tail[0]));
+            case "labels":
+              return ok(await mockApi.labels(workspace.id, tail[0]));
+            case "sprints":
+              return ok(await mockApi.sprints(workspace.id, tail[0]));
+            case "members":
+              return ok(await mockApi.projectMembers(workspace.id, tail[0]));
+            case "roadmap":
+              return ok(await mockApi.roadmap(workspace.id, tail[0]));
+            default:
+              return notFound();
+          }
+        }
         case "issues":
           return ok(await mockApi.issues(workspace.id, url.searchParams.get("project") ?? undefined));
-        case "issue":
-          return tail[0] ? maybe(await mockApi.issue(workspace.id, tail[0])) : notFound();
+        case "issue": {
+          if (!tail[0]) return notFound();
+          if (tail[1] === "worklogs") return ok(await mockApi.worklogs(workspace.id, tail[0]));
+          return tail[1] ? notFound() : maybe(await mockApi.issue(workspace.id, tail[0]));
+        }
+        case "statuses":
+          return ok(await mockApi.statuses(workspace.id));
+        case "types":
+          return ok(await mockApi.issueTypes(workspace.id));
+        case "saved-filters":
+          return ok(await mockApi.savedFilters(workspace.id));
+        case "dashboard":
+          return ok(await mockApi.dashboard(workspace.id));
+        case "search":
+          return ok(await mockApi.search(workspace.id, url.searchParams.get("q") ?? ""));
+        case "tokens":
+          return ok(await mockApi.tokens(workspace.id));
+        case "webhooks":
+          return ok(await mockApi.webhooks(workspace.id));
+        case "deliveries":
+          return ok(await mockApi.deliveries(workspace.id));
+        case "automations":
+          return ok(await mockApi.automations(workspace.id));
         case "spaces":
           return tail[0] ? maybe(await mockApi.space(workspace.id, tail[0])) : ok(await mockApi.spaces(workspace.id));
         case "pages":

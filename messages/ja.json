@@ -638,7 +638,7 @@
     "ruleTrigger": "トリガー",
     "ruleConditions": "条件（JSON配列）",
     "ruleActions": "アクション（JSON配列）",
-    "ruleHelp": "条件: [{\"field\":\"type\",\"op\":\"eq\",\"value\":\"bug\"}] — フィールド: status, category, type, priority, assigneeId, sprintId, releaseId, componentId, label, dueDate, custom:<key>；演算子: eq, neq, contains。アクション: set_status {status}, set_field {field,value}, assign {assigneeId}, add_comment {body}, call_webhook {event,payload}。期日ルールには {\"field\":\"dueWithinDays\",\"op\":\"eq\",\"value\":3} を追加できます。",
+    "ruleHelp": "条件: field、op、valueを持つオブジェクトのJSON配列（例: field=type, op=eq, value=bug）。フィールド: status, category, type, priority, assigneeId, sprintId, releaseId, componentId, label, dueDate, キー名によるカスタムフィールド；演算子: eq, neq, contains。アクション: set_status (status), set_field (field, value), assign (assigneeId), add_comment (body), call_webhook (event, payload)。期日ルールには dueWithinDays 条件を追加できます。",
     "addRule": "ルールを作成",
     "ruleCreated": "ルールを作成しました",
     "ruleInvalidJson": "条件またはアクションのJSONが無効です",

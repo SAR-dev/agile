@@ -40,6 +40,8 @@ const ids = {
   subtask: "00000000-0000-4000-8000-000000000042",
   sprint: "00000000-0000-4000-8000-000000000050",
   sprintHistory: "00000000-0000-4000-8000-000000000051",
+  sprintZero: "00000000-0000-4000-8000-000000000052",
+  sprintZeroHistory: "00000000-0000-4000-8000-000000000053",
   comment: "00000000-0000-4000-8000-000000000060",
   reply: "00000000-0000-4000-8000-000000000061",
   space: "00000000-0000-4000-8000-000000000070",
@@ -58,6 +60,19 @@ const ids = {
   statusInProgress: "00000000-0000-4000-8000-0000000000a1",
   statusDone: "00000000-0000-4000-8000-0000000000a2",
 } as const;
+
+/** Demo timestamps are relative to seed time so boards/charts always look alive. */
+function daysAgo(days: number): Date {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - days);
+  return date;
+}
+
+function dayString(offsetDays: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
 
 function doc(text: string): Record<string, unknown> {
   return { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] };
@@ -157,8 +172,8 @@ export async function seed(): Promise<void> {
       projectId: ids.project,
       name: "v1.0 Launch",
       state: "active",
-      startDate: "2026-12-01",
-      releaseDate: "2027-01-15",
+      startDate: dayString(-21),
+      releaseDate: dayString(14),
     })
     .onConflictDoNothing();
 
@@ -169,7 +184,28 @@ export async function seed(): Promise<void> {
 
   await db
     .insert(sprints)
-    .values({ id: ids.sprint, projectId: ids.project, name: "Demo Sprint 1", goal: "Get the demo ready", state: "planned" })
+    .values([
+      {
+        id: ids.sprint,
+        projectId: ids.project,
+        name: "Demo Sprint 1",
+        goal: "Get the demo ready",
+        state: "planned",
+        startDate: dayString(-7),
+        endDate: dayString(7),
+      },
+      {
+        id: ids.sprintZero,
+        projectId: ids.project,
+        name: "Demo Sprint 0",
+        goal: "Walk before running",
+        state: "completed",
+        startDate: dayString(-28),
+        endDate: dayString(-14),
+        startedAt: daysAgo(28),
+        completedAt: daysAgo(14),
+      },
+    ])
     .onConflictDoNothing();
 
   await db
@@ -190,6 +226,8 @@ export async function seed(): Promise<void> {
         reporterId: ids.owner,
         assigneeId: ids.owner,
         rank: "a0",
+        createdAt: daysAgo(21),
+        updatedAt: daysAgo(2),
       },
       {
         id: ids.story,
@@ -208,6 +246,8 @@ export async function seed(): Promise<void> {
         sprintId: ids.sprint,
         estimate: "3.0",
         rank: "a1",
+        createdAt: daysAgo(18),
+        updatedAt: daysAgo(1),
       },
       {
         id: ids.subtask,
@@ -223,6 +263,8 @@ export async function seed(): Promise<void> {
         assigneeId: ids.member,
         estimate: "1.0",
         rank: "a2",
+        createdAt: daysAgo(12),
+        updatedAt: daysAgo(3),
       },
     ])
     .onConflictDoNothing();
@@ -237,7 +279,19 @@ export async function seed(): Promise<void> {
 
   await db
     .insert(sprintIssueHistory)
-    .values({ id: ids.sprintHistory, sprintId: ids.sprint, issueId: ids.story, estimateAtAdd: "3.0" })
+    .values([
+      { id: ids.sprintHistory, sprintId: ids.sprint, issueId: ids.story, estimateAtAdd: "3.0" },
+      {
+        id: ids.sprintZeroHistory,
+        sprintId: ids.sprintZero,
+        issueId: ids.subtask,
+        addedAt: daysAgo(25),
+        removedAt: daysAgo(14),
+        outcome: "completed",
+        estimateAtAdd: "1.0",
+        estimateAtEnd: "1.0",
+      },
+    ])
     .onConflictDoNothing();
 
   await db

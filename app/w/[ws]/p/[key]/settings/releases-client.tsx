@@ -8,7 +8,6 @@ import { createReleaseAction, updateReleaseAction } from "@/app/actions/projects
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ReleaseState, ReleaseView } from "@/lib/projects/releases";
 
@@ -107,7 +106,6 @@ export function ReleasesClient({
                 if (value && value !== row.name) saveField(row, { name: value });
               }}
             />
-            <Lozenge>{te(`releaseState.${row.state}`)}</Lozenge>
             <Select value={row.state} disabled={!canManage} onValueChange={(value) => saveField(row, { state: value as ReleaseState })}>
               <SelectTrigger aria-label={t("releaseState")} className="w-36">
                 <SelectValue />

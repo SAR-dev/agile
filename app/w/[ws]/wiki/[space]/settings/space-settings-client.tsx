@@ -123,8 +123,8 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
   const archiveSpace = async () => {
     setArchiving(true);
     const result = await archiveSpaceAction({ workspaceId, spaceKey });
-    setArchiving(false);
     if (!result.ok) {
+      setArchiving(false);
       toast.error(result.error?.message ?? terr("internal"));
       return;
     }

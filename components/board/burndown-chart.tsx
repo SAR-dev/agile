@@ -31,7 +31,13 @@ function BurndownChart({ data = SAMPLE, className }: BurndownChartProps) {
         <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="day" minTickGap={12} axisLine={false} tickLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
-          <YAxis axisLine={false} tickLine={false} width={40} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
+          <YAxis
+            axisLine={false}
+            tickLine={false}
+            width={40}
+            allowDecimals={false}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+          />
           <Tooltip
             contentStyle={{
               backgroundColor: "var(--popover)",

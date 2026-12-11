@@ -53,6 +53,9 @@ export const ISSUES: Issue[] = [
     description: "Auto-advance between boxes and distribute a pasted six-digit code.",
     childDone: 2,
     childTotal: 3,
+    releaseId: "rel-1.0",
+    componentId: "cmp-auth",
+    customFields: { "f-severity": "High" },
     comments: [comment("c-2", PEOPLE[0], "Paste works in the prototype; keyboard navigation still needs a pass.", "2026-12-05T13:00:00Z")],
   },
   {

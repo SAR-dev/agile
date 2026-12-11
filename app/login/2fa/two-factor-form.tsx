@@ -17,22 +17,29 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
   const [mode, setMode] = React.useState<"totp" | "recovery">("totp");
   const [code, setCode] = React.useState("");
   const [invalid, setInvalid] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
   const [recovered, setRecovered] = React.useState(false);
 
   const verifyTotp = async (value: string) => {
+    if (pending) return;
+    setPending(true);
     const result = await postJson<{ ok: true }>("/api/auth/2fa/verify", { code: value });
     if (result.ok) {
       setInvalid(false);
       router.push(homeHref);
     } else {
+      setPending(false);
       setInvalid(true);
     }
   };
 
   const submitRecovery = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pending) return;
     const value = code.trim();
+    setPending(true);
     const result = await postJson<{ ok: true }>("/api/auth/recovery-code", { code: value });
+    setPending(false);
     if (result.ok) {
       setInvalid(false);
       setRecovered(true);
@@ -71,6 +78,7 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
           aria-label={t("authenticatorCode")}
           aria-describedby="two-factor-error"
           invalid={invalid}
+          disabled={pending}
           value={code}
           onValueChange={(value) => {
             setCode(value);
@@ -93,17 +101,20 @@ function TwoFactorForm({ homeHref }: { homeHref: string }) {
               autoComplete="one-time-code"
               spellCheck={false}
               required
+              disabled={pending}
               aria-invalid={invalid || undefined}
               aria-describedby="two-factor-error"
             />
           </div>
-          <Button type="submit">{t("verifyRecovery")}</Button>
+          <Button type="submit" disabled={pending}>
+            {t("verifyRecovery")}
+          </Button>
         </form>
       )}
       <p id="two-factor-error" role={invalid ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
         {invalid ? t("codeNotValid") : ""}
       </p>
-      <Button type="button" variant="link" onClick={switchMode} className="self-start">
+      <Button type="button" variant="link" onClick={switchMode} disabled={pending} className="self-start">
         {mode === "totp" ? t("useRecovery") : t("useAuthenticator")}
       </Button>
     </div>

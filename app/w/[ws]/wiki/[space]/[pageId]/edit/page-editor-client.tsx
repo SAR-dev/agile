@@ -164,21 +164,26 @@ export function PageEditorClient(props: PageEditorClientProps) {
         message: versionMessage.trim() || null,
         baseVersionId: props.baseVersionId,
       });
-      setPublishing(false);
-      setPublishOpen(false);
-      setVersionMessage("");
       if (!result.ok) {
+        setPublishing(false);
+        setPublishOpen(false);
+        setVersionMessage("");
         toast.error(result.error?.message ?? terr("internal"));
         return;
       }
       window.clearTimeout(timer.current);
       setSaveState("saved");
       if (result.data.conflict && !overwrite) {
+        setPublishing(false);
+        setPublishOpen(false);
+        setVersionMessage("");
         // Re-render so the banner can show who saved the newer version.
         setConflict(true);
         router.refresh();
         return;
       }
+      setPublishOpen(false);
+      setVersionMessage("");
       setConflict(false);
       toast.success(t("publishedVersion", { version: result.data.versionNumber }));
       router.push(`${base}/${pageId}`);

@@ -49,8 +49,8 @@ export function SpaceTreeClient({ workspaceSlug, workspaceId, spaceKey, pages, c
     if (adding) return;
     setAdding(true);
     const result = await createPageAction({ workspaceId, spaceKey, title: tc("untitledPage"), parentId: parentId ?? null });
-    setAdding(false);
     if (!result.ok) {
+      setAdding(false);
       toast.error(result.error.message);
       return;
     }
