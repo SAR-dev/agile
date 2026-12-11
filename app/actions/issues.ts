@@ -8,13 +8,26 @@ import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
 import { createIssueOptions } from "@/lib/issues/options";
 import {
+  deleteSavedFilter,
+  listSavedFilters,
+  type SavedFilterView,
+  saveSavedFilter,
+  setSavedFilterShared,
+} from "@/lib/issues/saved-filters";
+import {
+  addWorklogSchema,
   archiveIssueSchema,
   createIssueOptionsSchema,
   createIssueSchema,
+  deleteSavedFilterSchema,
+  deleteWorklogSchema,
   issueKeySchema,
   labelMutationSchema,
   linkIssueSchema,
+  listSavedFiltersSchema,
+  saveSavedFilterSchema,
   searchIssuesSchema,
+  setSavedFilterSharedSchema,
   setStatusSchema,
   unlinkIssueSchema,
   updateIssueSchema,
@@ -23,6 +36,7 @@ import {
 import type { CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
 import { addLabel, archive, removeLabel, setStatus, toggleWatcher, update } from "@/lib/issues/update";
 import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
+import { addWorklog, deleteWorklog, type WorklogView } from "@/lib/issues/worklogs";
 import { assertCan } from "@/lib/permissions/can";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -79,6 +93,58 @@ export async function setIssueStatusAction(input: unknown): Promise<ActionResult
     const updated = await setStatus(ctx, data.workspaceId, data.key, data.status);
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+export async function listSavedFiltersAction(input: unknown): Promise<ActionResult<SavedFilterView[]>> {
+  return runAction(async () => {
+    const data = listSavedFiltersSchema.parse(input);
+    const ctx = await requireCtx();
+    return listSavedFilters(ctx, data.workspaceId, data.projectId);
+  });
+}
+
+export async function saveSavedFilterAction(input: unknown): Promise<ActionResult<SavedFilterView>> {
+  return runAction(async () => {
+    const data = saveSavedFilterSchema.parse(input);
+    const ctx = await requireCtx();
+    return saveSavedFilter(ctx, data);
+  });
+}
+
+export async function deleteSavedFilterAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = deleteSavedFilterSchema.parse(input);
+    const ctx = await requireCtx();
+    return deleteSavedFilter(ctx, data.workspaceId, data.id);
+  });
+}
+
+export async function setSavedFilterSharedAction(input: unknown): Promise<ActionResult<SavedFilterView>> {
+  return runAction(async () => {
+    const data = setSavedFilterSharedSchema.parse(input);
+    const ctx = await requireCtx();
+    return setSavedFilterShared(ctx, data.workspaceId, data.id, data.shared);
+  });
+}
+
+export async function addWorklogAction(input: unknown): Promise<ActionResult<WorklogView>> {
+  return runAction(async () => {
+    const data = addWorklogSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await addWorklog(ctx, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function deleteWorklogAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = deleteWorklogSchema.parse(input);
+    const ctx = await requireCtx();
+    const removed = await deleteWorklog(ctx, data.workspaceId, data.key, data.worklogId);
+    refreshWorkspacePages();
+    return removed;
   });
 }
 

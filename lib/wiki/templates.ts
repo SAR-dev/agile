@@ -28,7 +28,14 @@ function toTemplateView(row: {
 export async function listTemplates(ctx: Ctx, workspaceId: string): Promise<TemplateView[]> {
   assertCan(ctx, "project:view", { workspaceId });
   const rows = await db
-    .select()
+    .select({
+      id: pageTemplates.id,
+      name: pageTemplates.name,
+      description: pageTemplates.description,
+      isBuiltin: pageTemplates.isBuiltin,
+      contentJson: pageTemplates.contentJson,
+      createdAt: pageTemplates.createdAt,
+    })
     .from(pageTemplates)
     .where(or(isNull(pageTemplates.workspaceId), eq(pageTemplates.workspaceId, workspaceId)))
     .orderBy(desc(pageTemplates.isBuiltin), asc(pageTemplates.name));

@@ -4,15 +4,19 @@ import { users as U } from "@/db/schema/identity";
 import { labels as L, projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { memberships as M } from "@/db/schema/workspaces";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can } from "@/lib/permissions/can";
+import { listComponents } from "@/lib/projects/components";
+import { listFields } from "@/lib/projects/fields";
+import { listReleases } from "@/lib/projects/releases";
+import { listTypes, typesByKey } from "@/lib/workspaces/issue-types";
 import { listIssues } from "./read-model";
 import type { CreateIssueOptions } from "./types";
 
 export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectKey?: string | null): Promise<CreateIssueOptions> {
   assertCan(ctx, "issue:create", { workspaceId });
   const scoped = projectKey ? and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)) : null;
-  const [projects, people, sprints, labels, epics] = await Promise.all([
-    db.select({ key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)).orderBy(P.key),
+  const [projects, people, sprints, labels, epics, types, fields, releases, components] = await Promise.all([
+    db.select({ id: P.id, key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)).orderBy(P.key),
     db.select({ id: U.id, name: U.name }).from(U).innerJoin(M, eq(M.userId, U.id)).where(eq(M.workspaceId, workspaceId)).orderBy(U.name),
     scoped
       ? db
@@ -26,14 +30,26 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
       ? db.select({ id: L.id, name: L.name }).from(L).innerJoin(P, eq(P.id, L.projectId)).where(scoped).orderBy(L.name)
       : Promise.resolve([]),
     scoped && projectKey ? listIssues(ctx, workspaceId, projectKey, { limit: 200 }) : Promise.resolve([]),
+    listTypes(ctx, workspaceId),
+    scoped && projectKey ? listFields(ctx, workspaceId, projectKey) : Promise.resolve([]),
+    scoped && projectKey ? listReleases(ctx, workspaceId, projectKey) : Promise.resolve([]),
+    scoped && projectKey ? listComponents(ctx, workspaceId, projectKey) : Promise.resolve([]),
   ]);
+  const typeByKey = await typesByKey(workspaceId);
   return {
-    projects,
+    // Restricted projects (Phase 11) are not offered to unlisted members.
+    projects: projects
+      .filter((project) => can(ctx, "project:view", { workspaceId, projectId: project.id }))
+      .map(({ key, name }) => ({ key, name })),
     people,
     sprints,
     labels,
+    types: types.map((row) => ({ id: row.id, key: row.key, name: row.name, color: row.color, parentRule: row.parentRule })),
+    fields,
+    releases: releases.filter((row) => row.state !== "archived").map((row) => ({ id: row.id, name: row.name })),
+    components: components.map((row) => ({ id: row.id, name: row.name })),
     parents: epics
-      .filter((row) => row.type === "epic")
+      .filter((row) => typeByKey.get(row.type)?.parentRule === "none")
       .map((row) => ({ id: row.id, projectKey: row.projectKey, number: row.number, title: row.title })),
   };
 }

@@ -85,6 +85,167 @@
       "when": 1796877641781,
       "tag": "0011_japanese_search",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796909144332,
+      "tag": "0012_saved_filters",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796909148674,
+      "tag": "0013_saved_filters_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796909356798,
+      "tag": "0014_worklogs",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796909360485,
+      "tag": "0015_worklogs_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796910193868,
+      "tag": "0016_page_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796910195127,
+      "tag": "0017_page_permissions_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796910472299,
+      "tag": "0018_page_reactions_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796910477650,
+      "tag": "0019_builtin_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796910823646,
+      "tag": "0020_oidc_subject",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796910824917,
+      "tag": "0021_oidc_subject_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796913221364,
+      "tag": "0022_custom_statuses",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796913699119,
+      "tag": "0023_drop_issue_status_enum",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796914573701,
+      "tag": "0024_issue_types_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796914584892,
+      "tag": "0025_issue_field_values_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796915267166,
+      "tag": "0026_drop_issue_type_enum",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796916647833,
+      "tag": "0027_releases_components",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796916700000,
+      "tag": "0028_releases_components_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796917992758,
+      "tag": "0029_saved_filter_sharing",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796937125626,
+      "tag": "0030_api_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796944221501,
+      "tag": "0031_webhooks_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796937200000,
+      "tag": "0032_webhooks_automations_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796945393724,
+      "tag": "0033_project_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796952291539,
+      "tag": "0034_sprint_one_active_idx",
+      "breakpoints": true
     }
   ]
 }

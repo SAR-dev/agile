@@ -7,7 +7,7 @@ import { projects } from "@/db/schema/projects";
 import { pages, spaces } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { type NotificationTab, type NotificationView, notificationHref, notificationKind, payloadString } from "./types";
@@ -58,6 +58,12 @@ function toView(row: Row): NotificationView {
 /** All list reads join actor, issue and page and are scoped to the current user and workspace. */
 function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limit?: number, extra?: SQL): Promise<Row[]> {
   const conditions: SQL[] = [eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId)];
+  // Restricted projects (Phase 11): their issue notifications stay hidden from unlisted members.
+  if (!isOwnerIn(ctx, workspaceId)) {
+    conditions.push(
+      sql`(${notifications.issueId} is null or not exists (select 1 from "project_members" r where r.project_id = ${projects.id}) or exists (select 1 from "project_members" pm where pm.project_id = ${projects.id} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
   if (tab === "unread") conditions.push(isNull(notifications.readAt));
   if (tab === "mentions") conditions.push(eq(notifications.type, "mentioned"));
   if (extra) conditions.push(extra);
@@ -99,10 +105,20 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string, tab: Notif
 
 export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number> {
   assertCan(ctx, "workspace:view", { workspaceId });
+  const conditions: SQL[] = [
+    eq(notifications.userId, ctx.userId),
+    eq(notifications.workspaceId, workspaceId),
+    isNull(notifications.readAt),
+  ];
+  if (!isOwnerIn(ctx, workspaceId)) {
+    conditions.push(
+      sql`(${notifications.issueId} is null or not exists (select 1 from "issues" i join "project_members" r on r.project_id = i.project_id where i.id = ${notifications.issueId}) or exists (select 1 from "issues" i join "project_members" pm on pm.project_id = i.project_id where i.id = ${notifications.issueId} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(notifications)
-    .where(and(eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId), isNull(notifications.readAt)));
+    .where(and(...conditions));
   return rows[0]?.count ?? 0;
 }
 

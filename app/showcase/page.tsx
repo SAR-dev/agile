@@ -95,9 +95,9 @@ export default function Showcase() {
 
         <Section title={t("lozenges")}>
           <div className="flex flex-wrap items-center gap-3">
-            <StatusLozenge status="todo" />
-            <StatusLozenge status="in_progress" />
-            <StatusLozenge status="done" />
+            <StatusLozenge category="todo" />
+            <StatusLozenge category="doing" />
+            <StatusLozenge category="done" />
             <Lozenge>{t("authLabel")}</Lozenge>
             <Lozenge tone="danger">{t("blocked")}</Lozenge>
           </div>
@@ -151,7 +151,7 @@ export default function Showcase() {
                 </TableCell>
                 <TableCell>{t("sampleRateLimit")}</TableCell>
                 <TableCell>
-                  <StatusLozenge status="todo" />
+                  <StatusLozenge category="todo" />
                 </TableCell>
                 <TableCell>
                   <UserAvatar name="Ana Novak" />
@@ -163,7 +163,7 @@ export default function Showcase() {
                 </TableCell>
                 <TableCell>{t("sampleSixBox")}</TableCell>
                 <TableCell>
-                  <StatusLozenge status="in_progress" />
+                  <StatusLozenge category="doing" />
                 </TableCell>
                 <TableCell>
                   <UserAvatar name="Rafi Sayed" />

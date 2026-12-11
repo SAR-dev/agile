@@ -6,13 +6,13 @@ import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 
 export async function projectScoped(ctx: Ctx, workspaceId: string, projectKey: string) {
-  assertCan(ctx, "project:view", { workspaceId });
   const [project] = await db
     .select({ id: P.id })
     .from(P)
     .where(and(eq(P.key, projectKey), eq(P.workspaceId, workspaceId)))
     .limit(1);
   if (!project) throw new NotFoundError("Project not found");
+  assertCan(ctx, "project:view", { workspaceId, projectId: project.id });
   return project;
 }
 

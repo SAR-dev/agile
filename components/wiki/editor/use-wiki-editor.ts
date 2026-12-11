@@ -4,6 +4,7 @@ import { type Editor, type Extensions, useEditor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import type { EditorJson } from "@/lib/issues/description";
 import { editorExtensions } from "./extensions";
 
@@ -23,6 +24,12 @@ export type UseWikiEditorOptions = {
    * skip the insertion.
    */
   onUploadImage?: (file: File) => Promise<string | null>;
+  /**
+   * When provided, pasting a bare URL with a collapsed selection fetches its
+   * link-embed metadata through this callback and inserts an embed card
+   * instead of the raw URL text. Return null to paste the URL as text.
+   */
+  onPasteUrl?: (url: string) => Promise<LinkEmbedData | null>;
   /** Extra extensions appended after the shared set (e.g. slash commands). */
   extraExtensions?: Extensions;
 };
@@ -40,6 +47,7 @@ export function useWikiEditor({
   onReady,
   onSave,
   onUploadImage,
+  onPasteUrl,
   extraExtensions,
 }: UseWikiEditorOptions): Editor | null {
   const te = useTranslations("editor");
@@ -47,6 +55,8 @@ export function useWikiEditor({
   onChangeRef.current = onChange;
   const uploadImageRef = React.useRef(onUploadImage);
   uploadImageRef.current = onUploadImage;
+  const pasteUrlRef = React.useRef(onPasteUrl);
+  pasteUrlRef.current = onPasteUrl;
   const onSaveRef = React.useRef(onSave);
   onSaveRef.current = onSave;
   const editorRef = React.useRef<Editor | null>(null);
@@ -59,7 +69,21 @@ export function useWikiEditor({
       extensions: [...editorExtensions(placeholder ?? te("placeholder")), ...(extraExtensionsRef.current ?? [])],
       content: content ?? "",
       editorProps: {
-        handlePaste: (_view, event) => takeImages(event.clipboardData?.files, event),
+        handlePaste: (_view, event) => {
+          if (takeImages(event.clipboardData?.files, event)) return true;
+          const fetchEmbed = pasteUrlRef.current;
+          const current = editorRef.current;
+          if (!fetchEmbed || !current?.isEditable) return false;
+          const { from, to } = current.state.selection;
+          if (from !== to) return false;
+          const text = event.clipboardData?.getData("text/plain")?.trim() ?? "";
+          if (!/^https?:\/\/\S+$/i.test(text)) return false;
+          event.preventDefault();
+          void fetchEmbed(text).then((embed) => {
+            if (embed) current.chain().focus().deleteRange({ from, to }).insertContent({ type: "linkEmbed", attrs: embed }).run();
+          });
+          return true;
+        },
         handleDrop: (_view, event) => takeImages(event.dataTransfer?.files, event),
         handleKeyDown: (_view, event) => {
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {

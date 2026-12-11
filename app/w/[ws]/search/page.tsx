@@ -10,6 +10,7 @@ import { globalSearch } from "@/lib/search/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { SearchClient } from "./search-client";
 
 type SearchParams = {
@@ -59,11 +60,12 @@ export default async function SearchPage({
     if (imported) redirect(`/w/${workspace.slug}/issues/${imported}`);
   }
 
-  const [hits, projects, spaces, members] = await Promise.all([
+  const [hits, projects, spaces, members, workspaceStatuses] = await Promise.all([
     globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50 }),
     projectService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
+    listStatuses(ctx, workspace.id),
   ]);
 
   const issueResults = hits.issues.map((issue) => ({
@@ -74,6 +76,8 @@ export default async function SearchPage({
     title: issue.title,
     snippet: issue.snippet,
     status: issue.status,
+    statusName: issue.statusName,
+    category: issue.category,
     assignee: issue.assignee,
     projectName: issue.projectName,
   }));
@@ -100,6 +104,7 @@ export default async function SearchPage({
         projectOptions={projects.map((project) => ({ value: project.key, label: project.name }))}
         spaceOptions={spaces.map((space) => ({ value: space.key, label: space.name }))}
         peopleOptions={members.map((member) => ({ value: member.id, label: member.name }))}
+        statusOptions={workspaceStatuses.map((status) => ({ value: status.key, label: status.name }))}
         base={`/w/${workspace.slug}`}
       />
     </>

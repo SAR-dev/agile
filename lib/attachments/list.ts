@@ -14,7 +14,7 @@ import type { AttachmentView, WorkspaceFileView } from "./types";
 
 /** Ready, non-deleted attachments that belong to a page. */
 export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentView[]> {
-  const resource = await pageResource(pageId, ctx.userId);
+  const resource = await pageResource(ctx, pageId);
   if (!resource) throw new NotFoundError("Not found");
   assertCan(ctx, "page:view", resource);
   const rows = await db
@@ -95,7 +95,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
 export async function listForIssue(ctx: Ctx, issueId: string): Promise<AttachmentView[]> {
   const issue = await issueWorkspace(issueId);
   if (!issue) throw new NotFoundError("Not found");
-  assertCan(ctx, "attachment:download", { workspaceId: issue.workspaceId });
+  assertCan(ctx, "attachment:download", { workspaceId: issue.workspaceId, projectId: issue.projectId });
   const rows = await db
     .select({ a: A, name: U.name })
     .from(A)

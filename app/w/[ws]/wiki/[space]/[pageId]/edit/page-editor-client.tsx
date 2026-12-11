@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { assistPageSummaryAction } from "@/app/actions/ai";
-import { discardDraftAction, publishAction, saveDraftAction } from "@/app/actions/wiki-pages";
+import { discardDraftAction, fetchLinkEmbedAction, publishAction, saveDraftAction } from "@/app/actions/wiki-pages";
 import { AiAssistDialog } from "@/components/ai/ai-assist-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -27,6 +27,8 @@ import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
+import type { IssueChipData } from "@/components/wiki/editor/issue-node";
+import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import type { TreePage } from "@/components/wiki/space-tree-client";
 import { SpaceTreeClient } from "@/components/wiki/space-tree-client";
@@ -65,6 +67,20 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const terr = useTranslations("errors");
   const tc = useTranslations("common");
   const [aiDialog, setAiDialog] = React.useState<{ open: boolean; currentText: string }>({ open: false, currentText: "" });
+  const issuePickerResolve = React.useRef<((chip: IssueChipData | null) => void) | null>(null);
+  const [issuePickerOpen, setIssuePickerOpen] = React.useState(false);
+  const pickIssue = React.useCallback(
+    () =>
+      new Promise<IssueChipData | null>((resolve) => {
+        issuePickerResolve.current = resolve;
+        setIssuePickerOpen(true);
+      }),
+    [],
+  );
+  const settleIssuePicker = (chip: IssueChipData | null) => {
+    issuePickerResolve.current?.(chip);
+    issuePickerResolve.current = null;
+  };
   const [title, setTitle] = React.useState(props.title);
   const [saveState, setSaveState] = React.useState<DraftSaveState>("saved");
   const [conflict, setConflict] = React.useState(false);
@@ -148,21 +164,26 @@ export function PageEditorClient(props: PageEditorClientProps) {
         message: versionMessage.trim() || null,
         baseVersionId: props.baseVersionId,
       });
-      setPublishing(false);
-      setPublishOpen(false);
-      setVersionMessage("");
       if (!result.ok) {
+        setPublishing(false);
+        setPublishOpen(false);
+        setVersionMessage("");
         toast.error(result.error?.message ?? terr("internal"));
         return;
       }
       window.clearTimeout(timer.current);
       setSaveState("saved");
       if (result.data.conflict && !overwrite) {
+        setPublishing(false);
+        setPublishOpen(false);
+        setVersionMessage("");
         // Re-render so the banner can show who saved the newer version.
         setConflict(true);
         router.refresh();
         return;
       }
+      setPublishOpen(false);
+      setVersionMessage("");
       setConflict(false);
       toast.success(t("publishedVersion", { version: result.data.versionNumber }));
       router.push(`${base}/${pageId}`);
@@ -202,6 +223,15 @@ export function PageEditorClient(props: PageEditorClientProps) {
             toast.error(te("imageUploadFailed"));
             return null;
           }
+        }}
+        onPickIssue={pickIssue}
+        onFetchLinkEmbed={async (url) => {
+          const result = await fetchLinkEmbedAction({ url });
+          if (!result.ok) {
+            toast.error(te("linkEmbedFailed"));
+            return null;
+          }
+          return result.data;
         }}
         onAiAssist={props.aiEnabled ? (currentText) => setAiDialog({ open: true, currentText }) : undefined}
         aiLabel={props.aiEnabled ? tai("summary.button") : undefined}
@@ -276,6 +306,15 @@ export function PageEditorClient(props: PageEditorClientProps) {
         />
       </PageEditor>
 
+      <IssuePicker
+        open={issuePickerOpen}
+        workspaceId={workspaceId}
+        onOpenChange={(open) => {
+          setIssuePickerOpen(open);
+          if (!open) settleIssuePicker(null);
+        }}
+        onPick={settleIssuePicker}
+      />
       <AiAssistDialog
         currentText={aiDialog.currentText}
         open={aiDialog.open}

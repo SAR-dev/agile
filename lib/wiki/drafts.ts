@@ -3,12 +3,13 @@ import { db } from "@/db/index";
 import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
 import { pageDrafts, pageIssueRefs, pages, pageVersions } from "@/db/schema/wiki";
+import { firePagePublished } from "@/lib/automations/triggers";
 import { ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
 import type { PublishInput, SaveDraftInput } from "./schemas";
-import { pageInSpace, pageWithSpace, spaceByKey } from "./shared";
+import { pageWithSpace } from "./shared";
 import type { DraftView, PublishResult } from "./types";
 
 export async function getDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<DraftView | null> {
@@ -32,8 +33,7 @@ async function assertBaseVersion(pageId: string, baseVersionId?: string | null):
 }
 
 export async function saveDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string, input: SaveDraftInput): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  await pageInSpace(space.id, pageId);
+  await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await assertBaseVersion(pageId, input.baseVersionId);
   const values = { title: input.title, contentJson: input.contentJson, baseVersionId: input.baseVersionId, updatedAt: now() };
   await db
@@ -43,8 +43,7 @@ export async function saveDraft(ctx: Ctx, workspaceId: string, spaceKey: string,
 }
 
 export async function discardDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<void> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  await pageInSpace(space.id, pageId);
+  await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await db.delete(pageDrafts).where(and(eq(pageDrafts.pageId, pageId), eq(pageDrafts.userId, ctx.userId)));
 }
 
@@ -52,6 +51,8 @@ export async function discardDraft(ctx: Ctx, workspaceId: string, spaceKey: stri
  * Last-write-wins publish: always creates the next version, but flags a
  * conflict when the version the editor started from is no longer current.
  */
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export async function publish(
   ctx: Ctx,
   workspaceId: string,
@@ -59,48 +60,53 @@ export async function publish(
   pageId: string,
   input: PublishInput,
 ): Promise<PublishResult> {
-  const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
-  const page = await pageInSpace(space.id, pageId);
+  const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await assertBaseVersion(pageId, input.baseVersionId);
   const conflict = page.currentVersionId !== input.baseVersionId;
 
-  const [maxRow] = await db
-    .select({ max: sql<number>`coalesce(max(${pageVersions.versionNumber}), 0)::int` })
-    .from(pageVersions)
-    .where(eq(pageVersions.pageId, page.id));
-  const versionNumber = (maxRow?.max ?? 0) + 1;
-  const [version] = await db
-    .insert(pageVersions)
-    .values({
-      pageId: page.id,
-      versionNumber,
-      title: input.title,
-      contentJson: input.contentJson,
-      authorId: ctx.userId,
-      message: input.message,
-    })
-    .returning({ id: pageVersions.id });
-  if (!version) throw new ValidationError("Version could not be created");
-
-  await db
-    .update(pages)
-    .set({
-      title: input.title,
-      currentVersionId: version.id,
-      contentText: textFromJson(input.contentJson),
-      updatedAt: now(),
-    })
-    .where(eq(pages.id, page.id));
-  await db.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, ctx.userId)));
-  await syncIssueRefs(workspaceId, page.id, issueRefsFromJson(input.contentJson));
+  // One transaction (audit M7): version allocation, page update and ref sync
+  // commit or roll back together; the advisory lock serializes publishers.
+  const versionNumber = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
+    const [maxRow] = await tx
+      .select({ max: sql<number>`coalesce(max(${pageVersions.versionNumber}), 0)::int` })
+      .from(pageVersions)
+      .where(eq(pageVersions.pageId, page.id));
+    const next = (maxRow?.max ?? 0) + 1;
+    const [version] = await tx
+      .insert(pageVersions)
+      .values({
+        pageId: page.id,
+        versionNumber: next,
+        title: input.title,
+        contentJson: input.contentJson,
+        authorId: ctx.userId,
+        message: input.message,
+      })
+      .returning({ id: pageVersions.id });
+    if (!version) throw new ValidationError("Version could not be created");
+    await tx
+      .update(pages)
+      .set({
+        title: input.title,
+        currentVersionId: version.id,
+        contentText: textFromJson(input.contentJson),
+        updatedAt: now(),
+      })
+      .where(eq(pages.id, page.id));
+    await tx.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, ctx.userId)));
+    await syncIssueRefs(tx, workspaceId, page.id, issueRefsFromJson(input.contentJson));
+    return next;
+  });
+  await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: input.title, versionNumber });
   return { versionNumber, conflict };
 }
 
-/** Replaces the page's issue refs with the ones found in the new content. */
-async function syncIssueRefs(workspaceId: string, pageId: string, refs: IssueRef[]): Promise<void> {
-  await db.delete(pageIssueRefs).where(eq(pageIssueRefs.pageId, pageId));
+/** Replaces the page's issue refs with the ones found in the new content (inside the publish transaction). */
+async function syncIssueRefs(tx: Tx, workspaceId: string, pageId: string, refs: IssueRef[]): Promise<void> {
+  await tx.delete(pageIssueRefs).where(eq(pageIssueRefs.pageId, pageId));
   if (refs.length === 0) return;
-  const rows = await db
+  const rows = await tx
     .select({ key: projects.key, number: issues.number, issueId: issues.id })
     .from(issues)
     .innerJoin(projects, eq(issues.projectId, projects.id))
@@ -113,5 +119,5 @@ async function syncIssueRefs(workspaceId: string, pageId: string, refs: IssueRef
     );
   const wanted = new Set(refs.map((ref) => `${ref.projectKey}:${ref.number}`));
   const values = rows.filter((row) => wanted.has(`${row.key}:${row.number}`)).map((row) => ({ pageId, issueId: row.issueId }));
-  if (values.length > 0) await db.insert(pageIssueRefs).values(values).onConflictDoNothing();
+  if (values.length > 0) await tx.insert(pageIssueRefs).values(values).onConflictDoNothing();
 }

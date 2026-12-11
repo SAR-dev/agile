@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   date,
   index,
   integer,
@@ -15,11 +16,12 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { issueEventType, issuePriority, issueStatus, issueType, linkType } from "./enums";
+import { issueEventType, issuePriority, linkType } from "./enums";
 import { users } from "./identity";
-import { labels, projects } from "./projects";
+import { labels, projectComponents, projectFields, projectReleases, projects } from "./projects";
 import { rankText } from "./rank";
 import { sprints } from "./sprints";
+import { issueTypes, statuses, workspaces } from "./workspaces";
 
 export const issues = pgTable(
   "issues",
@@ -29,18 +31,28 @@ export const issues = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
-    type: issueType("type").notNull().default("task"),
+    /** Phase 2: the issue-type row this issue carries (the old enum column dropped in 0026). */
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => issueTypes.id, { onDelete: "restrict" }),
     parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "restrict" }),
     title: varchar("title", { length: 255 }).notNull(),
     descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
     descriptionText: text("description_text"),
-    status: issueStatus("status").notNull().default("todo"),
+    /** Phase 1: the status row this issue sits in. */
+    statusId: uuid("status_id")
+      .notNull()
+      .references(() => statuses.id, { onDelete: "restrict" }),
     priority: issuePriority("priority").notNull().default("medium"),
     assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
     reporterId: uuid("reporter_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     sprintId: uuid("sprint_id").references(() => sprints.id, { onDelete: "set null" }),
+    /** The release this issue ships in (roadmap Phase 3); null when unplanned. */
+    releaseId: uuid("release_id").references(() => projectReleases.id, { onDelete: "set null" }),
+    /** The component (sub-area) this issue belongs to (roadmap Phase 3). */
+    componentId: uuid("component_id").references(() => projectComponents.id, { onDelete: "set null" }),
     estimate: numeric("estimate", { precision: 5, scale: 1 }),
     dueDate: date("due_date"),
     rank: rankText("rank"),
@@ -52,10 +64,12 @@ export const issues = pgTable(
   (t) => [
     unique("issues_project_number_uq").on(t.projectId, t.number),
     index("issues_project_sprint_rank_idx").on(t.projectId, t.sprintId, t.rank),
-    index("issues_project_status_idx").on(t.projectId, t.status).where(sql`${t.deletedAt} is null`),
+    index("issues_project_status_idx").on(t.projectId, t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),
     index("issues_parent_idx").on(t.parentId),
     index("issues_sprint_idx").on(t.sprintId),
+    index("issues_release_idx").on(t.releaseId).where(sql`${t.deletedAt} is null`),
+    index("issues_component_idx").on(t.componentId).where(sql`${t.deletedAt} is null`),
   ],
 );
 
@@ -124,4 +138,68 @@ export const issueEvents = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("issue_events_issue_id_idx").on(t.issueId, t.id.desc())],
+);
+
+/** Per-user saved issue-list filters for one project. Private to their owner in v1. */
+export const savedFilters = pgTable(
+  "saved_filters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    query: jsonb("query").$type<{ chips: string[]; query: string }>().notNull(),
+    /** Phase 5: visible to every project member in the workspace, not just the creator. */
+    shared: boolean("shared").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name),
+    index("saved_filters_user_project_idx").on(t.userId, t.projectId),
+  ],
+);
+
+/** Time logged against an issue, by the hour (minutes). Soft-deleted like comments. */
+export const worklogs = pgTable(
+  "worklogs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    minutes: integer("minutes").notNull(),
+    startedOn: date("started_on").notNull(),
+    comment: text("comment").notNull().default(""),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("worklogs_issue_idx").on(t.issueId), index("worklogs_user_idx").on(t.userId)],
+);
+
+/** Custom field values, one row per (issue, field); `value` is typed JSON per field kind. */
+export const issueFieldValues = pgTable(
+  "issue_field_values",
+  {
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    fieldId: uuid("field_id")
+      .notNull()
+      .references(() => projectFields.id, { onDelete: "cascade" }),
+    value: jsonb("value"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.fieldId] }), index("issue_field_values_field_idx").on(t.fieldId)],
 );

@@ -21,12 +21,13 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [space, page, tree, attachments, comments] = await Promise.all([
+  const [space, page, tree, attachments, comments, members] = await Promise.all([
     getSpace(ctx, workspace.id, spaceParam).catch(() => notFound()),
     getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound()),
     listTree(ctx, workspace.id, spaceParam).catch(() => [] as PageNode[]),
     listForPage(ctx, pageId).catch(() => [] as AttachmentView[]),
     listPageComments(ctx, workspace.id, spaceParam, pageId).catch(() => [] as PageCommentView[]),
+    workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
   const [nav, tc, locale] = await Promise.all([getTranslations("nav"), getTranslations("common"), getLocale()]);
 
@@ -55,6 +56,11 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         archived={page.archived}
         canEdit={page.canEdit}
         canManage={space.access === "admin"}
+        inheritSpaceAccess={page.inheritSpaceAccess}
+        pagePermissions={page.pagePermissions}
+        viewCount={page.viewCount}
+        reactions={page.reactions}
+        members={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
         hasDraft={page.hasDraft}
         pages={tree.map((node) => ({ id: node.id, title: node.title, parentId: node.parentId ?? undefined, archived: node.archived }))}
         relatedIssues={page.issues}

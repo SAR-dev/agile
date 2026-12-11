@@ -73,6 +73,14 @@ export const archiveSpaceSchema = spaceScope;
 
 export const createPageSchema = spaceScope.extend(createPageFields.shape);
 export const renamePageSchema = pageScope.extend({ title: z.string().min(1).max(255) });
+export const setPagePermissionsSchema = pageScope.extend({
+  inheritSpaceAccess: z.boolean(),
+  grants: z
+    .array(z.object({ userId: z.uuid(), access: z.enum(["view", "edit"]) }))
+    .max(200)
+    .default([]),
+});
+export const togglePageReactionSchema = pageScope.extend({ emoji: z.string().trim().min(1).max(16) });
 export const movePageSchema = pageScope.extend(movePageFields.shape);
 export const archivePageSchema = pageScope;
 export const restorePageSchema = pageScope;
@@ -93,6 +101,7 @@ export const resolvePageCommentSchema = pageScope.extend({ commentId: z.uuid(), 
 
 export const createTemplateSchema = scope.extend(createTemplateFields.shape);
 export const issueBacklinksSchema = scope.extend({ issueId: z.uuid() });
+export const fetchLinkEmbedSchema = z.object({ url: z.string().trim().min(1).max(2048) });
 
 export type CreateSpaceInput = z.input<typeof createSpaceFields>;
 export type UpdateSpaceInput = z.input<typeof updateSpaceFields>;

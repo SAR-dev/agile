@@ -1,6 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
+import { comments as C } from "@/db/schema/comments";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pageVersions as PV, pages as WP, spaces as WS } from "@/db/schema/wiki";
@@ -8,14 +9,34 @@ import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { deleteObject, presignGet } from "@/lib/storage/s3";
 import { isInlineSafe } from "./filename";
-import { findOwned } from "./shared";
+import { findOwned, issueWorkspace, pageResource } from "./shared";
+
+async function commentIssueId(commentId: string): Promise<string | null> {
+  const [row] = await db.select({ issueId: C.issueId }).from(C).where(eq(C.id, commentId)).limit(1);
+  return row?.issueId ?? null;
+}
 
 const DOWNLOAD_TTL = 300;
 
 export async function downloadUrl(ctx: Ctx, attachmentId: string): Promise<string> {
   const row = await findOwned(ctx, attachmentId);
   if (row.status !== "ready") throw new ValidationError("This file is not ready");
-  assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId });
+  // Parent ACL wins over workspace membership: restricted projects (Phase 11)
+  // and restricted pages (Phase 10) must not leak files by UUID.
+  if (row.pageId) {
+    const resource = await pageResource(ctx, row.pageId);
+    if (!resource) throw new ValidationError("This file is not ready");
+    assertCan(ctx, "page:view", resource);
+  } else {
+    const parentIssueId = row.issueId ?? (row.commentId ? await commentIssueId(row.commentId) : null);
+    if (parentIssueId) {
+      const issue = await issueWorkspace(parentIssueId);
+      if (!issue) throw new ValidationError("This file is not ready");
+      assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId, projectId: issue.projectId });
+    } else {
+      assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId });
+    }
+  }
   const inline = isInlineSafe(row.mimeType);
   return presignGet(row.storageKey, { filename: row.filename, inline, expiresInSeconds: DOWNLOAD_TTL });
 }

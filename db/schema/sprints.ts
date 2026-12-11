@@ -1,4 +1,5 @@
-import { date, index, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { date, index, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sprintOutcome, sprintState } from "./enums";
 import { issues } from "./issues";
 import { projects } from "./projects";
@@ -20,7 +21,11 @@ export const sprints = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("sprints_project_state_idx").on(t.projectId, t.state)],
+  (t) => [
+    index("sprints_project_state_idx").on(t.projectId, t.state),
+    // One active sprint per project, enforced by the database (race-safe start).
+    uniqueIndex("sprints_one_active_per_project_idx").on(t.projectId).where(sql`${t.state} = 'active'`),
+  ],
 );
 
 export const sprintIssueHistory = pgTable(

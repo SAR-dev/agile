@@ -2,18 +2,23 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
-import { labels as L } from "@/db/schema/projects";
+import { labels as L, projectFields } from "@/db/schema/projects";
+import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { fireIssueUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import type { Ctx } from "@/lib/permissions/can";
+import { readCustomValues, validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
+import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
+import { resolveStatus } from "@/lib/workspaces/statuses";
 import { issueByKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateIssueInput } from "./schemas";
-import type { Change, DetailRow, IssueDetail, IssueEvent, Row } from "./types";
+import type { Change, DetailRow, IssueDetail, IssueEvent } from "./types";
 import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
 
 export async function update(
@@ -25,16 +30,34 @@ export async function update(
   const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
   if (expected && Number.isNaN(expected.getTime())) throw new ValidationError("Invalid save marker");
+  const [currentStatus] = await db
+    .select()
+    .from(ST)
+    .where(eq(ST.id, issue.statusId ?? ""))
+    .limit(1);
+  const targetStatus = input.status !== undefined ? await resolveStatus(workspaceId, input.status) : null;
+  if (input.status !== undefined && !targetStatus) throw new ValidationError("Unknown status", { status: "invalid" });
+  const [currentType] = await db
+    .select()
+    .from(IT)
+    .where(eq(IT.id, issue.typeId ?? ""))
+    .limit(1);
+  if (input.type !== undefined) await ensureDefaultTypes(workspaceId);
+  const targetType = input.type !== undefined ? await resolveType(workspaceId, input.type) : null;
+  if (input.type !== undefined && !targetType) throw new ValidationError("Unknown issue type", { type: "invalid" });
+  const effectiveType = targetType ?? currentType ?? { key: "task", name: "Task", parentRule: "epic_child" as const };
   const updatedKey = await db.transaction(async (tx) => {
-    const type = input.type ?? issue.type;
+    const type = effectiveType.key;
     const parentId = input.parentId === undefined ? issue.parentId : input.parentId;
-    await validateParent(tx, type, parentId, project.id, issue.id);
+    await validateParent(tx, effectiveType, parentId, project.id, issue.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);
     await validateRefs(
       tx,
       {
         assigneeId: input.assigneeId === undefined ? issue.assigneeId : input.assigneeId,
         sprintId: input.sprintId === undefined ? issue.sprintId : input.sprintId,
+        releaseId: input.releaseId === undefined ? issue.releaseId : input.releaseId,
+        componentId: input.componentId === undefined ? issue.componentId : input.componentId,
       },
       project.id,
       workspaceId,
@@ -46,9 +69,9 @@ export async function update(
       changes.title = input.title;
       field("title", issue.title, input.title);
     }
-    if (input.type !== undefined && input.type !== issue.type) {
-      changes.type = input.type;
-      field("type", issue.type, input.type);
+    if (targetType && targetType.id !== issue.typeId) {
+      changes.typeId = targetType.id;
+      field("type", currentType?.key ?? type, targetType.key);
     }
     if (input.parentId !== undefined && input.parentId !== issue.parentId) {
       changes.parentId = parentId;
@@ -58,10 +81,19 @@ export async function update(
       changes.priority = input.priority;
       field("priority", issue.priority, input.priority);
     }
-    if (input.status !== undefined && input.status !== issue.status) {
-      changes.status = input.status;
-      changes.resolvedAt = input.status === "done" ? new Date() : null;
-      events.push({ type: "status_changed", payload: { field: "status", from: issue.status, to: input.status } });
+    if (targetStatus && targetStatus.id !== issue.statusId) {
+      changes.statusId = targetStatus.id;
+      changes.resolvedAt = targetStatus.category === "done" ? (currentStatus?.category === "done" ? issue.resolvedAt : new Date()) : null;
+      events.push({
+        type: "status_changed",
+        payload: {
+          field: "status",
+          from: currentStatus?.key ?? "todo",
+          to: targetStatus.key,
+          toCategory: targetStatus.category,
+          fromCategory: currentStatus?.category ?? "todo",
+        },
+      });
     }
     if (input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId) {
       changes.assigneeId = input.assigneeId;
@@ -78,6 +110,14 @@ export async function update(
       else await recordSprintLeave(tx, issue.id);
     }
 
+    if (input.releaseId !== undefined && input.releaseId !== issue.releaseId) {
+      changes.releaseId = input.releaseId;
+      field("releaseId", issue.releaseId, input.releaseId);
+    }
+    if (input.componentId !== undefined && input.componentId !== issue.componentId) {
+      changes.componentId = input.componentId;
+      field("componentId", issue.componentId, input.componentId);
+    }
     if (input.rank !== undefined && input.rank !== issue.rank) {
       changes.rank = input.rank;
       field("rank", issue.rank, input.rank);
@@ -89,6 +129,23 @@ export async function update(
     if (input.dueDate !== undefined && input.dueDate !== issue.dueDate) {
       changes.dueDate = input.dueDate;
       field("dueDate", issue.dueDate, input.dueDate);
+    }
+    if (input.customFields !== undefined) {
+      const normalized = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: false });
+      const currentValues = (await readCustomValues([issue.id])).get(issue.id) ?? {};
+      const fieldRows = await tx.select().from(projectFields).where(eq(projectFields.projectId, project.id));
+      const byId = new Map(fieldRows.map((row) => [row.id, row]));
+      for (const [fieldId, value] of normalized) {
+        const before = currentValues[fieldId] ?? null;
+        if (JSON.stringify(before) !== JSON.stringify(value)) {
+          const definition = byId.get(fieldId);
+          events.push({
+            type: "field_changed",
+            payload: { field: `custom:${definition?.key ?? fieldId}`, label: definition?.label, from: before, to: value },
+          });
+        }
+      }
+      await writeCustomValues(tx, issue.id, normalized);
     }
     if (input.description !== undefined || input.descriptionJson !== undefined) {
       const values = descriptionValues(input);
@@ -138,7 +195,7 @@ export async function update(
   if (input.assigneeId && input.assigneeId !== issue.assigneeId && input.assigneeId !== ctx.userId) {
     recipients.push({ userId: input.assigneeId, type: "assigned" });
   }
-  if (input.status !== undefined && input.status !== issue.status) {
+  if (targetStatus && targetStatus.id !== issue.statusId) {
     const watchers = await db.select({ userId: IW.userId }).from(IW).where(eq(IW.issueId, issue.id));
     for (const watcher of watchers) {
       if (watcher.userId !== ctx.userId) recipients.push({ userId: watcher.userId, type: "status_changed" });
@@ -154,10 +211,18 @@ export async function update(
       payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
     });
   }
-  return getByKey(ctx, workspaceId, updatedKey);
+  const detail = await getByKey(ctx, workspaceId, updatedKey);
+  const statusChanged = !!targetStatus && targetStatus.id !== issue.statusId;
+  const assigned = input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId && !!input.assigneeId;
+  if (detail.updatedAt !== issue.updatedAt.toISOString()) {
+    await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned });
+    // Rules may have adjusted the issue further; return the freshest read.
+    return getByKey(ctx, workspaceId, updatedKey);
+  }
+  return detail;
 }
 
-export async function setStatus(ctx: Ctx, workspaceId: string, key: string, status: Row["status"]): Promise<IssueDetail> {
+export async function setStatus(ctx: Ctx, workspaceId: string, key: string, status: string): Promise<IssueDetail> {
   return update(ctx, workspaceId, key, { status });
 }
 
@@ -184,15 +249,17 @@ export async function archive(ctx: Ctx, workspaceId: string, key: string): Promi
 
 export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
-  const existing = await one(
-    db
-      .select({ userId: IW.userId })
-      .from(IW)
-      .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)))
-      .limit(1),
-  );
-  if (existing) await db.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
-  else await db.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    const existing = await one(
+      tx
+        .select({ userId: IW.userId })
+        .from(IW)
+        .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)))
+        .limit(1),
+    );
+    if (existing) await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
+    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+  });
   return getByKey(ctx, workspaceId, key);
 }
 

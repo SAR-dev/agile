@@ -311,12 +311,21 @@ export async function seedScaleProject(key: string): Promise<void> {
     );
     const projectId = project.rows[0]?.id;
     if (!projectId) throw new Error("Scale project fixture failed");
+    const status = await client.query<{ id: string }>("SELECT id FROM statuses WHERE workspace_id = $1 AND key = 'todo' LIMIT 1", [
+      workspaceId,
+    ]);
+    const type = await client.query<{ id: string }>("SELECT id FROM issue_types WHERE workspace_id = $1 AND key = 'task' LIMIT 1", [
+      workspaceId,
+    ]);
+    const statusId = status.rows[0]?.id;
+    const typeId = type.rows[0]?.id;
+    if (!statusId || !typeId) throw new Error("Scale project fixture failed");
     await client.query("DELETE FROM issues WHERE project_id = $1", [projectId]);
     await client.query(
-      `INSERT INTO issues (project_id, number, title, reporter_id, rank)
-       SELECT $1, i, 'Scale issue ' || i, $2, 'r' || lpad(i::text, 6, '0')
+      `INSERT INTO issues (project_id, number, title, reporter_id, status_id, type_id, rank)
+       SELECT $1, i, 'Scale issue ' || i, $2, $3, $4, 'r' || lpad(i::text, 6, '0')
        FROM generate_series(1, 500) AS i`,
-      [projectId, reporterId],
+      [projectId, reporterId, statusId, typeId],
     );
   });
 }

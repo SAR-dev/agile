@@ -68,6 +68,8 @@ const BASE_NODE_TYPES = new Set([
   "tableHeader",
   "tableCell",
   "panel",
+  "issue",
+  "linkEmbed",
 ]);
 
 const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
@@ -93,6 +95,44 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     const kind = attrs.kind;
     if (kind !== undefined && kind !== null && !isPanelKind(kind)) {
       return `${label} contains an invalid panel kind`;
+    }
+    return null;
+  }
+  if (type === "issue") {
+    const projectKey = attrs.projectKey;
+    const number = attrs.number;
+    if (typeof projectKey !== "string" || !/^[A-Za-z][A-Za-z0-9]{0,9}$/.test(projectKey)) {
+      return `${label} contains an invalid issue reference`;
+    }
+    if (typeof number !== "number" || !Number.isInteger(number) || number < 1 || number > 999_999_999) {
+      return `${label} contains an invalid issue reference`;
+    }
+    const title = attrs.title;
+    if (title !== undefined && title !== null && (typeof title !== "string" || title.length > 255)) {
+      return `${label} contains an invalid issue title`;
+    }
+    const status = attrs.status;
+    if (status !== undefined && status !== null && status !== "todo" && status !== "in_progress" && status !== "done") {
+      return `${label} contains an invalid issue status`;
+    }
+    return null;
+  }
+  if (type === "linkEmbed") {
+    const url = attrs.url;
+    if (typeof url !== "string" || url.length > 2048 || !/^https?:\/\/[^/]+/i.test(url) || /:\/\/(?:[^/?#]*@)/.test(url)) {
+      return `${label} contains an invalid link embed`;
+    }
+    const title = attrs.title;
+    if (title !== undefined && title !== null && (typeof title !== "string" || title.length > 300)) {
+      return `${label} contains an invalid link embed title`;
+    }
+    const description = attrs.description;
+    if (description !== undefined && description !== null && (typeof description !== "string" || description.length > 1000)) {
+      return `${label} contains an invalid link embed description`;
+    }
+    const image = attrs.image;
+    if (image !== undefined && image !== null && (typeof image !== "string" || image.length > 2048 || !/^https?:\/\//i.test(image))) {
+      return `${label} contains an invalid link embed image`;
     }
     return null;
   }

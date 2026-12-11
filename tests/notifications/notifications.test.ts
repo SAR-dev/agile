@@ -296,7 +296,7 @@ describe("notification bus and preferences", () => {
     // The catch-up pass leaves digest users alone; the scheduled job batches them.
     expect(await queueNotificationEmails()).toBe(0);
     expect(state.emails).toHaveLength(0);
-    expect(await sendDailyDigests()).toMatchObject({ sent: 1, notifications: 1 });
+    expect(await sendDailyDigests(new Date("2026-12-08T08:00:00Z"))).toMatchObject({ sent: 1, notifications: 1 });
     expect(state.jobs).toHaveLength(1);
     expect(state.jobs[0]?.data.subject).toContain("1 unread update");
     expect((await db.select().from(notifications))[0]?.emailedAt).not.toBeNull();

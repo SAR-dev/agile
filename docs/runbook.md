@@ -162,6 +162,21 @@ The imported data lives in its own workspace: archive it from `/admin/workspaces
 - Replace production (destructive, requires typing `replace`): `scripts/restore.sh <backup.dump> --replace`. It stops app/worker, drops and recreates the `app` database, restores, then starts app/worker again.
 - Restore test monthly: restore the newest dump into the scratch database (`scripts/restore.sh <backup.dump>`) and check login, issues and an attachment restored from the RustFS mirror. Record the date and result; a backup that was never restored is not a backup.
 
+## REST API (v1)
+
+- Base path `/api/v1`; machine-readable contract at `/api/v1/openapi.json` (generated from the routes' Zod schemas).
+- Auth: workspace owners mint tokens in **Settings → API tokens** (name + `read` and/or `write` scopes). The plaintext (`agt_…`) is shown once; only its SHA-256 hash is stored. Send it as `Authorization: Bearer agt_…`. Tokens are bound to one workspace — using one anywhere else returns 404 — and revoking takes effect immediately (audited in `/admin/audit`).
+- Scope enforcement lives in `can()`: `read` tokens may only perform view actions; mutations need `write` (which also reads). Rate limit: 300 requests/minute per token.
+- Errors use `{ "error": { code, message, fields? } }` with 400/401/403/404/409/429 semantics. Resources are returned as bare JSON.
+- Example: `curl -H "Authorization: Bearer $TOKEN" https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues?open=1`
+
+```bash
+# Create an issue
+curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title":"From CI","type":"task","priority":"high"}' \
+  https://<domain>/api/v1/workspaces/<slug>/projects/<KEY>/issues
+```
+
 ## Rollback
 
 Set `APP_IMAGE` back to the previous tag and `docker compose --env-file .env.production -f docker/docker-compose.yml up -d app worker`. Only restore a backup if a migration changed data destructively; afterward re-run migrations and the health check. Never run `docker compose down -v` or remove volumes without explicit approval.

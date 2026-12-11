@@ -1,0 +1,67 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { cn } from "@/lib/utils";
+
+export type VelocityChartPoint = { name: string; points: number; issues: number };
+
+type VelocityChartProps = {
+  data?: VelocityChartPoint[];
+  className?: string;
+};
+
+const SAMPLE: VelocityChartPoint[] = [
+  { name: "Sprint 1", points: 18, issues: 6 },
+  { name: "Sprint 2", points: 24, issues: 8 },
+  { name: "Sprint 3", points: 21, issues: 7 },
+  { name: "Sprint 4", points: 27, issues: 9 },
+];
+
+/** Completed points per finished sprint. Colors come from CSS variables so the chart follows the tokens. */
+function VelocityChart({ data = SAMPLE, className }: VelocityChartProps) {
+  const t = useTranslations("sprints");
+  return (
+    <div data-slot="velocity-chart" className={cn("w-full", className)}>
+      <ResponsiveContainer width="100%" height={180}>
+        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+          <CartesianGrid stroke="var(--border)" vertical={false} />
+          <XAxis
+            dataKey="name"
+            minTickGap={12}
+            axisLine={false}
+            tickLine={false}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+            tickFormatter={(value: string) => (value.length > 22 ? `${value.slice(0, 21)}…` : value)}
+          />
+          <YAxis
+            axisLine={false}
+            tickLine={false}
+            width={40}
+            allowDecimals={false}
+            domain={[0, "dataMax + 2"]}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+          />
+          <Tooltip
+            contentStyle={{
+              backgroundColor: "var(--popover)",
+              border: "1px solid var(--border)",
+              borderRadius: 8,
+              color: "var(--foreground)",
+              fontSize: 12,
+            }}
+            labelStyle={{ color: "var(--foreground)", fontWeight: 600 }}
+            formatter={(value, _name, item) => [
+              t("velocityPoints", { points: Number(value ?? 0), issues: Number(item?.payload?.issues ?? 0) }),
+              t("velocityTitle"),
+            ]}
+          />
+          <Bar dataKey="points" name={t("velocityTitle")} fill="var(--primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export type { VelocityChartProps };
+export { VelocityChart };

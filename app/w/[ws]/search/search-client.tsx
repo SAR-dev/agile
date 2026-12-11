@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
-import { StatusLozenge } from "@/components/ui/lozenge";
+import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,9 @@ type IssueResult = {
   key: string;
   title: string;
   snippet: string;
-  status: "todo" | "in_progress" | "done";
+  status: string;
+  statusName: string;
+  category: StatusCategory;
   assignee: { id: string; name: string } | null;
   projectName: string;
 };
@@ -55,7 +57,7 @@ function IssueResults({ results, base }: { results: IssueResult[]; base: string 
             <p className="truncate text-sm">{result.title}</p>
             <p className="truncate text-xs text-muted-foreground">{result.snippet}</p>
           </div>
-          <StatusLozenge status={result.status} />
+          <StatusLozenge category={result.category} label={result.statusName} />
           {result.assignee ? (
             <UserAvatar name={result.assignee.name} id={result.assignee.id} className="size-6" />
           ) : (
@@ -100,6 +102,7 @@ export function SearchClient({
   projectOptions,
   spaceOptions,
   peopleOptions,
+  statusOptions,
   base,
 }: {
   q: string;
@@ -109,6 +112,7 @@ export function SearchClient({
   projectOptions: Option[];
   spaceOptions: Option[];
   peopleOptions: Option[];
+  statusOptions: Option[];
   base: string;
 }) {
   const router = useRouter();
@@ -121,12 +125,6 @@ export function SearchClient({
     { value: "task", label: te("issueType.task") },
     { value: "epic", label: te("issueType.epic") },
   ];
-  const statusOptions: Option[] = [
-    { value: "todo", label: te("issueStatus.todo") },
-    { value: "in_progress", label: te("issueStatus.in_progress") },
-    { value: "done", label: te("issueStatus.done") },
-  ];
-
   const groups: { key: FilterKey; label: string; options: Option[] }[] = [
     { key: "project", label: t("project"), options: projectOptions },
     { key: "space", label: t("space"), options: spaceOptions },
@@ -169,6 +167,7 @@ export function SearchClient({
           <Search className="size-4" aria-hidden="true" />
         </Button>
       </form>
+      <p className="-mt-3 max-w-xl font-mono text-[11px] text-muted-foreground">{t("syntaxHint")}</p>
 
       <div className="flex flex-col gap-2">
         {groups.map((group) => (

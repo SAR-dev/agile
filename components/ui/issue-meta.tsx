@@ -37,16 +37,12 @@ function PriorityIcon({ priority, className }: { priority: Priority; className?:
 }
 
 /** 8px colored dot. Type is never conveyed by color alone: pair with the key or a tooltip. */
-function TypeDot({ type, className }: { type: IssueType; className?: string }) {
+function TypeDot({ type, color, label, className }: { type?: string; color?: string; label?: string; className?: string }) {
   const t = useTranslations("enums");
-  const meta = TYPE_META[type];
-  return (
-    <span
-      role="img"
-      aria-label={t(`issueType.${type}`)}
-      className={cn("inline-block size-2 shrink-0 rounded-full", meta.className, className)}
-    />
-  );
+  const token = (color ?? type ?? "task") as IssueType;
+  const meta = TYPE_META[token] ?? TYPE_META.task;
+  const aria = label ?? (type && type in TYPE_META ? t(`issueType.${type as IssueType}`) : (type ?? ""));
+  return <span role="img" aria-label={aria} className={cn("inline-block size-2 shrink-0 rounded-full", meta.className, className)} />;
 }
 
 /** `ENG-42` in mono. Always built through formatIssueKey. */

@@ -1,25 +1,26 @@
 import { useTranslations } from "next-intl";
 import { IssueKey } from "@/components/ui/issue-meta";
-import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
 
 type IssueChipProps = {
   projectKey: string;
   number: number;
   title: string;
-  status: StatusKey;
+  category: StatusCategory;
+  statusName?: string;
   onClick?: () => void;
   className?: string;
 };
 
 /** Inline issue reference. The trailing lozenge reflects the issue's current status. */
-function IssueChip({ projectKey, number, title, status, onClick, className }: IssueChipProps) {
+function IssueChip({ projectKey, number, title, category, statusName, onClick, className }: IssueChipProps) {
   const t = useTranslations("issues");
   const content = (
     <>
       <IssueKey projectKey={projectKey} number={number} />
       <span className="max-w-40 truncate text-sm">{title}</span>
-      <StatusLozenge status={status} />
+      <StatusLozenge category={category} label={statusName} />
     </>
   );
   const classes = cn(

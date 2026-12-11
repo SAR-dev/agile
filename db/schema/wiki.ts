@@ -1,6 +1,7 @@
 import {
   type AnyPgColumn,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -75,8 +76,56 @@ export const pages = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** False means only row grants in `page_permissions` decide access (owners/admins bypass). */
+    inheritSpaceAccess: boolean("inherit_space_access").notNull().default(true),
   },
   (t) => [index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank)],
+);
+
+/** Per-page access grants, consulted only while the page does not inherit space access. */
+export const pagePermissions = pgTable(
+  "page_permissions",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    access: spaceAccess("access").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("page_permissions_page_user_uq").on(t.pageId, t.userId), index("page_permissions_user_idx").on(t.userId)],
+);
+
+/** Emoji reactions on a whole page (one row per user per emoji). */
+export const pageReactions = pgTable(
+  "page_reactions",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    emoji: varchar("emoji", { length: 16 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("page_reactions_page_user_emoji_uq").on(t.pageId, t.userId, t.emoji), index("page_reactions_page_idx").on(t.pageId)],
+);
+
+/** Daily page-view totals (no per-user tracking); summed for the page header count. */
+export const pageDailyViews = pgTable(
+  "page_daily_views",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    views: integer("views").notNull().default(0),
+  },
+  (t) => [unique("page_daily_views_page_day_uq").on(t.pageId, t.day)],
 );
 
 export const pageVersions = pgTable(

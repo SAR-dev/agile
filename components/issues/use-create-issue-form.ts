@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { IssueType, Priority } from "@/components/ui/issue-meta";
+import type { Priority } from "@/components/ui/issue-meta";
 import { isEmptyDescription } from "@/lib/issues/description";
 import { readDraft, writeDraft } from "./create-issue-draft";
 
@@ -18,14 +18,14 @@ export function useCreateIssueForm({
   onOpenChange?: (open: boolean) => void;
   workspaceId?: string;
   key: string;
-  defaultType?: IssueType;
+  defaultType?: string;
   defaultSprintId?: string;
   defaultParentId?: string;
 }) {
   const createdRef = React.useRef(false);
   const [internalOpen, setInternalOpen] = React.useState(false);
   const isOpen = open ?? internalOpen;
-  const [type, setType] = React.useState<IssueType>(defaultType ?? "task");
+  const [type, setType] = React.useState<string>(defaultType ?? "task");
   const [priority, setPriority] = React.useState<Priority>("medium");
   const [title, setTitle] = React.useState("");
   const [assigneeId, setAssigneeId] = React.useState("");
@@ -33,6 +33,7 @@ export function useCreateIssueForm({
   const [parentId, setParentId] = React.useState("");
   const [labelIds, setLabelIds] = React.useState<string[]>([]);
   const [estimate, setEstimate] = React.useState<number | null>(null);
+  const [customFields, setCustomFields] = React.useState<Record<string, unknown>>({});
   // The live document, updated on every keystroke (for the draft). Kept apart from the
   // editor's seed so typing never feeds back into `setContent`.
   const [descriptionJson, setDescriptionJson] = React.useState<Record<string, unknown> | null>(null);
@@ -58,6 +59,7 @@ export function useCreateIssueForm({
     setParentId(defaultParentId ?? draft.parentId);
     setLabelIds(draft.labelIds);
     setEstimate(draft.estimate);
+    setCustomFields(draft.customFields ?? {});
     setErrors({});
     setFormError("");
     setStaged([]);
@@ -80,10 +82,26 @@ export function useCreateIssueForm({
         parentId,
         labelIds,
         estimate,
+        customFields,
       });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [isOpen, workspaceId, key, hasContent, title, descriptionJson, type, priority, assigneeId, sprintId, parentId, labelIds, estimate]);
+  }, [
+    isOpen,
+    workspaceId,
+    key,
+    hasContent,
+    title,
+    descriptionJson,
+    type,
+    priority,
+    assigneeId,
+    sprintId,
+    parentId,
+    labelIds,
+    estimate,
+    customFields,
+  ]);
 
   const changeOpen = (next: boolean) => {
     if (!next && !createdRef.current && workspaceId && key && hasContent) {
@@ -97,6 +115,7 @@ export function useCreateIssueForm({
         parentId,
         labelIds,
         estimate,
+        customFields,
       });
     }
     if (!next) createdRef.current = false;
@@ -117,6 +136,7 @@ export function useCreateIssueForm({
     setLabelIds([]);
     setType(defaultType ?? "task");
     setPriority("medium");
+    setCustomFields({});
     setStaged([]);
   };
   return {
@@ -141,6 +161,8 @@ export function useCreateIssueForm({
     setLabelIds,
     estimate,
     setEstimate,
+    customFields,
+    setCustomFields,
     descriptionJson,
     setDescriptionJson,
     descriptionSeed,

@@ -1,12 +1,12 @@
 "use client";
 
-import { Archive, History, Link2, MessageSquare, MoreHorizontal, Pencil, RotateCcw } from "lucide-react";
+import { Archive, History, Link2, Lock, MessageSquare, MoreHorizontal, Pencil, Printer, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { archivePageAction, movePageAction, restorePageAction } from "@/app/actions/wiki-pages";
+import { archivePageAction, movePageAction, restorePageAction, setPagePermissionsAction } from "@/app/actions/wiki-pages";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -28,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { PagePermissionView } from "@/lib/wiki/types";
 
 type PageActionsClientProps = {
   workspaceSlug: string;
@@ -37,6 +39,10 @@ type PageActionsClientProps = {
   pageId: string;
   archived: boolean;
   canEdit: boolean;
+  canManage: boolean;
+  inheritSpaceAccess: boolean;
+  pagePermissions: PagePermissionView[];
+  members: { id: string; name: string; email: string }[];
   parents: { id: string; title: string }[];
 };
 
@@ -48,6 +54,10 @@ export function PageActionsClient({
   pageId,
   archived,
   canEdit,
+  canManage,
+  inheritSpaceAccess,
+  pagePermissions,
+  members,
   parents,
 }: PageActionsClientProps) {
   const router = useRouter();
@@ -55,6 +65,10 @@ export function PageActionsClient({
   const ts = useTranslations("wikiSpace");
   const terr = useTranslations("errors");
   const [moveOpen, setMoveOpen] = React.useState(false);
+  const [restrictOpen, setRestrictOpen] = React.useState(false);
+  const [inherit, setInherit] = React.useState(inheritSpaceAccess);
+  const [grants, setGrants] = React.useState<Record<string, "none" | "view" | "edit">>({});
+  const [savingRestrictions, setSavingRestrictions] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
   const [targetParent, setTargetParent] = React.useState("none");
   const [moving, setMoving] = React.useState(false);
@@ -77,6 +91,37 @@ export function PageActionsClient({
     }
     setMoveOpen(false);
     toast.success(ts("pageMoved"));
+    router.refresh();
+  };
+
+  const openRestrictions = () => {
+    setInherit(inheritSpaceAccess);
+    const initial: Record<string, "none" | "view" | "edit"> = {};
+    for (const grant of pagePermissions) initial[grant.userId] = grant.access;
+    setGrants(initial);
+    setRestrictOpen(true);
+  };
+
+  const saveRestrictions = async () => {
+    setSavingRestrictions(true);
+    const result = await setPagePermissionsAction({
+      workspaceId,
+      spaceKey,
+      pageId,
+      inheritSpaceAccess: inherit,
+      grants: inherit
+        ? []
+        : members
+            .filter((member) => grants[member.id] && grants[member.id] !== "none")
+            .map((member) => ({ userId: member.id, access: grants[member.id] as "view" | "edit" })),
+    });
+    setSavingRestrictions(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    toast.success(t("restrictionsSaved"));
+    setRestrictOpen(false);
     router.refresh();
   };
 
@@ -110,6 +155,14 @@ export function PageActionsClient({
         <MessageSquare className="size-4" /> {t("comment")}
       </Button>
       <CopyButton value={`${base}/${pageId}`} label={t("copyPageLink")} iconOnly />
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={t("printPage")}
+        onClick={() => window.open(`${base}/${pageId}/print`, "_blank", "noopener")}
+      >
+        <Printer className="size-4" />
+      </Button>
       <Button asChild variant="secondary">
         <Link href={`${base}/${pageId}/history`}>
           <History className="size-4" /> {t("history")}
@@ -125,6 +178,11 @@ export function PageActionsClient({
           {canEdit ? (
             <DropdownMenuItem onSelect={() => setMoveOpen(true)}>
               <Link2 className="size-4" /> {t("movePageEllipsis")}
+            </DropdownMenuItem>
+          ) : null}
+          {canManage ? (
+            <DropdownMenuItem onSelect={openRestrictions}>
+              <Lock className="size-4" /> {t("restrictAccess")}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
@@ -165,6 +223,52 @@ export function PageActionsClient({
             </Button>
             <Button disabled={moving} onClick={() => void movePage()}>
               {t("movePage")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={restrictOpen} onOpenChange={setRestrictOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("restrictAccess")}</DialogTitle>
+            <DialogDescription>{t("restrictDescription")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-2 text-sm">
+            <Checkbox id="restrict-inherit" checked={inherit} onCheckedChange={(checked) => setInherit(checked === true)} />
+            <label htmlFor="restrict-inherit">{t("inheritSpaceAccess")}</label>
+          </div>
+          {!inherit ? (
+            <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+              {members.map((member) => (
+                <div key={member.id} className="flex h-10 items-center gap-2 px-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{member.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{member.email}</div>
+                  </div>
+                  <Select
+                    value={grants[member.id] ?? "none"}
+                    onValueChange={(value) => setGrants((prev) => ({ ...prev, [member.id]: value as "none" | "view" | "edit" }))}
+                  >
+                    <SelectTrigger className="w-32" aria-label={t("accessFor", { name: member.name })}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("accessNone")}</SelectItem>
+                      <SelectItem value="view">{t("accessView")}</SelectItem>
+                      <SelectItem value="edit">{t("accessEdit")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setRestrictOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <Button disabled={savingRestrictions} onClick={() => void saveRestrictions()}>
+              {t("saveRestrictions")}
             </Button>
           </DialogFooter>
         </DialogContent>

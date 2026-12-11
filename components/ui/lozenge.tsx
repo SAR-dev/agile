@@ -22,22 +22,25 @@ const lozengeVariants = cva(
 
 type StatusKey = "todo" | "in_progress" | "done";
 
-const STATUS_META: Record<StatusKey, { tone: "todo" | "progress" | "done" }> = {
-  todo: { tone: "todo" },
-  in_progress: { tone: "progress" },
-  done: { tone: "done" },
+/** Reporting bucket of a status; lozenge colours key off this, never the status key. */
+export type StatusCategory = "todo" | "doing" | "done";
+
+const STATUS_META: Record<StatusCategory, { tone: "todo" | "progress" | "done"; labelKey: StatusKey }> = {
+  todo: { tone: "todo", labelKey: "todo" },
+  doing: { tone: "progress", labelKey: "in_progress" },
+  done: { tone: "done", labelKey: "done" },
 };
 
 function Lozenge({ className, tone, ...props }: React.ComponentProps<"span"> & VariantProps<typeof lozengeVariants>) {
   return <span data-slot="lozenge" className={cn(lozengeVariants({ tone }), className)} {...props} />;
 }
 
-function StatusLozenge({ status, className }: { status: StatusKey; className?: string }) {
+function StatusLozenge({ category, label, className }: { category: StatusCategory; label?: string; className?: string }) {
   const t = useTranslations("enums");
-  const meta = STATUS_META[status];
+  const meta = STATUS_META[category];
   return (
     <Lozenge tone={meta.tone} className={className}>
-      {t(`issueStatus.${status}`)}
+      {label ?? t(`issueStatus.${meta.labelKey}`)}
     </Lozenge>
   );
 }

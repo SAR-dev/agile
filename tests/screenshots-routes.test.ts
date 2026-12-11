@@ -25,6 +25,8 @@ const EXCLUDED = new Map<string, string>([
   ["/admin/workspaces", "needs a system-admin session"],
   ["/admin/health", "needs a system-admin session"],
   ["/admin/announcements", "needs a system-admin session"],
+  ["/admin/audit", "needs a system-admin session"],
+  ["/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/print", "opens the print dialog; the same page is captured at its view route"],
 ]);
 
 function pageFiles(dir: string): string[] {

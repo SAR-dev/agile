@@ -10,12 +10,19 @@ import type { CommentData } from "@/lib/comments/types";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
 import { getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail } from "@/lib/issues/types";
+import { listWorklogs, type WorklogView } from "@/lib/issues/worklogs";
+import { logger } from "@/lib/logger";
 import { type Ctx, can } from "@/lib/permissions/can";
+import { type ComponentView, listComponents } from "@/lib/projects/components";
+import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
+import { listReleases, type ReleaseView } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import type { PageBacklinkView } from "@/lib/wiki/types";
+import { type IssueTypeView, listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses, type StatusView } from "@/lib/workspaces/statuses";
 
 /**
  * Everything the issue view needs, for both the full page and the side sheet.
@@ -36,9 +43,23 @@ export type IssueViewData = {
   labels: { id: string; name: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
+  worklogs: WorklogView[];
+  statuses: StatusView[];
+  types: IssueTypeView[];
+  fields: ProjectFieldView[];
+  releases: ReleaseView[];
+  components: ComponentView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
   breadcrumb: string[];
 };
+
+/** Optional view sections degrade to empty on failure, but never silently. */
+function soft<T>(section: string, promise: Promise<T>, fallback: T): Promise<T> {
+  return promise.catch((error) => {
+    logger.error({ err: error, section }, "issue view section failed");
+    return fallback;
+  });
+}
 
 function asString(value: unknown): string {
   if (typeof value === "string") return value;
@@ -83,7 +104,22 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
   const project = await projectService.getScoped(ctx, workspace.id, projectKey);
   const issue = await getByKey(ctx, workspace.id, key);
 
-  const [members, labels, sprintRows, candidates, comments, attachmentViews, mentionedIn, aiConfig] = await Promise.all([
+  const [
+    members,
+    labels,
+    sprintRows,
+    candidates,
+    comments,
+    attachmentViews,
+    mentionedIn,
+    worklogViews,
+    workspaceStatuses,
+    workspaceTypes,
+    projectFieldsList,
+    projectReleases,
+    projectComponentsList,
+    aiConfig,
+  ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     db
@@ -92,9 +128,15 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
     listIssues(ctx, workspace.id, project.key),
-    listForIssue(ctx, workspace.id, key).catch(() => []),
-    listAttachmentsForIssue(ctx, issue.id).catch(() => []),
-    issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
+    soft("comments", listForIssue(ctx, workspace.id, key), []),
+    soft("attachments", listAttachmentsForIssue(ctx, issue.id), []),
+    soft("backlinks", issueBacklinks(ctx, workspace.id, issue.id), [] as PageBacklinkView[]),
+    soft("worklogs", listWorklogs(ctx, workspace.id, key), [] as WorklogView[]),
+    soft("statuses", listStatuses(ctx, workspace.id), [] as StatusView[]),
+    soft("types", listTypes(ctx, workspace.id), [] as IssueTypeView[]),
+    soft("fields", listFields(ctx, workspace.id, project.key), [] as ProjectFieldView[]),
+    soft("releases", listReleases(ctx, workspace.id, project.key), [] as ReleaseView[]),
+    soft("components", listComponents(ctx, workspace.id, project.key), [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
   ]);
 
@@ -102,7 +144,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
 
   // The real parent, even when it falls outside the candidate list the picker gets.
   const parents = candidates
-    .filter((candidate) => candidate.id !== issue.id && (candidate.type === "epic" || issue.type === "subtask"))
+    .filter((candidate) => candidate.id !== issue.id && (candidate.typeParentRule === "none" || issue.typeParentRule === "subtask"))
     .map((candidate) => ({
       id: candidate.id,
       projectKey: candidate.projectKey,
@@ -110,7 +152,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       title: candidate.title,
     }));
   if (issue.parentKey && !parents.some((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)) {
-    const parent = await getByKey(ctx, workspace.id, issue.parentKey).catch(() => null);
+    const parent = await soft("parent", getByKey(ctx, workspace.id, issue.parentKey), null);
     if (parent) parents.unshift({ id: parent.id, projectKey: parent.projectKey, number: parent.number, title: parent.title });
   }
 
@@ -127,6 +169,12 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     labels: labels.map(({ id, name }) => ({ id, name })),
     parents,
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
+    worklogs: worklogViews,
+    statuses: workspaceStatuses,
+    types: workspaceTypes,
+    fields: projectFieldsList,
+    releases: projectReleases,
+    components: projectComponentsList,
     discussion: {
       comments: threadComments,
       members: members.map(({ id, name, email }) => ({ id, name, email })),

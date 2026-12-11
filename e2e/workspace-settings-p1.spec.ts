@@ -50,11 +50,11 @@ test("D5: project key rules are enforced, and a project can be edited and archiv
 
   await page.goto(`/w/demo/p/${key}/settings`);
   const renamed = `${name} edited`;
-  await page.getByLabel("Name").fill(renamed);
+  await page.locator("#project-name").fill(renamed);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Project settings saved")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Name")).toHaveValue(renamed);
+  await expect(page.locator("#project-name")).toHaveValue(renamed);
 
   await page.getByRole("tab", { name: "Danger zone" }).click();
   await page.getByRole("button", { name: "Archive project" }).click();
@@ -145,8 +145,8 @@ test("F7: list sorting, grouping, columns, chips and a saved filter", async ({ p
 
   await page.reload();
   await page.getByRole("button", { name: "Saved" }).click();
-  await page.getByRole("menuitem", { name: savedName }).click();
-  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: savedName }).click();
+  await expect(page.getByRole("button", { name: "Bugs", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
 });
 
 test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
@@ -173,4 +173,145 @@ test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
   await expect(page.getByText("Assignee changed on 1 issues")).toBeVisible();
   await page.goto(`/w/demo/issues/${one}`);
   await expect(page.getByRole("button", { name: /^Assignee: Demo Member/ })).toBeVisible();
+});
+
+test("D9: owners manage workspace statuses and a new status adds a board column", async ({ page }) => {
+  const stamp = Date.now();
+  const name = `Review ${stamp}`;
+
+  await page.goto("/w/demo/settings/statuses");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-status-name").fill(name);
+  await page.locator("#new-status-category").click();
+  await page.getByRole("option", { name: "In progress" }).click();
+  await page.getByRole("button", { name: "Add status" }).click();
+  await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
+
+  // The board gains a fourth column for the new status.
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator('[data-slot="board-column"]').filter({ hasText: name })).toBeVisible();
+
+  // Archiving the unused status removes the column again.
+  await page.goto("/w/demo/settings/statuses");
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("div").filter({ hasText: name }).last();
+  await row.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Status archived")).toBeVisible();
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator('[data-slot="board-column"]').filter({ hasText: name })).toHaveCount(0);
+});
+
+test("D10: owners manage workspace issue types", async ({ page }) => {
+  const stamp = Date.now();
+  const name = `Spike ${stamp}`;
+
+  await page.goto("/w/demo/settings/types");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-type-name").fill(name);
+  await page.getByRole("button", { name: "Add type" }).click();
+  await expect(page.getByText("Issue type created")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(name)).toBeVisible();
+
+  // The new type can be archived again from its row.
+  const row = page.locator("div").filter({ hasText: name }).last();
+  await row.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Issue type archived")).toBeVisible();
+});
+
+test("D11: a project custom field can be set at creation and edited on the issue", async ({ page }) => {
+  const stamp = Date.now();
+  const fieldLabel = `Review note ${stamp}`;
+
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-field-label").fill(fieldLabel);
+  await page.getByRole("button", { name: "Add field" }).click();
+  await expect(page.getByText("Field created")).toBeVisible();
+
+  // Create an issue with the custom field filled in the dialog.
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  try {
+    await dialog.waitFor({ state: "visible", timeout: 8_000 });
+  } catch {
+    await page
+      .getByRole("button", { name: /\+ Create/ })
+      .first()
+      .click();
+    await dialog.waitFor({ state: "visible" });
+  }
+  await dialog.getByLabel("Summary").fill(`Field probe ${stamp}`);
+  await dialog.getByLabel(fieldLabel).fill("ship it");
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const toast = page.getByText(/DEMO-\d+ created/);
+  await expect(toast).toBeVisible();
+  const key = (await toast.textContent())?.match(/DEMO-\d+/)?.[0];
+  expect(key).toBeTruthy();
+
+  // The value shows in the issue fields column and can be edited there.
+  await page.goto(`/w/demo/issues/${key}`);
+  await page.waitForLoadState("networkidle");
+  const input = page.getByLabel(fieldLabel);
+  await expect(input).toHaveValue("ship it");
+  await input.fill("ship it later");
+  await input.blur();
+  await page.waitForTimeout(1_000);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByLabel(fieldLabel)).toHaveValue("ship it later", { timeout: 10_000 });
+});
+
+test("D12: a release created in settings can be assigned to an issue and shows on the roadmap", async ({ page }) => {
+  const stamp = Date.now();
+  const releaseName = `v9.${stamp % 1000} Launch`;
+
+  await page.goto("/w/demo/p/DEMO/settings");
+  await page.waitForLoadState("networkidle");
+  await page.locator("#new-release-name").fill(releaseName);
+  await page.locator("#new-release-start").fill("2027-01-05");
+  await page.locator("#new-release-date").fill("2027-02-01");
+  await page.getByRole("button", { name: "Add release" }).click();
+  await expect(page.getByText("Release created")).toBeVisible();
+
+  // Create an issue and assign the release from the fields column.
+  const summary = `Release probe ${stamp}`;
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("c");
+  const dialog = page.getByRole("dialog", { name: /New issue in/ });
+  try {
+    await dialog.waitFor({ state: "visible", timeout: 8_000 });
+  } catch {
+    await page
+      .getByRole("button", { name: /\+ Create/ })
+      .first()
+      .click();
+    await dialog.waitFor({ state: "visible" });
+  }
+  await dialog.getByLabel("Summary").fill(summary);
+  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const toast = page.getByText(/DEMO-\d+ created/);
+  await expect(toast).toBeVisible();
+  const key = (await toast.textContent())?.match(/DEMO-\d+/)?.[0];
+  expect(key).toBeTruthy();
+
+  await page.goto(`/w/demo/issues/${key}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /^Release:/ }).click();
+  await page.getByRole("menuitemradio", { name: releaseName }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^Release: ${releaseName}`) })).toBeVisible({ timeout: 10_000 });
+
+  // The roadmap plots the release bar with its issue count.
+  await page.goto("/w/demo/p/DEMO/roadmap");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(releaseName)).toBeVisible();
+  // The count renders twice (compact + wide layouts); assert a visible copy.
+  await expect(page.locator("span:visible").filter({ hasText: "0/1 done" }).first()).toBeVisible();
 });

@@ -17,10 +17,12 @@ import type { MentionMember } from "@/components/issues/mention-popover";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { useIssueDescriptionDraft } from "@/components/issues/use-issue-description-draft";
 import { useIssueFileDrop } from "@/components/issues/use-issue-file-drop";
+import { WorklogsSection } from "@/components/issues/worklogs-section";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
 import type { IssueDetail } from "@/lib/issues/types";
+import type { WorklogView } from "@/lib/issues/worklogs";
 import { formatIssueKey } from "@/lib/utils";
 import { IssueFieldsClient } from "./issue-fields";
 
@@ -36,6 +38,12 @@ type Props = {
   labels: LabelOption[];
   parents: ParentOption[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
+  worklogs: WorklogView[];
+  statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
+  types?: { key: string; name: string; color: string }[];
+  fields?: import("@/lib/projects/fields").ProjectFieldView[];
+  releases?: import("@/lib/projects/releases").ReleaseView[];
+  components?: import("@/lib/projects/components").ComponentView[];
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
 };
 
@@ -61,6 +69,12 @@ export function IssueView({
   labels,
   parents,
   mentionedIn,
+  worklogs,
+  statuses,
+  types,
+  fields,
+  releases,
+  components,
   discussion,
 }: Props) {
   const { comments, members, viewerId, canModerate } = discussion;
@@ -114,6 +128,11 @@ export function IssueView({
           workspaceId={workspaceId}
           issue={issue}
           people={people}
+          statuses={statuses}
+          types={types}
+          fields={fields}
+          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
+          components={components}
           sprints={sprints}
           labels={labels}
           parents={parents}
@@ -156,6 +175,7 @@ export function IssueView({
           />
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
+          <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />
           <IssueMentionedIn ws={ws} pages={mentionedIn} />
           <IssueDiscussionTabs
             workspaceId={workspaceId}
@@ -168,7 +188,19 @@ export function IssueView({
             events={events}
           />
         </div>
-        <IssueFieldsClient workspaceId={workspaceId} issue={issue} people={people} sprints={sprints} labels={labels} parents={parents} />
+        <IssueFieldsClient
+          workspaceId={workspaceId}
+          issue={issue}
+          people={people}
+          statuses={statuses}
+          types={types}
+          fields={fields}
+          releases={(releases ?? []).filter((row) => row.state !== "archived" || row.id === issue.releaseId)}
+          components={components}
+          sprints={sprints}
+          labels={labels}
+          parents={parents}
+        />
       </div>
     </div>
   );

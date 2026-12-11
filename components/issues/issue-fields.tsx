@@ -5,20 +5,21 @@ import * as React from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction, updateIssueAction } from "@/app/actions/issues";
 import { createLabelAction } from "@/app/actions/projects";
+import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import { FieldRow } from "@/components/issues/field-row";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
-import { AssigneePicker, ParentPicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
+import { AssigneePicker, ComponentPicker, ParentPicker, ReleasePicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
 import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
 import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
 import {
+  type ComponentOption,
   type IssuePerson,
   type LabelOption,
   type ParentOption,
+  type ReleaseOption,
   type SprintOption,
-  toIssueType,
   toPriority,
-  toStatus,
 } from "@/components/issues/pickers/types";
 import { WatcherAvatars } from "@/components/issues/watch-button";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -31,6 +32,11 @@ type Props = {
   workspaceId: string;
   issue: IssueDetail;
   people: IssuePerson[];
+  statuses?: { key: string; name: string; category: "todo" | "doing" | "done" }[];
+  types?: { key: string; name: string; color: string }[];
+  fields?: import("@/lib/projects/fields").ProjectFieldView[];
+  releases?: ReleaseOption[];
+  components?: ComponentOption[];
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
@@ -39,7 +45,20 @@ type Props = {
 };
 
 /** Right-hand editable field column shared by the full issue page and panel. */
-export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels, parents, compact }: Props) {
+export function IssueFieldsClient({
+  workspaceId,
+  issue,
+  people,
+  statuses,
+  types,
+  fields,
+  releases,
+  components,
+  sprints,
+  labels,
+  parents,
+  compact,
+}: Props) {
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
   const locale = useLocale();
@@ -85,6 +104,22 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
   /** Labels go in one `labelIds` write instead of a fan-out of add/remove calls. */
   const changeLabels = (next: string[]) => change("labelIds", next);
 
+  /** Custom fields ride the same update action as a `customFields` map patch. */
+  const changeCustom = (fieldId: string, value: unknown) => {
+    const fieldKey = `custom:${fieldId}`;
+    setOverrides((current) => ({ ...current, [fieldKey]: value }));
+    setPendingField(fieldKey);
+    void updateIssueAction({ workspaceId, key, customFields: { [fieldId]: value } }).then((result) => {
+      setPendingField(null);
+      if (!result.ok) {
+        rollback(fieldKey);
+        toast.error(result.error.message);
+        return;
+      }
+      refresh();
+    });
+  };
+
   /** Create a label from the picker; `label:manage` is enforced by the action. */
   const createLabel = (name: string) => {
     void createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color: DEFAULT_LABEL_COLOR }).then((result) => {
@@ -101,7 +136,8 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
   const statusRow = (
     <FieldRow label={t("status")} busy={pendingField === "status"}>
       <StatusPicker
-        value={pick("status", toStatus(issue.status))}
+        statuses={statuses}
+        value={pick("status", issue.status)}
         onValueChange={(value) => {
           setOverrides((current) => ({ ...current, status: value }));
           setPendingField("status");
@@ -158,10 +194,24 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
         </span>
       </FieldRow>
       <FieldRow label={t("type")} busy={pendingField === "type"}>
-        <TypePicker value={pick("type", toIssueType(issue.type))} onValueChange={(value) => change("type", value)} />
+        <TypePicker types={types} value={pick("type", issue.type)} onValueChange={(value) => change("type", value)} />
       </FieldRow>
       <FieldRow label={t("sprint")} busy={pendingField === "sprintId"}>
         <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
+      </FieldRow>
+      <FieldRow label={t("release")} busy={pendingField === "releaseId"}>
+        <ReleasePicker
+          releases={releases}
+          value={pick("releaseId", issue.releaseId ?? "")}
+          onValueChange={(value) => change("releaseId", value || null)}
+        />
+      </FieldRow>
+      <FieldRow label={t("component")} busy={pendingField === "componentId"}>
+        <ComponentPicker
+          components={components}
+          value={pick("componentId", issue.componentId ?? "")}
+          onValueChange={(value) => change("componentId", value || null)}
+        />
       </FieldRow>
       <FieldRow label={t("estimate")} busy={pendingField === "estimate"}>
         <EstimatePicker value={pick("estimate", issue.points)} onValueChange={(value) => change("estimate", value)} />
@@ -175,6 +225,16 @@ export function IssueFieldsClient({ workspaceId, issue, people, sprints, labels,
       <FieldRow label={t("parent")} busy={pendingField === "parentId"}>
         <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
       </FieldRow>
+      {(fields ?? []).map((field) => (
+        <FieldRow key={field.id} label={field.required ? `${field.label} *` : field.label} busy={pendingField === `custom:${field.id}`}>
+          <CustomFieldInput
+            field={field}
+            value={pick(`custom:${field.id}`, issue.customFields?.[field.id] ?? null)}
+            people={people}
+            onChange={(value) => changeCustom(field.id, value)}
+          />
+        </FieldRow>
+      ))}
       <FieldRow label={t("watchers")} inset>
         <WatcherAvatars watchers={issue.watchers} />
         <span className="text-xs text-muted-foreground">{issue.watchers.length}</span>

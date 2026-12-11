@@ -2,12 +2,16 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { fireIssueCreated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { rankBetween } from "@/lib/rank";
 import { recordSprintJoin } from "@/lib/sprints/history";
 import { formatIssueKey } from "@/lib/utils";
+import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
+import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
 import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateIssueInput } from "./schemas";
@@ -16,12 +20,19 @@ import { descriptionValues, validateLabels, validateParent, validateRefs } from 
 
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  await ensureDefaultStatuses(workspaceId);
+  await ensureDefaultTypes(workspaceId);
+  const statusRow = input.status ? await resolveStatus(workspaceId, input.status) : await defaultStatus(workspaceId);
+  if (!statusRow) throw new ValidationError("Unknown status", { status: "invalid" });
+  const typeRow = input.type ? await resolveType(workspaceId, input.type) : await defaultType(workspaceId);
+  if (!typeRow) throw new ValidationError("Unknown issue type", { type: "invalid" });
   const key = await db.transaction(async (tx) => {
-    const type = input.type ?? "task";
+    const type = typeRow.key;
     const parentId = input.parentId ?? null;
-    await validateParent(tx, type, parentId, project.id);
+    await validateParent(tx, typeRow, parentId, project.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);
     await validateRefs(tx, input, project.id, workspaceId);
+    const customValues = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: true });
     const last = await one(
       tx
         .select({ rank: I.rank })
@@ -51,16 +62,18 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
         .values({
           projectId: project.id,
           number: allocated.number,
-          type,
+          typeId: typeRow.id,
           parentId,
           title: input.title,
           descriptionJson: values.descriptionJson,
           descriptionText: values.descriptionText,
-          status: input.status ?? "todo",
+          statusId: statusRow.id,
           priority: input.priority ?? "medium",
           assigneeId: input.assigneeId ?? null,
           reporterId: ctx.userId,
           sprintId,
+          releaseId: input.releaseId ?? null,
+          componentId: input.componentId ?? null,
           estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
           dueDate: input.dueDate ?? null,
           rank: rankBetween(last?.rank ?? null, null),
@@ -68,6 +81,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
         .returning(),
     );
     if (!issue) throw new NotFoundError("Issue could not be created");
+    await writeCustomValues(tx, issue.id, customValues);
     // A subtask belongs to the same sprint as its parent unless told otherwise.
     if (issue.sprintId) await recordSprintJoin(tx, issue.sprintId, issue.id, issue.estimate);
     const labelIds = [...new Set(input.labelIds ?? [])];
@@ -77,5 +91,8 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
     return formatIssueKey(project.key, issue.number);
   });
+  const detail = await getByKey(ctx, workspaceId, key);
+  await fireIssueCreated(workspaceId, detail);
+  // Rules may have adjusted the issue (e.g. set a field); return the freshest read.
   return getByKey(ctx, workspaceId, key);
 }

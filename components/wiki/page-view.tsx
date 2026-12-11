@@ -28,11 +28,12 @@ import { Outline } from "@/components/wiki/outline";
 import { PageActionsClient } from "@/components/wiki/page-actions-client";
 import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
+import { PageReactions } from "@/components/wiki/page-reactions";
 import { ReadingColumn } from "@/components/wiki/reading-column";
 import { SpaceTreeClient, type TreePage } from "@/components/wiki/space-tree-client";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 import { uploadFile } from "@/lib/attachments/upload-client";
-import type { PageCommentView, RelatedIssue } from "@/lib/wiki/types";
+import type { PageCommentView, PagePermissionView, PageReactionView, RelatedIssue } from "@/lib/wiki/types";
 
 type Crumb = { label: string; href?: string };
 
@@ -51,6 +52,11 @@ type PageViewClientProps = {
   archived: boolean;
   canEdit: boolean;
   canManage: boolean;
+  inheritSpaceAccess: boolean;
+  pagePermissions: PagePermissionView[];
+  viewCount: number;
+  reactions: PageReactionView[];
+  members: { id: string; name: string; email: string }[];
   hasDraft: boolean;
   pages: TreePage[];
   relatedIssues: RelatedIssue[];
@@ -76,6 +82,11 @@ export function PageViewClient(props: PageViewClientProps) {
     archived,
     canEdit,
     canManage,
+    inheritSpaceAccess,
+    pagePermissions,
+    viewCount,
+    reactions,
+    members,
     hasDraft,
     pages,
     relatedIssues,
@@ -93,8 +104,12 @@ export function PageViewClient(props: PageViewClientProps) {
   const [posting, setPosting] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const issueLookup = React.useMemo(
+    () => new Map(relatedIssues.map((issue) => [issue.key, { title: issue.title, status: issue.status }])),
+    [relatedIssues],
+  );
   const { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
-    useWikiPageContent(contentJson);
+    useWikiPageContent(contentJson, issueLookup);
 
   const addAnchoredComment = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -202,11 +217,14 @@ export function PageViewClient(props: PageViewClientProps) {
         <PageHeader
           title={title}
           meta={
-            version > 0
-              ? hasDraft
-                ? t("metaWithDraft", { editor, updated, version })
-                : t("meta", { editor, updated, version })
-              : t("noContentPublished")
+            <>
+              {version > 0
+                ? hasDraft
+                  ? t("metaWithDraft", { editor, updated, version })
+                  : t("meta", { editor, updated, version })
+                : t("noContentPublished")}
+              {canEdit ? ` · ${t("views", { count: viewCount })}` : null}
+            </>
           }
           actions={
             <PageActionsClient
@@ -216,6 +234,10 @@ export function PageViewClient(props: PageViewClientProps) {
               pageId={pageId}
               archived={archived}
               canEdit={canEdit}
+              canManage={canManage}
+              inheritSpaceAccess={inheritSpaceAccess}
+              pagePermissions={pagePermissions}
+              members={members}
               spaceName={spaceName}
               parents={parents}
             />
@@ -265,7 +287,7 @@ export function PageViewClient(props: PageViewClientProps) {
                   <li key={issue.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
                     <IssueChip issueKey={issue.key} />
                     <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
-                    <StatusLozenge status={issue.status} />
+                    <StatusLozenge category={issue.category} label={issue.statusName} />
                   </li>
                 ))}
               </ul>
@@ -275,6 +297,8 @@ export function PageViewClient(props: PageViewClientProps) {
           </section>
 
           <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
+
+          <PageReactions workspaceId={workspaceId} spaceKey={spaceKey} pageId={pageId} reactions={reactions} />
 
           <WikiPageCommentsSection
             comments={comments}

@@ -326,6 +326,9 @@ jobs:
         run: pnpm build
 
       - name: Start app and worker
+        env:
+          # E2E drives the mock AI server on this same production build.
+          ALLOW_MOCK_API: "1"
         run: |
           nohup pnpm start > /tmp/agile-app.log 2>&1 &
           nohup pnpm worker > /tmp/agile-worker.log 2>&1 &

@@ -8,6 +8,7 @@ import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { BulkActionBar } from "@/components/issues/bulk-action-bar";
 import { type ChildIssue, ChildIssues } from "@/components/issues/child-issues";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import { FieldRow } from "@/components/issues/field-row";
 import { FilterBar, type FilterChip } from "@/components/issues/filter-bar";
 import { InlineTitle } from "@/components/issues/inline-title";
@@ -15,7 +16,7 @@ import { IssueChip } from "@/components/issues/issue-chip";
 import { LinkIssueDialog } from "@/components/issues/link-issue-dialog";
 import { LinkedIssues, type LinkGroup } from "@/components/issues/linked-issues";
 import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
-import { AssigneePicker, ParentPicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
+import { AssigneePicker, ComponentPicker, ParentPicker, ReleasePicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
 import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
 import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
 import { WatchButton, WatcherAvatars } from "@/components/issues/watch-button";
@@ -34,7 +35,11 @@ const childIssues: ChildIssue[] = [
     number: 45,
     title: "Auto-advance the six OTP boxes",
     status: "done",
+    statusName: "Done",
+    category: "done",
     type: "story",
+    typeName: "Story",
+    typeColor: "story",
     points: 3,
     assignee: rafi,
   },
@@ -44,20 +49,56 @@ const childIssues: ChildIssue[] = [
     number: 46,
     title: "Support pasting a full code",
     status: "in_progress",
+    statusName: "In progress",
+    category: "doing",
     type: "task",
+    typeName: "Task",
+    typeColor: "task",
     points: 2,
     assignee: ana,
   },
-  { id: "ch3", projectKey: "ENG", number: 47, title: "Show a generic verification error", status: "todo", type: "bug", points: 1 },
+  {
+    id: "ch3",
+    projectKey: "ENG",
+    number: 47,
+    title: "Show a generic verification error",
+    status: "todo",
+    statusName: "To do",
+    category: "todo",
+    type: "bug",
+    typeName: "Bug",
+    typeColor: "bug",
+    points: 1,
+  },
 ];
 const linkGroups: LinkGroup[] = [
   {
     relation: "blocks",
-    issues: [{ id: "lk1", projectKey: "ENG", number: 41, title: "Rate limit the login code endpoint", status: "todo" }],
+    issues: [
+      {
+        id: "lk1",
+        projectKey: "ENG",
+        number: 41,
+        title: "Rate limit the login code endpoint",
+        status: "todo",
+        statusName: "To do",
+        category: "todo",
+      },
+    ],
   },
   {
     relation: "relates to",
-    issues: [{ id: "lk2", projectKey: "ENG", number: 44, title: "Recovery codes download is blank", status: "done" }],
+    issues: [
+      {
+        id: "lk2",
+        projectKey: "ENG",
+        number: 44,
+        title: "Recovery codes download is blank",
+        status: "done",
+        statusName: "Done",
+        category: "done",
+      },
+    ],
   },
 ];
 
@@ -156,6 +197,24 @@ export default function IssuesShowcase() {
           <PickerRow name={ti("sprint")}>
             <SprintPicker defaultValue="s12" />
           </PickerRow>
+          <PickerRow name={ti("release")}>
+            <ReleasePicker
+              releases={[
+                { id: "r1", name: "v1.0 Launch" },
+                { id: "r2", name: "v1.1" },
+              ]}
+              defaultValue="r1"
+            />
+          </PickerRow>
+          <PickerRow name={ti("component")}>
+            <ComponentPicker
+              components={[
+                { id: "c1", name: "Onboarding" },
+                { id: "c2", name: "Billing" },
+              ]}
+              defaultValue="c1"
+            />
+          </PickerRow>
           <PickerRow name={ti("estimate")}>
             <EstimatePicker defaultValue={5} />
           </PickerRow>
@@ -168,6 +227,108 @@ export default function IssuesShowcase() {
           <PickerRow name={ti("dueDate")}>
             <DueDatePicker defaultValue="2026-12-18" />
           </PickerRow>
+          <PickerRow name="Custom text">
+            <CustomFieldInput
+              field={{
+                id: "f-text",
+                key: "custom-text",
+                label: "Custom text",
+                kind: "text",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value="Demo value"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom number">
+            <CustomFieldInput
+              field={{
+                id: "f-number",
+                key: "custom-number",
+                label: "Custom number",
+                kind: "number",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value={7}
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom select">
+            <CustomFieldInput
+              field={{
+                id: "f-select",
+                key: "custom-select",
+                label: "Custom select",
+                kind: "select",
+                required: false,
+                options: ["Low", "High"],
+                rank: null,
+                archived: false,
+              }}
+              value="Low"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom checkbox">
+            <CustomFieldInput
+              field={{
+                id: "f-check",
+                key: "custom-check",
+                label: "Custom checkbox",
+                kind: "checkbox",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom date">
+            <CustomFieldInput
+              field={{
+                id: "f-date",
+                key: "custom-date",
+                label: "Custom date",
+                kind: "date",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value="2026-12-24"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
+          <PickerRow name="Custom user">
+            <CustomFieldInput
+              field={{
+                id: "f-user",
+                key: "custom-user",
+                label: "Custom user",
+                kind: "user",
+                required: false,
+                options: null,
+                rank: null,
+                archived: false,
+              }}
+              value="u1"
+              people={DEMO_PEOPLE}
+              onChange={() => undefined}
+            />
+          </PickerRow>
         </div>
       </Section>
 
@@ -177,10 +338,11 @@ export default function IssuesShowcase() {
             projectKey="ENG"
             number={38}
             title={t("chipSixBox")}
-            status="in_progress"
+            category="doing"
+            statusName="In progress"
             onClick={() => toast.success(t("openKey", { key: formatIssueKey("ENG", 38) }))}
           />
-          <IssueChip projectKey="ENG" number={44} title={t("chipRecoveryCodes")} status="done" />
+          <IssueChip projectKey="ENG" number={44} title={t("chipRecoveryCodes")} category="done" statusName="Done" />
           <BlockedBadge count={1} onOpen={() => toast.success(t("openBlockers"))} />
           <BlockedBadge count={2} />
           <WatchButton watching={watching} count={3} onToggle={setWatching} />

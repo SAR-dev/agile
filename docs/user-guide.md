@@ -12,6 +12,8 @@ A short walkthrough of the app for people invited to a workspace. No technical b
 
 If you cannot see or do something, ask a workspace owner. Most gaps are about membership or wiki space access.
 
+On top of workspace roles, a project can be **restricted to listed people** with per-project roles: **lead** (administers the project), **member** (works on issues as usual) and **viewer** (can look, cannot change anything). While nobody is listed, every workspace member keeps access as before; workspace owners are always leads. Leads manage the list under **Project settings → Project members**. Unlisted members simply do not see a restricted project.
+
 ## Getting access
 
 The home page at `/` is a public overview of the product with a **Sign in** button; signed-in people skip it and land in their workspaces. This is an invitation-only app. There is no "create account" button. A workspace owner sends an invite by email; open the link, confirm the prefilled email address, choose a name and accept. If you already have an account, sign in first and then accept the invite from the link.
@@ -35,7 +37,7 @@ Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issue
 
 - **Create** from the top bar, a project page, the board's `+ Create`, or `C`. Pick the project, type, summary and description. Press `Ctrl/⌘+Enter` in the summary to create.
 - **Description** is rich text: headings, lists, task lists, quotes, code, tables, links and inline images. Paste or drop images to attach them; they are stored as attachments, not remote image URLs. Edits are kept locally until you press **Save**, and a save against a newer version warns instead of overwriting someone else's change.
-- **Fields** on the right: status, assignee, priority, type, sprint, estimate, labels, due date, parent and watchers. Inline editors save immediately with a confirmation toast.
+- **Fields** on the right: status, assignee, priority, type, sprint, release, component, estimate, labels, due date, parent, watchers — plus any custom fields the project defines (see below). Inline editors save immediately with a confirmation toast.
 - **Attachments** can be dropped anywhere on the issue page or added from the attachment box. Pasted/dropped files upload with a progress indicator; failed uploads can be retried or cancelled. Image attachments have a preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and attached files. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person and add them as a watcher.
 - **Links** relate issues as blocks / is blocked by / relates to / duplicates / is duplicated by. Blocked issues show a badge on cards and rows.
@@ -62,10 +64,32 @@ The app is available in English and Japanese.
 
 ## Boards, backlog and sprints
 
-- **Board** shows the active sprint in three columns (To do, In progress, Done). Drag a card to change its status; cards show key, title, assignee, priority, points and a blocked badge. Quick filters narrow by assignee, label, type, epic and text.
-- **Issues list** is sortable and groupable; use **Columns** to hide fields and **Saved** for built-in filters (My open issues, Blocked, Bugs) or to save your current filter in this browser. To change several issues at once, tick the checkboxes at the start of their rows (or the box in the header to select the whole list); a bar appears where you can change their status or assignee in one step. If some issues cannot be updated, a message tells you how many.
+- **Board** shows the active sprint in your workspace's status columns (To do, In progress, Done by default — owners can add more under **Settings → Statuses**). Drag a card to change its status; cards show key, title, assignee, priority, points and a blocked badge. Quick filters narrow by assignee, label, type, epic and text.
+- **Issues list** is sortable and groupable (by status, assignee, epic, release or component); use **Columns** to hide fields and **Saved** for built-in filters (My open issues, Blocked, Bugs) or to save your current filter to your account — tick **Share with everyone** when saving to make it visible to the whole workspace. To change several issues at once, tick the checkboxes at the start of their rows (or the box in the header to select the whole list); a bar appears where you can change their status or assignee in one step. If some issues cannot be updated, a message tells you how many.
 - **Backlog** shows collapsible sprint sections plus the backlog. Drag rows to reorder or move them; fractional ranks keep the order stable.
-- **Sprints**: owners and members can create, start and complete sprints. Starting a sprint sets its dates and goal; only one sprint per project can be active. Completion lists unfinished issues and moves them to the backlog, another sprint or a new one, and records sprint history. The sprint report shows committed/completed points, carried-over work, scope changes and a burndown chart.
+- **Sprints**: owners and members can create, start and complete sprints. Starting a sprint sets its dates and goal; only one sprint per project can be active. Completion lists unfinished issues and moves them to the backlog, another sprint or a new one, and records sprint history. The sprint report shows committed/completed points, carried-over work, scope changes and a burndown chart. The sprints page also charts **velocity** (points completed per finished sprint) and **cumulative flow** (how many issues sat in each status category over the last 30 days).
+
+## Statuses, types and custom fields
+
+Workspaces and projects adapt without code changes:
+
+- **Statuses** (workspace owners, **Settings → Statuses**): rename, recolor, recategorize and reorder the board columns, or add your own (for example "In review"). Every status belongs to a category — To do, In progress or Done — and boards, sprint completion and reports bucket by category, so "done" always means the Done category. Archiving is blocked while issues still use a status.
+- **Issue types** (owners, **Settings → Issue types**): each type has a color and a _parent rule_ — top-level types (like epics) take no parent, child types sit under them, and subtasks must have a parent, all enforced by the app. The default set is Epic, Story, Task, Bug and Subtask.
+- **Custom fields** (project leads, **Project settings → Custom fields**): text, number, select (with your own options), user, date or checkbox fields, optionally required. Values are edited in the issue's field column and the create dialog, and validated like built-in fields. A field's kind cannot be changed after creation; archiving a field hides it from forms but keeps stored values.
+
+## Releases, components, roadmap and reports
+
+- **Releases and components** (project leads, **Project settings**): a release is a named target with a lifecycle (planned → active → released, or archived) and start/release dates; a component is a sub-area of the product with an optional lead. Assign them to issues from the fields column — they show as columns, filter chips and grouping on the issues list.
+- **Roadmap** (project sidebar): release bars plotted from start to release date with a today marker, issue counts per release, and epic progress (children done). It is read-only; edit releases in project settings.
+- **Dashboard** (workspace sidebar): your open assigned issues, active sprint progress per project, recent activity across the workspace, and your saved views (including ones teammates shared).
+
+## API, webhooks and automations
+
+For owners who connect other tools (all under **Settings**, owners only):
+
+- **API tokens**: mint a token with read-only or read-write scopes for this workspace only; it is shown once, is stored hashed, and revoking it in Settings takes effect immediately. Use it as `Authorization: Bearer agt_…` against `/api/v1/...` — projects, issues (including status transitions), sprints, search and read access to wiki pages. The full contract is generated at `/api/v1/openapi.json`; queries accept the same filters as the issues list plus JQL-lite text (see Search). A read-only token's write attempts are rejected.
+- **Webhooks**: add an endpoint URL and pick events (issue created/updated/status changed, comment added, sprint completed, page published). Deliveries are signed with HMAC-SHA256 (`X-Agile-Signature`), retried with backoff, and listed under Recent deliveries with status and attempts.
+- **Automations**: no-code rules — a trigger (issue created, status changed, assigned, or due-date approaching on a daily scan), JSON conditions over issue fields, and actions (set status or a field including custom fields, assign, comment as the rule owner, or call a webhook). Rules run through the same validation as editing by hand, and automation changes never trigger further rules.
 
 ## Wiki
 
@@ -76,16 +100,20 @@ The app is available in English and Japanese.
 - Format with the toolbar (text styles, lists, links, images, tables) or the selection menu. Insert blocks with **+ Insert**, the `+` at the start of an empty line, or by typing `/` and picking a block — including **Panel** callouts (info, note, success, warning, error).
 - Comments can be attached to selected text (anchored inline comments) or to the page, with replies and resolve. Linking to an issue from a page shows it under the page's **Related issues** and shows the page under **Mentioned in** on the issue.
 - Templates, starred spaces and archive/restore are available from the space and page menus.
+- **Issue chips**: insert a live link to an issue with `/` or the toolbar (search by key or title); it shows the current title and status, and turns muted when the issue is deleted or out of reach. Pasting a bare URL into a page turns it into a link card with the page's title and description.
+- **Page restrictions**: from the page menu, space admins can stop a page inheriting the space's access and grant view/edit to specific people; reactions, view counts for editors and a print view (`…/print`) are on the page menu too.
 
 ## Search and shortcuts
 
 The search page and the `⌘K` palette find issues and pages by the words they contain. Typing a full issue key (`ENG-42`) jumps straight to that issue. Filter by project, space, type, status and assignee; wiki pages you cannot access are never shown. The palette also offers jump actions for projects, spaces and boards.
 
+The query box also understands **JQL-lite** filters mixed with plain words: `key:ENG-42`, `assignee:me` (or a member's name), `status:done`, `category:doing`, `label:urgent`, `sprint:active` (or a sprint name), `type:bug`, `release:` and `component:` by name, `parent:` by key or epic title, `due:overdue` (also `today`, `week`, `none` or a date), and `field_<field key>:<value>` for custom fields — for example `type:bug category:doing assignee:me login`. Words that are not recognized filters fall back to full-text search. Values with spaces can be quoted, like `label:"needs review"`.
+
 ## Notifications and settings
 
-The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 UTC; the timezone field is not yet used for delivery). Under **Settings** (owners only) you rename the workspace and manage members, invites and storage; other members see the workspace name but cannot edit it. **Account → Profile** holds your name and avatar.
+The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 in your timezone). Under **Settings** (owners only) you rename the workspace and manage members, invites and storage; other members see the workspace name but cannot edit it. **Account → Profile** holds your name and avatar.
 
-Project settings cover the project key/name and related configuration; workspace settings are owner-only.
+Project settings cover the project key/name, members and roles, custom fields, releases and components; project leads can administer their project, while workspace settings stay owner-only.
 
 A **system admin** sees every workspace under "Your workspaces", can open any of them, create new workspaces with an owner invite, and has five `/admin` sections: Overview, Users, Workspaces, Health and Announcements. There they can deactivate/reactivate users, revoke sessions, reset 2FA (which disables it so the user re-enrolls), archive/restore workspaces, set attachment quotas and publish banner messages. Announcements are `info`, `warning` or `maintenance`, can have an end time, appear only to signed-in users and cannot be dismissed.
 

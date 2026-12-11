@@ -47,7 +47,11 @@ export function BoardToolbar({ filters, people, labels, epics, currentUserId, on
   const ti = useTranslations("issues");
   const te = useTranslations("enums");
   const selectedPerson = people.find((person) => person.id === filters.assigneeId);
-  const typeLabel = filters.type ? te(TYPE_KEY[filters.type as keyof typeof TYPE_KEY]) : t("any");
+  const typeLabel = filters.type
+    ? filters.type in TYPE_KEY
+      ? te(TYPE_KEY[filters.type as keyof typeof TYPE_KEY])
+      : filters.type.replace(/-/g, " ")
+    : t("any");
   return (
     <div data-slot="board-toolbar" className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
       <div className="relative w-48">

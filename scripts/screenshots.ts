@@ -12,9 +12,17 @@ import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { now } from "../lib/time";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const outputDir = path.join(root, "screenshots");
+const isMobile = process.env.SCREENSHOT_VIEWPORT === "mobile";
+const outputDir = path.join(root, "screenshots", isMobile ? "mobile" : "desktop");
 const port = Number(process.env.SCREENSHOT_PORT ?? 3100);
-const baseUrl = `http://localhost:${port}`;
+/** Comma-separated substrings: only capture routes containing one (local review runs). */
+const only = (process.env.SCREENSHOT_ONLY ?? "")
+  .split(",")
+  .map((part) => part.trim())
+  .filter(Boolean);
+/** Reuse an already-running dev server (two `next dev` instances cannot share one project). */
+const externalBaseUrl = process.env.SCREENSHOT_BASE_URL?.replace(/\/$/, "");
+const baseUrl = externalBaseUrl ?? `http://localhost:${port}`;
 const email = "owner@example.test";
 const loginCode = "424242";
 const inviteToken = "screenshot-invite-token";
@@ -48,6 +56,8 @@ export const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO/epics",
   "/w/demo/p/DEMO/sprints",
   "/w/demo/p/DEMO/sprints/00000000-0000-4000-8000-000000000050",
+  "/w/demo/p/DEMO/roadmap",
+  "/w/demo/dashboard",
   "/w/demo/p/DEMO/settings",
   "/w/demo/issues/DEMO-1",
   "/w/demo/wiki",
@@ -59,9 +69,19 @@ export const ROUTES: readonly string[] = [
   "/w/demo/settings",
   "/w/demo/settings/members",
   "/w/demo/settings/invites",
+  "/w/demo/settings/statuses",
+  "/w/demo/settings/types",
+  "/w/demo/settings/tokens",
+  "/w/demo/settings/webhooks",
+  "/w/demo/settings/automations",
   "/w/demo/settings/storage",
   "/w/demo/settings/ai",
 ];
+
+const selectedRoutes =
+  only.length > 0
+    ? ROUTES.filter((route) => only.some((part) => (part === "ROOT" ? route.split("?")[0] === "/" : route.includes(part))))
+    : ROUTES;
 
 const EXPECTED_ERRORS: Record<string, number> = { "/500": 500 };
 
@@ -130,27 +150,34 @@ async function main() {
 
   // Spawn the Next CLI via node directly: `pnpm`/`next` shims are not directly
   // spawnable on Windows (.cmd) and the binary path works everywhere.
-  const server = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "--port", String(port)], {
-    cwd: root,
-    env: { ...process.env, APP_URL: baseUrl },
-    // detached puts the child in its own process group (killed as a group on Unix);
-    // on Windows it would also pop a console window, so only use it there when hidden.
-    detached: process.platform !== "win32",
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const server = externalBaseUrl
+    ? null
+    : spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "--port", String(port)], {
+        cwd: root,
+        env: { ...process.env, APP_URL: baseUrl },
+        // detached puts the child in its own process group (killed as a group on Unix);
+        // on Windows it would also pop a console window, so only use it there when hidden.
+        detached: process.platform !== "win32",
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
   let serverLog = "";
-  server.stdout?.on("data", (chunk: Buffer) => {
+  server?.stdout?.on("data", (chunk: Buffer) => {
     serverLog += chunk.toString();
   });
-  server.stderr?.on("data", (chunk: Buffer) => {
+  server?.stderr?.on("data", (chunk: Buffer) => {
     serverLog += chunk.toString();
   });
 
   try {
     await waitForServer();
     const browser = await chromium.launch({ headless: true });
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+    const context = await browser.newContext({
+      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      deviceScaleFactor: 1,
+      isMobile,
+      hasTouch: isMobile,
+    });
 
     const login = await context.request.post(`${baseUrl}/api/auth/verify-code`, {
       data: { email, code: loginCode },
@@ -159,15 +186,29 @@ async function main() {
     if (!login.ok()) throw new Error(`Could not create screenshot session: ${await login.text()}`);
 
     const page = await context.newPage();
+    // The marketing landing page only renders for signed-out visitors (signed-in
+    // users are redirected to their workspaces), so capture "/" without a session.
+    const landingContext = await browser.newContext({
+      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      deviceScaleFactor: 1,
+      isMobile,
+      hasTouch: isMobile,
+    });
+    const landingPage = await landingContext.newPage();
     const results: { route: string; file: string; status: number }[] = [];
     const failures: { route: string; error: string }[] = [];
 
-    for (const [index, route] of ROUTES.entries()) {
+    for (const [index, route] of selectedRoutes.entries()) {
+      const capturePage = route.split("?")[0] === "/" ? landingPage : page;
       try {
-        const response = await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
-        await page.waitForTimeout(150);
+        const response = await capturePage.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
+        // Let streaming segments finish so skeletons don't leak into captures.
+        await capturePage
+          .waitForFunction(() => document.querySelectorAll('[aria-busy="true"]').length === 0, undefined, { timeout: 15_000 })
+          .catch(() => undefined);
+        await capturePage.waitForTimeout(300);
         const file = filename(route, index);
-        await page.screenshot({ path: path.join(outputDir, file), fullPage: true });
+        await capturePage.screenshot({ path: path.join(outputDir, file), fullPage: true });
         results.push({ route, file, status: response?.status() ?? 0 });
       } catch (error) {
         failures.push({ route, error: error instanceof Error ? error.message : String(error) });
@@ -177,7 +218,7 @@ async function main() {
     await writeFile(path.join(outputDir, "report.json"), JSON.stringify({ results, failures }, null, 2));
     console.table(results.map(({ route, status, file }) => ({ route, status, file })));
     if (failures.length) console.error("Failed routes:", failures);
-    console.log(`Screenshots written to ${path.relative(root, outputDir)} (${results.length}/${ROUTES.length})`);
+    console.log(`Screenshots written to ${path.relative(root, outputDir)} (${results.length}/${selectedRoutes.length})`);
     await browser.close();
     if (failures.length || results.some((row) => row.status >= 400 && row.status !== (EXPECTED_ERRORS[row.route] ?? 0))) {
       process.exitCode = 1;
@@ -187,7 +228,7 @@ async function main() {
     console.error(serverLog.slice(-4000));
     process.exitCode = 1;
   } finally {
-    if (server.pid) {
+    if (server?.pid) {
       try {
         if (process.platform === "win32") {
           // Negative-pid process-group kill is not supported on Windows; kill the tree instead.

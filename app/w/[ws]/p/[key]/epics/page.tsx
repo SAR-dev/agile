@@ -40,16 +40,19 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
   const assigneeId = str(a.id) || str(r.assigneeId);
-  const type = str(r.type);
-  const status = str(r.status);
   const priority = str(r.priority);
   return {
     id: str(r.id),
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
     title: str(r.title, labels.untitled),
-    type: type === "story" || type === "bug" || type === "epic" ? type : "task",
-    status: status === "in_progress" || status === "done" ? status : "todo",
+    type: issue.type,
+    typeName: issue.typeName,
+    typeColor: issue.typeColor,
+    typeParentRule: issue.typeParentRule,
+    status: issue.status,
+    statusName: issue.statusName,
+    category: issue.category,
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
@@ -88,8 +91,8 @@ export default async function EpicsPage({ params }: Props) {
   const epics = [...byEpic.entries()].map(([title, children], index) => ({
     title,
     children,
-    number: issues.find((issue) => issue.type === "epic" && issue.title === title)?.number ?? 100 + index,
-    owner: issues.find((issue) => issue.type === "epic" && issue.title === title)?.assignee ?? null,
+    number: issues.find((issue) => issue.typeParentRule === "none" && issue.title === title)?.number ?? 100 + index,
+    owner: issues.find((issue) => issue.typeParentRule === "none" && issue.title === title)?.assignee ?? null,
     childDone: children.filter((issue) => issue.status === "done").length,
     childTotal: children.length,
   }));

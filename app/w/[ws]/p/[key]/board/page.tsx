@@ -11,6 +11,7 @@ import * as projectService from "@/lib/projects/service";
 import { getActiveSprint, listForProject } from "@/lib/sprints/queries";
 import { daysUntil } from "@/lib/time";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { BoardContent, type IssueView } from "./board-client";
 
 type Props = {
@@ -44,8 +45,6 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
   const a = row(r.assignee);
   const keyMatch = /^([A-Z][A-Z0-9]{1,9})-(\d+)$/.exec(str(r.key));
   const assigneeId = str(a.id) || str(r.assigneeId);
-  const type = str(r.type);
-  const status = str(r.status);
   const priority = str(r.priority);
   const rawLabels = Array.isArray(r.labels) ? r.labels : Array.isArray(r.labelNames) ? r.labelNames : [];
   const labelNames = rawLabels.map((label) => (typeof label === "string" ? label : str(row(label).name))).filter(Boolean);
@@ -54,8 +53,13 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     projectKey: str(r.projectKey) || keyMatch?.[1] || "",
     number: count(r.number) || Number(keyMatch?.[2] ?? 0),
     title: str(r.title, labels.untitled),
-    type: type === "story" || type === "bug" || type === "epic" ? type : "task",
-    status: status === "in_progress" || status === "done" ? status : "todo",
+    type: issue.type,
+    typeName: issue.typeName,
+    typeColor: issue.typeColor,
+    typeParentRule: issue.typeParentRule,
+    status: issue.status,
+    statusName: issue.statusName,
+    category: issue.category,
     priority: priority === "highest" || priority === "high" || priority === "low" ? priority : "medium",
     assignee: assigneeId ? { id: assigneeId, name: str(a.name, str(r.assigneeName, labels.unassigned)) } : null,
     points: count(r.estimate ?? r.points),
@@ -75,10 +79,11 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [issueRows, sprint, sprintRows] = await Promise.all([
+  const [issueRows, sprint, sprintRows, workspaceStatuses] = await Promise.all([
     listIssues(ctx, workspace.id, project.key),
     getActiveSprint(ctx, workspace.id, project.key),
     listForProject(ctx, workspace.id, project.key),
+    listStatuses(ctx, workspace.id),
   ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const [t, nav, ti, tc, locale] = await Promise.all([
@@ -146,6 +151,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
           workspaceId={workspace.id}
           projectKey={project.key}
           issues={issues}
+          statuses={workspaceStatuses}
           people={people}
           labels={labels}
           currentUserId={ctx.userId}

@@ -32,6 +32,11 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().default("Agile <no-reply@example.test>"),
+  // Optional single OIDC provider for SSO (Phase 12). All three must be set
+  // or SSO is disabled; linking/JIT rules live in lib/auth/oidc.ts.
+  OIDC_ISSUER_URL: z.string().url().optional(),
+  OIDC_CLIENT_ID: z.string().min(1).optional(),
+  OIDC_CLIENT_SECRET: z.string().min(1).optional(),
   RUSTFS_ENDPOINT: z.string().default("http://localhost:9000"),
   // What the browser is handed in a presigned URL. Same as the server endpoint
   // unless a public one is configured (the `files.` subdomain in production); it

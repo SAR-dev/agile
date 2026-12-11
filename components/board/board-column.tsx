@@ -4,19 +4,19 @@ import { useDroppable } from "@dnd-kit/core";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
-import type { StatusKey } from "@/components/ui/lozenge";
+import type { StatusCategory } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
-const STATUS_BAR: Record<StatusKey, string> = {
+const STATUS_BAR: Record<StatusCategory, string> = {
   todo: "border-status-todo-bar",
-  in_progress: "border-status-progress-bar",
+  doing: "border-status-progress-bar",
   done: "border-status-done-bar",
 };
 
 type BoardColumnProps = {
   id: string;
   name: string;
-  status: StatusKey;
+  category: StatusCategory;
   count?: number;
   points?: number;
   children?: React.ReactNode;
@@ -25,13 +25,13 @@ type BoardColumnProps = {
 };
 
 /** Column with a 3px status stripe, count/points, droppable card list and dashed Create. */
-function BoardColumn({ id, name, status, count, points, children, onCreate, className }: BoardColumnProps) {
+function BoardColumn({ id, name, category, count, points, children, onCreate, className }: BoardColumnProps) {
   const t = useTranslations("board");
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (
     <section data-slot="board-column" className={cn("flex min-w-64 flex-1 flex-col gap-2.5", className)}>
-      <div className={cn("flex items-center gap-2 border-t-[3px] pt-2 text-xs", STATUS_BAR[status])}>
+      <div className={cn("flex items-center gap-2 border-t-[3px] pt-2 text-xs", STATUS_BAR[category])}>
         <span className="font-semibold">{name}</span>
         <span className="text-muted-foreground">{count ?? 0}</span>
         <div className="flex-1" />

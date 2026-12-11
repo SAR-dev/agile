@@ -57,7 +57,25 @@ const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
   if (tag === "div") {
-    // Panels are the only allowed divs: `<div data-panel="<kind>">` with an
+    if (element.hasAttribute("data-link-embed")) {
+      // Link embed cards are the other allowed divs: keep only the validated
+      // target URL, force the class, and let the generic rules below handle
+      // the anchor/image/spans inside.
+      const url = element.getAttribute("data-url") ?? "";
+      if (!/^https?:\/\//i.test(url) || /:\/\/(?:[^/?#]*@)/.test(url)) {
+        sanitizeElementChildren(element, document);
+        element.replaceWith(...Array.from(element.children));
+        return;
+      }
+      element.setAttribute("class", "wiki-link-embed");
+      for (const attr of Array.from(element.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (!["class", "data-link-embed", "data-url"].includes(name)) element.removeAttribute(attr.name);
+      }
+      sanitizeElementChildren(element, document);
+      return;
+    }
+    // Panels are the only other allowed divs: `<div data-panel="<kind>">` with an
     // allowlisted kind. Anything else is unwrapped, keeping its children.
     if (!isPanelKind(element.getAttribute("data-panel"))) {
       sanitizeElementChildren(element, document);
@@ -65,6 +83,46 @@ function sanitizeElement(element: Element, document: Document): void {
       return;
     }
     element.setAttribute("class", "wiki-panel");
+  }
+  if (tag === "span") {
+    // Issue chips are the only allowed spans: the outer chip keeps validated
+    // data attributes, its key/title sub-spans keep their class. Anything else
+    // is unwrapped, keeping its children.
+    const cls = element.getAttribute("class") ?? "";
+    const isChip = element.hasAttribute("data-issue");
+    const isChipPart =
+      element.parentElement?.hasAttribute("data-issue") === true && (cls === "issue-chip-key" || cls === "issue-chip-title");
+    const isEmbedPart =
+      element.closest("[data-link-embed]") !== null &&
+      ["wiki-link-embed-link", "wiki-link-embed-body", "wiki-link-embed-title", "wiki-link-embed-desc", "wiki-link-embed-host"].includes(
+        cls,
+      );
+    if (!isChip && !isChipPart && !isEmbedPart) {
+      sanitizeElementChildren(element, document);
+      element.replaceWith(...Array.from(element.children));
+      return;
+    }
+    if (isChip) {
+      const projectKey = element.getAttribute("data-project-key") ?? "";
+      const number = element.getAttribute("data-number") ?? "";
+      if (!/^[A-Z][A-Z0-9]{0,9}$/.test(projectKey) || !/^\d+$/.test(number)) {
+        sanitizeElementChildren(element, document);
+        element.replaceWith(...Array.from(element.children));
+        return;
+      }
+      element.setAttribute("class", "issue-chip");
+      const status = element.getAttribute("data-status");
+      if (status !== "todo" && status !== "in_progress" && status !== "done") element.removeAttribute("data-status");
+    } else {
+      element.setAttribute("class", cls);
+    }
+    for (const attr of Array.from(element.attributes)) {
+      const name = attr.name.toLowerCase();
+      const allowed = isChip ? ["class", "data-issue", "data-project-key", "data-number", "data-status"].includes(name) : name === "class";
+      if (!allowed) element.removeAttribute(attr.name);
+    }
+    sanitizeElementChildren(element, document);
+    return;
   }
   if (!ALLOWED_TAGS.has(tag)) {
     // Unknown container: unwrap it, keeping the (sanitized) children.

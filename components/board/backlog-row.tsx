@@ -6,8 +6,8 @@ import { GripVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
-import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
-import { type StatusKey, StatusLozenge } from "@/components/ui/lozenge";
+import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
+import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 
 type BacklogRowProps = {
@@ -15,9 +15,12 @@ type BacklogRowProps = {
   projectKey: string;
   number: number;
   title: string;
-  type: IssueType;
+  type: string;
+  typeColor?: string;
+  typeName?: string;
   priority: Priority;
-  status: StatusKey;
+  category: StatusCategory;
+  statusName?: string;
   points?: number | null;
   assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
   selected?: boolean;
@@ -33,8 +36,11 @@ function BacklogRow({
   number,
   title,
   type,
+  typeColor,
+  typeName,
   priority,
-  status,
+  category,
+  statusName,
   points,
   assignee,
   selected,
@@ -72,12 +78,12 @@ function BacklogRow({
         onCheckedChange={(checked) => onSelectChange?.(checked === true)}
         aria-label={t("selectNamed", { label: `${projectKey}-${number}` })}
       />
-      <TypeDot type={type} />
+      <TypeDot type={type} color={typeColor} label={typeName} />
       <IssueKey projectKey={projectKey} number={number} />
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary">
         {title}
       </button>
-      <StatusLozenge status={status} />
+      <StatusLozenge category={category} label={statusName} />
       <PriorityIcon priority={priority} />
       {points != null ? <span className="text-xs text-muted-foreground">{points}</span> : null}
       {assignee ? <UserAvatar id={assignee.id} name={assignee.name} src={assignee.avatarUrl} className="size-5" /> : null}

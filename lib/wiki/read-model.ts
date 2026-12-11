@@ -3,13 +3,15 @@ import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { projects, stars } from "@/db/schema/projects";
-import { pageDrafts, pageIssueRefs, pages, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
+import { pageDailyViews, pageDrafts, pageIssueRefs, pagePermissions, pages, pageVersions, spaceMembers, spaces } from "@/db/schema/wiki";
+import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx, can, effectiveSpaceAccess, type Resource } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can, type Resource } from "@/lib/permissions/can";
 import { issueRefsFromJson } from "./content";
-import { spaceResource } from "./shared";
-import type { MyDraftView, PageBacklinkView, PageView, RecentPageView, RelatedIssue } from "./types";
+import { pageReactionCounts } from "./reactions";
+import { pageAccessOf, resolvePageAccess, spaceResource } from "./shared";
+import type { MyDraftView, PageBacklinkView, PagePermissionView, PageView, RecentPageView, RelatedIssue } from "./types";
 
 export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<PageView> {
   const row = await one(
@@ -32,8 +34,36 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
       .limit(1),
   );
   if (!row) throw new NotFoundError("Page not found");
-  const resource: Resource = { workspaceId, space: spaceResource({ defaultAccess: row.spaceDefaultAccess }, row.memberAccess) };
+  const pageAccess = await resolvePageAccess(ctx, workspaceId, { defaultAccess: row.spaceDefaultAccess }, row.memberAccess, row.p);
+  const resource: Resource = { workspaceId, space: spaceResource({ defaultAccess: row.spaceDefaultAccess }, row.memberAccess), pageAccess };
   assertCan(ctx, "page:view", resource);
+
+  // Count this view against today's bucket (no per-user tracking), then total it.
+  const today = new Date().toISOString().slice(0, 10);
+  await db
+    .insert(pageDailyViews)
+    .values({ pageId: row.p.id, day: today, views: 1 })
+    .onConflictDoUpdate({ target: [pageDailyViews.pageId, pageDailyViews.day], set: { views: sql`${pageDailyViews.views} + 1` } });
+  const [sumRow] = await db
+    .select({ total: sql<number>`coalesce(sum(${pageDailyViews.views}), 0)::int` })
+    .from(pageDailyViews)
+    .where(eq(pageDailyViews.pageId, row.p.id));
+  const viewCount = sumRow?.total ?? 0;
+  const reactions = await pageReactionCounts(row.p.id, ctx.userId);
+
+  // Restrictions are manageable by space admins; expose current grants only to them.
+  let pagePermissionsList: PagePermissionView[] = [];
+  if (can(ctx, "space:access", resource)) {
+    const grants = await db
+      .select({ userId: pagePermissions.userId, name: users.name, email: users.email, access: pagePermissions.access })
+      .from(pagePermissions)
+      .innerJoin(users, eq(users.id, pagePermissions.userId))
+      .where(eq(pagePermissions.pageId, row.p.id))
+      .orderBy(users.name);
+    pagePermissionsList = grants.filter(
+      (g): g is PagePermissionView & { access: "view" | "edit" } => g.access === "view" || g.access === "edit",
+    );
+  }
 
   // Walk the parent chain for the breadcrumb (wiki trees are shallow).
   const ancestors: { id: string; title: string }[] = [];
@@ -64,9 +94,17 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
   let related: RelatedIssue[] = [];
   if (refs.length) {
     const rows = await db
-      .select({ projectKey: projects.key, number: issues.number, title: issues.title, status: issues.status })
+      .select({
+        projectKey: projects.key,
+        number: issues.number,
+        title: issues.title,
+        statusKey: ST.key,
+        statusName: ST.name,
+        category: ST.category,
+      })
       .from(issues)
       .innerJoin(projects, eq(projects.id, issues.projectId))
+      .innerJoin(ST, eq(ST.id, issues.statusId))
       .where(
         and(
           eq(projects.workspaceId, workspaceId),
@@ -79,7 +117,9 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
       projectKey: r.projectKey,
       number: r.number,
       title: r.title,
-      status: r.status,
+      status: r.statusKey,
+      statusName: r.statusName,
+      category: r.category,
     }));
   }
 
@@ -98,6 +138,10 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
     ancestors,
     issueRefs: refs,
     issues: related,
+    inheritSpaceAccess: row.p.inheritSpaceAccess,
+    pagePermissions: pagePermissionsList,
+    viewCount,
+    reactions,
   };
 }
 
@@ -110,16 +154,19 @@ export async function recentPages(ctx: Ctx, workspaceId: string, limit = 8): Pro
       spaceKey: spaces.key,
       spaceName: spaces.name,
       title: pages.title,
-      contentText: pages.contentText,
+      excerpt: sql<string | null>`left(${pages.contentText}, 140)`,
       editorId: users.id,
       editorName: users.name,
       updatedAt: pages.updatedAt,
       defaultAccess: spaces.defaultAccess,
       memberAccess: spaceMembers.access,
+      inheritSpaceAccess: pages.inheritSpaceAccess,
+      grantAccess: pagePermissions.access,
     })
     .from(pages)
     .innerJoin(spaces, eq(spaces.id, pages.spaceId))
     .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
+    .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)))
     .leftJoin(pageVersions, eq(pageVersions.id, pages.currentVersionId))
     .leftJoin(users, eq(users.id, pageVersions.authorId))
     .where(and(eq(spaces.workspaceId, workspaceId), isNull(spaces.archivedAt), isNull(pages.deletedAt), sql`${pages.archivedAt} is null`))
@@ -128,7 +175,12 @@ export async function recentPages(ctx: Ctx, workspaceId: string, limit = 8): Pro
   return rows
     .filter(
       (row) =>
-        effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource({ defaultAccess: row.defaultAccess }, row.memberAccess) }) !== "none",
+        pageAccessOf(ctx, workspaceId, {
+          space: { defaultAccess: row.defaultAccess },
+          memberAccess: row.memberAccess,
+          inheritSpaceAccess: row.inheritSpaceAccess,
+          grantAccess: row.grantAccess,
+        }) !== "none",
     )
     .map((row) => ({
       id: row.id,
@@ -136,7 +188,7 @@ export async function recentPages(ctx: Ctx, workspaceId: string, limit = 8): Pro
       spaceKey: row.spaceKey,
       spaceName: row.spaceName,
       title: row.title,
-      excerpt: row.contentText ? row.contentText.slice(0, 140) : null,
+      excerpt: row.excerpt,
       editorId: row.editorId ?? null,
       editorName: row.editorName ?? null,
       updatedAt: row.updatedAt.toISOString(),
@@ -182,14 +234,14 @@ export async function starredSpaceIds(ctx: Ctx, workspaceId: string): Promise<st
 }
 
 export async function issueBacklinks(ctx: Ctx, workspaceId: string, issueId: string): Promise<PageBacklinkView[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
   const [issue] = await db
-    .select({ id: issues.id })
+    .select({ id: issues.id, projectId: issues.projectId })
     .from(issues)
     .innerJoin(projects, eq(issues.projectId, projects.id))
     .where(and(eq(issues.id, issueId), eq(projects.workspaceId, workspaceId)))
     .limit(1);
   if (!issue) throw new NotFoundError("Issue not found");
+  assertCan(ctx, "issue:view", { workspaceId, projectId: issue.projectId });
   const rows = await db
     .select({
       pageId: pages.id,
@@ -197,13 +249,24 @@ export async function issueBacklinks(ctx: Ctx, workspaceId: string, issueId: str
       spaceKey: spaces.key,
       defaultAccess: spaces.defaultAccess,
       memberAccess: spaceMembers.access,
+      inheritSpaceAccess: pages.inheritSpaceAccess,
+      grantAccess: pagePermissions.access,
     })
     .from(pageIssueRefs)
     .innerJoin(pages, eq(pageIssueRefs.pageId, pages.id))
     .innerJoin(spaces, eq(pages.spaceId, spaces.id))
     .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
+    .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)))
     .where(and(eq(pageIssueRefs.issueId, issueId), isNull(pages.deletedAt), isNull(pages.archivedAt)));
   return rows
-    .filter((row) => can(ctx, "page:view", { workspaceId, space: { defaultAccess: row.defaultAccess, memberAccess: row.memberAccess } }))
+    .filter(
+      (row) =>
+        pageAccessOf(ctx, workspaceId, {
+          space: { defaultAccess: row.defaultAccess },
+          memberAccess: row.memberAccess,
+          inheritSpaceAccess: row.inheritSpaceAccess,
+          grantAccess: row.grantAccess,
+        }) !== "none",
+    )
     .map((row) => ({ pageId: row.pageId, spaceKey: row.spaceKey, title: row.title }));
 }

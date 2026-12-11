@@ -70,8 +70,8 @@ export function SpaceOverviewClient({
     }
     setCreating(true);
     const result = await createPageAction({ workspaceId, spaceKey, title, parentId: null });
-    setCreating(false);
     if (!result.ok) {
+      setCreating(false);
       toast.error(result.error.message);
       return;
     }

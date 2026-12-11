@@ -1,0 +1,146 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { BlockedBadge } from "@/components/issues/blocked-badge";
+import { toPriority } from "@/components/issues/pickers/types";
+import { UserAvatar } from "@/components/ui/avatar";
+import { Checkbox } from "@/components/ui/checkbox";
+import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
+import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { IssueRow } from "./issues-client";
+
+export type IssueGroup = { label: string; issues: IssueRow[] };
+
+type Props = {
+  groups: IssueGroup[];
+  groupBy: string;
+  colSpan: number;
+  show: (column: string) => boolean;
+  selected: string[];
+  sortedIds: string[];
+  onToggleSelectAll: (checked: boolean) => void;
+  onToggleSelect: (id: string, checked: boolean) => void;
+  onOpen: (issue: IssueRow) => void;
+};
+
+/** The issues table: header row, group bands and one row per issue. */
+export function IssuesTable({ groups, groupBy, colSpan, show, selected, sortedIds, onToggleSelectAll, onToggleSelect, onOpen }: Props) {
+  const t = useTranslations("issuesPage");
+  const ti = useTranslations("issues");
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-8">
+            <Checkbox
+              aria-label={t("selectAll")}
+              checked={sortedIds.length > 0 && selected.length === sortedIds.length}
+              onCheckedChange={(value) => onToggleSelectAll(value === true)}
+            />
+          </TableHead>
+          {show("Key") ? <TableHead>{t("columnKey")}</TableHead> : null}
+          {show("Title") ? <TableHead>{t("columnSummary")}</TableHead> : null}
+          {show("Type") ? <TableHead>{t("columnType")}</TableHead> : null}
+          {show("Status") ? <TableHead>{t("columnStatus")}</TableHead> : null}
+          {show("Priority") ? <TableHead>{t("columnPriority")}</TableHead> : null}
+          {show("Assignee") ? <TableHead>{t("columnAssignee")}</TableHead> : null}
+          {show("Sprint") ? <TableHead>{t("columnSprint")}</TableHead> : null}
+          {show("Release") ? <TableHead>{t("columnRelease")}</TableHead> : null}
+          {show("Component") ? <TableHead>{t("columnComponent")}</TableHead> : null}
+          {show("Points") ? <TableHead>{t("columnPoints")}</TableHead> : null}
+          {show("Labels") ? <TableHead>{t("columnLabels")}</TableHead> : null}
+          {show("Updated") ? <TableHead>{t("columnUpdated")}</TableHead> : null}
+        </TableRow>
+      </TableHeader>
+      {groups.map((group) => (
+        <TableBody key={group.label}>
+          {groupBy !== "None" ? (
+            <TableRow className="bg-muted/60">
+              <TableCell colSpan={colSpan} className="font-semibold capitalize text-foreground">
+                {group.label}
+              </TableCell>
+            </TableRow>
+          ) : null}
+          {group.issues.map((issue) => (
+            <TableRow
+              key={issue.id}
+              onClick={() => onOpen(issue)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") onOpen(issue);
+              }}
+              tabIndex={0}
+              aria-label={ti("openIssue", { key: issue.key, title: issue.title })}
+              className="cursor-pointer"
+            >
+              <TableCell onClick={(event) => event.stopPropagation()}>
+                <Checkbox
+                  aria-label={t("selectIssue", { key: issue.key })}
+                  checked={selected.includes(issue.id)}
+                  onCheckedChange={(value) => onToggleSelect(issue.id, value === true)}
+                />
+              </TableCell>
+              {show("Key") ? (
+                <TableCell>
+                  <button type="button" onClick={() => onOpen(issue)} className="text-left hover:text-primary">
+                    <IssueKey projectKey={issue.projectKey} number={issue.number} />
+                  </button>
+                </TableCell>
+              ) : null}
+              {show("Title") ? (
+                <TableCell className="max-w-72">
+                  <span className="flex max-w-full items-center gap-1.5">
+                    <span className="min-w-0 truncate">{issue.title}</span>
+                    <BlockedBadge count={issue.blocked ? 1 : 0} />
+                  </span>
+                </TableCell>
+              ) : null}
+              {show("Type") ? (
+                <TableCell>
+                  <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
+                </TableCell>
+              ) : null}
+              {show("Status") ? (
+                <TableCell>
+                  <StatusLozenge category={issue.category} label={issue.statusName} />
+                </TableCell>
+              ) : null}
+              {show("Priority") ? (
+                <TableCell>
+                  <PriorityIcon priority={toPriority(issue.priority)} />
+                </TableCell>
+              ) : null}
+              {show("Assignee") ? (
+                <TableCell>
+                  {issue.assignee ? (
+                    <span className="flex items-center gap-1.5">
+                      <UserAvatar id={issue.assignee.id} name={issue.assignee.name} className="size-5" />
+                      <span className="truncate">{issue.assignee.name}</span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+              ) : null}
+              {show("Sprint") ? <TableCell className="text-xs text-muted-foreground">{issue.sprintName ?? "—"}</TableCell> : null}
+              {show("Release") ? <TableCell className="text-xs text-muted-foreground">{issue.releaseName ?? "—"}</TableCell> : null}
+              {show("Component") ? <TableCell className="text-xs text-muted-foreground">{issue.componentName ?? "—"}</TableCell> : null}
+              {show("Points") ? <TableCell className="font-mono text-xs">{issue.points ?? "—"}</TableCell> : null}
+              {show("Labels") ? (
+                <TableCell>
+                  <span className="flex gap-1" title={issue.labels.map((label) => label.name).join(", ")}>
+                    {issue.labels.slice(0, 1).map((label) => (
+                      <Lozenge key={label.id}>{label.name}</Lozenge>
+                    ))}
+                    {issue.labels.length > 1 ? <Lozenge>+{issue.labels.length - 1}</Lozenge> : null}
+                  </span>
+                </TableCell>
+              ) : null}
+              {show("Updated") ? <TableCell className="text-xs text-muted-foreground">{issue.updatedAt}</TableCell> : null}
+            </TableRow>
+          ))}
+        </TableBody>
+      ))}
+    </Table>
+  );
+}

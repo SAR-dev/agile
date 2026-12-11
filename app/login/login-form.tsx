@@ -22,8 +22,8 @@ function LoginForm({ notice, next }: { notice?: string; next?: string | null }) 
     if (!value) return;
     setPending(true);
     const result = await postJson<{ message: string }>("/api/auth/login-code", { email: value });
-    setPending(false);
     if (!result.ok) {
+      setPending(false);
       setMessage(result.error.code === "rate_limited" ? t("codeRateLimited") : t("codeSendFailed"));
       return;
     }

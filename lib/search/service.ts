@@ -3,10 +3,16 @@ import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
+import { sprints as S } from "@/db/schema/sprints";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
+import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
+import { typesByKey } from "@/lib/workspaces/issue-types";
+import type { StatusCategory } from "@/lib/workspaces/statuses";
+import { parsedConditions } from "./conditions";
+import { parseSearchQuery } from "./query";
 
 /** URL-driven filters shared by the search page and the command palette. */
 export type SearchFilters = {
@@ -27,16 +33,19 @@ export type SearchInput = {
   pageLimit?: number;
 };
 
-type IssueRow = typeof I.$inferSelect;
-
 export type IssueHit = {
   id: string;
   projectKey: string;
   number: number;
   key: string;
   title: string;
-  status: IssueRow["status"];
-  type: IssueRow["type"];
+  status: string;
+  statusName: string;
+  category: StatusCategory;
+  /** Issue type key (stable slug). */
+  type: string;
+  typeName: string;
+  typeColor: string;
   assignee: { id: string; name: string } | null;
   projectName: string;
   snippet: string;
@@ -61,12 +70,10 @@ export type PaletteData = {
   projects: { key: string; name: string }[];
   people: { id: string; name: string }[];
   firstProjectKey: string | null;
-  issues: { id: string; key: string; title: string; status: IssueRow["status"] }[];
+  issues: { id: string; key: string; title: string; status: string }[];
   pages: { id: string; title: string; spaceKey: string }[];
 };
 
-const ISSUE_TYPES = ["epic", "story", "task", "bug", "subtask"] as const;
-const ISSUE_STATUSES = ["todo", "in_progress", "done"] as const;
 const MAX_TERMS = 8;
 const MAX_TERM_LENGTH = 40;
 const SNIPPET_LENGTH = 160;
@@ -155,26 +162,42 @@ export async function globalSearch(
 ): Promise<{ issues: IssueHit[]; pages: PageHit[] }> {
   assertCan(ctx, "issue:view", { workspaceId });
   const q = (input.q ?? "").trim();
+  const parsed = parseSearchQuery(q);
+  const text = parsed.text;
   const filters = input.filters ?? {};
   const owner = isOwnerIn(ctx, workspaceId);
 
   const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
-  if (q) issueConditions.push(issueMatchSql(q));
-  if (filters.project) issueConditions.push(eq(P.key, filters.project));
-  if (filters.type && (ISSUE_TYPES as readonly string[]).includes(filters.type)) {
-    issueConditions.push(eq(I.type, filters.type as (typeof ISSUE_TYPES)[number]));
+  // Restricted projects (Phase 11) stay invisible to unlisted members.
+  if (!owner) {
+    issueConditions.push(
+      sql`(not exists (select 1 from "project_members" r where r.project_id = ${I.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${I.projectId} and pm.user_id = ${ctx.userId}))`,
+    );
   }
-  if (filters.status && (ISSUE_STATUSES as readonly string[]).includes(filters.status)) {
-    issueConditions.push(eq(I.status, filters.status as (typeof ISSUE_STATUSES)[number]));
+  if (text) issueConditions.push(issueMatchSql(text));
+  issueConditions.push(...(await parsedConditions(ctx, workspaceId, parsed)));
+  if (filters.project) issueConditions.push(eq(P.key, filters.project));
+  if (filters.type) {
+    const byKey = await typesByKey(workspaceId);
+    const found = byKey.get(filters.type);
+    issueConditions.push(found ? eq(I.typeId, found.id) : sql`false`);
+  }
+  if (filters.status) {
+    issueConditions.push(eq(ST.key, filters.status));
   }
   if (filters.assignee && UUID.test(filters.assignee)) issueConditions.push(eq(I.assigneeId, filters.assignee));
 
   const pageConditions: (SQL | undefined)[] = [eq(SP.workspaceId, workspaceId), isNull(SP.archivedAt), isNull(PG.deletedAt)];
-  if (!owner) pageConditions.push(sql`coalesce(${SM.access}, ${SP.defaultAccess}) <> 'none'`);
+  if (!owner) {
+    // Inherited pages follow space access; restricted pages need a grant row.
+    pageConditions.push(
+      sql`((${PG.inheritSpaceAccess} AND coalesce(${SM.access}, ${SP.defaultAccess}) <> 'none') OR EXISTS (SELECT 1 FROM "page_permissions" pp WHERE pp.page_id = ${PG.id} AND pp.user_id = ${ctx.userId} AND pp.access <> 'none'))`,
+    );
+  }
   if (q) pageConditions.push(pageMatchSql(q));
   if (filters.space) pageConditions.push(eq(SP.key, filters.space));
 
-  const issueOrder = q ? [issueRankSql(q), desc(I.updatedAt)] : [desc(I.updatedAt)];
+  const issueOrder = text ? [issueRankSql(text), desc(I.updatedAt)] : [desc(I.updatedAt)];
   const pageOrder = q ? [pageRankSql(q), desc(PG.updatedAt)] : [desc(PG.updatedAt)];
 
   const [issueRows, pageRows] = await Promise.all([
@@ -183,8 +206,12 @@ export async function globalSearch(
         id: I.id,
         number: I.number,
         title: I.title,
-        status: I.status,
-        type: I.type,
+        status: ST.key,
+        statusName: ST.name,
+        category: ST.category,
+        type: IT.key,
+        typeName: IT.name,
+        typeColor: IT.color,
         assigneeId: I.assigneeId,
         updatedAt: I.updatedAt,
         descriptionText: I.descriptionText,
@@ -194,6 +221,9 @@ export async function globalSearch(
       })
       .from(I)
       .innerJoin(P, eq(I.projectId, P.id))
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .innerJoin(IT, eq(IT.id, I.typeId))
+      .leftJoin(S, eq(S.id, I.sprintId))
       .leftJoin(U, eq(U.id, I.assigneeId))
       .where(and(...issueConditions))
       .orderBy(...issueOrder)
@@ -229,10 +259,14 @@ export async function globalSearch(
       key: formatIssueKey(row.projectKey, row.number),
       title: row.title,
       status: row.status,
+      statusName: row.statusName,
+      category: row.category,
       type: row.type,
+      typeName: row.typeName,
+      typeColor: row.typeColor,
       assignee: row.assigneeId && row.assigneeName ? { id: row.assigneeId, name: row.assigneeName } : null,
       projectName: row.projectName,
-      snippet: snippetOf(row.descriptionText, q),
+      snippet: snippetOf(row.descriptionText, text),
       updatedAt: row.updatedAt,
     })),
     pages: pageRows.map((row) => ({

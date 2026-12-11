@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowDownUp, Bookmark, Columns3, Rows3, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownUp, Bookmark, Columns3, Rows3, Search, Share2, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -15,12 +16,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 export type FilterChip = { id: string; label: string; active?: boolean };
 export type SavedFilter = { id: string; label: string };
 /** A filter the user saved from this bar: the chips and query to restore. */
-type StoredFilter = SavedFilter & { chips: string[]; query: string };
+export type StoredFilter = SavedFilter & { chips: string[]; query: string; shared?: boolean; mine?: boolean };
 
 type FilterBarProps = {
   query?: string;
@@ -38,43 +40,20 @@ type FilterBarProps = {
   onToggleColumn?: (id: string) => void;
   savedFilters?: SavedFilter[];
   onApplySaved?: (id: string) => void;
-  /** localStorage key under which this bar's saved filters persist. */
-  storageKey?: string;
+  /** The user's server-saved filters for this list (Phase 0: persisted per user+project). */
+  storedFilters?: StoredFilter[];
+  /** Persist a newly saved filter; the parent keeps `storedFilters` in sync. */
+  onSaveStoredFilter?: (filter: StoredFilter) => void;
+  /** Share/unshare an own saved filter with the workspace (Phase 5). */
+  onToggleStoredShared?: (filter: StoredFilter, shared: boolean) => void;
+  /** Delete an own saved filter. */
+  onDeleteStored?: (filter: StoredFilter) => void;
   className?: string;
 };
 
 const SORTS = ["Updated", "Created", "Priority", "Due date"];
-const GROUPS = ["None", "Status", "Assignee", "Epic"];
+const GROUPS = ["None", "Status", "Assignee", "Epic", "Release", "Component"];
 const DEFAULT_COLUMNS = ["Key", "Summary", "Status", "Assignee", "Points"];
-
-function readStored(key: string | undefined): StoredFilter[] {
-  if (!key || typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(key);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is StoredFilter =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as SavedFilter).id === "string" &&
-        typeof (item as SavedFilter).label === "string" &&
-        Array.isArray((item as StoredFilter).chips) &&
-        typeof (item as StoredFilter).query === "string",
-    );
-  } catch {
-    return [];
-  }
-}
-
-function writeStored(key: string | undefined, filters: StoredFilter[]): void {
-  if (!key) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(filters));
-  } catch {
-    // Storage may be unavailable (private mode); the in-memory list still works.
-  }
-}
 
 function useValue<T>(external: T | undefined, fallback: T) {
   const [internal, setInternal] = React.useState<T>(fallback);
@@ -96,10 +75,11 @@ function FilterBar(props: FilterBarProps) {
   const columns = props.columns ?? DEFAULT_COLUMNS;
   const filters = props.filters ?? [];
   const saved = props.savedFilters ?? [];
-  const [stored, setStored] = React.useState<StoredFilter[]>([]);
+  const [stored, setStored] = React.useState<StoredFilter[]>(props.storedFilters ?? []);
   const [saveOpen, setSaveOpen] = React.useState(false);
   const [saveName, setSaveName] = React.useState("");
-  const storageKey = props.storageKey;
+  const [saveShared, setSaveShared] = React.useState(false);
+  const [savedMenuOpen, setSavedMenuOpen] = React.useState(false);
   // The picked value stays the canonical English id (callers compare against it);
   // only what the menu shows is translated.
   const sortLabels: Record<string, string> = {
@@ -113,6 +93,8 @@ function FilterBar(props: FilterBarProps) {
     Status: t("filterGroupStatus"),
     Assignee: t("filterGroupAssignee"),
     Epic: t("filterGroupEpic"),
+    Release: t("filterGroupRelease"),
+    Component: t("filterGroupComponent"),
   };
   const columnLabels: Record<string, string> = {
     Key: t("filterColumnKey"),
@@ -122,15 +104,19 @@ function FilterBar(props: FilterBarProps) {
     Points: t("filterColumnPoints"),
   };
 
-  // Load this bar's saved filters after mount (localStorage is client-only).
+  // The parent owns the persisted list (server saved filters); mirror it locally so
+  // optimistic saves show immediately and the confirmed list replaces them.
   React.useEffect(() => {
-    setStored(readStored(storageKey));
-  }, [storageKey]);
+    setStored(props.storedFilters ?? []);
+  }, [props.storedFilters]);
 
   const applyStored = (filter: StoredFilter) => {
     setQuery(filter.query);
     props.onQueryChange?.(filter.query);
     props.onApplyFilterState?.({ chips: filter.chips, query: filter.query });
+    // Stored rows are plain buttons (they carry share/delete actions), so the
+    // menu does not close on its own — close it explicitly or the page stays inert.
+    setSavedMenuOpen(false);
   };
 
   const saveCurrent = () => {
@@ -141,11 +127,14 @@ function FilterBar(props: FilterBarProps) {
       label,
       chips: filters.filter((chip) => chip.active).map((chip) => chip.id),
       query,
+      shared: saveShared,
+      mine: true,
     };
-    const merged = [...stored.filter((item) => item.label !== label), next];
+    const merged = [...stored.filter((item) => !(item.mine !== false && item.label === label)), next];
     setStored(merged);
-    writeStored(storageKey, merged);
+    props.onSaveStoredFilter?.(next);
     setSaveName("");
+    setSaveShared(false);
     setSaveOpen(false);
   };
 
@@ -248,7 +237,7 @@ function FilterBar(props: FilterBarProps) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <DropdownMenu>
+        <DropdownMenu open={savedMenuOpen} onOpenChange={setSavedMenuOpen}>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="secondary" size="sm">
               <Bookmark className="size-4" /> {t("filterSaved")}
@@ -263,9 +252,40 @@ function FilterBar(props: FilterBarProps) {
               </DropdownMenuItem>
             ))}
             {stored.map((filter) => (
-              <DropdownMenuItem key={filter.id} onSelect={() => applyStored(filter)}>
-                {filter.label}
-              </DropdownMenuItem>
+              <div key={filter.id} className="flex items-center gap-1 px-2 py-1 text-sm">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 truncate rounded-md px-1 py-0.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+                  onClick={() => applyStored(filter)}
+                >
+                  {filter.label}
+                  {filter.shared ? <span className="ml-1.5 text-xs text-muted-foreground">({t("filterShared")})</span> : null}
+                </button>
+                {filter.mine !== false ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={filter.shared ? t("filterUnshare") : t("filterShare")}
+                      title={filter.shared ? t("filterUnshare") : t("filterShare")}
+                      onClick={() => props.onToggleStoredShared?.(filter, !filter.shared)}
+                    >
+                      <Share2 className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("filterDeleteSaved")}
+                      title={t("filterDeleteSaved")}
+                      onClick={() => props.onDeleteStored?.(filter)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </>
+                ) : null}
+              </div>
             ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setSaveOpen(true)}>{t("filterSaveCurrent")}</DropdownMenuItem>
@@ -278,6 +298,10 @@ function FilterBar(props: FilterBarProps) {
             <DialogTitle>{t("filterSaveTitle")}</DialogTitle>
             <DialogDescription>{t("filterSaveDescription")}</DialogDescription>
           </DialogHeader>
+          <Label htmlFor="filter-save-shared" className="flex items-center gap-2 text-sm font-normal">
+            <Checkbox id="filter-save-shared" checked={saveShared} onCheckedChange={(checked) => setSaveShared(checked === true)} />
+            {t("filterShareWithWorkspace")}
+          </Label>
           <Input
             aria-label={t("filterNameAria")}
             placeholder={t("filterNamePlaceholder")}
