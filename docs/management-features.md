@@ -2,38 +2,164 @@
 
 Research notes for making day-to-day management easier in this app, organised
 **by delivery wave** so the sequence is executable: each wave only contains
-items whose prerequisites are in earlier waves (or the same wave, ordered).
-Item IDs (A1…, B1…, …) are stable references from the original research
-Parts A–G: codebase audit (A), Linear/Jira/Plane management patterns (B),
-wiki patterns (C), OpenProject planning rigour (D), per-project role
-management (E), ticket watching (F), and dev-tool integrations (G).
+items whose prerequisites are in earlier waves (or the same wave, listed in
+order). Wave 0 builds all new UI components first. Waves 4–7 are separate
+tracks: each depends only on Waves 1–3, so they can be reordered or run in
+parallel. The primary goal is making the
+app easier to use day to day, so heavy items with little everyday benefit
+sit in a separate **Later** section outside the waves.
+
+Item IDs are stable references from the original research. The letter is
+the source area:
+
+| Letter | Area                                                        |
+| ------ | ----------------------------------------------------------- |
+| A      | Codebase audit (gaps and broken surfaces found in this app) |
+| B      | Linear / Jira / Plane management patterns                   |
+| C      | Wiki patterns                                               |
+| D      | OpenProject planning rigour                                 |
+| E      | Per-project role management                                 |
+| F      | Ticket watching                                             |
+| G      | Dev-tool integrations                                       |
 
 Nothing here is committed scope. `docs/roadmap.md` still owns Bulk A
 (real-time co-editing, spike-gated) and its explicit non-goals (public
 signup, dark mode, offline editing, AI chat assistant, native mobile apps,
-plugin marketplace) — ideas below respect those unless marked otherwise.
+plugin marketplace). Every item below respects those non-goals and
+`CLAUDE.md` golden rule 1 (invitation only): nothing lets a non-member
+create, read or submit anything.
 
-Effort: **S** days, **M** ~1 week, **L** multi-week.
-Priority: **P0** correctness/trust, **P1** daily friction, **P2** power, **P3** later.
+Claims about current behaviour ("today: …") come from an audit of `develop`
+at commit `24d7bcd`; re-check them before starting an item.
+
+**Effort:** **S** days, **M** ~1 week, **L** multi-week. Every estimate
+includes tests and `messages/en.json` + `messages/ja.json` strings
+(golden rule 10).
+**Priority:** **P0** correctness/trust, **P1** daily friction, **P2** power,
+**P3** later.
+**⚑ schema:** likely needs a schema change or data migration. Ask before
+designing it (golden rule 9); migrations get human review (golden rule 7).
+
+## Critical paths
+
+- Wave 0 (UI kit) → every feature wave
+- E1 → E2 (Wave 1)
+- A11a → B5, D7 (Wave 2)
+- B2 → B1 → G10
+- A10 → F4, F9 saved-view alerts
+- A1 → D4
+- B11 → B3 → B4
+- A2b → A14b
+- G1 + G2 → G3 / G4 / G6 / G9 → G10
 
 ---
 
-## Wave 1 — Trust & honesty (mostly S)
+## Wave 0 — UI kit first (L)
+
+Build every new UI component the planned waves need **before** any feature
+work starts, each with a `/showcase` demo. After this wave, feature items
+only compose existing components and wire them to real data; nobody designs
+new UI mid-feature. This follows the `design-system` skill ("add it to
+`components/ui` and to `/showcase` before using it in a page") but does it
+for the whole plan up front.
+
+Scope: Waves 1–8 only. Items in **Later** get their UI when they are pulled
+into a wave. Components are presentational: props in, callbacks out, mock
+data in the showcase, no server calls.
+
+**Done when:** every component and extension below has a `/showcase` demo
+covering its states (empty, loading, error, disabled, long text, many rows),
+strings in both `messages/en.json` and `messages/ja.json`, keyboard and
+screen-reader behaviour checked, and Warm Paper tokens only (no raw hex,
+no `dark:`). No page uses them yet.
+
+**Rule after Wave 0:** if a feature turns out to need a component that is
+not here, stop, add it to this list and to `/showcase`, then continue. Never
+build one inline in a page.
+
+### New components
+
+Generic pieces go in `components/ui/`; feature-specific ones in their
+feature folder (`components/issues/`, `components/wiki/`, …), as today.
+
+| Component                             | What it is                                                                                                                               | Used by              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| SecretReveal                          | One-time secret/token display: masked value, copy, "won't be shown again" warning, rotate action. Builds on `copy-button`.               | A3, D7, G2, G9       |
+| EventLog                              | History rows: status lozenge, time, expandable detail, retry action.                                                                     | A3, A11b, G2, G9     |
+| ResultCount                           | "Showing 50 of N" footer with load-more / cursor continuation.                                                                           | A2a, A2b, A14b       |
+| WatcherList                           | Watchers with avatars, add/remove picker, watch-reason lozenge. Builds on `avatar-group` and existing pickers.                           | A6/F1, F2, F5, C3/F9 |
+| LabelColorPicker + colored label chip | Swatch picker over a fixed palette of design tokens; chip renders the chosen token.                                                      | A13                  |
+| OptionCard grid                       | Selectable cards (title, description, icon, "use" action) for presets and recipes.                                                       | B5, E4, G6, G11      |
+| ScheduleInput                         | Cadence picker: daily / weekly (days) / monthly (day), start date, preview of next runs.                                                 | B6, B4               |
+| CapacityMeter                         | Committed points vs. recent velocity average, with over-capacity state. Builds on `progress`.                                            | B6                   |
+| HeadingAnchor                         | Hover link icon on headings with copy-link-to-heading.                                                                                   | C4                   |
+| Row tone states                       | Table row and card highlights for overdue / due soon / unassigned / blocked, with a legend.                                              | D8, D8 follow-up     |
+| PerItemResults                        | Per-row success/failure summary after a batch action, with retry-failed.                                                                 | A5, E9, D10b         |
+| SnoozeMenu                            | Snooze presets (later today, tomorrow, next week) + custom date/time.                                                                    | B2, F7               |
+| SavedViewMenu                         | Save, rename, share, set default and delete saved views.                                                                                 | A9, A10, F4          |
+| DisplayOptions                        | Popover for sort, group, visible columns and card fields.                                                                                | A10, B8              |
+| ReviewRow                             | Queue row with accept / decline / mark-duplicate / snooze actions and key hints.                                                         | B1, E10, C1          |
+| Checklist + checklist progress chip   | Checklist items (add, edit, reorder, check) and an "n/m" chip for cards and lists.                                                       | B11, B3, A16         |
+| FieldMappingTable                     | Source field → target field mapping with "unmapped" warnings and a dry-run summary.                                                      | A12b, D10b           |
+| TransitionMatrix                      | Status × status grid of allowed transitions, with optional required fields per cell. Follows the `notification-settings-matrix` pattern. | D2                   |
+| ConditionBuilder                      | Rows of field / operator / value conditions and action rows, plus dry-run result. Replaces raw JSON.                                     | A11b, D3, G9         |
+| SetDiff                               | Added / removed / changed issue list between two snapshots.                                                                              | D4                   |
+| VerificationBadge                     | Verified / review due / stale badge with owner and date.                                                                                 | C1, C2               |
+| DevLinkItem + development panel       | Branch / PR / commit / deployment row with state badge; grouped panel for the issue.                                                     | G1, G4               |
+| HealthBadge + status update post      | On track / at risk / off track badge and a dated update card with narrative.                                                             | B7                   |
+| MonthCalendar                         | Month grid with issue chips per day, overflow "+n" and drag target.                                                                      | B8                   |
+| EditableCell                          | Table cell that switches to an inline editor (text, select, date, user) on click or Enter.                                               | B8                   |
+| WIP limit indicator                   | Column header count vs. limit with over-limit state.                                                                                     | B9                   |
+| QueryInput                            | Search field with token highlighting, key/value autocomplete and error hint.                                                             | A14a, A14b           |
+| SetupChecklist                        | Onboarding steps with done state and links. Builds on Checklist.                                                                         | A16                  |
+
+### Extensions to existing components
+
+Change these in place (and on `/showcase`) instead of creating copies.
+
+| Existing component                                     | Extension                                                               | Used by         |
+| ------------------------------------------------------ | ----------------------------------------------------------------------- | --------------- |
+| `issues/watch-button`                                  | Page and space targets; optional expiry.                                | C3/F9, F7       |
+| `wiki/template-picker`                                 | Issue templates beside wiki templates; "save as template".              | A7, B3, B4      |
+| `settings/members-table`                               | Primary-lead marker; "lead roles to review" list; bulk-add entry point. | E1, E2, E9      |
+| `issues/bulk-action-bar`                               | Show only wired actions; hand results to PerItemResults.                | A5              |
+| `wiki/outline`                                         | Sticky table-of-contents sidebar mode for long pages.                   | C4              |
+| `notifications/notification-item`, `notification-bell` | Snooze, archive, done actions; priority grouping; live-update state.    | B2              |
+| `issues/issue-card`, `board/board-column`              | Checklist chip, configurable card fields, WIP indicator, row tone.      | B11, B8, B9, D8 |
+| `board/scope-change-list`, `board/epic-row`            | Real-data layout and a "partial history" state.                         | A1              |
+| `issues/create-issue-fields`                           | Status, due date, release, component and watchers fields.               | A4              |
+| `system/no-access-page`                                | "Request access" action and pending state.                              | E10             |
+| `board/start-sprint-dialog`                            | Empty defaults instead of demo values.                                  | A8              |
+
+## Wave 1 — Trust & honesty (S–M)
 
 Fix surfaces that lie, complete documented behaviour, and remove traps.
-No new concepts; everything here is prerequisites for later waves.
+Most items are prerequisites for later waves; G5 and A15 are independent
+quick wins that fit here.
+
+**Done when:** no screen shows invented or silently truncated numbers,
+webhook receivers can verify signatures, and every project has one
+authoritative lead.
 
 - **A1. Rebuild fabricated surfaces** — P0, S–M. Epics page (title-grouped,
   invented numbers, counts as points) and sprint-report "Scope changes"
   (first-3-issues relabelled) rebuilt on `sprint_issue_history` +
   category-based completion; fix completed-report undercount (rollover
-  members lost by current-`sprintId` query) at the same time.
-- **A3. Webhook secret lifecycle** — P0, S–M. Show-once secret at creation
-  (copy button), rotate action, test ping, delivery retry. Receivers
-  currently cannot verify `X-Agile-Signature` at all.
+  members lost by current-`sprintId` query) at the same time. Sprints closed
+  before `sprint_issue_history` covers them may not be fully recoverable:
+  their reports show what history exists, marked "partial history", never
+  estimated figures.
+- **A3. Webhook secret lifecycle** — P0, S–M, ⚑ schema. Show-once secret at
+  creation (copy button), rotate action, test ping, delivery retry with
+  backoff on the existing job queue. Receivers currently cannot verify
+  `X-Agile-Signature` at all. HMAC signing needs the raw secret, so
+  "show once" means the UI never displays it again, not hashed storage: the
+  secret is stored encrypted with a key from the environment (golden rule 6)
+  and never logged.
 - **A2a. Honest list counts** — P0/P1, S. "Showing 50 of N" on board,
   backlog, issues list, epics, roadmap, reports, search (windows today
-  truncate silently at 50/200). Server-side sort + pagination is A2b (Wave 3).
+  truncate silently at 50/200). Server-side sort + pagination is A2b
+  (Wave 3).
 - **A8. Sprint-report honesty bundle** — P2, S each. Remove demo defaults
   (`Sprint 15`, fixed Dec 2026 dates) from the start-sprint dialog; burndown
   from `estimateAtAdd` snapshots (+ issue-count fallback for points-less
@@ -42,15 +168,20 @@ No new concepts; everything here is prerequisites for later waves.
   component, watchers at creation (API/service already accept them).
 - **A6/F1. Auto-watch on mention + comment; F2. Add/remove other watchers** —
   P1, S / S–M. Make the documented watch behaviour real; maintainer picker
-  - API for subscribing others, respecting restricted-project visibility.
+  and API for subscribing others, respecting restricted-project visibility.
 - **G5. Create-branch button (clipboard)** — P2, S. Copies
   `git checkout -b <user>/<KEY>-<slug>`; zero credentials, independent of
-  the Wave 3 integration core. Earliest dev-loop win available.
-- **E1. Unify the two lead concepts** — P1, S–M. `projects.lead_id` vs
-  `project_members` lead role diverge silently; make one authoritative
-  (setting the lead upserts the row; displays read one source).
+  the Wave 7 integration core. Earliest dev-loop win available.
+- **E1. Unify the two lead concepts** — P1, M, ⚑ schema. `projects.lead_id`
+  (one user, settings) and the `project_members` lead role (any number,
+  drives permissions) diverge silently. Decision: the member role is
+  authoritative for permissions; `lead_id` is the primary lead shown in the
+  UI and must hold the lead role. Setting the lead upserts the member row.
+  Backfill is additive only: each current `lead_id` holder gets the lead
+  role; extra lead roles are kept and listed for a lead to review; no
+  columns are dropped.
 - **E2. Last-lead protection** — P1, S. Mirror last-owner guard for the
-  final listed lead on restricted projects.
+  final listed lead on restricted projects. Needs E1.
 - **A15. Docs drift** — P2, S. `architecture.md`/`decisions.md`: per-project
   roles, roadmaps, service filenames, digest timezone, saved-filter storage.
 
@@ -59,14 +190,18 @@ No new concepts; everything here is prerequisites for later waves.
 Small-to-medium items that remove everyday friction using existing engines
 (automations, notifications, velocity, views). No new infrastructure.
 
-- **A11a. Automation due-scan dedupe** — P1, S. Last-fired per rule+issue;
-  prerequisite for B5 recipes and D7 date alerts (daily re-fire spams).
+**Done when:** recurring sprint, automation and watch chores need no manual
+workarounds.
+
+- **A11a. Automation due-scan dedupe** — P1, S, ⚑ schema. Last-fired per
+  rule+issue; prerequisite for B5 recipes and D7 date alerts (daily re-fire
+  spams).
 - **B5. Automation recipe gallery** — P1, S–M. One-click starters (auto-assign
   to creator, stale-item nudge, epic-done cascade, subtask estimate rollup,
   due-soon notify) on the existing engine. Needs A11a for due-soon recipes.
 - **A12a. Clone issue + restore from trash** — P1, S–M. Highest-frequency
   ticket flows; restore is the inverse of existing soft-delete. (Move to
-  project is Wave 3 — number reallocation + field remapping.)
+  project is A12b, Wave 4 — number reallocation + field remapping.)
 - **A13. Label colours** — P2, S. Picker in create/picker/settings; today
   every path sends default grey and settings can't recolour.
 - **B6. Cycle automation** — P1, M. Auto-create future sprints on cadence
@@ -80,11 +215,13 @@ Small-to-medium items that remove everyday friction using existing engines
   sidebar + copy-link-to-heading on long pages.
 - **C6. Duplicate page** — P2, S. Single page first (subtree later).
 - **D7. Date alerts + iCalendar feeds** — P2, S–M. Personal due-date
-  notifications (needs A11a-style dedupe thinking) + `.ics` subscriptions
-  for due dates/sprints.
+  notifications (reuses A11a's dedupe) + `.ics` subscriptions for due
+  dates/sprints, behind per-user feed tokens.
 - **D8. Attribute highlighting** — P2, S. Overdue/due-soon/unassigned/blocked
-  highlighting in the issues table; cheap once A9 lands (Wave 3) but useful now.
-- **D10a. CSV export** — P2, S. Issues/reports export (with B9). Import UI is Wave 4.
+  highlighting in the issues table only. Board and backlog get the same
+  highlighting as a small follow-up after A9 (Wave 3).
+- **D10a. CSV export** — P2, S. Issues list and sprint/report export. B9
+  (Wave 8) reuses the same exporter; import UI is D10b (Wave 8).
 - **A14a. Search tolerance** — P2, S. Name-tolerant `status:`/`assignee:`
   resolution (today `status:"In Progress"` silently empties; assignee is
   exact full-name).
@@ -92,21 +229,25 @@ Small-to-medium items that remove everyday friction using existing engines
   home/dashboard/epics/sprints/roadmap/notifications (only B/I/W exist).
 - **E3. Role-change audit + notify** — P1, S–M. Auditable surface +
   notification for project member add/remove/role-change (today: no trail).
-- **E9. Bulk member management** — P2, S–M. Paste emails, add many with
-  per-row results, copy team from another project.
-- **F3. Watch from lists, in bulk** — P1, S. Row hover watch action +
-  selection-bar bulk watch (issues list and backlog).
+- **E9. Bulk member management** — P2, S–M. Paste emails of existing
+  workspace members, add many with per-row results, copy team from another
+  project. Unknown emails are reported, never invited implicitly.
 - **F8. Grouped watcher digest** — P2, S–M. Daily rollup for heavy watchers
   on the existing digest machinery.
 
-## Wave 3 — Structural (M–L)
+## Wave 3 — Inbox, lists & views (M, two M–L)
 
-New subsystems and data-model changes. Ordered by dependency inside the wave.
+The shared foundations later tracks build on: realtime notifications,
+honest pagination, bulk editing and complete saved views. Listed in
+dependency order.
 
-- **B2. Realtime inbox (SSE) + priority inbox/snooze** — P1, M. One-way
-  per-user SSE channel; bell subscribes instead of load-once. Then priority
-  ordering (mentions/assignments first), snooze, archive/done, grouping.
-  Foundation for B1's live triage queue and F9.
+**Done when:** notifications arrive live, lists paginate server-side, bulk
+actions report per-item results, and saved views round-trip every filter.
+
+- **B2. Realtime inbox (SSE) + priority inbox/snooze** — P1, M, ⚑ schema.
+  One-way per-user SSE channel; bell subscribes instead of load-once. Then
+  priority ordering (mentions/assignments first), snooze, archive/done,
+  grouping. Foundation for B1's live triage queue and F9.
 - **A2b. Server-side sort + cursor pagination** — P1, M–L. Issues list and
   search (board/backlog windows follow); replaces client sort over the
   50-window and implements the promised Updated/Created/Due orderings.
@@ -117,53 +258,95 @@ New subsystems and data-model changes. Ordered by dependency inside the wave.
 - **A9. Board sprint scope + persisted filters** — P1, M. Sprint selector
   (backlog/active/all), filters in URL, saved views for board/backlog
   sharing the issues-list model.
-- **A10. Saved views capture everything** — P1, M. Full `IssueFilters` +
-  sort/group/columns serialized; workspace-scope saved searches.
-  Prerequisite for F9 saved-view alerts.
-- **B1. Triage queue** — P1, M–L. Integration/API/non-member creations land
-  in Triage; accept/decline/duplicate-merge/snooze (keyboard 1/2/3/H),
-  optional required priority, rotating triage assignee. Rides on B2.
-- **B3. Issue templates** — P1, M. Per project/type prefilled title,
-  description, checklist, fields, subtask scaffolding; "use template" in
-  create dialog, optional per-type default.
-- **B4. Recurring issues** — P2, S–M. Schedule trigger on the automation
-  engine creating from B3 templates (needs B3).
-- **B11. Checklists on issues** — P2, M. Structured checklist items with
-  rollup on cards/lists (acceptance criteria / definition-of-done),
-  distinct from subtasks. Feeds B3 templates.
-- **A12b. Move issue to another project** — P1, M. Number reallocation +
-  field remapping (custom fields/labels are per-project). After A12a clone.
-- **D2. Status transition rules per type** — P2, M. Legal transitions (+
-  optional required fields per transition) enforced in `update()` like
-  parent rules. Types already carry `parent_rule`; transitions sit beside it.
-- **D3. Custom actions** — P2, M. Named one-click action sets on the issue
-  (manual triggers over the automation action executor). Surface for B5 recipes.
-- **D4. Baselines** — P2, M. Snapshot a filtered set, diff later
-  ("what changed in scope since Monday"). Needs A1's honest history first.
-- **D5. Project templates** — P2, M. Clone structure (fields, labels,
-  components, spaces, release skeleton) for new projects. Fills A16 gap.
-- **C1. Page owners + verification** — P1, M. Owner, verified-by/date,
-  review-due date; badges in tree/search; review queue. Foundation for C2.
-- **C2. Stale-content radar** — P1, S–M. 90+ day unviewed/unedited pages
-  listed for space owners + nudges. Data exists (`page_daily_views`).
-- **C3/F9. Watch page/space (generalized watchers)** — P1/P2, M. Extract the
-  generic watcher shape (issue F1–F3 stay on current tables); page/space
-  subscriptions notify on publish/edit/comment. Saved-view alerts become
-  possible after A10.
-- **E4→E5. Role presets, then reusable role schemes** — P2, S–M → M–L.
-  Presets first (open/core-team/stakeholders); schemes (Jira-style named
-  assignments shared across projects) once several projects share a shape.
-- **E10. Request-access flow** — P2, M. Unlisted member requests a restricted
-  project; lead approves in-app. Same intake-with-approval shape as B1.
+- **A10. Saved views capture everything** — P1, M, ⚑ schema. Full
+  `IssueFilters` + sort/group/columns serialized; workspace-scope saved
+  searches. Prerequisite for F4 and F9 saved-view alerts.
+- **B1. Triage queue** — P1, M–L, ⚑ schema. Issues created by integrations or
+  the API land in Triage; accept/decline/duplicate-merge/snooze (keyboard
+  1/2/3/H), optional required priority, rotating triage assignee. Rides
+  on B2.
+- **F5. Watch reasons** — P2, S, ⚑ schema. Record/show why each watcher
+  watches (reporter/assignee/mentioned/commenter/manual); cheap hygiene.
 - **F4. Watching views** — P2, S. Filter chip + saved view + home widget for
   watched-issue activity (needs A10 for saveable shape).
-- **F5. Watch reasons** — P2, S. Record/show why each watcher watches
-  (reporter/assignee/mentioned/commenter/manual); cheap hygiene.
-- **G1. External-links model** — P2, M (foundation). Generic linked
+
+## Wave 4 — Planning rigour (S–M to M)
+
+Richer issue structure and workflow control. Depends on Waves 1–3 only.
+
+**Done when:** teams can template, schedule, constrain and snapshot their
+work without manual copying.
+
+- **B11. Checklists on issues** — P2, M, ⚑ schema. Structured checklist items
+  with rollup on cards/lists (acceptance criteria / definition-of-done),
+  distinct from subtasks. Feeds B3 templates.
+- **B3. Issue templates** — P1, M, ⚑ schema. Per project/type prefilled
+  title, description, checklist, fields, subtask scaffolding; "use
+  template" in create dialog, optional per-type default.
+- **B4. Recurring issues** — P2, S–M, ⚑ schema. Schedule trigger on the
+  automation engine creating from B3 templates (needs B3).
+- **A12b. Move issue to another project** — P1, M. Number reallocation +
+  field remapping (custom fields/labels are per-project). After A12a clone.
+- **D2. Status transition rules per type** — P2, M, ⚑ schema. Legal
+  transitions (+ optional required fields per transition) enforced in
+  `update()` like parent rules. Types already carry `parent_rule`;
+  transitions sit beside it.
+- **D3. Custom actions** — P2, M, ⚑ schema. Named one-click action sets on
+  the issue (manual triggers over the automation action executor). Surface
+  for B5 recipes.
+- **D4. Baselines** — P2, M, ⚑ schema. Snapshot a filtered set, diff later
+  ("what changed in scope since Monday"). Needs A1's honest history.
+- **D5. Project templates** — P2, M, ⚑ schema. Clone structure (fields,
+  labels, components, spaces, release skeleton) for new projects. Fills
+  part of the A16 onboarding gap.
+- **A11b. Automation structured pickers + run log** — P1, M / S–M.
+  Condition/action pickers replacing raw JSON, dry-run, run-history UI.
+  (Visual builder is A11c, in Later.)
+
+## Wave 5 — Wiki governance (S–M to M)
+
+Keep wiki content owned and current. Depends on Waves 1–3 only.
+
+**Done when:** every space has owners, stale pages surface on their own,
+and people can follow pages they care about.
+
+- **C1. Page owners + verification** — P1, M, ⚑ schema. Owner,
+  verified-by/date, review-due date; badges in tree/search; review queue.
+  Foundation for C2.
+- **C2. Stale-content radar** — P1, S–M. 90+ day unviewed/unedited pages
+  listed for space owners + nudges. Data exists (`page_daily_views`).
+- **C3/F9. Watch page/space (generalized watchers)** — P1/P2, M, ⚑ schema.
+  Extract the generic watcher shape (issue F1/F2 stay on current tables);
+  page/space subscriptions notify on publish/edit/comment. Saved-view
+  alerts use A10 (Wave 3).
+
+## Wave 6 — Roles (S–M to M)
+
+Make per-project access easier to manage at scale. Depends on Waves 1–3
+only (E1/E2 in Wave 1 are the base).
+
+**Done when:** new projects get sensible roles in one step and members can
+ask for access without side channels.
+
+- **E4. Role presets** — P2, S–M, ⚑ schema. One-click presets
+  (open/core-team/stakeholders) for new and existing projects.
+- **E10. Request-access flow** — P2, M, ⚑ schema. A workspace member not
+  listed on a restricted project requests access; a lead approves in-app.
+  Same approval shape as B1.
+
+## Wave 7 — Dev-tool integrations (S to M)
+
+Link code activity to issues with webhook secrets only (no OAuth apps).
+Depends on Waves 1–3 only; A3's secret handling is the model to follow.
+
+**Done when:** pushing a branch or PR that names an issue key shows up on
+the issue and can move its status.
+
+- **G1. External-links model** — P2, M (foundation), ⚑ schema. Generic linked
   branches/PRs/MRs/commits/deployments storage + timeline rendering.
-- **G2. Inbound webhook receiver** — P2, M (foundation). HMAC-verified
-  `POST /api/integrations/{provider}`; normalized core, GitHub first,
-  GitLab/Gitea/Forgejo adapters. Webhook secrets, no OAuth apps.
+- **G2. Inbound webhook receiver** — P2, M (foundation), ⚑ schema.
+  HMAC-verified `POST /api/integrations/{provider}`; normalized core, GitHub
+  first, GitLab/Gitea/Forgejo adapters. Webhook secrets, no OAuth apps.
 - **G3. Auto-link by issue key** — P2, S–M. Key in branch/PR title/body/
   commits links automatically (G1+G2).
 - **G4. Development panel** — P2, S–M. Linked dev objects with state badges
@@ -171,26 +354,26 @@ New subsystems and data-model changes. Ordered by dependency inside the wave.
 - **G6. PR automation presets** — P2, M. New triggers (`pr.opened/ready/
   merged/closed`, checks failed) → status/comment actions via the existing
   engine. Supersedes D9.
-- **G9. Generic inbound webhook trigger** — P2, M. "Webhook received"
-  automation trigger with payload conditions + external-id dedupe;
-  per-workspace tokens, rate limits, payload caps. Multiplies G6/G10.
+- **G9. Generic inbound webhook trigger** — P2, M, ⚑ schema. "Webhook
+  received" automation trigger with payload conditions + external-id
+  dedupe; per-workspace tokens, rate limits, payload caps. Multiplies
+  G6/G10.
 - **G11. Chat notification presets** — P2, S. One-click Slack/Discord/Teams
   incoming-webhook presets on existing outbound webhooks.
-- **A11b. Automation structured pickers + run log** — P1, M / S–M.
-  Condition/action pickers replacing raw JSON, dry-run, run-history UI.
-  (Visual builder is Wave 4.)
 
-## Wave 4 — Breadth (M)
+## Wave 8 — Breadth (S to M)
 
-Depends on Waves 1–3 foundations; several items only if demand shows.
+Depends on Waves 1–7 foundations; several items only if demand shows.
+
+**Done when:** pulled item by item on demand; no wave-level exit criterion.
 
 - **B8. Views & layouts** — P2, M each. Calendar by due date (needs nothing
   new — due dates exist); inline cell editing in issues table (needs A5's
   server bulk/update paths); board card-field config + swimlanes by
   label/release/priority.
 - **B9. Insights** — P2, M. Lead/cycle time, throughput, aging, WIP limits,
-  workload by assignee (from `issue_events`); CSV export is D10a (Wave 2).
-- **B7. Project status updates** — P2, M. Periodic health posts
+  workload by assignee (from `issue_events`); export reuses D10a (Wave 2).
+- **B7. Project status updates** — P2, M, ⚑ schema. Periodic health posts
   (on-track/at-risk + narrative) on the roadmap page, optional weekly mail.
   Pairs with B2 digests.
 - **C5. Space analytics** — P2, S–M. Most-viewed/orphan/never-viewed pages
@@ -209,67 +392,71 @@ Depends on Waves 1–3 foundations; several items only if demand shows.
 - **B10b. Deeper keyboard flows** — P2, S–M. j/k navigation, X multi-select,
   issue-page actions (A assign, C comment), palette actions on the current
   issue, palette recents.
-- **B12. Intake form** — P3, M. Rate-limited request form → triage issue.
-  Needs B1 (Wave 3); submission ≠ access.
 - **A16. Onboarding** — P2, M total. Setup checklist on empty workspace;
   settings search across the 20+ settings pages. (Import UI is D10b below;
   instance-config UI stays env-driven by design.)
-- **D1. Gantt-lite timeline** — P2, M–L. Start dates on issues first
-  (prerequisite field), read-only timeline, then drag editing, then
-  dependency-aware auto-scheduling from blocks links.
-- **D6. Team planner** — P3, M. Person×time workload calendar with
-  overallocation highlighting.
 - **D10b. CSV import UI** — P2, M. Guided import over the existing CLI
   importer: field mapping + dry-run report.
+- **G10. Error/incident intake** — P3, S–M. Sentry/PagerDuty-style alerts →
+  triage issues deduped by fingerprint. Lands on G9 + B1.
+- **F7. Temporary watches** — P3, S–M, ⚑ schema. Expiry column + cleanup.
+
+## Later — low value for the effort
+
+Items whose benefit to everyday use is small next to their cost: P3 items
+of M or more, and P2 items of M–L or L. They stay specced so nothing is
+lost, but no wave plans them. Pull one into a wave only when real usage
+asks for it.
+
+- **A11c. Visual automation builder** — P2, L. Graphical condition/action
+  editor on top of A11b's structured model + run log. Promote if
+  automations still cause friction after A11b ships.
+- **D1. Gantt-lite timeline** — P2, M–L, ⚑ schema. Start dates on issues
+  first (prerequisite field), read-only timeline, then drag editing, then
+  dependency-aware auto-scheduling from blocks links.
+- **E5. Reusable role schemes** — P2, M–L, ⚑ schema. Jira-style named role
+  assignments shared across projects. Revisit once several projects share
+  the same role shape and E4 presets stop being enough.
+- **E6. Permission matrix per role** — P3, L, ⚑ schema. Toggleable
+  capabilities replacing fixed tiers; biggest `can()` rework. Only if tiers
+  chafe.
+- **E8. Groups as role actors** — P3, M–L, ⚑ schema. Needs a groups concept;
+  schemes (E5) can adopt group actors later.
+- **E11. View-as-role preview** — P3, M. Impersonation-adjacent; audit
+  logging + read-only semantics required. Defer until support load
+  justifies.
+- **F6. Per-watch notification level** — P3, M. Only if watch noise is
+  reported.
+- **D6. Team planner** — P3, M. Person×time workload calendar with
+  overallocation highlighting.
 - **G7. Deployment tracking** — P3, M. Deployment events (GitHub or G9)
   auto-transition releases; "deployed in v1.2" markers.
 - **G8. Smart commits** — P3, M. `#comment`/`#time`/`#done` in commit
   messages; repo allowlists + caps + service-layer validation required.
   Sequence after G2/G3 trust exists.
-- **G10. Error/incident intake** — P3, S–M. Sentry/PagerDuty-style alerts →
-  triage issues deduped by fingerprint. Lands on G9 + B1.
-- **G12. Email-to-issue** — P3, M–L. IMAP polling worker; only if mail
-  intake is actually requested (G9 covers machine senders more cheaply).
-- **A11c. Visual automation builder** — P1, L. Graphical condition/action
-  editor on top of A11b's structured model + run log.
-- **E6. Permission matrix per role** — P3, L. Toggleable capabilities
-  replacing fixed tiers; biggest `can()` rework. Only if tiers chafe.
-- **E7. Project guests** — P2, M. Non-workspace-member viewers scoped to
-  listed projects. Only if stakeholder sharing is requested.
-- **E8. Groups as role actors** — P3, M–L. Needs a groups concept;
-  schemes (E5) can adopt group actors later.
-- **E11. View-as-role preview** — P3, M. Impersonation-adjacent; audit
-  logging + read-only semantics required. Defer until support load justifies.
-- **F6. Per-watch notification level** — P3, M. Only if watch noise is reported.
-- **F7. Temporary watches** — P3, S–M. Expiry column + cleanup.
-- **F10. Smart watch suggestions** — P3, defer. Revisit with B1 triage data.
 
 ## Deferred / explicitly not now
 
-- **D9. Repo integration lite** — superseded by Part G (Wave 3 items
-  G1–G6/G9 are the proper design).
-- **C12. Share links** — P3, M + security design pass required first;
-  external viewers must never widen access beyond the page ACL snapshot.
-- **C13. AI summarize/ask on pages** — P3, M. Reuses workspace AI plumbing
-  when AI setup becomes common; optional hints only.
+- **D9. Repo integration lite** — superseded by the Wave 7 integration items
+  (G1–G6/G9 are the proper design).
+- **F10. Smart watch suggestions** — P3. Revisit with B1 triage data.
 - **C14. Suggested edits** — P3, L. Defer unless compliance-style use
   appears; drafts+publish cover solo editing.
 - **Notion-style database blocks** — off-model for a Jira+wiki scope.
 - **OpenProject portfolio/phase-gates, budgets/cost reporting, meetings,
   forums, placeholder users, external file-system integrations, BIM** —
-  enterprise ceremony beyond this app's scale (see Part D notes).
+  enterprise ceremony beyond this app's scale.
 - **GitHub OAuth app installs, in-app PR review/diffs, two-way GitHub
   Issues mirroring, coding-agent delegation, repo browsing/code
-  intelligence** — heavier than webhook-secret integrations at this scale
-  (see Part G).
+  intelligence** — heavier than webhook-secret integrations at this scale.
 - Roadmap non-goals still apply: public signup, dark mode, offline
   editing, AI chat assistant, native mobile apps, plugin marketplace.
 
 ---
 
-_Sources: codebase audit of `develop` (2026-12-11); Linear docs (triage,
-cycles, inbox, insights, project updates, GitHub integration); Atlassian
-Jira automation template library and best-practices guides; Plane
+_Sources: codebase audit of `develop` at `24d7bcd` (2026-12-11); Linear docs
+(triage, cycles, inbox, insights, project updates, GitHub integration);
+Atlassian Jira automation template library and best-practices guides; Plane
 (self-hosted feature pages); OpenProject feature documentation (work
 packages, Gantt scheduling, workflows, custom actions, baselines, project
 templates, team planner, date alerts, roles & permissions);
