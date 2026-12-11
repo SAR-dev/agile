@@ -51,21 +51,19 @@ function IssueCard({
 }: IssueCardProps) {
   const t = useTranslations("issues");
   return (
-    <article
+    <button
+      type="button"
       data-slot="issue-card"
       data-selected={selected || undefined}
       className={cn(
-        "flex min-h-[68px] flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:border-border-strong data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-ring/20",
+        "flex min-h-[68px] w-full flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-border-strong data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-ring/20",
         onClick && "cursor-pointer",
         toneClassName,
         className,
       )}
       onClick={onClick}
-      onKeyDown={onClick ? (e) => (e.key === "Enter" || e.key === " ") && onClick() : undefined}
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
     >
-      <p className="line-clamp-2 text-sm">{title}</p>
+      <span className="line-clamp-2 text-sm">{title}</span>
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <TypeDot type={type} color={typeColor} label={typeName} />
@@ -94,7 +92,7 @@ function IssueCard({
           {assignee ? <UserAvatar id={assignee.id} name={assignee.name} src={assignee.avatarUrl} className="size-[22px]" /> : null}
         </div>
       </div>
-    </article>
+    </button>
   );
 }
 

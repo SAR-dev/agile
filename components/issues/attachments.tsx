@@ -96,13 +96,14 @@ function AttachmentGrid({ attachments, onOpen, onDelete, canDelete, className }:
           >
             <button
               type="button"
-              aria-label={t("previewNamed", { name: attachment.name })}
               onClick={() => onOpen?.(attachment)}
               className="flex min-w-0 flex-col gap-1 rounded-lg p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
             >
+              {/* sr-only prefix keeps the descriptive name while the visible text stays part of the content-derived name. */}
+              <span className="sr-only">{t("previewNamed", { name: attachment.name })}</span>
               <span className="relative flex h-20 items-center justify-center overflow-hidden rounded-md bg-muted">
                 {attachment.previewUrl ? (
-                  <Image src={attachment.previewUrl} alt={attachment.name} fill unoptimized sizes="160px" className="object-cover" />
+                  <Image src={attachment.previewUrl} alt="" fill unoptimized sizes="160px" className="object-cover" />
                 ) : (
                   <Icon className="size-4 text-muted-foreground" />
                 )}
