@@ -1324,7 +1324,8 @@
       "selfHosting": "セルフホスト",
       "access": "アクセス",
       "plan": "計画",
-      "platform": "プラットフォーム"
+      "platform": "プラットフォーム",
+      "showcase": "ショーケース"
     },
     "hero": {
       "badge": "セルフホスト · 招待制",
@@ -2104,7 +2105,15 @@
         "wed": "水",
         "thu": "木",
         "fri": "金"
-      }
+      },
+      "copyPagingSteps": "コピーボタン、ページネーション、ステッパー",
+      "copyExample": "https://agile.example.com/w/demo/issues/ENG-42",
+      "stepScan": "スキャン",
+      "stepConfirm": "確認",
+      "stepSave": "コードを保存",
+      "toastSaved": "保存しました",
+      "toastFailed": "エラーが発生しました",
+      "showToasts": "トーストを表示"
     },
     "auth": {
       "codeAccepted": "コードを確認しました",
