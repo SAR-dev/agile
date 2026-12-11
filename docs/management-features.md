@@ -56,6 +56,13 @@ designing it (golden rule 9); migrations get human review (golden rule 7).
 
 ## Wave 0 — UI kit first (L)
 
+**Status: complete and verified** (2026-12-11, `7454b8c`). All 28 new components
+and 11 extensions below have `/showcase` demos covering their states, en+ja
+strings, keyboard and screen-reader checks, and Warm Paper tokens only.
+Browser-confirmed at 360–1440px in `en`/`ja`; `biome ci`, `tsc`, i18n checks,
+645 Vitest tests, `pnpm build` and the showcase-overflow regression spec are
+green. No page uses the new components yet — the rule below still applies.
+
 Build every new UI component the planned waves need **before** any feature
 work starts, each with a `/showcase` demo. After this wave, feature items
 only compose existing components and wire them to real data; nobody designs
