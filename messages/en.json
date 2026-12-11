@@ -1328,7 +1328,12 @@
     "filterColumnAssignee": "Assignee",
     "filterColumnPoints": "Points",
     "createBranch": "Create branch",
-    "addWatcher": "Add watcher"
+    "addWatcher": "Add watcher",
+    "cloneIssue": "Clone issue",
+    "issueCloned": "Issue cloned",
+    "trash": "Trash",
+    "restoreIssue": "Restore",
+    "trashEmpty": "No archived issues"
   },
   "landing": {
     "metadata": {

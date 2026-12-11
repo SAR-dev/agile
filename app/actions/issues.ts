@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { cloneIssue } from "@/lib/issues/clone";
 import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
 import { createIssueOptions } from "@/lib/issues/options";
@@ -35,7 +36,7 @@ import {
   watcherSchema,
 } from "@/lib/issues/schemas";
 import type { CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
-import { addLabel, archive, removeLabel, setStatus, setWatcher, toggleWatcher, update } from "@/lib/issues/update";
+import { addLabel, archive, removeLabel, restoreIssue, setStatus, setWatcher, toggleWatcher, update } from "@/lib/issues/update";
 import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
 import { addWorklog, deleteWorklog, type WorklogView } from "@/lib/issues/worklogs";
 import { assertCan } from "@/lib/permissions/can";
@@ -157,6 +158,26 @@ export async function archiveIssueAction(input: unknown): Promise<ActionResult<I
     const archived = await archive(ctx, data.workspaceId, data.key);
     refreshWorkspacePages();
     return archived;
+  });
+}
+
+export async function cloneIssueAction(input: unknown): Promise<ActionResult<IssueDetail>> {
+  return runAction(async () => {
+    const data = watcherSchema.parse(input);
+    const ctx = await requireCtx();
+    const cloned = await cloneIssue(ctx, data.workspaceId, data.key);
+    refreshWorkspacePages();
+    return cloned;
+  });
+}
+
+export async function restoreIssueAction(input: unknown): Promise<ActionResult<IssueDetail>> {
+  return runAction(async () => {
+    const data = watcherSchema.parse(input);
+    const ctx = await requireCtx();
+    const restored = await restoreIssue(ctx, data.workspaceId, data.key);
+    refreshWorkspacePages();
+    return restored;
   });
 }
 

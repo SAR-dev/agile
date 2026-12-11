@@ -1,12 +1,18 @@
 import { eq } from "drizzle-orm";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { RestoreIssueButton } from "@/components/issues/restore-issue-button";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IssueKey } from "@/components/ui/issue-meta";
+import { StatusLozenge } from "@/components/ui/lozenge";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
-import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
+import { countIssues, getByKey, listDeletedIssues, listIssues } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import type { IssueFilters } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -38,6 +44,43 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
+
+  // Trash (A12a): archived issues with restore actions, instead of the table.
+  if (first(query.deleted) === "1") {
+    const [ti, nav, locale] = await Promise.all([getTranslations("issues"), getTranslations("nav"), getLocale()]);
+    const deleted = await listDeletedIssues(ctx, workspace.id, project.key);
+    return (
+      <>
+        <ShellBreadcrumb items={[workspace.name, project.key, nav("issues"), ti("trash")]} />
+        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+          <PageHeader
+            title={ti("trash")}
+            meta={deleted.length}
+            actions={
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`/w/${ws}/p/${project.key}/issues`}>{nav("issues")}</Link>
+              </Button>
+            }
+          />
+          {deleted.length === 0 ? (
+            <EmptyState title={ti("trashEmpty")} />
+          ) : (
+            <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
+              {deleted.map((issue) => (
+                <div key={issue.id} className="flex h-8 items-center gap-2 px-2 text-sm">
+                  <IssueKey projectKey={issue.projectKey} number={issue.number} />
+                  <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+                  <StatusLozenge category={issue.category} label={issue.statusName} />
+                  <span className="hidden text-xs text-muted-foreground sm:inline">{formatDate(issue.updatedAt, locale)}</span>
+                  <RestoreIssueButton workspaceId={workspace.id} issueKey={issue.key} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
 
   // Structured filters arrive as URL params (chips toggle them); execution is
   // server-side through the shared filter model in read-model.
@@ -93,7 +136,12 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     listStatuses(ctx, workspace.id),
     countIssues(ctx, workspace.id, project.key, filters),
   ]);
-  const [t, nav, locale] = await Promise.all([getTranslations("issuesPage"), getTranslations("nav"), getLocale()]);
+  const [t, nav, locale, ti] = await Promise.all([
+    getTranslations("issuesPage"),
+    getTranslations("nav"),
+    getLocale(),
+    getTranslations("issues"),
+  ]);
   // Parent candidates for the create dialog must not shrink with the active filters.
   const parentSource = Object.keys(filterParams).length === 0 ? issues : await listIssues(ctx, workspace.id, project.key, { limit: 200 });
   const parentOptions = parentSource
@@ -145,7 +193,15 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("issues")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader title={nav("issues")} meta={t("meta", { count: rows.length, key: project.key })} />
+        <PageHeader
+          title={nav("issues")}
+          meta={t("meta", { count: rows.length, key: project.key })}
+          actions={
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/w/${ws}/p/${project.key}/issues?deleted=1`}>{ti("trash")}</Link>
+            </Button>
+          }
+        />
         <IssuesContent
           workspaceId={workspace.id}
           projectId={project.id}

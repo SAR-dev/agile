@@ -13,11 +13,12 @@ import {
 import { db } from "@/db/index";
 import { issues } from "@/db/schema/issues";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { cloneIssue } from "@/lib/issues/clone";
 import { create } from "@/lib/issues/create";
-import { getByKey, listEvents, listIssues } from "@/lib/issues/read-model";
+import { getByKey, listDeletedIssues, listEvents, listIssues } from "@/lib/issues/read-model";
 import { createIssueSchema } from "@/lib/issues/schemas";
-import { addLabel, archive, removeLabel, update } from "@/lib/issues/update";
+import { addLabel, archive, removeLabel, restoreIssue, update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { setProjectMember } from "@/lib/projects/members";
 import { formatIssueKey } from "@/lib/utils";
@@ -192,6 +193,49 @@ describe("issue actions: five cases", () => {
     const result = await createIssueAction({ workspaceId: workspace.id, projectKey: project.key, title: "" });
     expect(result).toMatchObject({ ok: false, error: { code: "validation" } });
     expect(await issueCount()).toBe(0);
+  });
+});
+
+describe("clone and restore (A12a)", () => {
+  it("clones fields, labels and watchers with a fresh default status and a relates link", async () => {
+    const s = await setup();
+    const label = await createLabel({ projectId: s.project.id, name: "clone-me" });
+    const source = await create(s.ownerCtx, s.workspace.id, {
+      projectKey: "ENG",
+      title: "Source issue",
+      type: "task",
+      priority: "high",
+      estimate: 4,
+      dueDate: "2026-12-31",
+      labelIds: [label.id],
+      watcherIds: [s.member.id],
+    });
+    await update(s.ownerCtx, s.workspace.id, source.key, { status: "in_progress" });
+
+    const cloned = await cloneIssue(s.ownerCtx, s.workspace.id, source.key);
+    expect(cloned.key).not.toBe(source.key);
+    expect(cloned).toMatchObject({ title: "Source issue", priority: "high", points: 4, dueDate: "2026-12-31" });
+    expect(cloned.status).not.toBe("in_progress");
+    expect(cloned.labels.map((entry) => entry.id)).toEqual([label.id]);
+    expect(cloned.watchers.map((watcher) => watcher.id)).toContain(s.member.id);
+    expect(cloned.watchers.map((watcher) => watcher.id)).toContain(s.owner.id);
+    expect(cloned.linked.some((link) => link.issue.key === source.key)).toBe(true);
+  });
+
+  it("restores archived issues; only owners or the reporter may restore", async () => {
+    const s = await setup();
+    const issue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Archived one" });
+    const key = formatIssueKey(s.project.key, issue.number);
+    await archive(s.ownerCtx, s.workspace.id, key);
+
+    expect((await listDeletedIssues(s.ownerCtx, s.workspace.id, "ENG")).map((row) => row.id)).toContain(issue.id);
+    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).map((row) => row.id)).not.toContain(issue.id);
+
+    await expect(restoreIssue(s.memberCtx, s.workspace.id, key)).rejects.toBeInstanceOf(ForbiddenError);
+    const restored = await restoreIssue(s.ownerCtx, s.workspace.id, key);
+    expect(restored.key).toBe(key);
+    expect((await listDeletedIssues(s.ownerCtx, s.workspace.id, "ENG")).map((row) => row.id)).not.toContain(issue.id);
+    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).map((row) => row.id)).toContain(issue.id);
   });
 });
 

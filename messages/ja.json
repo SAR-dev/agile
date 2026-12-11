@@ -1328,7 +1328,12 @@
     "filterColumnAssignee": "担当者",
     "filterColumnPoints": "ポイント",
     "createBranch": "ブランチを作成",
-    "addWatcher": "ウォッチャーを追加"
+    "addWatcher": "ウォッチャーを追加",
+    "cloneIssue": "課題を複製",
+    "issueCloned": "課題を複製しました",
+    "trash": "ゴミ箱",
+    "restoreIssue": "復元",
+    "trashEmpty": "アーカイブされた課題はありません"
   },
   "landing": {
     "metadata": {

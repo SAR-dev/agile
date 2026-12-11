@@ -1,21 +1,21 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
-import { labels as L, projectMembers as PM, projectFields } from "@/db/schema/projects";
+import { labels as L, projects as P, projectMembers as PM, projectFields } from "@/db/schema/projects";
 import { issueTypes as IT, memberships as M, statuses as ST } from "@/db/schema/workspaces";
 import { fireIssueUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
-import { ConflictError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
-import type { Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { readCustomValues, validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { resolveStatus } from "@/lib/workspaces/statuses";
-import { issueByKey } from "./lookup";
+import { issueByKey, splitKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateIssueInput } from "./schemas";
 import type { Change, DetailRow, IssueDetail, IssueEvent } from "./types";
@@ -299,6 +299,34 @@ export async function setWatcher(
   await db.transaction(async (tx) => {
     if (watching) await tx.insert(IW).values({ issueId: issue.id, userId: targetUserId }).onConflictDoNothing();
     else await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, targetUserId)));
+  });
+  return getByKey(ctx, workspaceId, key);
+}
+
+/**
+ * Restore a soft-deleted (archived) issue from trash (A12a). Uses the same
+ * permission as delete (owner, or the reporter for members) and loads the
+ * row including deleted ones, scoped to its project like every other path.
+ */
+export async function restoreIssue(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
+  const { projectKey, number } = splitKey(key);
+  const project = await db
+    .select({ id: P.id })
+    .from(P)
+    .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)))
+    .limit(1)
+    .then((rows) => rows[0]);
+  if (!project) throw new NotFoundError("Project not found");
+  const [issue] = await db
+    .select({ id: I.id, reporterId: I.reporterId })
+    .from(I)
+    .where(and(eq(I.projectId, project.id), eq(I.number, number), isNotNull(I.deletedAt)))
+    .limit(1);
+  if (!issue) throw new NotFoundError("Issue not found");
+  assertCan(ctx, "issue:delete", { workspaceId, projectId: project.id, ownerId: issue.reporterId });
+  await db.transaction(async (tx) => {
+    await tx.update(I).set({ deletedAt: null }).where(eq(I.id, issue.id));
+    await writeEvent(tx, issue.id, ctx.userId, "field_changed", { field: "deleted", from: true, to: false });
   });
   return getByKey(ctx, workspaceId, key);
 }

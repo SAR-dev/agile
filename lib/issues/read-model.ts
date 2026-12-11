@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import {
@@ -279,8 +279,9 @@ async function listConditions(
   workspaceId: string,
   project: Awaited<ReturnType<typeof projectByKey>> | null,
   filters: IssueFilters,
+  deleted = false,
 ) {
-  const conditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
+  const conditions = [eq(P.workspaceId, workspaceId), deleted ? isNotNull(I.deletedAt) : isNull(I.deletedAt)];
   if (project) conditions.push(eq(I.projectId, project.id));
   // Workspace-wide lists must not leak restricted projects (Phase 11) to unlisted members.
   if (!project && roleIn(ctx, workspaceId) !== "owner") {
@@ -377,6 +378,28 @@ export async function countIssues(ctx: Ctx, workspaceId: string, projectKey?: st
     .leftJoin(S, eq(S.id, I.sprintId))
     .where(and(...conditions));
   return row?.value ?? 0;
+}
+
+/** Soft-deleted (archived) issues for the trash view; same scope/filters shape as listIssues. */
+export async function listDeletedIssues(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey?: string,
+  filters: IssueFilters = {},
+): Promise<IssueSummary[]> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters, true);
+  const rows = await db
+    .select(LIST)
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
+    .leftJoin(S, eq(S.id, I.sprintId))
+    .where(and(...conditions))
+    .orderBy(desc(I.rank))
+    .limit(Math.min(Math.max(filters.limit ?? 200, 1), 200));
+  return toSummaries(rows);
 }
 
 export async function listEvents(ctx: Ctx, workspaceId: string, key: string): Promise<IssueEvent[]> {

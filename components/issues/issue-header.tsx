@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { archiveIssueAction } from "@/app/actions/issues";
+import { archiveIssueAction, cloneIssueAction } from "@/app/actions/issues";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { InlineTitle } from "@/components/issues/inline-title";
 import { WatchButton } from "@/components/issues/watch-button";
@@ -24,6 +24,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import type { IssueDetail } from "@/lib/issues/types";
+import { formatIssueKey } from "@/lib/utils";
 
 export function IssueHeader({
   ws,
@@ -52,6 +53,16 @@ export function IssueHeader({
   const copy = (value: string, message: string) => {
     void navigator.clipboard?.writeText(value);
     toast.success(message);
+  };
+
+  const cloneIssue = async () => {
+    const result = await cloneIssueAction({ workspaceId, key: issueKey });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(t("issueCloned"));
+    router.push(`/w/${ws}/issues/${formatIssueKey(result.data.projectKey, result.data.number)}`);
   };
 
   const archiveIssue = async () => {
@@ -99,6 +110,7 @@ export function IssueHeader({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
+            <DropdownMenuItem onSelect={() => void cloneIssue()}>{t("cloneIssue")}</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
               {t("archiveIssue")}
             </DropdownMenuItem>
