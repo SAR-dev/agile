@@ -317,8 +317,9 @@ export function CommandCenter({ ws }: Props) {
                         }}
                       >
                         <FolderKanban className="text-muted-foreground" aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{project.name}</span>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground">{project.key}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          [{project.key}] {project.name}
+                        </span>
                       </CommandItem>
                     ))}
                 </CommandGroup>
