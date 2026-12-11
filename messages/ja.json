@@ -2598,7 +2598,9 @@
     },
     "calendar": {
       "today": "今日",
-      "more": "あと {count} 件"
+      "more": "あと {count} 件",
+      "entryCount": "{count}件の課題",
+      "agendaEmpty": "この日の予定はありません"
     },
     "editableCell": {
       "edit": "セルを編集",

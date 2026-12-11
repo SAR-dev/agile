@@ -2598,7 +2598,9 @@
     },
     "calendar": {
       "today": "Today",
-      "more": "{count} more"
+      "more": "{count} more",
+      "entryCount": "{count, plural, one {# issue} other {# issues}}",
+      "agendaEmpty": "Nothing scheduled this day"
     },
     "editableCell": {
       "edit": "Edit cell",
