@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { projectMemberChanges, projectMembers, projects } from "@/db/schema/projects";
@@ -8,6 +8,104 @@ import { assertCan, type Ctx, type ProjectRole } from "@/lib/permissions/can";
 import * as projectService from "./service";
 
 export type ProjectMemberView = { userId: string; name: string; email: string; role: ProjectRole };
+
+/** One row of a bulk member operation (E9); `message` is a stable code the client localizes. */
+export type BulkMemberResult = {
+  email: string;
+  userId: string | null;
+  status: "success" | "failed" | "skipped";
+  message: string;
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Bulk-add existing workspace members by email (E9). Unknown or malformed
+ * addresses are reported per row and NEVER invited implicitly (invitation-only
+ * rule); each row goes through `setProjectMember`, so permissions, the E2
+ * last-lead guard, the E3 audit trail and notifications all apply unchanged.
+ * Duplicates within the batch are skipped after the first occurrence.
+ */
+export async function bulkSetProjectMembers(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  entries: readonly { email: string; role: ProjectRole }[],
+): Promise<BulkMemberResult[]> {
+  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
+  assertCan(ctx, "project:members", { workspaceId, projectId: project.id });
+
+  const seen = new Set<string>();
+  const results: BulkMemberResult[] = [];
+  for (const entry of entries) {
+    const email = entry.email.trim().toLowerCase();
+    if (seen.has(email)) {
+      results.push({ email, userId: null, status: "skipped", message: "duplicate" });
+      continue;
+    }
+    seen.add(email);
+    if (!EMAIL_RE.test(email)) {
+      results.push({ email, userId: null, status: "failed", message: "invalid_email" });
+      continue;
+    }
+    const [person] = await db
+      .select({ id: U.id, deactivatedAt: U.deactivatedAt })
+      .from(U)
+      .innerJoin(memberships, eq(memberships.userId, U.id))
+      .where(and(eq(memberships.workspaceId, workspaceId), sql`lower(${U.email}) = ${email}`))
+      .limit(1);
+    if (!person) {
+      results.push({ email, userId: null, status: "failed", message: "unknown_email" });
+      continue;
+    }
+    if (person.deactivatedAt) {
+      results.push({ email, userId: person.id, status: "failed", message: "deactivated" });
+      continue;
+    }
+    try {
+      const [existing] = await db
+        .select({ role: projectMembers.role })
+        .from(projectMembers)
+        .where(and(eq(projectMembers.projectId, project.id), eq(projectMembers.userId, person.id)))
+        .limit(1);
+      if (existing?.role === entry.role) {
+        results.push({ email, userId: person.id, status: "skipped", message: "already" });
+        continue;
+      }
+      await setProjectMember(ctx, workspaceId, projectKey, { userId: person.id, role: entry.role });
+      results.push({ email, userId: person.id, status: "success", message: "applied" });
+    } catch (error) {
+      results.push({ email, userId: person.id, status: "failed", message: error instanceof Error ? error.message : "failed" });
+    }
+  }
+  return results;
+}
+
+/**
+ * Copy another project's listed team into this one (E9): union semantics —
+ * source members are added with their source roles, target-only members stay.
+ * Reuses the per-row executor, so results, audit rows and notifications match
+ * a manual bulk add.
+ */
+export async function copyProjectTeam(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  fromProjectKey: string,
+): Promise<BulkMemberResult[]> {
+  if (fromProjectKey === projectKey) {
+    throw new ValidationError("Copy a team from a different project", { fromProjectKey: "same_project" });
+  }
+  const source = await projectService.getScoped(ctx, workspaceId, fromProjectKey);
+  assertCan(ctx, "project:members", { workspaceId, projectId: source.id });
+  const team = await listProjectMembers(ctx, workspaceId, fromProjectKey);
+  return bulkSetProjectMembers(
+    ctx,
+    workspaceId,
+    projectKey,
+    team.map((member) => ({ email: member.email, role: member.role })),
+  );
+}
 
 export type ProjectMemberChangeView = {
   id: string;

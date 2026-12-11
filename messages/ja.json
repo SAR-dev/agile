@@ -1642,7 +1642,20 @@
     "memberChangesTitle": "最近の役割変更",
     "noMemberChanges": "役割変更の記録はまだありません。",
     "memberChangeLine": "{target}: {from} → {to}",
-    "memberChangeBy": "{actor} · {date}"
+    "memberChangeBy": "{actor} · {date}",
+    "bulkEmailsLabel": "メールアドレス",
+    "bulkEmailsHint": "1行に1件、またはカンマ区切りで入力してください。追加できるのは既存のワークスペースメンバーのみで、メールで招待されることはありません。",
+    "bulkRole": "役割",
+    "bulkAdd": "メンバーを追加",
+    "bulkUnknownEmail": "ワークスペースメンバーではありません — 招待されません",
+    "bulkInvalidEmail": "メールアドレスの形式が正しくありません",
+    "bulkDuplicate": "このバッチ内の重複です",
+    "bulkAlready": "すでにこの役割です",
+    "bulkDeactivated": "アカウントは無効化されています",
+    "bulkApplied": "役割を適用しました",
+    "copyTeamFrom": "チームをコピー元",
+    "copyTeamAction": "チームをコピー",
+    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",

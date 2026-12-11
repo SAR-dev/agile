@@ -105,6 +105,18 @@ export const setProjectMemberSchema = fieldScope.extend({
   role: z.enum(["lead", "member", "viewer"]).nullable(),
 });
 
+/** Bulk add (E9): emails stay unvalidated strings here — bad rows fail per-row, not as a whole batch. */
+export const bulkProjectMembersSchema = fieldScope.extend({
+  entries: z
+    .array(z.object({ email: z.string().trim().min(1).max(254), role: z.enum(["lead", "member", "viewer"]) }))
+    .min(1)
+    .max(100),
+});
+
+export const copyProjectTeamSchema = fieldScope.extend({
+  fromProjectKey: projectKeySchema,
+});
+
 export const toggleStarSchema = z.object({
   workspaceId: z.uuid(),
   targetType: z.enum(["project", "space"]),

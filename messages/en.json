@@ -1642,7 +1642,20 @@
     "memberChangesTitle": "Recent role changes",
     "noMemberChanges": "No role changes recorded yet.",
     "memberChangeLine": "{target}: {from} → {to}",
-    "memberChangeBy": "by {actor} · {date}"
+    "memberChangeBy": "by {actor} · {date}",
+    "bulkEmailsLabel": "Email addresses",
+    "bulkEmailsHint": "One per line, or comma-separated. Only existing workspace members can be added — nobody is invited by email.",
+    "bulkRole": "Role",
+    "bulkAdd": "Add members",
+    "bulkUnknownEmail": "Not a workspace member — not invited",
+    "bulkInvalidEmail": "Not a valid email address",
+    "bulkDuplicate": "Duplicate in this batch",
+    "bulkAlready": "Already has this role",
+    "bulkDeactivated": "Account deactivated",
+    "bulkApplied": "Role applied",
+    "copyTeamFrom": "Copy team from",
+    "copyTeamAction": "Copy team",
+    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test"
   },
   "projects": {
     "activeCount": "{count} active",

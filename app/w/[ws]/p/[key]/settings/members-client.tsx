@@ -1,10 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { setProjectMemberAction } from "@/app/actions/projects";
+import { bulkSetProjectMembersAction, copyProjectTeamAction, setProjectMemberAction } from "@/app/actions/projects";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
+import { type PerItemResult, PerItemResults } from "@/components/ui/per-item-results";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ProjectRole } from "@/lib/permissions/can";
 import type { ProjectMemberView } from "@/lib/projects/members";
@@ -34,6 +39,7 @@ export function ProjectMembersClient({
   primaryLeadId,
   canManage,
   changes = [],
+  projects = [],
 }: {
   workspaceId: string;
   projectKey: string;
@@ -44,11 +50,22 @@ export function ProjectMembersClient({
   canManage: boolean;
   /** Recent role-change audit rows (E3); empty for viewers who cannot manage members. */
   changes?: MemberChangeRow[];
+  /** Workspace projects offered as copy-team sources (E9). */
+  projects?: { key: string; name: string }[];
 }) {
   const t = useTranslations("projectSettings");
   const tw = useTranslations("wave0.members");
+  const router = useRouter();
   const [rows, setRows] = React.useState(new Map(initial.map((row) => [row.userId, row.role])));
   const [busy, setBusy] = React.useState(false);
+  const [bulkText, setBulkText] = React.useState("");
+  const [bulkRole, setBulkRole] = React.useState<ProjectRole>("member");
+  const [copyFrom, setCopyFrom] = React.useState("");
+  const [bulkBusy, setBulkBusy] = React.useState(false);
+  const [bulkResults, setBulkResults] = React.useState<PerItemResult[]>([]);
+  const [lastBatch, setLastBatch] = React.useState<
+    { kind: "bulk"; emails: string[]; role: ProjectRole } | { kind: "copy"; from: string } | null
+  >(null);
 
   React.useEffect(() => setRows(new Map(initial.map((row) => [row.userId, row.role]))), [initial]);
 
@@ -69,6 +86,83 @@ export function ProjectMembersClient({
       });
       toast.success(t("memberSaved"));
     });
+  };
+
+  const resultMessage = (code: string) =>
+    code === "applied"
+      ? t("bulkApplied")
+      : code === "unknown_email"
+        ? t("bulkUnknownEmail")
+        : code === "invalid_email"
+          ? t("bulkInvalidEmail")
+          : code === "duplicate"
+            ? t("bulkDuplicate")
+            : code === "already"
+              ? t("bulkAlready")
+              : code === "deactivated"
+                ? t("bulkDeactivated")
+                : code;
+
+  type ServerResult = { email: string; userId: string | null; status: "success" | "failed" | "skipped"; message: string };
+  const applyResults = (serverResults: ServerResult[]) => {
+    setBulkResults(
+      serverResults.map((result, index) => ({
+        id: `${result.email}-${index}`,
+        label: result.email,
+        status: result.status,
+        message: resultMessage(result.message),
+      })),
+    );
+    router.refresh();
+  };
+
+  const parseEmails = (text: string) =>
+    text
+      .split(/[\s,;]+/)
+      .map((token) => token.trim())
+      .filter(Boolean);
+
+  const runBulk = async (emails: string[], role: ProjectRole) => {
+    setBulkBusy(true);
+    setLastBatch({ kind: "bulk", emails, role });
+    const result = await bulkSetProjectMembersAction({
+      workspaceId,
+      projectKey,
+      entries: emails.map((email) => ({ email, role })),
+    });
+    setBulkBusy(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    for (const row of result.data) {
+      if (row.status === "success" && row.userId) {
+        setRows((prev) => new Map(prev).set(row.userId as string, role));
+      }
+    }
+    applyResults(result.data);
+  };
+
+  const runCopy = async (from: string) => {
+    setBulkBusy(true);
+    setLastBatch({ kind: "copy", from });
+    const result = await copyProjectTeamAction({ workspaceId, projectKey, fromProjectKey: from });
+    setBulkBusy(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    applyResults(result.data);
+  };
+
+  const retryFailed = () => {
+    if (!lastBatch) return;
+    if (lastBatch.kind === "copy") {
+      void runCopy(lastBatch.from);
+      return;
+    }
+    const failedEmails = bulkResults.filter((row) => row.status === "failed").map((row) => row.label);
+    if (failedEmails.length > 0) void runBulk(failedEmails, lastBatch.role);
   };
 
   const roleLabel = (role: ProjectRole | null) =>
@@ -119,6 +213,66 @@ export function ProjectMembersClient({
           </div>
         ))}
       </div>
+      {canManage ? (
+        <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="bulk-member-emails">{t("bulkEmailsLabel")}</Label>
+            <Textarea
+              id="bulk-member-emails"
+              rows={3}
+              value={bulkText}
+              onChange={(event) => setBulkText(event.target.value)}
+              placeholder={t("bulkEmailsPlaceholder")}
+            />
+            <p className="text-xs text-muted-foreground">{t("bulkEmailsHint")}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={bulkRole} onValueChange={(value) => setBulkRole(value as ProjectRole)} disabled={bulkBusy}>
+              <SelectTrigger aria-label={t("bulkRole")} className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="viewer">{t("memberRoleViewer")}</SelectItem>
+                <SelectItem value="member">{t("memberRoleMember")}</SelectItem>
+                <SelectItem value="lead">{t("memberRoleLead")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              size="sm"
+              disabled={bulkBusy || parseEmails(bulkText).length === 0}
+              onClick={() => void runBulk(parseEmails(bulkText), bulkRole)}
+            >
+              {t("bulkAdd")}
+            </Button>
+          </div>
+          {projects.filter((project) => project.key !== projectKey).length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Label htmlFor="copy-team-from">{t("copyTeamFrom")}</Label>
+              <Select value={copyFrom} onValueChange={setCopyFrom} disabled={bulkBusy}>
+                <SelectTrigger id="copy-team-from" aria-label={t("copyTeamFrom")} className="w-52">
+                  <SelectValue placeholder={t("copyTeamFrom")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects
+                    .filter((project) => project.key !== projectKey)
+                    .map((project) => (
+                      <SelectItem key={project.key} value={project.key}>
+                        {project.name} ({project.key})
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Button type="button" variant="secondary" size="sm" disabled={bulkBusy || !copyFrom} onClick={() => void runCopy(copyFrom)}>
+                {t("copyTeamAction")}
+              </Button>
+            </div>
+          ) : null}
+          {bulkResults.length > 0 ? (
+            <PerItemResults results={bulkResults} loading={bulkBusy} disabled={bulkBusy} onRetryFailed={retryFailed} />
+          ) : null}
+        </div>
+      ) : null}
       {canManage ? (
         <div className="mt-4 flex flex-col gap-2">
           <h3 className="text-sm font-semibold">{t("memberChangesTitle")}</h3>

@@ -38,6 +38,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
     listMemberChanges(ctx, workspace.id, key).catch(() => []),
     getLocale(),
   ]);
+  const workspaceProjects = await projectService.listForWorkspace(ctx, workspace.id).catch(() => []);
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
 
   const view = {
@@ -68,6 +69,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
           initial={projectMembers}
           primaryLeadId={project.leadId ?? null}
           canManage={canManageProject}
+          projects={workspaceProjects.map((workspaceProject) => ({ key: workspaceProject.key, name: workspaceProject.name }))}
           changes={memberChanges.map((change) => ({
             id: change.id,
             targetName: change.targetName,

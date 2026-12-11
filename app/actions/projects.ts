@@ -9,11 +9,13 @@ import type { ActionResult } from "@/lib/action-result";
 import { assertCan, can } from "@/lib/permissions/can";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
-import { setProjectMember } from "@/lib/projects/members";
+import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
   archiveProjectSchema,
+  bulkProjectMembersSchema,
   componentTargetSchema,
+  copyProjectTeamSchema,
   createComponentSchema,
   createFieldSchema,
   createLabelSchema,
@@ -218,6 +220,26 @@ export async function setProjectMemberAction(
     const updated = await setProjectMember(ctx, data.workspaceId, data.projectKey, data);
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+export async function bulkSetProjectMembersAction(input: unknown): Promise<ActionResult<BulkMemberResult[]>> {
+  return runAction(async () => {
+    const data = bulkProjectMembersSchema.parse(input);
+    const ctx = await requireCtx();
+    const results = await bulkSetProjectMembers(ctx, data.workspaceId, data.projectKey, data.entries);
+    refreshWorkspacePages();
+    return results;
+  });
+}
+
+export async function copyProjectTeamAction(input: unknown): Promise<ActionResult<BulkMemberResult[]>> {
+  return runAction(async () => {
+    const data = copyProjectTeamSchema.parse(input);
+    const ctx = await requireCtx();
+    const results = await copyProjectTeam(ctx, data.workspaceId, data.projectKey, data.fromProjectKey);
+    refreshWorkspacePages();
+    return results;
   });
 }
 
