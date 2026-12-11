@@ -20,6 +20,7 @@ function WipIndicator({ count, limit, className }: WipIndicatorProps) {
       data-slot="wip-indicator"
       tone={over ? "danger" : "neutral"}
       className={cn("font-mono", className)}
+      role="img"
       aria-label={aria}
       title={aria}
     >
