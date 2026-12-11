@@ -86,7 +86,9 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     if (issue.sprintId) await recordSprintJoin(tx, issue.sprintId, issue.id, issue.estimate);
     const labelIds = [...new Set(input.labelIds ?? [])];
     if (labelIds.length > 0) await tx.insert(IL).values(labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
-    const watcherIds = [...new Set([ctx.userId, input.assigneeId].filter((id): id is string => typeof id === "string"))];
+    const watcherIds = [
+      ...new Set([ctx.userId, input.assigneeId, ...(input.watcherIds ?? [])].filter((id): id is string => typeof id === "string")),
+    ];
     await tx.insert(IW).values(watcherIds.map((userId) => ({ issueId: issue.id, userId })));
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
     return formatIssueKey(project.key, issue.number);

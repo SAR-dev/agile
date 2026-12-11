@@ -13,6 +13,7 @@ export function useCreateIssueForm({
   defaultType,
   defaultSprintId,
   defaultParentId,
+  defaultStatus,
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -21,6 +22,7 @@ export function useCreateIssueForm({
   defaultType?: string;
   defaultSprintId?: string;
   defaultParentId?: string;
+  defaultStatus?: string;
 }) {
   const createdRef = React.useRef(false);
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -32,6 +34,11 @@ export function useCreateIssueForm({
   const [sprintId, setSprintId] = React.useState(defaultSprintId ?? "");
   const [parentId, setParentId] = React.useState("");
   const [labelIds, setLabelIds] = React.useState<string[]>([]);
+  const [status, setStatus] = React.useState<string>(defaultStatus ?? "");
+  const [dueDate, setDueDate] = React.useState("");
+  const [releaseId, setReleaseId] = React.useState("");
+  const [componentId, setComponentId] = React.useState("");
+  const [watcherIds, setWatcherIds] = React.useState<string[]>([]);
   const [estimate, setEstimate] = React.useState<number | null>(null);
   const [customFields, setCustomFields] = React.useState<Record<string, unknown>>({});
   // The live document, updated on every keystroke (for the draft). Kept apart from the
@@ -58,6 +65,11 @@ export function useCreateIssueForm({
     setSprintId(defaultSprintId ?? draft.sprintId);
     setParentId(defaultParentId ?? draft.parentId);
     setLabelIds(draft.labelIds);
+    setStatus(defaultStatus ?? draft.status);
+    setDueDate(draft.dueDate);
+    setReleaseId(draft.releaseId);
+    setComponentId(draft.componentId);
+    setWatcherIds(draft.watcherIds);
     setEstimate(draft.estimate);
     setCustomFields(draft.customFields ?? {});
     setErrors({});
@@ -83,6 +95,11 @@ export function useCreateIssueForm({
         labelIds,
         estimate,
         customFields,
+        status,
+        dueDate,
+        releaseId,
+        componentId,
+        watcherIds,
       });
     }, 500);
     return () => window.clearTimeout(timer);
@@ -101,6 +118,11 @@ export function useCreateIssueForm({
     labelIds,
     estimate,
     customFields,
+    status,
+    dueDate,
+    releaseId,
+    componentId,
+    watcherIds,
   ]);
 
   const changeOpen = (next: boolean) => {
@@ -116,6 +138,11 @@ export function useCreateIssueForm({
         labelIds,
         estimate,
         customFields,
+        status,
+        dueDate,
+        releaseId,
+        componentId,
+        watcherIds,
       });
     }
     if (!next) createdRef.current = false;
@@ -134,6 +161,11 @@ export function useCreateIssueForm({
     setSprintId(defaultSprintId ?? "");
     setParentId("");
     setLabelIds([]);
+    setStatus(defaultStatus ?? "");
+    setDueDate("");
+    setReleaseId("");
+    setComponentId("");
+    setWatcherIds([]);
     setType(defaultType ?? "task");
     setPriority("medium");
     setCustomFields({});
@@ -159,6 +191,16 @@ export function useCreateIssueForm({
     setParentId,
     labelIds,
     setLabelIds,
+    status,
+    setStatus,
+    dueDate,
+    setDueDate,
+    releaseId,
+    setReleaseId,
+    componentId,
+    setComponentId,
+    watcherIds,
+    setWatcherIds,
     estimate,
     setEstimate,
     customFields,

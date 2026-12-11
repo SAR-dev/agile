@@ -12,6 +12,11 @@ export type NewIssueDraft = {
   labelIds?: string[];
   estimate?: number | null;
   customFields?: Record<string, unknown>;
+  status?: string | null;
+  dueDate?: string | null;
+  releaseId?: string | null;
+  componentId?: string | null;
+  watcherIds?: string[];
 };
 
 /** Everything the form remembers per project, so a half-finished issue survives a mis-click. */
@@ -26,6 +31,11 @@ export type StoredDraft = {
   labelIds: string[];
   estimate: number | null;
   customFields: Record<string, unknown>;
+  status: string;
+  dueDate: string;
+  releaseId: string;
+  componentId: string;
+  watcherIds: string[];
 };
 
 export const EMPTY_DRAFT: StoredDraft = {
@@ -39,6 +49,11 @@ export const EMPTY_DRAFT: StoredDraft = {
   labelIds: [],
   estimate: null,
   customFields: {},
+  status: "",
+  dueDate: "",
+  releaseId: "",
+  componentId: "",
+  watcherIds: [],
 };
 
 export function draftKey(workspaceId: string, projectKey: string): string {
@@ -54,6 +69,7 @@ export function readDraft(workspaceId: string, projectKey: string): StoredDraft 
       ...EMPTY_DRAFT,
       ...parsed,
       labelIds: Array.isArray(parsed.labelIds) ? parsed.labelIds : [],
+      watcherIds: Array.isArray(parsed.watcherIds) ? parsed.watcherIds : [],
       customFields: parsed.customFields && typeof parsed.customFields === "object" ? parsed.customFields : {},
     };
   } catch {

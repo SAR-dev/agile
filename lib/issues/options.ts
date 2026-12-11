@@ -9,13 +9,14 @@ import { listComponents } from "@/lib/projects/components";
 import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
 import { listTypes, typesByKey } from "@/lib/workspaces/issue-types";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { listIssues } from "./read-model";
 import type { CreateIssueOptions } from "./types";
 
 export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectKey?: string | null): Promise<CreateIssueOptions> {
   assertCan(ctx, "issue:create", { workspaceId });
   const scoped = projectKey ? and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)) : null;
-  const [projects, people, sprints, labels, epics, types, fields, releases, components] = await Promise.all([
+  const [projects, people, sprints, labels, epics, types, fields, releases, components, statuses] = await Promise.all([
     db.select({ id: P.id, key: P.key, name: P.name }).from(P).where(eq(P.workspaceId, workspaceId)).orderBy(P.key),
     db.select({ id: U.id, name: U.name }).from(U).innerJoin(M, eq(M.userId, U.id)).where(eq(M.workspaceId, workspaceId)).orderBy(U.name),
     scoped
@@ -34,6 +35,7 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
     scoped && projectKey ? listFields(ctx, workspaceId, projectKey) : Promise.resolve([]),
     scoped && projectKey ? listReleases(ctx, workspaceId, projectKey) : Promise.resolve([]),
     scoped && projectKey ? listComponents(ctx, workspaceId, projectKey) : Promise.resolve([]),
+    listStatuses(ctx, workspaceId),
   ]);
   const typeByKey = await typesByKey(workspaceId);
   return {
@@ -41,6 +43,7 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
     projects: projects
       .filter((project) => can(ctx, "project:view", { workspaceId, projectId: project.id }))
       .map(({ key, name }) => ({ key, name })),
+    statuses: statuses.map((row) => ({ key: row.key, name: row.name })),
     people,
     sprints,
     labels,

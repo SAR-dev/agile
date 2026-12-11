@@ -82,7 +82,13 @@ export async function validateParent(
 
 export async function validateRefs(
   tx: Tx,
-  input: { assigneeId?: string | null; sprintId?: string | null; releaseId?: string | null; componentId?: string | null },
+  input: {
+    assigneeId?: string | null;
+    sprintId?: string | null;
+    releaseId?: string | null;
+    componentId?: string | null;
+    watcherIds?: string[];
+  },
   projectId: string,
   workspaceId: string,
 ) {
@@ -125,5 +131,14 @@ export async function validateRefs(
         .limit(1),
     );
     if (!component) throw new ValidationError("Component must belong to the project", { componentId: "invalid" });
+  }
+  if (input.watcherIds && input.watcherIds.length > 0) {
+    const members = await tx
+      .select({ userId: M.userId })
+      .from(M)
+      .where(and(eq(M.workspaceId, workspaceId), inArray(M.userId, input.watcherIds)));
+    if (members.length !== new Set(input.watcherIds).size) {
+      throw new ValidationError("Watchers must be workspace members", { watcherIds: "invalid" });
+    }
   }
 }

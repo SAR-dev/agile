@@ -8,6 +8,9 @@ import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pic
 
 export type CreateIssueOptionsData = {
   projects: { key: string; name: string }[];
+  statuses: { key: string; name: string }[];
+  releases: { id: string; name: string }[];
+  components: { id: string; name: string }[];
   people: IssuePerson[];
   sprints: SprintOption[];
   labels: LabelOption[];

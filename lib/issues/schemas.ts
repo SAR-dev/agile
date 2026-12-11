@@ -38,7 +38,7 @@ const issueFields = z.object({
 
 export const createIssueSchema = scope
   .extend({ projectKey: projectKeySchema })
-  .extend(issueFields.partial().extend({ title: issueFields.shape.title }).shape);
+  .extend(issueFields.partial().extend({ title: issueFields.shape.title, watcherIds: z.array(z.uuid()).max(50).optional() }).shape);
 
 export const updateIssueSchema = keyScope.extend(issueFields.partial().shape);
 

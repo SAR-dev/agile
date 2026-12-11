@@ -90,6 +90,35 @@ describe("issue actions: five cases", () => {
     expect(await issueCount()).toBe(0);
   });
 
+  it("creates with status, due date and extra watchers; rejects non-member watchers", async () => {
+    const { workspace, project, owner, member } = await setup();
+    await login(owner);
+    const created = await createIssueAction({
+      workspaceId: workspace.id,
+      projectKey: project.key,
+      title: "Parity issue",
+      status: "in_progress",
+      dueDate: "2026-12-24",
+      watcherIds: [member.id],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.data.status).toBe("in_progress");
+    expect(created.data.dueDate).toBe("2026-12-24");
+    const watcherIds = created.data.watchers.map((watcher) => watcher.id).sort();
+    expect(watcherIds).toEqual([member.id, owner.id].sort());
+
+    const before = await issueCount();
+    const invalid = await createIssueAction({
+      workspaceId: workspace.id,
+      projectKey: project.key,
+      title: "Bad watcher",
+      watcherIds: ["00000000-0000-4000-8000-000000000099"],
+    });
+    expect(invalid).toMatchObject({ ok: false, error: { fields: { watcherIds: "invalid" } } });
+    expect(await issueCount()).toBe(before);
+  });
+
   it("returns not found for another workspace and changes nothing", async () => {
     const { workspace, project, outsider } = await setup();
     await login(outsider);

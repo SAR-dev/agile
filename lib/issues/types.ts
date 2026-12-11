@@ -165,6 +165,7 @@ export type LinkableIssue = {
 
 export type CreateIssueOptions = {
   projects: { key: string; name: string }[];
+  statuses: { key: string; name: string }[];
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
   labels: { id: string; name: string }[];

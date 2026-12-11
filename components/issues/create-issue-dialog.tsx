@@ -87,7 +87,7 @@ function CreateIssueDialog({
   const [busy, setBusy] = React.useState(false);
   const [key, setKey] = React.useState(projectKey ?? "");
 
-  const form = useCreateIssueForm({ open, onOpenChange, workspaceId, key, defaultType, defaultSprintId, defaultParentId });
+  const form = useCreateIssueForm({ open, onOpenChange, workspaceId, key, defaultType, defaultSprintId, defaultParentId, defaultStatus });
   const {
     isOpen,
     changeOpen,
@@ -100,6 +100,11 @@ function CreateIssueDialog({
     sprintId,
     parentId,
     labelIds,
+    status,
+    dueDate,
+    releaseId,
+    componentId,
+    watcherIds,
     estimate,
     customFields,
     descriptionJson,
@@ -117,8 +122,14 @@ function CreateIssueDialog({
     projectKey,
     key,
     setKey,
-    initial: { projects, people, sprints, labels, parents, types, fields },
+    initial: { projects, statuses: [], releases: [], components: [], people, sprints, labels, parents, types, fields },
   });
+
+  // Default the status picker to the first workspace status once options load
+  // (board-column creation already presets it via defaultStatus).
+  React.useEffect(() => {
+    if (isOpen && !status && options.statuses[0]) form.setStatus(options.statuses[0].key);
+  }, [isOpen, status, options.statuses, form]);
 
   /** Keeps every valid file and names the ones that were turned away. */
   const addFiles = (picked: File[]) => {
@@ -187,6 +198,11 @@ function CreateIssueDialog({
       labelIds,
       estimate,
       customFields,
+      status: status || null,
+      dueDate: dueDate || null,
+      releaseId: releaseId || null,
+      componentId: componentId || null,
+      watcherIds,
     };
     if (!workspaceId || !key) {
       onCreate?.(draft);
@@ -203,7 +219,11 @@ function CreateIssueDialog({
       title: draft.title,
       type,
       priority,
-      status: defaultStatus,
+      status: status || defaultStatus,
+      dueDate: dueDate || null,
+      releaseId: releaseId || null,
+      componentId: componentId || null,
+      ...(watcherIds.length > 0 ? { watcherIds } : {}),
       assigneeId: draft.assigneeId,
       // Omit an unset sprint for children so the service can inherit the
       // parent's sprint; sending null explicitly would clear it.
@@ -357,6 +377,20 @@ function CreateIssueDialog({
             parentId={parentId}
             onParentChange={form.setParentId}
             options={options}
+            status={status}
+            onStatusChange={form.setStatus}
+            statuses={options.statuses}
+            dueDate={dueDate}
+            onDueDateChange={form.setDueDate}
+            releaseId={releaseId}
+            onReleaseChange={form.setReleaseId}
+            releases={options.releases.map((release) => ({ key: release.id, name: release.name }))}
+            componentId={componentId}
+            onComponentChange={form.setComponentId}
+            components={options.components.map((component) => ({ key: component.id, name: component.name }))}
+            watcherIds={watcherIds}
+            onWatcherIdsChange={form.setWatcherIds}
+            watcherOptions={options.people}
           />
 
           <CreateIssueStagedFiles
