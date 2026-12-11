@@ -290,7 +290,18 @@ export interface NotificationItem {
   excerpt: string;
   createdAt: string;
   read: boolean;
-  kind: "mention" | "assigned" | "reply" | "status" | "page";
+  kind: "mention" | "assigned" | "reply" | "commented" | "status" | "page";
+}
+
+/** Mirrors `TemplateView` in lib/wiki/types (contentJson kept for shape parity). */
+export interface WikiTemplate {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string | null;
+  isBuiltin: boolean;
+  contentJson: Record<string, unknown> | null;
+  createdAt: string;
 }
 
 export interface Member {

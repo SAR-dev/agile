@@ -8,7 +8,7 @@ import {
   SESSIONS,
   STORAGE_FILES,
 } from "@/lib/mock/data/admin";
-import { ISSUES } from "@/lib/mock/data/issues";
+import { ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
@@ -26,7 +26,7 @@ import {
   WORKLOGS,
 } from "@/lib/mock/data/planning";
 import { PROJECTS } from "@/lib/mock/data/projects";
-import { PAGE_VERSIONS, PAGES, SPACES } from "@/lib/mock/data/wiki";
+import { PAGE_VERSIONS, PAGES, SPACES, TEMPLATES } from "@/lib/mock/data/wiki";
 import { WORKSPACES } from "@/lib/mock/data/workspaces";
 import type {
   AdminAuditEntry,
@@ -56,6 +56,7 @@ import type {
   WebhookDelivery,
   WebhookSubscription,
   WikiPage,
+  WikiTemplate,
   Worklog,
   Workspace,
   WorkspaceStatus,
@@ -204,6 +205,21 @@ export const mockApi = {
     const issue = await mockApi.issue(workspaceId, issueKey);
     return issue ? WORKLOGS.filter((log) => log.issueId === issue.id) : [];
   },
+
+  /** Storage files attached to the issue (fixtures key `attachedTo` by issue key, e.g. "ENG-42"). */
+  issueAttachments: async (workspaceId: string, issueKey: string): Promise<StorageFile[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    if (!issue) return [];
+    const key = `${issue.projectKey}-${issue.number}`;
+    return STORAGE_FILES.filter((file) => file.attachedTo === key);
+  },
+
+  issueWatchers: async (workspaceId: string, issueKey: string): Promise<Person[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    return issue ? (ISSUE_WATCHERS[issue.id] ?? []) : [];
+  },
+
+  templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
 
   savedFilters: async (workspaceId: string): Promise<SavedFilter[]> => byWorkspace(SAVED_FILTERS, workspaceId),
 

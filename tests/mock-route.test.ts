@@ -85,6 +85,20 @@ describe("GET /api/mock/[...path]", () => {
     expect(await firstOf(["workspaces", "demo", "automations"])).toMatchObject({ name: "Bugs are high priority" });
   });
 
+  it("serves issue attachments, watchers and wiki templates", async () => {
+    expect(await data(["workspaces", "demo", "issue", "ENG-42", "attachments"])).toEqual([
+      expect.objectContaining({ name: "login-flow.png", attachedTo: "ENG-42" }),
+    ]);
+    expect(await data(["workspaces", "demo", "issue", "ENG-999", "attachments"])).toEqual([]);
+    const watchers = (await data(["workspaces", "demo", "issue", "ENG-42", "watchers"])) as { name: string }[];
+    expect(watchers.map((watcher) => watcher.name)).toContain("Ana Novak");
+    expect(await data(["workspaces", "demo", "issue", "ENG-999", "watchers"])).toEqual([]);
+    const templates = (await data(["workspaces", "demo", "templates"])) as { name: string; isBuiltin: boolean }[];
+    expect(templates.some((template) => template.name === "Meeting notes" && template.isBuiltin)).toBe(true);
+    const notifications = (await data(["workspaces", "demo", "notifications"])) as { kind: string }[];
+    expect(notifications.some((notification) => notification.kind === "commented")).toBe(true);
+  });
+
   it("serves the dashboard aggregate and substring search", async () => {
     const dashboard = (await data(["workspaces", "demo", "dashboard"])) as {
       myOpenIssues: { title: string }[];

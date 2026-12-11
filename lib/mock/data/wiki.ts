@@ -1,4 +1,4 @@
-import type { PageVersion, Space, WikiPage } from "@/lib/mock/types";
+import type { PageVersion, Space, WikiPage, WikiTemplate } from "@/lib/mock/types";
 import { PEOPLE } from "./people";
 
 export const SPACES: Space[] = [
@@ -149,5 +149,43 @@ export const PAGE_VERSIONS: PageVersion[] = [
     createdAt: "2026-12-01T10:00:00Z",
     message: "Initial outline",
     content: "Access is by invitation only. Login uses a six-digit email code.",
+  },
+];
+
+const doc = (heading: string, body: string) => ({
+  type: "doc",
+  content: [
+    { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: heading }] },
+    { type: "paragraph", content: [{ type: "text", text: body }] },
+  ],
+});
+
+export const TEMPLATES: WikiTemplate[] = [
+  {
+    id: "tpl-meeting",
+    workspaceId: "ws-acme",
+    name: "Meeting notes",
+    description: "Agenda, decisions and follow-ups",
+    isBuiltin: true,
+    contentJson: doc("Meeting notes", "Agenda:\n\nDecisions:\n\nFollow-ups:"),
+    createdAt: "2026-11-01T09:00:00Z",
+  },
+  {
+    id: "tpl-decision",
+    workspaceId: "ws-acme",
+    name: "Decision record",
+    description: null,
+    isBuiltin: true,
+    contentJson: doc("Decision", "Context:\n\nDecision:\n\nConsequences:"),
+    createdAt: "2026-11-01T09:00:00Z",
+  },
+  {
+    id: "tpl-onboarding",
+    workspaceId: "ws-acme",
+    name: "Onboarding guide",
+    description: "First-week checklist for new joiners",
+    isBuiltin: false,
+    contentJson: doc("Onboarding", "Welcome aboard. Work through this list in your first week."),
+    createdAt: "2026-11-20T09:00:00Z",
   },
 ];

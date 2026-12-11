@@ -268,3 +268,10 @@ export const ISSUES: Issue[] = [
     comments: [],
   },
 ];
+
+/** Watchers by issue id (mirrors the read-model's Person[] shape in lib/issues/types). */
+export const ISSUE_WATCHERS: Record<string, Person[]> = {
+  "i-42": [PEOPLE[0], PEOPLE[1], PEOPLE[3]],
+  "i-41": [PEOPLE[1], PEOPLE[2]],
+  "i-45": [PEOPLE[4]],
+};

@@ -74,4 +74,16 @@ export const NOTIFICATIONS: NotificationItem[] = [
     read: true,
     kind: "mention",
   },
+  {
+    workspaceId: "ws-acme",
+    id: "n7",
+    actor: PEOPLE[4],
+    sentence: "commented on",
+    target: "ENG-42",
+    targetTitle: "Six-box code input with paste support",
+    excerpt: "Paste from a spreadsheet keeps the tab characters.",
+    createdAt: "2026-12-03T08:05:00Z",
+    read: false,
+    kind: "commented",
+  },
 ];

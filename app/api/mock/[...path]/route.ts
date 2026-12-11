@@ -20,8 +20,8 @@ function maybe(data: unknown): Response {
  * Read-only fixture API used by demos and the screenshot smoke job.
  * Paths mirror the documented list in README.md:
  *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap]]|
- *     /issues|/issue/:key[/worklogs]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
- *     /notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
+ *     /issues|/issue/:key[/worklogs|/attachments|/watchers]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
+ *     /templates|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
  *     /saved-filters|/dashboard|/search|/tokens|/webhooks|/deliveries|/automations]
  *   /invites/:token, /admin[/users|/workspaces|/audit|/health], /announcements, /me
  */
@@ -76,8 +76,12 @@ export async function GET(request: Request, { params }: RouteContext) {
         case "issue": {
           if (!tail[0]) return notFound();
           if (tail[1] === "worklogs") return ok(await mockApi.worklogs(workspace.id, tail[0]));
+          if (tail[1] === "attachments") return ok(await mockApi.issueAttachments(workspace.id, tail[0]));
+          if (tail[1] === "watchers") return ok(await mockApi.issueWatchers(workspace.id, tail[0]));
           return tail[1] ? notFound() : maybe(await mockApi.issue(workspace.id, tail[0]));
         }
+        case "templates":
+          return ok(await mockApi.templates(workspace.id));
         case "statuses":
           return ok(await mockApi.statuses(workspace.id));
         case "types":
