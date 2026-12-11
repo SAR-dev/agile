@@ -55,7 +55,8 @@
       "pageOf": "{page} / {pageCount}ページ",
       "previous": "前のページ",
       "next": "次のページ"
-    }
+    },
+    "back": "戻る"
   },
   "nav": {
     "home": "ホーム",
@@ -1969,7 +1970,14 @@
     "reactions": "リアクション",
     "reactWith": "{emoji} でリアクション",
     "views": "{count} 回表示",
-    "printPage": "ページを印刷"
+    "printPage": "ページを印刷",
+    "insertTemplate": "テンプレートを挿入",
+    "saveAsTemplate": "テンプレートとして保存",
+    "templateName": "テンプレート名",
+    "templateDescription": "説明",
+    "insert": "挿入",
+    "templateSaved": "テンプレートを保存しました",
+    "templateNoContent": "このテンプレートには挿入できるコンテンツがありません。"
   },
   "spaceSettings": {
     "title": "スペース設定",
@@ -2008,7 +2016,16 @@
     "archiveDialogTitle": "{name}をアーカイブしますか？",
     "archiveDialogBody": "メンバーはこのスペースを見られなくなります。ページは履歴に残ります。",
     "cancel": "キャンセル",
-    "archiving": "アーカイブ中…"
+    "archiving": "アーカイブ中…",
+    "editTemplate": "編集",
+    "editTemplateTitle": "テンプレートを編集",
+    "deleteTemplate": "削除",
+    "deleteTemplateTitle": "テンプレートを削除しますか？",
+    "deleteTemplateBody": "「{name}」はページ作成時には表示されなくなります。",
+    "templateSaved": "テンプレートを保存しました",
+    "templateDeleted": "テンプレートを削除しました",
+    "builtinTemplate": "組み込み",
+    "noTemplates": "テンプレートはまだありません。"
   },
   "showcase": {
     "title": "コンポーネントショーケース",

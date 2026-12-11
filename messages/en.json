@@ -55,7 +55,8 @@
       "pageOf": "Page {page} of {pageCount}",
       "previous": "Previous page",
       "next": "Next page"
-    }
+    },
+    "back": "Back"
   },
   "nav": {
     "home": "Home",
@@ -1969,7 +1970,14 @@
     "reactions": "Reactions",
     "reactWith": "React with {emoji}",
     "views": "{count, plural, one {# view} other {# views}}",
-    "printPage": "Print page"
+    "printPage": "Print page",
+    "insertTemplate": "Insert template",
+    "saveAsTemplate": "Save as template",
+    "templateName": "Template name",
+    "templateDescription": "Description",
+    "insert": "Insert",
+    "templateSaved": "Template saved",
+    "templateNoContent": "This template has no content to insert."
   },
   "spaceSettings": {
     "title": "Space settings",
@@ -2008,7 +2016,16 @@
     "archiveDialogTitle": "Archive {name}?",
     "archiveDialogBody": "Members will no longer see this space. Its pages remain in history.",
     "cancel": "Cancel",
-    "archiving": "Archiving…"
+    "archiving": "Archiving…",
+    "editTemplate": "Edit",
+    "editTemplateTitle": "Edit template",
+    "deleteTemplate": "Delete",
+    "deleteTemplateTitle": "Delete template?",
+    "deleteTemplateBody": "“{name}” will no longer be offered when creating pages.",
+    "templateSaved": "Template saved",
+    "templateDeleted": "Template deleted",
+    "builtinTemplate": "Built-in",
+    "noTemplates": "No templates yet."
   },
   "showcase": {
     "title": "Component showcase",

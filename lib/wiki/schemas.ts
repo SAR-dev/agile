@@ -99,7 +99,22 @@ export const updatePageCommentSchema = pageScope.extend({
 export const deletePageCommentSchema = pageScope.extend({ commentId: z.uuid() });
 export const resolvePageCommentSchema = pageScope.extend({ commentId: z.uuid(), resolved: z.boolean() });
 
+export const updateTemplateFields = z.object({
+  name: z.string().min(1).max(120).optional(),
+  description: z.string().max(500).nullable().optional(),
+  contentJson: wikiContentJsonSchema.nullable().optional(),
+});
+export const createTemplateFromPageFields = z.object({
+  name: z.string().min(1).max(120),
+  description: z.string().max(500).nullable().default(null),
+  /** The editor's current content, captured by the save-as-template dialog. */
+  contentJson: wikiContentJsonSchema,
+});
+
 export const createTemplateSchema = scope.extend(createTemplateFields.shape);
+export const updateTemplateSchema = scope.extend({ templateId: z.uuid(), ...updateTemplateFields.shape });
+export const deleteTemplateSchema = scope.extend({ templateId: z.uuid() });
+export const createTemplateFromPageSchema = pageScope.extend(createTemplateFromPageFields.shape);
 export const issueBacklinksSchema = scope.extend({ issueId: z.uuid() });
 export const fetchLinkEmbedSchema = z.object({ url: z.string().trim().min(1).max(2048) });
 
@@ -111,3 +126,5 @@ export type SaveDraftInput = z.input<typeof saveDraftFields>;
 export type PublishInput = z.input<typeof publishFields>;
 export type PageCommentInput = z.input<typeof pageCommentFields>;
 export type CreateTemplateInput = z.input<typeof createTemplateFields>;
+export type UpdateTemplateInput = z.input<typeof updateTemplateFields>;
+export type CreateTemplateFromPageInput = z.input<typeof createTemplateFromPageFields>;

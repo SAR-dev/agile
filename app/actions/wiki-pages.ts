@@ -10,7 +10,7 @@ import { archivePage, createPage, listTree, movePage, renamePage, restorePage } 
 import { togglePageReaction } from "@/lib/wiki/reactions";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
-import { createTemplate, listTemplates } from "@/lib/wiki/templates";
+import { createTemplate, createTemplateFromPage, deleteTemplate, listTemplates, updateTemplate } from "@/lib/wiki/templates";
 import type {
   DraftView,
   PageBacklinkView,
@@ -173,6 +173,36 @@ export async function createTemplateAction(input: unknown): Promise<ActionResult
     const data = schemas.createTemplateSchema.parse(input);
     const ctx = await requireCtx();
     const created = await createTemplate(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+export async function updateTemplateAction(input: unknown): Promise<ActionResult<TemplateView>> {
+  return runAction(async () => {
+    const data = schemas.updateTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await updateTemplate(ctx, data.workspaceId, data.templateId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function deleteTemplateAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = schemas.deleteTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const deleted = await deleteTemplate(ctx, data.workspaceId, data.templateId);
+    refreshWorkspacePages();
+    return deleted;
+  });
+}
+
+export async function createTemplateFromPageAction(input: unknown): Promise<ActionResult<TemplateView>> {
+  return runAction(async () => {
+    const data = schemas.createTemplateFromPageSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createTemplateFromPage(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
     refreshWorkspacePages();
     return created;
   });
