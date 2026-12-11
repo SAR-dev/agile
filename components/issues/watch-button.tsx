@@ -45,7 +45,19 @@ function WatchButton({ watching = false, count = 0, target = "issue", expiryLabe
       variant="secondary"
       size="sm"
       aria-pressed={watching}
-      aria-label={watching ? t("unwatchAria", { count }) : t("watchAria", { count })}
+      aria-label={
+        watching
+          ? target === "page"
+            ? t("unwatchPageAria", { count })
+            : target === "space"
+              ? t("unwatchSpaceAria", { count })
+              : t("unwatchAria", { count })
+          : target === "page"
+            ? t("watchPageAria", { count })
+            : target === "space"
+              ? t("watchSpaceAria", { count })
+              : t("watchAria", { count })
+      }
       className={cn(watching && "bg-primary-subtle text-primary-strong", className)}
       onClick={() => onToggle?.(!watching)}
     >

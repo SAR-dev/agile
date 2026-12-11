@@ -1311,7 +1311,11 @@
     "filterColumnSummary": "Summary",
     "filterColumnStatus": "Status",
     "filterColumnAssignee": "Assignee",
-    "filterColumnPoints": "Points"
+    "filterColumnPoints": "Points",
+    "watchPageAria": "Watch page, {count} watchers",
+    "unwatchPageAria": "Stop watching page, {count} watchers",
+    "watchSpaceAria": "Watch space, {count} watchers",
+    "unwatchSpaceAria": "Stop watching space, {count} watchers"
   },
   "landing": {
     "metadata": {
@@ -2704,7 +2708,8 @@
       "prTitle": "ENG-42 Fix session redirect loop",
       "commitLabel": "a1b2c3d",
       "deployLabel": "v1.2.0 to production",
-      "queryHint": "Try status:done assignee:Ana"
+      "queryHint": "Try status:done assignee:Ana",
+      "oldTitle": "Old"
     },
     "showcase": {
       "secretLogCounts": "Wave 0 — secrets, event log, result counts",

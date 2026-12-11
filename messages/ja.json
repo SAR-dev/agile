@@ -1311,7 +1311,11 @@
     "filterColumnSummary": "概要",
     "filterColumnStatus": "ステータス",
     "filterColumnAssignee": "担当者",
-    "filterColumnPoints": "ポイント"
+    "filterColumnPoints": "ポイント",
+    "watchPageAria": "ページをウォッチ、ウォッチャー {count} 人",
+    "unwatchPageAria": "ページをウォッチ中を解除、ウォッチャー {count} 人",
+    "watchSpaceAria": "スペースをウォッチ、ウォッチャー {count} 人",
+    "unwatchSpaceAria": "スペースをウォッチ中を解除、ウォッチャー {count} 人"
   },
   "landing": {
     "metadata": {
@@ -2704,7 +2708,8 @@
       "prTitle": "ENG-42 セッションのリダイレクトループを修正",
       "commitLabel": "a1b2c3d",
       "deployLabel": "v1.2.0 を本番環境にデプロイ",
-      "queryHint": "status:done assignee:Ana と入力してみてください"
+      "queryHint": "status:done assignee:Ana と入力してみてください",
+      "oldTitle": "旧タイトル"
     },
     "showcase": {
       "secretLogCounts": "Wave 0 — シークレット、イベントログ、件数表示",

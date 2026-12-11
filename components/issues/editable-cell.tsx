@@ -30,6 +30,7 @@ function EditableCell({ value, editValue, kind = "text", options = [], onSave, d
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(editValue ?? value);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const cellRef = React.useRef<HTMLButtonElement | null>(null);
 
   React.useEffect(() => {
     if (editing) inputRef.current?.focus();
@@ -40,22 +41,28 @@ function EditableCell({ value, editValue, kind = "text", options = [], onSave, d
     setDraft(editValue ?? value);
     setEditing(true);
   };
+  /** Close the editor and return focus to the cell button (keyboard users must not be dropped on <body>). */
+  const close = () => {
+    setEditing(false);
+    requestAnimationFrame(() => cellRef.current?.focus());
+  };
   const save = () => {
     onSave?.(draft);
-    setEditing(false);
+    close();
   };
   const cancel = () => {
     setDraft(editValue ?? value);
-    setEditing(false);
+    close();
   };
 
   if (!editing) {
     return (
       <button
+        ref={cellRef}
         type="button"
         data-slot="editable-cell"
         disabled={disabled}
-        aria-label={ariaLabel ?? t("edit")}
+        aria-label={ariaLabel ?? `${t("edit")}: ${value}`}
         onClick={start}
         className={cn(
           "flex h-7 max-w-full items-center rounded-md px-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
@@ -78,7 +85,7 @@ function EditableCell({ value, editValue, kind = "text", options = [], onSave, d
             if (!open) cancel();
           }}
         >
-          <SelectTrigger aria-label={ariaLabel ?? t("edit")} className="w-36">
+          <SelectTrigger aria-label={ariaLabel ?? `${t("edit")}: ${value}`} className="w-36">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -92,7 +99,7 @@ function EditableCell({ value, editValue, kind = "text", options = [], onSave, d
       ) : (
         <Input
           ref={inputRef}
-          aria-label={ariaLabel ?? t("edit")}
+          aria-label={ariaLabel ?? `${t("edit")}: ${value}`}
           type={kind === "date" ? "date" : "text"}
           value={draft}
           disabled={disabled}
