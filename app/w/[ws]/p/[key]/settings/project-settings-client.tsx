@@ -43,8 +43,6 @@ type ProjectView = {
 
 type Props = { project: ProjectView; people: PersonOption[]; canArchive: boolean; workspaceId: string };
 
-const SPRINT_LENGTHS = [1, 2, 3, 4] as const;
-
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
     <section className="flex max-w-2xl flex-col gap-3 rounded-lg border border-border bg-card p-4">
@@ -66,7 +64,6 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const [lead, setLead] = useState(project.lead.id);
   const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
-  const [defaultLength, setDefaultLength] = useState("2");
 
   const save = async () => {
     const result = await updateProjectSettingsAction({
@@ -122,7 +119,6 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       <TabsList>
         <TabsTrigger value="general">{nav("general")}</TabsTrigger>
         <TabsTrigger value="labels">{t("labels")}</TabsTrigger>
-        <TabsTrigger value="sprints">{t("sprintDefaults")}</TabsTrigger>
         <TabsTrigger value="danger">{t("dangerZone")}</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
@@ -201,33 +197,6 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
               </li>
             ))}
           </ul>
-        </Section>
-      </TabsContent>
-      <TabsContent value="sprints">
-        <Section title={t("sprintDefaults")} description={t("sprintDefaultsDescription")}>
-          <div className="grid max-w-xs gap-1.5">
-            <Label htmlFor="sprint-length">{t("defaultSprintLength")}</Label>
-            <Select value={defaultLength} onValueChange={setDefaultLength}>
-              <SelectTrigger id="sprint-length" aria-label={t("defaultSprintLength")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SPRINT_LENGTHS.map((weeks) => (
-                  <SelectItem key={weeks} value={String(weeks)}>
-                    {t("weeks", { count: weeks })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              onClick={() => toast.success(t("defaultLengthSet", { length: t("weeks", { count: Number(defaultLength) }) }))}
-            >
-              {t("saveDefaults")}
-            </Button>
-          </div>
         </Section>
       </TabsContent>
       <TabsContent value="danger">

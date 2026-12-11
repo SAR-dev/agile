@@ -48,9 +48,11 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
         {title !== null ? (
           <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{title ?? t("spaceAccess")}</p>
         ) : null}
-        <Button type="button" size="sm" variant="secondary" onClick={onInvite}>
-          <UserPlus className="size-4" /> {t("invite")}
-        </Button>
+        {onInvite ? (
+          <Button type="button" size="sm" variant="secondary" onClick={onInvite}>
+            <UserPlus className="size-4" /> {t("invite")}
+          </Button>
+        ) : null}
       </div>
       <Table>
         <TableHeader>

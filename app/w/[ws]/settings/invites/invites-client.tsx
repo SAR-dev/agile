@@ -26,7 +26,7 @@ const STATE_TONE: Record<HistoryInvite["state"], "done" | "neutral" | "danger"> 
   expired: "neutral",
 };
 
-/** Pending and historical invitations. Local state only; nothing is persisted in the prototype. */
+/** Pending and historical invitations; send/resend/revoke go through server actions, rows update locally on success. */
 export function InvitesClient({
   pending,
   history,

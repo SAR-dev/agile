@@ -232,7 +232,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
           members={props.members}
           onChange={canManage ? (id: string, role: AccessRole) => void setMemberRole(id, role) : undefined}
           onRemove={canManage ? (id) => void removeMember(id) : undefined}
-          onInvite={canManage ? () => toast.info(t("invitesManaged")) : undefined}
+          onInvite={canManage ? () => router.push(`/w/${workspaceSlug}/settings/members`) : undefined}
           className={canManage ? undefined : "pointer-events-none opacity-60"}
         />
       </section>
