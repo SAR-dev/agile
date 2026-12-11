@@ -68,7 +68,7 @@ function NotificationItem({
       data-slot="notification-item"
       data-unread={unread ? "true" : undefined}
       className={cn(
-        "flex gap-3 rounded-lg border border-transparent px-2 py-2 transition-colors hover:bg-accent/60",
+        "flex min-w-0 gap-3 rounded-lg border border-transparent px-2 py-2 transition-colors hover:bg-accent/60",
         unread && "bg-primary-subtle/40",
         className,
       )}

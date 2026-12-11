@@ -2669,6 +2669,7 @@
       "eventFailed": "Delivery failed",
       "eventDetail": "POST /api/integrations/github returned 503. This delivery will be retried with backoff.",
       "retrying": "Retrying",
+      "failed": "Failed",
       "delivered": "Delivered",
       "longEventTitle": "A deliberately long event title that should truncate gracefully in a narrow panel without breaking the layout of the history list at all",
       "issueOne": "Fix login redirect loop",

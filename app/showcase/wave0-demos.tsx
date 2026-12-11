@@ -64,12 +64,12 @@ export default function Wave0Showcase() {
                 id: "e2",
                 title: t("samples.longEventTitle"),
                 statusLabel: t("samples.retrying"),
-                tone: "error",
+                tone: "warning",
                 time: "9m",
                 detail: t("samples.eventDetail"),
                 canRetry: true,
               },
-              { id: "e3", title: t("samples.eventFailed"), statusLabel: t("samples.retrying"), tone: "warning", time: "1h" },
+              { id: "e3", title: t("samples.eventFailed"), statusLabel: t("samples.failed"), tone: "error", time: "1h" },
             ]}
             onRetry={() => undefined}
           />

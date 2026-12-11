@@ -2669,6 +2669,7 @@
       "eventFailed": "配信に失敗しました",
       "eventDetail": "POST /api/integrations/github が 503 を返しました。この配信はバックオフ付きで再試行されます。",
       "retrying": "再試行中",
+      "failed": "失敗",
       "delivered": "配信済み",
       "longEventTitle": "狭いパネルでも履歴リストのレイアウトを崩さずにきれいに省略されるよう、意図的に長いイベントタイトルの例です",
       "issueOne": "ログインのリダイレクトループを修正",

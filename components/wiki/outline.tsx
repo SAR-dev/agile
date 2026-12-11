@@ -25,7 +25,7 @@ export function Outline({ items, activeId, onSelect, variant = "default", classN
         data-slot="outline"
         data-variant={variant}
         aria-label={t("onThisPage")}
-        className={cn("flex flex-col gap-2", isSidebar && "sticky top-6", className)}
+        className={cn("flex min-w-0 flex-col gap-2", isSidebar && "sticky top-6", className)}
       >
         <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
           <ListTree className="size-4" /> {t("onThisPage")}
@@ -40,7 +40,7 @@ export function Outline({ items, activeId, onSelect, variant = "default", classN
       data-variant={variant}
       aria-label={t("onThisPage")}
       className={cn(
-        "flex flex-col gap-2",
+        "flex min-w-0 flex-col gap-2",
         isSidebar && "sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-lg border border-border bg-card p-3",
         className,
       )}

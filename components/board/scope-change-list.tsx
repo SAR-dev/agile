@@ -76,7 +76,7 @@ function ScopeChangeList({ changes, partialHistory, loading, error, className }:
     );
   }
   return (
-    <div data-slot="scope-change-list" className={cn("flex flex-col gap-1.5", className)}>
+    <div data-slot="scope-change-list" className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {partialHistory ? (
         <span className="self-start">
           <Lozenge>{tp("partialHistory")}</Lozenge>

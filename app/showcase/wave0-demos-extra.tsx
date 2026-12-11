@@ -81,7 +81,7 @@ export default function Wave0ExtensionsShowcase() {
         />
 
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-lg border border-border bg-card p-3">
+          <div className="min-w-0 rounded-lg border border-border bg-card p-3">
             <Outline
               variant="sidebar"
               activeId="ext-2"
