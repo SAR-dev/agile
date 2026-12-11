@@ -183,7 +183,7 @@ function MonthCalendar({
                   if (event.altKey || event.ctrlKey || event.metaKey) return;
                   if (moveFocus(iso, event.key)) event.preventDefault();
                 }}
-                className="rounded px-0.5 font-mono text-[11px] text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] hover:bg-accent focus-visible:after:ring-2 focus-visible:after:ring-ring/60 disabled:cursor-default sm:self-start sm:after:static sm:after:inset-auto sm:focus-visible:ring-2 sm:focus-visible:ring-ring/40 sm:focus-visible:after:ring-0"
+                className="rounded px-0.5 font-mono text-[11px] text-muted-foreground outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] hover:bg-accent focus-visible:after:ring-2 focus-visible:after:ring-ring/60 disabled:cursor-default sm:min-h-6 sm:min-w-6 sm:self-start sm:after:static sm:after:inset-auto sm:focus-visible:ring-2 sm:focus-visible:ring-ring/40 sm:focus-visible:after:ring-0"
               >
                 {date.getUTCDate()}
               </button>
@@ -199,7 +199,7 @@ function MonthCalendar({
                   type="button"
                   disabled={disabled}
                   onClick={() => onSelectEntry?.(entry.id)}
-                  className="relative z-10 hidden min-w-0 items-center gap-1 truncate rounded bg-secondary px-1 py-0.5 text-left text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 sm:flex"
+                  className="relative z-10 hidden min-h-6 min-w-0 items-center gap-1 truncate rounded bg-secondary px-1 py-0.5 text-left text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 sm:flex"
                 >
                   {entry.projectKey && entry.number != null ? (
                     <IssueKey projectKey={entry.projectKey} number={entry.number} className="text-[11px]" />
