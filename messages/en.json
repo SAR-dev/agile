@@ -728,7 +728,7 @@
     "subtitle": "Search issues and wiki pages",
     "resultsFor": "Results for “{query}”",
     "placeholder": "Search by word, title or key (e.g. ENG-42)",
-    "syntaxHint": "Filters: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_<field>:value",
+    "syntaxHint": "Filters: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_'<field>':value",
     "queryAria": "Search query",
     "submitAria": "Submit search",
     "project": "Project",

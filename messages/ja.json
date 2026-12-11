@@ -728,7 +728,7 @@
     "subtitle": "課題とWikiページを検索",
     "resultsFor": "「{query}」の検索結果",
     "placeholder": "単語、タイトル、キーで検索（例: ENG-42）",
-    "syntaxHint": "フィルター: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_<field>:value",
+    "syntaxHint": "フィルター: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_'<field>':value",
     "queryAria": "検索キーワード",
     "submitAria": "検索を実行",
     "project": "プロジェクト",
