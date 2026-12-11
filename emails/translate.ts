@@ -40,6 +40,7 @@ const VERB_KEYS: Record<string, string> = {
   commented: "verbs.commented",
   status_changed: "verbs.status_changed",
   page_commented: "verbs.page_commented",
+  due_soon: "verbs.due_soon",
 };
 
 /** Catalog key for the phrase that describes a notification type in an email. */

@@ -12,7 +12,15 @@ export type Channel = "inApp" | "email";
 export type PreferenceChannel = { inApp: boolean; email: boolean };
 export type PreferencesView = { timezone: string; locale: Locale | null; emailDigest: Digest; types: Record<string, PreferenceChannel> };
 
-const TYPES: readonly NotificationView["type"][] = ["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented"];
+const TYPES: readonly NotificationView["type"][] = [
+  "assigned",
+  "mentioned",
+  "replied",
+  "commented",
+  "status_changed",
+  "page_commented",
+  "due_soon",
+];
 const KNOWN = new Set<string>(TYPES);
 
 function validType(type: string): type is NotificationView["type"] {

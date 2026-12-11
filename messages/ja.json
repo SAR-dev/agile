@@ -246,7 +246,12 @@
     "stepConfirm": "確認",
     "stepSaveCodes": "コードを保存",
     "twoFactorProgress": "二要素認証の設定手順",
-    "profileMeta": "アカウントの詳細"
+    "profileMeta": "アカウントの詳細",
+    "calendarFeed": "カレンダーフィード",
+    "calendarFeedDesc": "担当課題の期限とスプリントの節目をカレンダーアプリで購読できます。リンクはパスワード同様に扱ってください。リンクを知る人はフィードを読めます。",
+    "createFeedToken": "フィードリンクを作成",
+    "rotateFeedToken": "フィードリンクを再発行",
+    "feedTokenActive": "フィードリンクは有効です。再発行すると古いリンクはすぐに無効になります。"
   },
   "enums": {
     "notificationType": {
@@ -273,6 +278,10 @@
       "page_commented": {
         "label": "ページのコメント",
         "description": "フォロー中のWikiページにコメントがあります"
+      },
+      "due_soon": {
+        "label": "期限まもなく",
+        "description": "担当課題の期限が今日か明日です"
       }
     },
     "workspaceRole": {
@@ -290,7 +299,8 @@
       "replied": "コメントに返信しました",
       "commented": "フォロー中の課題にコメントしました",
       "statusChanged": "課題のステータスを変更しました",
-      "pageCommented": "ページにコメントしました"
+      "pageCommented": "ページにコメントしました",
+      "dueSoon": "担当課題の期限が近づいています"
     },
     "issueType": {
       "story": "ストーリー",
@@ -2402,7 +2412,8 @@
         "commented": "課題にコメントしました",
         "status_changed": "課題のステータスを変更しました",
         "page_commented": "ページにコメントしました",
-        "other": "通知しました"
+        "other": "通知しました",
+        "due_soon": "担当課題の期限が近づいています"
       },
       "fallbackTarget": "ページ",
       "subject": "{actor}さんが{verb}: {target}",

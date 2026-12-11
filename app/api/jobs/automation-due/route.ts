@@ -1,6 +1,7 @@
 import { safeEqualHex, sha256Hex } from "@/lib/auth/crypto";
 import { scanDueDateRules } from "@/lib/automations/due-scan";
 import { env } from "@/lib/env";
+import { scanDueAlerts } from "@/lib/feeds/due-alerts";
 import { logger } from "@/lib/logger";
 
 /** The standalone worker calls this through a shared secret; it is not a user-facing API. */
@@ -14,7 +15,8 @@ export async function POST(request: Request) {
   if (!authorized(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const result = await scanDueDateRules();
-    return Response.json(result);
+    const alerts = await scanDueAlerts();
+    return Response.json({ ...result, alerted: alerts.alerted });
   } catch (error) {
     logger.error({ err: error }, "automation due-date scan failed");
     return Response.json({ error: "Job failed" }, { status: 500 });

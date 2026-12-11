@@ -246,7 +246,12 @@
     "stepConfirm": "Confirm",
     "stepSaveCodes": "Save codes",
     "twoFactorProgress": "Two-factor setup progress",
-    "profileMeta": "Your account details"
+    "profileMeta": "Your account details",
+    "calendarFeed": "Calendar feed",
+    "calendarFeedDesc": "Subscribe your calendar app to your assigned issues' due dates and sprint boundaries. Treat the link like a password: anyone with it can read your feed.",
+    "createFeedToken": "Create feed link",
+    "rotateFeedToken": "Rotate feed link",
+    "feedTokenActive": "A feed link is active. Rotating it immediately invalidates the old link."
   },
   "enums": {
     "notificationType": {
@@ -273,6 +278,10 @@
       "page_commented": {
         "label": "Page comments",
         "description": "A comment on a wiki page you follow"
+      },
+      "due_soon": {
+        "label": "Due soon",
+        "description": "An issue assigned to you is due today or tomorrow"
       }
     },
     "workspaceRole": {
@@ -290,7 +299,8 @@
       "replied": "replied to your comment",
       "commented": "commented on an issue you follow",
       "statusChanged": "changed an issue status",
-      "pageCommented": "commented on a page"
+      "pageCommented": "commented on a page",
+      "dueSoon": "has an issue due soon"
     },
     "issueType": {
       "story": "Story",
@@ -2402,7 +2412,8 @@
         "commented": "commented on",
         "status_changed": "changed the status of",
         "page_commented": "commented on your wiki page",
-        "other": "updated"
+        "other": "updated",
+        "due_soon": "has an issue due soon"
       },
       "fallbackTarget": "a page",
       "subject": "{actor} {verb} {target}",

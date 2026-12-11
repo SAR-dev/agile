@@ -2,7 +2,7 @@
 export type NotificationView = {
   id: string;
   actor: { id: string; name: string };
-  type: "assigned" | "mentioned" | "replied" | "commented" | "status_changed" | "page_commented";
+  type: "assigned" | "mentioned" | "replied" | "commented" | "status_changed" | "page_commented" | "due_soon";
   issueKey: string | null;
   issueTitle: string | null;
   pageTitle: string | null;
@@ -32,6 +32,8 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
       return "status";
     case "page_commented":
       return "page";
+    case "due_soon":
+      return "assigned";
     default:
       return "reply";
   }
@@ -52,6 +54,8 @@ export function notificationVerbKey(type: NotificationView["type"]) {
       return "notificationVerb.statusChanged" as const;
     case "page_commented":
       return "notificationVerb.pageCommented" as const;
+    case "due_soon":
+      return "notificationVerb.dueSoon" as const;
   }
 }
 

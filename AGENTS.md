@@ -44,7 +44,9 @@ would need. If it does, update all of these together, in the same commit:
 Intentionally uncovered (do not add without a reason): all mutations — the
 mock API is read-only (`/api/v1` writes such as issue status changes, sprint
 start/complete, token revoke and wiki page creation have no mock equivalent),
-and search is substring-only (the mock does not parse JQL).
+and search is substring-only (the mock does not parse JQL). The personal
+iCalendar feed (`/api/feed/<token>.ics`) also has no mock equivalent: its
+token is a per-user credential, not fixture data.
 
 Known gaps as of the last audit — add fixtures when you next touch that area:
 issue relations/links and activity feed, per-sprint burndown series and scope
