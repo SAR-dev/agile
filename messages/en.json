@@ -176,7 +176,7 @@
     "emailDigest": "Email digest",
     "digestOff": "Off",
     "digestDaily": "Daily",
-    "digestNote": "The daily digest is sent at 08:00 UTC and includes unread updates from the previous day.",
+    "digestNote": "The daily digest is sent at 08:00 in your timezone and includes unread updates from the previous day. People watching 10 or more issues also get a grouped watcher rollup.",
     "leftWorkspace": "You left {workspace}",
     "noWorkspaces": "You are not a member of any workspace. Ask an owner for an invite.",
     "openOrLeave": "Open a workspace, or leave one you no longer work in.",
@@ -2472,7 +2472,8 @@
       "more": "...and {hidden, plural, one {# more} other {# more}} in your inbox.",
       "openText": "Open your inbox: {href}",
       "openHtml": "Open your inbox",
-      "settingsNote": "You can change which notifications arrive by email in your account settings."
+      "settingsNote": "You can change which notifications arrive by email in your account settings.",
+      "groupHeader": "{target} ({count})"
     },
     "test": {
       "subject": "Test email",

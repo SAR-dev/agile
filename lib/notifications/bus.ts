@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import PgBoss from "pg-boss";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
+import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { notificationEmail } from "@/emails";
 import { resolveLocale } from "@/i18n/resolve";
@@ -29,6 +30,14 @@ type PendingRow = { id: string; userId: string; workspaceId: string; type: Notif
 export type EmailJobData = { to: string; subject: string; text: string; html: string; notificationId?: string };
 
 let boss: PgBoss | null = null;
+
+/** Users watching at least this many issues get watcher activity batched into the grouped digest instead of per-comment emails (F8). */
+export const HEAVY_WATCHER_THRESHOLD = 10;
+
+export async function isHeavyWatcher(userId: string): Promise<boolean> {
+  const [row] = await db.select({ value: count() }).from(issueWatchers).where(eq(issueWatchers.userId, userId));
+  return Number(row?.value ?? 0) >= HEAVY_WATCHER_THRESHOLD;
+}
 
 /** `and()` is typed as possibly undefined for empty input; these calls always have conditions. */
 function allOf(...conditions: SQL[]): SQL {
@@ -86,7 +95,11 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
       createdAt: now(),
     })
     .returning({ id: notifications.id });
-  if (!created || !emailEnabled || (settings?.digest ?? "off") === "daily") return;
+  // Immediate email is skipped for daily-digest users, and for heavy watchers
+  // on watched-issue comments: those batch into the grouped digest (F8).
+  const batched =
+    (settings?.digest ?? "off") === "daily" || (input.type === "commented" && emailEnabled && (await isHeavyWatcher(input.userId)));
+  if (!created || !emailEnabled || batched) return;
 
   const [row] = await notificationDetails(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
   if (!row) return;
