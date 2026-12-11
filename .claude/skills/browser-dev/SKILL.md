@@ -28,13 +28,13 @@ Do not run both on port 4000 at once. `pnpm dev` alone is not enough on a fresh 
 
 Ports (host defaults):
 
-| Port | Service | Notes |
-| --- | --- | --- |
-| 4000 | App | `pnpm dev`; `APP_URL=http://localhost:4000` |
-| 55432 | Postgres (host) → 5432 | `DATABASE_URL=postgres://postgres:dev@localhost:55432/app`; tests use `app_test` on the same port |
-| 11025 | Mailpit SMTP (host) → 1025 | `SMTP_PORT=11025` — mail *sending*, not the UI |
-| 11125 | Mailpit HTTP/UI (host) → 8025 | Read codes here; `MAILPIT_URL` default `http://127.0.0.1:11125` |
-| 9000 | RustFS (S3) | `RUSTFS_ENDPOINT=http://localhost:9000` |
+| Port  | Service                       | Notes                                                                                             |
+| ----- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| 4000  | App                           | `pnpm dev`; `APP_URL=http://localhost:4000`                                                       |
+| 55432 | Postgres (host) → 5432        | `DATABASE_URL=postgres://postgres:dev@localhost:55432/app`; tests use `app_test` on the same port |
+| 11025 | Mailpit SMTP (host) → 1025    | `SMTP_PORT=11025` — mail _sending_, not the UI                                                    |
+| 11125 | Mailpit HTTP/UI (host) → 8025 | Read codes here; `MAILPIT_URL` default `http://127.0.0.1:11125`                                   |
+| 9000  | RustFS (S3)                   | `RUSTFS_ENDPOINT=http://localhost:9000`                                                           |
 
 Health check (also proves DB connectivity — `/api/health` runs `SELECT 1` and returns 503 if Postgres is unreachable):
 
@@ -69,7 +69,7 @@ Sign-in is invitation-only, passwordless: a 6-digit code is emailed. Three ways 
 2. **Direct DB-inserted code** (what agents should use; `e2e/helpers.ts` `signInAs`, same pattern in `scripts/screenshots.ts`): insert a login code `424242` for the email into `login_codes` (hash via `codeHash(email, code)` from `lib/auth/crypto`), then `POST /api/auth/verify-code` with `{ email, code: "424242" }` and header `Origin: <baseURL>`. `424242` is a test fixture only, never a production credential. The e2e helpers refuse non-local databases (`e2e/db-guard.ts`) — keep it that way, never run fixture SQL against a non-local DB without `E2E_ALLOW_DB=1` on a trusted isolated instance.
 3. **Reuse an e2e helper**: `signIn(context, baseURL)` in `e2e/helpers.ts` does (2) for `owner@example.test`.
 
-Rate limits: repeated sign-ins can exhaust the login-code budget. E2E global setup clears `login:%`/`verify:%` counters (`e2e/global-setup.ts`); the helpers also clear `verify:ip:` buckets. If sign-in suddenly fails locally, clear those rows in the *dev* DB.
+Rate limits: repeated sign-ins can exhaust the login-code budget. E2E global setup clears `login:%`/`verify:%` counters (`e2e/global-setup.ts`); the helpers also clear `verify:ip:` buckets. If sign-in suddenly fails locally, clear those rows in the _dev_ DB.
 
 ## 4. `/showcase` — no login, no seeded rows needed
 
@@ -132,14 +132,18 @@ Variants worth knowing:
 
 ```js
 // Horizontal overflow: >0 means something sticks out sideways.
-console.log(await page.evaluate(() =>
-  document.documentElement.scrollWidth - document.documentElement.clientWidth));
+console.log(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth));
 
 // Hit-testing: what element is actually on top at a point (sticky nav? dev badge?)
-console.log(await page.evaluate(([x, y]) => {
-  const el = document.elementFromPoint(x, y);
-  return el ? `${el.tagName}.${el.className}` : null;
-}, [640, 200]));
+console.log(
+  await page.evaluate(
+    ([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return el ? `${el.tagName}.${el.className}` : null;
+    },
+    [640, 200],
+  ),
+);
 ```
 
 - **Browser download unavailable?** First try `pnpm exec playwright install chromium` (documented in `README.md`). Only if the download itself is impossible, fall back to `playwright-core` + `@sparticuz/chromium` in a scratch dir outside the repo — that is not a repo dependency; do not add it to `package.json`.
@@ -170,7 +174,7 @@ pnpm exec playwright test e2e/login.spec.ts -g "sign in with an email code"   # 
 
 - **Port 4000 already in use / second `next dev` fails:** a server is already running. Check `curl -fs http://localhost:4000/api/health`; if 200, reuse it (§2). Two instances cannot share one project directory.
 - **Health returns 503 or the page 500s:** Postgres is down or `DATABASE_URL` is wrong — `/api/health` does `SELECT 1`, so 503 means DB, not app. Check the stack (`bash scripts/dev-up.sh`) and `.env` port (55432 host vs 5432 inside Compose).
-- **Edits not showing:** `pnpm dev` hot-reloads; if a screenshot looks stale, hard-reload in the script (`page.reload()`) and wait for `networkidle` + no `[aria-busy]`. If you are on Option A (Docker app), host edits are *not* live — use Option B.
+- **Edits not showing:** `pnpm dev` hot-reloads; if a screenshot looks stale, hard-reload in the script (`page.reload()`) and wait for `networkidle` + no `[aria-busy]`. If you are on Option A (Docker app), host edits are _not_ live — use Option B.
 - **Login code never arrives:** you are probably reading the wrong Mailpit port — SMTP is 11025, the HTTP API/UI is 11125. Or the worker isn't running (the code is sent by the pg-boss worker). The repo's own specs poll Mailpit for up to 30s (`e2e/login.spec.ts`) — do the same, don't screenshot after 2s.
 - **Sign-in rate-limited after many runs:** clear `login:%`/`verify:%` rows from `rate_limits` in the dev DB (what `e2e/global-setup.ts` does), or use the DB-inserted-code flow (§3.2).
 - **Build/prerender log noise about Postgres DNS:** harmless in local builds when the DB host only resolves inside Compose; judge the build by its exit code and `/api/health`, not by log lines.
