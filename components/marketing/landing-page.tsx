@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { BrandLink } from "@/components/shell/site-navbar";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./previews";
-import { Access, Container, Features, Keyboard, Plan, Platform, SelfHosting } from "./sections";
+import { Access, Container, Features, Keyboard, Plan, Platform, RequestAccess, SelfHosting } from "./sections";
 
 function SiteHeader() {
   const t = useTranslations("landing");
@@ -12,10 +13,7 @@ function SiteHeader() {
   return (
     <header className="border-b border-border bg-background">
       <Container className="flex h-14 items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
-          <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" priority />
-          <span className="text-base font-semibold">{t("appName")}</span>
-        </Link>
+        <BrandLink />
         <nav aria-label={t("nav.label")} className="hidden items-center gap-1 md:flex">
           <Button asChild variant="ghost" size="sm">
             <Link href="#features">{t("nav.features")}</Link>
@@ -122,6 +120,7 @@ export function LandingPage() {
         <Keyboard />
         <SelfHosting />
         <Access />
+        <RequestAccess />
       </main>
       <SiteFooter />
     </div>
