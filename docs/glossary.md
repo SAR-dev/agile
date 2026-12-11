@@ -4,19 +4,26 @@ Plain-language meanings for the words used in the app and in the other documents
 
 ## Work and planning
 
-| Term               | Meaning                                                                                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Workspace**      | The top-level space for one team or organisation. Everything else (projects, wiki, members) lives inside a workspace, and people only see workspaces they belong to. |
-| **Project**        | A collection of related issues, such as one product or one team's work. Each project has a short key (for example `ENG`).                                            |
-| **Issue**          | A single piece of work: a task, bug or story. Issues are identified by the project key and a number, such as `ENG-42`.                                               |
-| **Epic**           | A large piece of work that groups several smaller issues.                                                                                                            |
-| **Subtask**        | A smaller issue that belongs to a parent issue.                                                                                                                      |
-| **Board**          | A visual view of the active sprint with columns for To do, In progress and Done. Dragging a card changes its status.                                                 |
-| **Backlog**        | The list of work that is not yet in a sprint, plus the upcoming sprints, ordered by priority.                                                                        |
-| **Sprint**         | A fixed period of time (often one to two weeks) in which a team commits to finishing a chosen set of issues.                                                         |
-| **Burndown chart** | A graph in the sprint report showing how much planned work remains over time.                                                                                        |
-| **Watcher**        | Someone who gets notified about changes to an issue.                                                                                                                 |
-| **Label**          | A free-form tag used to group or filter issues.                                                                                                                      |
+| Term                | Meaning                                                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Workspace**       | The top-level space for one team or organisation. Everything else (projects, wiki, members) lives inside a workspace, and people only see workspaces they belong to.                                |
+| **Project**         | A collection of related issues, such as one product or one team's work. Each project has a short key (for example `ENG`).                                                                           |
+| **Issue**           | A single piece of work: a task, bug or story. Issues are identified by the project key and a number, such as `ENG-42`.                                                                              |
+| **Epic**            | A large piece of work that groups several smaller issues.                                                                                                                                           |
+| **Subtask**         | A smaller issue that belongs to a parent issue.                                                                                                                                                     |
+| **Board**           | A visual view of the active sprint with columns for To do, In progress and Done. Dragging a card changes its status.                                                                                |
+| **Backlog**         | The list of work that is not yet in a sprint, plus the upcoming sprints, ordered by priority.                                                                                                       |
+| **Sprint**          | A fixed period of time (often one to two weeks) in which a team commits to finishing a chosen set of issues.                                                                                        |
+| **Burndown chart**  | A graph in the sprint report showing how much planned work remains over time.                                                                                                                       |
+| **Status**          | Where an issue sits in the workflow (To do, In progress, Done by default). Workspaces can add their own; every status also has a category — To do, In progress or Done — that reporting buckets by. |
+| **Issue type**      | The kind of an issue (Story, Task, Bug, Epic, Subtask by default), with a rule for how it nests under parents.                                                                                      |
+| **Custom field**    | An extra field a project defines on its issues (text, number, select, user, date or checkbox), on top of the built-in ones.                                                                         |
+| **Product release** | A named target a project ships toward (for example "v1.0"), with planned and release dates. Not to be confused with a release of the app itself.                                                    |
+| **Component**       | A sub-area of the product a project owns (for example "Billing"), with an optional lead.                                                                                                            |
+| **Velocity**        | The points a team completed in each finished sprint, shown as a bar chart; it trends how much gets done per sprint.                                                                                 |
+| **Cumulative flow** | A chart of how many issues sat in each status category over time; widening bands mean growing work in progress.                                                                                     |
+| **Watcher**         | Someone who gets notified about changes to an issue.                                                                                                                                                |
+| **Label**           | A free-form tag used to group or filter issues.                                                                                                                                                     |
 
 ## Wiki
 
@@ -42,22 +49,26 @@ Plain-language meanings for the words used in the app and in the other documents
 | **TOTP**                            | The kind of rotating six-digit code that an authenticator app produces.                                                                                                                                      |
 | **Recovery codes**                  | One-time codes that let you sign in if you lose your authenticator app. Store them somewhere safe.                                                                                                           |
 | **Announcement**                    | A banner message shown to every signed-in person, used for notices such as planned maintenance.                                                                                                              |
+| **Project lead / viewer**           | Per-project roles on a restricted project: leads administer the project, members do the work, viewers only look. Unrestricted projects behave as before for every workspace member.                          |
+| **API token**                       | A secret a workspace owner creates for scripts to use the REST API. It belongs to one workspace, carries read or read-write scopes, is shown once, and can be revoked instantly.                             |
 
 ## Running the app
 
-| Term                      | Meaning                                                                                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Self-hosted**           | You run the app on your own server instead of using a vendor's cloud service.                                                                                       |
-| **PWA (installable app)** | A website that can be installed on a computer or phone so it opens in its own window with its own icon. See "Installing the app on your device" in `user-guide.md`. |
-| **Service worker**        | A small background script that makes installing possible and shows the "You're offline" page. It never stores workspace data.                                       |
-| **Release**               | A numbered, tagged version of the app that is built into an image and published for deployment.                                                                     |
-| **Image (Docker image)**  | A packaged copy of the app, ready to run on a server.                                                                                                               |
-| **Migration**             | A step that updates the database layout when the app changes. Migrations are run deliberately, never automatically on start-up.                                     |
-| **Backup / restore**      | A saved copy of the database and uploaded files, and the practice of loading it back to prove it works.                                                             |
-| **Rollback**              | Going back to the previous release if a new one has a problem.                                                                                                      |
-| **Environment variable**  | A setting (such as a server address or a secret key) supplied outside the code. They are listed in `env.md`.                                                        |
-| **Mailpit**               | A development-only inbox that catches the emails the app sends, so no real email goes out while testing.                                                            |
-| **Soft delete**           | Removing something from view without erasing it, so history is kept. Issues, comments, pages and attachments work this way.                                         |
+| Term                      | Meaning                                                                                                                                                                 |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Self-hosted**           | You run the app on your own server instead of using a vendor's cloud service.                                                                                           |
+| **PWA (installable app)** | A website that can be installed on a computer or phone so it opens in its own window with its own icon. See "Installing the app on your device" in `user-guide.md`.     |
+| **Service worker**        | A small background script that makes installing possible and shows the "You're offline" page. It never stores workspace data.                                           |
+| **Release**               | A numbered, tagged version of the app that is built into an image and published for deployment.                                                                         |
+| **Image (Docker image)**  | A packaged copy of the app, ready to run on a server.                                                                                                                   |
+| **Migration**             | A step that updates the database layout when the app changes. Migrations are run deliberately, never automatically on start-up.                                         |
+| **Backup / restore**      | A saved copy of the database and uploaded files, and the practice of loading it back to prove it works.                                                                 |
+| **Rollback**              | Going back to the previous release if a new one has a problem.                                                                                                          |
+| **Environment variable**  | A setting (such as a server address or a secret key) supplied outside the code. They are listed in `env.md`.                                                            |
+| **Webhook**               | An outgoing HTTP call the app makes to your URL when something happens (an issue is created, a sprint completes…), signed so the receiver can verify it came from here. |
+| **Automation rule**       | A no-code rule: when a trigger happens (an issue is created, a status changes…), check optional conditions and then set fields, assign, comment or call a webhook.      |
+| **Mailpit**               | A development-only inbox that catches the emails the app sends, so no real email goes out while testing.                                                                |
+| **Soft delete**           | Removing something from view without erasing it, so history is kept. Issues, comments, pages and attachments work this way.                                             |
 
 ## Japanese terms
 
