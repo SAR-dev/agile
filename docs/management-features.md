@@ -151,7 +151,10 @@ signing/backoff retries already existed), E1 lead unification (migration
 `0036` additive backfill; member role authoritative; primary-lead invariant)
 and E2 last-lead guard. Browser-verified; biome/tsc/i18n clean, 675 Vitest
 tests and targeted Playwright specs (sprint-cycle, board-dnd, attachments,
-wiki-editor, showcase-overflow) green.
+wiki-editor, showcase-overflow) green. A post-implementation review patch is
+included: lead upsert only on restricted projects (an open project's primary
+lead stays a display pointer), watcher visibility filtering, home
+assigned-to-me server filter, and the report partial-history badge.
 
 Fix surfaces that lie, complete documented behaviour, and remove traps.
 Most items are prerequisites for later waves; G5 and A15 are independent
