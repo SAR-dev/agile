@@ -51,7 +51,7 @@ App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, 
 
 - **Local host development:** `.env` or `.env.local` (gitignored). Defaults in `lib/env.ts` point at local Compose ports.
 - **Docker Compose:** `.env.production` plus `secrets/pg_password`. `scripts/dev-up.sh` generates development-only values and applies `docker/dev-host-ports.yml`.
-- **Vercel:** project environment variables. Use `vercel env add <NAME> production,preview,development` and `vercel env pull .env.local` to sync locally.
+- **Vercel:** project environment variables. Use `vercel env add <NAME> production,preview,development` and `vercel env pull .env.local` to sync locally. Deploys run `pnpm vercel-build` (`node migrate.js && next build`), so pending migrations apply automatically; a failed migration fails the deploy instead of drifting silently.
 
 The Neon marketplace integration also injects `POSTGRES_URL`, `PGHOST`, `NEON_*` and `AWS_*` variables. The app does **not** read them — only `DATABASE_URL` matters.
 
@@ -59,7 +59,7 @@ The Neon marketplace integration also injects `POSTGRES_URL`, `PGHOST`, `NEON_*`
 
 > **Snapshot, not a live check.** This section records how one particular deployment was set up when it was last reviewed. It can be out of date, and `runbook.md` describes the standard self-hosted (Docker + Caddy) setup, which differs from the Vercel/Neon notes below. Confirm the real state of your environment before relying on any line here, and update this section whenever the deployment changes.
 
-- `DATABASE_URL` points at the Neon database `neondb` (us-east-1); migrations through `0007_admin_controls` are applied when the release procedure is followed.
+- `DATABASE_URL` points at the Neon database `neondb` (us-east-1). Migrations through `0034_sprint_one_active_idx` are applied (caught up on 2026-12-11 after code/DB drift broke admin workspace creation; `vercel-build` now applies migrations on every deploy).
 - `AUTH_SECRET`, `TOTP_ENC_KEY` and `APP_URL` are set as Vercel variables.
 - No SMTP provider is configured on Vercel. Email sending uses the best-effort `deliver()` helper in `lib/email.ts`: failures are logged without codes or tokens and do not fail the request. Codes are generated but not delivered, so email-code sign-in cannot complete on the current deployment until SMTP is configured.
 - System admins may optionally complete `cli.js setup-admin-2fa` before they can sign in (or enroll later in Account → Security); enrollment is not required to sign in.
