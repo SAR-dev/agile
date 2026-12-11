@@ -290,8 +290,8 @@ function PlanPreview() {
       <div className="rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-semibold">{t("plan.velocity")}</p>
         <div className="mt-3 flex h-20 items-end gap-2" aria-hidden="true">
-          {[38, 52, 44, 66, 58].map((height, i) => (
-            <div key={i} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+          {[38, 52, 44, 66, 58].map((height) => (
+            <div key={height} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
           ))}
         </div>
         <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
