@@ -312,5 +312,6 @@ test("D12: a release created in settings can be assigned to an issue and shows o
   await page.goto("/w/demo/p/DEMO/roadmap");
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(releaseName)).toBeVisible();
-  await expect(page.getByText("0/1 done")).toBeVisible();
+  // The count renders twice (compact + wide layouts); either visible copy counts.
+  await expect(page.getByText("0/1 done").first()).toBeVisible();
 });
