@@ -249,15 +249,17 @@ export async function archive(ctx: Ctx, workspaceId: string, key: string): Promi
 
 export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
-  const existing = await one(
-    db
-      .select({ userId: IW.userId })
-      .from(IW)
-      .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)))
-      .limit(1),
-  );
-  if (existing) await db.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
-  else await db.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    const existing = await one(
+      tx
+        .select({ userId: IW.userId })
+        .from(IW)
+        .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)))
+        .limit(1),
+    );
+    if (existing) await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
+    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+  });
   return getByKey(ctx, workspaceId, key);
 }
 

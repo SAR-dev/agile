@@ -1,8 +1,9 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { updateIssueAction } from "@/app/actions/issues";
 import { completeSprintAction, createSprintAction, deleteSprintAction, startSprintAction, updateSprintAction } from "@/app/actions/sprints";
 import { db } from "@/db/index";
-import { sprintIssueHistory } from "@/db/schema/sprints";
+import { sprintIssueHistory, sprints } from "@/db/schema/sprints";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create } from "@/lib/issues/create";
 import { listIssues } from "@/lib/issues/read-model";
@@ -131,6 +132,23 @@ describe("sprint lifecycle: planned → active → completed", () => {
     await completeSprint(ownerCtx, workspace.id, project.key, first.id, { destination: "backlog" });
     const started = await startSprint(ownerCtx, workspace.id, project.key, second.id);
     expect(started.state).toBe("active");
+  });
+
+  it("the database itself enforces one active sprint per project (partial unique index)", async () => {
+    const { ownerCtx, workspace, project } = await setup();
+    const first = await createSprint(ownerCtx, workspace.id, project.key, { name: "First" });
+    const second = await createSprint(ownerCtx, workspace.id, project.key, { name: "Second" });
+    await startSprint(ownerCtx, workspace.id, project.key, first.id);
+
+    // Bypass the service check entirely: the race window the friendly error
+    // in startSprint depends on, closed by sprints_one_active_per_project_idx.
+    let code: string | undefined;
+    try {
+      await db.update(sprints).set({ state: "active" }).where(eq(sprints.id, second.id));
+    } catch (error) {
+      code = (error as { cause?: { code?: string } }).cause?.code;
+    }
+    expect(code).toBe("23505");
   });
 
   it("will not start or complete the wrong state", async () => {

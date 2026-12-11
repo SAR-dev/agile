@@ -94,7 +94,23 @@ export async function startSprint(ctx: Ctx, workspaceId: string, projectKey: str
       .where(and(eq(S.projectId, project.id), eq(S.state, "active")))
       .limit(1);
     if (active) throw new ValidationError(`"${active.name}" is already active. Complete it first.`, { state: "conflict" });
-    await db.update(S).set({ state: "active", startedAt: now() }).where(eq(S.id, sprint.id));
+    try {
+      await db.update(S).set({ state: "active", startedAt: now() }).where(eq(S.id, sprint.id));
+    } catch (error) {
+      // Lost a concurrent-start race against the partial unique index: name the winner.
+      if ((error as { cause?: { code?: string } }).cause?.code === "23505") {
+        const [winner] = await db
+          .select({ name: S.name })
+          .from(S)
+          .where(and(eq(S.projectId, project.id), eq(S.state, "active")))
+          .limit(1);
+        throw new ValidationError(
+          winner ? `"${winner.name}" is already active. Complete it first.` : "Another sprint is already active. Complete it first.",
+          { state: "conflict" },
+        );
+      }
+      throw error;
+    }
   }
   return statsOf(ctx, workspaceId, projectKey, sprint.id);
 }
@@ -116,36 +132,38 @@ export async function completeSprint(
   if (sprint.state === "completed") throw new ValidationError("That sprint is already completed");
   if (sprint.state !== "active") throw new ValidationError("Start the sprint before completing it");
 
-  let targetSprintId: string | null = null;
-  if (input.destination === "next_sprint") {
-    if (!input.nextSprintId) throw new ValidationError("Choose the sprint to move unfinished issues to", { nextSprintId: "required" });
-    const [target] = await db
-      .select({ id: S.id, state: S.state })
-      .from(S)
-      .where(and(eq(S.id, input.nextSprintId), eq(S.projectId, project.id)))
-      .limit(1);
-    if (!target) throw new NotFoundError("Sprint not found");
-    if (target.state === "completed") throw new ValidationError("A completed sprint cannot receive issues");
-    targetSprintId = target.id;
-  } else if (input.destination === "new_sprint") {
-    const values = normalize({ name: input.newSprintName ?? `${sprint.name} follow-up` });
-    const [created] = await db
-      .insert(S)
-      .values({ projectId: project.id, ...values })
-      .returning({ id: S.id });
-    if (!created) throw new NotFoundError("Sprint could not be created");
-    targetSprintId = created.id;
-  }
-
-  const members = await db
-    .select({ id: I.id, category: ST.category, estimate: I.estimate })
-    .from(I)
-    .innerJoin(ST, eq(ST.id, I.statusId))
-    .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
-  const unfinished = members.filter((issue) => issue.category !== "done");
   const stamp = now();
+  // Destination creation and the member snapshot live INSIDE the completion
+  // transaction: a failure cannot leave an orphan sprint or stale outcomes.
+  const result = await db.transaction(async (tx) => {
+    let targetSprintId: string | null = null;
+    if (input.destination === "next_sprint") {
+      if (!input.nextSprintId) throw new ValidationError("Choose the sprint to move unfinished issues to", { nextSprintId: "required" });
+      const [target] = await tx
+        .select({ id: S.id, state: S.state })
+        .from(S)
+        .where(and(eq(S.id, input.nextSprintId), eq(S.projectId, project.id)))
+        .limit(1);
+      if (!target) throw new NotFoundError("Sprint not found");
+      if (target.state === "completed") throw new ValidationError("A completed sprint cannot receive issues");
+      targetSprintId = target.id;
+    } else if (input.destination === "new_sprint") {
+      const values = normalize({ name: input.newSprintName ?? `${sprint.name} follow-up` });
+      const [created] = await tx
+        .insert(S)
+        .values({ projectId: project.id, ...values })
+        .returning({ id: S.id });
+      if (!created) throw new NotFoundError("Sprint could not be created");
+      targetSprintId = created.id;
+    }
 
-  await db.transaction(async (tx) => {
+    const members = await tx
+      .select({ id: I.id, category: ST.category, estimate: I.estimate })
+      .from(I)
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
+    const unfinished = members.filter((issue) => issue.category !== "done");
+
     if (unfinished.length > 0) {
       await tx
         .update(I)
@@ -183,14 +201,14 @@ export async function completeSprint(
       }
     }
     await tx.update(S).set({ state: "completed", completedAt: stamp }).where(eq(S.id, sprint.id));
+    return {
+      sprintId: sprint.id,
+      completed: members.length - unfinished.length,
+      moved: unfinished.length,
+      targetSprintId,
+    };
   });
 
-  const result = {
-    sprintId: sprint.id,
-    completed: members.length - unfinished.length,
-    moved: unfinished.length,
-    targetSprintId,
-  };
   await fireSprintCompleted(workspaceId, { ...result, name: sprint.name, projectKey });
   return result;
 }

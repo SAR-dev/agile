@@ -4,24 +4,20 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createIssueAction, deleteSavedFilterAction, saveSavedFilterAction, setSavedFilterSharedAction } from "@/app/actions/issues";
+import { createIssueAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
-import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
-import { type IssuePerson, type LabelOption, type ParentOption, type SprintOption, toPriority } from "@/components/issues/pickers/types";
-import { UserAvatar } from "@/components/ui/avatar";
+import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
-import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
+import { IssuesTable } from "./issues-table";
+import { useSavedFilters } from "./use-saved-filters";
 
 export type IssueRow = {
   id: string;
@@ -128,80 +124,12 @@ export function IssuesContent({
   const [hidden, setHidden] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [serverSaved, setServerSaved] = useState<StoredFilter[]>(initialSavedFilters);
-  // One-time migration: saved filters kept in localStorage before server-side
-  // persistence are uploaded once, then the local copy is dropped.
-  useEffect(() => {
-    const key = `agile:saved-filters:${projectKey}`;
-    let raw: string | null = null;
-    try {
-      raw = window.localStorage.getItem(key);
-    } catch {
-      return;
-    }
-    if (!raw) return;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    if (!Array.isArray(parsed)) return;
-    const valid = parsed.filter(
-      (item): item is StoredFilter =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as StoredFilter).label === "string" &&
-        Array.isArray((item as StoredFilter).chips) &&
-        typeof (item as StoredFilter).query === "string",
-    );
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // Storage unavailable; the migrated copies (if any) still saved server-side below.
-    }
-    if (valid.length === 0) return;
-    void (async () => {
-      const saved: StoredFilter[] = [];
-      for (const item of valid) {
-        const result = await saveSavedFilterAction({
-          workspaceId,
-          projectId,
-          name: item.label,
-          query: { chips: item.chips, query: item.query },
-        });
-        if (result.ok) saved.push(result.data);
-      }
-      if (saved.length > 0) setServerSaved((prev) => [...prev.filter((p) => !saved.some((s) => s.label === p.label)), ...saved]);
-    })();
-  }, [projectKey, projectId, workspaceId]);
-
-  const saveStoredFilter = (filter: StoredFilter) => {
-    void saveSavedFilterAction({
-      workspaceId,
-      projectId,
-      name: filter.label,
-      query: { chips: filter.chips, query: filter.query },
-      shared: filter.shared ?? false,
-    }).then((result) => {
-      if (result.ok) setServerSaved((prev) => [...prev.filter((p) => !(p.mine !== false && p.label === result.data.label)), result.data]);
-      else toast.error(result.error.message);
-    });
-  };
-
-  const toggleStoredShared = (filter: StoredFilter, shared: boolean) => {
-    void setSavedFilterSharedAction({ workspaceId, id: filter.id, shared }).then((result) => {
-      if (result.ok) setServerSaved((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
-      else toast.error(result.error.message);
-    });
-  };
-
-  const deleteStored = (filter: StoredFilter) => {
-    void deleteSavedFilterAction({ workspaceId, id: filter.id }).then((result) => {
-      if (result.ok) setServerSaved((prev) => prev.filter((item) => item.id !== filter.id));
-      else toast.error(result.error.message);
-    });
-  };
+  const { serverSaved, saveStoredFilter, toggleStoredShared, deleteStored } = useSavedFilters({
+    workspaceId,
+    projectId,
+    projectKey,
+    initial: initialSavedFilters,
+  });
 
   const columnLabels: Record<string, string> = {
     Key: t("columnKey"),
@@ -339,121 +267,17 @@ export function IssuesContent({
           }
         />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-8">
-                <Checkbox
-                  aria-label={t("selectAll")}
-                  checked={sorted.length > 0 && selected.length === sorted.length}
-                  onCheckedChange={(value) => setSelected(value === true ? sorted.map((issue) => issue.id) : [])}
-                />
-              </TableHead>
-              {show("Key") ? <TableHead>{t("columnKey")}</TableHead> : null}
-              {show("Title") ? <TableHead>{t("columnSummary")}</TableHead> : null}
-              {show("Type") ? <TableHead>{t("columnType")}</TableHead> : null}
-              {show("Status") ? <TableHead>{t("columnStatus")}</TableHead> : null}
-              {show("Priority") ? <TableHead>{t("columnPriority")}</TableHead> : null}
-              {show("Assignee") ? <TableHead>{t("columnAssignee")}</TableHead> : null}
-              {show("Sprint") ? <TableHead>{t("columnSprint")}</TableHead> : null}
-              {show("Release") ? <TableHead>{t("columnRelease")}</TableHead> : null}
-              {show("Component") ? <TableHead>{t("columnComponent")}</TableHead> : null}
-              {show("Points") ? <TableHead>{t("columnPoints")}</TableHead> : null}
-              {show("Labels") ? <TableHead>{t("columnLabels")}</TableHead> : null}
-              {show("Updated") ? <TableHead>{t("columnUpdated")}</TableHead> : null}
-            </TableRow>
-          </TableHeader>
-          {groups.map((group) => (
-            <TableBody key={group.label}>
-              {groupBy !== "None" ? (
-                <TableRow className="bg-muted/60">
-                  <TableCell colSpan={colSpan} className="font-semibold capitalize text-foreground">
-                    {group.label}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-              {group.issues.map((issue) => (
-                <TableRow
-                  key={issue.id}
-                  onClick={() => openIssue(issue)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") openIssue(issue);
-                  }}
-                  tabIndex={0}
-                  aria-label={ti("openIssue", { key: issue.key, title: issue.title })}
-                  className="cursor-pointer"
-                >
-                  <TableCell onClick={(event) => event.stopPropagation()}>
-                    <Checkbox
-                      aria-label={t("selectIssue", { key: issue.key })}
-                      checked={selected.includes(issue.id)}
-                      onCheckedChange={(value) =>
-                        setSelected((current) => (value === true ? [...current, issue.id] : current.filter((id) => id !== issue.id)))
-                      }
-                    />
-                  </TableCell>
-                  {show("Key") ? (
-                    <TableCell>
-                      <button type="button" onClick={() => openIssue(issue)} className="text-left hover:text-primary">
-                        <IssueKey projectKey={issue.projectKey} number={issue.number} />
-                      </button>
-                    </TableCell>
-                  ) : null}
-                  {show("Title") ? (
-                    <TableCell className="max-w-72">
-                      <span className="flex max-w-full items-center gap-1.5">
-                        <span className="min-w-0 truncate">{issue.title}</span>
-                        <BlockedBadge count={issue.blocked ? 1 : 0} />
-                      </span>
-                    </TableCell>
-                  ) : null}
-                  {show("Type") ? (
-                    <TableCell>
-                      <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
-                    </TableCell>
-                  ) : null}
-                  {show("Status") ? (
-                    <TableCell>
-                      <StatusLozenge category={issue.category} label={issue.statusName} />
-                    </TableCell>
-                  ) : null}
-                  {show("Priority") ? (
-                    <TableCell>
-                      <PriorityIcon priority={toPriority(issue.priority)} />
-                    </TableCell>
-                  ) : null}
-                  {show("Assignee") ? (
-                    <TableCell>
-                      {issue.assignee ? (
-                        <span className="flex items-center gap-1.5">
-                          <UserAvatar id={issue.assignee.id} name={issue.assignee.name} className="size-5" />
-                          <span className="truncate">{issue.assignee.name}</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                  ) : null}
-                  {show("Sprint") ? <TableCell className="text-xs text-muted-foreground">{issue.sprintName ?? "—"}</TableCell> : null}
-                  {show("Release") ? <TableCell className="text-xs text-muted-foreground">{issue.releaseName ?? "—"}</TableCell> : null}
-                  {show("Component") ? <TableCell className="text-xs text-muted-foreground">{issue.componentName ?? "—"}</TableCell> : null}
-                  {show("Points") ? <TableCell className="font-mono text-xs">{issue.points ?? "—"}</TableCell> : null}
-                  {show("Labels") ? (
-                    <TableCell>
-                      <span className="flex gap-1" title={issue.labels.map((label) => label.name).join(", ")}>
-                        {issue.labels.slice(0, 1).map((label) => (
-                          <Lozenge key={label.id}>{label.name}</Lozenge>
-                        ))}
-                        {issue.labels.length > 1 ? <Lozenge>+{issue.labels.length - 1}</Lozenge> : null}
-                      </span>
-                    </TableCell>
-                  ) : null}
-                  {show("Updated") ? <TableCell className="text-xs text-muted-foreground">{issue.updatedAt}</TableCell> : null}
-                </TableRow>
-              ))}
-            </TableBody>
-          ))}
-        </Table>
+        <IssuesTable
+          groups={groups}
+          groupBy={groupBy}
+          colSpan={colSpan}
+          show={show}
+          selected={selected}
+          sortedIds={sorted.map((issue) => issue.id)}
+          onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
+          onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
+          onOpen={openIssue}
+        />
       )}
       <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />
       <CreateIssueDialog

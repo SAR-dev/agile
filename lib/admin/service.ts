@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { announcements } from "@/db/schema/announcements";
+import { apiTokens } from "@/db/schema/api";
 import { recoveryCodes, sessions, userSettings, users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
@@ -28,11 +29,17 @@ export async function setUserActive(ctx: Ctx, userId: string, active: boolean) {
     .update(users)
     .set({ deactivatedAt: active ? null : now(), updatedAt: now() })
     .where(eq(users.id, userId));
-  if (!active)
+  if (!active) {
     await db
       .update(sessions)
       .set({ revokedAt: now() })
       .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+    // API tokens die with the account too (getApiCtx also rejects deactivated creators).
+    await db
+      .update(apiTokens)
+      .set({ revokedAt: now() })
+      .where(and(eq(apiTokens.createdBy, userId), isNull(apiTokens.revokedAt)));
+  }
   await logAdminAction(ctx, active ? "user:reactivate" : "user:deactivate", "user", userId, { email: user.email });
   return { userId, active };
 }

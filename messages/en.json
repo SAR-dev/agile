@@ -1324,7 +1324,8 @@
       "selfHosting": "Self-hosting",
       "access": "Access",
       "plan": "Plan",
-      "platform": "Platform"
+      "platform": "Platform",
+      "showcase": "Showcase"
     },
     "hero": {
       "badge": "Self-hosted · Invitation only",
@@ -2104,7 +2105,15 @@
         "wed": "Wed",
         "thu": "Thu",
         "fri": "Fri"
-      }
+      },
+      "copyPagingSteps": "Copy button, pagination & stepper",
+      "copyExample": "https://agile.example.com/w/demo/issues/ENG-42",
+      "stepScan": "Scan",
+      "stepConfirm": "Confirm",
+      "stepSave": "Save codes",
+      "toastSaved": "Saved",
+      "toastFailed": "Something went wrong",
+      "showToasts": "Show toasts"
     },
     "auth": {
       "codeAccepted": "Code accepted",

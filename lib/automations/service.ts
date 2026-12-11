@@ -73,6 +73,11 @@ export function normalizeActions(raw: unknown): AutomationAction[] {
     if (kind === "set_field") {
       need("field");
       if (!("value" in action)) need("value");
+      const field = String(action.field);
+      const allowed = ["priority", "sprintId", "releaseId", "componentId", "dueDate", "assigneeId"];
+      if (!allowed.includes(field) && !field.startsWith("custom:")) {
+        throw new ValidationError(`Action ${index + 1} (set_field) cannot set ${field}`, { actions: "invalid" });
+      }
     }
     if (kind === "assign") need("assigneeId");
     if (kind === "add_comment") need("body");

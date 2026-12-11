@@ -45,6 +45,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { CopyButton } from "@/components/ui/copy-button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
@@ -53,11 +54,13 @@ import { IssueKey } from "@/components/ui/issue-meta";
 import { Kbd } from "@/components/ui/kbd";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { MultiSelect } from "@/components/ui/multi-select";
+import { Pagination, usePagination } from "@/components/ui/pagination";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { StatTile } from "@/components/ui/stat-tile";
+import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Section } from "./section";
@@ -78,6 +81,7 @@ export default function GenericShowcase() {
   const [switchOn, setSwitchOn] = useState(true);
   const [view, setView] = useState("list");
   const [open, setOpen] = useState(true);
+  const paging = usePagination(ROWS, 5);
 
   const formSchema = z.object({ email: z.string().email(t("enterValidEmail")) });
   type FormValues = z.infer<typeof formSchema>;
@@ -284,6 +288,39 @@ export default function GenericShowcase() {
           <span className="text-muted-foreground">{t("hoverHint")}</span>
         </div>
         <Separator />
+      </Section>
+
+      <Section title={t("copyPagingSteps")}>
+        <div className="flex max-w-md flex-col gap-4">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{t("copyExample")}</span>
+            <CopyButton value={t("copyExample")} />
+          </div>
+          <Pagination
+            page={paging.page}
+            pageCount={paging.pageCount}
+            from={paging.from}
+            to={paging.to}
+            total={paging.total}
+            onPageChange={paging.setPage}
+          />
+          <Stepper
+            steps={[
+              { id: "scan", label: t("stepScan") },
+              { id: "confirm", label: t("stepConfirm") },
+              { id: "save", label: t("stepSave") },
+            ]}
+            current={1}
+          />
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => toast.success(t("toastSaved"))}>
+              {t("showToasts")}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => toast.error(t("toastFailed"))}>
+              {t("toastFailed")}
+            </Button>
+          </div>
+        </div>
       </Section>
 
       <Section title={t("commandPalette")}>

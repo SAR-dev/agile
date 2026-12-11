@@ -11,6 +11,7 @@ import { descriptionContent, type EditorJson } from "@/lib/issues/description";
 import { getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail } from "@/lib/issues/types";
 import { listWorklogs, type WorklogView } from "@/lib/issues/worklogs";
+import { logger } from "@/lib/logger";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { type ComponentView, listComponents } from "@/lib/projects/components";
 import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
@@ -51,6 +52,14 @@ export type IssueViewData = {
   discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
   breadcrumb: string[];
 };
+
+/** Optional view sections degrade to empty on failure, but never silently. */
+function soft<T>(section: string, promise: Promise<T>, fallback: T): Promise<T> {
+  return promise.catch((error) => {
+    logger.error({ err: error, section }, "issue view section failed");
+    return fallback;
+  });
+}
 
 function asString(value: unknown): string {
   if (typeof value === "string") return value;
@@ -119,15 +128,15 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
     listIssues(ctx, workspace.id, project.key),
-    listForIssue(ctx, workspace.id, key).catch(() => []),
-    listAttachmentsForIssue(ctx, issue.id).catch(() => []),
-    issueBacklinks(ctx, workspace.id, issue.id).catch(() => [] as PageBacklinkView[]),
-    listWorklogs(ctx, workspace.id, key).catch(() => [] as WorklogView[]),
-    listStatuses(ctx, workspace.id).catch(() => [] as StatusView[]),
-    listTypes(ctx, workspace.id).catch(() => [] as IssueTypeView[]),
-    listFields(ctx, workspace.id, project.key).catch(() => [] as ProjectFieldView[]),
-    listReleases(ctx, workspace.id, project.key).catch(() => [] as ReleaseView[]),
-    listComponents(ctx, workspace.id, project.key).catch(() => [] as ComponentView[]),
+    soft("comments", listForIssue(ctx, workspace.id, key), []),
+    soft("attachments", listAttachmentsForIssue(ctx, issue.id), []),
+    soft("backlinks", issueBacklinks(ctx, workspace.id, issue.id), [] as PageBacklinkView[]),
+    soft("worklogs", listWorklogs(ctx, workspace.id, key), [] as WorklogView[]),
+    soft("statuses", listStatuses(ctx, workspace.id), [] as StatusView[]),
+    soft("types", listTypes(ctx, workspace.id), [] as IssueTypeView[]),
+    soft("fields", listFields(ctx, workspace.id, project.key), [] as ProjectFieldView[]),
+    soft("releases", listReleases(ctx, workspace.id, project.key), [] as ReleaseView[]),
+    soft("components", listComponents(ctx, workspace.id, project.key), [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
   ]);
 
@@ -143,7 +152,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       title: candidate.title,
     }));
   if (issue.parentKey && !parents.some((parent) => formatIssueKey(parent.projectKey, parent.number) === issue.parentKey)) {
-    const parent = await getByKey(ctx, workspace.id, issue.parentKey).catch(() => null);
+    const parent = await soft("parent", getByKey(ctx, workspace.id, issue.parentKey), null);
     if (parent) parents.unshift({ id: parent.id, projectKey: parent.projectKey, number: parent.number, title: parent.title });
   }
 

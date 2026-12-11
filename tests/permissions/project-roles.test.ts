@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db/index";
+import { attachments } from "@/db/schema/attachments";
+import { downloadUrl } from "@/lib/attachments/download";
+import { listForIssue as listIssueAttachments } from "@/lib/attachments/list";
+import { create as createComment } from "@/lib/comments/mutations";
+import { listForIssue as listComments } from "@/lib/comments/read-model";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { create } from "@/lib/issues/create";
-import { listIssues } from "@/lib/issues/read-model";
+import { linkIssue, searchIssues } from "@/lib/issues/links";
+import { getByKey, listIssues } from "@/lib/issues/read-model";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { listProjectMembers, setProjectMember } from "@/lib/projects/members";
 import * as projectService from "@/lib/projects/service";
+import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -151,5 +159,60 @@ describe("project membership restriction (integration)", () => {
     const ctxB = await loadCtxForUser(s.memberB.id);
     await expect(projectService.getScoped(ctxB, s.workspace.id, "ENG")).resolves.toMatchObject({ key: "ENG" });
     expect(await listProjectMembers(ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+  });
+
+  it("keeps restricted-project comments, links, search targets and attachments hidden from unlisted members", async () => {
+    const s = await setup();
+    const ownerCtx = await loadCtxForUser(s.owner.id);
+    const engIssue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Open work" });
+    const opsProject = await createProject({ workspaceId: s.workspace.id, key: "OPS" });
+    const opsIssue = await createIssue({ projectId: opsProject.id, reporterId: s.owner.id, title: "Secret plans" });
+
+    // Restrict OPS to memberA only; ENG stays unrestricted until the comment check below.
+    await setProjectMember(ownerCtx, s.workspace.id, "OPS", { userId: s.memberA.id, role: "member" });
+    await linkIssue(ownerCtx, s.workspace.id, "ENG-1", "OPS-1", "relates to");
+
+    const ctxB = await loadCtxForUser(s.memberB.id);
+    const ctxA = await loadCtxForUser(s.memberA.id);
+
+    // Link target search hides the restricted issue; linking to it is not-found.
+    const targets = await searchIssues(ctxB, s.workspace.id, "");
+    expect(targets.map((target) => `${target.projectKey}-${target.number}`)).toContain("ENG-1");
+    expect(targets.map((target) => `${target.projectKey}-${target.number}`)).not.toContain("OPS-1");
+    await expect(linkIssue(ctxB, s.workspace.id, "ENG-1", "OPS-1", "blocks")).rejects.toBeInstanceOf(NotFoundError);
+
+    // The pre-existing link row stays out of an unlisted member's issue detail.
+    const detail = await getByKey(ctxB, s.workspace.id, "ENG-1");
+    expect(detail.linked.map((entry) => entry.issue.key)).not.toContain("OPS-1");
+    const ownerDetail = await getByKey(ownerCtx, s.workspace.id, "ENG-1");
+    expect(ownerDetail.linked.map((entry) => entry.issue.key)).toContain("OPS-1");
+
+    // Attachment parent ACL: a ready file on the restricted issue is invisible to B.
+    const [file] = await db
+      .insert(attachments)
+      .values({
+        workspaceId: s.workspace.id,
+        uploaderId: s.owner.id,
+        issueId: opsIssue.id,
+        filename: "plans.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 10,
+        storageKey: `${s.workspace.id}/${opsIssue.id}/plans.pdf`,
+        status: "ready",
+      })
+      .returning({ id: attachments.id });
+    await expect(listIssueAttachments(ctxB, opsIssue.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(downloadUrl(ctxB, file?.id ?? "")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(downloadUrl(ctxA, file?.id ?? "")).resolves.toMatch(/https?:\/\//);
+    expect(engIssue.number).toBe(1);
+
+    // Comments: restrict ENG to memberA (viewer) — B gets not-found everywhere.
+    await setProjectMember(ownerCtx, s.workspace.id, "ENG", { userId: s.memberA.id, role: "viewer" });
+    const ctxB2 = await loadCtxForUser(s.memberB.id);
+    const ctxA2 = await loadCtxForUser(s.memberA.id);
+    await expect(createComment(ctxB2, s.workspace.id, "ENG-1", { body: "peek" })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(listComments(ctxB2, s.workspace.id, "ENG-1")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(createComment(ctxA2, s.workspace.id, "ENG-1", { body: "viewer cannot write" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(listComments(ctxA2, s.workspace.id, "ENG-1")).resolves.toEqual([]);
   });
 });

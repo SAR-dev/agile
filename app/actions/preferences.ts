@@ -1,15 +1,11 @@
 "use server";
 
-import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { db } from "@/db/index";
-import { userSettings, users } from "@/db/schema/identity";
 import { localeCookie } from "@/i18n/config";
 import type { ActionResult } from "@/lib/action-result";
 import * as service from "@/lib/preferences/service";
-import { now } from "@/lib/time";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const preferenceSchema = z.object({
@@ -32,11 +28,7 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult<
   return runAction(async () => {
     const data = profileSchema.parse(input);
     const ctx = await requireCtx();
-    await db.update(users).set({ name: data.name, updatedAt: now() }).where(eq(users.id, ctx.userId));
-    await db
-      .insert(userSettings)
-      .values({ userId: ctx.userId, timezone: data.timezone })
-      .onConflictDoUpdate({ target: userSettings.userId, set: { timezone: data.timezone } });
+    await service.updateProfile(ctx, data);
     refreshWorkspacePages();
     return { name: data.name, timezone: data.timezone };
   });

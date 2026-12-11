@@ -154,7 +154,7 @@ export async function recentPages(ctx: Ctx, workspaceId: string, limit = 8): Pro
       spaceKey: spaces.key,
       spaceName: spaces.name,
       title: pages.title,
-      contentText: pages.contentText,
+      excerpt: sql<string | null>`left(${pages.contentText}, 140)`,
       editorId: users.id,
       editorName: users.name,
       updatedAt: pages.updatedAt,
@@ -188,7 +188,7 @@ export async function recentPages(ctx: Ctx, workspaceId: string, limit = 8): Pro
       spaceKey: row.spaceKey,
       spaceName: row.spaceName,
       title: row.title,
-      excerpt: row.contentText ? row.contentText.slice(0, 140) : null,
+      excerpt: row.excerpt,
       editorId: row.editorId ?? null,
       editorName: row.editorName ?? null,
       updatedAt: row.updatedAt.toISOString(),
@@ -234,14 +234,14 @@ export async function starredSpaceIds(ctx: Ctx, workspaceId: string): Promise<st
 }
 
 export async function issueBacklinks(ctx: Ctx, workspaceId: string, issueId: string): Promise<PageBacklinkView[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
   const [issue] = await db
-    .select({ id: issues.id })
+    .select({ id: issues.id, projectId: issues.projectId })
     .from(issues)
     .innerJoin(projects, eq(issues.projectId, projects.id))
     .where(and(eq(issues.id, issueId), eq(projects.workspaceId, workspaceId)))
     .limit(1);
   if (!issue) throw new NotFoundError("Issue not found");
+  assertCan(ctx, "issue:view", { workspaceId, projectId: issue.projectId });
   const rows = await db
     .select({
       pageId: pages.id,

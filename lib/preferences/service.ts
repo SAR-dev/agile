@@ -5,6 +5,7 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { ValidationError } from "@/lib/errors";
 import type { NotificationView } from "@/lib/notifications/types";
 import type { Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
 
 export type Digest = "off" | "daily";
 export type Channel = "inApp" | "email";
@@ -16,6 +17,17 @@ const KNOWN = new Set<string>(TYPES);
 
 function validType(type: string): type is NotificationView["type"] {
   return KNOWN.has(type);
+}
+
+/** Name + timezone in one transaction, keyed by the session user. */
+export async function updateProfile(ctx: Ctx, input: { name: string; timezone: string }): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ name: input.name, updatedAt: now() }).where(eq(users.id, ctx.userId));
+    await tx
+      .insert(userSettings)
+      .values({ userId: ctx.userId, timezone: input.timezone })
+      .onConflictDoUpdate({ target: userSettings.userId, set: { timezone: input.timezone } });
+  });
 }
 
 /** Preferences are keyed by the session user, never by a client-supplied user id. */

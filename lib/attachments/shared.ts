@@ -17,6 +17,8 @@ export type AttachmentRow = {
   workspaceId: string;
   uploaderId: string;
   issueId: string | null;
+  pageId: string | null;
+  commentId: string | null;
   filename: string;
   mimeType: string;
   sizeBytes: number;
@@ -25,9 +27,13 @@ export type AttachmentRow = {
   createdAt: Date;
 };
 
-/** Resolve an issue id to its workspace id and reporter, or throw not-found. */
-export async function issueWorkspace(issueId: string): Promise<{ workspaceId: string } | null> {
-  const rows = await db.select({ workspaceId: P.workspaceId }).from(I).innerJoin(P, eq(I.projectId, P.id)).where(eq(I.id, issueId));
+/** Resolve an issue id to its workspace and project, or null. */
+export async function issueWorkspace(issueId: string): Promise<{ workspaceId: string; projectId: string } | null> {
+  const rows = await db
+    .select({ workspaceId: P.workspaceId, projectId: P.id })
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .where(eq(I.id, issueId));
   return rows[0] ?? null;
 }
 
@@ -58,30 +64,32 @@ export async function pageResource(ctx: Ctx, pageId: string): Promise<Resource |
   return { workspaceId: row.workspaceId, space: { defaultAccess: row.defaultAccess, memberAccess: row.memberAccess }, pageAccess };
 }
 
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /** Reject disallowed types, oversized files, and quota overflows before a pending row is created. */
-export async function validateUpload(filename: string, sizeBytes: number, workspaceId: string): Promise<void> {
+export async function validateUpload(filename: string, sizeBytes: number, workspaceId: string, executor: Executor = db): Promise<void> {
   if (BLOCKED_EXTENSIONS.has(extension(filename))) {
     throw new ValidationError("That file type is not allowed");
   }
   if (sizeBytes > MAX_ATTACHMENT_BYTES) {
     throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
   }
-  const [workspace] = await db
+  const [workspace] = await executor
     .select({ quota: workspaces.attachmentQuotaBytes })
     .from(workspaces)
     .where(eq(workspaces.id, workspaceId))
     .limit(1);
   const limit = workspace?.quota ?? WORKSPACE_STORAGE_QUOTA_BYTES;
-  const used = await usedBytes(workspaceId);
+  const used = await usedBytes(workspaceId, executor);
   if (used + sizeBytes > limit) {
     throw new ValidationError("The workspace storage quota is full");
   }
 }
 
-export async function usedBytes(workspaceId: string): Promise<number> {
+export async function usedBytes(workspaceId: string, executor: Executor = db): Promise<number> {
   // sum() of bigints stays bigint (node-postgres returns it as a string);
   // the workspace quota is far below 2^53 so a number is safe here.
-  const rows = await db
+  const rows = await executor
     .select({ total: sql`coalesce(sum(${A.sizeBytes}), 0)` })
     .from(A)
     .where(and(eq(A.workspaceId, workspaceId), isNull(A.deletedAt)));
