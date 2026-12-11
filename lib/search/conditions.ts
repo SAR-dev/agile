@@ -9,6 +9,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { typesByKey } from "@/lib/workspaces/issue-types";
 import { coerceFieldValue, type ParsedSearch } from "./query";
+import { isUnassignedQuery, matchAssigneeIds, matchStatuses } from "./resolve";
 
 const SPRINT_STATES = ["planned", "active", "completed"] as const;
 
@@ -23,7 +24,18 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
   if (parsed.issueKey) {
     conditions.push(eq(P.key, parsed.issueKey.projectKey), eq(I.number, parsed.issueKey.number));
   }
-  if (parsed.status) conditions.push(eq(ST.key, parsed.status));
+  if (parsed.status) {
+    // Tolerant resolution (A14a): display name, key or loose punctuation all
+    // land on the same workspace statuses; unknown values match nothing.
+    const rows = await db
+      .select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category })
+      .from(ST)
+      .where(and(eq(ST.workspaceId, workspaceId), isNull(ST.archivedAt)));
+    const match = matchStatuses(parsed.status, rows);
+    if (match.statusIds.length > 0) conditions.push(inArray(ST.id, match.statusIds));
+    else if (match.category) conditions.push(eq(ST.category, match.category));
+    else conditions.push(sql`false`);
+  }
   if (parsed.category) conditions.push(eq(ST.category, parsed.category));
   if (parsed.type) {
     const byKey = await typesByKey(workspaceId);
@@ -31,22 +43,19 @@ export async function parsedConditions(ctx: Ctx, workspaceId: string, parsed: Pa
     conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
   if (parsed.assignee) {
-    if (parsed.assignee.toLowerCase() === "me") {
+    if (parsed.assignee.trim().toLowerCase() === "me") {
       conditions.push(eq(I.assigneeId, ctx.userId));
+    } else if (isUnassignedQuery(parsed.assignee)) {
+      conditions.push(isNull(I.assigneeId));
     } else {
+      // Tolerant resolution (A14a): full name, first/last token, or email.
       const people = await db
-        .select({ id: U.id })
+        .select({ id: U.id, name: U.name, email: U.email })
         .from(U)
         .innerJoin(M, eq(M.userId, U.id))
-        .where(and(eq(M.workspaceId, workspaceId), sql`lower(${U.name}) = lower(${parsed.assignee})`));
-      conditions.push(
-        people.length > 0
-          ? inArray(
-              I.assigneeId,
-              people.map((p) => p.id),
-            )
-          : sql`false`,
-      );
+        .where(eq(M.workspaceId, workspaceId));
+      const ids = matchAssigneeIds(parsed.assignee, people);
+      conditions.push(ids.length > 0 ? inArray(I.assigneeId, ids) : sql`false`);
     }
   }
   for (const label of parsed.labels) {

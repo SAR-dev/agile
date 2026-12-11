@@ -109,6 +109,38 @@ describe("globalSearch: workspace scoping", () => {
     expect(otherProject.key).toBe("OPS");
   });
 
+  it("resolves status display names and loose forms tolerantly (A14a)", async () => {
+    const { ownerCtx, owner, member, project, workspace } = await setup();
+    const doing = await createIssue({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
+    await createIssue({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
+    await createIssue({ projectId: project.id, title: "Gamma needle" });
+
+    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).issues.map((hit) => hit.id);
+
+    expect(await idsFor('status:"In Progress"')).toEqual([doing.id]);
+    expect(await idsFor("status:in-progress")).toEqual([doing.id]);
+    expect(await idsFor("status:INPROGRESS")).toEqual([doing.id]);
+    expect(await idsFor("status:in_progress")).toEqual([doing.id]);
+    expect(await idsFor("status:doing")).toEqual([doing.id]);
+    // Unknown values match nothing rather than widening the search.
+    expect(await idsFor("status:nope")).toEqual([]);
+  });
+
+  it("resolves assignee first/last names and unassigned tolerantly (A14a)", async () => {
+    const { ownerCtx, owner, member, project, workspace } = await setup();
+    const mine = await createIssue({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
+    const theirs = await createIssue({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
+    const free = await createIssue({ projectId: project.id, title: "Gamma needle" });
+
+    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).issues.map((hit) => hit.id);
+
+    expect(await idsFor("assignee:Ada")).toEqual([mine.id]);
+    expect(await idsFor("assignee:Owner")).toEqual([mine.id]);
+    expect(await idsFor('assignee:"mo member"')).toEqual([theirs.id]);
+    expect(await idsFor("assignee:unassigned")).toEqual([free.id]);
+    expect(await idsFor("assignee:nobody@example.test")).toEqual([]);
+  });
+
   it("reports full totals beyond the result window (A2a)", async () => {
     const { ownerCtx, project, workspace } = await setup();
     for (let i = 0; i < 3; i++) {
