@@ -1,10 +1,17 @@
 "use client";
 
 import { generateHTML, type JSONContent } from "@tiptap/react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
+import { toast } from "sonner";
 import { contentExtensions } from "@/components/wiki/editor/extensions";
 import type { OutlineItem } from "@/components/wiki/outline";
+import { headingIdsForTitles } from "@/lib/wiki/headings";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
+
+/** Lucide `link-2` glyph, inlined because the anchor button is created as a DOM node. */
+const LINK_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17H7A5 5 0 0 1 7 12h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></svg>';
 
 /** A text selection in the rendered content: plain-text offsets plus the quoted text. */
 type ContentSelection = { from: number; to: number; quote: string; top: number; left: number };
@@ -38,6 +45,8 @@ export function useWikiPageContent(
   contentJson: Record<string, unknown> | null,
   issueLookup?: ReadonlyMap<string, { title: string; status: string }>,
 ) {
+  const copyLinkLabel = useTranslations("wave0.headingAnchor")("copyLink");
+  const copyFailedLabel = useTranslations("common")("copyFailed");
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);
   const [anchor, setAnchor] = React.useState<ContentSelection | null>(null);
@@ -53,15 +62,38 @@ export function useWikiPageContent(
   React.useLayoutEffect(() => {
     const root = contentRef.current;
     if (!root || !html) return;
-    const items: OutlineItem[] = [];
-    root.querySelectorAll("h1, h2, h3").forEach((heading, index) => {
-      const id = `heading-${index}`;
+    const headings = [...root.querySelectorAll("h1, h2, h3")];
+    const ids = headingIdsForTitles(headings.map((heading) => heading.textContent ?? ""));
+    const items: OutlineItem[] = headings.map((heading, index) => {
+      const id = ids[index] ?? `heading-${index + 1}`;
       heading.id = id;
+      heading.classList.add("group", "scroll-mt-20");
+      // Copy-link button (C4), injected like the issue-chip refresh below because
+      // the content arrives as sanitized HTML, not React nodes. Guarded so a
+      // re-run of this effect never adds a second button to the same heading.
+      if (!heading.querySelector(":scope > button[data-heading-anchor]")) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.headingAnchor = "";
+        button.setAttribute("aria-label", copyLinkLabel);
+        button.className =
+          "ml-1.5 inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity outline-none group-hover:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100 hover:bg-accent";
+        button.innerHTML = LINK_ICON_SVG;
+        button.addEventListener("click", () => {
+          void navigator.clipboard.writeText(`${window.location.pathname}#${id}`).catch(() => toast.error(copyFailedLabel));
+        });
+        heading.append(button);
+      }
       const level = heading.tagName === "H1" ? 1 : heading.tagName === "H2" ? 2 : 3;
-      items.push({ id, title: heading.textContent ?? "", level });
+      return { id, title: heading.textContent ?? "", level };
     });
     setOutline(items);
-  }, [html]);
+    // Deep links (#heading-slug) land after hydration assigns the ids.
+    const hash = window.location.hash.slice(1);
+    if (hash && items.some((item) => item.id === hash)) {
+      document.getElementById(hash)?.scrollIntoView({ block: "start" });
+    }
+  }, [html, copyLinkLabel, copyFailedLabel]);
 
   // Refresh issue chips from the page's related-issue data so titles/statuses stay
   // current; chips whose issue is gone or inaccessible turn muted instead of linking.
