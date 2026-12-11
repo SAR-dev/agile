@@ -520,30 +520,105 @@ and per-issue assignee-style role overrides.
 
 ---
 
+## Part F — Ticket watching (followers)
+
+Current behaviour: self-service watch toggle on an issue; reporter and
+assignee auto-watch at creation; assignee change adds the new assignee.
+Watchers are notified on **status changes** and **new comments** (as
+`commented`, unless mentioned/replied). Assignee/priority/due/label/
+custom-field changes do not notify watchers, commenting or being mentioned
+does not auto-watch (despite the user guide promising mentioned users become
+watchers), and nobody can add/remove _other_ watchers.
+
+### F1. Auto-watch on mention and comment — P1, S
+
+Being @mentioned or commenting on an issue adds you as a watcher
+(Linear's participants-follow model), making the documented behaviour real.
+
+### F2. Add/remove other watchers — P1, S–M
+
+Maintainer picker in the issue fields column plus API support, so leads can
+subscribe stakeholders without granting edit rights. Watcher identity must
+respect restricted-project visibility (unlisted users never appear).
+
+### F3. Watch from lists, in bulk — P1, S (Jira lists)
+
+Hover watch/unwatch action on issue rows and bulk-watch from the selection
+bar (issues list and backlog), instead of only from the detail fields column.
+
+### F4. Watching views — P2, S
+
+"Watching" filter chip + saved view, and a dashboard/home widget for recent
+activity on watched issues. The inbox is adjacent but not identical
+(watched ≠ unread).
+
+### F5. Watch reasons — P2, S
+
+Record and show why each watcher watches (reporter / assignee / mentioned /
+commenter / manual) in the watcher popover. Cheap hygiene: people prune
+stale watches when the reason is visible.
+
+### F6. Per-watch notification level — P3, M (Linear/Jira notification schemes)
+
+Opt-in per-watcher granularity ("mentions + status only" vs. "everything")
+instead of one global watcher behaviour. Only worth it if noisy-watch
+complaints appear; defaults stay as today.
+
+### F7. Temporary watches — P3, S–M
+
+Watch until a date, then auto-unwatch (stakeholder during a release).
+Needs an expiry column + cleanup; pairs naturally with F5 reasons.
+
+### F8. Grouped watcher digest — P2, S–M
+
+Heavy watchers receive one daily rollup ("12 updates on watched issues")
+rather than per-event mail, extending the existing digest machinery
+(`lib/notifications/digest.ts`) to watched-issue activity summaries.
+
+### F9. Generalize watchers beyond issues — P2, M (enabler)
+
+Build watcher storage/subscription generically (issue now; page/space per
+C3; saved-view alerts later — "notify me when this view changes",
+Jira/Linear style) so each new surface is subscription + notification
+types, not new plumbing. Sequencing note: do F1–F3 on the current
+issue-only tables, extract the generic shape when C3 lands.
+
+### F10. Smart watch suggestions — P3, defer
+
+Prompt to watch when mentioned in a related issue or when a component you
+lead gets new issues. Low clear value today; revisit with B1 triage data.
+
+---
+
 ## Suggested sequencing
 
 **Wave 1 — trust & honesty (mostly S):** A1 fabricated surfaces, A3 webhook
-secret, A8 sprint-report bundle, A4 create-dialog parity, A6 mention-watch,
-A2 honest counts, A15 docs drift, E1 unify leads, E2 last-lead guard.
+secret, A8 sprint-report bundle, A4 create-dialog parity, A6/F1 mention-watch
+(plus F2 add-other-watchers), A2 honest counts, A15 docs drift, E1 unify
+leads, E2 last-lead guard.
 
 **Wave 2 — daily management loop (S–M):** B11→A11 dedupe first, then
 B5 recipes, A12 clone/restore, A13 label colours, B6 cycle automation
 (cadence + rollover + capacity), A7 template authoring, C4 TOC, C6 duplicate,
 D7 date alerts + iCalendar, D8 attribute highlighting, D10 CSV export,
-E3 role-change audit/notify, E9 bulk member management.
+E3 role-change audit/notify, E9 bulk member management, F3 list/bulk watch,
+F8 grouped watcher digest.
 
 **Wave 3 — structural (M–L):** B2 realtime bell (+priority inbox/snooze),
 B1 triage, B3 issue templates (+B4 recurring), A5 server bulk endpoint,
 A9/A10 view persistence, C1–C3 wiki governance (owners/verification,
 stale radar, watch), D2 transition rules, D3 custom actions, D4 baselines,
-D5 project templates, E4 presets → E5 role schemes, E10 request-access.
+D5 project templates, E4 presets → E5 role schemes, E10 request-access,
+F4 watching views, F5 watch reasons, F9 generalized watchers (with C3).
 
 **Wave 4 — breadth (M):** B8 calendar/inline-edit, B9 insights, B7 status
 updates, C5/C9 wiki analytics/inbox, A14 search boolean layer + pagination,
 B10 keyboard expansion, A16 onboarding, D1 Gantt-lite (after start dates),
 D6 team planner, D9 repo integration lite, D10 import UI, E6 permission
 matrix (only if fixed tiers chafe), E7 project guests (only if stakeholder
-sharing is requested), E8 groups, E11 view-as-role.
+sharing is requested), E8 groups, E11 view-as-role, F6 per-watch granularity
+(only if watch noise is reported), F7 temporary watches, F10 watch
+suggestions.
 
 **Explicitly not recommended now:** Notion-style database blocks (off-model
 for a Jira+wiki scope), suggested-edit workflows (C14), share links (C12)
