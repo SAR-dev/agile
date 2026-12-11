@@ -75,6 +75,7 @@ const ROWS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 export default function GenericShowcase() {
   const t = useTranslations("showcase.generic");
+  const ts = useTranslations("showcase");
   const [combobox, setCombobox] = useState("ana");
   const [tags, setTags] = useState(["ana"]);
   const [date, setDate] = useState<Date | undefined>();
@@ -337,8 +338,8 @@ export default function GenericShowcase() {
               </CommandItem>
             </CommandGroup>
             <CommandGroup heading={t("issues")}>
-              <CommandItem>ENG-38 {t("sampleSixBox")}</CommandItem>
-              <CommandItem>ENG-41 {t("sampleRateLimit")}</CommandItem>
+              <CommandItem>ENG-38 {ts("sampleSixBox")}</CommandItem>
+              <CommandItem>ENG-41 {ts("sampleRateLimit")}</CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>

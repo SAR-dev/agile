@@ -2,7 +2,8 @@
  * i18n guardrails, run by `pnpm tsx scripts/check-i18n.ts` and by the Vitest suite:
  * (a) the `ja` catalog has exactly the keys and ICU placeholders of `en`;
  * (b) .tsx files in the directories listed in `i18n/migrated.json` contain no
- *     hardcoded JSX text or aria-label/placeholder/title/alt literals outside `t()`.
+ *     hardcoded JSX text or aria-label/placeholder/title/alt literals outside `t()`;
+ * (c) literal translator calls (`t("key")`) resolve to keys that exist in `en`.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -106,6 +107,112 @@ export function findHardcodedStrings(file: string, source: string): HardcodedStr
   return found;
 }
 
+export type MissingKey = { file: string; line: number; column: number; key: string };
+
+const TRANSLATOR_FACTORIES = new Set(["useTranslations", "getTranslations"]);
+
+function translatorNamespace(initializer: ts.Expression): string | null {
+  const unwrapped = ts.isAwaitExpression(initializer) ? initializer.expression : initializer;
+  if (!ts.isCallExpression(unwrapped) || !ts.isIdentifier(unwrapped.expression)) return null;
+  if (!TRANSLATOR_FACTORIES.has(unwrapped.expression.text)) return null;
+  const [arg] = unwrapped.arguments;
+  if (!arg) return "";
+  return ts.isStringLiteral(arg) ? arg.text : null;
+}
+
+/** Translator bindings declared directly in one scope (nested functions excluded). */
+function collectBindings(scope: ts.Node): Map<string, string> {
+  const bindings = new Map<string, string>();
+  const visit = (node: ts.Node): void => {
+    if (node !== scope && ts.isFunctionLike(node)) return;
+    if (ts.isVariableDeclaration(node) && node.initializer && ts.isIdentifier(node.name)) {
+      const namespace = translatorNamespace(node.initializer);
+      if (namespace !== null) bindings.set(node.name.text, namespace);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(scope);
+  return bindings;
+}
+
+/**
+ * Literal translator calls (`t("key")`, `t.rich("key")`) whose namespace +
+ * key does not exist in the English catalog. Scope-aware: the same variable
+ * name reused with different namespaces in different components resolves
+ * correctly. Dynamic/template calls and translator parameters are skipped.
+ */
+export function findMissingKeys(file: string, source: string, enKeys: ReadonlySet<string>): MissingKey[] {
+  const document = ts.createSourceFile(
+    file,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const found: MissingKey[] = [];
+  const visit = (node: ts.Node, inherited: Map<string, string>): void => {
+    let bindings = inherited;
+    if (ts.isSourceFile(node) || ts.isFunctionLike(node)) {
+      bindings = new Map(inherited);
+      for (const [name, namespace] of collectBindings(node)) bindings.set(name, namespace);
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const base = ts.isIdentifier(callee)
+        ? callee
+        : ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
+          ? callee.expression
+          : null;
+      const [arg] = node.arguments;
+      if (base && arg && ts.isStringLiteral(arg)) {
+        const namespace = bindings.get(base.text);
+        if (namespace !== undefined) {
+          const key = namespace ? `${namespace}.${arg.text}` : arg.text;
+          if (!enKeys.has(key)) {
+            const { line, character } = document.getLineAndCharacterOfPosition(node.getStart(document));
+            found.push({ file, line: line + 1, column: character + 1, key });
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, bindings));
+  };
+  visit(document, new Map());
+  return found;
+}
+
+const USAGE_DIRECTORIES = ["app", "components", "lib", "emails"];
+
+function sourceFiles(dir: string): string[] {
+  const absolute = path.resolve(dir);
+  const files: string[] = [];
+  const walk = (current: string) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const entryPath = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(entryPath);
+      else if (entry.isFile() && (entry.name.endsWith(".tsx") || (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts"))))
+        files.push(entryPath);
+    }
+  };
+  walk(absolute);
+  return files.sort();
+}
+
+/** Every literal translator call in the scanned directories, checked against `en.json`. */
+export function checkTranslationUsage(root = process.cwd()): MissingKey[] {
+  const en: Catalog = JSON.parse(readFileSync(path.join(root, "messages/en.json"), "utf8"));
+  const enKeys = new Set(flattenCatalog(en).keys());
+  return USAGE_DIRECTORIES.flatMap((dir) => {
+    const absolute = path.join(root, dir);
+    try {
+      readdirSync(absolute);
+    } catch {
+      return [];
+    }
+    return sourceFiles(absolute).flatMap((file) => findMissingKeys(path.relative(root, file), readFileSync(file, "utf8"), enKeys));
+  });
+}
+
 function tsxFiles(dir: string): string[] {
   const absolute = path.resolve(dir);
   const files: string[] = [];
@@ -138,6 +245,7 @@ export function checkAll(root = process.cwd()): string[] {
   return [
     ...checkCatalogs(root).map((problem) => `catalog: ${problem}`),
     ...checkMigratedDirectories(root).map((item) => `hardcoded: ${item.file}:${item.line}:${item.column} "${item.text}"`),
+    ...checkTranslationUsage(root).map((item) => `usage: ${item.file}:${item.line}:${item.column} "${item.key}" is not in en.json`),
   ];
 }
 
