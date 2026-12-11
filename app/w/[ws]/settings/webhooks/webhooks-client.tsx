@@ -1,17 +1,26 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createSubscriptionAction, deleteSubscriptionAction } from "@/app/actions/webhooks";
+import {
+  createSubscriptionAction,
+  deleteSubscriptionAction,
+  pingSubscriptionAction,
+  retryDeliveryAction,
+  rotateSubscriptionSecretAction,
+} from "@/app/actions/webhooks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { EventLog, type EventLogItem } from "@/components/ui/event-log";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
+import { SecretReveal } from "@/components/ui/secret-reveal";
 import { formatDateTime } from "@/lib/format/date";
-import { cn } from "@/lib/utils";
 import { WEBHOOK_EVENTS } from "@/lib/webhooks/events";
 import type { DeliveryView, SubscriptionView } from "@/lib/webhooks/service";
 
@@ -29,12 +38,16 @@ export function WebhooksClient({
 }) {
   const t = useTranslations("workspace");
   const locale = useLocale();
+  const router = useRouter();
   const [rows, setRows] = React.useState(initial);
+  const [deliveryRows, setDeliveryRows] = React.useState(deliveries);
   const [url, setUrl] = React.useState("");
   const [selected, setSelected] = React.useState<string[]>(["issue.created"]);
   const [busy, setBusy] = React.useState(false);
+  const [secretReveal, setSecretReveal] = React.useState<{ subscriptionId: string; secret: string } | null>(null);
 
   React.useEffect(() => setRows(initial), [initial]);
+  React.useEffect(() => setDeliveryRows(deliveries), [deliveries]);
 
   const toggleEvent = (event: string, on: boolean) =>
     setSelected((prev) => (on ? [...prev, event] : prev.filter((item) => item !== event)));
@@ -49,9 +62,44 @@ export function WebhooksClient({
       toast.error(result.error.message);
       return;
     }
-    setRows((prev) => [...prev, result.data]);
+    setRows((prev) => [...prev, result.data.subscription]);
     setUrl("");
+    setSecretReveal({ subscriptionId: result.data.subscription.id, secret: result.data.secret });
     toast.success(t("webhookCreated"));
+  };
+
+  const rotate = async (subscriptionId: string) => {
+    setBusy(true);
+    const result = await rotateSubscriptionSecretAction({ slug, id: subscriptionId });
+    setBusy(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setRows((prev) => prev.map((row) => (row.id === result.data.subscription.id ? result.data.subscription : row)));
+    setSecretReveal({ subscriptionId: result.data.subscription.id, secret: result.data.secret });
+  };
+
+  const ping = async (row: SubscriptionView) => {
+    setBusy(true);
+    const result = await pingSubscriptionAction({ slug, id: row.id });
+    setBusy(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(t("webhookPingSent"));
+    router.refresh();
+  };
+
+  const retry = (deliveryId: string) => {
+    void retryDeliveryAction({ slug, id: deliveryId }).then((result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      router.refresh();
+    });
   };
 
   const remove = (row: SubscriptionView) => {
@@ -79,9 +127,17 @@ export function WebhooksClient({
                 <Lozenge key={event}>{event}</Lozenge>
               ))}
               {canManage ? (
-                <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => remove(row)} className="text-destructive">
-                  {t("deleteWebhook")}
-                </Button>
+                <>
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void ping(row)}>
+                    {t("testPingWebhook")}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void rotate(row.id)}>
+                    {t("rotateWebhookSecret")}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => remove(row)} className="text-destructive">
+                    {t("deleteWebhook")}
+                  </Button>
+                </>
               ) : null}
             </div>
           ))}
@@ -124,22 +180,43 @@ export function WebhooksClient({
 
       <section className="rounded-lg border border-border bg-card p-4">
         <h2 className="mb-3 text-base font-semibold">{t("deliveriesTitle")}</h2>
-        <div className="divide-y divide-border rounded-lg border border-border">
-          {deliveries.map((row) => (
-            <div key={row.id} className={cn("flex flex-wrap items-center gap-2 px-3 py-2 text-xs")}>
-              <span className="font-mono">{row.event}</span>
-              <Lozenge>{row.status}</Lozenge>
-              <span className="text-muted-foreground">
-                {t("deliveryAttempts", { count: row.attempts })}
-                {row.lastStatusCode ? ` · HTTP ${row.lastStatusCode}` : ""}
-                {row.lastError ? ` · ${row.lastError}` : ""}
-              </span>
-              <span className="ml-auto text-muted-foreground">{formatDateTime(row.createdAt, locale)}</span>
-            </div>
-          ))}
-          {deliveries.length === 0 ? <p className="px-3 py-2 text-sm text-muted-foreground">{t("deliveriesEmpty")}</p> : null}
-        </div>
+        {deliveryRows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("deliveriesEmpty")}</p>
+        ) : (
+          <EventLog
+            items={deliveryRows.map(
+              (row): EventLogItem => ({
+                id: row.id,
+                title: row.event,
+                time: formatDateTime(row.createdAt, locale),
+                statusLabel: row.status,
+                tone: row.status === "delivered" ? "success" : row.status === "failed" ? "error" : "info",
+                detail: [
+                  t("deliveryAttempts", { count: row.attempts }),
+                  row.lastStatusCode ? `HTTP ${row.lastStatusCode}` : null,
+                  row.lastError,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                canRetry: row.status !== "delivered" && canManage,
+              }),
+            )}
+            onRetry={retry}
+          />
+        )}
       </section>
+
+      <Dialog open={secretReveal !== null} onOpenChange={(open) => !open && setSecretReveal(null)}>
+        <DialogContent className="sm:max-w-md">
+          {secretReveal ? (
+            <SecretReveal
+              value={secretReveal.secret}
+              disabled={busy}
+              onRotate={canManage ? () => void rotate(secretReveal.subscriptionId) : undefined}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

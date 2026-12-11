@@ -651,7 +651,10 @@
     "storageUsed": "{used} of {total} used",
     "storagePercentAria": "Storage {percent} percent used",
     "segmentTitle": "{label}: {size}",
-    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
+    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev",
+    "rotateWebhookSecret": "Rotate secret",
+    "testPingWebhook": "Send test ping",
+    "webhookPingSent": "Test ping sent"
   },
   "ai": {
     "title": "AI",

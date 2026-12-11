@@ -651,7 +651,10 @@
     "storageUsed": "{total}中{used}使用",
     "storagePercentAria": "ストレージ使用率 {percent}パーセント",
     "segmentTitle": "{label}: {size}",
-    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
+    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev",
+    "rotateWebhookSecret": "シークレットをローテーション",
+    "testPingWebhook": "テスト送信",
+    "webhookPingSent": "テストを送信しました"
   },
   "ai": {
     "title": "AI",
