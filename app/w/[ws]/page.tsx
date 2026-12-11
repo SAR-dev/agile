@@ -24,7 +24,6 @@ import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import { recentPages as loadRecentPages, starredSpaceIds as loadStarredSpaceIds } from "@/lib/wiki/read-model";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
-import { HomeActions } from "./home-actions-client";
 
 const PRIORITY_ORDER: Record<Priority, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
 
@@ -87,11 +86,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     <>
       <ShellBreadcrumb items={[workspace.name, nav("home")]} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
-        <PageHeader
-          title={t("forYou")}
-          meta={t("welcomeBack", { name: user?.name.split(" ")[0] ?? user?.name ?? t("there") })}
-          actions={<HomeActions />}
-        />
+        <PageHeader title={t("forYou")} meta={t("welcomeBack", { name: user?.name.split(" ")[0] ?? user?.name ?? t("there") })} />
 
         {activeProjects.length === 0 ? (
           <EmptyState title={workspace.role === "owner" ? t("noProjectsOwner") : t("noProjectsMember")} />

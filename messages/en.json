@@ -1500,8 +1500,6 @@
     "recentWikiUpdates": "Recent wiki updates",
     "noRecentWiki": "No wiki pages updated recently.",
     "unknown": "Unknown",
-    "quickCreate": "Quick create",
-    "quickCreateDescription": "The create dialog would open here.",
     "daysLeft": "{days, plural, one {# day left} other {# days left}}",
     "sprintProgressAria": "{name} progress",
     "issuesDone": "{completed} of {total, plural, one {# issue} other {# issues}} done",
