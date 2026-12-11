@@ -1312,7 +1312,8 @@
     "filterColumnStatus": "ステータス",
     "filterColumnAssignee": "担当者",
     "filterColumnPoints": "ポイント",
-    "createBranch": "ブランチを作成"
+    "createBranch": "ブランチを作成",
+    "addWatcher": "ウォッチャーを追加"
   },
   "landing": {
     "metadata": {

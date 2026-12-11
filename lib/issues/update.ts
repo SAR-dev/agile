@@ -2,8 +2,8 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
-import { labels as L, projectFields } from "@/db/schema/projects";
-import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { labels as L, projectMembers as PM, projectFields } from "@/db/schema/projects";
+import { issueTypes as IT, memberships as M, statuses as ST } from "@/db/schema/workspaces";
 import { fireIssueUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { ConflictError, ValidationError } from "@/lib/errors";
@@ -259,6 +259,46 @@ export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string):
     );
     if (existing) await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
     else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+  });
+  return getByKey(ctx, workspaceId, key);
+}
+
+/**
+ * Subscribe or unsubscribe another user (F2). The caller needs issue:edit;
+ * the target must be a workspace member who can view the project — on a
+ * restricted project only listed members (or workspace owners / system
+ * admins) qualify, so watching never leaks an issue to someone who cannot
+ * open it.
+ */
+export async function setWatcher(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  targetUserId: string,
+  watching: boolean,
+): Promise<IssueDetail> {
+  const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
+  const [membership] = await db
+    .select({ role: M.role })
+    .from(M)
+    .where(and(eq(M.workspaceId, workspaceId), eq(M.userId, targetUserId)))
+    .limit(1);
+  if (!membership) throw new ValidationError("Watcher must be a workspace member", { userId: "invalid" });
+  if (membership.role !== "owner") {
+    const [target] = await db.select({ systemRole: U.systemRole }).from(U).where(eq(U.id, targetUserId)).limit(1);
+    const [listed] = await db
+      .select({ userId: PM.userId })
+      .from(PM)
+      .where(and(eq(PM.projectId, project.id), eq(PM.userId, targetUserId)))
+      .limit(1);
+    const [anyListed] = await db.select({ userId: PM.userId }).from(PM).where(eq(PM.projectId, project.id)).limit(1);
+    if (anyListed && !listed && target?.systemRole !== "admin") {
+      throw new ValidationError("Watcher cannot view this project", { userId: "invalid" });
+    }
+  }
+  await db.transaction(async (tx) => {
+    if (watching) await tx.insert(IW).values({ issueId: issue.id, userId: targetUserId }).onConflictDoNothing();
+    else await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, targetUserId)));
   });
   return getByKey(ctx, workspaceId, key);
 }

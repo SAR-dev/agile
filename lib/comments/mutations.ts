@@ -58,6 +58,13 @@ export async function create(
         .values(mentioned.map((userId) => ({ sourceType: "comment" as const, sourceId: row.id, userId })))
         .onConflictDoNothing();
     }
+    // Auto-watch (F1): commenting subscribes the author, and every mentioned
+    // user, to the issue.
+    const autoWatch = [...new Set([ctx.userId, ...mentioned])];
+    await tx
+      .insert(issueWatchers)
+      .values(autoWatch.map((userId) => ({ issueId: issue.id, userId })))
+      .onConflictDoNothing();
     const watchers = await tx.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id));
     return { id: row.id, parentAuthor, watchers: watchers.map((watcher) => watcher.userId) };
   });
@@ -92,6 +99,11 @@ export async function update(
       await tx
         .insert(mentions)
         .values(diff.added.map((userId) => ({ sourceType: "comment" as const, sourceId: commentId, userId })))
+        .onConflictDoNothing();
+      // Auto-watch (F1): users newly mentioned by an edit start watching too.
+      await tx
+        .insert(issueWatchers)
+        .values(diff.added.map((userId) => ({ issueId: issue.id, userId })))
         .onConflictDoNothing();
     }
     await tx

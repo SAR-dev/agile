@@ -49,6 +49,8 @@ export const createIssueOptionsSchema = scope.extend({
 export const setStatusSchema = keyScope.extend({ status: issueFields.shape.status });
 export const archiveIssueSchema = keyScope;
 export const watcherSchema = keyScope;
+/** Subscribe/unsubscribe another user (F2); self-service toggling keeps watcherSchema. */
+export const setWatcherSchema = keyScope.extend({ userId: z.uuid(), watching: z.boolean() });
 export const labelMutationSchema = keyScope.extend({ labelId: z.uuid() });
 
 /** What a saved filter restores: the active filter chips plus the search text. */

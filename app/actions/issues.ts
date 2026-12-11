@@ -29,12 +29,13 @@ import {
   searchIssuesSchema,
   setSavedFilterSharedSchema,
   setStatusSchema,
+  setWatcherSchema,
   unlinkIssueSchema,
   updateIssueSchema,
   watcherSchema,
 } from "@/lib/issues/schemas";
 import type { CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
-import { addLabel, archive, removeLabel, setStatus, toggleWatcher, update } from "@/lib/issues/update";
+import { addLabel, archive, removeLabel, setStatus, setWatcher, toggleWatcher, update } from "@/lib/issues/update";
 import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
 import { addWorklog, deleteWorklog, type WorklogView } from "@/lib/issues/worklogs";
 import { assertCan } from "@/lib/permissions/can";
@@ -156,6 +157,17 @@ export async function archiveIssueAction(input: unknown): Promise<ActionResult<I
     const archived = await archive(ctx, data.workspaceId, data.key);
     refreshWorkspacePages();
     return archived;
+  });
+}
+
+export async function setIssueWatcherAction(input: unknown): Promise<ActionResult<IssueDetail>> {
+  return runAction(async () => {
+    const data = setWatcherSchema.parse(input);
+    const ctx = await requireCtx();
+    assertCan(ctx, "issue:edit", { workspaceId: data.workspaceId });
+    const updated = await setWatcher(ctx, data.workspaceId, data.key, data.userId, data.watching);
+    refreshWorkspacePages();
+    return updated;
   });
 }
 

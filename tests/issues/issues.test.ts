@@ -6,6 +6,7 @@ import {
   createIssueAction,
   removeIssueLabelAction,
   setIssueStatusAction,
+  setIssueWatcherAction,
   toggleWatcherAction,
   updateIssueAction,
 } from "@/app/actions/issues";
@@ -18,6 +19,7 @@ import { getByKey, listEvents, listIssues } from "@/lib/issues/read-model";
 import { createIssueSchema } from "@/lib/issues/schemas";
 import { addLabel, archive, removeLabel, update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
+import { setProjectMember } from "@/lib/projects/members";
 import { formatIssueKey } from "@/lib/utils";
 import { createIssue, createIssueLink, createLabel } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
@@ -117,6 +119,34 @@ describe("issue actions: five cases", () => {
     });
     expect(invalid).toMatchObject({ ok: false, error: { fields: { watcherIds: "invalid" } } });
     expect(await issueCount()).toBe(before);
+  });
+
+  it("adds and removes other watchers, rejecting non-members and restricted outsiders (F2)", async () => {
+    const { workspace, project, owner, member, outsider, ownerCtx } = await setup();
+    await login(owner);
+    const created = await createIssueAction({ workspaceId: workspace.id, projectKey: project.key, title: "Watched issue" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const key = created.data.key;
+
+    const added = await setIssueWatcherAction({ workspaceId: workspace.id, key, userId: member.id, watching: true });
+    expect(added.ok).toBe(true);
+    if (added.ok) expect(added.data.watchers.map((watcher) => watcher.id)).toContain(member.id);
+
+    const removed = await setIssueWatcherAction({ workspaceId: workspace.id, key, userId: member.id, watching: false });
+    expect(removed.ok).toBe(true);
+    if (removed.ok) expect(removed.data.watchers.map((watcher) => watcher.id)).not.toContain(member.id);
+
+    const invalid = await setIssueWatcherAction({ workspaceId: workspace.id, key, userId: outsider.id, watching: true });
+    expect(invalid).toMatchObject({ ok: false, error: { fields: { userId: "invalid" } } });
+
+    // Restricted project: an unlisted member cannot be subscribed (would leak the issue).
+    const secret = await createProject({ workspaceId: workspace.id, key: "SEC" });
+    await setProjectMember(ownerCtx, workspace.id, "SEC", { userId: owner.id, role: "lead" });
+    const secretIssue = await createIssue({ projectId: secret.id, reporterId: owner.id });
+    const secretKey = formatIssueKey(secret.key, secretIssue.number);
+    const leaked = await setIssueWatcherAction({ workspaceId: workspace.id, key: secretKey, userId: member.id, watching: true });
+    expect(leaked).toMatchObject({ ok: false, error: { fields: { userId: "invalid" } } });
   });
 
   it("returns not found for another workspace and changes nothing", async () => {

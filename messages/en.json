@@ -1312,7 +1312,8 @@
     "filterColumnStatus": "Status",
     "filterColumnAssignee": "Assignee",
     "filterColumnPoints": "Points",
-    "createBranch": "Create branch"
+    "createBranch": "Create branch",
+    "addWatcher": "Add watcher"
   },
   "landing": {
     "metadata": {
