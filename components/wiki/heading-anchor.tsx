@@ -44,7 +44,7 @@ function HeadingAnchor({ id, level = 2, children, onCopy, className }: HeadingAn
         type="button"
         aria-label={t("copyLink")}
         onClick={() => void copy()}
-        className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity outline-none group-hover:opacity-100 focus-visible:opacity-100 hover:bg-accent"
+        className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity outline-none group-hover:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100 hover:bg-accent"
       >
         <Link2 className="size-4" aria-hidden="true" />
       </button>
