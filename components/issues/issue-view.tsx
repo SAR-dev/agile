@@ -21,6 +21,7 @@ import { WorklogsSection } from "@/components/issues/worklogs-section";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
+import { createBranchCommand } from "@/lib/issues/branch-name";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { WorklogView } from "@/lib/issues/worklogs";
 import { formatIssueKey } from "@/lib/utils";
@@ -84,6 +85,7 @@ export function IssueView({
   const refresh = useIssueRefresh();
   const [watching, setWatching] = useState(issue.watching);
   const key = formatIssueKey(issue.projectKey, issue.number);
+  const branchCommand = createBranchCommand(members.find((member) => member.id === viewerId) ?? null, key, issue.title);
   const description = useIssueDescriptionDraft({ issue, descriptionContent, workspaceId, issueKey: key });
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
   const events = activityFrom(issue.events, people, locale, t, te);
@@ -120,6 +122,7 @@ export function IssueView({
         watching={watching}
         onToggleWatch={toggleWatch}
         onSaveTitle={saveTitle}
+        branchCommand={branchCommand}
       />
 
       {/* Narrow screens: the fields people reach for most sit under the title. */}

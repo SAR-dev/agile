@@ -1311,7 +1311,8 @@
     "filterColumnSummary": "概要",
     "filterColumnStatus": "ステータス",
     "filterColumnAssignee": "担当者",
-    "filterColumnPoints": "ポイント"
+    "filterColumnPoints": "ポイント",
+    "createBranch": "ブランチを作成"
   },
   "landing": {
     "metadata": {

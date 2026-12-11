@@ -1311,7 +1311,8 @@
     "filterColumnSummary": "Summary",
     "filterColumnStatus": "Status",
     "filterColumnAssignee": "Assignee",
-    "filterColumnPoints": "Points"
+    "filterColumnPoints": "Points",
+    "createBranch": "Create branch"
   },
   "landing": {
     "metadata": {

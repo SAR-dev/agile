@@ -20,6 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import type { IssueDetail } from "@/lib/issues/types";
@@ -32,6 +33,7 @@ export function IssueHeader({
   watching,
   onToggleWatch,
   onSaveTitle,
+  branchCommand,
 }: {
   ws: string;
   workspaceId: string;
@@ -40,6 +42,8 @@ export function IssueHeader({
   watching: boolean;
   onToggleWatch: () => void;
   onSaveTitle: (title: string) => void;
+  /** G5: full `git checkout -b …` command; the button renders only when supplied. */
+  branchCommand?: string;
 }) {
   const t = useTranslations("issues");
   const router = useRouter();
@@ -67,6 +71,7 @@ export function IssueHeader({
         <IssueKey projectKey={issue.projectKey} number={issue.number} />
         <BlockedBadge count={issue.blocked ? 1 : 0} />
         <InlineTitle value={issue.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
+        {branchCommand ? <CopyButton value={branchCommand} label={t("createBranch")} /> : null}
         <WatchButton watching={watching} count={issue.watchers.length} onToggle={onToggleWatch} />
         <Button
           type="button"
