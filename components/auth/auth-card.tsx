@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import type * as React from "react";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { cn } from "@/lib/utils";
@@ -41,10 +42,14 @@ function AuthCard({
       className={cn("flex w-full max-w-[380px] flex-col gap-5 rounded-xl border border-border bg-card p-6", className)}
     >
       <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-2">
+        <Link
+          href="/"
+          aria-label={appName}
+          className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
           <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" />
           <span className="text-sm font-semibold">{appName}</span>
-        </div>
+        </Link>
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold">{title}</h1>
           {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
