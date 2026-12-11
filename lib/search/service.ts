@@ -253,6 +253,7 @@ export async function globalSearch(
       .from(I)
       .innerJoin(P, eq(I.projectId, P.id))
       .innerJoin(ST, eq(ST.id, I.statusId))
+      .leftJoin(S, eq(S.id, I.sprintId))
       .where(and(...issueConditions)),
     db
       .select({ value: sql<number>`count(*)::int` })
