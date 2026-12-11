@@ -1311,11 +1311,7 @@
     "filterColumnSummary": "概要",
     "filterColumnStatus": "ステータス",
     "filterColumnAssignee": "担当者",
-    "filterColumnPoints": "ポイント",
-    "watchPageAria": "ページをウォッチ、ウォッチャー {count} 人",
-    "unwatchPageAria": "ページをウォッチ中を解除、ウォッチャー {count} 人",
-    "watchSpaceAria": "スペースをウォッチ、ウォッチャー {count} 人",
-    "unwatchSpaceAria": "スペースをウォッチ中を解除、ウォッチャー {count} 人"
+    "filterColumnPoints": "ポイント"
   },
   "landing": {
     "metadata": {

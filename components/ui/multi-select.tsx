@@ -58,7 +58,7 @@ function MultiSelect({ options, values, onValuesChange, placeholder, searchPlace
           <button
             type="button"
             data-slot="multi-select-trigger"
-            aria-label={placeholderText}
+            aria-label={selected.length === 0 ? placeholderText : `${placeholderText}: ${t("addPlaceholder")}`}
             className={cn(
               "flex h-7 min-w-24 flex-1 items-center justify-between gap-1 rounded-md px-1.5 text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/40",
               selected.length === 0 && "text-muted-foreground",

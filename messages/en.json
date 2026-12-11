@@ -1311,11 +1311,7 @@
     "filterColumnSummary": "Summary",
     "filterColumnStatus": "Status",
     "filterColumnAssignee": "Assignee",
-    "filterColumnPoints": "Points",
-    "watchPageAria": "Watch page, {count} watchers",
-    "unwatchPageAria": "Stop watching page, {count} watchers",
-    "watchSpaceAria": "Watch space, {count} watchers",
-    "unwatchSpaceAria": "Stop watching space, {count} watchers"
+    "filterColumnPoints": "Points"
   },
   "landing": {
     "metadata": {

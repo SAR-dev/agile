@@ -21,7 +21,7 @@ type WatchButtonProps = {
   className?: string;
 };
 
-/** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. */
+/** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. No aria-label: the name comes from the visible label, count and expiry, so they can never drift apart. */
 function WatchButton({ watching = false, count = 0, target = "issue", expiryLabel, onToggle, className }: WatchButtonProps) {
   const t = useTranslations("issues");
   const tw = useTranslations("wave0.watch");
@@ -45,19 +45,6 @@ function WatchButton({ watching = false, count = 0, target = "issue", expiryLabe
       variant="secondary"
       size="sm"
       aria-pressed={watching}
-      aria-label={
-        watching
-          ? target === "page"
-            ? t("unwatchPageAria", { count })
-            : target === "space"
-              ? t("unwatchSpaceAria", { count })
-              : t("unwatchAria", { count })
-          : target === "page"
-            ? t("watchPageAria", { count })
-            : target === "space"
-              ? t("watchSpaceAria", { count })
-              : t("watchAria", { count })
-      }
       className={cn(watching && "bg-primary-subtle text-primary-strong", className)}
       onClick={() => onToggle?.(!watching)}
     >
