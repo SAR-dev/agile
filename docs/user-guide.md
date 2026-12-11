@@ -31,7 +31,7 @@ Unknown email addresses get the same response as known ones — the app delibera
 
 The left rail switches between Home, Issues (projects), Wiki and Notifications, with a **System admin** section shown only to admins. The second sidebar changes with the area and shows starred projects/spaces, project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the notification bell and your avatar.
 
-Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are typing in a text field or editor — inside the wiki editor, `/` opens the block menu instead of search.
+Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `G H` home, `G D` dashboard, `G E` epics, `G S` sprints, `G R` roadmap, `G N` notifications, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are typing in a text field or editor — inside the wiki editor, `/` opens the block menu instead of search.
 
 ## Issues
 

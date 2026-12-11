@@ -131,7 +131,11 @@
     "markAllRead": "Mark all read",
     "allCaughtUp": "You're all caught up",
     "unreadDot": "Unread",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "goToDashboard": "Go to dashboard",
+    "goToEpics": "Go to epics",
+    "goToSprints": "Go to sprints",
+    "goToRoadmap": "Go to roadmap"
   },
   "account": {
     "photo": "Photo",

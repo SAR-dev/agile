@@ -108,7 +108,7 @@ Wiki logic lives in `lib/wiki/` (`pages.ts`, `spaces.ts`, `read-model.ts`, `page
 
 ### Search and navigation
 
-`lib/search/service.ts` runs Postgres FTS over issues and pages with access filtering, plus an `ILIKE` substring fallback on title and body (trigram-indexed) so Japanese, which the `simple` configuration cannot segment into words, still matches. Typing a full issue key jumps straight to it. The `⌘K` palette groups results and offers jump actions. Shortcuts: `C`, `/`, `G B`/`G I`/`G W`, `E`, `?`, `Esc`.
+`lib/search/service.ts` runs Postgres FTS over issues and pages with access filtering, plus an `ILIKE` substring fallback on title and body (trigram-indexed) so Japanese, which the `simple` configuration cannot segment into words, still matches. Typing a full issue key jumps straight to it. The `⌘K` palette groups results and offers jump actions. Shortcuts: `C`, `/`, `G` chords (`B`/`I`/`W`/`H`/`D`/`E`/`S`/`R`/`N`), `E`, `?`, `Esc`.
 
 ### AI assist
 

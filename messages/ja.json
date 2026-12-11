@@ -131,7 +131,11 @@
     "markAllRead": "すべて既読にする",
     "allCaughtUp": "未読はありません",
     "unreadDot": "未読",
-    "viewAll": "すべて表示"
+    "viewAll": "すべて表示",
+    "goToDashboard": "ダッシュボードへ移動",
+    "goToEpics": "エピックへ移動",
+    "goToSprints": "スプリントへ移動",
+    "goToRoadmap": "ロードマップへ移動"
   },
   "account": {
     "photo": "写真",

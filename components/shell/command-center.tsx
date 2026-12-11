@@ -11,7 +11,7 @@ import { ShortcutsDialog } from "@/components/system/shortcuts-dialog";
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { isTypingTarget } from "@/lib/client/is-typing-target";
 import type { PaletteData } from "@/lib/search/service";
-import { onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
+import { goChordForKey, onOpenCreate, onOpenPalette, requestEdit } from "@/lib/shortcuts";
 
 type Props = {
   ws: string;
@@ -129,21 +129,41 @@ export function CommandCenter({ ws }: Props) {
       if (pendingG) {
         pendingG = false;
         window.clearTimeout(chordTimer);
-        if (event.key === "b" || event.key === "B") {
+        const chord = goChordForKey(event.key);
+        if (chord) {
           event.preventDefault();
-          void goProject("board");
+          switch (chord) {
+            case "board":
+              void goProject("board");
+              break;
+            case "issues":
+              void goProject("issues");
+              break;
+            case "epics":
+              void goProject("epics");
+              break;
+            case "sprints":
+              void goProject("sprints");
+              break;
+            case "roadmap":
+              void goProject("roadmap");
+              break;
+            case "wiki":
+              router.push(`${base}/wiki`);
+              break;
+            case "home":
+              router.push(base);
+              break;
+            case "dashboard":
+              router.push(`${base}/dashboard`);
+              break;
+            case "notifications":
+              router.push(`${base}/notifications`);
+              break;
+          }
           return;
         }
-        if (event.key === "i" || event.key === "I") {
-          event.preventDefault();
-          void goProject("issues");
-          return;
-        }
-        if (event.key === "w" || event.key === "W") {
-          event.preventDefault();
-          router.push(`${base}/wiki`);
-          return;
-        }
+        // Unknown second key: fall through so single-key shortcuts still work.
       }
       if (event.key === "g" || event.key === "G") {
         pendingG = true;
@@ -212,6 +232,33 @@ export function CommandCenter({ ws }: Props) {
       },
     },
     {
+      id: "epics",
+      label: t("goToEpics"),
+      hint: "G E",
+      run: () => {
+        setPaletteOpen(false);
+        void goProject("epics");
+      },
+    },
+    {
+      id: "sprints",
+      label: t("goToSprints"),
+      hint: "G S",
+      run: () => {
+        setPaletteOpen(false);
+        void goProject("sprints");
+      },
+    },
+    {
+      id: "roadmap",
+      label: t("goToRoadmap"),
+      hint: "G R",
+      run: () => {
+        setPaletteOpen(false);
+        void goProject("roadmap");
+      },
+    },
+    {
       id: "wiki",
       label: t("goToWiki"),
       hint: "G W",
@@ -230,8 +277,18 @@ export function CommandCenter({ ws }: Props) {
       },
     },
     {
+      id: "dashboard",
+      label: t("goToDashboard"),
+      hint: "G D",
+      run: () => {
+        setPaletteOpen(false);
+        router.push(`${base}/dashboard`);
+      },
+    },
+    {
       id: "notifications",
       label: t("goToNotifications"),
+      hint: "G N",
       run: () => {
         setPaletteOpen(false);
         router.push(`${base}/notifications`);
@@ -248,6 +305,7 @@ export function CommandCenter({ ws }: Props) {
     {
       id: "home",
       label: t("goToHome"),
+      hint: "G H",
       run: () => {
         setPaletteOpen(false);
         router.push(base);

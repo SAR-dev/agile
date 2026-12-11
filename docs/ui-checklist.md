@@ -30,7 +30,7 @@ Manual-only checklist for a human reviewer at 1280px and 390px, in **both Englis
 | [ ]  | Quick filters        | Assignee, label, type, epic and text narrow the board                        |
 | [ ]  | Issue list           | Sortable columns, group by, column visibility, built-in/saved filters        |
 | [ ]  | Command palette      | `⌘K` groups issues/pages/actions; jump actions and `C` create work           |
-| [ ]  | Global shortcuts     | `C`, `/`, `G B`, `G I`, `G W`, `E`, `?`, `Esc`; no phantom keys              |
+| [ ]  | Global shortcuts     | `C`, `/`, `G` chords (`B`/`I`/`W`/`H`/`D`/`E`/`S`/`R`/`N`), `E`, `?`, `Esc`; no phantom keys              |
 | [ ]  | Sidebar and STARRED  | Starred projects/spaces, active state follows URL, empty section hidden      |
 | [ ]  | Notification bell    | Unread count, recent items, mark read, link to inbox                         |
 
