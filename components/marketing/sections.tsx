@@ -7,6 +7,7 @@ import {
   Gauge,
   KanbanSquare,
   ListTodo,
+  Mail,
   Search,
   ShieldCheck,
   SlidersHorizontal,
@@ -208,6 +209,29 @@ export function Access() {
             <ShieldCheck className="size-4" aria-hidden="true" />
             {t("access.securityNote")}
           </span>
+        </div>
+      </Container>
+    </section>
+  );
+}
+
+/** Last step before the footer: anyone without an invite can email to ask for one (mailto button). */
+export function RequestAccess() {
+  const t = useTranslations("landing");
+  return (
+    <section id="request-access" aria-labelledby="request-access-title" className="scroll-mt-4 border-b border-border">
+      <Container className="flex flex-col gap-8 py-12 md:py-16">
+        <SectionHeading id="request-access-title" eyebrow={t("requestAccess.eyebrow")} title={t("requestAccess.title")}>
+          {t("requestAccess.description")}
+        </SectionHeading>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button asChild>
+            <a href={`mailto:${t("requestAccess.email")}?subject=${encodeURIComponent(t("requestAccess.subject"))}`}>
+              <Mail className="size-4" aria-hidden="true" />
+              {t("requestAccess.button")}
+            </a>
+          </Button>
+          <span className="text-sm text-muted-foreground">{t("requestAccess.email")}</span>
         </div>
       </Container>
     </section>

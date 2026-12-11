@@ -1423,6 +1423,14 @@
       },
       "securityNote": "Email codes, optional two-factor authentication and per-account session control."
     },
+    "requestAccess": {
+      "eyebrow": "Request access",
+      "title": "No invite yet? Ask for one.",
+      "description": "This instance is invitation-only and has no public signup. Email us and tell us what you want to use the workspace for — if there is room, we will send you an invitation link.",
+      "button": "Email to request access",
+      "email": "kikuyarafi@gmail.com",
+      "subject": "Workspace access request"
+    },
     "footer": {
       "note": "{appName} · Access is by invitation only"
     },

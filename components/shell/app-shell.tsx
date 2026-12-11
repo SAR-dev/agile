@@ -43,7 +43,7 @@ export function Rail({
   user,
   accountHref = "/account/profile",
   accountActive = false,
-  workspaceHref = "/w",
+  workspaceHref = "/",
 }: {
   workspaceInitials: string;
   items: RailItem[];
@@ -57,7 +57,8 @@ export function Rail({
     <nav aria-label={t("areas")} className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5">
       <Link
         href={workspaceHref}
-        aria-label={t("switchWorkspace")}
+        aria-label={t("home")}
+        title={t("home")}
         className="mb-2.5 flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
       >
         {workspaceInitials}
@@ -202,7 +203,18 @@ export function Topbar({
             key={breadcrumb.slice(0, i + 1).join("/")}
             className={cn("flex min-w-0 items-center gap-1.5", i === last ? "font-semibold text-foreground" : "max-sm:sr-only")}
           >
-            <span className={cn("truncate", i < last && "max-w-48")}>{part}</span>
+            {i === 0 ? (
+              <Link
+                href="/"
+                title={t("home")}
+                className={cn("truncate rounded-sm hover:text-primary hover:underline", i < last && "max-w-48")}
+              >
+                {part}
+                <NavProgress />
+              </Link>
+            ) : (
+              <span className={cn("truncate", i < last && "max-w-48")}>{part}</span>
+            )}
             {i < last ? (
               <span aria-hidden="true" className="shrink-0">
                 ›

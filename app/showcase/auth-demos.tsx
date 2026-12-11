@@ -111,6 +111,7 @@ function LoginCodeDemo() {
 function TwoFactorDemo() {
   const t = useTranslations("showcase.auth");
   const ta = useTranslations("auth");
+  const tc = useTranslations("account");
   const [index, setIndex] = React.useState(0);
   const [saved, setSaved] = React.useState(false);
   const step = TWO_FACTOR_STEPS[index].id;
@@ -128,7 +129,7 @@ function TwoFactorDemo() {
       ) : null}
       {step === "confirm" ? (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">{ta("confirmHint")}</p>
+          <p className="text-sm text-muted-foreground">{tc("confirmHint")}</p>
           <OtpInput aria-label={ta("authenticatorCode")} />
         </div>
       ) : null}
@@ -152,19 +153,19 @@ function TwoFactorDemo() {
           />
           <div className="flex items-center gap-2">
             <Checkbox id="saved-codes" checked={saved} onCheckedChange={(v) => setSaved(v === true)} />
-            <Label htmlFor="saved-codes">{ta("savedCodesCheckbox")}</Label>
+            <Label htmlFor="saved-codes">{tc("savedCodesCheckbox")}</Label>
           </div>
         </>
       ) : null}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-          {ta("back")}
+          {tc("back")}
         </Button>
         <Button
           disabled={step === "save" && !saved}
           onClick={() => (index < TWO_FACTOR_STEPS.length - 1 ? setIndex(index + 1) : toast.success(t("setupFinished")))}
         >
-          {step === "save" ? ta("done") : ta("continue")}
+          {step === "save" ? tc("done") : ta("continue")}
         </Button>
       </div>
     </div>

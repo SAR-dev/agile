@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { toast } from "sonner";
 import { IssueCard } from "@/components/issues/issue-card";
+import { SiteNavbar } from "@/components/shell/site-navbar";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -45,6 +46,7 @@ export default function Showcase() {
   const te = useTranslations("enums");
   return (
     <TooltipProvider>
+      <SiteNavbar />
       <div className="mx-auto max-w-4xl px-6 py-8">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <p className="text-muted-foreground">{t("subtitle")}</p>

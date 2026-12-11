@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
+import { SiteNavbar } from "@/components/shell/site-navbar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { isSystemAdmin } from "@/lib/permissions/can";
@@ -19,37 +20,40 @@ export default async function WorkspacePickerPage() {
   const [t, nav, auth] = await Promise.all([getTranslations("workspaces"), getTranslations("nav"), getTranslations("auth")]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 p-5">
-      <PageHeader title={nav("yourWorkspaces")} meta={admin ? t("pickerMetaAdmin") : t("pickerMetaChoose")} />
-      {admin ? (
-        <Button asChild variant="secondary">
-          <Link href="/admin">
-            {t("systemAdminOverview")} <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </Button>
-      ) : null}
-      {!ctx ? (
-        <EmptyState
-          title={t("signInToSee")}
-          action={
-            <Button asChild>
-              <Link href="/login">{auth("signIn")}</Link>
-            </Button>
-          }
-        />
-      ) : workspaces.length === 0 ? (
-        <EmptyState title={auth("noWorkspaceAccessDescription")} />
-      ) : (
-        <WorkspaceList
-          admin={admin}
-          workspaces={workspaces.map((workspace) => ({
-            id: workspace.id,
-            slug: workspace.slug,
-            name: workspace.name,
-            role: workspace.role === "owner" ? "owner" : "member",
-          }))}
-        />
-      )}
-    </main>
+    <div className="flex min-h-screen flex-col bg-background">
+      <SiteNavbar signedIn={Boolean(ctx)} />
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 p-5">
+        <PageHeader title={nav("yourWorkspaces")} meta={admin ? t("pickerMetaAdmin") : t("pickerMetaChoose")} />
+        {admin ? (
+          <Button asChild variant="secondary">
+            <Link href="/admin">
+              {t("systemAdminOverview")} <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : null}
+        {!ctx ? (
+          <EmptyState
+            title={t("signInToSee")}
+            action={
+              <Button asChild>
+                <Link href="/login">{auth("signIn")}</Link>
+              </Button>
+            }
+          />
+        ) : workspaces.length === 0 ? (
+          <EmptyState title={auth("noWorkspaceAccessDescription")} />
+        ) : (
+          <WorkspaceList
+            admin={admin}
+            workspaces={workspaces.map((workspace) => ({
+              id: workspace.id,
+              slug: workspace.slug,
+              name: workspace.name,
+              role: workspace.role === "owner" ? "owner" : "member",
+            }))}
+          />
+        )}
+      </main>
+    </div>
   );
 }
