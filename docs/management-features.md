@@ -3,7 +3,10 @@
 Research notes for making day-to-day management easier in this app, combining:
 
 - a codebase audit of `develop` (what exists, what's partial, what's fabricated),
-- patterns from Linear (triage, cycles, inbox, insights, keyboard flows),
+- patterns from Linear (triage, cycles, inbox, insights, keyboard flows,
+  team/guest membership),
+- Jira project role schemes and OpenProject roles & permissions
+  (Part E: per-project role management),
 - Jira (automation template library, issue templates, dashboards),
 - Plane (self-hosted peer: layouts, cycles, modules, triage),
 - OpenProject (Gantt scheduling, workflows, custom actions, baselines,
@@ -427,27 +430,120 @@ verticals, and enterprise-only add-ons generally.
 
 ---
 
+## Part E — Per-project role management
+
+Current model (Phase 11, shipped): workspace `owner/member`, plus opt-in
+per-project `lead/member/viewer` rows in `project_members` — once any row
+exists, only listed users (workspace owners and system admins are implicit
+leads) can see the project; viewers are read-only, leads additionally manage
+members and project settings. Roles are assigned per user, one at a time, in
+project settings. No groups, no custom permissions, no audit trail for
+changes. Ideas, in dependency order:
+
+### E1. Unify the two "lead" concepts — P1, S–M (bug-class)
+
+Projects carry both a single `lead_id` field and a `lead` role row in
+`project_members`; the two can silently diverge (reassign the field and the
+row still says lead, or vice versa). Make one authoritative: setting the
+project lead upserts the lead row, removing lead rows clears the field,
+and displays read from the same source.
+
+### E2. Last-lead protection — P1, S
+
+Mirror the existing last-owner guard for projects: refuse demoting/removing
+the final listed lead on a restricted project (workspace owners remain
+implicit leads, so this is about listed-lead continuity, not lockout).
+
+### E3. Audit + notify role changes — P1, S–M
+
+Project member add/remove/role-change currently leaves no trail and tells
+nobody. Record changes in an auditable activity surface and notify the
+affected user (new notification type or reuse of existing plumbing).
+
+### E4. Role presets — P2, S–M (lighter than schemes)
+
+One-click starting configurations when restricting a project — "open to
+workspace" (no rows), "core team" (leads + members), "stakeholders
+view-only" — instead of adding people one row at a time.
+
+### E5. Reusable role schemes — P2, M–L (Jira project role schemes)
+
+Named assignments (role → actors) shared across projects: edit the scheme,
+every project on it follows. Supersedes presets (E4) once several projects
+share a team shape; presets are the cheap first step.
+
+### E6. Permission matrix per role — P3, L (OpenProject roles & permissions)
+
+Replace the three fixed tiers with toggleable capabilities per project role
+(create issue, comment, edit others' issues, delete own/any, manage labels,
+manage members, view). Biggest flexibility win; also the biggest `can()`
+rework and test surface (five-case authZ tests per action). Only worth it
+if the fixed tiers demonstrably chafe.
+
+### E7. Project guests — P2, M (Linear guests, Plane project guests)
+
+Viewers who are not workspace members: an invite grants access scoped to
+listed projects only, with no visibility into the rest of the workspace.
+Requires relaxing "project members must be workspace members" in
+`setProjectMember` and scoping home/search/notifications to guest projects.
+Only if stakeholder/client sharing becomes a real request.
+
+### E8. Groups as role actors — P3, M–L (Jira role actors)
+
+Assign project roles to groups of users maintained in workspace settings,
+instead of per-user rows. Needs a groups concept first (none exists);
+schemes (E5) can adopt group actors later without rework.
+
+### E9. Bulk member management — P2, S–M
+
+Paste a list of emails, add many at once with per-row results, and
+"copy team from another project". Removes the one-at-a-time friction of
+restricting a project for a whole team.
+
+### E10. Request-access flow — P2, M
+
+An unlisted workspace member who hits a restricted project (404 today) can
+request access; a lead approves/rejects in-app with a notification. Pairs
+with the triage inbox (B1) as the same "intake with approval" pattern.
+
+### E11. "View as role" preview — P3, M
+
+Leads preview a project as viewer/member to debug access complaints.
+Useful support tool, but impersonation-adjacent: needs audit logging and
+clear read-only semantics. Defer until support load justifies it.
+
+### Explicitly not now
+
+Expiring/temporary grants (niche, complicates `can()`), subproject role
+inheritance (no subprojects in this model — components/releases instead),
+and per-issue assignee-style role overrides.
+
+---
+
 ## Suggested sequencing
 
 **Wave 1 — trust & honesty (mostly S):** A1 fabricated surfaces, A3 webhook
 secret, A8 sprint-report bundle, A4 create-dialog parity, A6 mention-watch,
-A2 honest counts, A15 docs drift.
+A2 honest counts, A15 docs drift, E1 unify leads, E2 last-lead guard.
 
 **Wave 2 — daily management loop (S–M):** B11→A11 dedupe first, then
 B5 recipes, A12 clone/restore, A13 label colours, B6 cycle automation
 (cadence + rollover + capacity), A7 template authoring, C4 TOC, C6 duplicate,
-D7 date alerts + iCalendar, D8 attribute highlighting, D10 CSV export.
+D7 date alerts + iCalendar, D8 attribute highlighting, D10 CSV export,
+E3 role-change audit/notify, E9 bulk member management.
 
 **Wave 3 — structural (M–L):** B2 realtime bell (+priority inbox/snooze),
 B1 triage, B3 issue templates (+B4 recurring), A5 server bulk endpoint,
 A9/A10 view persistence, C1–C3 wiki governance (owners/verification,
 stale radar, watch), D2 transition rules, D3 custom actions, D4 baselines,
-D5 project templates.
+D5 project templates, E4 presets → E5 role schemes, E10 request-access.
 
 **Wave 4 — breadth (M):** B8 calendar/inline-edit, B9 insights, B7 status
 updates, C5/C9 wiki analytics/inbox, A14 search boolean layer + pagination,
 B10 keyboard expansion, A16 onboarding, D1 Gantt-lite (after start dates),
-D6 team planner, D9 repo integration lite, D10 import UI.
+D6 team planner, D9 repo integration lite, D10 import UI, E6 permission
+matrix (only if fixed tiers chafe), E7 project guests (only if stakeholder
+sharing is requested), E8 groups, E11 view-as-role.
 
 **Explicitly not recommended now:** Notion-style database blocks (off-model
 for a Jira+wiki scope), suggested-edit workflows (C14), share links (C12)
