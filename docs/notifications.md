@@ -53,24 +53,24 @@ filtered by access at the call site (the bus itself trusts the caller).
 
 ### 1. Issue updates — `lib/issues/update.ts` (`update`, also behind `setStatus`)
 
-| Change | Recipients | Type |
-| --- | --- | --- |
-| Assignee changed to another person | the new assignee | `assigned` |
-| Status changed | every issue watcher except the actor | `status_changed` |
+| Change                             | Recipients                           | Type             |
+| ---------------------------------- | ------------------------------------ | ---------------- |
+| Assignee changed to another person | the new assignee                     | `assigned`       |
+| Status changed                     | every issue watcher except the actor | `status_changed` |
 
-Notes: assigning someone at issue *creation* does not notify (the create
+Notes: assigning someone at issue _creation_ does not notify (the create
 path never calls `notifyUser`). Automation rules run through the same update
 path, so a rule that reassigns or changes status produces the same
 notifications as a manual edit.
 
 ### 2. Issue comments — `lib/comments/mutations.ts`
 
-| Event | Recipients | Type |
-| --- | --- | --- |
+| Event                            | Recipients                                        | Type        |
+| -------------------------------- | ------------------------------------------------- | ----------- |
 | Comment created with `@mentions` | each mentioned workspace member except the author | `mentioned` |
-| Reply to a comment | the parent comment's author | `replied` |
-| Comment created (fallback) | issue watchers not already covered above | `commented` |
-| Comment edited | only *newly added* mentions | `mentioned` |
+| Reply to a comment               | the parent comment's author                       | `replied`   |
+| Comment created (fallback)       | issue watchers not already covered above          | `commented` |
+| Comment edited                   | only _newly added_ mentions                       | `mentioned` |
 
 Mentions are parsed from the body (`lib/comments/mentions.ts`) and resolved
 against workspace membership. Watchers are de-duplicated against
@@ -79,12 +79,12 @@ receive both a `mentioned` and a `replied` row.
 
 ### 3. Wiki page comments — `lib/wiki/page-comments.ts`
 
-| Event | Recipients | Type |
-| --- | --- | --- |
-| Comment created with `@mentions` | each mentioned member except the author | `mentioned` |
-| Reply to a comment | the parent comment's author (unless already mentioned) | `replied` |
-| Comment created (fallback) | the page creator, if not the actor and not already notified | `page_commented` |
-| Comment edited | only *newly added* mentions | `mentioned` |
+| Event                            | Recipients                                                  | Type             |
+| -------------------------------- | ----------------------------------------------------------- | ---------------- |
+| Comment created with `@mentions` | each mentioned member except the author                     | `mentioned`      |
+| Reply to a comment               | the parent comment's author (unless already mentioned)      | `replied`        |
+| Comment created (fallback)       | the page creator, if not the actor and not already notified | `page_commented` |
+| Comment edited                   | only _newly added_ mentions                                 | `mentioned`      |
 
 ## Preferences
 
