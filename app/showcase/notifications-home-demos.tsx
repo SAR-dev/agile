@@ -7,7 +7,7 @@ import { HomeSectionCard } from "@/components/home/home-section-card";
 import { type IssueListRow, RecentRows, StarredRows } from "@/components/home/recent-starred-rows";
 import { DayGroupHeader } from "@/components/notifications/day-group-header";
 import { NotificationItem, type NotificationItemProps } from "@/components/notifications/notification-item";
-import { NotificationSettingsMatrix } from "@/components/notifications/notification-settings-matrix";
+import { type NotificationSettingRow, NotificationSettingsMatrix } from "@/components/notifications/notification-settings-matrix";
 import { Button } from "@/components/ui/button";
 import { Section } from "./section";
 
@@ -103,7 +103,7 @@ function NotificationsDemo() {
   };
 
   return (
-    <div className="max-w-xl divide-y divide-border rounded-lg border border-border bg-card">
+    <div className="max-w-2xl divide-y divide-border rounded-lg border border-border bg-card">
       <DayGroupHeader
         label={t("today")}
         count={2}
@@ -122,6 +122,23 @@ function NotificationsDemo() {
   );
 }
 
+function MatrixDemo() {
+  const t = useTranslations("showcase.notifications");
+  const [rows, setRows] = React.useState<NotificationSettingRow[]>([
+    { type: "mention", label: t("matrixMentions"), description: t("matrixMentionsHint"), inApp: true, email: true },
+    { type: "assigned", label: t("matrixAssigned"), description: t("matrixAssignedHint"), inApp: true, email: false },
+    { type: "comment", label: t("matrixComments"), description: t("matrixCommentsHint"), inApp: false, email: false },
+  ]);
+  return (
+    <NotificationSettingsMatrix
+      rows={rows}
+      onChange={(type, channel, enabled) =>
+        setRows((prev) => prev.map((row) => (row.type === type ? { ...row, [channel]: enabled } : row)))
+      }
+    />
+  );
+}
+
 export default function NotificationsHomeShowcase() {
   const t = useTranslations("showcase.notifications");
   return (
@@ -132,7 +149,7 @@ export default function NotificationsHomeShowcase() {
       </Section>
 
       <Section title={t("sectionDayGroups")}>
-        <div className="max-w-xl divide-y divide-border rounded-lg border border-border bg-card">
+        <div className="max-w-2xl divide-y divide-border rounded-lg border border-border bg-card">
           <DayGroupHeader label={t("today")} />
           <DayGroupHeader label={t("yesterday")} count={4} />
           <DayGroupHeader
@@ -148,8 +165,8 @@ export default function NotificationsHomeShowcase() {
       </Section>
 
       <Section title={t("sectionMatrix")}>
-        <div className="rounded-lg border border-border bg-card p-3">
-          <NotificationSettingsMatrix />
+        <div className="rounded-lg border border-border bg-card px-3 py-2">
+          <MatrixDemo />
         </div>
       </Section>
 

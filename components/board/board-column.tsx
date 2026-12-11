@@ -24,7 +24,7 @@ type BoardColumnProps = {
   className?: string;
 };
 
-/** Column with a 3px status stripe, count/points, droppable card list and dashed Create. */
+/** Column with a 3px status stripe, count/points, droppable card list and a dashed Create (shown when `onCreate` is given). */
 function BoardColumn({ id, name, category, count, points, children, onCreate, className }: BoardColumnProps) {
   const t = useTranslations("board");
   const { setNodeRef, isOver } = useDroppable({ id });
@@ -44,14 +44,16 @@ function BoardColumn({ id, name, category, count, points, children, onCreate, cl
       >
         {children}
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onCreate}
-        className="h-8 justify-center border border-dashed border-border-strong text-muted-foreground"
-      >
-        {t("create")}
-      </Button>
+      {onCreate ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onCreate}
+          className="h-8 justify-center border border-dashed border-border-strong text-muted-foreground"
+        >
+          {t("create")}
+        </Button>
+      ) : null}
     </section>
   );
 }

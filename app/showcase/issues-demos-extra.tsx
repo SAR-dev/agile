@@ -84,7 +84,7 @@ export function IssuesShowcaseExtra() {
         </div>
       </Section>
       <Section title={t("sectionActivity")}>
-        <div className="max-w-xl">
+        <div className="max-w-2xl">
           <ActivityLogItem event={demoEvents[0]} />
           <ActivityLog events={demoEvents} />
         </div>

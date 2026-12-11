@@ -8,9 +8,9 @@ function RowSkeleton({ className }: SkeletonVariantProps) {
   return (
     <div data-slot="row-skeleton" aria-hidden="true" className={cn("flex h-8 items-center gap-2", className)}>
       <Skeleton className="size-5 shrink-0 rounded-full" />
-      <Skeleton className="h-3 w-40" />
-      <Skeleton className="h-3 w-16" />
-      <Skeleton className="ml-auto h-7 w-16 rounded-md" />
+      <Skeleton className="h-3 w-40 min-w-0 shrink" />
+      <Skeleton className="h-3 w-16 min-w-0 shrink" />
+      <Skeleton className="ml-auto h-7 w-16 shrink-0 rounded-md" />
     </div>
   );
 }

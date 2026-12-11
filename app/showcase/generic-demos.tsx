@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDown, Info, Mail, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -73,6 +73,32 @@ const OPTIONS = [
 
 const ROWS = Array.from({ length: 12 }, (_, i) => i + 1);
 
+/**
+ * Mounts its children once the box is on screen. cmdk selects its first item on mount and calls `scrollIntoView`,
+ * which would otherwise scroll the whole page to the palette demo on load.
+ */
+function MountWhenVisible({ className, children }: { className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={className}>
+      {visible ? children : null}
+    </div>
+  );
+}
+
 export default function GenericShowcase() {
   const t = useTranslations("showcase.generic");
   const ts = useTranslations("showcase");
@@ -122,16 +148,20 @@ export default function GenericShowcase() {
       </Section>
 
       <Section title={t("alertsConfirm")}>
-        <div className="grid max-w-xl gap-2">
+        <div className="grid max-w-2xl gap-2">
           <Alert>
             <Info />
-            <AlertTitle>{t("headsUp")}</AlertTitle>
-            <AlertDescription>{t("archivedReadOnly")}</AlertDescription>
+            <div className="min-w-0">
+              <AlertTitle>{t("headsUp")}</AlertTitle>
+              <AlertDescription>{t("archivedReadOnly")}</AlertDescription>
+            </div>
           </Alert>
           <Alert variant="destructive">
             <Mail />
-            <AlertTitle>{t("deliveryFailed")}</AlertTitle>
-            <AlertDescription>{t("inviteEmailFailed")}</AlertDescription>
+            <div className="min-w-0">
+              <AlertTitle>{t("deliveryFailed")}</AlertTitle>
+              <AlertDescription>{t("inviteEmailFailed")}</AlertDescription>
+            </div>
           </Alert>
           <div>
             <AlertDialog>
@@ -325,24 +355,26 @@ export default function GenericShowcase() {
       </Section>
 
       <Section title={t("commandPalette")}>
-        <Command className="h-56 max-w-md rounded-xl border border-border">
-          <CommandInput placeholder={t("commandPlaceholder")} />
-          <CommandList>
-            <CommandEmpty>{t("noResults")}</CommandEmpty>
-            <CommandGroup heading={t("actions")}>
-              <CommandItem>
-                {t("createIssue")} <CommandShortcut>{t("shortcutC")}</CommandShortcut>
-              </CommandItem>
-              <CommandItem>
-                {t("goToBoard")} <CommandShortcut>{t("shortcutGB")}</CommandShortcut>
-              </CommandItem>
-            </CommandGroup>
-            <CommandGroup heading={t("issues")}>
-              <CommandItem>ENG-38 {ts("sampleSixBox")}</CommandItem>
-              <CommandItem>ENG-41 {ts("sampleRateLimit")}</CommandItem>
-            </CommandGroup>
-          </CommandList>
-        </Command>
+        <MountWhenVisible className="h-56 max-w-md">
+          <Command className="h-full rounded-xl border border-border">
+            <CommandInput placeholder={t("commandPlaceholder")} />
+            <CommandList>
+              <CommandEmpty>{t("noResults")}</CommandEmpty>
+              <CommandGroup heading={t("actions")}>
+                <CommandItem>
+                  {t("createIssue")} <CommandShortcut>{t("shortcutC")}</CommandShortcut>
+                </CommandItem>
+                <CommandItem>
+                  {t("goToBoard")} <CommandShortcut>{t("shortcutGB")}</CommandShortcut>
+                </CommandItem>
+              </CommandGroup>
+              <CommandGroup heading={t("issues")}>
+                <CommandItem>ENG-38 {ts("sampleSixBox")}</CommandItem>
+                <CommandItem>ENG-41 {ts("sampleRateLimit")}</CommandItem>
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </MountWhenVisible>
       </Section>
     </>
   );

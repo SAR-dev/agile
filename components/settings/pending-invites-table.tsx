@@ -67,7 +67,7 @@ export function PendingInvitesTable({
             <TableRow key={invite.id}>
               <TableCell className="font-medium">{invite.email}</TableCell>
               <TableCell className="text-muted-foreground">{e(`workspaceRole.${invite.role}`)}</TableCell>
-              <TableCell className="text-xs text-muted-foreground">
+              <TableCell className="text-xs whitespace-normal text-muted-foreground">
                 {resentId === invite.id ? t("resentJustNow") : invite.invitedAt}
               </TableCell>
               <TableCell>
@@ -76,11 +76,12 @@ export function PendingInvitesTable({
                     type="button"
                     variant="secondary"
                     size="sm"
+                    className="max-sm:size-7 max-sm:px-0"
                     aria-label={t("resendInvitationTo", { email: invite.email })}
                     onClick={() => resend(invite.id)}
                   >
                     <RotateCw className="size-4" />
-                    {t("resend")}
+                    <span className="max-sm:sr-only">{t("resend")}</span>
                   </Button>
                   <Button
                     type="button"

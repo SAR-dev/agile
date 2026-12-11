@@ -2177,7 +2177,13 @@
       "last7Days": "過去7日間",
       "threeIssues": "3件の課題",
       "starred": "スター付き",
-      "sectionHomeEmpty": "ホーム: 空の行の状態"
+      "sectionHomeEmpty": "ホーム: 空の行の状態",
+      "matrixMentions": "メンション",
+      "matrixMentionsHint": "誰かがあなたを@メンションしたとき",
+      "matrixAssigned": "割り当て",
+      "matrixAssignedHint": "課題があなたに割り当てられたとき",
+      "matrixComments": "コメント",
+      "matrixCommentsHint": "ウォッチ中の課題に返信があったとき"
     },
     "board": {
       "sectionColumns": "ボードの列と並べ替え可能なカード",
@@ -2326,7 +2332,9 @@
       "description": "説明",
       "noDescription": "説明はまだありません。",
       "details": "詳細"
-    }
+    },
+    "onThisPage": "このページの内容",
+    "jumpToSection": "セクションへ移動"
   },
   "emails": {
     "loginCode": {
