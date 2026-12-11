@@ -2514,7 +2514,7 @@
       "snooze": "Snooze",
       "acceptHint": "Accept issue",
       "declineHint": "Decline issue",
-      "duplicateHint": "Mark as duplicate",
+      "duplicateHint": "Mark duplicate issue",
       "snoozeHint": "Snooze issue"
     },
     "checklist": {
