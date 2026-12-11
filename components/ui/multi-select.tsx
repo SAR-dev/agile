@@ -47,7 +47,7 @@ function MultiSelect({ options, values, onValuesChange, placeholder, searchPlace
             type="button"
             aria-label={t("removeNamed", { name: option.label })}
             onClick={() => toggle(option.value)}
-            className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
+            className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent"
           >
             <X className="size-3" />
           </button>
