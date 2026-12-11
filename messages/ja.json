@@ -1613,7 +1613,11 @@
     "componentSaved": "コンポーネントを保存しました",
     "componentDeleted": "コンポーネントを削除しました",
     "deleteComponent": "削除",
-    "noLead": "リードなし"
+    "noLead": "リードなし",
+    "cycleAutomation": "サイクルの自動化",
+    "cycleAutomationHint": "オンにすると、次のスプリントが自動で計画され、終了したスプリントの未完了作業がそちらへ引き継がれます。スプリントの開始は手動のままです。",
+    "cycleWeeks": "サイクルの長さ",
+    "cycleWeeksOption": "{count}週間"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -1734,7 +1738,10 @@
     "clearAssignee": "担当者をクリア",
     "groupBy": "グループ化",
     "groupBoardCards": "ボードのカードをグループ化",
-    "none": "なし"
+    "none": "なし",
+    "goalProgressLabel": "スプリントゴールの進捗",
+    "sprintProgress": "スプリントの進捗",
+    "goalProgressValue": "{done}/{total}ポイント · {percent}%"
   },
   "backlog": {
     "meta": "{issues}件の未計画課題 · {points}ポイント",

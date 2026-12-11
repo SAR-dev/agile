@@ -15,6 +15,9 @@ export const projects = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     leadId: uuid("lead_id").references(() => users.id, { onDelete: "set null" }),
+    /** B6 cycle automation: when on, the daily worker keeps one planned sprint ahead and rolls ended sprints over. */
+    cycleEnabled: boolean("cycle_enabled").notNull().default(false),
+    cycleWeeks: integer("cycle_weeks").notNull().default(2),
     nextIssueNumber: integer("next_issue_number").notNull().default(1),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

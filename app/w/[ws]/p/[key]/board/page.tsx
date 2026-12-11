@@ -1,8 +1,10 @@
+import { Target } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/format/date";
 import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
@@ -113,6 +115,8 @@ export default async function BoardPage({ params, searchParams }: Props) {
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
   const selectedDetail: IssueDetail | null = selectedKey ? await getByKey(ctx, workspace.id, selectedKey).catch(() => null) : null;
 
+  const goalPercent = sprint && sprint.totalPoints > 0 ? Math.round((sprint.completedPoints / sprint.totalPoints) * 100) : 0;
+
   const people = [
     ...new Map(issues.flatMap((issue) => (issue.assignee ? [issue.assignee] : [])).map((person) => [person.id, person])).values(),
   ];
@@ -148,6 +152,23 @@ export default async function BoardPage({ params, searchParams }: Props) {
             />
           }
         />
+        {sprint && (sprint.goal || sprint.totalPoints > 0) ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3">
+            <Target className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0 max-w-md truncate text-sm font-medium" title={sprint.goal ?? undefined}>
+              {sprint.goal ?? t("sprintProgress")}
+            </span>
+            <Progress
+              className="min-w-40 flex-1"
+              value={sprint.completedPoints}
+              max={Math.max(sprint.totalPoints, 1)}
+              aria-label={t("goalProgressLabel")}
+            />
+            <span className="text-xs text-muted-foreground">
+              {t("goalProgressValue", { done: sprint.completedPoints, total: sprint.totalPoints, percent: goalPercent })}
+            </span>
+          </div>
+        ) : null}
         <BoardContent
           workspaceId={workspace.id}
           projectKey={project.key}

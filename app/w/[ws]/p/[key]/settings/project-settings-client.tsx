@@ -25,6 +25,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -40,6 +41,8 @@ type ProjectView = {
   name: string;
   description: string;
   lead: { id: string };
+  cycleEnabled: boolean;
+  cycleWeeks: number;
   labels: ProjectLabelView[];
 };
 
@@ -64,6 +67,8 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [lead, setLead] = useState(project.lead.id);
+  const [cycleEnabled, setCycleEnabled] = useState(project.cycleEnabled);
+  const [cycleWeeks, setCycleWeeks] = useState(String(project.cycleWeeks));
   const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
   const [newLabelColor, setNewLabelColor] = useState<LabelColor>(DEFAULT_LABEL_COLOR);
@@ -75,6 +80,8 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       name,
       description,
       leadId: lead || null,
+      cycleEnabled,
+      cycleWeeks: Number(cycleWeeks),
     });
     if (!result.ok) toast.error(result.error.message);
     else toast.success(t("saved"));
@@ -148,6 +155,32 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
                 {people.map((person) => (
                   <SelectItem key={person.id} value={person.id}>
                     {person.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="project-cycle-enabled"
+                checked={cycleEnabled}
+                onCheckedChange={(checked) => setCycleEnabled(checked === true)}
+              />
+              <Label htmlFor="project-cycle-enabled">{t("cycleAutomation")}</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("cycleAutomationHint")}</p>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="project-cycle-weeks">{t("cycleWeeks")}</Label>
+            <Select value={cycleWeeks} onValueChange={setCycleWeeks} disabled={!cycleEnabled}>
+              <SelectTrigger id="project-cycle-weeks" aria-label={t("cycleWeeks")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[1, 2, 3, 4].map((weeks) => (
+                  <SelectItem key={weeks} value={String(weeks)}>
+                    {t("cycleWeeksOption", { count: weeks })}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -18,6 +18,8 @@ export const updateProjectSchema = projectScope.extend({
   name: z.string().min(1).max(120).optional(),
   description: z.string().max(2000).nullable().optional(),
   leadId: z.uuid().nullable().optional(),
+  cycleEnabled: z.boolean().optional(),
+  cycleWeeks: z.number().int().min(1).max(12).optional(),
 });
 
 export const archiveProjectSchema = projectScope;

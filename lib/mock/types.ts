@@ -72,6 +72,8 @@ export interface Project {
   name: string;
   description: string;
   lead: Person;
+  cycleEnabled: boolean;
+  cycleWeeks: number;
   openIssues: number;
   lastUpdated: string;
   archived: boolean;

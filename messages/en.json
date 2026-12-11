@@ -1613,7 +1613,11 @@
     "componentSaved": "Component saved",
     "componentDeleted": "Component deleted",
     "deleteComponent": "Delete",
-    "noLead": "No lead"
+    "noLead": "No lead",
+    "cycleAutomation": "Automatic cycles",
+    "cycleAutomationHint": "When on, the next sprint is planned ahead automatically and an ended sprint rolls its unfinished work into it. Starting a sprint stays manual.",
+    "cycleWeeks": "Cycle length",
+    "cycleWeeksOption": "{count, plural, one {# week} other {# weeks}}"
   },
   "projects": {
     "activeCount": "{count} active",
@@ -1734,7 +1738,10 @@
     "clearAssignee": "Clear assignee",
     "groupBy": "Group by",
     "groupBoardCards": "Group board cards",
-    "none": "None"
+    "none": "None",
+    "goalProgressLabel": "Sprint goal progress",
+    "sprintProgress": "Sprint progress",
+    "goalProgressValue": "{done}/{total} pts · {percent}%"
   },
   "backlog": {
     "meta": "{issues, plural, one {# unscheduled issue} other {# unscheduled issues}} · {points, plural, one {# point} other {# points}}",

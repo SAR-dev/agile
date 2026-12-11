@@ -11,7 +11,13 @@ import { now } from "@/lib/time";
 
 export type ProjectRow = typeof projects.$inferSelect;
 export type LabelRow = typeof labels.$inferSelect;
-export type ProjectSettingsInput = { name?: string; description?: string | null; leadId?: string | null };
+export type ProjectSettingsInput = {
+  name?: string;
+  description?: string | null;
+  leadId?: string | null;
+  cycleEnabled?: boolean;
+  cycleWeeks?: number;
+};
 export type LabelInput = { name: string; color: string };
 
 const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
@@ -29,6 +35,8 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
       name: projects.name,
       description: projects.description,
       leadId: projects.leadId,
+      cycleEnabled: projects.cycleEnabled,
+      cycleWeeks: projects.cycleWeeks,
       archivedAt: projects.archivedAt,
       createdAt: projects.createdAt,
     })
@@ -128,6 +136,9 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
   const project = await getScoped(ctx, workspaceId, key);
   assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   await assertLead(workspaceId, input.leadId);
+  if (input.cycleWeeks !== undefined && (!Number.isInteger(input.cycleWeeks) || input.cycleWeeks < 1 || input.cycleWeeks > 12)) {
+    throw new ValidationError("Cycle length must be between 1 and 12 weeks", { cycleWeeks: "invalid" });
+  }
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(projects)
@@ -135,6 +146,8 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
+        ...(input.cycleEnabled !== undefined ? { cycleEnabled: input.cycleEnabled } : {}),
+        ...(input.cycleWeeks !== undefined ? { cycleWeeks: input.cycleWeeks } : {}),
         updatedAt: now(),
       })
       .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
