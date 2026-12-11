@@ -78,7 +78,7 @@ export async function insertInvite(
   workspaceId: string,
   invitedBy: string,
   token: string,
-  options: { email?: string; ttlMs?: number; acceptedAt?: Date | null; revokedAt?: Date | null } = {},
+  options: { email?: string; role?: "owner" | "member"; ttlMs?: number; acceptedAt?: Date | null; revokedAt?: Date | null } = {},
 ) {
   const [row] = await db
     .insert(invites)
@@ -86,6 +86,7 @@ export async function insertInvite(
       workspaceId,
       invitedBy,
       email: options.email ?? randomEmail("invite"),
+      role: options.role,
       tokenHash: sha256Hex(token),
       expiresAt: new Date(now().getTime() + (options.ttlMs ?? 7 * 24 * 60 * 60 * 1000)),
       acceptedAt: options.acceptedAt ?? null,

@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { sessions, userSettings, users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
@@ -68,19 +68,39 @@ export async function acceptInvite(token: string, name: string): Promise<{ userI
     }
 
     const [membership] = await tx
-      .select({ userId: memberships.userId })
+      .select({ userId: memberships.userId, role: memberships.role })
       .from(memberships)
       .where(and(eq(memberships.workspaceId, invite.workspaceId), eq(memberships.userId, userId)))
       .limit(1);
-    if (membership) throw new ValidationError("Already a member of this workspace");
 
-    await tx.insert(memberships).values({
-      workspaceId: invite.workspaceId,
-      userId,
-      role: invite.role,
-      invitedBy: invite.invitedBy,
-      joinedAt: now(),
-    });
+    // Setup invites (admin UI / CLI create-workspace) pre-create the owner user with an owner
+    // membership before the person has ever signed in. Claiming that account completes the same
+    // acceptance instead of failing as a duplicate member. A genuine existing member — other
+    // memberships, or sessions from having signed in — still rejects and rolls back.
+    let claimingSetup = false;
+    if (membership) {
+      if (invite.role === "owner" && membership.role === "owner" && existing) {
+        const [other] = await tx
+          .select({ userId: memberships.userId })
+          .from(memberships)
+          .where(and(eq(memberships.userId, userId), ne(memberships.workspaceId, invite.workspaceId)))
+          .limit(1);
+        const [priorSession] = await tx.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId)).limit(1);
+        claimingSetup = !other && !priorSession;
+        if (claimingSetup && existing.name !== trimmed) {
+          await tx.update(users).set({ name: trimmed, updatedAt: now() }).where(eq(users.id, userId));
+        }
+      }
+      if (!claimingSetup) throw new ValidationError("Already a member of this workspace");
+    } else {
+      await tx.insert(memberships).values({
+        workspaceId: invite.workspaceId,
+        userId,
+        role: invite.role,
+        invitedBy: invite.invitedBy,
+        joinedAt: now(),
+      });
+    }
 
     // The inviter's language is only a starting point: a person who already
     // chose one keeps it, and a missing setting adopts the invite's value.
