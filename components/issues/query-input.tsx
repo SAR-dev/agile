@@ -111,7 +111,7 @@ function QueryInput({
 
       {suggestions.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[11px] font-semibold text-muted-foreground">{t("suggestions")}</span>
+          <span className="flex h-6 items-center text-[11px] font-semibold text-muted-foreground">{t("suggestions")}</span>
           {suggestions.map((suggestion) => (
             <button
               key={suggestion}

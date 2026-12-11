@@ -63,6 +63,7 @@ export default function Wave0Showcase2() {
   ]);
 
   const now = new Date();
+  const [calMonth, setCalMonth] = React.useState(() => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)));
   const day = (d: number) => toISODate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), d)));
   const calendarDays: MonthCalendarDay[] = [
     { date: day(3), entries: [{ id: "d1", label: t("samples.issueOne"), projectKey: "ENG", number: 42 }] },
@@ -81,7 +82,7 @@ export default function Wave0Showcase2() {
   const before = [
     { id: "1", title: t("samples.issueOne"), status: "todo" },
     { id: "2", title: t("samples.issueThree"), status: "todo" },
-    { id: "3", title: "Old", status: "done" },
+    { id: "3", title: t("samples.oldTitle"), status: "done" },
   ];
   const after = [
     { id: "1", title: t("samples.issueOne"), status: "in_progress" },
@@ -269,9 +270,9 @@ export default function Wave0Showcase2() {
           </div>
           <StatusUpdatePost health="at-risk" dateLabel="2026-12-08" author="Ana Novak" narrative={t("samples.statusUpdate")} />
           <MonthCalendar
-            month={now}
+            month={calMonth}
             days={calendarDays}
-            onMonthChange={() => undefined}
+            onMonthChange={setCalMonth}
             onSelectDay={() => undefined}
             onSelectEntry={() => undefined}
           />

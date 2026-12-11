@@ -134,18 +134,20 @@ export default function Wave0ExtensionsShowcase() {
             />
           </div>
           <DndContext>
-            <BoardColumn id="todo" name={te("issueStatus.todo")} category="todo" count={7} points={21} wipLimit={5}>
-              <div className="max-w-xs">
-                <IssueCard
-                  projectKey="ENG"
-                  number={42}
-                  title={t("samples.issueThree")}
-                  type="task"
-                  priority="low"
-                  toneClassName="border-l-2 border-l-destructive"
-                />
-              </div>
-            </BoardColumn>
+            <div className="px-1">
+              <BoardColumn id="todo" name={te("issueStatus.todo")} category="todo" count={7} points={21} wipLimit={5}>
+                <div className="max-w-xs">
+                  <IssueCard
+                    projectKey="ENG"
+                    number={42}
+                    title={t("samples.issueThree")}
+                    type="task"
+                    priority="low"
+                    toneClassName="border-l-2 border-l-destructive"
+                  />
+                </div>
+              </BoardColumn>
+            </div>
           </DndContext>
         </div>
 
@@ -194,6 +196,9 @@ export default function Wave0ExtensionsShowcase() {
             watcherOptions={[
               { id: "ana", name: "Ana Novak" },
               { id: "rafi", name: "Rafi Sayed" },
+              { id: "kenji", name: "Kenji Tanaka" },
+              { id: "mira", name: "Mira Patel" },
+              { id: "jo", name: "Jo Lee" },
             ]}
           />
         </div>
