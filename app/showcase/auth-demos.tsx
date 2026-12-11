@@ -224,7 +224,7 @@ export function AuthShowcase() {
       </Section>
 
       <Section title={t("sectionOtp")}>
-        <div className="flex flex-col gap-4">
+        <div className="flex max-w-sm flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label>{t("default")}</Label>
             <OtpInput aria-label={t("defaultExample")} />

@@ -37,7 +37,7 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
         <TableHeader>
           <TableRow>
             <TableHead>{t("version")}</TableHead>
-            <TableHead>{t("savedAt")}</TableHead>
+            <TableHead className="max-sm:hidden">{t("savedAt")}</TableHead>
             <TableHead>{t("author")}</TableHead>
             <TableHead>{t("actionsColumn")}</TableHead>
           </TableRow>
@@ -51,8 +51,9 @@ export function VersionList({ versions, onRestore, onCompare, className }: Versi
                   {version.current ? <Lozenge>{t("current")}</Lozenge> : null}
                 </span>
                 {version.summary ? <span className="block text-xs text-muted-foreground">{version.summary}</span> : null}
+                <span className="block text-xs text-muted-foreground sm:hidden">{version.savedAt}</span>
               </TableCell>
-              <TableCell className="text-muted-foreground">{version.savedAt}</TableCell>
+              <TableCell className="text-muted-foreground max-sm:hidden">{version.savedAt}</TableCell>
               <TableCell>
                 <span className="flex items-center gap-2">
                   <UserAvatar id={version.authorId ?? version.author} name={version.author} className="size-5" />

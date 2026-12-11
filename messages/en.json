@@ -2177,7 +2177,13 @@
       "last7Days": "Last 7 days",
       "threeIssues": "3 issues",
       "starred": "Starred",
-      "sectionHomeEmpty": "Home: empty row states"
+      "sectionHomeEmpty": "Home: empty row states",
+      "matrixMentions": "Mentions",
+      "matrixMentionsHint": "When someone @mentions you",
+      "matrixAssigned": "Assignments",
+      "matrixAssignedHint": "When an issue is assigned to you",
+      "matrixComments": "Comments",
+      "matrixCommentsHint": "Replies on issues you watch"
     },
     "board": {
       "sectionColumns": "Board columns and sortable cards",
@@ -2326,7 +2332,9 @@
       "description": "Description",
       "noDescription": "No description yet.",
       "details": "Details"
-    }
+    },
+    "onThisPage": "On this page",
+    "jumpToSection": "Jump to section"
   },
   "emails": {
     "loginCode": {

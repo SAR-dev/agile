@@ -19,7 +19,7 @@ function IssueChip({ projectKey, number, title, category, statusName, onClick, c
   const content = (
     <>
       <IssueKey projectKey={projectKey} number={number} />
-      <span className="max-w-40 truncate text-sm">{title}</span>
+      <span className="max-w-40 min-w-0 truncate text-sm">{title}</span>
       <StatusLozenge category={category} label={statusName} />
     </>
   );

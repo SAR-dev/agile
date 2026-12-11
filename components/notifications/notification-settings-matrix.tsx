@@ -37,7 +37,7 @@ function NotificationSettingsMatrix({ rows = [], onChange, className }: Notifica
       <caption className="sr-only">{t("matrixCaption")}</caption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead>{t("matrixNotification")}</TableHead>
+          <TableHead className="pl-0">{t("matrixNotification")}</TableHead>
           <TableHead className="w-20 text-center">{t("matrixInApp")}</TableHead>
           <TableHead className="w-20 text-center">{t("matrixEmail")}</TableHead>
         </TableRow>

@@ -35,6 +35,7 @@ import GenericShowcase from "./generic-demos";
 import IssuesShowcase from "./issues-demos";
 import NotificationsHomeShowcase from "./notifications-home-demos";
 import { Section } from "./section";
+import { ShowcaseLayout } from "./section-nav";
 import SettingsShowcase from "./settings-demos";
 import SystemShowcase from "./system-demos";
 import WikiShowcase from "./wiki-demos";
@@ -47,8 +48,8 @@ export default function Showcase() {
   return (
     <TooltipProvider>
       <SiteNavbar />
-      <div className="mx-auto max-w-4xl px-6 py-8">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <ShowcaseLayout>
+        <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
         <p className="text-muted-foreground">{t("subtitle")}</p>
 
         <Section title={t("buttons")}>
@@ -137,7 +138,7 @@ export default function Showcase() {
         </Section>
 
         <Section title={t("table")}>
-          <Table>
+          <Table containerClassName="rounded-lg border border-border bg-card px-1">
             <TableHeader>
               <TableRow>
                 <TableHead>{t("keyColumn")}</TableHead>
@@ -151,7 +152,7 @@ export default function Showcase() {
                 <TableCell>
                   <IssueKey projectKey="ENG" number={41} />
                 </TableCell>
-                <TableCell>{t("sampleRateLimit")}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal">{t("sampleRateLimit")}</TableCell>
                 <TableCell>
                   <StatusLozenge category="todo" />
                 </TableCell>
@@ -163,7 +164,7 @@ export default function Showcase() {
                 <TableCell>
                   <IssueKey projectKey="ENG" number={38} />
                 </TableCell>
-                <TableCell>{t("sampleSixBox")}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal">{t("sampleSixBox")}</TableCell>
                 <TableCell>
                   <StatusLozenge category="doing" />
                 </TableCell>
@@ -269,7 +270,7 @@ export default function Showcase() {
         <SettingsShowcase />
         <SystemShowcase />
         <AuthShowcase />
-      </div>
+      </ShowcaseLayout>
     </TooltipProvider>
   );
 }

@@ -246,6 +246,13 @@
       "when": 1796952291539,
       "tag": "0034_sprint_one_active_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796964746913,
+      "tag": "0035_perf_indexes",
+      "breakpoints": true
     }
   ]
 }

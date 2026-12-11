@@ -125,7 +125,7 @@ function CommentItem({
     <article data-slot="comment-item" className={cn("group relative flex gap-2 border-b border-border py-3 last:border-b-0", className)}>
       <UserAvatar id={comment.author.id} name={comment.author.name} src={comment.author.avatarUrl} />
       <div className="min-w-0 flex-1">
-        <div className={cn("flex flex-wrap items-baseline gap-x-2", !isDeleted && "max-md:pr-32")}>
+        <div className={cn("flex flex-wrap items-baseline gap-x-2", !isDeleted && "max-md:min-h-8 max-md:pr-32")}>
           <span className="text-sm font-semibold">{comment.author.name}</span>
           <span className="text-xs text-muted-foreground">{formatDateTime(comment.createdAt, locale)}</span>
           {isEdited ? <span className="text-xs text-muted-foreground">{t("editedMarker")}</span> : null}

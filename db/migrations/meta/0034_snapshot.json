@@ -4417,6 +4417,22 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "sprints_one_active_per_project_idx": {
+          "name": "sprints_one_active_per_project_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"sprints\".\"state\" = 'active'",
+          "concurrently": false
         }
       },
       "foreignKeys": {

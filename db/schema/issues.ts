@@ -70,6 +70,9 @@ export const issues = pgTable(
     index("issues_sprint_idx").on(t.sprintId),
     index("issues_release_idx").on(t.releaseId).where(sql`${t.deletedAt} is null`),
     index("issues_component_idx").on(t.componentId).where(sql`${t.deletedAt} is null`),
+    index("issues_status_idx").on(t.statusId).where(sql`${t.deletedAt} is null`),
+    index("issues_type_idx").on(t.typeId).where(sql`${t.deletedAt} is null`),
+    index("issues_due_idx").on(t.dueDate).where(sql`${t.deletedAt} is null and ${t.dueDate} is not null`),
   ],
 );
 

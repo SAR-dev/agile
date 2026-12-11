@@ -221,7 +221,9 @@ export default function WikiShowcase() {
         <p className="text-sm">
           {t("pageListAvailable")} <InlineCommentMarker count={2} /> {t("markerHint")}
         </p>
-        <InlineCommentPopover thread={THREAD} onResolve={() => toast.success(t("threadUpdated"))} />
+        <div className="flex">
+          <InlineCommentPopover thread={THREAD} onResolve={() => toast.success(t("threadUpdated"))} />
+        </div>
       </Section>
 
       <WikiDemosExtra />

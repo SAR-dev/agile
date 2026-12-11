@@ -69,11 +69,11 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
         </Button>
       </div>
       {groups.map((group) => (
-        <div key={group.relation} className="grid grid-cols-[100px_minmax(0,1fr)] gap-2 py-0.5">
+        <div key={group.relation} className="grid grid-cols-[84px_minmax(0,1fr)] gap-2 py-0.5 sm:grid-cols-[100px_minmax(0,1fr)]">
           <span className="pt-1 text-xs text-muted-foreground">{te(RELATION_KEYS[group.relation])}</span>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {group.issues.map((issue) => (
-              <span key={issue.id} className="inline-flex items-center gap-0.5">
+              <span key={issue.id} className="inline-flex max-w-full min-w-0 items-center gap-0.5">
                 <IssueChip
                   projectKey={issue.projectKey}
                   number={issue.number}

@@ -14,5 +14,9 @@ export const adminAudit = pgTable(
     detail: jsonb("detail").$type<Record<string, unknown>>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("admin_audit_actor_created_idx").on(t.actorId, t.createdAt), index("admin_audit_created_idx").on(t.createdAt)],
+  (t) => [
+    index("admin_audit_actor_created_idx").on(t.actorId, t.createdAt),
+    index("admin_audit_created_idx").on(t.createdAt),
+    index("admin_audit_action_created_idx").on(t.action, t.createdAt.desc()),
+  ],
 );
