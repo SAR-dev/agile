@@ -32,8 +32,16 @@ function VelocityChart({ data = SAMPLE, className }: VelocityChartProps) {
             axisLine={false}
             tickLine={false}
             tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+            tickFormatter={(value: string) => (value.length > 22 ? `${value.slice(0, 21)}…` : value)}
           />
-          <YAxis axisLine={false} tickLine={false} width={40} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
+          <YAxis
+            axisLine={false}
+            tickLine={false}
+            width={40}
+            allowDecimals={false}
+            domain={[0, "dataMax + 2"]}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+          />
           <Tooltip
             contentStyle={{
               backgroundColor: "var(--popover)",

@@ -88,7 +88,7 @@ export default async function RoadmapPage({ params }: Props) {
               {todayPercent !== null ? (
                 <div
                   aria-hidden="true"
-                  className="absolute inset-y-0 w-px bg-primary/60"
+                  className="absolute inset-y-0 hidden w-px bg-primary/60 sm:block"
                   style={{ left: `calc(13rem + (100% - 13rem) * ${todayPercent / 100})` }}
                 />
               ) : null}
@@ -96,16 +96,22 @@ export default async function RoadmapPage({ params }: Props) {
                 const bar = barFor(release);
                 const stats = releaseStats.get(release.id) ?? { total: 0, done: 0 };
                 return (
-                  <div key={release.id} className="flex items-center gap-3">
-                    <div className="flex w-52 shrink-0 flex-col">
-                      <span className="truncate text-sm font-medium">{release.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {release.startDate || release.releaseDate
-                          ? `${release.startDate ? formatDate(release.startDate, locale) : "…"} → ${release.releaseDate ? formatDate(release.releaseDate, locale) : "…"}`
-                          : t("noDates")}
-                      </span>
+                  <div key={release.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                    <div className="flex w-full shrink-0 items-start justify-between gap-2 sm:w-52 sm:flex-col sm:items-stretch sm:justify-normal">
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-medium">{release.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {release.startDate || release.releaseDate
+                            ? `${release.startDate ? formatDate(release.startDate, locale) : "…"} → ${release.releaseDate ? formatDate(release.releaseDate, locale) : "…"}`
+                            : t("noDates")}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 sm:hidden">
+                        <Lozenge>{te(`releaseState.${release.state}`)}</Lozenge>
+                        <span className="text-xs text-muted-foreground">{t("issuesCount", stats)}</span>
+                      </div>
                     </div>
-                    <div className="relative h-6 flex-1 rounded-md bg-muted/60">
+                    <div className="relative h-6 w-full flex-1 rounded-md bg-muted/60">
                       {bar ? (
                         <div
                           className={`absolute top-1 h-4 rounded-full ${barClass(release.state)}`}
@@ -115,8 +121,10 @@ export default async function RoadmapPage({ params }: Props) {
                         <span className="absolute top-1 left-2 text-xs text-muted-foreground">{t("noDates")}</span>
                       )}
                     </div>
-                    <Lozenge>{te(`releaseState.${release.state}`)}</Lozenge>
-                    <span className="w-24 shrink-0 text-right text-xs text-muted-foreground">{t("issuesCount", stats)}</span>
+                    <div className="hidden shrink-0 items-center gap-3 sm:flex">
+                      <Lozenge>{te(`releaseState.${release.state}`)}</Lozenge>
+                      <span className="w-24 shrink-0 text-right text-xs text-muted-foreground">{t("issuesCount", stats)}</span>
+                    </div>
                   </div>
                 );
               })}

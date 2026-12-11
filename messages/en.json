@@ -638,7 +638,7 @@
     "ruleTrigger": "Trigger",
     "ruleConditions": "Conditions (JSON array)",
     "ruleActions": "Actions (JSON array)",
-    "ruleHelp": "Conditions: [{\"field\":\"type\",\"op\":\"eq\",\"value\":\"bug\"}] — fields: status, category, type, priority, assigneeId, sprintId, releaseId, componentId, label, dueDate, custom:<key>; ops: eq, neq, contains. Actions: set_status {status}, set_field {field,value}, assign {assigneeId}, add_comment {body}, call_webhook {event,payload}. Due-date rules may add {\"field\":\"dueWithinDays\",\"op\":\"eq\",\"value\":3}.",
+    "ruleHelp": "Conditions: a JSON array of objects with field, op and value (for example field=type, op=eq, value=bug). Fields: status, category, type, priority, assigneeId, sprintId, releaseId, componentId, label, dueDate, custom fields by key; ops: eq, neq, contains. Actions: set_status (status), set_field (field, value), assign (assigneeId), add_comment (body), call_webhook (event, payload). Due-date rules may add a dueWithinDays condition.",
     "addRule": "Create rule",
     "ruleCreated": "Rule created",
     "ruleInvalidJson": "Invalid JSON in conditions or actions",
