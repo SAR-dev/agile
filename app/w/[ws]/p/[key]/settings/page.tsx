@@ -42,7 +42,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
     name: project.name,
     description: project.description ?? "",
     lead: { id: project.leadId ?? "" },
-    labels: labels.map((label) => ({ id: label.id, name: label.name })),
+    labels: labels.map((label) => ({ id: label.id, name: label.name, color: label.color })),
   };
 
   return (

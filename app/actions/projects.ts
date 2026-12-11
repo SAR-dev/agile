@@ -91,7 +91,7 @@ export async function renameLabelAction(input: unknown): Promise<ActionResult<se
     const ctx = await requireCtx();
     const project = await getScoped(ctx, data.workspaceId, data.projectKey);
     assertCan(ctx, "label:manage", { workspaceId: project.workspaceId });
-    const label = await service.renameLabel(ctx, project.workspaceId, project.key, data.labelId, data.name);
+    const label = await service.renameLabel(ctx, project.workspaceId, project.key, data.labelId, data.name, data.color);
     refreshWorkspacePages();
     return label;
   });

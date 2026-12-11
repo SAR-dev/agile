@@ -40,7 +40,7 @@ export type IssueViewData = {
   attachments: AttachmentView[];
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
@@ -166,7 +166,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     attachments: attachmentViews,
     people: members.map((member) => ({ id: member.id, name: member.name })),
     sprints: sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state })),
-    labels: labels.map(({ id, name }) => ({ id, name })),
+    labels: labels.map(({ id, name, color }) => ({ id, name, color })),
     parents,
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,

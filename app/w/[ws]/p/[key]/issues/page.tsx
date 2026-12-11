@@ -165,7 +165,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     assignee: issue.assignee,
     reporter: issue.reporter,
     points: issue.points,
-    labels: issue.labels.map(({ id, name }) => ({ id, name })),
+    labels: issue.labels.map(({ id, name, color }) => ({ id, name, color })),
     epicTitle: issue.epicTitle,
     sprintName: issue.sprintName,
     releaseId: issue.releaseId,
@@ -213,7 +213,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           selectedDetail={selectedDetail}
           people={people}
           sprints={sprintOptions}
-          labels={labels.map(({ id, name }) => ({ id, name }))}
+          labels={labels.map(({ id, name, color }) => ({ id, name, color }))}
           releases={releases.filter((release) => release.state !== "archived").map(({ id, name }) => ({ id, name }))}
           components={components.map(({ id, name }) => ({ id, name }))}
           filterParams={filterParams}

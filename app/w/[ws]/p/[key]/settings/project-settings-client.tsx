@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import {
   renameLabelAction,
   updateProjectSettingsAction,
 } from "@/app/actions/projects";
+import { LabelChip, LabelColorPicker } from "@/components/issues/label-color-picker";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,13 +27,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
+import { DEFAULT_LABEL_COLOR, type LabelColor, resolveLabelColor } from "@/lib/projects/constants";
 
 /** Plain view types for this screen — the settings form never needs the mock models. */
 type PersonOption = { id: string; name: string; email: string };
-type ProjectLabelView = { id: string; name: string; tone?: "neutral" };
+type ProjectLabelView = { id: string; name: string; color?: string };
 type ProjectView = {
   key: string;
   name: string;
@@ -64,6 +66,7 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const [lead, setLead] = useState(project.lead.id);
   const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
+  const [newLabelColor, setNewLabelColor] = useState<LabelColor>(DEFAULT_LABEL_COLOR);
 
   const save = async () => {
     const result = await updateProjectSettingsAction({
@@ -80,22 +83,22 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const addLabel = async () => {
     const value = newLabel.trim();
     if (!value) return;
-    const result = await createLabelAction({ workspaceId, projectKey: project.key, name: value, color: DEFAULT_LABEL_COLOR });
+    const result = await createLabelAction({ workspaceId, projectKey: project.key, name: value, color: newLabelColor });
     if (!result.ok) {
       toast.error(result.error.message);
       return;
     }
-    setLabels((prev) => [...prev, { id: result.data.id, name: result.data.name, tone: "neutral" }]);
+    setLabels((prev) => [...prev, { id: result.data.id, name: result.data.name, color: result.data.color }]);
     setNewLabel("");
     toast.success(t("labelAdded", { name: value }));
   };
-  const renameLabel = async (id: string, value: string) => {
-    const result = await renameLabelAction({ workspaceId, projectKey: project.key, labelId: id, name: value });
+  const renameLabel = async (id: string, value: string, color?: LabelColor) => {
+    const result = await renameLabelAction({ workspaceId, projectKey: project.key, labelId: id, name: value, ...(color ? { color } : {}) });
     if (!result.ok) {
       toast.error(result.error.message);
       return;
     }
-    setLabels((prev) => prev.map((label) => (label.id === id ? { ...label, name: value } : label)));
+    setLabels((prev) => prev.map((label) => (label.id === id ? { ...label, name: value, ...(color ? { color } : {}) } : label)));
     toast.success(t("labelRenamed"));
   };
   const deleteLabel = async (id: string) => {
@@ -159,13 +162,16 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       </TabsContent>
       <TabsContent value="labels">
         <Section title={t("labels")} description={t("labelsDescription")}>
-          <div className="flex gap-2">
-            <Input
-              aria-label={t("newLabelAria")}
-              placeholder={t("newLabelPlaceholder")}
-              value={newLabel}
-              onChange={(event) => setNewLabel(event.target.value)}
-            />
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="grid min-w-52 flex-1 gap-1.5">
+              <Input
+                aria-label={t("newLabelAria")}
+                placeholder={t("newLabelPlaceholder")}
+                value={newLabel}
+                onChange={(event) => setNewLabel(event.target.value)}
+              />
+            </div>
+            <LabelColorPicker value={newLabelColor} onChange={setNewLabelColor} id="new-label-color" />
             <Button type="button" onClick={addLabel} disabled={!newLabel.trim()}>
               <Plus className="size-4" /> {t("add")}
             </Button>
@@ -181,6 +187,21 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
                   }
                   className="max-w-xs"
                 />
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button type="button" variant="ghost" size="sm" aria-label={t("renameLabelAria", { name: label.name })}>
+                      <LabelChip label={label.name} color={resolveLabelColor(label.color)} />
+                      <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end">
+                    <LabelColorPicker
+                      value={resolveLabelColor(label.color)}
+                      onChange={(color) => void renameLabel(label.id, label.name, color)}
+                      id={`label-color-${label.id}`}
+                    />
+                  </PopoverContent>
+                </Popover>
                 <Button type="button" variant="secondary" size="sm" onClick={() => renameLabel(label.id, label.name)}>
                   {t("rename")}
                 </Button>

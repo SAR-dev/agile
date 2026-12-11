@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LABEL_COLORS } from "./constants";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
 
@@ -25,11 +26,16 @@ const labelScope = z.object({ workspaceId: z.uuid(), projectKey: projectKeySchem
 
 const labelFields = z.object({
   name: z.string().min(1).max(60),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  // Design-token names (A13); legacy hex rows are resolved at render time.
+  color: z.enum(LABEL_COLORS),
 });
 
 export const createLabelSchema = labelScope.extend(labelFields.shape);
-export const renameLabelSchema = labelScope.extend({ labelId: z.uuid(), name: labelFields.shape.name });
+export const renameLabelSchema = labelScope.extend({
+  labelId: z.uuid(),
+  name: labelFields.shape.name,
+  color: labelFields.shape.color.optional(),
+});
 export const deleteLabelSchema = labelScope.extend({ labelId: z.uuid() });
 
 export const fieldKindSchema = z.enum(["text", "number", "select", "user", "date", "checkbox"]);

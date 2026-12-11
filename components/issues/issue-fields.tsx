@@ -29,7 +29,7 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatDate } from "@/lib/format/date";
 import type { IssueDetail } from "@/lib/issues/types";
-import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
+import type { LabelColor } from "@/lib/projects/constants";
 import { formatIssueKey } from "@/lib/utils";
 
 type Props = {
@@ -156,8 +156,8 @@ export function IssueFieldsClient({
   };
 
   /** Create a label from the picker; `label:manage` is enforced by the action. */
-  const createLabel = (name: string) => {
-    void createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color: DEFAULT_LABEL_COLOR }).then((result) => {
+  const createLabel = (name: string, color: LabelColor) => {
+    void createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color }).then((result) => {
       if (!result.ok) {
         toast.error(result.error.message);
         return;

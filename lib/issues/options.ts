@@ -28,7 +28,7 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
           .orderBy(asc(S.startDate))
       : Promise.resolve([]),
     scoped
-      ? db.select({ id: L.id, name: L.name }).from(L).innerJoin(P, eq(P.id, L.projectId)).where(scoped).orderBy(L.name)
+      ? db.select({ id: L.id, name: L.name, color: L.color }).from(L).innerJoin(P, eq(P.id, L.projectId)).where(scoped).orderBy(L.name)
       : Promise.resolve([]),
     scoped && projectKey ? listIssues(ctx, workspaceId, projectKey, { limit: 200 }) : Promise.resolve([]),
     listTypes(ctx, workspaceId),

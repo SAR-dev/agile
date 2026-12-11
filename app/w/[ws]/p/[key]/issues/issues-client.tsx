@@ -37,7 +37,7 @@ export type IssueRow = {
   assignee: { id: string; name: string } | null;
   reporter: { id: string; name: string };
   points: number | null;
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color?: string }[];
   epicTitle: string | null;
   sprintName: string | null;
   releaseId: string | null;

@@ -2,12 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
+import { LabelChip } from "@/components/issues/label-color-picker";
 import { toPriority } from "@/components/issues/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { resolveLabelColor } from "@/lib/projects/constants";
 import type { IssueRow } from "./issues-client";
 
 export type IssueGroup = { label: string; issues: IssueRow[] };
@@ -130,7 +132,7 @@ export function IssuesTable({ groups, groupBy, colSpan, show, selected, sortedId
                 <TableCell>
                   <span className="flex gap-1" title={issue.labels.map((label) => label.name).join(", ")}>
                     {issue.labels.slice(0, 1).map((label) => (
-                      <Lozenge key={label.id}>{label.name}</Lozenge>
+                      <LabelChip key={label.id} label={label.name} color={resolveLabelColor(label.color)} />
                     ))}
                     {issue.labels.length > 1 ? <Lozenge>+{issue.labels.length - 1}</Lozenge> : null}
                   </span>

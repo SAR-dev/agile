@@ -198,11 +198,11 @@ export async function createLabel(ctx: Ctx, workspaceId: string, projectKey: str
   return row;
 }
 
-export async function renameLabel(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string, name: string) {
+export async function renameLabel(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string, name: string, color?: string) {
   const label = await labelScoped(ctx, workspaceId, projectKey, labelId);
   const [updated] = await db
     .update(labels)
-    .set({ name })
+    .set({ name, ...(color !== undefined ? { color } : {}) })
     .where(and(eq(labels.id, label.id), eq(labels.projectId, label.projectId)))
     .returning();
   if (!updated) throw new NotFoundError("Label not found");

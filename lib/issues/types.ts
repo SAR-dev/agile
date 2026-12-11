@@ -168,7 +168,7 @@ export type CreateIssueOptions = {
   statuses: { key: string; name: string }[];
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color: string }[];
   types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
   fields: import("@/lib/projects/fields").ProjectFieldView[];
   releases: { id: string; name: string }[];

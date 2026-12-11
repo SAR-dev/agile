@@ -2,11 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { Label } from "@/components/ui/label";
+/** Fixed palette of Warm Paper tokens a label colour may pick from (Wave 0); canonical list lives with the stored-colour data. */
+import { LABEL_COLORS, type LabelColor } from "@/lib/projects/constants";
 import { cn } from "@/lib/utils";
 
-/** Fixed palette of Warm Paper tokens a label colour may pick from (Wave 0). */
-export const LABEL_COLORS = ["neutral", "teal", "blue", "green", "amber", "red", "purple"] as const;
-export type LabelColor = (typeof LABEL_COLORS)[number];
+export { LABEL_COLORS, type LabelColor };
 
 const LABEL_COLOR_CLASS: Record<LabelColor, { swatch: string; chip: string }> = {
   neutral: { swatch: "bg-secondary", chip: "bg-secondary text-neutral-strong" },
