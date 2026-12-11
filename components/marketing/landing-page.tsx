@@ -1,4 +1,17 @@
-import { Bell, BookOpen, Check, Command, KanbanSquare, ListTodo, Search, ShieldCheck, Timer } from "lucide-react";
+import {
+  Bell,
+  BookOpen,
+  Braces,
+  Check,
+  Command,
+  Gauge,
+  KanbanSquare,
+  ListTodo,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Timer,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -17,9 +30,12 @@ const FEATURES: { icon: React.ComponentType<{ className?: string }>; key: Featur
   { icon: Timer, key: "issues" },
   { icon: Search, key: "search" },
   { icon: Bell, key: "notifications" },
+  { icon: Gauge, key: "reports" },
+  { icon: SlidersHorizontal, key: "configure" },
+  { icon: Braces, key: "platform" },
 ];
 
-type FeatureKey = "board" | "backlog" | "wiki" | "issues" | "search" | "notifications";
+type FeatureKey = "board" | "backlog" | "wiki" | "issues" | "search" | "notifications" | "reports" | "configure" | "platform";
 
 const SHORTCUTS: { keys: string[]; key: ShortcutKey }[] = [
   { keys: ["⌘K"], key: "search" },
@@ -45,7 +61,7 @@ type PreviewCard = {
   blocked?: boolean;
 };
 
-const PREVIEW_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; cards: PreviewCard[] }[] = [
+const PREVIEW_COLUMNS: { status: "todo" | "in_progress" | "done" | "in_review"; bar: string; cards: PreviewCard[] }[] = [
   {
     status: "todo",
     bar: "border-status-todo-bar",
@@ -68,6 +84,13 @@ const PREVIEW_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; c
         assignee: "Aiko Tanaka",
         blocked: true,
       },
+    ],
+  },
+  {
+    status: "in_review",
+    bar: "border-status-progress-bar",
+    cards: [
+      { number: 11, title: "Six-box code input with paste support", type: "story", priority: "medium", points: 3, assignee: "Priya Nair" },
     ],
   },
   {
@@ -108,6 +131,12 @@ function SiteHeader() {
             <Link href="#features">{t("nav.features")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
+            <Link href="#plan">{t("nav.plan")}</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="#platform">{t("nav.platform")}</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
             <Link href="#self-hosting">{t("nav.selfHosting")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
@@ -135,7 +164,7 @@ function BoardPreview() {
           {te("sprintState.active")}
         </Lozenge>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {PREVIEW_COLUMNS.map((col) => (
           <div key={col.status} className={`flex flex-col gap-2.5 border-t-[3px] pt-2 ${col.bar}`}>
             <div className="flex items-center gap-2 text-xs">
@@ -213,6 +242,158 @@ function Features() {
             </li>
           ))}
         </ul>
+      </Container>
+    </section>
+  );
+}
+
+/** Decorative roadmap + reports sketches (copy around them carries the meaning). */
+function PlanPreview() {
+  const t = useTranslations("landing");
+  const te = useTranslations("enums");
+  return (
+    <div aria-hidden="true" className="grid gap-4 lg:grid-cols-2">
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="text-sm font-semibold">{t("plan.releases")}</p>
+        <div className="mt-3 flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex w-32 shrink-0 flex-col">
+              <span className="truncate text-sm font-medium">{t("plan.releaseLaunch")}</span>
+              <span className="text-xs text-muted-foreground">{t("plan.releaseLaunchDates")}</span>
+            </div>
+            <div className="relative h-5 flex-1 rounded-md bg-muted">
+              <div className="absolute top-1 left-[8%] h-3 w-[58%] rounded-full bg-status-progress-bar" />
+            </div>
+            <Lozenge tone="progress">{te("releaseState.active")}</Lozenge>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex w-32 shrink-0 flex-col">
+              <span className="truncate text-sm font-medium">{t("plan.releaseNext")}</span>
+              <span className="text-xs text-muted-foreground">{t("plan.releaseNextDates")}</span>
+            </div>
+            <div className="relative h-5 flex-1 rounded-md bg-muted">
+              <div className="absolute top-1 left-[38%] h-3 w-[46%] rounded-full bg-rail" />
+            </div>
+            <Lozenge>{te("releaseState.planned")}</Lozenge>
+          </div>
+        </div>
+        <p className="mt-4 text-sm font-semibold">{t("plan.epicProgress")}</p>
+        <div className="mt-2 flex items-center gap-3">
+          <span className="text-sm">{t("plan.epicName")}</span>
+          <div className="h-1.5 flex-1 rounded-full bg-rail">
+            <div className="h-full w-[66%] rounded-full bg-status-done-bar" />
+          </div>
+          <span className="text-xs text-muted-foreground">{t("plan.childrenDone", { done: 4, total: 6 })}</span>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="text-sm font-semibold">{t("plan.velocity")}</p>
+        <div className="mt-3 flex h-20 items-end gap-2" aria-hidden="true">
+          {[38, 52, 44, 66, 58].map((height, i) => (
+            <div key={i} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+          ))}
+        </div>
+        <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-0.5 w-4 bg-status-todo-bar" /> {te("issueStatus.todo")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-0.5 w-4 bg-status-progress-bar" /> {te("issueStatus.in_progress")}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-0.5 w-4 bg-status-done-bar" /> {te("issueStatus.done")}
+          </span>
+        </div>
+        <p className="mt-4 text-sm font-semibold">{t("plan.myOpen")}</p>
+        <div className="mt-2 flex flex-col divide-y divide-border">
+          {[
+            {
+              number: 12,
+              title: "Review invite email wording",
+              type: "task" as IssueType,
+              tone: "neutral" as const,
+              labelKey: "todo" as const,
+            },
+            {
+              number: 8,
+              title: "Drag and drop on the backlog",
+              type: "story" as IssueType,
+              tone: "progress" as const,
+              labelKey: "in_progress" as const,
+            },
+          ].map((row) => (
+            <div key={row.number} className="flex h-9 items-center gap-2 text-sm">
+              <TypeDot type={row.type} />
+              <IssueKey projectKey="DEMO" number={row.number} />
+              <span className="min-w-0 flex-1 truncate">{row.title}</span>
+              <span className="text-xs text-muted-foreground">{t("plan.points", { done: 16, total: 24 })}</span>
+              <Lozenge tone={row.tone}>{te(`issueStatus.${row.labelKey}`)}</Lozenge>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Plan() {
+  const t = useTranslations("landing");
+  return (
+    <section id="plan" aria-labelledby="plan-title" className="scroll-mt-4 border-b border-border">
+      <Container className="flex flex-col gap-8 py-12 md:py-16">
+        <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <SectionHeading id="plan-title" eyebrow={t("plan.eyebrow")} title={t("plan.title")}>
+            {t("plan.description")}
+          </SectionHeading>
+        </div>
+        <PlanPreview />
+      </Container>
+    </section>
+  );
+}
+
+function PlatformPreview() {
+  const t = useTranslations("landing");
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-4">
+      <div className="rounded-xl border border-border bg-card p-4 font-mono text-xs leading-relaxed">
+        <p className="break-all">
+          <span className="text-primary-strong">$</span> {t("platform.codeRequest")}
+        </p>
+        <p className="mt-2 break-all text-muted-foreground">{t("platform.codeResponse")}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-4">
+        <Lozenge tone="progress">{t("platform.ruleWhen")}</Lozenge>
+        <span className="text-muted-foreground">→</span>
+        <Lozenge>{t("platform.ruleCondition")}</Lozenge>
+        <span className="text-muted-foreground">→</span>
+        <Lozenge tone="done">{t("platform.ruleThen")}</Lozenge>
+      </div>
+    </div>
+  );
+}
+
+function Platform() {
+  const t = useTranslations("landing");
+  const items = ["api", "tokens", "webhooks", "automations"] as const;
+  return (
+    <section id="platform" aria-labelledby="platform-title" className="scroll-mt-4 border-b border-border bg-muted">
+      <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
+        <div className="flex flex-col gap-6">
+          <SectionHeading id="platform-title" eyebrow={t("platform.eyebrow")} title={t("platform.title")}>
+            {t("platform.description")}
+          </SectionHeading>
+          <ul className="flex flex-col gap-3">
+            {items.map((key) => (
+              <li key={key} className="flex gap-3 text-sm">
+                <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>{t(`platform.items.${key}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <PlatformPreview />
       </Container>
     </section>
   );
@@ -331,6 +512,8 @@ export function LandingPage() {
       <main>
         <Hero />
         <Features />
+        <Plan />
+        <Platform />
         <Keyboard />
         <SelfHosting />
         <Access />

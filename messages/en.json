@@ -300,7 +300,8 @@
     "issueStatus": {
       "todo": "To do",
       "in_progress": "In progress",
-      "done": "Done"
+      "done": "Done",
+      "in_review": "In review"
     },
     "announcementKind": {
       "info": "Info",
@@ -1321,12 +1322,14 @@
       "label": "Page sections",
       "features": "Features",
       "selfHosting": "Self-hosting",
-      "access": "Access"
+      "access": "Access",
+      "plan": "Plan",
+      "platform": "Platform"
     },
     "hero": {
       "badge": "Self-hosted · Invitation only",
       "title": "Issues, sprints and a wiki in one calm workspace.",
-      "description": "A lightweight Jira and wiki for teams that want to plan work and write things down, on a server they control.",
+      "description": "A lightweight Jira and wiki for teams that want to plan work and write things down — on a server they control, with workflows, reports and an API that bend to your team instead of the other way around.",
       "secondaryCta": "See what is inside",
       "inviteNote": "Access is by invitation only. Ask a workspace owner to invite you."
     },
@@ -1341,7 +1344,7 @@
       "items": {
         "board": {
           "title": "A board that stays out of the way",
-          "body": "Drag cards between To do, In progress and Done. Filter by assignee, label, type, epic or text, and add issues inline from any column."
+          "body": "Drag cards between your own status columns — add, rename and reorder statuses in Settings, with categories that keep boards and reports honest. Filter by assignee, label, type, epic or text, and add issues inline from any column."
         },
         "backlog": {
           "title": "Backlog and sprints",
@@ -1362,6 +1365,18 @@
         "notifications": {
           "title": "Notifications you can act on",
           "body": "Mentions, assignments, replies and status changes land in your inbox, with email where configured. Watch an issue to follow it."
+        },
+        "configure": {
+          "title": "Workflows that fit your team",
+          "body": "Custom statuses, issue types with nesting rules, and per-project custom fields (text, numbers, selects, people, dates, checkboxes) — configured in Settings, no code changes."
+        },
+        "reports": {
+          "title": "Roadmaps, reports and a dashboard",
+          "body": "Plot releases on a timeline with epic progress, chart velocity and cumulative flow on the sprints page, and land on a dashboard with your open issues, sprint progress and recent activity."
+        },
+        "platform": {
+          "title": "An API and automations that respect permissions",
+          "body": "A scoped REST API with owner-minted tokens, signed webhooks with retries, and no-code automation rules — all checked by the same permissions as the UI."
         }
       }
     },
@@ -1409,6 +1424,38 @@
     },
     "footer": {
       "note": "{appName} · Access is by invitation only"
+    },
+    "plan": {
+      "eyebrow": "Planning",
+      "title": "See the road ahead, then watch the work flow.",
+      "description": "Releases sit on a timeline next to epic progress. Velocity and cumulative flow turn sprint history into trend lines, and the workspace dashboard answers \"what needs me today?\" at a glance.",
+      "releases": "Releases",
+      "epicProgress": "Epic progress",
+      "childrenDone": "{done}/{total} children done",
+      "velocity": "Velocity",
+      "myOpen": "My open issues",
+      "points": "{done}/{total} pts",
+      "releaseLaunch": "v1.0 Launch",
+      "releaseLaunchDates": "Dec 1 → Dec 20",
+      "releaseNext": "v1.1",
+      "releaseNextDates": "Jan 5 → Jan 30",
+      "epicName": "Account security"
+    },
+    "platform": {
+      "eyebrow": "Platform",
+      "title": "Connect the tools around it.",
+      "description": "Everything the interface can do, your scripts and services can do too — under the same workspace permissions.",
+      "items": {
+        "api": "REST API v1 with an OpenAPI document generated from the route schemas — issues, projects, sprints, search and wiki read access.",
+        "tokens": "API tokens belong to one workspace and carry read-only or read-write scopes. Owners mint and revoke them in Settings; revocation is immediate and audited.",
+        "webhooks": "Signed webhooks for issue, comment, sprint and page events, delivered by the worker with bounded retries and a visible delivery log.",
+        "automations": "No-code rules on issue events — set fields, assign, comment as the rule owner, or call a webhook — evaluated through the same validation as the UI."
+      },
+      "codeRequest": "curl -H \"Authorization: Bearer agt_…\" \"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/issues?open=1\"",
+      "codeResponse": "\"key\": \"ENG-42\", \"status\": \"in_progress\", \"priority\": \"high\"",
+      "ruleWhen": "When an issue is created",
+      "ruleCondition": "type = bug",
+      "ruleThen": "Set priority to High"
     }
   },
   "workspaces": {

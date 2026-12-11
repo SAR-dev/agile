@@ -78,7 +78,10 @@ export const ROUTES: readonly string[] = [
   "/w/demo/settings/ai",
 ];
 
-const selectedRoutes = only.length > 0 ? ROUTES.filter((route) => only.some((part) => route.includes(part))) : ROUTES;
+const selectedRoutes =
+  only.length > 0
+    ? ROUTES.filter((route) => only.some((part) => (part === "ROOT" ? route.split("?")[0] === "/" : route.includes(part))))
+    : ROUTES;
 
 const EXPECTED_ERRORS: Record<string, number> = { "/500": 500 };
 
@@ -183,19 +186,29 @@ async function main() {
     if (!login.ok()) throw new Error(`Could not create screenshot session: ${await login.text()}`);
 
     const page = await context.newPage();
+    // The marketing landing page only renders for signed-out visitors (signed-in
+    // users are redirected to their workspaces), so capture "/" without a session.
+    const landingContext = await browser.newContext({
+      viewport: isMobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+      deviceScaleFactor: 1,
+      isMobile,
+      hasTouch: isMobile,
+    });
+    const landingPage = await landingContext.newPage();
     const results: { route: string; file: string; status: number }[] = [];
     const failures: { route: string; error: string }[] = [];
 
     for (const [index, route] of selectedRoutes.entries()) {
+      const capturePage = route.split("?")[0] === "/" ? landingPage : page;
       try {
-        const response = await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
+        const response = await capturePage.goto(`${baseUrl}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
         // Let streaming segments finish so skeletons don't leak into captures.
-        await page
+        await capturePage
           .waitForFunction(() => document.querySelectorAll('[aria-busy="true"]').length === 0, undefined, { timeout: 15_000 })
           .catch(() => undefined);
-        await page.waitForTimeout(300);
+        await capturePage.waitForTimeout(300);
         const file = filename(route, index);
-        await page.screenshot({ path: path.join(outputDir, file), fullPage: true });
+        await capturePage.screenshot({ path: path.join(outputDir, file), fullPage: true });
         results.push({ route, file, status: response?.status() ?? 0 });
       } catch (error) {
         failures.push({ route, error: error instanceof Error ? error.message : String(error) });
