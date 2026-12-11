@@ -7,7 +7,7 @@ import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { acceptInvite, getPendingInvite } from "@/lib/auth/invites";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { setNow } from "@/lib/time";
-import { createActiveUser, insertInvite, randomEmail, resetAuthDb } from "./helpers";
+import { createActiveUser, insertInvite, insertSession, randomEmail, resetAuthDb } from "./helpers";
 
 describe("invite acceptance", () => {
   let base: Date;
@@ -153,5 +153,65 @@ describe("invite acceptance", () => {
     expect(await db.select().from(sessions).where(eq(sessions.userId, duplicate.id))).toHaveLength(0);
     const [unchanged] = await db.select().from(users).where(eq(users.id, duplicate.id));
     expect(unchanged?.name).toBe("Existing");
+  });
+
+  it("claims a pre-created setup owner account instead of rejecting it as already a member", async () => {
+    // Mirrors admin/CLI create-workspace: owner user + owner membership exist before first sign-in.
+    const { user: admin } = await createActiveUser();
+    const [workspace] = await db.insert(workspaces).values({ slug: "setup-ws", name: "Setup Workspace", createdBy: admin.id }).returning();
+    if (!workspace) throw new Error("missing workspace");
+    const email = randomEmail("owner");
+    const [owner] = await db.insert(users).values({ email, name: "Sayed Rafi" }).returning();
+    if (!owner) throw new Error("missing owner");
+    await db.insert(memberships).values({ workspaceId: workspace.id, userId: owner.id, role: "owner" });
+    const token = newToken();
+    await insertInvite(workspace.id, admin.id, token, { email, role: "owner" });
+
+    // Joining with the same name the admin entered must succeed, not report a duplicate.
+    const result = await acceptInvite(token, "Sayed Rafi");
+    expect(result).toMatchObject({ userId: owner.id, workspaceId: workspace.id });
+    expect(await db.select().from(memberships).where(eq(memberships.userId, owner.id))).toHaveLength(1);
+    const [invite] = await db
+      .select()
+      .from(invites)
+      .where(eq(invites.tokenHash, sha256Hex(token)));
+    expect(invite?.acceptedBy).toBe(owner.id);
+    expect(await db.select().from(sessions).where(eq(sessions.userId, owner.id))).toHaveLength(1);
+    const [claimed] = await db.select().from(users).where(eq(users.id, owner.id));
+    expect(claimed?.name).toBe("Sayed Rafi");
+  });
+
+  it("adopts the entered name when claiming a setup owner, but still rejects accounts that already signed in", async () => {
+    const { user: admin } = await createActiveUser();
+    const [workspace] = await db
+      .insert(workspaces)
+      .values({ slug: "setup-ws-2", name: "Setup Workspace 2", createdBy: admin.id })
+      .returning();
+    if (!workspace) throw new Error("missing workspace");
+
+    const email = randomEmail("owner");
+    const [owner] = await db.insert(users).values({ email, name: "Typo Name" }).returning();
+    if (!owner) throw new Error("missing owner");
+    await db.insert(memberships).values({ workspaceId: workspace.id, userId: owner.id, role: "owner" });
+    const token = newToken();
+    await insertInvite(workspace.id, admin.id, token, { email, role: "owner" });
+    await acceptInvite(token, "Corrected Name");
+    const [claimed] = await db.select().from(users).where(eq(users.id, owner.id));
+    expect(claimed?.name).toBe("Corrected Name");
+
+    // An owner-membership account that already has a session (real sign-in) stays rejected.
+    const email2 = randomEmail("owner");
+    const [veteran] = await db.insert(users).values({ email: email2, name: "Veteran" }).returning();
+    if (!veteran) throw new Error("missing veteran");
+    await db.insert(memberships).values({ workspaceId: workspace.id, userId: veteran.id, role: "owner" });
+    await insertSession(veteran.id);
+    const token2 = newToken();
+    await insertInvite(workspace.id, admin.id, token2, { email: email2, role: "owner" });
+    await expect(acceptInvite(token2, "Veteran")).rejects.toBeInstanceOf(ValidationError);
+    const [invite2] = await db
+      .select()
+      .from(invites)
+      .where(eq(invites.tokenHash, sha256Hex(token2)));
+    expect(invite2?.acceptedAt).toBeNull();
   });
 });
