@@ -50,7 +50,7 @@ function DiffText({ row, side }: { row: DiffRow; side: "left" | "right" }) {
       className={cn(
         "grid grid-cols-[2rem_1fr] gap-2 px-2 py-0.5 font-mono text-xs",
         added && "bg-status-done-bg text-status-done-fg",
-        removed && "bg-destructive/10 text-destructive",
+        removed && "bg-destructive/10 text-danger-strong",
       )}
     >
       <span className="text-right text-muted-foreground" aria-hidden="true">
