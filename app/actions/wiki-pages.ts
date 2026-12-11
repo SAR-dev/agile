@@ -6,7 +6,7 @@ import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
-import { archivePage, createPage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
 import { togglePageReaction } from "@/lib/wiki/reactions";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
@@ -71,6 +71,16 @@ export async function archivePageAction(input: unknown): Promise<ActionResult<nu
     await archivePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
     refreshWorkspacePages();
     return null;
+  });
+}
+
+export async function duplicatePageAction(input: unknown): Promise<ActionResult<{ id: string; title: string }>> {
+  return runAction(async () => {
+    const data = schemas.archivePageSchema.parse(input);
+    const ctx = await requireCtx();
+    const duplicated = await duplicatePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return duplicated;
   });
 }
 

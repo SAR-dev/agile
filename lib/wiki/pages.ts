@@ -1,11 +1,12 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
-import { pagePermissions, pages, pageVersions } from "@/db/schema/wiki";
+import { pageIssueRefs, pagePermissions, pages, pageVersions } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
+import { textFromJson } from "./content";
 import type { CreatePageInput, MovePageInput } from "./schemas";
 import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceByKey, spaceResource } from "./shared";
 import type { PageNode } from "./types";
@@ -168,4 +169,93 @@ export async function archivePage(ctx: Ctx, workspaceId: string, spaceKey: strin
 export async function restorePage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<void> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await db.update(pages).set({ archivedAt: null, updatedAt: now() }).where(eq(pages.id, page.id));
+}
+
+/**
+ * Duplicate a single page (C6; subtrees come later): the copy sits right after
+ * the source among its siblings, starts at the source's published content as
+ * version 1, and keeps the source's restriction posture (inherit flag, grants
+ * and issue refs). Children, drafts, comments and reactions are not copied.
+ * Requires edit access to the source so a view-only grant cannot launder a
+ * restricted page into a space-visible copy.
+ */
+export async function duplicatePage(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  pageId: string,
+): Promise<{ id: string; title: string }> {
+  const source = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
+  const suffix = " (copy)";
+  const title = `${source.title.slice(0, 255 - suffix.length)}${suffix}`;
+
+  const created = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${source.spaceId}))`);
+    const siblingRows = await tx
+      .select({ id: pages.id, rank: pages.rank })
+      .from(pages)
+      .where(
+        and(
+          eq(pages.spaceId, source.spaceId),
+          source.parentId === null ? isNull(pages.parentId) : eq(pages.parentId, source.parentId),
+          isNull(pages.deletedAt),
+        ),
+      );
+    const siblings = siblingRows.sort((a, b) => ((a.rank ?? "") < (b.rank ?? "") ? -1 : 1));
+    const index = siblings.findIndex((row) => row.id === source.id);
+    const rank = rankBetween(source.rank, siblings[index + 1]?.rank ?? null);
+
+    const [inserted] = await tx
+      .insert(pages)
+      .values({
+        spaceId: source.spaceId,
+        parentId: source.parentId,
+        title,
+        rank,
+        inheritSpaceAccess: source.inheritSpaceAccess,
+        createdBy: ctx.userId,
+      })
+      .returning({ id: pages.id });
+    if (!inserted) throw new ValidationError("Page could not be duplicated");
+
+    if (source.currentVersionId) {
+      const [current] = await tx
+        .select({ contentJson: pageVersions.contentJson })
+        .from(pageVersions)
+        .where(eq(pageVersions.id, source.currentVersionId))
+        .limit(1);
+      if (current) {
+        const [version] = await tx
+          .insert(pageVersions)
+          .values({ pageId: inserted.id, versionNumber: 1, title, contentJson: current.contentJson, authorId: ctx.userId, message: null })
+          .returning({ id: pageVersions.id });
+        if (version) {
+          await tx
+            .update(pages)
+            .set({ currentVersionId: version.id, contentText: textFromJson(current.contentJson) })
+            .where(eq(pages.id, inserted.id));
+        }
+      }
+    }
+
+    if (!source.inheritSpaceAccess) {
+      const grants = await tx
+        .select({ userId: pagePermissions.userId, access: pagePermissions.access })
+        .from(pagePermissions)
+        .where(eq(pagePermissions.pageId, source.id));
+      if (grants.length > 0) {
+        await tx
+          .insert(pagePermissions)
+          .values(grants.map((grant) => ({ pageId: inserted.id, userId: grant.userId, access: grant.access })));
+      }
+    }
+
+    const refs = await tx.select({ issueId: pageIssueRefs.issueId }).from(pageIssueRefs).where(eq(pageIssueRefs.pageId, source.id));
+    if (refs.length > 0) {
+      await tx.insert(pageIssueRefs).values(refs.map((ref) => ({ pageId: inserted.id, issueId: ref.issueId })));
+    }
+
+    return inserted;
+  });
+  return { id: created.id, title };
 }

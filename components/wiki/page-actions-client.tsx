@@ -1,12 +1,18 @@
 "use client";
 
-import { Archive, History, Link2, Lock, MessageSquare, MoreHorizontal, Pencil, Printer, RotateCcw } from "lucide-react";
+import { Archive, Copy, History, Link2, Lock, MessageSquare, MoreHorizontal, Pencil, Printer, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { archivePageAction, movePageAction, restorePageAction, setPagePermissionsAction } from "@/app/actions/wiki-pages";
+import {
+  archivePageAction,
+  duplicatePageAction,
+  movePageAction,
+  restorePageAction,
+  setPagePermissionsAction,
+} from "@/app/actions/wiki-pages";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -125,6 +131,16 @@ export function PageActionsClient({
     router.refresh();
   };
 
+  const duplicatePage = async () => {
+    const result = await duplicatePageAction({ workspaceId, spaceKey, pageId });
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    toast.success(t("pageDuplicated", { title: result.data.title }));
+    router.push(`${base}/${result.data.id}`);
+  };
+
   const archiveOrRestore = async () => {
     setArchiving(true);
     const result = archived
@@ -178,6 +194,11 @@ export function PageActionsClient({
           {canEdit ? (
             <DropdownMenuItem onSelect={() => setMoveOpen(true)}>
               <Link2 className="size-4" /> {t("movePageEllipsis")}
+            </DropdownMenuItem>
+          ) : null}
+          {canEdit && !archived ? (
+            <DropdownMenuItem onSelect={() => void duplicatePage()}>
+              <Copy className="size-4" /> {t("duplicatePage")}
             </DropdownMenuItem>
           ) : null}
           {canManage ? (

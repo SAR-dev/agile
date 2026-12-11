@@ -1977,7 +1977,9 @@
     "templateDescription": "説明",
     "insert": "挿入",
     "templateSaved": "テンプレートを保存しました",
-    "templateNoContent": "このテンプレートには挿入できるコンテンツがありません。"
+    "templateNoContent": "このテンプレートには挿入できるコンテンツがありません。",
+    "duplicatePage": "ページを複製",
+    "pageDuplicated": "「{title}」を作成しました"
   },
   "spaceSettings": {
     "title": "スペース設定",

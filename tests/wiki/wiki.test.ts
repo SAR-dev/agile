@@ -8,7 +8,7 @@ import { attachments } from "@/db/schema/attachments";
 import { issues } from "@/db/schema/issues";
 import { mentions, notifications } from "@/db/schema/notifications";
 import { stars } from "@/db/schema/projects";
-import { pageIssueRefs, pages } from "@/db/schema/wiki";
+import { pageIssueRefs, pagePermissions, pages } from "@/db/schema/wiki";
 import { statuses } from "@/db/schema/workspaces";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -17,7 +17,7 @@ import { now } from "@/lib/time";
 import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
 import { addPageComment, deletePageComment, listPageComments, resolvePageComment, updatePageComment } from "@/lib/wiki/page-comments";
-import { archivePage, createPage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
 import { getPage, issueBacklinks, listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
 import { createTemplateSchema, publishSchema, saveDraftSchema } from "@/lib/wiki/schemas";
 import { archiveSpace, createSpace, getSpace, listSpaces, removeSpaceMember, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
@@ -211,6 +211,64 @@ describe("page tree", () => {
     expect((await listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(true);
     await restorePage(ownerCtx, workspace.id, space.key, page.id);
     expect((await listTree(ownerCtx, workspace.id, space.key)).find((row) => row.id === page.id)?.archived).toBe(false);
+  });
+
+  it("duplicates a single page with published content, sibling order and grants", async () => {
+    const { owner, member, viewer, workspace, space, ctx, outsiderCtx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const viewerCtx = ctx(viewer, "member");
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Playbook body" }] }] };
+
+    const source = await createPage(ownerCtx, workspace.id, space.key, { title: "Playbook", parentId: null });
+    const next = await createPage(ownerCtx, workspace.id, space.key, { title: "Next", parentId: null });
+    const child = await createPage(ownerCtx, workspace.id, space.key, { title: "Child", parentId: source.id });
+    await publish(ownerCtx, workspace.id, space.key, source.id, {
+      title: "Playbook",
+      message: null,
+      baseVersionId: null,
+      contentJson: doc,
+    });
+
+    const copy = await duplicatePage(ownerCtx, workspace.id, space.key, source.id);
+    expect(copy.title).toBe("Playbook (copy)");
+
+    // The copy lands directly after the source among root siblings; children stay behind.
+    const rootTitles = (await listTree(ownerCtx, workspace.id, space.key)).filter((row) => row.parentId === null).map((row) => row.title);
+    expect(rootTitles).toEqual(["Playbook", "Playbook (copy)", "Next"]);
+    const tree = await listTree(ownerCtx, workspace.id, space.key);
+    expect(tree.find((row) => row.id === copy.id)?.parentId).toBeNull();
+    expect(tree.filter((row) => row.parentId === source.id).map((row) => row.id)).toEqual([child.id]);
+    expect(tree.find((row) => row.id === next.id)?.title).toBe("Next");
+
+    const copied = await getPage(ownerCtx, workspace.id, space.key, copy.id);
+    expect(copied.contentJson).toEqual(doc);
+    expect(copied.versionNumber).toBe(1);
+
+    // An unpublished source duplicates as an empty page.
+    const draftOnly = await createPage(ownerCtx, workspace.id, space.key, { title: "Draft only", parentId: null });
+    const emptyCopy = await duplicatePage(ownerCtx, workspace.id, space.key, draftOnly.id);
+    const emptyView = await getPage(ownerCtx, workspace.id, space.key, emptyCopy.id);
+    expect(emptyView.contentJson).toBeNull();
+    expect(emptyView.versionNumber).toBeNull();
+
+    // Restricted sources keep their posture: view-only grant holders cannot
+    // duplicate, and the copy carries the same grants.
+    const secret = await createPage(ownerCtx, workspace.id, space.key, { title: "Secret", parentId: null });
+    await db.update(pages).set({ inheritSpaceAccess: false }).where(eq(pages.id, secret.id));
+    await db.insert(pagePermissions).values({ pageId: secret.id, userId: viewer.id, access: "view" });
+    await expect(duplicatePage(viewerCtx, workspace.id, space.key, secret.id)).rejects.toThrow(ForbiddenError);
+    const secretCopy = await duplicatePage(ownerCtx, workspace.id, space.key, secret.id);
+    expect((await getPage(viewerCtx, workspace.id, space.key, secretCopy.id)).title).toBe("Secret (copy)");
+    await expect(getPage(memberCtx, workspace.id, space.key, secretCopy.id)).rejects.toThrow(ForbiddenError);
+
+    // Long titles truncate to the 255-char column limit with the suffix intact.
+    const long = await createPage(ownerCtx, workspace.id, space.key, { title: "x".repeat(255), parentId: null });
+    const longCopy = await duplicatePage(ownerCtx, workspace.id, space.key, long.id);
+    expect(longCopy.title).toHaveLength(255);
+    expect(longCopy.title.endsWith(" (copy)")).toBe(true);
+
+    await expect(duplicatePage(outsiderCtx, workspace.id, space.key, source.id)).rejects.toThrow(NotFoundError);
   });
 });
 

@@ -1977,7 +1977,9 @@
     "templateDescription": "Description",
     "insert": "Insert",
     "templateSaved": "Template saved",
-    "templateNoContent": "This template has no content to insert."
+    "templateNoContent": "This template has no content to insert.",
+    "duplicatePage": "Duplicate page",
+    "pageDuplicated": "“{title}” created"
   },
   "spaceSettings": {
     "title": "Space settings",
