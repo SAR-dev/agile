@@ -102,6 +102,7 @@ function MountWhenVisible({ className, children }: { className?: string; childre
 export default function GenericShowcase() {
   const t = useTranslations("showcase.generic");
   const ts = useTranslations("showcase");
+  const tc = useTranslations("common");
   const [combobox, setCombobox] = useState("ana");
   const [tags, setTags] = useState(["ana"]);
   const [date, setDate] = useState<Date | undefined>();
@@ -202,7 +203,7 @@ export default function GenericShowcase() {
             <ToggleGroupItem value="board">{t("board")}</ToggleGroupItem>
           </ToggleGroup>
           <div className="w-32">
-            <Progress value={65} />
+            <Progress value={65} aria-label={tc("progress")} />
           </div>
           <Spinner />
         </div>

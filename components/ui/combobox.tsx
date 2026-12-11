@@ -37,7 +37,7 @@ function Combobox({ options, value, onValueChange, placeholder, searchPlaceholde
         <button
           type="button"
           data-slot="combobox-trigger"
-          aria-label={placeholderText}
+          aria-label={selected ? `${placeholderText}: ${selected.label}` : placeholderText}
           className={cn(
             "flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:border-primary disabled:opacity-50",
             className,
