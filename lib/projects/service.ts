@@ -2,7 +2,7 @@ import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
-import { labels, projects, stars } from "@/db/schema/projects";
+import { labels, projectMembers, projects, stars } from "@/db/schema/projects";
 import { spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -67,6 +67,14 @@ async function assertLead(workspaceId: string, leadId?: string | null): Promise<
   if (!member) throw new ValidationError("Project lead must belong to this workspace", { leadId: "foreign" });
 }
 
+/** Primary lead ⇒ lead role (E1): the member role stays authoritative for permissions. */
+async function upsertLeadRole(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], projectId: string, leadId: string) {
+  await tx
+    .insert(projectMembers)
+    .values({ projectId, userId: leadId, role: "lead" })
+    .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role: "lead" } });
+}
+
 export async function create(
   ctx: Ctx,
   workspaceId: string,
@@ -75,17 +83,21 @@ export async function create(
   assertCan(ctx, "project:create", { workspaceId });
   if (!validKey(input.key)) throw new ValidationError("Invalid project key", { key: "format" });
   await assertLead(workspaceId, input.leadId);
-  const [row] = await db
-    .insert(projects)
-    .values({
-      workspaceId,
-      key: input.key,
-      name: input.name,
-      description: input.description ?? null,
-      leadId: input.leadId ?? null,
-    })
-    .returning();
-  if (!row) throw new NotFoundError("Project could not be created");
+  const row = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(projects)
+      .values({
+        workspaceId,
+        key: input.key,
+        name: input.name,
+        description: input.description ?? null,
+        leadId: input.leadId ?? null,
+      })
+      .returning();
+    if (!created) throw new NotFoundError("Project could not be created");
+    if (input.leadId) await upsertLeadRole(tx, created.id, input.leadId);
+    return created;
+  });
   return row;
 }
 
@@ -105,17 +117,22 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
   const project = await getScoped(ctx, workspaceId, key);
   assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   await assertLead(workspaceId, input.leadId);
-  const [updated] = await db
-    .update(projects)
-    .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
-      updatedAt: now(),
-    })
-    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
-    .returning();
-  if (!updated) throw new NotFoundError("Project not found");
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(projects)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
+        updatedAt: now(),
+      })
+      .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
+      .returning();
+    if (!row) throw new NotFoundError("Project not found");
+    // Setting a primary lead grants the lead role in the same transaction (E1).
+    if (input.leadId) await upsertLeadRole(tx, project.id, input.leadId);
+    return row;
+  });
   return updated;
 }
 

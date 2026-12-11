@@ -61,6 +61,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
           projectKey={project.key}
           people={members.map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role }))}
           initial={projectMembers}
+          primaryLeadId={project.leadId ?? null}
           canManage={canManageProject}
         />
         <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={canManageProject} />

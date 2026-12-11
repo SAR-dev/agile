@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { setProjectMemberAction } from "@/app/actions/projects";
+import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ProjectRole } from "@/lib/permissions/can";
 import type { ProjectMemberView } from "@/lib/projects/members";
@@ -21,15 +22,19 @@ export function ProjectMembersClient({
   projectKey,
   people,
   initial,
+  primaryLeadId,
   canManage,
 }: {
   workspaceId: string;
   projectKey: string;
   people: Person[];
   initial: ProjectMemberView[];
+  /** The project's primary lead (`projects.lead_id`), marked when listed (E1). */
+  primaryLeadId?: string | null;
   canManage: boolean;
 }) {
   const t = useTranslations("projectSettings");
+  const tw = useTranslations("wave0.members");
   const [rows, setRows] = React.useState(new Map(initial.map((row) => [row.userId, row.role])));
   const [busy, setBusy] = React.useState(false);
 
@@ -61,8 +66,15 @@ export function ProjectMembersClient({
       <div className="mt-3 divide-y divide-border rounded-lg border border-border">
         {people.map((person) => (
           <div key={person.id} className="flex items-center gap-2 px-3 py-2">
-            <span className="min-w-0 flex-1 truncate text-sm">
-              {person.name} <span className="text-muted-foreground">({person.email})</span>
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="min-w-0 truncate text-sm">
+                {person.name} <span className="text-muted-foreground">({person.email})</span>
+              </span>
+              {primaryLeadId === person.id ? (
+                <Lozenge tone="done" className="shrink-0">
+                  {tw("primaryLead")}
+                </Lozenge>
+              ) : null}
             </span>
             {person.role === "owner" ? (
               <span className="text-xs text-muted-foreground">{t("memberImplicitLead")}</span>
