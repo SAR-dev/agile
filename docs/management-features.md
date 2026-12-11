@@ -4,7 +4,7 @@ Research notes for making day-to-day management easier in this app, combining:
 
 - a codebase audit of `develop` (what exists, what's partial, what's fabricated),
 - patterns from Linear (triage, cycles, inbox, insights, keyboard flows,
-  team/guest membership),
+  team/guest membership, GitHub linking/status automations),
 - Jira project role schemes and OpenProject roles & permissions
   (Part E: per-project role management),
 - Jira (automation template library, issue templates, dashboards),
@@ -408,9 +408,9 @@ glance during grooming/triage. Cheap once B1/A9 land.
 
 ### D9. Repo integration lite — P3, M (OpenProject GitHub/GitLab)
 
-Commit/PR references on issues and PR-merged → status transition via
-inbound webhook into the automation engine (outbound webhooks exist;
-inbound dev-loop is the gap). Pairs with the Jira recipe of the same name.
+Superseded by Part G, which designs the inbound side properly (dedicated
+receiver, external-links model, provider adapters) instead of treating
+"PR merged → transition" as a lone recipe.
 
 ### D10. CSV import/export UI — P2, S(export)/M(import) (OpenProject work-package import)
 
@@ -590,6 +590,110 @@ lead gets new issues. Low clear value today; revisit with B1 triage data.
 
 ---
 
+## Part G — Dev-tool & service integrations (GitHub-class)
+
+Today integrations are **outbound only**: webhook subscriptions
+(HMAC-signed, SSRF-guarded delivery) and the `call_webhook` automation
+action. There is no inbound endpoint, no external-links model, and issue
+timelines only know internal events. Issue keys (`ENG-42`) already work
+naturally in branch names and PR titles. Patterns from Linear's GitHub
+integration, Jira's development panel/smart commits, and OpenProject's
+GitHub/GitLab integrations — adapted to a self-hosted, invitation-only app
+(webhook secrets over OAuth apps; GitLab/Gitea/Forgejo alongside GitHub).
+
+### G1. External links model + timeline rendering — P2, M (foundation)
+
+Generic storage for linked branches/PRs/MRs/commits/deployments (provider,
+external type/id/url, title, state, author, timestamps), rendered on the
+issue timeline and as a "Development" panel (Jira dev panel). Everything
+below writes here first; UI second.
+
+### G2. Inbound webhook receiver — P2, M (foundation)
+
+`POST /api/integrations/{provider}` endpoints with HMAC verification
+(per-workspace secret, constant-time compare — the mirror of outbound
+signing), payload-size limits, and a provider-agnostic normalized event
+core. GitHub first, then GitLab/Gitea/Forgejo adapters (similar payload
+shapes; the self-hosted audience runs all of them). No OAuth app install
+needed at this scope.
+
+### G3. Auto-link by issue key — P2, S–M (Linear/Jira linking)
+
+Key in branch name, PR title/description (including multi-link
+"fixes ENG-42, ENG-43"), or commit messages links automatically.
+Webhook-secret trust from G2 is sufficient; constrain watched
+repos/owners per workspace connection.
+
+### G4. Development panel — P2, S–M (Jira development panel)
+
+Linked branches/PRs/commits with live state badges (open, merged,
+checks failing) on the issue, fed by G1+G2. Makes "what's happening with
+the code for this ticket" answerable without leaving the issue.
+
+### G5. Create-branch button (clipboard) — P2, S
+
+One click copies `git checkout -b <user>/<KEY>-<slug>` from the issue.
+Zero repo credentials; real branch creation via provider API can come
+later behind optional tokens. Pairs with G3 (the branch name carries the
+key, so linking is automatic once pushed).
+
+### G6. PR automation presets — P2, M (Linear status automations, Jira recipe)
+
+New automation triggers fed by G2 (`pr.opened`, `pr.ready`,
+`pr.merged`, `pr.closed`, checks failed) with recipe defaults: opened →
+In Progress, ready-for-review → In Review, merged → Done + comment with
+PR link, checks failed → comment. Runs through the existing automation
+engine/action allowlist; supersedes the generic D9 sketch.
+
+### G7. Deployment tracking — P3, M (Jira deployments, Bitbucket builds)
+
+Deployment events (GitHub deployments or CI webhooks via G9) transition
+releases planned → released automatically and mark roadmap/release views.
+Also the natural place for "deployed in v1.2" markers on issues.
+
+### G8. Smart commits — P3, M (Jira smart commits)
+
+Commands in commit messages parsed from push events: `ENG-42 #comment
+…`, `#time 2h`, `#done`. Beloved by developers, but push events are
+trusted input — needs repo allowlists, per-command caps, and the same
+validation path as UI writes (worklog/comment/transition services).
+Sequence after G2/G3 trust is established.
+
+### G9. Generic inbound webhook trigger — P2, M (self-hosted Zapier)
+
+"Webhook received" as an automation trigger with payload conditions and
+dedupe by external id: any sender (CI, uptime checks, scripts, Sentry)
+can create/comment/transition issues. Per-workspace tokens, rate limits,
+payload caps. This multiplies G6/G7/G10 — build the receiver once (G2),
+reuse for every sender.
+
+### G10. Error/incident intake — P3, S–M (Sentry/PagerDuty patterns)
+
+Sentry/PagerDuty (or generic) alert webhooks → triage issues (B1),
+deduped/grouped by fingerprint/external id, with the alert payload
+attached. Lands almost free on G9.
+
+### G11. Chat notification presets — P2, S (Slack/Discord/Teams)
+
+One-click incoming-webhook presets (formatted messages) on top of
+existing outbound webhooks — no chat bot app or OAuth needed. The
+cheapest "notify the team where they live" step available.
+
+### G12. Email-to-issue — P3, M–L (OpenProject incoming mail)
+
+IMAP polling worker creating issues from inbound mail (address-routed to
+project/inbox). Ops-heavy (mailbox, polling, deduplication) — defer
+behind G9, which covers most machine-sender cases without a mailbox.
+
+### Explicitly not now
+
+GitHub OAuth app installs (heavier than webhook secrets at this scale),
+in-app PR review/diffs (Linear Diffs — large and off-model), two-way
+GitHub Issues mirroring, coding-agent delegation (roadmap non-goal),
+and repo browsing/code intelligence.
+
+---
+
 ## Suggested sequencing
 
 **Wave 1 — trust & honesty (mostly S):** A1 fabricated surfaces, A3 webhook
@@ -609,12 +713,17 @@ B1 triage, B3 issue templates (+B4 recurring), A5 server bulk endpoint,
 A9/A10 view persistence, C1–C3 wiki governance (owners/verification,
 stale radar, watch), D2 transition rules, D3 custom actions, D4 baselines,
 D5 project templates, E4 presets → E5 role schemes, E10 request-access,
-F4 watching views, F5 watch reasons, F9 generalized watchers (with C3).
+F4 watching views, F5 watch reasons, F9 generalized watchers (with C3),
+G1 external-links model + G2 inbound receiver → G3 auto-link + G4 dev
+panel + G6 PR presets, G9 generic inbound trigger, G11 chat presets,
+G5 clipboard branch button (any time, S).
 
 **Wave 4 — breadth (M):** B8 calendar/inline-edit, B9 insights, B7 status
 updates, C5/C9 wiki analytics/inbox, A14 search boolean layer + pagination,
 B10 keyboard expansion, A16 onboarding, D1 Gantt-lite (after start dates),
-D6 team planner, D9 repo integration lite, D10 import UI, E6 permission
+D6 team planner, D10 import UI, G7 deployment tracking, G8 smart commits,
+G10 error/incident intake, G12 email-to-issue (only if mail intake is
+requested), E6 permission
 matrix (only if fixed tiers chafe), E7 project guests (only if stakeholder
 sharing is requested), E8 groups, E11 view-as-role, F6 per-watch granularity
 (only if watch noise is reported), F7 temporary watches, F10 watch
@@ -630,7 +739,7 @@ forums modules (see Part D).
 ---
 
 _Sources: codebase audit of `develop` (2026-12-11); Linear docs (triage,
-cycles, inbox, insights, project updates); Atlassian Jira automation
+cycles, inbox, insights, project updates, GitHub integration); Atlassian Jira automation
 template library and best-practices guides; Plane (self-hosted feature
 pages); OpenProject feature documentation (work packages, Gantt/chart
 scheduling, workflows, custom actions, baselines, project templates, team
