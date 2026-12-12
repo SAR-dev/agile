@@ -387,6 +387,15 @@ work without manual copying.
 
 ## Wave 5 — Wiki governance (S–M to M)
 
+**Status: complete and verified** (2026-12-12, `3d02a0e`). C1 page owners +
+verification with review queue (`57964d6`), C2 stale-content radar with
+deduped owner nudges (`83cc5c0`) and C3/F9 watch page/space (`3d02a0e`).
+Migrations `0052`–`0054` additive (page ownership/verification columns,
+`page_review_due` notification type, page/space watcher tables +
+`page_published`/`page_updated` types). Biome/tsc/i18n clean, 852 Vitest tests
+green, build compiled, targeted Playwright (board-dnd, palette, sprint-cycle,
+wiki-editor, wiki-lifecycle) green; each item browser-verified where UI changed.
+
 Keep wiki content owned and current. Depends on Waves 1–3 only.
 
 **Done when:** every space has owners, stale pages surface on their own,
