@@ -1,5 +1,7 @@
-import { expect, test } from "playwright/test";
-import { createIssueWithKeyboard, signIn, signInAs } from "./helpers";
+import { readFileSync } from "node:fs";
+import { type Browser, expect, test } from "playwright/test";
+import { addMember, addProjectMember, countUserNotifications, deleteProjectMember, setEmailDigest, setUserTimezone } from "./fixtures";
+import { createIssueWithKeyboard, gotoReady, signIn, signInAs } from "./helpers";
 import { waitForMessage } from "./mailpit";
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -55,6 +57,114 @@ test("H3: the bell and inbox show unread notifications and mark them read", asyn
   }
 });
 
+async function freshRecipient(browser: Browser, baseURL: string, prefix: string) {
+  const email = `${prefix}-${Date.now()}@example.test`;
+  await addMember(email, `${prefix} recipient`, "demo", "member");
+  // DEMO is restricted (owner-only rows): unlisted members get no issue
+  // notifications at all, so list the fresh recipient on the project.
+  await addProjectMember(email);
+  await setEmailDigest(email, "off");
+  const context = await browser.newContext({ baseURL });
+  await signInAs(context, baseURL, email);
+  return { context, email };
+}
+
+async function mentionFromOwner(browser: Browser, baseURL: string, email: string, marker: string): Promise<string> {
+  const author = await browser.newContext({ baseURL });
+  try {
+    await signIn(author, baseURL);
+    const page = await author.newPage();
+    const key = await createIssueWithKeyboard(page, `Mention target ${marker}`);
+    await gotoReady(page, `/w/demo/issues/${key}`);
+    await page.getByLabel("Write a comment").fill(`@${email} ${marker}`);
+    await page.keyboard.press("Control+Enter");
+    await expect(page.getByText(`@${email} ${marker}`)).toBeVisible();
+    return key;
+  } finally {
+    await author.close();
+  }
+}
+
+test("inbox: snooze and archive persist across reload; Mentions tab filters", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const url = baseURL ?? "http://localhost:4000";
+  const stamp = Date.now();
+  const marker = `snooze-check-${stamp}`;
+  const recipient = await freshRecipient(browser, url, "snooze-recipient");
+  try {
+    await mentionFromOwner(browser, url, recipient.email, marker);
+    const page = await recipient.context.newPage();
+    await gotoReady(page, `/w/demo/notifications?fresh=${stamp}`);
+    await expect(page.getByText(marker).first()).toBeVisible({ timeout: 15_000 });
+
+    // Mentions tab shows the mention; All tab is the default view.
+    await page.getByRole("tab", { name: "Mentions" }).click();
+    await expect(page.getByText(marker).first()).toBeVisible();
+    await page.getByRole("tab", { name: "All" }).click();
+    await expect(page.getByText(marker).first()).toBeVisible();
+
+    // Snooze until tomorrow: leaves All, appears under Snoozed, survives reload.
+    await page.getByRole("button", { name: "Snooze" }).first().click();
+    await page.getByRole("button", { name: "Tomorrow" }).click();
+    await expect(page.getByText(marker).first()).toBeHidden();
+    await page.getByRole("tab", { name: "Snoozed" }).click();
+    await expect(page.getByText(marker).first()).toBeVisible();
+    await expect(page.getByText(/Snoozed until/)).toBeVisible();
+    await gotoReady(page, `/w/demo/notifications?fresh=${stamp + 1}`);
+    await page.getByRole("tab", { name: "Snoozed" }).click();
+    await expect(page.getByText(marker).first()).toBeVisible();
+
+    // Archive: leaves Snoozed, appears under Archived, survives reload.
+    await page.getByRole("button", { name: "Archive" }).first().click();
+    await expect(page.getByText(marker).first()).toBeHidden();
+    await page.getByRole("tab", { name: "Archived" }).click();
+    await expect(page.getByText(marker).first()).toBeVisible();
+    await gotoReady(page, `/w/demo/notifications?fresh=${stamp + 2}`);
+    await page.getByRole("tab", { name: "Archived" }).click();
+    await expect(page.getByText(marker).first()).toBeVisible();
+
+    // Unarchive returns it to All.
+    await page.getByRole("button", { name: "Unarchive" }).first().click();
+    await page.getByRole("tab", { name: "All" }).click();
+    await expect(page.getByText(marker).first()).toBeVisible();
+  } finally {
+    // DEMO must return to its unrestricted seeded state (no project rows).
+    await deleteProjectMember(recipient.email).catch(() => undefined);
+    await recipient.context.close();
+  }
+});
+
+test("inbox: the bell updates live via SSE without a reload", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const url = baseURL ?? "http://localhost:4000";
+  const stamp = Date.now();
+  const recipient = await freshRecipient(browser, url, "sse-recipient");
+  const author = await browser.newContext({ baseURL: url });
+  try {
+    const page = await recipient.context.newPage();
+    await gotoReady(page, "/w/demo");
+    const bell = page.getByRole("button", { name: /Notifications/ });
+    await expect(bell).toHaveAttribute("aria-label", "Notifications");
+
+    await signIn(author, url);
+    const authorPage = await author.newPage();
+    const key = await createIssueWithKeyboard(authorPage, `SSE mention target ${stamp}`);
+    await gotoReady(authorPage, `/w/demo/issues/${key}`);
+    await authorPage.getByLabel("Write a comment").fill(`@${recipient.email} live bell check ${stamp}`);
+    await authorPage.keyboard.press("Control+Enter");
+    await expect(authorPage.getByText(`live bell check ${stamp}`)).toBeVisible();
+
+    // No navigation on the recipient page: the unread badge must flip live.
+    await expect(bell).toHaveAttribute("aria-label", /unread/, { timeout: 30_000 });
+    await page.reload();
+    await expect(bell).toHaveAttribute("aria-label", /unread/);
+  } finally {
+    await deleteProjectMember(recipient.email).catch(() => undefined);
+    await recipient.context.close();
+    await author.close();
+  }
+});
+
 test("H5: a mention notification email is delivered by the worker", async ({ context, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   await signIn(context, url);
@@ -72,4 +182,55 @@ test("H5: a mention notification email is delivered by the worker", async ({ con
   // same recipient can still be in flight and arrive after `since`.
   const message = await waitForMessage("member@example.test", summary, since);
   expect(message.text).toContain(key);
+});
+
+function jobSecret(): string {
+  if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+  try {
+    const fromFile = /^AUTH_SECRET=(.*)$/m.exec(readFileSync(".env", "utf8"))?.[1]?.trim();
+    if (fromFile) return fromFile;
+  } catch {
+    // CI injects no .env; lib/env falls back to the dev default below.
+  }
+  return "dev-only-auth-secret-change-me";
+}
+
+test("digest: a daily-digest user gets one batched unread-update email from the digest job", async ({ page, context, baseURL }) => {
+  test.setTimeout(120_000);
+  const url = baseURL ?? "http://localhost:4000";
+  const stamp = Date.now();
+  const email = `digest-recipient-${stamp}@example.test`;
+  await addMember(email, "Digest Recipient", "demo", "member");
+  await addProjectMember(email);
+  await setEmailDigest(email, "daily");
+  await setUserTimezone(email, "UTC");
+  try {
+    const summary = `Digest mention ${stamp}`;
+    const key = await createIssueWithKeyboard(page, summary);
+    const since = Date.now() - 1000;
+    await gotoReady(page, `/w/demo/issues/${key}`);
+    await page.getByLabel("Write a comment").fill(`@${email} digest check ${stamp}`);
+    await page.keyboard.press("Control+Enter");
+    await expect(page.getByText(`digest check ${stamp}`)).toBeVisible();
+    // The comment renders before the mention fan-out row lands; wait for it.
+    await expect.poll(() => countUserNotifications(email, "mentioned"), { timeout: 15_000 }).toBe(1);
+
+    // Fire the digest job with a fixed 08:00 UTC timestamp (the user's digest
+    // hour) instead of waiting for the hourly worker tick at a real 08:00.
+    const at = new Date();
+    at.setUTCHours(8, 0, 0, 0);
+    const job = await context.request.post(`${url}/api/jobs/digest`, {
+      headers: { Authorization: `Bearer ${jobSecret()}` },
+      data: { at: at.toISOString() },
+    });
+    expect(job.status()).toBe(200);
+    const result = (await job.json()) as { sent: number; notifications: number };
+    expect(result.notifications).toBeGreaterThanOrEqual(1);
+
+    const message = await waitForMessage(email, "unread update", since, 90_000);
+    expect(message.text).toContain(key);
+  } finally {
+    await setEmailDigest(email, "off").catch(() => undefined);
+    await deleteProjectMember(email).catch(() => undefined);
+  }
 });

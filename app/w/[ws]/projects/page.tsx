@@ -18,7 +18,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
 
-  const [projects, members, openCounts, nav, ti, locale, templates] = await Promise.all([
+  const [projects, members, openCounts, nav, ti, locale, templates, starredIds] = await Promise.all([
     projectService.listForWorkspace(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
     projectService.openIssueCounts(ctx, workspace.id),
@@ -26,6 +26,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
     getTranslations("issues"),
     getLocale(),
     listProjectTemplates(ctx, workspace.id).catch(() => []),
+    projectService.starredProjectIds(ctx, workspace.id),
   ]);
   const activeSprints = await Promise.all(projects.map((project) => getActiveSprint(ctx, workspace.id, project.key)));
 
@@ -36,14 +37,16 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
       key: project.key,
       name: project.name,
       archived: Boolean(project.archivedAt),
-      starred: false,
+      starred: starredIds.includes(project.id),
       lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? ti("unassigned") },
       sprint: active ? { name: active.name, pointsCompleted: active.completedPoints, pointsCommitted: active.totalPoints } : null,
       openIssues: openCounts.get(project.key) ?? 0,
       lastUpdated: formatDate(project.createdAt.toISOString(), locale),
     };
   });
-  const leads = members.map((member) => ({ id: member.id, name: member.name }));
+  // Deactivated users cannot be project leads (assertLead rejects them), so
+  // they must not be offered — or defaulted into — the create dialog.
+  const leads = members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }));
 
   return (
     <>

@@ -1,5 +1,6 @@
 import { expect, test } from "playwright/test";
-import { signIn } from "./helpers";
+import { assignIssue } from "./fixtures";
+import { createIssueWithKeyboard, gotoReady, signIn, signInAs } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL ?? "http://localhost:4000");
@@ -19,4 +20,36 @@ test("D14: dashboard widgets and sprint reports render", async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { name: "Velocity" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Cumulative flow/ })).toBeVisible();
+});
+
+test("home widgets show assigned, watching and mentioned issues", async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const url = baseURL ?? "http://localhost:4000";
+  const stamp = Date.now();
+  const watchingTitle = `Home watching ${stamp}`;
+  const assignedTitle = `Home assigned ${stamp}`;
+  const mentionedTitle = `Home mentioned ${stamp}`;
+
+  await createIssueWithKeyboard(page, watchingTitle);
+  const assignedKey = await createIssueWithKeyboard(page, assignedTitle);
+  await assignIssue(assignedKey, "owner@example.test");
+  const mentionedKey = await createIssueWithKeyboard(page, mentionedTitle);
+
+  const member = await browser.newContext({ baseURL: url });
+  try {
+    await signInAs(member, url, "member@example.test");
+    const memberPage = await member.newPage();
+    await gotoReady(memberPage, `/w/demo/issues/${mentionedKey}`);
+    await memberPage.getByLabel("Write a comment").fill(`@owner@example.test home widget check ${stamp}`);
+    await memberPage.keyboard.press("Control+Enter");
+    await expect(memberPage.getByText(`home widget check ${stamp}`)).toBeVisible();
+  } finally {
+    await member.close();
+  }
+
+  await gotoReady(page, `/w/demo?fresh=${stamp}`);
+  const section = (title: string) => page.locator('[data-slot="home-section-card"]', { has: page.getByRole("heading", { name: title }) });
+  await expect(section("Assigned to me")).toContainText(assignedTitle);
+  await expect(section("Watching")).toContainText(watchingTitle);
+  await expect(section("Mentions and replies")).toContainText(mentionedTitle);
 });

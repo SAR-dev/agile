@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { authenticator } from "otplib";
 import { Client } from "pg";
 import { encryptAiKey } from "../lib/ai/secret";
@@ -116,6 +117,62 @@ export async function addMember(email: string, name: string, slug: string, role:
   });
 }
 
+/** List a user on a project (DEMO is restricted: unlisted members see no issue notifications). */
+export async function addProjectMember(email: string, projectKey = "DEMO", role: "lead" | "member" | "viewer" = "member"): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO project_members (project_id, user_id, role)
+       SELECT p.id, u.id, $3 FROM projects p JOIN users u ON u.email = $1 WHERE p.key = $2
+       ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+      [email, projectKey, role],
+    );
+  });
+}
+
+/** Remove a DEMO project listing added by a spec (restores the unrestricted seeded state). */
+export async function deleteProjectMember(email: string, projectKey = "DEMO"): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      "DELETE FROM project_members WHERE user_id = (SELECT id FROM users WHERE email = $1) AND project_id = (SELECT id FROM projects WHERE key = $2)",
+      [email, projectKey],
+    );
+  });
+}
+
+/**
+ * Seed an API token owned by a user (tokens are workspace-owner managed in
+ * the UI, so a plain member cannot mint one through the browser). Mirrors
+ * mintToken in lib/api/tokens.ts; returns the plaintext shown once.
+ */
+export async function createApiTokenForUser(
+  email: string,
+  name: string,
+  scopes: ("read" | "write")[] = ["read", "write"],
+  slug = "demo",
+): Promise<string> {
+  const plain = `agt_${randomBytes(32).toString("base64url")}`;
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO api_tokens (workspace_id, name, token_hash, token_prefix, scopes, created_by)
+       SELECT w.id, $2, $3, $4, $5, u.id FROM workspaces w JOIN users u ON u.email = $1
+       WHERE w.slug = $6`,
+      [email, name, sha256Hex(plain), plain.slice(0, 12), scopes, slug],
+    );
+  });
+  return plain;
+}
+
+/** Set a user's notification timezone (digest-hour seeding). */
+export async function setUserTimezone(email: string, timezone: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO user_settings (user_id, timezone) SELECT id, $2 FROM users WHERE email = $1
+       ON CONFLICT (user_id) DO UPDATE SET timezone = EXCLUDED.timezone`,
+      [email, timezone],
+    );
+  });
+}
+
 /** Enable 2FA for a regular user without going through their browser session. */
 export async function enableTotpForUser(email: string): Promise<string> {
   const secret = authenticator.generateSecret();
@@ -148,6 +205,80 @@ export async function sprintNameForIssue(key: string): Promise<string | null> {
       [projectKey, Number(number)],
     );
     return rows.rows[0]?.name ?? null;
+  });
+}
+
+/** Assign an issue to a user by email (deterministic stand-in for the assignee picker). */
+export async function assignIssue(key: string, email: string): Promise<void> {
+  await withDb(async (client) => {
+    const [projectKey, number] = key.split("-");
+    await client.query(
+      `update issues i set assignee_id = u.id from users u
+       where i.project_id = (select id from projects where key = $1) and i.number = $2 and u.email = $3`,
+      [projectKey, Number(number), email],
+    );
+  });
+}
+
+/** Page ids are uuids in URLs; capture the one a create flow just published. */
+export function pageIdFromUrl(url: string): string {
+  const match = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(url);
+  if (!match) throw new Error(`No page id in URL: ${url}`);
+  return match[0];
+}
+
+/**
+ * Make a page look untouched for `days` (stale radar seeding): the
+ * pages_set_updated_at trigger would silently undo a plain UPDATE, so it is
+ * disabled for the duration. Optionally reassigns the owner and clears the
+ * view history so the page reads as never-viewed.
+ */
+export async function backdateWikiPage(pageId: string, days: number, ownerEmail?: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("ALTER TABLE pages DISABLE TRIGGER pages_set_updated_at");
+    try {
+      if (ownerEmail) {
+        await client.query(
+          "UPDATE pages SET updated_at = now() - ($2 * interval '1 day'), owner_id = (SELECT id FROM users WHERE email = $3) WHERE id = $1",
+          [pageId, days, ownerEmail],
+        );
+      } else {
+        await client.query("UPDATE pages SET updated_at = now() - ($2 * interval '1 day') WHERE id = $1", [pageId, days]);
+      }
+    } finally {
+      await client.query("ALTER TABLE pages ENABLE TRIGGER pages_set_updated_at");
+    }
+    await client.query("DELETE FROM page_daily_views WHERE page_id = $1", [pageId]);
+  });
+}
+
+/** Move a page's review due date into the past (or future when negative). */
+export async function setPageReviewDueOn(pageId: string, daysAgo: number): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("UPDATE pages SET review_due_on = (CURRENT_DATE - ($2 * interval '1 day'))::date WHERE id = $1", [pageId, daysAgo]);
+  });
+}
+
+/** Notifications of one type for one page and recipient (watch/stale fan-out polls). */
+export async function countPageNotifications(email: string, type: string, pageId: string): Promise<number> {
+  return withDb(async (client) => {
+    const rows = await client.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM notifications n JOIN users u ON u.id = n.user_id
+       WHERE u.email = $1 AND n.type = $2 AND n.page_id = $3`,
+      [email, type, pageId],
+    );
+    return Number(rows.rows[0]?.n ?? 0);
+  });
+}
+
+/** Notifications of one type for one recipient (digest pending-row polls). */
+export async function countUserNotifications(email: string, type: string): Promise<number> {
+  return withDb(async (client) => {
+    const rows = await client.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = $1 AND n.type = $2",
+      [email, type],
+    );
+    return Number(rows.rows[0]?.n ?? 0);
   });
 }
 

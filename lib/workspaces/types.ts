@@ -10,6 +10,7 @@ export type MemberRow = {
   name: string;
   role: WorkspaceRole;
   joinedAt: Date | null;
+  deactivatedAt: Date | null;
 };
 export type SentInvite = {
   id: string;

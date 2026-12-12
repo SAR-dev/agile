@@ -95,6 +95,7 @@ export async function listMembers(ctx: Ctx, slug: string): Promise<MemberRow[]> 
       name: users.name,
       role: memberships.role,
       joinedAt: memberships.joinedAt,
+      deactivatedAt: users.deactivatedAt,
     })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))

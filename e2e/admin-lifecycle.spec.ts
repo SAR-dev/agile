@@ -1,5 +1,14 @@
 import { type Browser, type BrowserContext, expect, test } from "playwright/test";
-import { countAdminAudit, createPlainUser, enableTotpForUser, setAnnouncementEndsAt } from "./fixtures";
+import {
+  clearRateLimits,
+  countAdminAudit,
+  createApiTokenForUser,
+  createPlainUser,
+  enableTotpForUser,
+  insertLoginCode,
+  insertMagicToken,
+  setAnnouncementEndsAt,
+} from "./fixtures";
 import { createSystemAdmin, createWorkspaceWithoutMembership, gotoReady, signIn, signInAs, signInAsAdmin } from "./helpers";
 
 const ADMIN_PATHS = ["/admin", "/admin/users", "/admin/workspaces", "/admin/health", "/admin/announcements"];
@@ -269,5 +278,81 @@ test("I14: a system admin can create a workspace from the UI and receives the se
     await expect(page.locator(`[data-workspace-slug="${slug}"]`)).toBeVisible();
   } finally {
     await context.close();
+  }
+});
+
+test("I3b: a deactivated user cannot sign in by code or magic link and their API token dies until reactivated", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const url = baseURL ?? "http://localhost:4000";
+  const stamp = Date.now();
+  const email = `login-blocked-${stamp}@example.test`;
+  await createPlainUser(email, "Login Blocked Target");
+
+  // Seed an API token owned by the target (tokens are owner-managed in the
+  // UI, so a plain member cannot mint one through the browser); it works
+  // while the account is active.
+  const target = await browser.newContext({ baseURL: url });
+  const { context: adminContext } = await adminSession(browser, url);
+  try {
+    const plainToken = await createApiTokenForUser(email, `e2e-deactivated-${stamp}`);
+    const before = await target.request.get(`${url}/api/v1/workspaces/demo/projects`, {
+      headers: { Authorization: `Bearer ${plainToken}` },
+    });
+    expect(before.status()).toBe(200);
+
+    const adminPage = await adminContext.newPage();
+    const row = await searchUser(adminPage, email);
+    await row.getByRole("button", { name: "Deactivate", exact: true }).click();
+    await expect(row.getByText("Deactivated")).toBeVisible();
+
+    // Email-code sign-in is refused (no user found) and sets no session cookie.
+    // A fresh context is required: the target context still holds its old cookie.
+    const attempt = await browser.newContext({ baseURL: url });
+    try {
+      await clearRateLimits("verify:");
+      await insertLoginCode(email);
+      const codeAttempt = await attempt.request.post(`${url}/api/auth/verify-code`, {
+        data: { email, code: "424242" },
+        headers: { Origin: url },
+        maxRedirects: 0,
+      });
+      expect(codeAttempt.ok()).toBe(false);
+      const cookies = await attempt.cookies();
+      expect(cookies.some((cookie) => cookie.name.includes("session"))).toBe(false);
+
+      // Magic-link sign-in does not land in the workspace either.
+      const magicToken = await insertMagicToken(email);
+      const magic = await attempt.request.get(`${url}/api/auth/magic?token=${magicToken}`, { maxRedirects: 0 });
+      expect(magic.headers().location ?? "").not.toMatch(/\/w\//);
+    } finally {
+      await attempt.close();
+    }
+
+    // The API token stops working while deactivated.
+    const after = await target.request.get(`${url}/api/v1/workspaces/demo/projects`, {
+      headers: { Authorization: `Bearer ${plainToken}` },
+    });
+    expect([401, 404]).toContain(after.status());
+
+    // Reactivation restores code sign-in.
+    const again = await searchUser(adminPage, email);
+    await again.getByRole("button", { name: "Reactivate", exact: true }).click();
+    await expect(again.getByText("Active")).toBeVisible();
+  } finally {
+    await adminContext.close();
+    await target.close();
+  }
+
+  const fresh = await browser.newContext({ baseURL: url });
+  try {
+    await signInAs(fresh, url, email);
+    const page = await fresh.newPage();
+    await page.goto("/w/demo");
+    await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
+  } finally {
+    await fresh.close();
   }
 });
