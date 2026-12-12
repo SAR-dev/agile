@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { pageIssueRefs, pagePermissions, pages, pageVersions } from "@/db/schema/wiki";
@@ -10,6 +11,9 @@ import { textFromJson } from "./content";
 import type { CreatePageInput, MovePageInput } from "./schemas";
 import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceByKey, spaceResource } from "./shared";
 import type { PageNode } from "./types";
+import { verificationStateFor } from "./verification-state";
+
+const PageOwner = alias(users, "page_owner");
 
 export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string): Promise<PageNode[]> {
   const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
@@ -26,12 +30,16 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       versionNumber: pageVersions.versionNumber,
       editorId: pageVersions.authorId,
       editorName: users.name,
+      ownerName: PageOwner.name,
+      verifiedAt: pages.verifiedAt,
+      reviewDueOn: pages.reviewDueOn,
       updatedAt: pages.updatedAt,
       archived: sql<boolean>`${pages.archivedAt} is not null`,
     })
     .from(pages)
     .leftJoin(pageVersions, eq(pageVersions.id, pages.currentVersionId))
     .leftJoin(users, eq(users.id, pageVersions.authorId))
+    .leftJoin(PageOwner, eq(PageOwner.id, pages.ownerId))
     .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pages.id), eq(pagePermissions.userId, ctx.userId)))
     .where(and(eq(pages.spaceId, space.id), isNull(pages.deletedAt)))
     .orderBy(sql`${pages.parentId} ASC NULLS FIRST, ${pages.rank} ASC`);
@@ -55,6 +63,8 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "Unknown" } : null,
       updatedAt: row.updatedAt.toISOString(),
       archived: row.archived,
+      verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),
+      ownerName: row.ownerName ?? null,
     }));
 }
 
@@ -88,7 +98,14 @@ export async function createPage(
         .at(-1) || null;
     const [inserted] = await tx
       .insert(pages)
-      .values({ spaceId: space.id, parentId, title: input.title, rank: rankBetween(lastRank, null), createdBy: ctx.userId })
+      .values({
+        spaceId: space.id,
+        parentId,
+        title: input.title,
+        rank: rankBetween(lastRank, null),
+        createdBy: ctx.userId,
+        ownerId: ctx.userId,
+      })
       .returning({ id: pages.id });
     return inserted;
   });
@@ -214,6 +231,7 @@ export async function duplicatePage(
         rank,
         inheritSpaceAccess: source.inheritSpaceAccess,
         createdBy: ctx.userId,
+        ownerId: source.ownerId ?? ctx.userId,
       })
       .returning({ id: pages.id });
     if (!inserted) throw new ValidationError("Page could not be duplicated");

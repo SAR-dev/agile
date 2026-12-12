@@ -56,13 +56,24 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         archived={page.archived}
         canEdit={page.canEdit}
         canManage={space.access === "admin"}
+        ownerId={page.owner?.id ?? null}
+        ownerName={page.owner?.name ?? null}
+        verificationState={page.verificationState}
+        verifiedDateLabel={page.verifiedAt ? formatDate(page.verifiedAt, locale) : null}
+        canClearVerification={page.owner?.id === ctx.userId || space.access === "admin"}
         inheritSpaceAccess={page.inheritSpaceAccess}
         pagePermissions={page.pagePermissions}
         viewCount={page.viewCount}
         reactions={page.reactions}
         members={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
         hasDraft={page.hasDraft}
-        pages={tree.map((node) => ({ id: node.id, title: node.title, parentId: node.parentId ?? undefined, archived: node.archived }))}
+        pages={tree.map((node) => ({
+          id: node.id,
+          title: node.title,
+          parentId: node.parentId ?? undefined,
+          archived: node.archived,
+          verificationState: node.verificationState,
+        }))}
         relatedIssues={page.issues}
         attachments={attachments.map((file) => ({
           id: file.id,

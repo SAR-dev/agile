@@ -2081,7 +2081,8 @@
     "recentHint": "Recently updated pages will appear here.",
     "nameRequired": "Give the page a name",
     "pageCreated": "Page created",
-    "pageMoved": "Page moved"
+    "pageMoved": "Page moved",
+    "reviewQueue": "Review queue"
   },
   "wikiPage": {
     "versionLabel": "Version {number}",
@@ -2182,7 +2183,23 @@
     "templateSaved": "Template saved",
     "templateNoContent": "This template has no content to insert.",
     "duplicatePage": "Duplicate page",
-    "pageDuplicated": "“{title}” created"
+    "pageDuplicated": "“{title}” created",
+    "pageOwner": "Page owner",
+    "setPageOwner": "Set owner…",
+    "setPageOwnerDescription": "The owner keeps this page current and is first in line when it comes due for review.",
+    "noOwner": "No owner",
+    "saveOwner": "Save owner",
+    "ownerSaved": "Owner saved",
+    "markVerified": "Mark verified",
+    "pageVerified": "Page marked verified",
+    "clearVerification": "Clear verification",
+    "verificationCleared": "Verification cleared",
+    "reviewQueue": "Review queue",
+    "reviewQueueHint": "Pages in this space whose review due date passed, or that were never verified and untouched for 90+ days.",
+    "reviewQueueEmpty": "Nothing is due for review.",
+    "reviewNotAdmin": "Only space admins can see the review queue.",
+    "queueDue": "Due {date}",
+    "queueUpdated": "Updated {date}"
   },
   "spaceSettings": {
     "title": "Space settings",

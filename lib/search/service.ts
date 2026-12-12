@@ -12,6 +12,7 @@ import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueSort, pa
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
+import { verificationStateFor } from "@/lib/wiki/verification-state";
 import { typesByKey } from "@/lib/workspaces/issue-types";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 import { parsedConditions } from "./conditions";
@@ -68,6 +69,8 @@ export type PageHit = {
   snippet: string;
   editor: string | null;
   updatedAt: Date;
+  /** Verification freshness (C1), rendered as a badge in search results. */
+  verificationState: import("@/lib/wiki/verification-state").VerificationState;
 };
 
 /** Command palette payload: search hits plus the boot data the palette and create dialog need. */
@@ -288,6 +291,8 @@ export async function globalSearch(
         spaceKey: SP.key,
         spaceName: SP.name,
         editorName: U.name,
+        verifiedAt: PG.verifiedAt,
+        reviewDueOn: PG.reviewDueOn,
       })
       .from(PG)
       .innerJoin(SP, eq(PG.spaceId, SP.id))
@@ -347,6 +352,7 @@ export async function globalSearch(
       snippet: snippetOf(row.contentText, q),
       editor: row.editorName,
       updatedAt: row.updatedAt,
+      verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),
     })),
     issueTotal: issueCountRows[0]?.value ?? 0,
     pageTotal: pageCountRows[0]?.value ?? 0,

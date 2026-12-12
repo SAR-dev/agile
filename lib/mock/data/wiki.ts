@@ -54,6 +54,10 @@ export const PAGES: WikiPage[] = [
     updatedAt: "2026-12-06T09:00:00Z",
     version: 7,
     archived: false,
+    ownerName: PEOPLE[0].name,
+    verifiedAt: "2026-12-01T09:00:00Z",
+    reviewDueOn: "2027-03-01",
+    verificationState: "verified",
   },
   {
     id: "pg-2",

@@ -21,6 +21,7 @@ import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { cn } from "@/lib/utils";
 
 type Filters = { project?: string; space?: string; type?: string; status?: string; assignee?: string };
@@ -49,6 +50,7 @@ type PageResult = {
   snippet: string;
   editor: string;
   date: string;
+  verificationState?: import("@/lib/wiki/verification-state").VerificationState;
 };
 
 function IssueResults({ results, base }: { results: IssueResult[]; base: string }) {
@@ -89,7 +91,10 @@ function PageResults({ results, base }: { results: PageResult[]; base: string })
         >
           <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm">{result.title}</p>
+            <p className="flex items-center gap-2 truncate text-sm">
+              <span className="truncate">{result.title}</span>
+              {result.verificationState ? <VerificationBadge state={result.verificationState} /> : null}
+            </p>
             <p className="truncate text-xs text-muted-foreground">{result.path}</p>
             <p className="truncate text-xs text-muted-foreground">{result.snippet}</p>
           </div>

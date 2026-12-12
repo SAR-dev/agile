@@ -1,6 +1,9 @@
 import type { SpaceAccess } from "@/lib/permissions/can";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 import type { IssueRef } from "./content";
+import type { VerificationState } from "./verification-state";
+
+export type { VerificationState };
 
 export type SpaceView = {
   id: string;
@@ -29,6 +32,9 @@ export type PageNode = {
   editor: { id: string; name: string } | null;
   updatedAt: string;
   archived: boolean;
+  /** Verification freshness badge state (C1). */
+  verificationState: VerificationState;
+  ownerName: string | null;
 };
 
 export type RelatedIssue = {
@@ -52,6 +58,12 @@ export type PageView = {
   editor: { id: string; name: string } | null;
   updatedAt: string;
   archived: boolean;
+  /** Accountable owner (C1); null when unassigned. */
+  owner: { id: string; name: string } | null;
+  verifiedBy: { id: string; name: string } | null;
+  verifiedAt: string | null;
+  reviewDueOn: string | null;
+  verificationState: VerificationState;
   canEdit: boolean;
   hasDraft: boolean;
   /** Ancestor chain, root first, ending at the page's direct parent. */

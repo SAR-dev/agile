@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
@@ -72,6 +73,12 @@ export const pages = pgTable(
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    /** Accountable owner for keeping the page current (C1); must be able to view the page. */
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+    /** Last verification (C1): who checked it, when, and when it is next due for review. */
+    verifiedById: uuid("verified_by_id").references(() => users.id, { onDelete: "restrict" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    reviewDueOn: date("review_due_on"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -79,7 +86,10 @@ export const pages = pgTable(
     /** False means only row grants in `page_permissions` decide access (owners/admins bypass). */
     inheritSpaceAccess: boolean("inherit_space_access").notNull().default(true),
   },
-  (t) => [index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank)],
+  (t) => [
+    index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank),
+    index("pages_space_review_idx").on(t.spaceId, t.reviewDueOn).where(sql`${t.deletedAt} is null and ${t.archivedAt} is null`),
+  ],
 );
 
 /** Per-page access grants, consulted only while the page does not inherit space access. */

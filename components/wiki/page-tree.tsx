@@ -4,7 +4,9 @@ import { ChevronRight, FileText, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { cn } from "@/lib/utils";
+import type { VerificationState } from "@/lib/wiki/verification-state";
 
 export type DropPosition = "before" | "after" | "inside";
 
@@ -13,6 +15,8 @@ export type PageTreeNode = {
   title: string;
   emoji?: string;
   children?: PageTreeNode[];
+  /** Verification freshness (C1); only actionable states render a badge in the tree. */
+  verificationState?: VerificationState;
 };
 
 type PageTreeProps = {
@@ -116,6 +120,9 @@ function Branch(props: BranchProps) {
           <span className="truncate" title={node.title}>
             {node.title}
           </span>
+          {node.verificationState === "review-due" || node.verificationState === "stale" ? (
+            <VerificationBadge state={node.verificationState} className="shrink-0" />
+          ) : null}
         </button>
         <button
           type="button"

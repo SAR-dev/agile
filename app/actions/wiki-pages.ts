@@ -21,6 +21,7 @@ import type {
   VersionDetail,
   VersionView,
 } from "@/lib/wiki/types";
+import { clearPageVerification, setPageOwner, verifyPage } from "@/lib/wiki/verification";
 import { getVersion, listVersions, restoreVersion } from "@/lib/wiki/versions";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -238,6 +239,39 @@ export async function setPagePermissionsAction(input: unknown): Promise<ActionRe
     const grants = await setPagePermissions(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
     refreshWorkspacePages();
     return grants;
+  });
+}
+
+/** Assign or clear the accountable page owner (C1). */
+export async function setPageOwnerAction(input: unknown): Promise<ActionResult<{ ownerId: string | null }>> {
+  return runAction(async () => {
+    const data = schemas.setPageOwnerSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await setPageOwner(ctx, data.workspaceId, data.spaceKey, data.pageId, data.ownerId);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+/** Mark a page verified, optionally setting its next review due date (C1). */
+export async function verifyPageAction(input: unknown): Promise<ActionResult<{ verifiedAt: string; reviewDueOn: string | null }>> {
+  return runAction(async () => {
+    const data = schemas.verifyPageSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await verifyPage(ctx, data.workspaceId, data.spaceKey, data.pageId, data.reviewDueOn);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+/** Clear a page's verification stamp (C1; owner or space admin only). */
+export async function clearPageVerificationAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.clearPageVerificationSchema.parse(input);
+    const ctx = await requireCtx();
+    await clearPageVerification(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return null;
   });
 }
 

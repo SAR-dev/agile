@@ -97,6 +97,7 @@ export default async function SearchPage({
     snippet: page.snippet,
     editor: page.editor ?? "—",
     date: formatDate(page.updatedAt.toISOString(), locale),
+    verificationState: page.verificationState,
   }));
 
   return (

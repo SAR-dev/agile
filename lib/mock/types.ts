@@ -333,6 +333,11 @@ export interface WikiPage {
   updatedAt: string;
   version: number;
   archived: boolean;
+  /** Ownership/verification (C1), mirroring PageView fields. */
+  ownerName?: string | null;
+  verifiedAt?: string | null;
+  reviewDueOn?: string | null;
+  verificationState?: "verified" | "review-due" | "stale" | "unverified";
 }
 
 export interface PageVersion {

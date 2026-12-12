@@ -64,6 +64,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/issues/DEMO-1",
   "/w/demo/wiki",
   "/w/demo/wiki/DOCS",
+  "/w/demo/wiki/DOCS/review",
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071",
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit",
   "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/history",

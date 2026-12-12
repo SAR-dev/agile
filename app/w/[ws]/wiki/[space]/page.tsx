@@ -41,6 +41,7 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
     title: node.title,
     parentId: node.parentId ?? undefined,
     archived: node.archived,
+    verificationState: node.verificationState,
     excerpt: node.excerpt ?? "",
     author: node.editor?.name ?? tc("unknown"),
     authorId: node.editor?.id ?? "",

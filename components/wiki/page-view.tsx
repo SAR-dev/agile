@@ -32,8 +32,10 @@ import { PageReactions } from "@/components/wiki/page-reactions";
 import { ReadingColumn } from "@/components/wiki/reading-column";
 import { SpaceTreeClient, type TreePage } from "@/components/wiki/space-tree-client";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
+import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import type { PageCommentView, PagePermissionView, PageReactionView, RelatedIssue } from "@/lib/wiki/types";
+import type { VerificationState } from "@/lib/wiki/verification-state";
 
 type Crumb = { label: string; href?: string };
 
@@ -52,6 +54,12 @@ type PageViewClientProps = {
   archived: boolean;
   canEdit: boolean;
   canManage: boolean;
+  /** Ownership + verification (C1). */
+  ownerId: string | null;
+  ownerName: string | null;
+  verificationState: VerificationState;
+  verifiedDateLabel: string | null;
+  canClearVerification: boolean;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   viewCount: number;
@@ -82,6 +90,11 @@ export function PageViewClient(props: PageViewClientProps) {
     archived,
     canEdit,
     canManage,
+    ownerId,
+    ownerName,
+    verificationState,
+    verifiedDateLabel,
+    canClearVerification,
     inheritSpaceAccess,
     pagePermissions,
     viewCount,
@@ -261,6 +274,9 @@ export function PageViewClient(props: PageViewClientProps) {
               archived={archived}
               canEdit={canEdit}
               canManage={canManage}
+              ownerId={ownerId}
+              isVerified={verificationState === "verified" || verificationState === "review-due"}
+              canClearVerification={canClearVerification}
               inheritSpaceAccess={inheritSpaceAccess}
               pagePermissions={pagePermissions}
               members={members}
@@ -269,6 +285,9 @@ export function PageViewClient(props: PageViewClientProps) {
             />
           }
         />
+        <div className="mt-2">
+          <VerificationBadge state={verificationState} owner={ownerName ?? undefined} dateLabel={verifiedDateLabel ?? undefined} />
+        </div>
 
         {archived ? (
           <Alert variant="warning" className="mt-4">

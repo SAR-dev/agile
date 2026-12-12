@@ -19,6 +19,10 @@ export const scope = z.object({ workspaceId: z.uuid() });
 export const spaceScope = scope.extend({ spaceKey: spaceKeySchema });
 const pageScope = spaceScope.extend({ pageId: z.uuid() });
 
+export const setPageOwnerSchema = pageScope.extend({ ownerId: z.uuid().nullable() });
+export const verifyPageSchema = pageScope.extend({ reviewDueOn: z.iso.date().nullable().optional() });
+export const clearPageVerificationSchema = pageScope;
+
 export const createSpaceFields = z.object({
   key: spaceKeySchema,
   name: z.string().min(1).max(120),

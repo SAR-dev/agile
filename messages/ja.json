@@ -2081,7 +2081,8 @@
     "recentHint": "最近更新されたページがここに表示されます。",
     "nameRequired": "ページに名前を付けてください",
     "pageCreated": "ページを作成しました",
-    "pageMoved": "ページを移動しました"
+    "pageMoved": "ページを移動しました",
+    "reviewQueue": "レビューキュー"
   },
   "wikiPage": {
     "versionLabel": "バージョン{number}",
@@ -2182,7 +2183,23 @@
     "templateSaved": "テンプレートを保存しました",
     "templateNoContent": "このテンプレートには挿入できるコンテンツがありません。",
     "duplicatePage": "ページを複製",
-    "pageDuplicated": "「{title}」を作成しました"
+    "pageDuplicated": "「{title}」を作成しました",
+    "pageOwner": "ページの担当者",
+    "setPageOwner": "担当者を設定…",
+    "setPageOwnerDescription": "担当者はページを最新に保ち、レビューの期限が来たときに最初に連絡されます。",
+    "noOwner": "担当者なし",
+    "saveOwner": "担当者を保存",
+    "ownerSaved": "担当者を保存しました",
+    "markVerified": "確認済みにする",
+    "pageVerified": "確認済みにしました",
+    "clearVerification": "確認を取り消す",
+    "verificationCleared": "確認を取り消しました",
+    "reviewQueue": "レビューキュー",
+    "reviewQueueHint": "このスペースでレビュー期限を過ぎたページと、未確認のまま90日以上更新されていないページです。",
+    "reviewQueueEmpty": "レビュー期限のページはありません。",
+    "reviewNotAdmin": "レビューキューはスペース管理者だけが確認できます。",
+    "queueDue": "期限 {date}",
+    "queueUpdated": "更新 {date}"
   },
   "spaceSettings": {
     "title": "スペース設定",

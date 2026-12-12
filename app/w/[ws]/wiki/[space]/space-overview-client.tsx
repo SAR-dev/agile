@@ -113,9 +113,14 @@ export function SpaceOverviewClient({
           actions={
             <>
               {canManage ? (
-                <Button variant="secondary" onClick={() => router.push(`${base}/settings`)}>
-                  {t("spaceSettings")}
-                </Button>
+                <>
+                  <Button variant="secondary" onClick={() => router.push(`${base}/review`)}>
+                    {t("reviewQueue")}
+                  </Button>
+                  <Button variant="secondary" onClick={() => router.push(`${base}/settings`)}>
+                    {t("spaceSettings")}
+                  </Button>
+                </>
               ) : null}
               {canEdit ? (
                 <Dialog open={createOpen} onOpenChange={setCreateOpen}>

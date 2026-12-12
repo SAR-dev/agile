@@ -7,13 +7,21 @@ import { toast } from "sonner";
 import { createPageAction, movePageAction } from "@/app/actions/wiki-pages";
 import { type DropPosition, PageTree, type PageTreeNode } from "@/components/wiki/page-tree";
 
-export type TreePage = { id: string; title: string; parentId?: string; archived: boolean };
+export type TreePage = {
+  id: string;
+  title: string;
+  parentId?: string;
+  archived: boolean;
+  verificationState?: import("@/lib/wiki/verification-state").VerificationState;
+};
 
 /** Build the nested tree from flat pages, skipping archived pages and orphaned children. */
 export function buildTree(pages: TreePage[]): PageTreeNode[] {
   const visible = pages.filter((page) => !page.archived);
   const ids = new Set(visible.map((page) => page.id));
-  const nodes = new Map<string, PageTreeNode>(visible.map((page) => [page.id, { id: page.id, title: page.title }]));
+  const nodes = new Map<string, PageTreeNode>(
+    visible.map((page) => [page.id, { id: page.id, title: page.title, verificationState: page.verificationState }]),
+  );
   const roots: PageTreeNode[] = [];
 
   for (const page of visible) {
