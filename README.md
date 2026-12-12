@@ -18,12 +18,12 @@ Signed-out visitors see a public overview page at `/`; signed-in users go straig
 
 ## Who should read what
 
-| If you are...                                   | Start here                                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A team member or workspace owner using the app  | `docs/user-guide.md`, then `docs/glossary.md` for unfamiliar words                   |
-| An operator deploying or maintaining the server | `docs/docker.md` (launch step by step), then `docs/runbook.md` and `docs/env.md`     |
-| A developer changing the code                   | `CONTRIBUTING.md`, then `docs/architecture.md` and `docs/decisions.md`               |
-| Deciding whether the product fits               | The "What it does" list above and "Deferred / explicitly out" in `docs/decisions.md` |
+| If you are...                                   | Start here                                                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| A team member or workspace owner using the app  | `docs/user-guide.md`, then `docs/glossary.md` for unfamiliar words                                                                |
+| An operator deploying or maintaining the server | `docs/docker.md` (self-hosted, step by step) or `docs/vercel.md` (serverless free tier), then `docs/runbook.md` and `docs/env.md` |
+| A developer changing the code                   | `CONTRIBUTING.md`, then `docs/architecture.md` and `docs/decisions.md`                                                            |
+| Deciding whether the product fits               | The "What it does" list above and "Deferred / explicitly out" in `docs/decisions.md`                                              |
 
 ## Quick start
 
@@ -153,6 +153,7 @@ The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e` ne
 - `docs/glossary.md` — plain-language definitions of the terms used across the docs
 - `docs/runbook.md` — deployment, releases, installable-app checks, backup, restore, rollback and admin bootstrap
 - `docs/docker.md` — running with Docker, step by step: local dev stack, server setup, sample data, and what to do after the first launch
+- `docs/vercel.md` — running on Vercel's free tier: Neon + R2 + Gmail setup, cron sweeps instead of the worker, first deploy, and free-tier limitations
 - `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
 - `docs/roadmap.md` — remaining plan (real-time co-editing) plus the shipped-phase appendix
