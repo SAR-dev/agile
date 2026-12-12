@@ -1728,7 +1728,17 @@
     "issueTemplateSaved": "Template saved",
     "issueTemplateDeleted": "Template deleted",
     "issueTemplateSave": "Save template",
-    "issueTemplateChecklistPlaceholder": "[ ] First step\n[x] Done step"
+    "issueTemplateChecklistPlaceholder": "[ ] First step\n[x] Done step",
+    "repeatTemplate": "Repeat…",
+    "repeatTemplateFor": "Repeat “{name}”",
+    "recurringNextRun": "Next run {date}",
+    "recurringPaused": "Paused",
+    "pauseRecurring": "Pause",
+    "resumeRecurring": "Resume",
+    "deleteRecurring": "Delete repeat",
+    "createRecurring": "Create repeat",
+    "recurringCreated": "Repeat created",
+    "recurringDeleted": "Repeat deleted"
   },
   "projects": {
     "activeCount": "{count} active",

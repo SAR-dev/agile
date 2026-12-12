@@ -280,6 +280,27 @@ export const AUTOMATION_RULES: AutomationRule[] = [
     enabled: true,
     createdBy: PEOPLE[0],
     createdAt: "2026-11-25T09:00:00Z",
+    lastRunAt: null,
+    nextRunAt: null,
+  },
+  {
+    id: "ar-2",
+    workspaceId: "ws-acme",
+    name: "Recurring: Bug report",
+    trigger: "schedule",
+    conditions: [
+      {
+        field: "schedule",
+        op: "eq",
+        value: { cadence: "weekly", weekdays: [1], monthDay: 1, startDate: "2026-12-14" },
+      },
+    ],
+    actions: [{ type: "create_from_template", templateId: "it-bug" }],
+    enabled: true,
+    createdBy: PEOPLE[0],
+    createdAt: "2026-12-01T09:00:00Z",
+    lastRunAt: "2026-12-07T05:05:00Z",
+    nextRunAt: "2026-12-14T00:00:00Z",
   },
 ];
 

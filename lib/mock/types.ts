@@ -262,6 +262,9 @@ export interface AutomationRule {
   enabled: boolean;
   createdBy: Person;
   createdAt: string;
+  /** Schedule-run bookkeeping (B4), mirroring `RuleView` in lib/automations/service. */
+  lastRunAt: string | null;
+  nextRunAt: string | null;
 }
 
 export interface ProjectMember {

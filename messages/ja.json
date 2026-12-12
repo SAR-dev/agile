@@ -1728,7 +1728,17 @@
     "issueTemplateSaved": "テンプレートを保存しました",
     "issueTemplateDeleted": "テンプレートを削除しました",
     "issueTemplateSave": "テンプレートを保存",
-    "issueTemplateChecklistPlaceholder": "[ ] 最初の手順\n[x] 完了した手順"
+    "issueTemplateChecklistPlaceholder": "[ ] 最初の手順\n[x] 完了した手順",
+    "repeatTemplate": "繰り返す…",
+    "repeatTemplateFor": "「{name}」を繰り返す",
+    "recurringNextRun": "次回 {date}",
+    "recurringPaused": "停止中",
+    "pauseRecurring": "一時停止",
+    "resumeRecurring": "再開",
+    "deleteRecurring": "繰り返しを削除",
+    "createRecurring": "繰り返しを作成",
+    "recurringCreated": "繰り返しを作成しました",
+    "recurringDeleted": "繰り返しを削除しました"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",

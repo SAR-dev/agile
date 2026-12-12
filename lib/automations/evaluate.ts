@@ -6,7 +6,7 @@
  */
 
 /** Automation trigger catalogue (client-safe: no server imports). */
-export const AUTOMATION_TRIGGERS = ["issue.created", "issue.status_changed", "issue.assigned", "due_date_approaching"] as const;
+export const AUTOMATION_TRIGGERS = ["issue.created", "issue.status_changed", "issue.assigned", "due_date_approaching", "schedule"] as const;
 export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 
 export type ConditionOp = "eq" | "neq" | "contains";

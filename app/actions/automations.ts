@@ -1,8 +1,14 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
-import { createRuleSchema, ruleTargetSchema, updateRuleSchema } from "@/lib/automations/schemas";
-import { createRule, deleteRule, type RuleView, updateRule } from "@/lib/automations/service";
+import {
+  createRecurringRuleSchema,
+  createRuleSchema,
+  recurringRuleTargetSchema,
+  ruleTargetSchema,
+  updateRuleSchema,
+} from "@/lib/automations/schemas";
+import { createRecurringRule, createRule, deleteRule, type RecurringRuleView, type RuleView, updateRule } from "@/lib/automations/service";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -29,6 +35,33 @@ export async function updateRuleAction(input: unknown): Promise<ActionResult<Rul
       ...(data.actions !== undefined ? { actions: data.actions } : {}),
       ...(data.enabled !== undefined ? { enabled: data.enabled } : {}),
     });
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Create a recurring-issue rule for a template (B4). */
+export async function createRecurringRuleAction(input: unknown): Promise<ActionResult<RecurringRuleView>> {
+  return runAction(async () => {
+    const data = createRecurringRuleSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createRecurringRule(ctx, data.workspaceId, data.projectKey, data.templateId, data.schedule);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+/** Pause/resume or delete a recurring rule (B4); deletion omits `enabled`. */
+export async function recurringRuleAction(input: unknown): Promise<ActionResult<RuleView | { id: string }>> {
+  return runAction(async () => {
+    const data = recurringRuleTargetSchema.parse(input);
+    const ctx = await requireCtx();
+    if (data.enabled === undefined) {
+      const removed = await deleteRule(ctx, data.workspaceId, data.ruleId);
+      refreshWorkspacePages();
+      return removed;
+    }
+    const updated = await updateRule(ctx, data.workspaceId, data.ruleId, { enabled: data.enabled });
     refreshWorkspacePages();
     return updated;
   });

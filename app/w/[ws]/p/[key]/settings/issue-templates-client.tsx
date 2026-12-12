@@ -1,9 +1,10 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { createRecurringRuleAction, recurringRuleAction } from "@/app/actions/automations";
 import {
   createIssueTemplateAction,
   deleteIssueTemplateAction,
@@ -18,9 +19,13 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
+import { ScheduleInput } from "@/components/ui/schedule-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { RecurringRuleView } from "@/lib/automations/service";
+import { formatDate } from "@/lib/format/date";
 import type { IssueTemplateView } from "@/lib/issues/templates";
 import type { ProjectFieldView } from "@/lib/projects/fields";
+import type { ScheduleValue } from "@/lib/wave0";
 
 type TemplateType = { id: string; key: string; name: string };
 
@@ -45,6 +50,11 @@ function parseTitles(text: string): { title: string; checklist: { label: string;
 }
 
 /** Issue templates for one project (B3): leads author/edit/delete; everyone can see the list. */
+function defaultSchedule(): ScheduleValue {
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  return { cadence: "weekly", weekdays: [1], monthDay: 1, startDate: tomorrow.toISOString().slice(0, 10) };
+}
+
 export function IssueTemplatesClient({
   workspaceId,
   projectKey,
@@ -53,6 +63,8 @@ export function IssueTemplatesClient({
   fields,
   people,
   canManage,
+  recurring = [],
+  canManageRecurring = false,
 }: {
   workspaceId: string;
   projectKey: string;
@@ -61,8 +73,12 @@ export function IssueTemplatesClient({
   fields: ProjectFieldView[];
   people: IssuePerson[];
   canManage: boolean;
+  /** Recurring rules for this project's templates (B4); owners only. */
+  recurring?: RecurringRuleView[];
+  canManageRecurring?: boolean;
 }) {
   const t = useTranslations("projectSettings");
+  const locale = useLocale();
   const [rows, setRows] = React.useState(initial);
   const [open, setOpen] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -75,6 +91,50 @@ export function IssueTemplatesClient({
   const [subtasksText, setSubtasksText] = React.useState("");
   const [customValues, setCustomValues] = React.useState<Record<string, unknown>>({});
   const [isDefault, setIsDefault] = React.useState(false);
+  const [recurringRows, setRecurringRows] = React.useState(recurring);
+  const [repeatFor, setRepeatFor] = React.useState<IssueTemplateView | null>(null);
+  const [schedule, setSchedule] = React.useState<ScheduleValue>(defaultSchedule);
+  const [repeatBusy, setRepeatBusy] = React.useState(false);
+
+  React.useEffect(() => setRecurringRows(recurring), [recurring]);
+
+  const ruleFor = (templateId: string) => recurringRows.find((row) => row.templateId === templateId);
+
+  const submitRepeat = async () => {
+    if (!repeatFor) return;
+    setRepeatBusy(true);
+    const result = await createRecurringRuleAction({ workspaceId, projectKey, templateId: repeatFor.id, schedule });
+    setRepeatBusy(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setRecurringRows((prev) => [...prev, result.data]);
+    setRepeatFor(null);
+    toast.success(t("recurringCreated"));
+  };
+
+  const toggleRecurring = async (rule: RecurringRuleView) => {
+    const result = await recurringRuleAction({ workspaceId, ruleId: rule.id, enabled: !rule.enabled });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    if ("enabled" in result.data) {
+      const enabled = result.data.enabled;
+      setRecurringRows((prev) => prev.map((row) => (row.id === rule.id ? { ...row, enabled } : row)));
+    }
+  };
+
+  const removeRecurring = async (rule: RecurringRuleView) => {
+    const result = await recurringRuleAction({ workspaceId, ruleId: rule.id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setRecurringRows((prev) => prev.filter((row) => row.id !== rule.id));
+    toast.success(t("recurringDeleted"));
+  };
 
   React.useEffect(() => setRows(initial), [initial]);
 
@@ -179,6 +239,49 @@ export function IssueTemplatesClient({
               <span className="text-sm font-medium">{row.name}</span>
               <span className="text-xs text-muted-foreground">{row.typeName}</span>
               {row.isDefault ? <Lozenge>{t("issueTemplateDefault")}</Lozenge> : null}
+              {(() => {
+                const rule = ruleFor(row.id);
+                if (!rule && !canManageRecurring) return null;
+                return (
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    {rule ? (
+                      <>
+                        {rule.enabled && rule.nextRunAt
+                          ? t("recurringNextRun", { date: formatDate(rule.nextRunAt, locale) })
+                          : t("recurringPaused")}
+                        {canManageRecurring ? (
+                          <>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => void toggleRecurring(rule)}>
+                              {rule.enabled ? t("pauseRecurring") : t("resumeRecurring")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive"
+                              onClick={() => void removeRecurring(rule)}
+                            >
+                              {t("deleteRecurring")}
+                            </Button>
+                          </>
+                        ) : null}
+                      </>
+                    ) : canManageRecurring ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setSchedule(defaultSchedule());
+                          setRepeatFor(row);
+                        }}
+                      >
+                        {t("repeatTemplate")}
+                      </Button>
+                    ) : null}
+                  </span>
+                );
+              })()}
               {canManage ? (
                 <span className="ml-auto flex gap-1.5">
                   {!row.isDefault ? (
@@ -282,6 +385,23 @@ export function IssueTemplatesClient({
             </Button>
             <Button type="button" disabled={busy || !name.trim() || !typeId} onClick={() => void submit()}>
               {editingId ? t("issueTemplateSave") : t("addIssueTemplate")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={repeatFor !== null} onOpenChange={(next) => !next && setRepeatFor(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{repeatFor ? t("repeatTemplateFor", { name: repeatFor.name }) : t("repeatTemplate")}</DialogTitle>
+          </DialogHeader>
+          <ScheduleInput value={schedule} onChange={setSchedule} disabled={repeatBusy} />
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setRepeatFor(null)}>
+              {t("cancel")}
+            </Button>
+            <Button type="button" disabled={repeatBusy} onClick={() => void submitRepeat()}>
+              {t("createRecurring")}
             </Button>
           </DialogFooter>
         </DialogContent>

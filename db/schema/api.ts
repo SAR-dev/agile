@@ -89,6 +89,9 @@ export const automationRules = pgTable(
     conditions: jsonb("conditions").$type<Record<string, unknown>[]>().notNull().default([]),
     actions: jsonb("actions").$type<Record<string, unknown>[]>().notNull().default([]),
     enabled: boolean("enabled").notNull().default(true),
+    /** Schedule-trigger bookkeeping (B4): last claimed run and the next due run date (UTC midnight). */
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),

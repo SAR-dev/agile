@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { listRecurringRules } from "@/lib/automations/service";
 import { formatDate } from "@/lib/format/date";
 import { listIssueTemplates } from "@/lib/issues/templates";
 import { isProjectLead } from "@/lib/permissions/can";
@@ -46,6 +47,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
     ]);
   const workspaceProjects = await projectService.listForWorkspace(ctx, workspace.id).catch(() => []);
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
+  const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
 
   const view = {
     key: project.key,
@@ -101,6 +103,8 @@ export default async function ProjectSettingsPage({ params }: Props) {
           workspaceId={workspace.id}
           projectKey={project.key}
           initial={issueTemplates}
+          recurring={recurringRules}
+          canManageRecurring={workspace.role === "owner"}
           types={workspaceTypes.map((type) => ({ id: type.id, key: type.key, name: type.name }))}
           fields={fields.filter((field) => !field.archived)}
           people={members.map((member) => ({ id: member.id, name: member.name }))}
