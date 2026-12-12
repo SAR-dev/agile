@@ -5,11 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { adminAudit } from "@/db/schema/admin";
 import { users } from "@/db/schema/identity";
+import { projectMembers } from "@/db/schema/projects";
+import { memberships, workspaces } from "@/db/schema/workspaces";
+import { getApiCtx } from "@/lib/api/auth";
+import { createToken } from "@/lib/api/tokens";
 import { findLoginUserByEmail } from "@/lib/auth/user";
 import { env } from "@/lib/env";
 import { NotFoundError } from "@/lib/errors";
 import { getByKey } from "@/lib/issues/read-model";
+import { projectViewerIds } from "@/lib/issues/viewers";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { pageAccessOf } from "@/lib/wiki/shared";
 import * as workspaceService from "@/lib/workspaces/service";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
@@ -66,7 +73,7 @@ describe("system admin", () => {
     const memberCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
     const outsiderCtx: Ctx = { userId: (await createUser()).id, memberships: new Map(), systemRole: "user" };
 
-    // The system role governs the installation only (docs/system-admin.md):
+    // The system role governs the installation only:
     // without a membership the admin is indistinguishable from an outsider.
     expect(can(adminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(false);
     expect(can(adminCtx, "workspace:view", { workspaceId: workspace.id })).toBe(false);
@@ -114,6 +121,70 @@ describe("system admin", () => {
     const ownerAdminCtx: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "admin" };
     expect(can(ownerAdminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(true);
     expect(can(ownerAdminCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(true);
+  });
+
+  it("gets no wiki access beyond its membership: none spaces and restricted pages stay closed", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const admin = await makeAdmin();
+    const space = { defaultAccess: "none" as const };
+
+    // Pure admin: nothing.
+    expect(pageAccessOf(admin.ctx, workspace.id, { space, memberAccess: null, inheritSpaceAccess: true, grantAccess: null })).toBe("none");
+    expect(pageAccessOf(admin.ctx, workspace.id, { space, memberAccess: null, inheritSpaceAccess: false, grantAccess: null })).toBe("none");
+
+    // Member admin: only what the space/page grants say.
+    const memberAdmin: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "member"]]), systemRole: "admin" };
+    expect(pageAccessOf(memberAdmin, workspace.id, { space, memberAccess: null, inheritSpaceAccess: true, grantAccess: null })).toBe(
+      "none",
+    );
+    expect(pageAccessOf(memberAdmin, workspace.id, { space, memberAccess: null, inheritSpaceAccess: false, grantAccess: "view" })).toBe(
+      "view",
+    );
+  });
+
+  it("is not a viewer of restricted projects unless listed or a workspace owner", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
+    const admin = await makeAdmin();
+    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "member" });
+    await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+
+    expect(await projectViewerIds(db, workspace.id, project.id, [admin.id, owner.id])).toEqual([owner.id]);
+    await db.insert(projectMembers).values({ projectId: project.id, userId: admin.id, role: "member" });
+    expect(await projectViewerIds(db, workspace.id, project.id, [admin.id, owner.id])).toEqual([admin.id, owner.id]);
+  });
+
+  it("does not see archived workspaces, even as a member", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const admin = await makeAdmin();
+    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
+    expect((await loadCtxForUser(admin.id)).memberships.has(workspace.id)).toBe(true);
+
+    await db.update(workspaces).set({ archivedAt: new Date() }).where(eq(workspaces.id, workspace.id));
+    const ctx = await loadCtxForUser(admin.id);
+    expect(ctx.memberships.has(workspace.id)).toBe(false);
+    await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
+  });
+
+  it("cannot mint or keep using API tokens without a membership", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const admin = await makeAdmin();
+
+    await expect(createToken(admin.ctx, workspace.id, { name: "nope", scopes: ["read"] })).rejects.toThrow(NotFoundError);
+
+    // A token minted while the admin was an owner dies with the membership.
+    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
+    const ownerCtx: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "admin" };
+    const { plainToken } = await createToken(ownerCtx, workspace.id, { name: "ci", scopes: ["read"] });
+    const bearer = new Request("http://localhost/api/v1/x", { headers: { authorization: `Bearer ${plainToken}` } });
+    expect((await getApiCtx(bearer))?.memberships.get(workspace.id)).toBe("owner");
+
+    await db.delete(memberships).where(eq(memberships.userId, admin.id));
+    expect(await getApiCtx(bearer)).toBeNull();
   });
 
   it("promotes and demotes through the CLI with an audit trail", async () => {

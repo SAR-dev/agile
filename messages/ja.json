@@ -1590,7 +1590,7 @@
     }
   },
   "workspaces": {
-    "pickerMetaAdmin": "システム管理者: すべてのワークスペース",
+    "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
     "pickerMetaChoose": "続行するワークスペースを選択",
     "systemAdminOverview": "システム管理者の概要",
     "signInToSee": "サインインしてワークスペースを表示",

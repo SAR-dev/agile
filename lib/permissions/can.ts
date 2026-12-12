@@ -147,7 +147,7 @@ const EDIT_ACCESS: ReadonlySet<SpaceAccess> = new Set<SpaceAccess>(["edit", "adm
  * Whether the caller operates the whole installation. System-plane only
  * (`/admin`, `lib/admin/service.ts`): it grants no tenant access — workspace
  * rights come solely from memberships, for admins exactly as for anyone
- * else. See `docs/system-admin.md`.
+ * else.
  */
 export function isSystemAdmin(ctx: Ctx): boolean {
   return ctx.systemRole === "admin";

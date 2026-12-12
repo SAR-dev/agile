@@ -20,8 +20,7 @@ export async function apiWorkspace(ctx: Ctx, slug: string) {
  * Bearer-token auth for the v1 REST API (roadmap Phase 7). A valid token
  * builds a workspace-confined Ctx: the creator's membership in the token's
  * workspace, plus the token's scopes (enforced inside `can()`). The creator
- * must actually be a member — system admins get no synthetic membership
- * (docs/system-admin.md).
+ * must actually be a member — system admins get no synthetic membership.
  */
 export async function getApiCtx(request: Request): Promise<Ctx | null> {
   const header = request.headers.get("authorization") ?? "";

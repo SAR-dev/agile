@@ -9,8 +9,8 @@ import type { Ctx, ProjectRole, WorkspaceRole } from "./can";
 /**
  * Builds the request context for a user: their role per workspace, with
  * archived workspaces excluded for everyone (system admins included;
- * restoring one is a system-plane action, see docs/system-admin.md).
- * Shared by the web session path and the CLI, which has no session.
+ * restoring one is a system-plane action). Shared by the web session path
+ * and the CLI, which has no session.
  */
 export async function loadCtxForUser(userId: string): Promise<Ctx> {
   const [account] = await db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, userId)).limit(1);

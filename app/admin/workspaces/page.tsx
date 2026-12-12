@@ -13,7 +13,7 @@ import { AdminWorkspacesClient } from "./admin-workspaces-client";
 export const instant = false;
 
 export default async function AdminWorkspacesPage() {
-  await requireAdminPage();
+  const ctx = await requireAdminPage();
   const [t, nav] = await Promise.all([getTranslations("admin"), getTranslations("nav")]);
   const rows = await db.select().from(workspaces).orderBy(workspaces.name);
   const [memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
@@ -43,6 +43,8 @@ export default async function AdminWorkspacesPage() {
             slug: workspace.slug,
             name: workspace.name,
             archived: Boolean(workspace.archivedAt),
+            // Opening a workspace is tenant-plane: only possible with a membership.
+            canOpen: ctx.memberships.has(workspace.id),
             quotaBytes: workspace.attachmentQuotaBytes,
             members: memberCounts.find((item) => item.id === workspace.id)?.n ?? 0,
             projects: projectCounts.find((item) => item.id === workspace.id)?.n ?? 0,
