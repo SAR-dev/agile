@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Flame, Layers, ListChecks, type LucideIcon, Plus, UserPlus, Zap } from "lucide-react";
+import { CalendarClock, Flame, GitMerge, GitPullRequest, Layers, ListChecks, type LucideIcon, Plus, UserPlus, Zap } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
@@ -28,6 +28,9 @@ const RECIPE_ICONS: Record<string, LucideIcon> = {
   "hot-bug-comment": Flame,
   "start-work": Zap,
   "triage-bug": Flame,
+  "pr-merged-done": GitMerge,
+  "pr-opened-progress": GitPullRequest,
+  "pr-checks-failed-comment": Flame,
 };
 
 const BUILDER_TO_OP: Record<ConditionOperator, string> = {

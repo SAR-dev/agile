@@ -666,7 +666,7 @@
     "ruleTrigger": "トリガー",
     "ruleConditions": "条件（JSON配列）",
     "ruleActions": "アクション（JSON配列）",
-    "ruleHelp": "条件はトリガー発生時に課題に対してチェックされます（すべて一致が必要）。アクション値: set_status はステータスキー、set_field は フィールド:値（例 priority:high）、assign はユーザーIDまたは reporter、add_comment はコメント本文、call_webhook はイベント名を取ります。期日ルールには dueWithinDays 条件を追加できます。ドライランは実行せずに現在の課題で条件のみを確認します。",
+    "ruleHelp": "条件はトリガー発生時に課題に対してチェックされます（すべて一致が必要）。アクション値: set_status はステータスキー、set_field は フィールド:値（例 priority:high）、assign はユーザーIDまたは reporter、add_comment はコメント本文、call_webhook はイベント名を取ります。期日ルールには dueWithinDays 条件を追加できます。ドライランは実行せずに現在の課題で条件のみを確認します。 webhook.received ルール（generic エンドポイント）はペイロードのキーを条件フィールドとして照合します。課題へのアクションにはペイロードに issueKey が必要です。",
     "addRule": "ルールを作成",
     "ruleCreated": "ルールを作成しました",
     "ruleInvalidJson": "条件またはアクションのJSONが無効です",
@@ -719,7 +719,38 @@
     "runStatusSucceeded": "成功",
     "runStatusPartial": "一部成功",
     "runStatusFailed": "失敗",
-    "runActionsSummary": "{ok}/{total} アクション成功"
+    "runActionsSummary": "{ok}/{total} アクション成功",
+    "integrationsTitle": "受信エンドポイント",
+    "integrationsHint": "Gitホストからこのワークスペースへイベントを投稿できるようにします。エンドポイントを作成し、URLとシークレットをプロバイダのWebhook設定にコピーしてください。配達はURLではなく署名で検証されます。",
+    "integrationsEmpty": "受信エンドポイントはまだありません。",
+    "endpointName": "エンドポイント名",
+    "endpointProvider": "プロバイダ",
+    "addEndpoint": "エンドポイントを追加",
+    "endpointCreated": "エンドポイントを作成しました",
+    "endpointDeleted": "エンドポイントを削除しました",
+    "endpointEnabled": "有効",
+    "rotateEndpoint": "シークレットを再発行",
+    "deleteEndpoint": "削除",
+    "endpointLastReceived": "最終受信 {date}",
+    "endpointNeverReceived": "未受信",
+    "endpointSecretTitle": "「{name}」のシークレット",
+    "endpointSecretDescription": "プロバイダの送信先を {url} に設定し、このシークレットを貼り付けてください。一度だけ表示されます。今すぐコピーしてください。",
+    "endpointSecretLabel": "署名シークレット",
+    "automationRecipePrMergedDone": "PRマージ → 完了",
+    "automationRecipePrMergedDoneDesc": "リンクされたプルリクエストがマージされると、課題を完了に移動します。",
+    "automationRecipePrOpenedProgress": "PR作成 → 進行中",
+    "automationRecipePrOpenedProgressDesc": "リンクされたプルリクエストが作成されると、課題を進行中に移動します。",
+    "automationRecipePrChecksFailedComment": "チェック失敗 → コメント",
+    "automationRecipePrChecksFailedCommentDesc": "プルリクエストのCIチェックが失敗すると課題にコメントします。",
+    "chatPresetsTitle": "チャットアプリ",
+    "chatPresetUse": "使う",
+    "chatPresetHint": "下のURLにプレフィックスを入力します — アプリの受信Webhook URLの残りを貼り付けてください。",
+    "chatPresetTeamsHint": "Teamsの従来のコネクタWebhookを使用します。Microsoftはこれを廃止し、Workflowsへ移行中です。Workflows のURLにはまだ対応していません。",
+    "chatPreset": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "teams": "Microsoft Teams"
+    }
   },
   "ai": {
     "title": "AI",
@@ -1437,7 +1468,20 @@
     "movedToProject": "{key} へ移動しました",
     "fieldLabels": "ラベル",
     "customActions": "アクション",
-    "customActionDone": "「{name}」を適用しました"
+    "customActionDone": "「{name}」を適用しました",
+    "devState": {
+      "open": "オープン",
+      "draft": "下書き",
+      "merged": "マージ済み",
+      "closed": "クローズ",
+      "active": "進行中",
+      "failed": "失敗",
+      "success": "成功",
+      "unknown": "不明"
+    },
+    "activityDevLink": "開発リンク",
+    "activityDevLinkAdded": "{label} をリンクしました",
+    "activityDevLinkUpdated": "リンクされた {label} を更新しました"
   },
   "landing": {
     "metadata": {

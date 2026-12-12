@@ -8,7 +8,7 @@ import {
   SESSIONS,
   STORAGE_FILES,
 } from "@/lib/mock/data/admin";
-import { ISSUE_CHECKLISTS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
+import { ISSUE_CHECKLISTS, ISSUE_DEV_LINKS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
@@ -18,6 +18,7 @@ import {
   AUTOMATION_RUNS,
   BASELINES,
   COMPONENTS,
+  INTEGRATION_ENDPOINTS,
   ISSUE_TEMPLATES,
   ISSUE_TYPES,
   PROJECT_FIELDS,
@@ -43,6 +44,8 @@ import type {
   Baseline,
   ChecklistItem,
   Component,
+  DevLink,
+  IntegrationEndpoint,
   Invite,
   Issue,
   IssueTemplate,
@@ -246,12 +249,21 @@ export const mockApi = {
     return issue ? (ISSUE_CHECKLISTS[issue.id] ?? []) : [];
   },
 
+  /** Dev links for one issue (G1); unknown issues serve an empty list. */
+  issueDevLinks: async (workspaceId: string, issueKey: string): Promise<DevLink[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    return issue ? (ISSUE_DEV_LINKS[issue.id] ?? []) : [];
+  },
+
   issueWatchers: async (workspaceId: string, issueKey: string): Promise<Person[]> => {
     const issue = await mockApi.issue(workspaceId, issueKey);
     return issue ? (ISSUE_WATCHERS[issue.id] ?? []) : [];
   },
 
   templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
+
+  /** Inbound integration endpoints (G2); secrets are never exposed. */
+  integrations: async (workspaceId: string): Promise<IntegrationEndpoint[]> => byWorkspace(INTEGRATION_ENDPOINTS, workspaceId),
 
   /** Access requests of one project (E10); unknown projects serve an empty list. */
   accessRequests: async (workspaceId: string, key: string): Promise<ProjectAccessRequest[]> => {

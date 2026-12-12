@@ -8,6 +8,7 @@ import type { AttachmentView } from "@/lib/attachments/types";
 import { listCustomActions } from "@/lib/automations/custom-actions";
 import { type CommentNode, listForIssue } from "@/lib/comments/read-model";
 import type { CommentData } from "@/lib/comments/types";
+import { type DevLinkView, listDevLinks } from "@/lib/devlinks/service";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
 import { getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail } from "@/lib/issues/types";
@@ -49,6 +50,8 @@ export type IssueViewData = {
   worklogs: WorklogView[];
   /** Manual custom actions available on this issue (D3). */
   customActions: { id: string; name: string }[];
+  /** Linked dev objects (G1), newest first. */
+  devLinks: DevLinkView[];
   statuses: StatusView[];
   types: IssueTypeView[];
   fields: ProjectFieldView[];
@@ -125,6 +128,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     projectComponentsList,
     aiConfig,
     customActionViews,
+    devLinkViews,
   ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -145,6 +149,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     soft("components", listComponents(ctx, workspace.id, project.key), [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
     soft("customActions", listCustomActions(ctx, workspace.id, key), [] as { id: string; name: string }[]),
+    soft("devLinks", listDevLinks(ctx, workspace.id, key), [] as DevLinkView[]),
   ]);
 
   const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -179,6 +184,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
     customActions: customActionViews,
+    devLinks: devLinkViews,
     statuses: workspaceStatuses,
     types: workspaceTypes,
     fields: projectFieldsList,

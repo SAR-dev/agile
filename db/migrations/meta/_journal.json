@@ -393,6 +393,20 @@
       "when": 1797054650993,
       "tag": "0055_project_access_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797057477713,
+      "tag": "0056_issue_dev_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797057876392,
+      "tag": "0057_integration_endpoints",
+      "breakpoints": true
     }
   ]
 }

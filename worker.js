@@ -128,8 +128,13 @@ async function handleCleanup() {
     const codes = await client.query("DELETE FROM login_codes WHERE expires_at < now() - interval '7 days'");
     const sessions = await client.query("DELETE FROM sessions WHERE expires_at < now() - interval '7 days'");
     const limits = await client.query("DELETE FROM rate_limits WHERE window_start < now() - interval '2 hours'");
+    // Inbound delivery receipts (G2/G9) only need to outlive a provider's retry window.
+    const receipts = await client.query("DELETE FROM webhook_receipts WHERE received_at < now() - interval '30 days'");
     await client.query("COMMIT");
-    logger.info({ codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount }, "expired rows removed");
+    logger.info(
+      { codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount, receipts: receipts.rowCount },
+      "expired rows removed",
+    );
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -295,6 +300,55 @@ function postWebhookPinned(target, body, headers) {
   });
 }
 
+// <chat-format>
+// Plain-JS copy of lib/webhooks/chat-format.ts (G11); tests/webhooks/chat-format.test.ts keeps them in sync.
+const CHAT_MAX_MESSAGE_LENGTH = 1900;
+
+function chatTargetFor(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  const host = parsed.hostname.toLowerCase();
+  if (host === "hooks.slack.com") return "slack";
+  if ((host === "discord.com" || host === "discordapp.com") && parsed.pathname.startsWith("/api/webhooks/")) return "discord";
+  if ((host === "outlook.office.com" || host === "outlook.office365.com") && parsed.pathname.startsWith("/webhook")) return "teams";
+  return null;
+}
+
+function chatTextField(data, key) {
+  const value = data[key];
+  return typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ") : null;
+}
+
+function chatSummary(event, data) {
+  const parts = [`[Agile] ${event}`];
+  for (const part of [
+    chatTextField(data, "key") ?? chatTextField(data, "issueKey"),
+    chatTextField(data, "title") ?? chatTextField(data, "name"),
+    chatTextField(data, "statusName") ?? chatTextField(data, "status"),
+  ]) {
+    if (part) parts.push(part);
+  }
+  return parts.join(" · ").slice(0, CHAT_MAX_MESSAGE_LENGTH);
+}
+
+function chatBody(target, event, data) {
+  const summary = chatSummary(event, data);
+  if (target === "slack") {
+    return JSON.stringify({ text: summary.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") });
+  }
+  if (target === "discord") {
+    const content = summary.replace(/@(everyone|here)/gi, "@\u200b$1").slice(0, CHAT_MAX_MESSAGE_LENGTH);
+    return JSON.stringify({ content, allowed_mentions: { parse: [] } });
+  }
+  return JSON.stringify({ text: summary });
+}
+// </chat-format>
+
 async function handleWebhookDeliver(jobs) {
   for (const job of jobs) {
     const deliveryId = job.data && typeof job.data === "object" ? job.data.deliveryId : null;
@@ -327,13 +381,16 @@ async function handleWebhookDeliver(jobs) {
       await fail(error.message, null);
       continue;
     }
-    const body = JSON.stringify({
-      event: row.event,
-      deliveryId,
-      workspaceId: row.workspace_id,
-      createdAt: new Date(row.created_at).toISOString(),
-      data: row.payload,
-    });
+    const chatTarget = chatTargetFor(row.url);
+    const body = chatTarget
+      ? chatBody(chatTarget, row.event, row.payload && typeof row.payload === "object" ? row.payload : {})
+      : JSON.stringify({
+          event: row.event,
+          deliveryId,
+          workspaceId: row.workspace_id,
+          createdAt: new Date(row.created_at).toISOString(),
+          data: row.payload,
+        });
     const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
     let response;
     try {

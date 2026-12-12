@@ -4,6 +4,7 @@ import type {
   AutomationRun,
   Baseline,
   Component,
+  IntegrationEndpoint,
   IssueTemplate,
   IssueTypeDef,
   ProjectAccessRequest,
@@ -189,6 +190,19 @@ export const ACCESS_REQUESTS: ProjectAccessRequest[] = [
     message: "I own the billing epic in this project",
     status: "pending",
     createdAt: "2026-12-06T10:00:00Z",
+  },
+];
+
+/** Inbound integration endpoints (G2) per workspace; secrets are never fixture data. */
+export const INTEGRATION_ENDPOINTS: IntegrationEndpoint[] = [
+  {
+    id: "ie-1",
+    workspaceId: "ws-acme",
+    provider: "github",
+    name: "Main repo",
+    enabled: true,
+    lastReceivedAt: "2026-12-06T11:00:00Z",
+    createdAt: "2026-11-20T09:00:00Z",
   },
 ];
 

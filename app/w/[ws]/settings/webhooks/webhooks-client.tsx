@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Hash, MessagesSquare, Plus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
@@ -19,8 +19,10 @@ import { EventLog, type EventLogItem } from "@/components/ui/event-log";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
+import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
 import { SecretReveal } from "@/components/ui/secret-reveal";
 import { formatDateTime } from "@/lib/format/date";
+import { CHAT_PRESETS } from "@/lib/webhooks/chat-presets";
 import { WEBHOOK_EVENTS } from "@/lib/webhooks/events";
 import type { DeliveryView, SubscriptionView } from "@/lib/webhooks/service";
 
@@ -143,6 +145,26 @@ export function WebhooksClient({
           ))}
           {rows.length === 0 ? <p className="px-3 py-2 text-sm text-muted-foreground">{t("webhooksEmpty")}</p> : null}
         </div>
+        {canManage ? (
+          <div className="mt-4 flex flex-col gap-2">
+            <p className="text-sm font-medium">{t("chatPresetsTitle")}</p>
+            <OptionCardGrid>
+              {CHAT_PRESETS.map((preset) => (
+                <OptionCard
+                  key={preset.id}
+                  title={t(`chatPreset.${preset.id}` as "chatPreset.slack")}
+                  description={preset.id === "teams" ? `${t("chatPresetHint")} ${t("chatPresetTeamsHint")}` : t("chatPresetHint")}
+                  icon={preset.id === "slack" ? Hash : preset.id === "discord" ? MessagesSquare : Users}
+                  useLabel={t("chatPresetUse")}
+                  onUse={() => {
+                    setUrl(preset.urlPrefix);
+                    document.getElementById("new-webhook-url")?.focus();
+                  }}
+                />
+              ))}
+            </OptionCardGrid>
+          </div>
+        ) : null}
         {canManage ? (
           <form
             className="mt-4 flex flex-col gap-3"

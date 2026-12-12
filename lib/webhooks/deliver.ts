@@ -6,6 +6,7 @@ import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { decryptSecret } from "@/lib/auth/crypto";
 import { env } from "@/lib/env";
 import { NotFoundError } from "@/lib/errors";
+import { chatBody, chatTargetFor } from "./chat-format";
 import { type DeliveryView, signPayload } from "./service";
 import { type ValidatedWebhookUrl, validateWebhookUrl } from "./url-guard";
 
@@ -99,13 +100,16 @@ export async function deliverById(deliveryId: string, post: WebhookPost = pinned
     return fail(error instanceof Error ? error.message : "Invalid webhook URL", null);
   }
 
-  const body = JSON.stringify({
-    event: delivery.event,
-    deliveryId: delivery.id,
-    workspaceId: delivery.workspaceId,
-    createdAt: delivery.createdAt.toISOString(),
-    data: delivery.payload,
-  });
+  const chatTarget = chatTargetFor(url);
+  const body = chatTarget
+    ? chatBody(chatTarget, delivery.event, delivery.payload)
+    : JSON.stringify({
+        event: delivery.event,
+        deliveryId: delivery.id,
+        workspaceId: delivery.workspaceId,
+        createdAt: delivery.createdAt.toISOString(),
+        data: delivery.payload,
+      });
   let response: { status: number };
   try {
     response = await post(target, body, {

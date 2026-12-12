@@ -76,6 +76,84 @@ export const webhookDeliveries = pgTable(
   (t) => [index("webhook_deliveries_subscription_idx").on(t.subscriptionId), index("webhook_deliveries_workspace_idx").on(t.workspaceId)],
 );
 
+/**
+ * External dev objects linked to issues (G1): branches, PRs/MRs, commits and
+ * deployments reported by inbound webhooks (G2) or auto-linked by issue key
+ * (G3). `external_id` is the provider-native identity (id or URL); the
+ * unique triple makes redeliveries idempotent upserts.
+ */
+export const issueDevLinks = pgTable(
+  "issue_dev_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    kind: text("kind").notNull(),
+    externalId: text("external_id").notNull(),
+    title: text("title").notNull(),
+    url: text("url"),
+    state: text("state").notNull().default("unknown"),
+    detail: jsonb("detail").$type<Record<string, unknown>>(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("issue_dev_links_provider_external_issue_uq").on(t.provider, t.externalId, t.issueId),
+    index("issue_dev_links_issue_seen_idx").on(t.issueId, t.lastSeenAt.desc()),
+    index("issue_dev_links_workspace_idx").on(t.workspaceId),
+  ],
+);
+
+/**
+ * Inbound integration endpoints (G2): one row per provider webhook a
+ * workspace subscribes to. The secret is encrypted at rest (same box as
+ * outbound signing secrets); deliveries are verified against it by trying
+ * each enabled endpoint of the provider — the URL carries no workspace or
+ * secret itself. `generic` endpoints arrive with G9.
+ */
+export const integrationEndpoints = pgTable(
+  "integration_endpoints",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    name: text("name").notNull(),
+    /** HMAC/token secret, encrypted at rest (AES-256-GCM, `iv.tag.ct`). */
+    secret: text("secret").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("integration_endpoints_workspace_provider_idx").on(t.workspaceId, t.provider)],
+);
+
+/** One row per accepted inbound delivery id per endpoint (G2 dedupe). */
+export const webhookReceipts = pgTable(
+  "webhook_receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    endpointId: uuid("endpoint_id")
+      .notNull()
+      .references(() => integrationEndpoints.id, { onDelete: "cascade" }),
+    externalId: text("external_id").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("webhook_receipts_endpoint_external_uq").on(t.endpointId, t.externalId)],
+);
+
 /** Workspace automations (roadmap Phase 8): trigger + JSON conditions/actions, evaluated in the service layer. */
 export const automationRules = pgTable(
   "automation_rules",
