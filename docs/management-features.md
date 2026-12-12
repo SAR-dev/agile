@@ -277,6 +277,19 @@ workarounds.
 
 ## Wave 3 — Inbox, lists & views (M, two M–L)
 
+**Status: complete and verified** (2026-12-12, `2dd0c3a`). B2 realtime SSE
+inbox with priority ordering, snooze and archive (`4f0f34f`), A2b server-side
+sort + cursor pagination (`9f907ef`, plus weekend-burndown fix `f0b88b7`),
+A5 server bulk endpoint with per-item results (`b8e0b6d`), A9 board sprint
+scope + URL-persisted filters + saved views (`a0e171f`), A10 full saved views
+
+- workspace-scope saved searches (`6f423dc`), B1 triage queue (`00d2446`),
+  F5 watch reasons (`9222b97`) and F4 watching views (`2dd0c3a`). Migrations
+  `0041`–`0044` additive (notification snooze/archive, saved-view scopes,
+  triage fields/settings, watch reasons). Biome/tsc/i18n clean, 790 Vitest
+  tests green, build compiled, targeted Playwright (board-dnd, palette,
+  sprint-cycle) green; each item browser-verified where UI changed.
+
 The shared foundations later tracks build on: realtime notifications,
 honest pagination, bulk editing and complete saved views. Listed in
 dependency order.
