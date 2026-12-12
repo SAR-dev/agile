@@ -18,6 +18,8 @@ export type SavedView = {
   id: string;
   name: string;
   isDefault?: boolean;
+  /** A9: only the view's creator may delete it; undefined keeps the demo behaviour. */
+  mine?: boolean;
 };
 
 type SavedViewMenuProps = {
@@ -97,7 +99,7 @@ function SavedViewMenu({
                   <Pencil className="size-4" />
                 </DropdownMenuItem>
               ) : null}
-              {onDelete ? (
+              {onDelete && view.mine !== false ? (
                 <DropdownMenuItem
                   disabled={disabled}
                   variant="destructive"

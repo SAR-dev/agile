@@ -6,7 +6,10 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/format/date";
+import { buildPageFilters } from "@/lib/issues/page-filters";
 import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
+import { listSavedFilters } from "@/lib/issues/saved-filters";
+import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -81,12 +84,43 @@ export default async function BoardPage({ params, searchParams }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [issueRows, sprint, sprintRows, workspaceStatuses, totalIssues] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key),
+
+  // Sprint scope + persisted filters (A9): URL params drive the same
+  // server-side filter model as the issues list.
+  const sprintRows = await listForProject(ctx, workspace.id, project.key);
+  const hasActiveSprint = sprintRows.some((row) => row.state === "active");
+  const rawParams: Record<string, string> = {};
+  for (const [name, value] of Object.entries(query)) {
+    if (name === "selected") continue;
+    const text = first(value);
+    if (text) rawParams[name] = text;
+  }
+  const view = parseBoardViewParams(rawParams, hasActiveSprint);
+  const boardLabels = await projectService.listLabels(ctx, workspace.id, project.key).catch(() => []);
+  const builderParams = { ...rawParams };
+  delete builderParams.label;
+  delete builderParams.epic;
+  delete builderParams.group;
+  delete builderParams.scope;
+  delete builderParams.mine;
+  const { filters } = await buildPageFilters(ctx, workspace.id, project.key, builderParams);
+  if (view.label) {
+    const found = boardLabels.find((label) => label.name === view.label);
+    filters.labelIds = [found?.id ?? "00000000-0000-4000-8000-000000000000"];
+  }
+  if (view.mine) filters.assigneeId = ctx.userId;
+  delete filters.sprintId;
+  delete filters.sprintState;
+  if (view.scope === "backlog") filters.sprintId = null;
+  if (view.scope === "active") filters.sprintState = "active";
+
+  const [issueRows, sprint, workspaceStatuses, totalIssues, savedViews, members] = await Promise.all([
+    listIssues(ctx, workspace.id, project.key, { ...filters, limit: 200 }),
     getActiveSprint(ctx, workspace.id, project.key),
-    listForProject(ctx, workspace.id, project.key),
     listStatuses(ctx, workspace.id),
-    countIssues(ctx, workspace.id, project.key),
+    countIssues(ctx, workspace.id, project.key, filters),
+    listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
+    workspaceService.listMembers(ctx, ws).catch(() => []),
   ]);
   const openSprints = sprintRows.filter((row) => row.state !== "completed");
   const [t, nav, ti, tc, locale] = await Promise.all([
@@ -117,19 +151,18 @@ export default async function BoardPage({ params, searchParams }: Props) {
 
   const goalPercent = sprint && sprint.totalPoints > 0 ? Math.round((sprint.completedPoints / sprint.totalPoints) * 100) : 0;
 
-  const people = [
-    ...new Map(issues.flatMap((issue) => (issue.assignee ? [issue.assignee] : [])).map((person) => [person.id, person])).values(),
-  ];
-  const labels = [...new Set(issues.flatMap((issue) => issue.labels))].map((name) => ({ id: name, name }));
+  const people = members.map((member) => ({ id: member.id, name: member.name }));
+  const labels = boardLabels.map((label) => ({ id: label.id, name: label.name }));
+  const scopedSprint = view.scope === "active" ? sprint : null;
 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("board")]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader
-          title={sprint?.name ?? t("keyBoard", { key: project.key })}
+          title={scopedSprint?.name ?? t("keyBoard", { key: project.key })}
           meta={
-            sprint && meta ? (
+            scopedSprint && meta ? (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span>{meta.range}</span>
                 <span>· {meta.points}</span>
@@ -139,6 +172,10 @@ export default async function BoardPage({ params, searchParams }: Props) {
                   </span>
                 ) : null}
               </span>
+            ) : view.scope === "backlog" ? (
+              <span>{t("scopeBacklog")}</span>
+            ) : view.scope === "all" ? (
+              <span>{t("scopeAll")}</span>
             ) : (
               <span>{t("noActiveSprint")}</span>
             )
@@ -152,25 +189,26 @@ export default async function BoardPage({ params, searchParams }: Props) {
             />
           }
         />
-        {sprint && (sprint.goal || sprint.totalPoints > 0) ? (
+        {scopedSprint && (scopedSprint.goal || scopedSprint.totalPoints > 0) ? (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3">
             <Target className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 max-w-md truncate text-sm font-medium" title={sprint.goal ?? undefined}>
-              {sprint.goal ?? t("sprintProgress")}
+            <span className="min-w-0 max-w-md truncate text-sm font-medium" title={scopedSprint.goal ?? undefined}>
+              {scopedSprint.goal ?? t("sprintProgress")}
             </span>
             <Progress
               className="min-w-40 flex-1"
-              value={sprint.completedPoints}
-              max={Math.max(sprint.totalPoints, 1)}
+              value={scopedSprint.completedPoints}
+              max={Math.max(scopedSprint.totalPoints, 1)}
               aria-label={t("goalProgressLabel")}
             />
             <span className="text-xs text-muted-foreground">
-              {t("goalProgressValue", { done: sprint.completedPoints, total: sprint.totalPoints, percent: goalPercent })}
+              {t("goalProgressValue", { done: scopedSprint.completedPoints, total: scopedSprint.totalPoints, percent: goalPercent })}
             </span>
           </div>
         ) : null}
         <BoardContent
           workspaceId={workspace.id}
+          projectId={project.id}
           projectKey={project.key}
           issues={issues}
           statuses={workspaceStatuses}
@@ -180,7 +218,25 @@ export default async function BoardPage({ params, searchParams }: Props) {
           totalIssues={totalIssues}
           selectedKey={selectedKey}
           selectedDetail={selectedDetail}
-          initialEpic={first(query.epic)}
+          hasActiveSprint={hasActiveSprint}
+          initialFilters={{
+            scope: view.scope,
+            query: view.q,
+            assigneeId: view.assigneeId,
+            label: view.label,
+            type: view.type,
+            epic: view.epic,
+            mine: view.mine,
+            blocked: view.blocked,
+            groupBy: view.groupBy,
+          }}
+          savedViews={savedViews.map((viewRow) => ({
+            id: viewRow.id,
+            name: viewRow.label,
+            mine: viewRow.mine,
+            chips: viewRow.chips,
+            query: viewRow.query,
+          }))}
         />
       </div>
     </>

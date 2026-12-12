@@ -1810,7 +1810,13 @@
     "none": "None",
     "goalProgressLabel": "Sprint goal progress",
     "sprintProgress": "Sprint progress",
-    "goalProgressValue": "{done}/{total} pts · {percent}%"
+    "goalProgressValue": "{done}/{total} pts · {percent}%",
+    "scopeActive": "Active sprint",
+    "scopeBacklog": "Backlog",
+    "scopeAll": "All issues",
+    "saveViewTitle": "Save view",
+    "viewName": "View name",
+    "viewSaved": "View saved"
   },
   "backlog": {
     "meta": "{issues, plural, one {# unscheduled issue} other {# unscheduled issues}} · {points, plural, one {# point} other {# points}}",
@@ -1823,7 +1829,13 @@
     "issuesDeleted": "Issues deleted",
     "allEpics": "All epics",
     "empty": "Backlog is empty. Add an issue to start planning.",
-    "sectionMeta": "{issues, plural, one {# issue} other {# issues}} · {points} pts"
+    "sectionMeta": "{issues, plural, one {# issue} other {# issues}} · {points} pts",
+    "filterIssues": "Filter issues",
+    "anyAssignee": "Anyone",
+    "anyLabel": "Any label",
+    "anyType": "Any type",
+    "myIssues": "My issues",
+    "blocked": "Blocked"
   },
   "epics": {
     "epicCount": "{count, plural, one {# epic} other {# epics}}",

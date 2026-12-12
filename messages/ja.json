@@ -1810,7 +1810,13 @@
     "none": "なし",
     "goalProgressLabel": "スプリントゴールの進捗",
     "sprintProgress": "スプリントの進捗",
-    "goalProgressValue": "{done}/{total}ポイント · {percent}%"
+    "goalProgressValue": "{done}/{total}ポイント · {percent}%",
+    "scopeActive": "進行中のスプリント",
+    "scopeBacklog": "バックログ",
+    "scopeAll": "すべての課題",
+    "saveViewTitle": "ビューを保存",
+    "viewName": "ビュー名",
+    "viewSaved": "ビューを保存しました"
   },
   "backlog": {
     "meta": "{issues}件の未計画課題 · {points}ポイント",
@@ -1823,7 +1829,13 @@
     "issuesDeleted": "課題を削除しました",
     "allEpics": "すべてのエピック",
     "empty": "バックログは空です。課題を追加して計画を始めましょう。",
-    "sectionMeta": "{issues}件の課題 · {points}ポイント"
+    "sectionMeta": "{issues}件の課題 · {points}ポイント",
+    "filterIssues": "課題を絞り込む",
+    "anyAssignee": "すべて",
+    "anyLabel": "すべてのラベル",
+    "anyType": "すべての種類",
+    "myIssues": "自分の課題",
+    "blocked": "ブロック中"
   },
   "epics": {
     "epicCount": "{count}件のエピック",

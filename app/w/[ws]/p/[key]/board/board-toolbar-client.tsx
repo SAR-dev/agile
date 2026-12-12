@@ -11,6 +11,7 @@ import { Toggle, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-gro
 export type BoardPerson = { id: string; name: string };
 
 export type BoardFilters = {
+  scope: "active" | "backlog" | "all";
   query: string;
   assigneeId: string;
   label: string;
