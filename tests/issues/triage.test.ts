@@ -4,7 +4,7 @@ import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
 import { ValidationError } from "@/lib/errors";
 import { create } from "@/lib/issues/create";
-import { getByKey } from "@/lib/issues/read-model";
+import { getByKey, listIssues } from "@/lib/issues/read-model";
 import { acceptTriage, declineTriage, listTriageQueue, mergeTriageDuplicate, snoozeTriage } from "@/lib/issues/triage";
 import { update } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
@@ -63,6 +63,15 @@ describe("triage intake (B1)", () => {
     expect(queue.map((issue) => issue.id)).toEqual([first.id, second.id, third.id]);
   });
 
+  it("keeps triage items out of regular lists until accepted", async () => {
+    const s = await setup();
+    const incoming = await create(s.apiCtx, s.workspace.id, { projectKey: "ENG", title: "Incoming", type: "task" });
+    const manual = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Manual", type: "task" });
+    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).map((issue) => issue.id)).toEqual([manual.id]);
+    await acceptTriage(s.ownerCtx, s.workspace.id, incoming.key);
+    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).map((issue) => issue.id).sort()).toEqual([incoming.id, manual.id].sort());
+  });
+
   it("does not flag intake when triage is disabled", async () => {
     const s = await setup(false);
     const created = await create(s.apiCtx, s.workspace.id, { projectKey: "ENG", title: "Straight in", type: "task" });
@@ -98,6 +107,16 @@ describe("triage actions (B1)", () => {
     await expect(acceptTriage(s.ownerCtx, s.workspace.id, medium.key)).rejects.toBeInstanceOf(ValidationError);
     await update(s.ownerCtx, s.workspace.id, medium.key, { priority: "high" });
     expect((await acceptTriage(s.ownerCtx, s.workspace.id, medium.key)).inTriage).toBe(false);
+  });
+
+  it("a triage assignee who is a plain member can decline an API-created issue", async () => {
+    const s = await setup();
+    const memberCtx: Ctx = { userId: s.member.id, memberships: new Map([[s.workspace.id, "member"]]), systemRole: "user" };
+    const item = await queued(s);
+    await declineTriage(memberCtx, s.workspace.id, item.key);
+    const [row] = await db.select().from(I).where(eq(I.id, item.id));
+    expect(row?.deletedAt).not.toBeNull();
+    expect(row?.inTriage).toBe(false);
   });
 
   it("decline archives the issue", async () => {

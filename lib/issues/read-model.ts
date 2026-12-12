@@ -19,6 +19,7 @@ import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { type ParentRule, typesByKey } from "@/lib/workspaces/issue-types";
 import { statusesByKey } from "@/lib/workspaces/statuses";
+import { ms } from "./cursor-sql";
 import { issueByKey, projectByKey } from "./lookup";
 import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueCursorData, type IssueSort, parseIssueSort } from "./pagination";
 import type { DetailRow, EventType, IssueDetail, IssueEvent, IssueFilters, IssueSummary, Label, Person, Row, Tx } from "./types";
@@ -323,7 +324,8 @@ async function listConditions(
       sql`exists (select 1 from "issue_links" il join "issues" src on src.id = il.source_issue_id join "statuses" sst on sst.id = src.status_id where il.type = 'blocks' and il.target_issue_id = "issues"."id" and sst.category <> 'done' and src.deleted_at is null)`,
     );
   }
-  if (filters.inTriage !== undefined) conditions.push(eq(I.inTriage, filters.inTriage));
+  // Triage items wait in their own queue: every other list excludes them unless asked.
+  conditions.push(eq(I.inTriage, filters.inTriage ?? false));
   if (filters.triageSnoozed === "visible") {
     conditions.push(or(isNull(I.triageSnoozedUntil), lte(I.triageSnoozedUntil, now())) as SQL);
   } else if (filters.triageSnoozed === "snoozed") {
@@ -386,17 +388,17 @@ const PRIORITY_INDEX_SQL = sql`case ${I.priority} when 'highest' then 0 when 'hi
 function sortOrder(sort: IssueSort): SQL[] {
   switch (sort) {
     case "created":
-      return [desc(I.createdAt), desc(I.id)];
+      return [sql`${ms(I.createdAt)} desc`, desc(I.id)];
     case "created-asc":
-      return [asc(I.createdAt), asc(I.id)];
+      return [sql`${ms(I.createdAt)} asc`, asc(I.id)];
     case "due":
-      return [sql`${I.dueDate} asc nulls last`, desc(I.updatedAt), desc(I.id)];
+      return [sql`${I.dueDate} asc nulls last`, sql`${ms(I.updatedAt)} desc`, desc(I.id)];
     case "priority":
-      return [sql`${PRIORITY_INDEX_SQL} asc`, desc(I.updatedAt), desc(I.id)];
+      return [sql`${PRIORITY_INDEX_SQL} asc`, sql`${ms(I.updatedAt)} desc`, desc(I.id)];
     case "rank":
       return [desc(I.rank), desc(I.id)];
     case "updated":
-      return [desc(I.updatedAt), desc(I.id)];
+      return [sql`${ms(I.updatedAt)} desc`, desc(I.id)];
   }
 }
 
@@ -404,17 +406,17 @@ function sortOrder(sort: IssueSort): SQL[] {
 function cursorCondition(sort: IssueSort, cursor: IssueCursorData): SQL {
   switch (sort) {
     case "created":
-      return sql`(${I.createdAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+      return sql`(${ms(I.createdAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
     case "created-asc":
-      return sql`(${I.createdAt}, ${I.id}) > (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+      return sql`(${ms(I.createdAt)}, ${I.id}) > (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
     case "updated":
-      return sql`(${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+      return sql`(${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
     case "due":
       return cursor.due === null
-        ? sql`(${I.dueDate} is null and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
-        : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`;
+        ? sql`(${I.dueDate} is null and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
+        : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`;
     case "priority":
-      return sql`(${PRIORITY_INDEX_SQL} > ${cursor.prio ?? 2} or (${PRIORITY_INDEX_SQL} = ${cursor.prio ?? 2} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`;
+      return sql`(${PRIORITY_INDEX_SQL} > ${cursor.prio ?? 2} or (${PRIORITY_INDEX_SQL} = ${cursor.prio ?? 2} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`;
     case "rank":
       return cursor.rank === null
         ? sql`(${I.rank} is not null or (${I.rank} is null and ${I.id} < ${cursor.id}))`

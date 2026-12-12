@@ -289,6 +289,12 @@ scope + URL-persisted filters + saved views (`a0e171f`), A10 full saved views
   triage fields/settings, watch reasons). Biome/tsc/i18n clean, 790 Vitest
   tests green, build compiled, targeted Playwright (board-dnd, palette,
   sprint-cycle) green; each item browser-verified where UI changed.
+  A post-implementation review patch is included: bulk error messages are
+  sanitized, clone watch reasons no longer copy reporter/assignee onto the
+  wrong people, cursor paging truncates to milliseconds so rows sharing one
+  instant are not skipped, triage items stay out of regular lists/search
+  until accepted, and triage decline/merge archive under issue:edit rights
+  (archive first, so a refusal changes nothing).
 
 The shared foundations later tracks build on: realtime notifications,
 honest pagination, bulk editing and complete saved views. Listed in

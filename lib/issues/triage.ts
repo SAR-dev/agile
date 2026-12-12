@@ -53,8 +53,9 @@ export async function acceptTriage(ctx: Ctx, workspaceId: string, key: string) {
 
 export async function declineTriage(ctx: Ctx, workspaceId: string, key: string): Promise<{ id: string; key: string }> {
   const { issue, project } = await triageIssue(ctx, workspaceId, key);
+  // Archive first: if it is refused nothing has changed, instead of the issue being silently accepted.
+  await archive(ctx, workspaceId, key, { action: "issue:edit" });
   await db.update(I).set({ inTriage: false }).where(eq(I.id, issue.id));
-  await archive(ctx, workspaceId, key);
   return { id: issue.id, key: formatIssueKey(project.key, issue.number) };
 }
 
@@ -71,8 +72,8 @@ export async function mergeTriageDuplicate(
   const source = formatIssueKey(project.key, issue.number);
   if (target === source) throw new ValidationError("An issue cannot be a duplicate of itself", { targetKey: "invalid" });
   await linkIssue(ctx, workspaceId, source, target, "duplicates");
+  await archive(ctx, workspaceId, source, { action: "issue:edit" });
   await db.update(I).set({ inTriage: false }).where(eq(I.id, issue.id));
-  await archive(ctx, workspaceId, source);
   return { sourceKey: source, targetKey: target };
 }
 

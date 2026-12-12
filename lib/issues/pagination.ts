@@ -6,6 +6,9 @@
  * read model / search service.
  */
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export type IssueSort = "updated" | "created" | "created-asc" | "due" | "priority" | "rank";
 
 export const ISSUE_SORTS: readonly IssueSort[] = ["updated", "created", "created-asc", "due", "priority", "rank"];
@@ -66,14 +69,14 @@ export function encodeIssueCursor(data: IssueCursorData): string {
 export function decodeIssueCursor(raw: string, expectedSort: IssueSort): IssueCursorData | null {
   try {
     const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<string, unknown>;
-    if (parsed.s !== expectedSort || typeof parsed.id !== "string") return null;
+    if (parsed.s !== expectedSort || typeof parsed.id !== "string" || !UUID_RE.test(parsed.id)) return null;
     const base: IssueCursorData = { s: expectedSort, id: parsed.id };
     if (sortNeedsTs(expectedSort)) {
       if (typeof parsed.ts !== "string" || Number.isNaN(Date.parse(parsed.ts))) return null;
       base.ts = parsed.ts;
     }
     if (expectedSort === "due") {
-      if (parsed.due !== null && typeof parsed.due !== "string") return null;
+      if (parsed.due !== null && (typeof parsed.due !== "string" || !DATE_RE.test(parsed.due))) return null;
       base.due = parsed.due as string | null;
     }
     if (expectedSort === "rank") {

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
@@ -23,8 +24,15 @@ describe("cursor codec", () => {
     expect(decodeIssueCursor(updated, "created")).toBeNull();
     expect(decodeIssueCursor("not-a-cursor!!", "updated")).toBeNull();
     expect(decodeIssueCursor("", "updated")).toBeNull();
+    const badId = encodeIssueCursor({ s: "updated", id: "not-a-uuid", ts: "2026-12-11T10:00:00.000Z" });
+    expect(decodeIssueCursor(badId, "updated")).toBeNull();
 
-    const due = encodeIssueCursor({ s: "due", id: "x", ts: "2026-12-11T10:00:00.000Z", due: null });
+    const due = encodeIssueCursor({
+      s: "due",
+      id: "22222222-2222-4222-8222-222222222222",
+      ts: "2026-12-11T10:00:00.000Z",
+      due: null,
+    });
     expect(decodeIssueCursor(due, "due")?.due).toBeNull();
   });
 
@@ -131,5 +139,53 @@ describe("listIssuesPage (A2b)", () => {
     const outsider = await createUser({ name: "Outsider" });
     const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
     await expect(listIssuesPage(outsiderCtx, s.workspace.id, "ENG", { sort: "updated" })).rejects.toThrow("Not found");
+  });
+});
+
+describe("pagination with identical microsecond timestamps", () => {
+  beforeEach(async () => {
+    await resetTestDb();
+  });
+
+  it.each(["updated", "created"] as const)("pages every row exactly once when many rows share one %s instant", async (sort) => {
+    const owner = await createUser({ name: "Owner" });
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
+    const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+    await ensureDefaultStatuses(workspace.id);
+    await ensureDefaultTypes(workspace.id);
+    const status = await defaultStatus(workspace.id);
+    const type = await defaultType(workspace.id);
+    // One transaction's now() gives every imported row the same microsecond instant.
+    const instant = sql`'2026-12-10T10:00:00.123456Z'::timestamptz`;
+    const ids: string[] = [];
+    for (let n = 1; n <= 7; n += 1) {
+      const [row] = await db
+        .insert(I)
+        .values({
+          projectId: project.id,
+          number: n,
+          typeId: type.id,
+          title: `T${n}`,
+          statusId: status.id,
+          reporterId: owner.id,
+          rank: `a${n}`,
+          createdAt: instant as never,
+          updatedAt: instant as never,
+        })
+        .returning();
+      if (!row) throw new Error("fixture failed");
+      ids.push(row.id);
+    }
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let guard = 0; guard < 10; guard += 1) {
+      const page = await listIssuesPage(ctx, workspace.id, "ENG", { sort, limit: 3, cursor });
+      seen.push(...page.items.map((item) => item.id));
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    expect([...seen].sort()).toEqual([...ids].sort());
   });
 });

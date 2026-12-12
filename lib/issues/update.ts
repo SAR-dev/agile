@@ -227,8 +227,14 @@ export async function setStatus(ctx: Ctx, workspaceId: string, key: string, stat
   return update(ctx, workspaceId, key, { status });
 }
 
-export async function archive(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
-  const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:delete");
+export async function archive(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  /** Triage decline/merge only needs edit rights; ordinary deletes keep the stricter rule. */
+  options: { action?: "issue:delete" | "issue:edit" } = {},
+): Promise<IssueDetail> {
+  const { issue, project } = await issueByKey(ctx, workspaceId, key, options.action ?? "issue:delete");
   const detail = await buildDetail(ctx, workspaceId, issue);
   const actor = await one(db.select({ name: U.name }).from(U).where(eq(U.id, ctx.userId)).limit(1));
   await db.transaction(async (tx) => {

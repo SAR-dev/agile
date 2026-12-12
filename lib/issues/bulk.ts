@@ -1,4 +1,4 @@
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
@@ -36,6 +36,13 @@ const CHANGE_KEYS = [
   "labelIds",
   "customFields",
 ] as const;
+
+/** Known app errors keep their message; anything unexpected (SQL, runtime) is reported generically. */
+function bulkFailureMessage(error: unknown): string {
+  if (error instanceof NotFoundError) return "not_found";
+  if (error instanceof ForbiddenError || error instanceof ValidationError || error instanceof ConflictError) return error.message;
+  return "failed";
+}
 
 /**
  * Server bulk endpoint core (A5): applies one change to many issues of a
@@ -78,7 +85,7 @@ export async function bulkUpdateIssues(
       results.push({
         key,
         status: "failed",
-        message: error instanceof NotFoundError ? "not_found" : error instanceof Error ? error.message : "failed",
+        message: bulkFailureMessage(error),
       });
     }
   }

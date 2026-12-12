@@ -58,12 +58,16 @@ export async function cloneIssue(ctx: Ctx, workspaceId: string, key: string): Pr
     watcherIds: source.watchers.map((watcher) => watcher.id),
   });
 
-  // Preserve why each watcher watches (F5): create() applies its own
-  // reporter/assignee/manual attribution, so copy the source reasons over.
+  // Preserve why each watcher watches (F5), but reporter/assignee describe the
+  // *source* issue: on the clone the cloner is the reporter and create() already
+  // attributed assignee/reporter correctly, so only copy reasons that stay true
+  // (mentioned/commenter/manual) and leave everyone else's attribution alone.
   for (const watcher of source.watchers) {
+    if (watcher.id === ctx.userId || watcher.id === created.assignee?.id) continue;
+    const reason = watcher.reason === "reporter" || watcher.reason === "assignee" ? "manual" : watcher.reason;
     await db
       .update(IW)
-      .set({ reason: watcher.reason })
+      .set({ reason })
       .where(and(eq(IW.issueId, created.id), eq(IW.userId, watcher.id)));
   }
 

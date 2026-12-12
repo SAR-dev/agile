@@ -7,6 +7,7 @@ import { sprints as S } from "@/db/schema/sprints";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
+import { ms } from "@/lib/issues/cursor-sql";
 import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
@@ -172,7 +173,7 @@ export async function globalSearch(
   const filters = input.filters ?? {};
   const owner = isOwnerIn(ctx, workspaceId);
 
-  const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
+  const issueConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt), eq(I.inTriage, false)];
   // Restricted projects (Phase 11) stay invisible to unlisted members.
   if (!owner) {
     issueConditions.push(
@@ -200,18 +201,19 @@ export async function globalSearch(
     const cursor = decodeIssueCursor(input.cursor, effectiveSort);
     if (!cursor) throw new ValidationError("Invalid pagination cursor", { cursor: "invalid" });
     const prioExpr = sql`case ${I.priority} when 'highest' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'lowest' then 4 else 2 end`;
-    if (effectiveSort === "updated") issueConditions.push(sql`(${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
+    if (effectiveSort === "updated")
+      issueConditions.push(sql`(${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
     else if (effectiveSort === "created")
-      issueConditions.push(sql`(${I.createdAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
+      issueConditions.push(sql`(${ms(I.createdAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
     else if (effectiveSort === "due")
       issueConditions.push(
         cursor.due === null
-          ? sql`(${I.dueDate} is null and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
-          : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`,
+          ? sql`(${I.dueDate} is null and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
+          : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`,
       );
     else if (effectiveSort === "priority")
       issueConditions.push(
-        sql`(${prioExpr} > ${cursor.prio ?? 2} or (${prioExpr} = ${cursor.prio ?? 2} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`,
+        sql`(${prioExpr} > ${cursor.prio ?? 2} or (${prioExpr} = ${cursor.prio ?? 2} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`,
       );
   }
 
@@ -228,19 +230,19 @@ export async function globalSearch(
   const issueOrder =
     effectiveSort === null
       ? text
-        ? [issueRankSql(text), desc(I.updatedAt)]
-        : [desc(I.updatedAt)]
+        ? [issueRankSql(text), sql`${ms(I.updatedAt)} desc`]
+        : [sql`${ms(I.updatedAt)} desc`]
       : effectiveSort === "created"
-        ? [desc(I.createdAt), desc(I.id)]
+        ? [sql`${ms(I.createdAt)} desc`, desc(I.id)]
         : effectiveSort === "due"
-          ? [sql`${I.dueDate} asc nulls last`, desc(I.updatedAt), desc(I.id)]
+          ? [sql`${I.dueDate} asc nulls last`, sql`${ms(I.updatedAt)} desc`, desc(I.id)]
           : effectiveSort === "priority"
             ? [
                 sql`case ${I.priority} when 'highest' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'lowest' then 4 else 2 end asc`,
-                desc(I.updatedAt),
+                sql`${ms(I.updatedAt)} desc`,
                 desc(I.id),
               ]
-            : [desc(I.updatedAt), desc(I.id)];
+            : [sql`${ms(I.updatedAt)} desc`, desc(I.id)];
   const issueLimit = limitOf(input.issueLimit, 20);
   const pageOrder = q ? [pageRankSql(q), desc(PG.updatedAt)] : [desc(PG.updatedAt)];
 

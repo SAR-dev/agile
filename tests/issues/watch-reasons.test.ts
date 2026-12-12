@@ -108,6 +108,14 @@ describe("watch reasons (F5)", () => {
     }
   });
 
+  it("clone by another user makes the cloner the reporter and demotes the old reporter to manual", async () => {
+    const s = await setup();
+    const created = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Cloned by member", type: "task" });
+    const cloned = await cloneIssue(s.ctxFor(s.member.id), s.workspace.id, created.key);
+    expect(reasonOf(cloned, s.member.id)).toBe("reporter");
+    expect(reasonOf(cloned, s.owner.id)).toBe("manual");
+  });
+
   it("rows inserted without a reason default to manual", async () => {
     const s = await setup();
     const created = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Legacy row", type: "task" });
