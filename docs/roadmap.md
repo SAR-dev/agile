@@ -1,15 +1,12 @@
 # Roadmap: closing the Jira/Confluence gaps, phase by phase
 
-Everything on the original gap list has shipped except real-time co-editing (see the appendix
-for what landed, phase by phase). What remains is one bulk:
+Everything on the original gap list has shipped except real-time co-editing. The appendix records what landed, phase by phase. What remains is one bulk:
 
 ## Bulk A — real-time co-editing (Phase 13, spike-gated)
 
 ### Phase 13 — Real-time co-editing (XL, spike first)
 
-The largest item. Start with a time-boxed spike behind an env flag, not a big-bang migration.
-Its prerequisites have shipped: the wiki macro/embed nodes (Phase 9) are in the shared extension
-list, and per-page ACLs (Phase 10) can authorize socket joins.
+This is the largest item on the list. Start with a time-boxed spike behind an env flag, not a big-bang migration. Its prerequisites have shipped: the wiki macro/embed nodes (Phase 9) are in the shared extension list, and per-page ACLs (Phase 10) can authorize socket joins.
 
 - Yjs documents per wiki page served by a Hocuspocus-style WebSocket service added to
   `docker/docker-compose.yml` (new public path through Caddy; updates `decisions.md`'s
@@ -19,13 +16,13 @@ list, and per-page ACLs (Phase 10) can authorize socket joins.
 - Presence (cursors/selections) in v1; issue descriptions stay explicit-save (the shared
   `IssueView` draft model is unchanged). `localStorage` wiki drafts are replaced by the shared
   doc for pages opened in co-editing mode.
-- Gate: spike must prove (a) Caddy WS routing + auth handshake with the session cookie,
-  (b) permission checks on join (page ACL from Phase 10), (c) snapshot fidelity for panels/
+- Gate: the spike must prove (a) Caddy WS routing + auth handshake with the session cookie,
+  (b) permission checks on join (page ACL from Phase 10), and (c) snapshot fidelity for panels/
   tables/embeds, before any production rollout.
 
 ## Explicitly not planned
 
-Recorded here so they are not re-litigated per phase (see `docs/decisions.md`):
+These are recorded here so they are not re-litigated per phase (see `docs/decisions.md`):
 
 - **Public signup** — invite-only stays.
 - **Dark mode** — light Warm Paper stays the only theme.
@@ -35,6 +32,8 @@ Recorded here so they are not re-litigated per phase (see `docs/decisions.md`):
 - **Third-party plugin marketplace** — Phases 7–8 (API/webhooks) are the extension points.
 
 ## Appendix: shipped phases
+
+This appendix is a record, not a plan. It keeps the original phase notes so you can see what shipped and which migrations and files each phase introduced.
 
 _Shipped on the `roadmap` branch and merged to `main`; release tag recorded once cut._
 

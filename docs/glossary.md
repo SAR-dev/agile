@@ -1,6 +1,8 @@
 # Glossary
 
-Plain-language meanings for the words used in the app and in the other documents. If a term here does not match what you see in the app, please tell a maintainer so this page can be fixed.
+Plain-language meanings for the words used in the app and in the other
+documents. If a term here does not match what you see in the app, please tell
+a maintainer so this page can be fixed.
 
 ## Work and planning
 
@@ -52,6 +54,14 @@ Plain-language meanings for the words used in the app and in the other documents
 | **Project lead / viewer**           | Per-project roles on a restricted project: leads administer the project, members do the work, viewers only look. Unrestricted projects behave as before for every workspace member.                                                                                                                             |
 | **API token**                       | A secret a workspace owner creates for scripts to use the REST API. It belongs to one workspace, carries read or read-write scopes, is shown once, and can be revoked instantly.                                                                                                                                |
 
+## Notifications
+
+| Term                    | Meaning                                                                                                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **In-app notification** | A message in the bell and inbox inside the app. It appears as soon as the server pushes it, or within 60 seconds at the latest.                                                           |
+| **Email digest**        | One batched email at 08:00 in your timezone instead of a separate email for each event. Choose it under **Account → Notifications**; `notifications.md` explains the details.             |
+| **Live update (SSE)**   | A one-way connection from the server to your browser (Server-Sent Events). It lets the bell update without reloading. If it drops, the 60-second poll catches up. See `notifications.md`. |
+
 ## Running the app
 
 | Term                      | Meaning                                                                                                                                                                 |
@@ -72,7 +82,9 @@ Plain-language meanings for the words used in the app and in the other documents
 
 ## Japanese terms
 
-The Japanese UI uses these terms, aligned with Atlassian's Japanese terms so people migrating from Jira and Confluence recognise them. A later review can refine the list.
+The Japanese UI uses these terms, aligned with Atlassian's Japanese terms so
+people migrating from Jira and Confluence recognise them. A later review can
+refine the list.
 
 | English        | Japanese             | English                   | Japanese         |
 | -------------- | -------------------- | ------------------------- | ---------------- |

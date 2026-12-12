@@ -1,3 +1,4 @@
+import { Cog, Database, Globe, HardDrive, Mail, Server, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
@@ -199,6 +200,82 @@ export function PlatformPreview() {
         <Lozenge>{t("platform.ruleCondition")}</Lozenge>
         <span className="text-muted-foreground">→</span>
         <Lozenge tone="done">{t("platform.ruleThen")}</Lozenge>
+      </div>
+    </div>
+  );
+}
+
+/** Decorative deployment sketch: browser → Caddy → app → data services. */
+export function StackPreview() {
+  const t = useTranslations("landing");
+  const services = [
+    { icon: Database, key: "database" },
+    { icon: HardDrive, key: "storage" },
+    { icon: Cog, key: "worker" },
+  ] as const;
+  return (
+    <div aria-hidden="true" className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card p-4">
+      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs">
+        <Globe className="size-4 text-primary" />
+        {t("selfHosting.diagram.browser")}
+      </div>
+      <div className="h-3 w-px bg-border" />
+      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+        <ShieldCheck className="size-4 text-primary" />
+        {t("selfHosting.diagram.edge")}
+      </div>
+      <div className="h-3 w-px bg-border" />
+      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary-subtle px-3 py-2 text-xs font-medium text-primary-strong">
+        <Server className="size-4" />
+        {t("selfHosting.diagram.app")}
+      </div>
+      <div className="grid w-full grid-cols-3 gap-2 pt-1">
+        {services.map(({ icon: Icon, key }) => (
+          <div
+            key={key}
+            className="flex flex-col items-center gap-1 rounded-md border border-border bg-muted px-2 py-2 text-center text-[11px]"
+          >
+            <Icon className="size-3.5 text-rail-foreground" />
+            {t(`selfHosting.diagram.${key}`)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Decorative sign-in sketch: emailed code, then an optional 2FA step. */
+export function AccessPreview() {
+  const t = useTranslations("landing");
+  return (
+    <div aria-hidden="true" className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Mail className="size-3.5" />
+        {t("access.preview.email")}
+      </div>
+      <div className="mt-3 flex gap-1.5">
+        {["4", "8", "2", "0", "7", "1"].map((digit) => (
+          <span
+            key={digit}
+            className="flex h-9 flex-1 items-center justify-center rounded-md border border-border bg-background font-mono text-sm"
+          >
+            {digit}
+          </span>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+        <ShieldCheck className="size-3.5 text-primary" />
+        {t("access.preview.twoFactor")}
+      </div>
+      <div className="mt-2 flex gap-1.5">
+        {["1", "9", "3"].map((digit) => (
+          <span key={digit} className="flex h-7 w-9 items-center justify-center rounded-md border border-border bg-muted font-mono text-xs">
+            {digit}
+          </span>
+        ))}
+      </div>
+      <div className="mt-4 flex h-8 items-center justify-center rounded-md bg-primary text-xs font-medium text-primary-foreground">
+        {t("access.preview.submit")}
       </div>
     </div>
   );

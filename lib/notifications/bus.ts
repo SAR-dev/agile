@@ -6,8 +6,8 @@ import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { notificationEmail } from "@/emails";
 import { resolveLocale } from "@/i18n/resolve";
-import { sendNotificationEmail } from "@/lib/email";
-import { env } from "@/lib/env";
+import { sendNotificationEmail, sendRawEmail } from "@/lib/email";
+import { env, sessionDatabaseUrl } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
 import { notificationDetails, notificationMessage } from "./email-details";
@@ -48,7 +48,19 @@ function allOf(...conditions: SQL[]): SQL {
 /** Shared by immediate notifications and the scheduled digest. */
 export async function enqueueEmail(data: EmailJobData): Promise<void> {
   try {
-    if (!boss) boss = new PgBoss(env.DATABASE_URL);
+    if (env.JOB_DISPATCH === "sweep") {
+      // Serverless mode: send directly from this process (digest rows are
+      // already claimed by sendDailyDigests before they reach here).
+      await sendRawEmail(data.to, { subject: data.subject, text: data.text, html: data.html });
+      if (data.notificationId) {
+        await db
+          .update(notifications)
+          .set({ emailedAt: now(), emailPending: false })
+          .where(and(eq(notifications.id, data.notificationId), isNull(notifications.emailedAt)));
+      }
+      return;
+    }
+    if (!boss) boss = new PgBoss(sessionDatabaseUrl);
     await boss.start();
     await boss.send("email.send", data);
   } catch (error) {
@@ -109,6 +121,9 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
   const batched =
     (settings?.digest ?? "off") === "daily" || (input.type === "commented" && emailEnabled && (await isHeavyWatcher(input.userId)));
   if (!created || !emailEnabled || batched) return;
+  // Sweep mode: the row stays email_pending for the /api/jobs/email-catchup
+  // cron, which replays pending rows exactly like the worker catch-up pass.
+  if (env.JOB_DISPATCH === "sweep") return;
 
   const [row] = await notificationDetails(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
   if (!row) return;

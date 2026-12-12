@@ -2,6 +2,12 @@ import { ensureNotificationListener, subscribeNotifications } from "@/lib/notifi
 import { getCtx } from "@/lib/permissions/ctx";
 
 /**
+ * Long-lived stream: cap the function so serverless platforms reclaim it
+ * periodically (EventSource reconnects; the bell also poll-refetches).
+ */
+export const maxDuration = 60;
+
+/**
  * Per-user realtime notification stream (B2): Server-Sent Events carrying
  * only "something changed for you" pings — clients refetch through the
  * authorized server actions, so stream payloads never contain content.
