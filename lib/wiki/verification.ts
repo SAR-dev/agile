@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, lte, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
@@ -81,7 +81,8 @@ export async function setPageOwner(
       throw new ValidationError("Owner must be able to view this page", { ownerId: "cannot_view_page" });
     }
   }
-  await db.update(pages).set({ ownerId, updatedAt: now() }).where(eq(pages.id, page.id));
+  // Ownership is metadata: do not touch updatedAt, or reassigning would reset the stale-content clock (C2).
+  await db.update(pages).set({ ownerId }).where(eq(pages.id, page.id));
   return { ownerId };
 }
 
@@ -114,7 +115,7 @@ export async function clearPageVerification(ctx: Ctx, workspaceId: string, space
   const { space, memberAccess } = await loadSpaceRow(ctx, workspaceId, spaceKey);
   const isSpaceAdmin = can(ctx, "space:access", { workspaceId, space: spaceResource(space, memberAccess) });
   if (page.ownerId !== ctx.userId && !isSpaceAdmin) throw new ForbiddenError("Forbidden");
-  await db.update(pages).set({ verifiedById: null, verifiedAt: null, reviewDueOn: null, updatedAt: now() }).where(eq(pages.id, page.id));
+  await db.update(pages).set({ verifiedById: null, verifiedAt: null, reviewDueOn: null }).where(eq(pages.id, page.id));
 }
 
 export async function administeredSpaceIds(ctx: Ctx, workspaceId: string): Promise<string[]> {
@@ -161,7 +162,7 @@ export async function listReviewQueue(ctx: Ctx, workspaceId: string, spaceKey?: 
         inArray(pages.spaceId, spaceIds),
         isNull(pages.deletedAt),
         isNull(pages.archivedAt),
-        or(lte(pages.reviewDueOn, today), and(isNull(pages.verifiedAt), lte(pages.updatedAt, staleBefore))),
+        or(lt(pages.reviewDueOn, today), and(isNull(pages.verifiedAt), lte(pages.updatedAt, staleBefore))),
       ),
     )
     .orderBy(asc(pages.reviewDueOn), desc(pages.updatedAt))

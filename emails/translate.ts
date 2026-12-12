@@ -40,6 +40,9 @@ const VERB_KEYS: Record<string, string> = {
   commented: "verbs.commented",
   status_changed: "verbs.status_changed",
   page_commented: "verbs.page_commented",
+  page_review_due: "verbs.page_review_due",
+  page_published: "verbs.page_published",
+  page_updated: "verbs.page_updated",
   due_soon: "verbs.due_soon",
   role_changed: "verbs.role_changed",
 };

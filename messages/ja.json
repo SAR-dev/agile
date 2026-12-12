@@ -2638,6 +2638,9 @@
         "commented": "課題にコメントしました",
         "status_changed": "課題のステータスを変更しました",
         "page_commented": "ページにコメントしました",
+        "page_review_due": "レビュー期限のページを通知しました",
+        "page_published": "ページを公開しました",
+        "page_updated": "ページを更新しました",
         "other": "通知しました",
         "due_soon": "担当課題の期限が近づいています",
         "role_changed": "プロジェクトでのあなたの役割を変更しました"
@@ -2658,6 +2661,9 @@
         "commented": "課題にコメントしました",
         "status_changed": "課題のステータスを変更しました",
         "page_commented": "ページにコメントしました",
+        "page_review_due": "レビュー期限のページを通知しました",
+        "page_published": "ページを公開しました",
+        "page_updated": "ページを更新しました",
         "other": "通知しました"
       },
       "fallbackTarget": "更新",

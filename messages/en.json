@@ -2638,6 +2638,9 @@
         "commented": "commented on",
         "status_changed": "changed the status of",
         "page_commented": "commented on your wiki page",
+        "page_review_due": "asked for a review of",
+        "page_published": "published",
+        "page_updated": "updated",
         "other": "updated",
         "due_soon": "has an issue due soon",
         "role_changed": "changed your project role in"
@@ -2658,6 +2661,9 @@
         "commented": "commented on",
         "status_changed": "changed the status of",
         "page_commented": "commented on your wiki page",
+        "page_review_due": "asked for a review of",
+        "page_published": "published",
+        "page_updated": "updated",
         "other": "updated"
       },
       "fallbackTarget": "update",
