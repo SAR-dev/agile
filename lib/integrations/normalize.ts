@@ -1,4 +1,4 @@
-import { extractIssueKeys } from "@/lib/devlinks/keys";
+import { extractBranchKeys, extractIssueKeys, MAX_KEYS_PER_OBJECT } from "@/lib/devlinks/keys";
 import type { DevLinkKind, DevLinkState } from "@/lib/devlinks/service";
 import type { IntegrationProvider } from "./providers";
 
@@ -34,8 +34,15 @@ const num = (value: unknown): number | null => (typeof value === "number" && Num
 const arr = (value: unknown): Rec[] => (Array.isArray(value) ? value.map((entry) => rec(entry)) : []);
 const bool = (value: unknown): boolean => value === true;
 
-function linksForKeys(base: Omit<NormalizedDevLink, "issueKey">, texts: readonly (string | null | undefined)[]): NormalizedDevLink[] {
-  return extractIssueKeys(texts).map((issueKey) => ({ ...base, issueKey }));
+type Trail = { branches?: readonly (string | null | undefined)[]; texts?: readonly (string | null | undefined)[] };
+
+/** Keys from branch names (case-insensitive) first, then strict keys from titles/bodies/messages. */
+function keysFor(trail: Trail): string[] {
+  return [...new Set([...extractBranchKeys(trail.branches ?? []), ...extractIssueKeys(trail.texts ?? [])])].slice(0, MAX_KEYS_PER_OBJECT);
+}
+
+function linksForKeys(base: Omit<NormalizedDevLink, "issueKey">, trail: Trail): NormalizedDevLink[] {
+  return keysFor(trail).map((issueKey) => ({ ...base, issueKey }));
 }
 
 function prState(fields: { merged: boolean; state: string | null; draft: boolean }): DevLinkState {
@@ -58,7 +65,7 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
   const number = num(pr.number);
   const externalId = num(pr.id) !== null ? String(pr.id) : number !== null ? `${str(repository.full_name) ?? provider}#${number}` : null;
   if (!externalId) return null;
-  const trail = [str(head.ref), str(pr.title), str(pr.body)];
+  const trail: Trail = { branches: [str(head.ref)], texts: [str(pr.title), str(pr.body)] };
   const mappedAction = merged
     ? "merged"
     : action === "ready_for_review"
@@ -71,7 +78,7 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
   return {
     provider,
     action: mappedAction,
-    issueKeys: extractIssueKeys(trail),
+    issueKeys: keysFor(trail),
     devLinks: linksForKeys(
       {
         kind: "pr",
@@ -86,13 +93,60 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
   };
 }
 
-function pushEvent(provider: IntegrationProvider, payload: Rec, kind: "commit" | "branch"): NormalizedEvent | null {
-  const commits = arr(payload.commits);
+const ZERO_SHA = /^0+$/;
+
+/** Branch name from a push (`refs/heads/x`) or a create event (bare name + `ref_type: "branch"`). */
+function branchFromRef(payload: Rec): string | null {
   const ref = str(payload.ref);
-  const branchName = ref?.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
+  if (!ref) return null;
+  if (ref.startsWith("refs/heads/")) return ref.slice("refs/heads/".length) || null;
+  if (ref.startsWith("refs/")) return null;
+  return str(payload.ref_type) === "branch" ? ref : null;
+}
+
+function repoIdentity(payload: Rec): { name: string | null; webUrl: string | null } {
   const repository = rec(payload.repository);
+  const project = rec(payload.project);
+  return {
+    name: str(repository.full_name) ?? str(project.path_with_namespace),
+    webUrl: str(repository.html_url) ?? str(project.web_url),
+  };
+}
+
+function branchUrl(provider: IntegrationProvider, webUrl: string | null, branch: string): string | null {
+  if (!webUrl) return null;
+  const path = branch.split("/").map(encodeURIComponent).join("/");
+  if (provider === "gitlab") return `${webUrl}/-/tree/${path}`;
+  if (provider === "gitea" || provider === "forgejo") return `${webUrl}/src/branch/${path}`;
+  return `${webUrl}/tree/${path}`;
+}
+
+/**
+ * Push and branch-create deliveries. The pushed branch is linked from its
+ * name whenever that names an issue key (GitLab has no create event, and
+ * commit messages often omit the key), alongside any commits that name one.
+ */
+function pushEvent(provider: IntegrationProvider, payload: Rec, fromCreateEvent: boolean): NormalizedEvent | null {
+  if (bool(payload.deleted) || ZERO_SHA.test(str(payload.after) ?? "")) return null;
+  const branch = branchFromRef(payload);
+  const repo = repoIdentity(payload);
   const links: NormalizedDevLink[] = [];
-  for (const commit of commits) {
+  if (branch) {
+    links.push(
+      ...linksForKeys(
+        {
+          kind: "branch",
+          externalId: `${repo.name ?? provider}:${branch}`,
+          title: branch,
+          url: branchUrl(provider, repo.webUrl, branch),
+          state: "active",
+          detail: { branch },
+        },
+        { branches: [branch] },
+      ),
+    );
+  }
+  for (const commit of arr(payload.commits)) {
     const sha = str(commit.id);
     const message = str(commit.message);
     if (!sha || !message) continue;
@@ -108,30 +162,14 @@ function pushEvent(provider: IntegrationProvider, payload: Rec, kind: "commit" |
           state: "success",
           detail: { sha: sha.slice(0, 7), author: str(author.username) ?? str(author.name) ?? undefined },
         },
-        [message],
-      ),
-    );
-  }
-  if (links.length === 0 && kind === "branch" && branchName) {
-    const repoUrl = str(repository.html_url);
-    links.push(
-      ...linksForKeys(
-        {
-          kind: "branch",
-          externalId: `${str(repository.full_name) ?? provider}:${branchName}`,
-          title: branchName,
-          url: repoUrl ? `${repoUrl}/tree/${branchName}` : null,
-          state: "active",
-          detail: { branch: branchName },
-        },
-        [branchName],
+        { texts: [message] },
       ),
     );
   }
   if (links.length === 0) return null;
   return {
     provider,
-    action: kind === "branch" ? "created" : "push",
+    action: fromCreateEvent ? "created" : "push",
     issueKeys: [...new Set(links.map((link) => link.issueKey))],
     devLinks: links,
   };
@@ -154,22 +192,27 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
         ? "draft"
         : "open";
   const rawAction = str(attrs.action) ?? "update";
+  const changes = rec(payload.changes);
+  const draftChange = rec(changes.draft ?? changes.work_in_progress);
+  const draftCleared = draftChange.previous === true && draftChange.current === false;
   const action = merged
     ? "merged"
-    : rawAction === "open"
-      ? "opened"
-      : rawAction === "close"
-        ? "closed"
-        : rawAction === "update"
-          ? "synchronized"
-          : rawAction;
-  const trail = [str(attrs.source_branch), title, str(attrs.description)];
+    : draftCleared
+      ? "ready"
+      : rawAction === "open"
+        ? "opened"
+        : rawAction === "close"
+          ? "closed"
+          : rawAction === "update"
+            ? "synchronized"
+            : rawAction;
+  const trail: Trail = { branches: [str(attrs.source_branch)], texts: [title, str(attrs.description)] };
   const webUrl = str(attrs.url) ?? (str(project.web_url) ? `${project.web_url}/-/merge_requests/${iid}` : null);
   const user = rec(payload.user);
   return {
     provider: "gitlab",
     action,
-    issueKeys: extractIssueKeys(trail),
+    issueKeys: keysFor(trail),
     devLinks: linksForKeys(
       {
         kind: "mr",
@@ -184,16 +227,37 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
   };
 }
 
-function checksFailed(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
-  const check = rec(payload.check_run);
-  if (str(payload.action) !== "completed" || str(check.conclusion) !== "failure") return null;
-  const texts: (string | null)[] = [];
-  for (const pr of arr(check.pull_requests)) {
-    texts.push(str(pr.title), str(pr.body), str(rec(pr.head).ref));
-  }
-  const issueKeys = extractIssueKeys(texts);
+function failedChecks(provider: IntegrationProvider, trail: Trail): NormalizedEvent | null {
+  const issueKeys = keysFor(trail);
   if (issueKeys.length === 0) return null;
   return { provider, action: "checks_failed", issueKeys, devLinks: [] };
+}
+
+/**
+ * GitHub `check_run` failures. Real payloads list pull requests with head
+ * refs only (no title/body), so the suite's head branch is read as well.
+ */
+function checkRunFailed(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
+  const check = rec(payload.check_run);
+  if (str(payload.action) !== "completed" || str(check.conclusion) !== "failure") return null;
+  const branches: (string | null)[] = [];
+  const texts: (string | null)[] = [];
+  for (const pr of arr(check.pull_requests)) {
+    branches.push(str(rec(pr.head).ref));
+    texts.push(str(pr.title), str(pr.body));
+  }
+  branches.push(str(rec(check.check_suite).head_branch));
+  return failedChecks(provider, { branches, texts });
+}
+
+/** GitHub commit `status` failures: keys come from the branches the commit heads and its message. */
+function commitStatusFailed(provider: IntegrationProvider, payload: Rec): NormalizedEvent | null {
+  const state = str(payload.state);
+  if (state !== "failure" && state !== "error") return null;
+  return failedChecks(provider, {
+    branches: arr(payload.branches).map((branch) => str(branch.name)),
+    texts: [str(rec(rec(payload.commit).commit).message)],
+  });
 }
 
 /** Normalizes one provider delivery; null when the shape carries nothing linkable. */
@@ -202,9 +266,10 @@ export function normalizeEvent(provider: IntegrationProvider, payload: unknown):
   switch (provider) {
     case "github": {
       if (body.pull_request) return githubStylePr(provider, body);
-      if (body.check_run) return checksFailed(provider, body);
-      if (Array.isArray(body.commits)) return pushEvent(provider, body, "commit");
-      if (str(body.ref_type) === "branch") return pushEvent(provider, body, "branch");
+      if (body.check_run) return checkRunFailed(provider, body);
+      if (typeof body.state === "string" && Array.isArray(body.branches)) return commitStatusFailed(provider, body);
+      if (Array.isArray(body.commits)) return pushEvent(provider, body, false);
+      if (str(body.ref_type) === "branch") return pushEvent(provider, body, true);
       return null;
     }
     case "gitea":
@@ -212,15 +277,14 @@ export function normalizeEvent(provider: IntegrationProvider, payload: unknown):
       if (body.pull_request) return githubStylePr(provider, body);
       if (Array.isArray(body.commits) || body.head_commit) {
         const commits = Array.isArray(body.commits) ? body : { ...body, commits: body.head_commit ? [body.head_commit] : [] };
-        return pushEvent(provider, commits, "commit");
+        return pushEvent(provider, commits, false);
       }
-      if (str(body.ref_type) === "branch") return pushEvent(provider, body, "branch");
+      if (str(body.ref_type) === "branch") return pushEvent(provider, body, true);
       return null;
     }
     case "gitlab": {
       if (str(body.object_kind) === "merge_request") return gitlabMr(body);
-      if (str(body.object_kind) === "push")
-        return pushEvent(provider, body, Array.isArray(body.commits) && body.commits.length > 0 ? "commit" : "branch");
+      if (str(body.object_kind) === "push") return pushEvent(provider, body, false);
       return null;
     }
     case "generic":

@@ -86,12 +86,19 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
   const stamp = now();
   const state: DevLinkState = input.state ?? "unknown";
   return db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(DL)
-      .where(and(eq(DL.provider, input.provider), eq(DL.externalId, input.externalId), eq(DL.issueId, issue.id)))
-      .limit(1);
+    const findExisting = async () => {
+      const [row] = await tx
+        .select()
+        .from(DL)
+        .where(and(eq(DL.provider, input.provider), eq(DL.externalId, input.externalId), eq(DL.issueId, issue.id)))
+        .limit(1);
+      return row;
+    };
+    let existing = await findExisting();
     if (!existing) {
+      // Two deliveries for one PR can arrive together (opened + synchronize).
+      // The loser of the insert race falls through to the update path below
+      // instead of failing on the unique constraint.
       const [created] = await tx
         .insert(DL)
         .values({
@@ -107,24 +114,28 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
           createdBy: input.actorId ?? null,
           lastSeenAt: stamp,
         })
+        .onConflictDoNothing({ target: [DL.provider, DL.externalId, DL.issueId] })
         .returning();
-      if (!created) return null;
-      if (input.actorId) {
-        await tx.insert(issueEvents).values({
-          issueId: issue.id,
-          actorId: input.actorId,
-          type: "dev_link_added",
-          payload: {
-            provider: input.provider,
-            kind: input.kind,
-            externalId: input.externalId,
-            title: input.title,
-            state,
-            url: input.url ?? null,
-          },
-        });
+      if (created) {
+        if (input.actorId) {
+          await tx.insert(issueEvents).values({
+            issueId: issue.id,
+            actorId: input.actorId,
+            type: "dev_link_added",
+            payload: {
+              provider: input.provider,
+              kind: input.kind,
+              externalId: input.externalId,
+              title: input.title,
+              state,
+              url: input.url ?? null,
+            },
+          });
+        }
+        return { link: toView(created, input.issueKey), created: true, changed: true };
       }
-      return { link: toView(created, input.issueKey), created: true, changed: true };
+      existing = await findExisting();
+      if (!existing) return null;
     }
     const changed = existing.state !== state || existing.title !== input.title || (existing.url ?? null) !== (input.url ?? null);
     const [updated] = await tx

@@ -745,6 +745,7 @@
     "chatPresetsTitle": "チャットアプリ",
     "chatPresetUse": "使う",
     "chatPresetHint": "下のURLにプレフィックスを入力します — アプリの受信Webhook URLの残りを貼り付けてください。",
+    "chatPresetTeamsHint": "Teamsの従来のコネクタWebhookを使用します。Microsoftはこれを廃止し、Workflowsへ移行中です。Workflows のURLにはまだ対応していません。",
     "chatPreset": {
       "slack": "Slack",
       "discord": "Discord",

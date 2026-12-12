@@ -153,7 +153,7 @@ export function WebhooksClient({
                 <OptionCard
                   key={preset.id}
                   title={t(`chatPreset.${preset.id}` as "chatPreset.slack")}
-                  description={t("chatPresetHint")}
+                  description={preset.id === "teams" ? `${t("chatPresetHint")} ${t("chatPresetTeamsHint")}` : t("chatPresetHint")}
                   icon={preset.id === "slack" ? Hash : preset.id === "discord" ? MessagesSquare : Users}
                   useLabel={t("chatPresetUse")}
                   onUse={() => {

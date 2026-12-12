@@ -45,8 +45,11 @@ export function signatureMatches(provider: IntegrationProvider, secret: string, 
   }
 }
 
-/** Provider delivery id for receipt dedupe; null when the provider sent none. */
-export function deliveryIdFor(provider: IntegrationProvider, headers: Headers): string | null {
+/**
+ * Provider delivery id for receipt dedupe; null when the provider sent none.
+ * Generic callers may omit the header, so their payload `id` is the fallback.
+ */
+export function deliveryIdFor(provider: IntegrationProvider, headers: Headers, payload?: unknown): string | null {
   switch (provider) {
     case "github":
       return headers.get("x-github-delivery");
@@ -56,7 +59,15 @@ export function deliveryIdFor(provider: IntegrationProvider, headers: Headers): 
       return headers.get("x-gitea-delivery");
     case "forgejo":
       return headers.get("x-forgejo-delivery");
-    case "generic":
-      return headers.get("x-agile-delivery-id") ?? headers.get("idempotency-key");
+    case "generic": {
+      const fromHeader = headers.get("x-agile-delivery-id") ?? headers.get("idempotency-key");
+      if (fromHeader) return fromHeader;
+      const id =
+        typeof payload === "object" && payload !== null && !Array.isArray(payload) ? (payload as Record<string, unknown>).id : null;
+      if ((typeof id === "string" && id.length > 0 && id.length <= 200) || (typeof id === "number" && Number.isFinite(id))) {
+        return `payload:${id}`;
+      }
+      return null;
+    }
   }
 }
