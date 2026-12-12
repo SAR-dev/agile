@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createIssueAction, listIssuesPageAction } from "@/app/actions/issues";
+import { createBaselineAction, createIssueAction, listIssuesPageAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { type BulkFieldOption, BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
@@ -12,7 +12,10 @@ import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from 
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
 import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
@@ -206,6 +209,18 @@ export function IssuesContent({
     replaceParams(params);
   };
   const [createOpen, setCreateOpen] = useState(false);
+  const [snapshotOpen, setSnapshotOpen] = useState(false);
+  const [baselineName, setBaselineName] = useState("");
+  const createSnapshot = async () => {
+    const result = await createBaselineAction({ workspaceId, projectKey, name: baselineName.trim(), params: filterParams });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setSnapshotOpen(false);
+    setBaselineName("");
+    toast.success(t("baselineCreated", { name: result.data.name, count: result.data.itemCount }));
+  };
   const [selected, setSelected] = useState<string[]>([]);
   const { serverSaved, saveStoredFilter, toggleStoredShared, deleteStored } = useSavedFilters({
     workspaceId,
@@ -352,6 +367,9 @@ export function IssuesContent({
         <Button type="button" variant="secondary" disabled={sorted.length === 0} onClick={exportCsv}>
           {t("exportCsv")}
         </Button>
+        <Button type="button" variant="secondary" disabled={sorted.length === 0} onClick={() => setSnapshotOpen(true)}>
+          {t("snapshotBaseline")}
+        </Button>
         <span className="text-xs text-muted-foreground">{t("selectRowHint")}</span>
       </div>
       <FilterBar
@@ -433,6 +451,35 @@ export function IssuesContent({
           loading={loadingMore}
         />
       ) : null}
+      <Dialog open={snapshotOpen} onOpenChange={setSnapshotOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("snapshotBaseline")}</DialogTitle>
+            <DialogDescription>{t("snapshotBaselineHint")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="baseline-name">{t("baselineName")}</Label>
+            <Input
+              id="baseline-name"
+              value={baselineName}
+              maxLength={80}
+              placeholder={t("baselineNamePlaceholder")}
+              onChange={(event) => setBaselineName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && baselineName.trim()) void createSnapshot();
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setSnapshotOpen(false)}>
+              {ti("cancel")}
+            </Button>
+            <Button type="button" disabled={!baselineName.trim()} onClick={() => void createSnapshot()}>
+              {t("snapshotBaseline")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />
       <CreateIssueDialog
         open={createOpen}

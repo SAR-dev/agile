@@ -61,9 +61,18 @@ function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, un
     ];
   }
   const base = `/w/${workspace.slug}`;
-  const isProject = ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "project-settings", "issue"].includes(
-    section,
-  );
+  const isProject = [
+    "board",
+    "backlog",
+    "issues",
+    "epics",
+    "sprints",
+    "sprint-report",
+    "roadmap",
+    "baselines",
+    "project-settings",
+    "issue",
+  ].includes(section);
   return [
     { id: "home", label: t("home"), href: base, icon: <Home />, active: section === "home" },
     { id: "issues", label: t("issues"), href: `${base}/projects`, icon: <KanbanSquare />, active: isProject || section === "projects" },
@@ -114,7 +123,11 @@ function sidebarFor({
       ],
     };
   }
-  if (["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "project-settings", "issue"].includes(section)) {
+  if (
+    ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "baselines", "project-settings", "issue"].includes(
+      section,
+    )
+  ) {
     const project = `${base}/p/${projectKey ?? ""}`;
     return {
       title: t("project"),
@@ -126,6 +139,7 @@ function sidebarFor({
         { id: "epics", label: t("epics"), href: `${project}/epics`, active: section === "epics" },
         { id: "sprints", label: t("sprints"), href: `${project}/sprints`, active: section === "sprints" || section === "sprint-report" },
         { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, active: section === "roadmap" },
+        { id: "baselines", label: t("baselines"), href: `${project}/baselines`, active: section === "baselines" },
         { id: "settings", label: t("projectSettings"), href: `${project}/settings`, active: section === "project-settings" },
       ],
     };

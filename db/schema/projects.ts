@@ -167,6 +167,53 @@ export const issueTemplates = pgTable(
   ],
 );
 
+/** One issue row inside a baseline snapshot (D4); status/assignee names are display labels captured at snapshot time. */
+export type BaselineItem = {
+  id: string;
+  key: string;
+  projectKey: string;
+  number: number;
+  title: string;
+  status: string;
+  statusName: string;
+  priority: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  sprintId: string | null;
+  sprintName: string | null;
+  points: number | null;
+};
+
+/**
+ * Named snapshots of a filtered issue set (D4 baselines): the resolved
+ * filters plus the matching issues' display fields at capture time. Diffs
+ * re-run the stored filters and compare. Immutable — deleted, never edited.
+ */
+export const baselines = pgTable(
+  "baselines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Resolved `IssueFilters` (serializable subset) the snapshot was taken with. */
+    filters: jsonb("filters").$type<Record<string, unknown>>().notNull().default({}),
+    items: jsonb("items").$type<BaselineItem[]>().notNull().default([]),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("baselines_project_name_uq").on(t.projectId, t.name),
+    index("baselines_project_created_idx").on(t.projectId, t.createdAt.desc()),
+  ],
+);
+
 /**
  * Opt-in per-project membership (roadmap Phase 11): a project with NO rows is
  * open to every workspace member (legacy behaviour); once any row exists the

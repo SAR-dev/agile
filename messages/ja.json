@@ -105,7 +105,8 @@
     "createIssue": "課題を作成",
     "starred": "スター付き",
     "commandKey": "⌘K",
-    "ai": "AI"
+    "ai": "AI",
+    "baselines": "ベースライン"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -1989,7 +1990,24 @@
     "exportTruncated": "読み込み済みの{shown}件をエクスポートしました（フィルターには合計{total}件が一致します）。",
     "chipWatching": "見守り中",
     "savedWatching": "見守り中",
-    "columnChecklist": "チェックリスト"
+    "columnChecklist": "チェックリスト",
+    "snapshotBaseline": "ベースラインを保存",
+    "snapshotBaselineHint": "現在フィルターされた課題を名前付きベースラインとして保存します。後でベースライン画面で差分を確認できます。",
+    "baselineName": "ベースライン名",
+    "baselineNamePlaceholder": "例: 月曜スコープ",
+    "baselineCreated": "ベースライン「{name}」を保存しました（{count}課題）",
+    "baselinesHint": "フィルターされた課題セットのスナップショットです。課題一覧から保存し、後で差分を確認できます。",
+    "noBaselines": "ベースラインはまだありません",
+    "noBaselinesHint": "課題一覧を開いて範囲を絞り込み、「ベースラインを保存」を選択してください。",
+    "baselineCount": "{count}課題",
+    "baselineDeleted": "ベースライン「{name}」を削除しました",
+    "deleteBaseline": "削除",
+    "baselineDiffTitle": "このスナップショット以降の変更",
+    "baselineGone": "削除済み",
+    "baselineLeftScope": "範囲外へ",
+    "baselineTruncated": "現在のフィルターは1,000件を超えるため、この差分は最初の1,000件のみを対象とします。",
+    "baselinePickOne": "ベースラインを選ぶと、保存時からの変更を確認できます。",
+    "baselineDiffMeta": "「{name}」: 保存時 {beforeCount}件 · 現在 {now}件"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",

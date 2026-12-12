@@ -79,6 +79,13 @@ export const bulkUpdateIssuesSchema = z.object({
 
 export const setStatusSchema = keyScope.extend({ status: issueFields.shape.status });
 export const moveIssueSchema = keyScope.extend({ targetProjectKey: projectKeySchema });
+export const createBaselineSchema = scope.extend({
+  projectKey: projectKeySchema,
+  name: z.string().trim().min(1).max(80),
+  /** Current issues-list URL params; resolved server-side like the list itself. */
+  params: z.record(z.string(), z.string()).refine((value) => Object.keys(value).length <= 30, "too many params"),
+});
+export const deleteBaselineSchema = scope.extend({ projectKey: projectKeySchema, id: z.uuid() });
 export const archiveIssueSchema = keyScope;
 export const watcherSchema = keyScope;
 /** Subscribe/unsubscribe another user (F2); self-service toggling keeps watcherSchema. */

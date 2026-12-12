@@ -105,7 +105,8 @@
     "createIssue": "Create Issue",
     "starred": "STARRED",
     "commandKey": "⌘K",
-    "ai": "AI"
+    "ai": "AI",
+    "baselines": "Baselines"
   },
   "shell": {
     "newIssue": "New issue",
@@ -1989,7 +1990,24 @@
     "exportTruncated": "Exported the {shown} loaded issues; {total} match the filters.",
     "chipWatching": "Watching",
     "savedWatching": "Watching",
-    "columnChecklist": "Checklist"
+    "columnChecklist": "Checklist",
+    "snapshotBaseline": "Snapshot baseline",
+    "snapshotBaselineHint": "Saves the currently filtered issues as a named baseline. Diff it later from the Baselines page to see what changed since.",
+    "baselineName": "Baseline name",
+    "baselineNamePlaceholder": "e.g. Monday scope",
+    "baselineCreated": "Baseline “{name}” saved ({count} issues)",
+    "baselinesHint": "Snapshots of filtered issue sets. Take one from the issues list, then diff it later to see what entered, left or changed.",
+    "noBaselines": "No baselines yet",
+    "noBaselinesHint": "Open the issues list, filter to a scope and choose “Snapshot baseline”.",
+    "baselineCount": "{count} issues",
+    "baselineDeleted": "Baseline “{name}” deleted",
+    "deleteBaseline": "Delete",
+    "baselineDiffTitle": "Since this snapshot",
+    "baselineGone": "deleted",
+    "baselineLeftScope": "left scope",
+    "baselineTruncated": "The current filter matches more than 1,000 issues; this diff only covers the first 1,000.",
+    "baselinePickOne": "Pick a baseline above to see what changed since it was taken.",
+    "baselineDiffMeta": "“{name}”: {beforeCount} then · {now} now"
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",

@@ -14,6 +14,7 @@ import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
   API_TOKENS,
   AUTOMATION_RULES,
+  BASELINES,
   COMPONENTS,
   ISSUE_TEMPLATES,
   ISSUE_TYPES,
@@ -35,6 +36,7 @@ import type {
   Announcement,
   ApiTokenInfo,
   AutomationRule,
+  Baseline,
   ChecklistItem,
   Component,
   Invite,
@@ -182,6 +184,12 @@ export const mockApi = {
   issueTemplates: async (workspaceId: string, key: string): Promise<IssueTemplate[]> => {
     const project = await mockApi.project(workspaceId, key);
     return project ? ISSUE_TEMPLATES.filter((template) => template.projectKey === project.key) : [];
+  },
+
+  /** Baselines of one project (D4); unknown projects serve an empty list. */
+  baselines: async (workspaceId: string, key: string): Promise<Baseline[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? BASELINES.filter((baseline) => baseline.projectKey === project.key && baseline.workspaceId === workspaceId) : [];
   },
 
   fields: async (workspaceId: string, key: string): Promise<ProjectFieldDef[]> => {

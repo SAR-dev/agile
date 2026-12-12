@@ -197,6 +197,16 @@ export interface IssueTemplate {
   isDefault: boolean;
 }
 
+/** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
+export interface Baseline {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  name: string;
+  itemCount: number;
+  createdAt: string;
+}
+
 export interface Worklog {
   id: string;
   issueId: string;

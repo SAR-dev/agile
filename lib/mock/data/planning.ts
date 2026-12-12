@@ -1,6 +1,7 @@
 import type {
   ApiTokenInfo,
   AutomationRule,
+  Baseline,
   Component,
   IssueTemplate,
   IssueTypeDef,
@@ -146,6 +147,18 @@ export const ISSUE_TEMPLATES: IssueTemplate[] = [
     ],
     subtasks: [{ title: "Write up the fix notes", checklist: [] }],
     isDefault: true,
+  },
+];
+
+/** Baseline snapshots (D4) per project. */
+export const BASELINES: Baseline[] = [
+  {
+    id: "bl-1",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    name: "Monday scope",
+    itemCount: 3,
+    createdAt: "2026-12-07T09:00:00Z",
   },
 ];
 

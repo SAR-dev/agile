@@ -5,6 +5,7 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { type BaselineView, createBaseline, deleteBaseline } from "@/lib/issues/baselines";
 import { type BulkIssueResult, bulkUpdateIssues } from "@/lib/issues/bulk";
 import {
   addChecklistItem,
@@ -33,9 +34,11 @@ import {
   addWorklogSchema,
   archiveIssueSchema,
   bulkUpdateIssuesSchema,
+  createBaselineSchema,
   createIssueOptionsSchema,
   createIssueSchema,
   createIssueTemplateSchema,
+  deleteBaselineSchema,
   deleteIssueTemplateSchema,
   deleteSavedFilterSchema,
   deleteWorklogSchema,
@@ -400,6 +403,30 @@ export async function moveIssueAction(input: unknown): Promise<ActionResult<Issu
     const moved = await moveIssue(ctx, data.workspaceId, data.key, data.targetProjectKey);
     refreshWorkspacePages();
     return moved.issue;
+  });
+}
+
+/** Snapshot the current issues-list filters as a named baseline (D4). */
+export async function createBaselineAction(input: unknown): Promise<ActionResult<BaselineView>> {
+  return runAction(async () => {
+    const data = createBaselineSchema.parse(input);
+    const ctx = await requireCtx();
+    const project = await projectService.getScoped(ctx, data.workspaceId, data.projectKey);
+    const { filters } = await buildPageFilters(ctx, data.workspaceId, project.key, data.params);
+    const created = await createBaseline(ctx, data.workspaceId, project.key, data.name, filters);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+/** Delete a baseline (D4). */
+export async function deleteBaselineAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = deleteBaselineSchema.parse(input);
+    const ctx = await requireCtx();
+    const removed = await deleteBaseline(ctx, data.workspaceId, data.projectKey, data.id);
+    refreshWorkspacePages();
+    return removed;
   });
 }
 
