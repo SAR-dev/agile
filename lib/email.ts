@@ -45,3 +45,8 @@ export async function sendNotificationEmail(to: Recipient, input: NotificationEm
 export async function sendTestEmail(to: Recipient, locale: Locale = defaultLocale): Promise<void> {
   await deliver(to, testEmail(locale), "test");
 }
+
+/** Sends a pre-rendered message (sweep-mode dispatch sends queued jobs directly, without pg-boss). */
+export async function sendRawEmail(to: Recipient, message: { subject: string; text: string; html: string }): Promise<void> {
+  await deliver(to, message, "raw");
+}

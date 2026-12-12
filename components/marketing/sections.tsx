@@ -4,13 +4,16 @@ import {
   Braces,
   Check,
   Command,
+  Download,
   Gauge,
   KanbanSquare,
+  Languages,
   ListTodo,
   Mail,
   Search,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Timer,
 } from "lucide-react";
 import Link from "next/link";
@@ -19,7 +22,7 @@ import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
-import { PlanPreview, PlatformPreview } from "./previews";
+import { AccessPreview, PlanPreview, PlatformPreview, StackPreview } from "./previews";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("mx-auto w-full max-w-[1120px] px-5", className)} {...props} />;
@@ -47,9 +50,24 @@ const FEATURES: { icon: React.ComponentType<{ className?: string }>; key: Featur
   { icon: Gauge, key: "reports" },
   { icon: SlidersHorizontal, key: "configure" },
   { icon: Braces, key: "platform" },
+  { icon: Sparkles, key: "ai" },
+  { icon: Languages, key: "languages" },
+  { icon: Download, key: "installable" },
 ];
 
-type FeatureKey = "board" | "backlog" | "wiki" | "issues" | "search" | "notifications" | "reports" | "configure" | "platform";
+type FeatureKey =
+  | "board"
+  | "backlog"
+  | "wiki"
+  | "issues"
+  | "search"
+  | "notifications"
+  | "reports"
+  | "configure"
+  | "platform"
+  | "ai"
+  | "languages"
+  | "installable";
 
 const SHORTCUTS: { keys: string[]; key: ShortcutKey }[] = [
   { keys: ["⌘K"], key: "search" },
@@ -108,7 +126,7 @@ export function Plan() {
 
 export function Platform() {
   const t = useTranslations("landing");
-  const items = ["api", "tokens", "webhooks", "automations"] as const;
+  const items = ["api", "tokens", "webhooks", "automations", "integrations"] as const;
   return (
     <section id="platform" aria-labelledby="platform-title" className="scroll-mt-4 border-b border-border bg-muted">
       <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
@@ -164,18 +182,21 @@ export function SelfHosting() {
   const t = useTranslations("landing");
   return (
     <section id="self-hosting" aria-labelledby="self-hosting-title" className="scroll-mt-4 border-b border-border">
-      <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
-        <SectionHeading id="self-hosting-title" eyebrow={t("nav.selfHosting")} title={t("selfHosting.title")}>
-          {t("selfHosting.description")}
-        </SectionHeading>
-        <ul className="flex flex-col gap-3">
-          {SELF_HOSTING_KEYS.map((key) => (
-            <li key={key} className="flex gap-3 text-sm">
-              <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              <span>{t(`selfHosting.items.${key}`)}</span>
-            </li>
-          ))}
-        </ul>
+      <Container className="grid gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+        <div className="flex flex-col gap-6">
+          <SectionHeading id="self-hosting-title" eyebrow={t("nav.selfHosting")} title={t("selfHosting.title")}>
+            {t("selfHosting.description")}
+          </SectionHeading>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {SELF_HOSTING_KEYS.map((key) => (
+              <li key={key} className="flex gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm">
+                <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>{t(`selfHosting.items.${key}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <StackPreview />
       </Container>
     </section>
   );
@@ -186,30 +207,35 @@ export function Access() {
   const ta = useTranslations("auth");
   return (
     <section id="access" aria-labelledby="access-title" className="scroll-mt-4 border-b border-border bg-muted">
-      <Container className="flex flex-col gap-8 py-12 md:py-16">
-        <SectionHeading id="access-title" eyebrow={t("nav.access")} title={t("access.title")}>
-          {t("access.description")}
-        </SectionHeading>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {ACCESS_STEPS.map((step, i) => (
-            <li key={step} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
-              <span className="flex size-6 items-center justify-center rounded-full bg-primary-subtle font-mono text-xs font-medium text-primary-strong">
-                {i + 1}
-              </span>
-              <h3 className="text-base font-semibold">{t(`access.steps.${step}.title`)}</h3>
-              <p className="text-sm text-muted-foreground">{t(`access.steps.${step}.body`)}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button asChild>
-            <Link href="/login">{ta("signIn")}</Link>
-          </Button>
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            {t("access.securityNote")}
-          </span>
+      <Container className="grid gap-8 py-12 md:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] md:items-start md:gap-12 md:py-16">
+        <div className="flex flex-col gap-6">
+          <SectionHeading id="access-title" eyebrow={t("nav.access")} title={t("access.title")}>
+            {t("access.description")}
+          </SectionHeading>
+          <ol className="flex flex-col gap-2">
+            {ACCESS_STEPS.map((step, i) => (
+              <li key={step} className="flex gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-mono text-xs font-medium text-primary-strong">
+                  {i + 1}
+                </span>
+                <span className="flex flex-col gap-0.5">
+                  <h3 className="text-sm font-semibold">{t(`access.steps.${step}.title`)}</h3>
+                  <p className="text-sm text-muted-foreground">{t(`access.steps.${step}.body`)}</p>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button asChild>
+              <Link href="/login">{ta("signIn")}</Link>
+            </Button>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              <ShieldCheck className="size-4" aria-hidden="true" />
+              {t("access.securityNote")}
+            </span>
+          </div>
         </div>
+        <AccessPreview />
       </Container>
     </section>
   );

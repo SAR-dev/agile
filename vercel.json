@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/jobs/sprint-cycles", "schedule": "15 5 * * *" },
+    { "path": "/api/jobs/digest", "schedule": "0 7 * * *" },
+    { "path": "/api/jobs/email-catchup", "schedule": "20 7 * * *" },
+    { "path": "/api/jobs/webhook-deliveries", "schedule": "40 7 * * *" },
+    { "path": "/api/jobs/automation-due", "schedule": "30 7 * * *" },
+    { "path": "/api/jobs/automation-schedule", "schedule": "5 5 * * *" },
+    { "path": "/api/jobs/cleanup", "schedule": "17 3 * * *" }
+  ]
+}

@@ -1,6 +1,10 @@
 # UI confirmation checklist
 
-Manual-only checklist for a human reviewer at 1280px and 390px, in **both English and Japanese**. The automated e2e suite (`e2e/`) covers behavior; this file is for visual and interaction review. Tick a row only after checking it yourself. Japanese screenshots need a CJK font installed (for example `fonts-noto-cjk`).
+This is a manual checklist for a human reviewer working at 1280px and 390px, in **both English and Japanese**. The automated e2e suite (`e2e/`) covers behaviour; this file is for visual and interaction review.
+
+Tick a row only after you have checked it yourself. Japanese screenshots need a CJK font installed (for example `fonts-noto-cjk`).
+
+The sections follow the order you would normally review the app: language, public page, the main shell and board, issues and the wiki, account settings, system admin, the announcement banner, and the installable app.
 
 ## Language (English / Japanese)
 

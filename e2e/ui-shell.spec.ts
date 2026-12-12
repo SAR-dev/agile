@@ -99,7 +99,10 @@ test("workspace shortcuts navigate, and typing in fields does not trigger them",
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await search.evaluate((el) => el.blur());
 
-  // G-chords navigate between project sections.
+  // G-chords navigate between sections of the current project. Start from
+  // DEMO explicitly: from a neutral page the shortcut resolves the first
+  // project alphabetically, which is not stable once other specs add projects.
+  await gotoReady(page, "/w/demo/p/DEMO/issues");
   await page.keyboard.press("g");
   await page.keyboard.press("b");
   await expect(page).toHaveURL(/\/w\/demo\/p\/DEMO\/board$/);

@@ -231,5 +231,7 @@ test("A7: Save as template in the editor, then Insert template into a blank page
   await page.getByRole("button", { name: "Publish" }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
   await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
-  await expect(page.locator(".wiki-prose")).toContainText(marker);
+  // The editor keeps its own .wiki-prose element in the DOM during the
+  // navigation transition, so select the published page content specifically.
+  await expect(page.locator(".wiki-prose:not(.mt-2)")).toContainText(marker);
 });

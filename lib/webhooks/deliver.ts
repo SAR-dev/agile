@@ -1,6 +1,6 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { decryptSecret } from "@/lib/auth/crypto";
@@ -124,4 +124,29 @@ export async function deliverById(deliveryId: string, post: WebhookPost = pinned
     return settle({ attempts, status: "delivered", lastStatusCode: response.status, lastError: null });
   }
   return fail(`HTTP ${response.status}`, response.status);
+}
+
+/**
+ * Sweep pending deliveries oldest-first (serverless cron mode): the rows are
+ * the queue, so no broker is needed between emit and attempt. Bounded per
+ * run to stay inside function time limits; leftovers wait for the next tick.
+ */
+export async function deliverDueWebhooks(
+  limit = 25,
+  post: WebhookPost = pinnedPost,
+): Promise<{ attempted: number; delivered: number; failed: number }> {
+  const due = await db
+    .select({ id: webhookDeliveries.id })
+    .from(webhookDeliveries)
+    .where(eq(webhookDeliveries.status, "pending"))
+    .orderBy(asc(webhookDeliveries.createdAt))
+    .limit(limit);
+  let delivered = 0;
+  let failed = 0;
+  for (const row of due) {
+    const view = await deliverById(row.id, post).catch(() => null);
+    if (view?.status === "delivered") delivered += 1;
+    else if (view?.status === "failed") failed += 1;
+  }
+  return { attempted: due.length, delivered, failed };
 }

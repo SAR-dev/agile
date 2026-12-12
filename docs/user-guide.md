@@ -1,139 +1,353 @@
 # User guide
 
-A short walkthrough of the app for people invited to a workspace. No technical background is needed. Unfamiliar words are explained in `glossary.md`. For internals, see `architecture.md`; for launching it with Docker, see `docker.md`, and for operating a server, see `runbook.md`.
+This is a short walkthrough of the app for people invited to a workspace. No
+technical background is needed. Unfamiliar words are explained in
+[`glossary.md`](glossary.md). For internals, see `architecture.md`; for
+launching it with Docker, see `docker.md`, and for operating a server, see
+`runbook.md`.
+
+## In this guide
+
+- [Who can do what](#who-can-do-what)
+- [Getting access](#getting-access)
+- [Signing in and security](#signing-in-and-security)
+- [Finding your way around](#finding-your-way-around)
+- [Issues](#issues)
+- [AI assistance](#ai-assistance)
+- [Language](#language)
+- [Boards, backlog and sprints](#boards-backlog-and-sprints)
+- [Statuses, types and custom fields](#statuses-types-and-custom-fields)
+- [Releases, components, roadmap and reports](#releases-components-roadmap-and-reports)
+- [API, webhooks and automations](#api-webhooks-and-automations)
+- [Wiki](#wiki)
+- [Search and shortcuts](#search-and-shortcuts)
+- [Notifications and settings](#notifications-and-settings)
+- [Installing the app on your device](#installing-the-app-on-your-device)
+- [Common questions](#common-questions)
 
 ## Who can do what
 
-| Role             | What it means                                | Typical abilities                                                                                                                                                                                                                                   |
-| ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Member**       | Anyone invited to a workspace.               | See every project in the workspace; create and edit issues, comments and sprints; use the wiki according to each space's access level.                                                                                                              |
-| **Owner**        | A member with extra rights in one workspace. | Everything a member can do, plus manage members, invites and storage in **Settings**, and create wiki spaces and set who can access them.                                                                                                           |
-| **System admin** | An operator of the whole installation.       | Use the **System admin** area (users, workspaces, health, announcements) to run the instance. System admin alone grants no access to workspace contents — that still requires membership like anyone else. Granted only by whoever runs the server. |
+There are three roles across the whole app:
 
-If you cannot see or do something, ask a workspace owner. Most gaps are about membership or wiki space access.
+| Role             | What it means                                | Typical abilities                                                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Member**       | Anyone invited to a workspace.               | See every project in the workspace; create and edit issues, comments and sprints; use the wiki according to each space's access level.                                                                                                                     |
+| **Owner**        | A member with extra rights in one workspace. | Everything a member can do, plus manage members, invites and storage in **Settings**, and create wiki spaces and set who can access them.                                                                                                                  |
+| **System admin** | An operator of the whole installation.       | Use the **System admin** area (users, workspaces, health, audit, announcements) to run the instance. System admin alone grants no access to workspace contents — that still requires membership like anyone else. Granted only by whoever runs the server. |
 
-On top of workspace roles, a project can be **restricted to listed people** with per-project roles: **lead** (administers the project), **member** (works on issues as usual) and **viewer** (can look, cannot change anything). While nobody is listed, every workspace member keeps access as before; workspace owners are always leads. Leads manage the list under **Project settings → Project members**. Unlisted members simply do not see a restricted project.
+If you cannot see or do something, ask a workspace owner. Most gaps are about
+membership or wiki space access.
+
+On top of workspace roles, a project can be **restricted to listed people**
+with per-project roles: **lead** (administers the project), **member** (works
+on issues as usual) and **viewer** (can look, cannot change anything). While
+nobody is listed, every workspace member keeps access as before; workspace
+owners are always leads. Leads manage the list under **Project settings →
+Project members**. Unlisted members simply do not see a restricted project.
 
 ## Getting access
 
-The home page at `/` is a public overview of the product with a **Sign in** button; signed-in people skip it and land in their workspaces. This is an invitation-only app. There is no "create account" button. A workspace owner sends an invite by email; open the link, confirm the prefilled email address, choose a name and accept. If you already have an account, sign in first and then accept the invite from the link.
+The home page at `/` is a public overview of the product with a **Sign in**
+button; signed-in people skip it and land in their workspaces. This is an
+invitation-only app. There is no "create account" button. A workspace owner
+sends an invite by email; open the link, confirm the prefilled email address,
+choose a name and accept. If you already have an account, sign in first and
+then accept the invite from the link.
 
 ## Signing in and security
 
-1. On the sign-in page (`/login`), enter the email address on your invite. A six-digit code is sent by email (or use the magic link).
-2. Enter the code on the next screen. Codes expire after 10 minutes and allow five attempts; use **Resend** after the cooldown if needed.
-3. If two-factor authentication is enabled, enter the six-digit code from your authenticator app, or one of your recovery codes, on the next screen.
-4. Under **Account → Security** you can set up 2FA, regenerate recovery codes, review active sessions and sign out other devices. Disabling 2FA requires a fresh code. Sessions show when they were created, list this device first and are paged. **Account → Workspaces** lists the workspaces you belong to (searchable and paged); leaving one is in the row menu and asks for confirmation. A sign-in link that is expired or already used lands on a "This sign-in link isn't valid" page with a way to request a new one.
+1. On the sign-in page (`/login`), enter the email address on your invite. A
+   six-digit code is sent by email (or use the magic link).
+2. Enter the code on the next screen. Codes expire after 10 minutes and allow
+   five attempts; use **Resend** after the cooldown if needed.
+3. If two-factor authentication is enabled, enter the six-digit code from
+   your authenticator app, or one of your recovery codes, on the next screen.
+4. Under **Account → Security** you can set up 2FA, regenerate recovery codes,
+   review active sessions and sign out other devices. Disabling 2FA requires
+   a fresh code. Sessions show when they were created, list this device first
+   and are paged. **Account → Workspaces** lists the workspaces you belong to
+   (searchable and paged); leaving one is in the row menu and asks for
+   confirmation. A sign-in link that is expired or already used lands on a
+   "This sign-in link isn't valid" page with a way to request a new one.
 
-Unknown email addresses get the same response as known ones — the app deliberately does not reveal who has an account.
+Unknown email addresses get the same response as known ones — the app
+deliberately does not reveal who has an account.
 
 ## Finding your way around
 
-The left rail switches between Home, Issues (projects), Wiki and Notifications, with a **System admin** section shown only to admins. The second sidebar changes with the area and shows starred projects/spaces, project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the notification bell and your avatar.
+The left rail switches between Home, Issues (projects), Wiki and
+Notifications, with a **System admin** section shown only to admins. The
+second sidebar changes with the area and shows starred projects/spaces,
+project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the
+wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the
+notification bell and your avatar.
 
-Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `G H` home, `G D` dashboard, `G E` epics, `G S` sprints, `G R` roadmap, `G N` notifications, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are typing in a text field or editor — inside the wiki editor, `/` opens the block menu instead of search.
+Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I`
+issues, `G W` wiki, `G H` home, `G D` dashboard, `G E` epics, `G S` sprints,
+`G R` roadmap, `G N` notifications, `E` edit the description, `?` list
+shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are
+typing in a text field or editor — inside the wiki editor, `/` opens the block
+menu instead of search.
 
 ## Issues
 
-- **Create** from the top bar, a project page, the board's `+ Create`, or `C`. Pick the project, type, summary and description. Press `Ctrl/⌘+Enter` in the summary to create.
-- **Description** is rich text: headings, lists, task lists, quotes, code, tables, links and inline images. Paste or drop images to attach them; they are stored as attachments, not remote image URLs. Edits are kept locally until you press **Save**, and a save against a newer version warns instead of overwriting someone else's change.
-- **Fields** on the right: status, assignee, priority, type, sprint, release, component, estimate, labels, due date, parent, watchers — plus any custom fields the project defines (see below). Inline editors save immediately with a confirmation toast.
-- **Attachments** can be dropped anywhere on the issue page or added from the attachment box. Pasted/dropped files upload with a progress indicator; failed uploads can be retried or cancelled. Image attachments have a preview and a delete button.
-- **Comments** support one level of replies, `@mentions`, reactions and attached files. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person and add them as a watcher.
-- **Links** relate issues as blocks / is blocked by / relates to / duplicates / is duplicated by. Blocked issues show a badge on cards and rows.
-- **Watchers** receive notifications about changes; use the eye button in the header to watch or unwatch.
+- **Create** from the top bar, a project page, the board's `+ Create`, or
+  `C`. Pick the project, type, summary and description. Press
+  `Ctrl/⌘+Enter` in the summary to create.
+- **Description** is rich text: headings, lists, task lists, quotes, code,
+  tables, links and inline images. Paste or drop images to attach them; they
+  are stored as attachments, not remote image URLs. Edits are kept locally
+  until you press **Save**, and a save against a newer version warns instead
+  of overwriting someone else's change.
+- **Fields** on the right: status, assignee, priority, type, sprint, release,
+  component, estimate, labels, due date, parent, watchers — plus any custom
+  fields the project defines (see below). Inline editors save immediately with
+  a confirmation toast.
+- **Attachments** can be dropped anywhere on the issue page or added from the
+  attachment box. Pasted/dropped files upload with a progress indicator;
+  failed uploads can be retried or cancelled. Image attachments have a
+  preview and a delete button.
+- **Comments** support one level of replies, `@mentions`, reactions and
+  attached files. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
+  and add them as a watcher.
+- **Links** relate issues as blocks / is blocked by / relates to / duplicates
+  / is duplicated by. Blocked issues show a badge on cards and rows.
+- **Watchers** receive notifications about changes; use the eye button in the
+  header to watch or unwatch.
 
-Subtasks inherit their parent's sprint unless you choose another. Deleting an issue is a soft delete; its activity history remains.
+Subtasks inherit their parent's sprint unless you choose another. Deleting an
+issue is a soft delete; its activity history remains.
 
 ## AI assistance
 
-A workspace can connect its own OpenAI-compatible AI server (OpenAI, OpenRouter, vLLM, LM Studio, Ollama and similar). The feature is optional and stays off until a workspace owner sets it up.
+A workspace can connect its own OpenAI-compatible AI server (OpenAI,
+OpenRouter, vLLM, LM Studio, Ollama and similar). The feature is optional and
+stays off until a workspace owner sets it up.
 
-- **Connect a server (owners).** Open **Settings → AI**, enter the **Base URL** (the API root, for example `https://api.openai.com/v1` or `http://192.168.1.20:11434/v1`), the **Model** name and, if the server needs one, the **API key**. Choose **Save changes**, then **Test connection** to check it, and switch on **Enabled**. The saved key is shown only as a mask; leave the key field empty to keep it, or choose **Remove saved key** to delete it.
-- **Draft an issue description.** Open an issue and choose **Edit** next to the description. The **AI draft** button (a sparkle icon) in the editor toolbar opens a dialog: add an optional instruction such as "focus on steps to reproduce", then choose **Generate draft**. Review the result and choose **Insert below**, **Replace description** (asks first) or **Discard**. Nothing is saved until you press **Save**.
-- The draft is written in your interface language; the dialog shows which language that is. You can ask for a different language in the instruction.
-- Issue and page content is sent to the workspace's AI server when you use these features. Members can use AI on work they can edit; only owners can change the server settings.
+- **Connect a server (owners).** Open **Settings → AI**, enter the **Base URL**
+  (the API root, for example `https://api.openai.com/v1` or
+  `http://192.168.1.20:11434/v1`), the **Model** name and, if the server needs
+  one, the **API key**. Choose **Save changes**, then **Test connection** to
+  check it, and switch on **Enabled**. The saved key is shown only as a mask;
+  leave the key field empty to keep it, or choose **Remove saved key** to
+  delete it.
+- **Draft an issue description.** Open an issue and choose **Edit** next to
+  the description. The **AI draft** button (a sparkle icon) in the editor
+  toolbar opens a dialog: add an optional instruction such as "focus on steps
+  to reproduce", then choose **Generate draft**. Review the result and choose
+  **Insert below**, **Replace description** (asks first) or **Discard**.
+  Nothing is saved until you press **Save**.
+- The draft is written in your interface language; the dialog shows which
+  language that is. You can ask for a different language in the instruction.
+- Issue and page content is sent to the workspace's AI server when you use
+  these features. Members can use AI on work they can edit; only owners can
+  change the server settings.
 
 ## Language
 
 The app is available in English and Japanese.
 
-- **Signed in:** open **Account → Profile** and choose a language under **Language**. The choice is saved to your account and applies on every device.
-- **Signed out:** use the language links at the bottom of the sign-in page. They apply to this browser until you sign in.
-- The interface, dates, emails and error messages change language. What people write - issues, pages, comments, labels and names - is never translated.
+- **Signed in:** open **Account → Profile** and choose a language under
+  **Language**. The choice is saved to your account and applies on every
+  device.
+- **Signed out:** use the language links at the bottom of the sign-in page.
+  They apply to this browser until you sign in.
+- The interface, dates, emails and error messages change language. What people
+  write - issues, pages, comments, labels and names - is never translated.
 
 ## Boards, backlog and sprints
 
-- **Board** shows the active sprint in your workspace's status columns (To do, In progress, Done by default — owners can add more under **Settings → Statuses**). Drag a card to change its status; cards show key, title, assignee, priority, points and a blocked badge. Quick filters narrow by assignee, label, type, epic and text.
-- **Issues list** is sortable and groupable (by status, assignee, epic, release or component); use **Columns** to hide fields and **Saved** for built-in filters (My open issues, Blocked, Bugs) or to save your current filter to your account — tick **Share with everyone** when saving to make it visible to the whole workspace. To change several issues at once, tick the checkboxes at the start of their rows (or the box in the header to select the whole list); a bar appears where you can change their status or assignee in one step. If some issues cannot be updated, a message tells you how many.
-- **Backlog** shows collapsible sprint sections plus the backlog. Drag rows to reorder or move them; fractional ranks keep the order stable.
-- **Sprints**: owners and members can create, start and complete sprints. Starting a sprint sets its dates and goal; only one sprint per project can be active. Completion lists unfinished issues and moves them to the backlog, another sprint or a new one, and records sprint history. The sprint report shows committed/completed points, carried-over work, scope changes and a burndown chart. The sprints page also charts **velocity** (points completed per finished sprint) and **cumulative flow** (how many issues sat in each status category over the last 30 days).
+- **Board** shows the active sprint in your workspace's status columns (To
+  do, In progress, Done by default — owners can add more under **Settings →
+  Statuses**). Drag a card to change its status; cards show key, title,
+  assignee, priority, points and a blocked badge. Quick filters narrow by
+  assignee, label, type, epic and text.
+- **Issues list** is sortable and groupable (by status, assignee, epic,
+  release or component); use **Columns** to hide fields and **Saved** for
+  built-in filters (My open issues, Blocked, Bugs) or to save your current
+  filter to your account — tick **Share with everyone** when saving to make it
+  visible to the whole workspace. To change several issues at once, tick the
+  checkboxes at the start of their rows (or the box in the header to select the
+  whole list); a bar appears where you can change their status or assignee in
+  one step. If some issues cannot be updated, a message tells you how many.
+- **Backlog** shows collapsible sprint sections plus the backlog. Drag rows to
+  reorder or move them; fractional ranks keep the order stable.
+- **Sprints**: owners and members can create, start and complete sprints.
+  Starting a sprint sets its dates and goal; only one sprint per project can
+  be active. Completion lists unfinished issues and moves them to the
+  backlog, another sprint or a new one, and records sprint history. The sprint
+  report shows committed/completed points, carried-over work, scope changes
+  and a burndown chart. The sprints page also charts **velocity** (points
+  completed per finished sprint) and **cumulative flow** (how many issues sat
+  in each status category over the last 30 days).
 
 ## Statuses, types and custom fields
 
 Workspaces and projects adapt without code changes:
 
-- **Statuses** (workspace owners, **Settings → Statuses**): rename, recolor, recategorize and reorder the board columns, or add your own (for example "In review"). Every status belongs to a category — To do, In progress or Done — and boards, sprint completion and reports bucket by category, so "done" always means the Done category. Archiving is blocked while issues still use a status.
-- **Issue types** (owners, **Settings → Issue types**): each type has a color and a _parent rule_ — top-level types (like epics) take no parent, child types sit under them, and subtasks must have a parent, all enforced by the app. The default set is Epic, Story, Task, Bug and Subtask.
-- **Custom fields** (project leads, **Project settings → Custom fields**): text, number, select (with your own options), user, date or checkbox fields, optionally required. Values are edited in the issue's field column and the create dialog, and validated like built-in fields. A field's kind cannot be changed after creation; archiving a field hides it from forms but keeps stored values.
+- **Statuses** (workspace owners, **Settings → Statuses**): rename, recolor,
+  recategorize and reorder the board columns, or add your own (for example
+  "In review"). Every status belongs to a category — To do, In progress or
+  Done — and boards, sprint completion and reports bucket by category, so
+  "done" always means the Done category. Archiving is blocked while issues
+  still use a status.
+- **Issue types** (owners, **Settings → Issue types**): each type has a color
+  and a _parent rule_ — top-level types (like epics) take no parent, child
+  types sit under them, and subtasks must have a parent, all enforced by the
+  app. The default set is Epic, Story, Task, Bug and Subtask.
+- **Custom fields** (project leads, **Project settings → Custom fields**):
+  text, number, select (with your own options), user, date or checkbox fields,
+  optionally required. Values are edited in the issue's field column and the
+  create dialog, and validated like built-in fields. A field's kind cannot be
+  changed after creation; archiving a field hides it from forms but keeps
+  stored values.
 
 ## Releases, components, roadmap and reports
 
-- **Releases and components** (project leads, **Project settings**): a release is a named target with a lifecycle (planned → active → released, or archived) and start/release dates; a component is a sub-area of the product with an optional lead. Assign them to issues from the fields column — they show as columns, filter chips and grouping on the issues list.
-- **Roadmap** (project sidebar): release bars plotted from start to release date with a today marker, issue counts per release, and epic progress (children done). It is read-only; edit releases in project settings.
-- **Dashboard** (workspace sidebar): your open assigned issues, active sprint progress per project, recent activity across the workspace, and your saved views (including ones teammates shared).
+- **Releases and components** (project leads, **Project settings**): a
+  release is a named target with a lifecycle (planned → active → released, or
+  archived) and start/release dates; a component is a sub-area of the product
+  with an optional lead. Assign them to issues from the fields column — they
+  show as columns, filter chips and grouping on the issues list.
+- **Roadmap** (project sidebar): release bars plotted from start to release
+  date with a today marker, issue counts per release, and epic progress
+  (children done). It is read-only; edit releases in project settings.
+- **Dashboard** (workspace sidebar): your open assigned issues, active sprint
+  progress per project, recent activity across the workspace, and your saved
+  views (including ones teammates shared).
 
 ## API, webhooks and automations
 
 For owners who connect other tools (all under **Settings**, owners only):
 
-- **API tokens**: mint a token with read-only or read-write scopes for this workspace only; it is shown once, is stored hashed, and revoking it in Settings takes effect immediately. Use it as `Authorization: Bearer agt_…` against `/api/v1/...` — projects, issues (including status transitions), sprints, search and read access to wiki pages. The full contract is generated at `/api/v1/openapi.json`; queries accept the same filters as the issues list plus JQL-lite text (see Search). A read-only token's write attempts are rejected.
-- **Webhooks**: add an endpoint URL and pick events (issue created/updated/status changed, comment added, sprint completed, page published). Deliveries are signed with HMAC-SHA256 (`X-Agile-Signature`), retried with backoff, and listed under Recent deliveries with status and attempts.
-- **Automations**: no-code rules — a trigger (issue created, status changed, assigned, or due-date approaching on a daily scan), JSON conditions over issue fields, and actions (set status or a field including custom fields, assign, comment as the rule owner, or call a webhook). Rules run through the same validation as editing by hand, and automation changes never trigger further rules.
+- **API tokens**: mint a token with read-only or read-write scopes for this
+  workspace only; it is shown once, is stored hashed, and revoking it in
+  Settings takes effect immediately. Use it as
+  `Authorization: Bearer agt_…` against `/api/v1/...` — projects, issues
+  (including status transitions), sprints, search and read access to wiki
+  pages. The full contract is generated at `/api/v1/openapi.json`; queries
+  accept the same filters as the issues list plus JQL-lite text (see Search).
+  A read-only token's write attempts are rejected.
+- **Webhooks**: add an endpoint URL and pick events (issue created/updated/
+  status changed, comment added, sprint completed, page published). Deliveries
+  are signed with HMAC-SHA256 (`X-Agile-Signature`), retried with backoff, and
+  listed under Recent deliveries with status and attempts.
+- **Automations**: no-code rules — a trigger (issue created, status changed,
+  assigned, or due-date approaching on a daily scan), JSON conditions over
+  issue fields, and actions (set status or a field including custom fields,
+  assign, comment as the rule owner, or call a webhook). Rules run through the
+  same validation as editing by hand, and automation changes never trigger
+  further rules.
 
 ## Wiki
 
-- A **space** groups pages and has its own access level (none, view, edit, admin). Owners can create spaces, change access and manage members.
-- The page tree supports nesting and drag-to-reorder within a space. Pages have a 760px reading column and a table of contents.
-- The editor autosaves drafts; **Publish** creates a new version. If someone else published while you were editing, you get a conflict warning and can compare versions before overwriting. Version history supports diff and restore.
-- Editing feels like the published page: the same 760px column and styles, a borderless title, and the toolbar (**Publish** on the right) stays pinned while you scroll. The page tree starts collapsed (use the panel button to reopen it) and the width button switches the editor to full width for this session only.
-- Format with the toolbar (text styles, lists, links, images, tables) or the selection menu. Insert blocks with **+ Insert**, the `+` at the start of an empty line, or by typing `/` and picking a block — including **Panel** callouts (info, note, success, warning, error).
-- Comments can be attached to selected text (anchored inline comments) or to the page, with replies and resolve. Linking to an issue from a page shows it under the page's **Related issues** and shows the page under **Mentioned in** on the issue.
-- Templates, starred spaces and archive/restore are available from the space and page menus.
-- **Issue chips**: insert a live link to an issue with `/` or the toolbar (search by key or title); it shows the current title and status, and turns muted when the issue is deleted or out of reach. Pasting a bare URL into a page turns it into a link card with the page's title and description.
-- **Page restrictions**: from the page menu, space admins can stop a page inheriting the space's access and grant view/edit to specific people; reactions, view counts for editors and a print view (`…/print`) are on the page menu too.
+- A **space** groups pages and has its own access level (none, view, edit,
+  admin). Owners can create spaces, change access and manage members.
+- The page tree supports nesting and drag-to-reorder within a space. Pages
+  have a 760px reading column and a table of contents.
+- The editor autosaves drafts; **Publish** creates a new version. If someone
+  else published while you were editing, you get a conflict warning and can
+  compare versions before overwriting. Version history supports diff and
+  restore.
+- Editing feels like the published page: the same 760px column and styles, a
+  borderless title, and the toolbar (**Publish** on the right) stays pinned
+  while you scroll. The page tree starts collapsed (use the panel button to
+  reopen it) and the width button switches the editor to full width for this
+  session only.
+- Format with the toolbar (text styles, lists, links, images, tables) or the
+  selection menu. Insert blocks with **+ Insert**, the `+` at the start of an
+  empty line, or by typing `/` and picking a block — including **Panel**
+  callouts (info, note, success, warning, error).
+- Comments can be attached to selected text (anchored inline comments) or to
+  the page, with replies and resolve. Linking to an issue from a page shows it
+  under the page's **Related issues** and shows the page under **Mentioned in**
+  on the issue.
+- Templates, starred spaces and archive/restore are available from the space
+  and page menus.
+- **Issue chips**: insert a live link to an issue with `/` or the toolbar
+  (search by key or title); it shows the current title and status, and turns
+  muted when the issue is deleted or out of reach. Pasting a bare URL into a
+  page turns it into a link card with the page's title and description.
+- **Page restrictions**: from the page menu, space admins can stop a page
+  inheriting the space's access and grant view/edit to specific people;
+  reactions, view counts for editors and a print view (`…/print`) are on the
+  page menu too.
 
 ## Search and shortcuts
 
-The search page and the `⌘K` palette find issues and pages by the words they contain. Typing a full issue key (`ENG-42`) jumps straight to that issue. Filter by project, space, type, status and assignee; wiki pages you cannot access are never shown. The palette also offers jump actions for projects, spaces and boards.
+The search page and the `⌘K` palette find issues and pages by the words they
+contain. Typing a full issue key (`ENG-42`) jumps straight to that issue.
+Filter by project, space, type, status and assignee; wiki pages you cannot
+access are never shown. The palette also offers jump actions for projects,
+spaces and boards.
 
-The query box also understands **JQL-lite** filters mixed with plain words: `key:ENG-42`, `assignee:me` (or a member's name), `status:done`, `category:doing`, `label:urgent`, `sprint:active` (or a sprint name), `type:bug`, `release:` and `component:` by name, `parent:` by key or epic title, `due:overdue` (also `today`, `week`, `none` or a date), and `field_<field key>:<value>` for custom fields — for example `type:bug category:doing assignee:me login`. Words that are not recognized filters fall back to full-text search. Values with spaces can be quoted, like `label:"needs review"`.
+The query box also understands **JQL-lite** filters mixed with plain words:
+`key:ENG-42`, `assignee:me` (or a member's name), `status:done`,
+`category:doing`, `label:urgent`, `sprint:active` (or a sprint name),
+`type:bug`, `release:` and `component:` by name, `parent:` by key or epic
+title, `due:overdue` (also `today`, `week`, `none` or a date), and
+`field_<field key>:<value>` for custom fields — for example
+`type:bug category:doing assignee:me login`. Words that are not recognized
+filters fall back to full-text search. Values with spaces can be quoted, like
+`label:"needs review"`.
 
 ## Notifications and settings
 
-The bell shows unread notifications and links to the inbox; mentions, assignments, replies and status changes generate notifications. Under **Account → Notifications** you choose which events arrive in-app and by email, set a daily digest (batched once a day at 08:00 in your timezone). Under **Settings** (owners only) you rename the workspace and manage members, invites and storage; other members see the workspace name but cannot edit it. **Account → Profile** holds your name and avatar.
+The bell shows unread notifications and links to the inbox; mentions,
+assignments, replies and status changes generate notifications. Under
+**Account → Notifications** you choose which events arrive in-app and by
+email, set a daily digest (batched once a day at 08:00 in your timezone).
+Under **Settings** (owners only) you rename the workspace and manage members,
+invites and storage; other members see the workspace name but cannot edit it.
+**Account → Profile** holds your name and avatar. See
+[`notifications.md`](notifications.md) for exactly what triggers a
+notification and how the bell stays up to date.
 
-Project settings cover the project key/name, members and roles, custom fields, releases and components; project leads can administer their project, while workspace settings stay owner-only.
+Project settings cover the project key/name, members and roles, custom
+fields, releases and components; project leads can administer their project,
+while workspace settings stay owner-only.
 
-A **system admin** runs the instance from five `/admin` sections — Overview, Users, Workspaces, Health and Announcements — and can create new workspaces with an owner invite. Under "Your workspaces" they see only workspaces they actually belong to, with the same member or owner rights as anyone else there. There they can deactivate/reactivate users, revoke sessions, reset 2FA (which disables it so the user re-enrolls), archive/restore workspaces, set attachment quotas and publish banner messages. Announcements are `info`, `warning` or `maintenance`, can have an end time, appear only to signed-in users and cannot be dismissed.
+A **system admin** runs the instance from six `/admin` sections — Overview,
+Users, Workspaces, Health, Audit and Announcements — and can create new workspaces
+with an owner invite. Under "Your workspaces" they see only workspaces they
+actually belong to, with the same member or owner rights as anyone else
+there. There they can deactivate/reactivate users, revoke sessions, reset 2FA
+(which disables it so the user re-enrolls), archive/restore workspaces, set
+attachment quotas and publish banner messages. Announcements are `info`,
+`warning` or `maintenance`, can have an end time, appear only to signed-in
+users and cannot be dismissed.
 
-Admin roles and 2FA are server-only: `cli.js promote-admin`, `cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`. A system admin can sign in with just the emailed code; if they have enabled 2FA (in Account → Security, or pre-enrolled by the operator with `setup-admin-2fa`), they also enter an authenticator or recovery code. A system admin cannot demote the last admin.
+Admin roles and 2FA are server-only: `cli.js promote-admin`,
+`cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`.
+A system admin can sign in with just the emailed code; if
+they have enabled 2FA (in Account → Security, or pre-enrolled by the operator
+with `setup-admin-2fa`), they also enter an authenticator or recovery code. A
+system admin cannot demote the last admin.
 
 ## Installing the app on your device
 
-You can add the workspace to your computer, phone or tablet so it opens in its own window with its own icon, like any other app. This is optional. The website works the same either way, and an installed copy is not a separate account or a separate set of data.
+You can add the workspace to your computer, phone or tablet so it opens in
+its own window with its own icon, like any other app. This is optional. The
+website works the same either way, and an installed copy is not a separate
+account or a separate set of data.
 
 **What you get**
 
 - An **Agile** icon on your desktop, dock, taskbar or home screen.
 - A clean window without browser tabs or an address bar.
-- The same sign-in, the same workspaces and the same data you see in the browser.
+- The same sign-in, the same workspaces and the same data you see in the
+  browser.
 - Updates arrive on their own. You never download or update anything by hand.
 
 **What to expect**
 
-- You still need an internet connection. Your issues and wiki live on the server, and nothing from your workspace is saved on your device for offline use. If your connection drops, the app shows a short "You're offline" page with a **Try again** button, and you can carry on once you are back online.
-- Installing does not change your security. You still sign in with the emailed code, and two-factor authentication if it is on. Use **Account → Security** to sign out other devices at any time.
+- You still need an internet connection. Your issues and wiki live on the
+  server, and nothing from your workspace is saved on your device for offline
+  use. If your connection drops, the app shows a short "You're offline" page
+  with a **Try again** button, and you can carry on once you are back online.
+- Installing does not change your security. You still sign in with the emailed
+  code, and two-factor authentication if it is on. Use **Account → Security**
+  to sign out other devices at any time.
 
 **How to install**
 
@@ -144,16 +358,33 @@ You can add the workspace to your computer, phone or tablet so it opens in its o
 | Safari on iPhone or iPad                | Tap the **Share** button, scroll down and choose **Add to Home Screen**, then tap **Add**. This only works in Safari, not in other browsers' in-app views.                                                                                                      |
 | Safari on Mac (version 17 or later)     | Open the **File** menu and choose **Add to Dock**.                                                                                                                                                                                                              |
 
-After installing, open the app from its icon. To remove it, uninstall it the way you would any other app (on a computer, open the installed app, click the ⋮ or menu in its window and choose **Uninstall**; on a phone, press and hold the icon and choose **Remove**).
+After installing, open the app from its icon. To remove it, uninstall it the
+way you would any other app (on a computer, open the installed app, click the
+⋮ or menu in its window and choose **Uninstall**; on a phone, press and hold
+the icon and choose **Remove**).
 
-If you cannot find the install option, see the questions below. Your workspace needs to be opened over `https://`, and some managed work devices turn installing off.
+If you cannot find the install option, see the questions below. Your
+workspace needs to be opened over `https://`, and some managed work devices
+turn installing off.
 
 ## Common questions
 
-- **I didn't get a code.** Check spam, wait for the resend cooldown, then use Resend. If 2FA is enabled you will need a second step after the code.
-- **A save says the item changed.** Someone edited it after you started. Reload or compare the draft; the app keeps your text rather than silently overwriting.
-- **An upload failed.** Retry it from the progress row, or re-drop the file. Files over 25 MB and executable extensions are rejected.
-- **I cannot find the Install option.** Make sure you opened the workspace at its normal `https://` address in a current version of Chrome, Edge or Safari, and that you are not in a private or incognito window. If it is still missing, your organisation may block installing apps; the website works fine in the browser instead.
-- **The installed app says I am offline.** Check your Wi-Fi or mobile data and press **Try again**. The app cannot show workspace content without a connection.
-- **The installed app looks out of date.** Close it completely and open it again. New versions are picked up the next time it starts.
-- **A page or space is missing.** Access is filtered by workspace membership and space access; ask an owner if you need access.
+- **I didn't get a code.** Check spam, wait for the resend cooldown, then use
+  Resend. If 2FA is enabled you will need a second step after the code.
+- **A save says the item changed.** Someone edited it after you started.
+  Reload or compare the draft; the app keeps your text rather than silently
+  overwriting.
+- **An upload failed.** Retry it from the progress row, or re-drop the file.
+  Files over 25 MB and executable extensions are rejected.
+- **I cannot find the Install option.** Make sure you opened the workspace at
+  its normal `https://` address in a current version of Chrome, Edge or
+  Safari, and that you are not in a private or incognito window. If it is
+  still missing, your organisation may block installing apps; the website
+  works fine in the browser instead.
+- **The installed app says I am offline.** Check your Wi-Fi or mobile data and
+  press **Try again**. The app cannot show workspace content without a
+  connection.
+- **The installed app looks out of date.** Close it completely and open it
+  again. New versions are picked up the next time it starts.
+- **A page or space is missing.** Access is filtered by workspace membership
+  and space access; ask an owner if you need access.

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { db } from "@/db/index";
-import { env } from "@/lib/env";
+import { sessionDatabaseUrl } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
 /**
@@ -57,8 +57,9 @@ let listenerPromise: Promise<void> | null = null;
 export function ensureNotificationListener(): Promise<void> {
   if (!listenerPromise) {
     listenerPromise = (async () => {
-      const connectionString = env.NODE_ENV === "test" ? env.TEST_DATABASE_URL : env.DATABASE_URL;
-      const client = new pg.Client({ connectionString });
+      // LISTEN needs a session-mode connection; transaction-mode poolers
+      // (Neon/Supabase pooled URLs) cannot hold one — use the direct URL.
+      const client = new pg.Client({ connectionString: sessionDatabaseUrl });
       client.on("notification", (message) => {
         if (!message.payload) return;
         try {

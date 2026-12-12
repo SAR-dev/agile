@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { POST } from "@/app/api/jobs/digest/route";
+import { GET, POST } from "@/app/api/jobs/digest/route";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { issueWatchers } from "@/db/schema/issues";
@@ -184,6 +184,19 @@ describe("sendDailyDigests", () => {
     expect(state.jobs).toHaveLength(1);
   });
 
+  it("force mode sends regardless of the local hour (single daily cron)", async () => {
+    const s = await setup();
+    await db.update(userSettings).set({ timezone: "Asia/Tokyo" }).where(eq(userSettings.userId, s.recipient.id));
+    await addNotification(s);
+
+    // 09:00 in Tokyo: not the digest hour, force still sends (once-daily cron semantics).
+    expect(await sendDailyDigests(new Date("2026-12-08T00:00:00Z"), { force: true })).toEqual({
+      users: 1,
+      sent: 1,
+      notifications: 1,
+    });
+  });
+
   it("only sends at 08:00 in the user's timezone", async () => {
     const s = await setup();
     await db.update(userSettings).set({ timezone: "Asia/Tokyo" }).where(eq(userSettings.userId, s.recipient.id));
@@ -270,5 +283,19 @@ describe("POST /api/jobs/digest", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ users: 1, sent: 1, notifications: 1 });
     expect(state.jobs).toHaveLength(1);
+  });
+
+  it("GET (cron) forces a run at any hour and requires the secret", async () => {
+    const s = await setup();
+    await db.update(userSettings).set({ timezone: "Asia/Tokyo" }).where(eq(userSettings.userId, s.recipient.id));
+    await addNotification(s);
+    const cronRequest = (token: string | null) =>
+      new Request("http://localhost:4000/api/jobs/digest", {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      });
+    expect((await GET(cronRequest(null))).status).toBe(401);
+    const response = await GET(cronRequest(env.AUTH_SECRET));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ users: 1, sent: 1, notifications: 1 });
   });
 });

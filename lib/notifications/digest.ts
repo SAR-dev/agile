@@ -42,7 +42,7 @@ export function isDigestHour(timezone: string, at: Date): boolean {
  * at least HEAVY_WATCHER_THRESHOLD issues), whose watcher activity is batched
  * into this grouped rollup instead of per-comment emails.
  */
-export async function sendDailyDigests(at: Date = now()): Promise<DigestResult> {
+export async function sendDailyDigests(at: Date = now(), options: { force?: boolean } = {}): Promise<DigestResult> {
   const optedIn = await db
     .select({ userId: userSettings.userId, email: users.email, locale: userSettings.locale, timezone: userSettings.timezone })
     .from(userSettings)
@@ -60,7 +60,9 @@ export async function sendDailyDigests(at: Date = now()): Promise<DigestResult> 
   for (const row of [...optedIn, ...heavyWatchers]) {
     if (!byUser.has(row.userId)) byUser.set(row.userId, { ...row, timezone: row.timezone ?? "UTC" });
   }
-  const due = [...byUser.values()].filter((row) => isDigestHour(row.timezone, at));
+  // force: single daily cron invocation (serverless free tiers) sends to
+  // every due user in one run instead of hour-gating per timezone.
+  const due = options.force ? [...byUser.values()] : [...byUser.values()].filter((row) => isDigestHour(row.timezone, at));
 
   const result: DigestResult = { users: due.length, sent: 0, notifications: 0 };
   for (const { userId, email, locale } of due) {
