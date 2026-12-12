@@ -424,7 +424,10 @@ and E10 request-access flow (`5d65f09`). Migration `0055` additive
 859 Vitest tests green, build compiled, targeted Playwright (board-dnd,
 palette, sprint-cycle, project-roles) green; each item browser-verified
 where UI changed. The D17 project-roles spec now expects the E10 access
-gate instead of a bare 404 for unlisted members.
+gate instead of a bare 404 for unlisted members. A post-implementation
+review patch is included: core-team/stakeholders presets now refuse a
+lead-less project instead of silently opening it, and access approval no
+longer restricts a since-opened project or demotes an already-listed user.
 
 Make per-project access easier to manage at scale. Depends on Waves 1–3
 only (E1/E2 in Wave 1 are the base).

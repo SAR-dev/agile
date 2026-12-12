@@ -172,27 +172,18 @@ export async function decideAccessRequest(
     }
     let roleChanged = false;
     if (approve) {
-      const [current] = await tx
-        .select({ role: PM.role })
-        .from(PM)
-        .where(and(eq(PM.projectId, project.id), eq(PM.userId, claimed.userId)))
-        .limit(1);
-      if (!current) {
+      const rows = await tx.select({ userId: PM.userId, role: PM.role }).from(PM).where(eq(PM.projectId, project.id));
+      // Zero rows = open project: the requester already has access, and inserting
+      // a row would flip the project to restricted and lock everyone else out.
+      // Already-listed users keep their role (never downgrade a lead to member).
+      if (rows.length > 0 && !rows.some((row) => row.userId === claimed.userId)) {
         await tx.insert(PM).values({ projectId: project.id, userId: claimed.userId, role: "member" });
         roleChanged = true;
-      } else if (current.role !== "member") {
-        await tx
-          .update(PM)
-          .set({ role: "member" })
-          .where(and(eq(PM.projectId, project.id), eq(PM.userId, claimed.userId)));
-        roleChanged = true;
-      }
-      if (roleChanged) {
         await projectService.recordMemberChange(tx, {
           projectId: project.id,
           actorId: ctx.userId,
           targetUserId: claimed.userId,
-          fromRole: current?.role ?? null,
+          fromRole: null,
           toRole: "member",
         });
       }

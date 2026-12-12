@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { projectMembers } from "@/db/schema/projects";
+import { ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { can } from "@/lib/permissions/can";
 import { setProjectMember } from "@/lib/projects/members";
@@ -86,6 +87,16 @@ describe("role presets (E4)", () => {
     expect(applied.changedCount).toBeGreaterThan(0);
     const rows = await rowsFor(s.project.id);
     expect(rows.map((row) => [row.userId, row.role])).toEqual([[s.lead.id, "lead"]]);
+  });
+
+  it("refuses core-team on a lead-less project instead of silently opening it", async () => {
+    const s = await setup();
+    const bare = await createProject({ workspaceId: s.workspace.id, key: "BARE" });
+    void bare;
+    await expect(applyRolePreset(s.ownerCtx, s.workspace.id, "BARE", "core-team")).rejects.toBeInstanceOf(ValidationError);
+    await expect(applyRolePreset(s.ownerCtx, s.workspace.id, "BARE", "stakeholders")).rejects.toBeInstanceOf(ValidationError);
+    // …while open stays a no-op success.
+    expect(await applyRolePreset(s.ownerCtx, s.workspace.id, "BARE", "open")).toEqual({ preset: "open", changedCount: 0 });
   });
 
   it("applies the preset at project creation", async () => {

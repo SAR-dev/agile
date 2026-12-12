@@ -7,6 +7,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { decideAccessRequest, listAccessRequests, requestProjectAccess } from "@/lib/projects/access-requests";
 import { setProjectMember } from "@/lib/projects/members";
+import { applyRolePreset } from "@/lib/projects/presets";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -100,6 +101,24 @@ describe("request-access flow (E10)", () => {
     const notices = await db.select().from(notifications).where(eq(notifications.userId, s.requester.id));
     expect(notices.some((row) => row.type === "access_decided")).toBe(true);
     expect((await listAccessRequests(s.leadCtx, s.workspace.id, "ENG")).map((row) => row.status)).toEqual(["declined"]);
+  });
+
+  it("approving after the project opened adds no row, and never demotes a listed lead", async () => {
+    const s = await setup();
+    const made = await requestProjectAccess(s.requesterCtx, s.workspace.id, "ENG", null);
+    await applyRolePreset(s.ownerCtx, s.workspace.id, "ENG", "open");
+    const decided = await decideAccessRequest(s.ownerCtx, s.workspace.id, "ENG", made.id, true);
+    expect(decided.status).toBe("approved");
+    // Still open: approval must not restrict the project by inserting a row.
+    expect(await db.select().from(projectMembers).where(eq(projectMembers.projectId, s.project.id))).toEqual([]);
+
+    // Requester listed as lead in the meantime keeps the lead role on approval.
+    const s2 = await setup();
+    const made2 = await requestProjectAccess(s2.requesterCtx, s2.workspace.id, "ENG", null);
+    await setProjectMember(s2.ownerCtx, s2.workspace.id, "ENG", { userId: s2.requester.id, role: "lead" });
+    await decideAccessRequest(s2.ownerCtx, s2.workspace.id, "ENG", made2.id, true);
+    const rows = await db.select().from(projectMembers).where(eq(projectMembers.projectId, s2.project.id));
+    expect(rows.find((row) => row.userId === s2.requester.id)?.role).toBe("lead");
   });
 
   it("rejects outsiders, listed members, plain members deciding, and open projects", async () => {
