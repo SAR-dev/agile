@@ -741,7 +741,15 @@
     "automationRecipePrOpenedProgress": "PR opened → In progress",
     "automationRecipePrOpenedProgressDesc": "When a linked pull request opens, move the issue to In progress.",
     "automationRecipePrChecksFailedComment": "Checks failed → comment",
-    "automationRecipePrChecksFailedCommentDesc": "Comment on the issue when CI checks fail on its pull request."
+    "automationRecipePrChecksFailedCommentDesc": "Comment on the issue when CI checks fail on its pull request.",
+    "chatPresetsTitle": "Chat apps",
+    "chatPresetUse": "Use",
+    "chatPresetHint": "Prefills the URL below — paste the rest of your incoming-webhook URL from the app.",
+    "chatPreset": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "teams": "Microsoft Teams"
+    }
   },
   "ai": {
     "title": "AI",

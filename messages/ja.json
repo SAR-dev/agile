@@ -741,7 +741,15 @@
     "automationRecipePrOpenedProgress": "PR作成 → 進行中",
     "automationRecipePrOpenedProgressDesc": "リンクされたプルリクエストが作成されると、課題を進行中に移動します。",
     "automationRecipePrChecksFailedComment": "チェック失敗 → コメント",
-    "automationRecipePrChecksFailedCommentDesc": "プルリクエストのCIチェックが失敗すると課題にコメントします。"
+    "automationRecipePrChecksFailedCommentDesc": "プルリクエストのCIチェックが失敗すると課題にコメントします。",
+    "chatPresetsTitle": "チャットアプリ",
+    "chatPresetUse": "使う",
+    "chatPresetHint": "下のURLにプレフィックスを入力します — アプリの受信Webhook URLの残りを貼り付けてください。",
+    "chatPreset": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "teams": "Microsoft Teams"
+    }
   },
   "ai": {
     "title": "AI",
