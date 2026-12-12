@@ -11,6 +11,7 @@ import {
   memberTargetSchema,
   reorderStatusesSchema,
   reorderTypesSchema,
+  setTransitionsSchema,
   statusTargetSchema,
   typeTargetSchema,
   updateStatusSchema,
@@ -20,6 +21,7 @@ import {
 import * as service from "@/lib/workspaces/service";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { archiveStatus, createStatus, reorderStatuses, restoreStatus, type StatusView, updateStatus } from "@/lib/workspaces/statuses";
+import { type StatusTransitionView, setTransitions } from "@/lib/workspaces/transitions";
 import type { WorkspaceRow } from "@/lib/workspaces/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -165,6 +167,18 @@ export async function reorderTypesAction(input: unknown): Promise<ActionResult<I
     const reordered = await reorderTypes(ctx, workspace.id, data.orderedIds);
     refreshWorkspacePages();
     return reordered;
+  });
+}
+
+/** Replace one type's legal status transitions (D2). */
+export async function setTransitionsAction(input: unknown): Promise<ActionResult<StatusTransitionView[]>> {
+  return runAction(async () => {
+    const data = setTransitionsSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    const transitions = await setTransitions(ctx, workspace.id, data.typeId, data.transitions);
+    refreshWorkspacePages();
+    return transitions;
   });
 }
 

@@ -6,6 +6,9 @@ import { ReadOnlyNotice } from "@/components/system/info-box";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
+import { listTransitions } from "@/lib/workspaces/transitions";
+import { TransitionsClient } from "./transitions-client";
 import { TypesClient } from "./types-client";
 
 export const instant = false;
@@ -17,6 +20,7 @@ export default async function TypesSettingsPage({ params }: { params: Promise<{ 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const [t, nav] = await Promise.all([getTranslations("workspace"), getTranslations("nav")]);
   const types = await listTypes(ctx, workspace.id, { includeArchived: true });
+  const [statuses, transitions] = await Promise.all([listStatuses(ctx, workspace.id), listTransitions(ctx, workspace.id)]);
 
   return (
     <>
@@ -25,6 +29,13 @@ export default async function TypesSettingsPage({ params }: { params: Promise<{ 
         <PageHeader title={nav("types")} meta={t("typesHint")} />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
         <TypesClient slug={workspace.slug} initial={types} canManage={workspace.role === "owner"} />
+        <TransitionsClient
+          slug={workspace.slug}
+          types={types.filter((type) => !type.archived).map((type) => ({ id: type.id, key: type.key, name: type.name }))}
+          statuses={statuses.map((status) => ({ id: status.id, key: status.key, name: status.name }))}
+          initial={transitions}
+          canManage={workspace.role === "owner"}
+        />
       </div>
     </>
   );

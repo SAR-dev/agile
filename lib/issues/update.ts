@@ -15,6 +15,7 @@ import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { resolveStatus } from "@/lib/workspaces/statuses";
+import { transitionsForType } from "@/lib/workspaces/transitions";
 import { issueByKey, splitKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateIssueInput } from "./schemas";
@@ -81,7 +82,49 @@ export async function update(
       changes.priority = input.priority;
       field("priority", issue.priority, input.priority);
     }
+    // Status transition rules (D2): a type with configured edges only moves
+    // along them, and the edge's required fields must hold values after this
+    // update applies. Types without edges stay unrestricted.
     if (targetStatus && targetStatus.id !== issue.statusId) {
+      const typeRowId = (effectiveType as { id?: unknown }).id;
+      if (typeof typeRowId === "string") {
+        const transitions = await transitionsForType(tx, typeRowId);
+        if (transitions.length > 0) {
+          const edge = transitions.find((row) => row.fromStatusId === issue.statusId && row.toStatusId === targetStatus.id);
+          if (!edge) {
+            throw new ValidationError(
+              `"${currentStatus?.name ?? "Current"}" → "${targetStatus.name}" is not an allowed transition for ${type} issues`,
+              { status: "transition_not_allowed" },
+            );
+          }
+          const required = edge.requiredFields ?? [];
+          if (required.length > 0) {
+            const description =
+              input.description !== undefined || input.descriptionJson !== undefined
+                ? descriptionValues(input).descriptionText
+                : issue.descriptionText;
+            const labelCount =
+              input.labelIds !== undefined
+                ? new Set(input.labelIds).size
+                : (await tx.select({ labelId: IL.labelId }).from(IL).where(eq(IL.issueId, issue.id))).length;
+            const present: Record<string, boolean> = {
+              title: (input.title ?? issue.title).trim().length > 0,
+              description: Boolean(description?.trim()),
+              assigneeId: (input.assigneeId !== undefined ? input.assigneeId : issue.assigneeId) != null,
+              dueDate: (input.dueDate !== undefined ? input.dueDate : issue.dueDate) != null,
+              estimate: (input.estimate !== undefined ? input.estimate : issue.estimate === null ? null : Number(issue.estimate)) != null,
+              labels: labelCount > 0,
+            };
+            const missing = required.filter((field) => !present[field]);
+            if (missing.length > 0) {
+              throw new ValidationError(
+                `This transition requires a value for: ${missing.join(", ")}`,
+                Object.fromEntries([...missing.map((field) => [field, "required"]), ["status", "transition_requires_fields"]]),
+              );
+            }
+          }
+        }
+      }
       changes.statusId = targetStatus.id;
       changes.resolvedAt = targetStatus.category === "done" ? (currentStatus?.category === "done" ? issue.resolvedAt : new Date()) : null;
       events.push({

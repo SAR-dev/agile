@@ -77,6 +77,20 @@ export const updateTypeSchema = z.object({
 
 export const typeTargetSchema = z.object({ slug: workspaceSlugSchema, typeId: z.uuid() });
 
+export const setTransitionsSchema = z.object({
+  slug: workspaceSlugSchema,
+  typeId: z.uuid(),
+  transitions: z
+    .array(
+      z.object({
+        fromStatusId: z.uuid(),
+        toStatusId: z.uuid(),
+        requiredFields: z.array(z.string().min(1).max(32)).max(6).default([]),
+      }),
+    )
+    .max(100),
+});
+
 export const reorderTypesSchema = z.object({
   slug: workspaceSlugSchema,
   orderedIds: z.array(z.uuid()).max(100),

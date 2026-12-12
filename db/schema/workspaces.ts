@@ -1,4 +1,4 @@
-import { bigint, index, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
 import { parentRule, statusCategory, workspaceRole } from "./enums";
 import { users } from "./identity";
@@ -107,5 +107,37 @@ export const issueTypes = pgTable(
   (t) => [
     unique("issue_types_workspace_key_uq").on(t.workspaceId, t.key),
     index("issue_types_workspace_rank_idx").on(t.workspaceId, t.rank),
+  ],
+);
+
+/**
+ * Legal status transitions per issue type (D2). A type with no rows is
+ * unrestricted; once rows exist only the listed edges are allowed (staying
+ * in the same status is always fine). `requiredFields` names issue fields
+ * that must hold a value for the transition to succeed.
+ */
+export const statusTransitions = pgTable(
+  "status_transitions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => issueTypes.id, { onDelete: "cascade" }),
+    fromStatusId: uuid("from_status_id")
+      .notNull()
+      .references(() => statuses.id, { onDelete: "cascade" }),
+    toStatusId: uuid("to_status_id")
+      .notNull()
+      .references(() => statuses.id, { onDelete: "cascade" }),
+    requiredFields: jsonb("required_fields").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("status_transitions_edge_uq").on(t.typeId, t.fromStatusId, t.toStatusId),
+    index("status_transitions_type_from_idx").on(t.typeId, t.fromStatusId),
   ],
 );

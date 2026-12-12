@@ -686,7 +686,14 @@
     "automationRecipeSubtaskEstimateRollupDesc": "新しいサブタスクで親課題の見積もりを子課題の合計に更新します。",
     "automationRecipeHotBugComment": "緊急バグへのコメント",
     "automationRecipeHotBugCommentDesc": "優先度が最高の新しいバグにコメントしてトリアージを促します。",
-    "automationRecipeUse": "使う"
+    "automationRecipeUse": "使う",
+    "transitionsTitle": "ステータス遷移",
+    "transitionsHint": "各課題タイプで許可されるステータス変更です。ルールがないタイプはどこへでも移動できます。ルールがある場合はチェックした移動のみ可能です。必須フィールドは移動前に値が必要です。",
+    "transitionsUnrestricted": "ルールはまだありません — このタイプではすべてのステータス変更が許可されます。チェックすると制限が始まります。",
+    "transitionsSave": "遷移を保存",
+    "transitionsSaved": "遷移を保存しました",
+    "transitionsType": "課題タイプ",
+    "transitionsRequires": "必須:"
   },
   "ai": {
     "title": "AI",
@@ -1401,7 +1408,8 @@
     "moveToProject": "プロジェクトへ移動…",
     "moveIssue": "課題を移動",
     "moveProjectHint": "課題は移動先プロジェクトで新しい番号になります。同名のラベルとカスタムフィールドは引き継がれ、スプリント・リリース・コンポーネントは解除されます。サブタスクも一緒に移動します。",
-    "movedToProject": "{key} へ移動しました"
+    "movedToProject": "{key} へ移動しました",
+    "fieldLabels": "ラベル"
   },
   "landing": {
     "metadata": {

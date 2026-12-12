@@ -686,7 +686,14 @@
     "automationRecipeSubtaskEstimateRollupDesc": "A new subtask sets its parent's estimate to the sum of child estimates.",
     "automationRecipeHotBugComment": "Hot bug comment",
     "automationRecipeHotBugCommentDesc": "Comment on new highest-priority bugs so they get triaged.",
-    "automationRecipeUse": "Use"
+    "automationRecipeUse": "Use",
+    "transitionsTitle": "Status transitions",
+    "transitionsHint": "Which status changes each issue type allows. A type with no rules can move anywhere; once a rule exists, only the checked moves are legal. Required fields must have values before the move.",
+    "transitionsUnrestricted": "No rules yet — every status change is allowed for this type. Check a box to start restricting it.",
+    "transitionsSave": "Save transitions",
+    "transitionsSaved": "Transitions saved",
+    "transitionsType": "Issue type",
+    "transitionsRequires": "requires"
   },
   "ai": {
     "title": "AI",
@@ -1401,7 +1408,8 @@
     "moveToProject": "Move to project…",
     "moveIssue": "Move issue",
     "moveProjectHint": "The issue gets a new number in the target project. Labels and custom fields that exist there carry over by name; sprint, release and component are cleared. Subtasks move with it.",
-    "movedToProject": "Moved to {key}"
+    "movedToProject": "Moved to {key}",
+    "fieldLabels": "Labels"
   },
   "landing": {
     "metadata": {
