@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { db } from "@/db/index";
-import { automationRules } from "@/db/schema/api";
+import { automationRules, automationRuns } from "@/db/schema/api";
 import { projects as P, issueTemplates as T } from "@/db/schema/projects";
 import { ValidationError } from "@/lib/errors";
 import { createIssueFromTemplate } from "@/lib/issues/create";
@@ -76,6 +76,30 @@ function startOfTomorrowUtc(from: Date): Date {
 
 type RuleRow = typeof automationRules.$inferSelect;
 
+/** Run-log row for a scheduled creation (A11b), mirroring the engine recorder. */
+async function recordScheduleRun(
+  rule: RuleRow,
+  issueId: string | null,
+  issueKey: string | null,
+  outcomes: { type: string; ok: boolean; error?: string }[],
+) {
+  try {
+    const succeeded = outcomes.filter((outcome) => outcome.ok).length;
+    await db.insert(automationRuns).values({
+      workspaceId: rule.workspaceId,
+      ruleId: rule.id,
+      ruleName: rule.name,
+      trigger: "schedule",
+      issueId,
+      issueKey,
+      status: succeeded === outcomes.length ? "succeeded" : succeeded === 0 ? "failed" : "partial",
+      detail: { actions: outcomes },
+    });
+  } catch (error) {
+    logger.error({ err: error, ruleId: rule.id }, "schedule run log write failed");
+  }
+}
+
 /** Runs due schedule rules up to `asOf` (worker → /api/jobs/automation-schedule). Returns created-issue count. */
 export async function scanScheduledRules(asOf = now()): Promise<{ fired: number }> {
   const horizon = startOfTomorrowUtc(asOf);
@@ -135,13 +159,17 @@ export async function scanScheduledRules(asOf = now()): Promise<{ fired: number 
               );
               continue;
             }
-            await createIssueFromTemplate(ownerCtx, rule.workspaceId, template.projectKey, action.templateId);
+            const created = await createIssueFromTemplate(ownerCtx, rule.workspaceId, template.projectKey, action.templateId);
             fired += 1;
+            await recordScheduleRun(rule, created.id, created.key, [{ type: "create_from_template", ok: true }]);
           } catch (error) {
             logger.error(
               { err: error, ruleId: rule.id, templateId: action.templateId },
               "scheduled issue creation failed; occurrence skipped",
             );
+            await recordScheduleRun(rule, null, null, [
+              { type: "create_from_template", ok: false, error: error instanceof Error ? error.message.slice(0, 200) : "failed" },
+            ]);
           }
         }
         due = upcoming;

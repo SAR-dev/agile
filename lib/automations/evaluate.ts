@@ -16,7 +16,7 @@ export const AUTOMATION_TRIGGERS = [
 ] as const;
 export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 
-export type ConditionOp = "eq" | "neq" | "contains";
+export type ConditionOp = "eq" | "neq" | "contains" | "before" | "after";
 
 export type Condition = { field: string; op: ConditionOp; value: unknown };
 
@@ -67,6 +67,10 @@ export function matchesCondition(issue: EvaluableIssue, condition: Condition): b
     return condition.op === "neq" ? !present : present;
   }
   switch (condition.op) {
+    case "before":
+      return actual != null && String(actual) < String(condition.value ?? "");
+    case "after":
+      return actual != null && String(actual) > String(condition.value ?? "");
     case "eq":
       return equals(actual, condition.value);
     case "neq":

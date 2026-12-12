@@ -109,6 +109,34 @@ export const automationRules = pgTable(
  * rule fires at most once per issue per due date instead of spamming daily
  * (A11a). Changing the due date is a new row — it legitimately refires.
  */
+/**
+ * One row per automation execution (A11b run log): which rule ran against
+ * which issue (when there is one), whether its actions succeeded, and the
+ * per-action outcome detail. `ruleName` is snapshotted so history survives
+ * rule deletion (`ruleId` nulls out).
+ */
+export const automationRuns = pgTable(
+  "automation_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    ruleId: uuid("rule_id").references(() => automationRules.id, { onDelete: "set null" }),
+    ruleName: text("rule_name").notNull(),
+    trigger: text("trigger").notNull(),
+    issueId: uuid("issue_id").references(() => issues.id, { onDelete: "set null" }),
+    issueKey: text("issue_key"),
+    status: text("status").notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("automation_runs_workspace_created_idx").on(t.workspaceId, t.createdAt.desc()),
+    index("automation_runs_rule_created_idx").on(t.ruleId, t.createdAt.desc()),
+  ],
+);
+
 export const automationRuleFires = pgTable(
   "automation_rule_fires",
   {

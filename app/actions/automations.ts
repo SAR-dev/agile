@@ -2,9 +2,11 @@
 
 import type { ActionResult } from "@/lib/action-result";
 import { runCustomAction } from "@/lib/automations/custom-actions";
+import { type DryRunResult, dryRunConditions } from "@/lib/automations/runs";
 import {
   createRecurringRuleSchema,
   createRuleSchema,
+  dryRunSchema,
   recurringRuleTargetSchema,
   ruleTargetSchema,
   runCustomActionSchema,
@@ -78,6 +80,16 @@ export async function runCustomActionAction(input: unknown): Promise<ActionResul
     const detail = await runCustomAction(ctx, data.workspaceId, data.key, data.ruleId);
     refreshWorkspacePages();
     return detail;
+  });
+}
+
+/** Dry-run a condition set against current issues without executing (A11b). */
+export async function dryRunAction(input: unknown): Promise<ActionResult<DryRunResult>> {
+  return runAction(async () => {
+    const data = dryRunSchema.parse(input);
+    const ctx = await requireCtx();
+    const workspace = await getBySlugScoped(ctx, data.slug);
+    return dryRunConditions(ctx, workspace.id, data.conditions);
   });
 }
 

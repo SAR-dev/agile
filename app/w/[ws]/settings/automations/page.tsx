@@ -3,9 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
+import { listAutomationRuns } from "@/lib/automations/runs";
 import { listRules } from "@/lib/automations/service";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
+import { listStatuses } from "@/lib/workspaces/statuses";
 import { AutomationsClient } from "./automations-client";
 
 export const instant = false;
@@ -16,7 +19,13 @@ export default async function AutomationsSettingsPage({ params }: { params: Prom
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const [t, nav] = await Promise.all([getTranslations("workspace"), getTranslations("nav")]);
-  const rules = workspace.role === "owner" ? await listRules(ctx, workspace.id) : [];
+  const isOwner = workspace.role === "owner";
+  const [rules, statuses, types, runs] = await Promise.all([
+    isOwner ? listRules(ctx, workspace.id) : Promise.resolve([]),
+    listStatuses(ctx, workspace.id).catch(() => []),
+    listTypes(ctx, workspace.id).catch(() => []),
+    isOwner ? listAutomationRuns(ctx, workspace.id).catch(() => []) : Promise.resolve([]),
+  ]);
 
   return (
     <>
@@ -24,7 +33,14 @@ export default async function AutomationsSettingsPage({ params }: { params: Prom
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("automations")} meta={t("automationsHint")} />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
-        <AutomationsClient slug={workspace.slug} initial={rules} canManage={workspace.role === "owner"} />
+        <AutomationsClient
+          slug={workspace.slug}
+          initial={rules}
+          canManage={isOwner}
+          statuses={statuses.map((status) => ({ key: status.key, name: status.name }))}
+          types={types.map((type) => ({ key: type.key, name: type.name }))}
+          runs={runs}
+        />
       </div>
     </>
   );

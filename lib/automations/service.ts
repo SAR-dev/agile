@@ -61,7 +61,7 @@ function toView(row: RuleRow): RuleView {
   };
 }
 
-const OPS = ["eq", "neq", "contains"] as const;
+const OPS = ["eq", "neq", "contains", "before", "after"] as const;
 
 export function normalizeConditions(raw: unknown): Condition[] {
   if (!Array.isArray(raw)) throw new ValidationError("Conditions must be an array", { conditions: "invalid" });

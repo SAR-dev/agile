@@ -43,6 +43,6 @@ export async function runCustomAction(ctx: Ctx, workspaceId: string, key: string
   const rules = await availableRules(workspaceId, detail);
   const rule = rules.find((candidate) => candidate.id === ruleId);
   if (!rule) throw new ValidationError("This action is not available for this issue", { ruleId: "invalid" });
-  await executeRuleActions(workspaceId, rule, detail);
+  await executeRuleActions(workspaceId, rule, detail, "manual");
   return getByKey(ctx, workspaceId, key);
 }

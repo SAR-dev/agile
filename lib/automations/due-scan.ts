@@ -71,7 +71,7 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
           .returning({ id: automationRuleFires.id });
         if (!claimed) continue;
         fired += 1;
-        await executeRuleActions(rule.workspaceId, rule, detail);
+        await executeRuleActions(rule.workspaceId, rule, detail, "due_date_approaching");
       }
     } catch (error) {
       logger.error({ err: error, ruleId: rule.id }, "due-date automation scan failed for rule");

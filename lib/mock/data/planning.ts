@@ -1,6 +1,7 @@
 import type {
   ApiTokenInfo,
   AutomationRule,
+  AutomationRun,
   Baseline,
   Component,
   IssueTemplate,
@@ -343,6 +344,20 @@ export const AUTOMATION_RULES: AutomationRule[] = [
     createdAt: "2026-12-02T09:00:00Z",
     lastRunAt: null,
     nextRunAt: null,
+  },
+];
+
+/** Automation run history (A11b), newest first. */
+export const AUTOMATION_RUNS: AutomationRun[] = [
+  {
+    id: "run-1",
+    workspaceId: "ws-acme",
+    ruleName: "Bugs are high priority",
+    trigger: "issue.created",
+    issueKey: "ENG-43",
+    status: "succeeded",
+    detail: { actions: [{ type: "set_field", ok: true }] },
+    createdAt: "2026-12-01T09:00:00Z",
   },
 ];
 

@@ -62,6 +62,7 @@ describe("mockApi", () => {
     expect((await mockApi.baselines(acme.id, "ENG"))[0]).toMatchObject({ name: "Monday scope", itemCount: 3 });
     expect((await mockApi.projectTemplates(acme.id))[0]).toMatchObject({ name: "Standard project", fieldCount: 2 });
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "manual")).toMatchObject({ name: "Start work" });
+    expect((await mockApi.automationRuns(acme.id))[0]).toMatchObject({ ruleName: "Bugs are high priority", status: "succeeded" });
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "schedule")).toMatchObject({
       name: "Recurring: Bug report",
       nextRunAt: "2026-12-14T00:00:00Z",

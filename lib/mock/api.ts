@@ -14,6 +14,7 @@ import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
   API_TOKENS,
   AUTOMATION_RULES,
+  AUTOMATION_RUNS,
   BASELINES,
   COMPONENTS,
   ISSUE_TEMPLATES,
@@ -37,6 +38,7 @@ import type {
   Announcement,
   ApiTokenInfo,
   AutomationRule,
+  AutomationRun,
   Baseline,
   ChecklistItem,
   Component,
@@ -248,6 +250,9 @@ export const mockApi = {
   },
 
   templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
+
+  /** Automation run history (A11b). */
+  automationRuns: async (workspaceId: string): Promise<AutomationRun[]> => byWorkspace(AUTOMATION_RUNS, workspaceId),
 
   savedFilters: async (workspaceId: string): Promise<SavedFilter[]> => byWorkspace(SAVED_FILTERS, workspaceId),
 

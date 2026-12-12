@@ -290,6 +290,18 @@ export interface AutomationRule {
   nextRunAt: string | null;
 }
 
+/** Automation run log row (A11b), mirroring `AutomationRunView` in lib/automations/runs. */
+export interface AutomationRun {
+  id: string;
+  workspaceId: string;
+  ruleName: string;
+  trigger: string;
+  issueKey: string | null;
+  status: string;
+  detail: Record<string, unknown>;
+  createdAt: string;
+}
+
 export interface ProjectMember {
   projectKey: string;
   person: Person;

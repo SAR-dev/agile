@@ -95,6 +95,7 @@ All product screens read and write Postgres through server components, server ac
 # /api/mock/workspaces/demo/issue/ENG-42/watchers
 # /api/mock/workspaces/demo/issue/ENG-42/checklists
 # /api/mock/workspaces/demo/templates
+# /api/mock/workspaces/demo/automation-runs
 # /api/mock/workspaces/demo/project-templates
 # /api/mock/workspaces/demo/saved-filters
 # /api/mock/workspaces/demo/dashboard

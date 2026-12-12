@@ -35,6 +35,11 @@ export const runCustomActionSchema = z.object({
   ruleId: z.uuid(),
 });
 
+export const dryRunSchema = z.object({
+  slug: slugSchema,
+  conditions: z.array(z.record(z.string(), z.unknown())).max(20),
+});
+
 export const createRuleSchema = ruleInputSchema.extend({ slug: slugSchema });
 export const updateRuleSchema = ruleInputSchema.partial().extend({ slug: slugSchema, id: z.uuid() });
 export const ruleTargetSchema = z.object({ slug: slugSchema, id: z.uuid() });
