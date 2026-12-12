@@ -64,6 +64,7 @@ describe("mockApi", () => {
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "manual")).toMatchObject({ name: "Start work" });
     expect((await mockApi.automationRuns(acme.id))[0]).toMatchObject({ ruleName: "Bugs are high priority", status: "succeeded" });
     expect(await mockApi.page(acme.id, "AUTH", "pg-1")).toMatchObject({ verificationState: "verified" });
+    expect((await mockApi.accessRequests(acme.id, "ENG"))[0]).toMatchObject({ status: "pending", userName: "Mina Park" });
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "schedule")).toMatchObject({
       name: "Recurring: Bug report",
       nextRunAt: "2026-12-14T00:00:00Z",

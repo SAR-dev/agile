@@ -18,6 +18,15 @@ export const createProjectSchema = projectScope.extend({
   rolePreset: z.enum(["open", "core-team", "stakeholders"]).nullable().optional(),
 });
 
+export const requestProjectAccessSchema = projectScope.extend({
+  message: z.string().trim().max(500).nullable().optional(),
+});
+
+export const decideAccessRequestSchema = projectScope.extend({
+  requestId: z.uuid(),
+  approve: z.boolean(),
+});
+
 export const applyRolePresetSchema = projectScope.extend({
   preset: z.enum(["open", "core-team", "stakeholders"]),
 });

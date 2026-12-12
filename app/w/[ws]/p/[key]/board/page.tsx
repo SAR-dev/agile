@@ -2,6 +2,7 @@ import { Target } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
+import { AccessRequestClient } from "@/components/projects/access-request-client";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
@@ -12,6 +13,7 @@ import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
+import { myPendingAccessRequest, projectForAccessRequest } from "@/lib/projects/access-requests";
 import * as projectService from "@/lib/projects/service";
 import { getActiveSprint, listForProject } from "@/lib/sprints/queries";
 import { daysUntil } from "@/lib/time";
@@ -85,7 +87,29 @@ export default async function BoardPage({ params, searchParams }: Props) {
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
+  const project = await projectService.getScoped(ctx, workspace.id, key).catch(async () => {
+    // Restricted project the caller cannot open (E10): workspace members get
+    // the request-access gate instead of a bare 404; everyone else 404s.
+    const requestable = await projectForAccessRequest(ctx, workspace.id, key).catch(() => null);
+    if (!requestable) notFound();
+    const pending = await myPendingAccessRequest(ctx, workspace.id, key).catch(() => null);
+    const navGate = await getTranslations("nav");
+    return (
+      <>
+        <ShellBreadcrumb items={[workspace.name, requestable.key, navGate("board")]} />
+        <div className="mx-auto w-full max-w-xl p-5">
+          <AccessRequestClient
+            workspaceId={workspace.id}
+            projectKey={requestable.key}
+            projectName={requestable.name}
+            homeHref={`/w/${ws}`}
+            pending={pending !== null}
+          />
+        </div>
+      </>
+    );
+  });
+  if (!("id" in project)) return project;
 
   // Sprint scope + persisted filters (A9): URL params drive the same
   // server-side filter model as the issues list.

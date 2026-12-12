@@ -90,6 +90,7 @@ All product screens read and write Postgres through server components, server ac
 # /api/mock/workspaces/demo/projects/ENG/roadmap
 # /api/mock/workspaces/demo/projects/ENG/issue-templates
 # /api/mock/workspaces/demo/projects/ENG/baselines
+# /api/mock/workspaces/demo/projects/ENG/access-requests
 # /api/mock/workspaces/demo/issue/ENG-42/worklogs
 # /api/mock/workspaces/demo/issue/ENG-42/attachments
 # /api/mock/workspaces/demo/issue/ENG-42/watchers

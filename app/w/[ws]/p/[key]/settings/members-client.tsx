@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { applyRolePresetAction, bulkSetProjectMembersAction, copyProjectTeamAction, setProjectMemberAction } from "@/app/actions/projects";
+import {
+  applyRolePresetAction,
+  bulkSetProjectMembersAction,
+  copyProjectTeamAction,
+  decideAccessRequestAction,
+  setProjectMemberAction,
+} from "@/app/actions/projects";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +18,7 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { type PerItemResult, PerItemResults } from "@/components/ui/per-item-results";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ProjectRole } from "@/lib/permissions/can";
+import type { AccessRequestView } from "@/lib/projects/access-requests";
 import type { ProjectMemberView } from "@/lib/projects/members";
 import { deriveRolePreset, ROLE_PRESETS, type RolePreset } from "@/lib/projects/role-presets";
 
@@ -41,6 +48,7 @@ export function ProjectMembersClient({
   canManage,
   changes = [],
   projects = [],
+  accessRequests = [],
 }: {
   workspaceId: string;
   projectKey: string;
@@ -53,6 +61,8 @@ export function ProjectMembersClient({
   changes?: MemberChangeRow[];
   /** Workspace projects offered as copy-team sources (E9). */
   projects?: { key: string; name: string }[];
+  /** Access requests for this project (E10); pending first. */
+  accessRequests?: AccessRequestView[];
 }) {
   const t = useTranslations("projectSettings");
   const tw = useTranslations("wave0.members");
@@ -96,6 +106,16 @@ export function ProjectMembersClient({
     people,
     primaryLeadId ?? null,
   );
+  const decideRequest = async (request: AccessRequestView, approve: boolean) => {
+    const result = await decideAccessRequestAction({ workspaceId, key: projectKey, requestId: request.id, approve });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(approve ? t("accessApproved") : t("accessDeclined"));
+    router.refresh();
+  };
+
   const applyPreset = async () => {
     setPresetBusy(true);
     const result = await applyRolePresetAction({ workspaceId, key: projectKey, preset: presetDraft });
@@ -329,6 +349,41 @@ export function ProjectMembersClient({
           {bulkResults.length > 0 ? (
             <PerItemResults results={bulkResults} loading={bulkBusy} disabled={bulkBusy} onRetryFailed={retryFailed} />
           ) : null}
+        </div>
+      ) : null}
+      {canManage && accessRequests.length > 0 ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">{t("accessRequestsTitle")}</h3>
+          <div className="divide-y divide-border rounded-lg border border-border">
+            {accessRequests.map((request) => (
+              <div key={request.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  <span className="font-medium">{request.userName}</span>
+                  {request.message ? <span className="text-muted-foreground"> — {request.message}</span> : null}
+                </span>
+                {request.status === "pending" ? (
+                  <>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => void decideRequest(request, true)}>
+                      {t("accessApprove")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => void decideRequest(request, false)}
+                    >
+                      {t("accessDeny")}
+                    </Button>
+                  </>
+                ) : (
+                  <Lozenge tone={request.status === "approved" ? "done" : "danger"}>
+                    {request.status === "approved" ? t("accessStatusApproved") : t("accessStatusDeclined")}
+                  </Lozenge>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
       {canManage ? (

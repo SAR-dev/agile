@@ -197,6 +197,17 @@ export interface IssueTemplate {
   isDefault: boolean;
 }
 
+/** Project access request (E10), mirroring `AccessRequestView` in lib/projects/access-requests. */
+export interface ProjectAccessRequest {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  userName: string;
+  message: string | null;
+  status: "pending" | "approved" | "declined";
+  createdAt: string;
+}
+
 /** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
 export interface Baseline {
   id: string;

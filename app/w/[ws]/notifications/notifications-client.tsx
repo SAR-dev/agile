@@ -59,6 +59,8 @@ const VERB_KEYS: Record<
   | "notificationVerb.pageReviewDue"
   | "notificationVerb.pagePublished"
   | "notificationVerb.pageUpdated"
+  | "notificationVerb.accessRequested"
+  | "notificationVerb.accessDecided"
 > = {
   assigned: "notificationVerb.assigned",
   mentioned: "notificationVerb.mentioned",
@@ -71,6 +73,8 @@ const VERB_KEYS: Record<
   page_review_due: "notificationVerb.pageReviewDue",
   page_published: "notificationVerb.pagePublished",
   page_updated: "notificationVerb.pageUpdated",
+  access_requested: "notificationVerb.accessRequested",
+  access_decided: "notificationVerb.accessDecided",
 };
 const MENTION_TYPES = new Set(["mentioned"]);
 

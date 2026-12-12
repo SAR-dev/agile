@@ -313,7 +313,9 @@
       "roleChanged": "changed your role in",
       "pageReviewDue": "flagged a page as due for review",
       "pagePublished": "published a page",
-      "pageUpdated": "updated a page"
+      "pageUpdated": "updated a page",
+      "accessRequested": "requested access to",
+      "accessDecided": "declined your access request for"
     },
     "issueType": {
       "story": "Story",
@@ -1785,7 +1787,14 @@
     "rolePresetCustom": "Custom",
     "rolePresetHint": "Open lists nobody (every member can access). Core team restricts the project to its leads. Stakeholders adds every other member as a viewer. Applying a preset rewrites the rows below and is recorded in the audit trail.",
     "rolePresetApply": "Apply preset",
-    "rolePresetApplied": "Preset applied ({count} changes)"
+    "rolePresetApplied": "Preset applied ({count} changes)",
+    "accessRequestsTitle": "Access requests",
+    "accessApprove": "Approve",
+    "accessDeny": "Deny",
+    "accessApproved": "Access approved",
+    "accessDeclined": "Access declined",
+    "accessStatusApproved": "Approved",
+    "accessStatusDeclined": "Declined"
   },
   "projects": {
     "activeCount": "{count} active",
@@ -1828,7 +1837,14 @@
     "saveAsTemplate": "Save as template",
     "templateCreated": "Project template saved",
     "templateDeleted": "Project template deleted",
-    "deleteTemplate": "Delete"
+    "deleteTemplate": "Delete",
+    "accessRequestTitle": "{project} is restricted",
+    "accessRequestDescription": "Only people listed on this project can open it. Ask a project lead for access below.",
+    "accessRequestDialogHint": "A project lead will be notified and can approve you here.",
+    "accessRequestMessageLabel": "Message for the leads (optional)",
+    "accessRequestMessagePlaceholder": "e.g. I own the billing epic in this project",
+    "accessRequested": "Access requested",
+    "sendAccessRequest": "Send request"
   },
   "sprints": {
     "sprintCount": "{count, plural, one {# sprint} other {# sprints}}",

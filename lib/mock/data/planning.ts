@@ -6,6 +6,7 @@ import type {
   Component,
   IssueTemplate,
   IssueTypeDef,
+  ProjectAccessRequest,
   ProjectFieldDef,
   ProjectMember,
   ProjectTemplate,
@@ -175,6 +176,19 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     componentCount: 2,
     releaseCount: 1,
     createdAt: "2026-11-20T09:00:00Z",
+  },
+];
+
+/** Project access requests (E10) per project. */
+export const ACCESS_REQUESTS: ProjectAccessRequest[] = [
+  {
+    id: "ar-q1",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    userName: "Mina Park",
+    message: "I own the billing epic in this project",
+    status: "pending",
+    createdAt: "2026-12-06T10:00:00Z",
   },
 ];
 

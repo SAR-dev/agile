@@ -47,7 +47,10 @@ export const notificationType = pgEnum("notification_type", [
   "page_review_due",
   "page_published",
   "page_updated",
+  "access_requested",
+  "access_decided",
 ]);
+export const accessRequestStatus = pgEnum("access_request_status", ["pending", "approved", "declined"]);
 export const starTarget = pgEnum("star_target", ["project", "space"]);
 /** Why a user watches an issue (F5): the first subscription reason wins. */
 export const watchReason = pgEnum("watch_reason", ["reporter", "assignee", "mentioned", "commenter", "manual"]);

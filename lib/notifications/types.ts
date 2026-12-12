@@ -12,6 +12,8 @@ export type NotificationView = {
     | "due_soon"
     | "page_published"
     | "page_updated"
+    | "access_requested"
+    | "access_decided"
     | "role_changed"
     | "page_review_due";
   issueKey: string | null;
@@ -59,6 +61,8 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
     case "due_soon":
       return "assigned";
     case "role_changed":
+    case "access_requested":
+    case "access_decided":
       return "assigned";
     default:
       return "reply";
@@ -90,6 +94,10 @@ export function notificationVerbKey(type: NotificationView["type"]) {
       return "notificationVerb.pagePublished" as const;
     case "page_updated":
       return "notificationVerb.pageUpdated" as const;
+    case "access_requested":
+      return "notificationVerb.accessRequested" as const;
+    case "access_decided":
+      return "notificationVerb.accessDecided" as const;
   }
 }
 

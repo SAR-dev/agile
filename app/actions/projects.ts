@@ -7,6 +7,7 @@ import { projects as P, stars } from "@/db/schema/projects";
 import { spaces as SP } from "@/db/schema/wiki";
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan, can } from "@/lib/permissions/can";
+import { type AccessRequestView, decideAccessRequest, requestProjectAccess } from "@/lib/projects/access-requests";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
@@ -24,11 +25,13 @@ import {
   createProjectSchema,
   createProjectTemplateSchema,
   createReleaseSchema,
+  decideAccessRequestSchema,
   deleteLabelSchema,
   deleteProjectTemplateSchema,
   fieldTargetSchema,
   renameLabelSchema,
   reorderFieldsSchema,
+  requestProjectAccessSchema,
   setProjectMemberSchema,
   toggleStarSchema,
   updateComponentSchema,
@@ -64,6 +67,28 @@ export async function applyRolePresetAction(input: unknown): Promise<ActionResul
     const result = await applyRolePreset(ctx, data.workspaceId, data.key, data.preset);
     refreshWorkspacePages();
     return result;
+  });
+}
+
+/** Ask a restricted project's leads for access (E10). */
+export async function requestProjectAccessAction(input: unknown): Promise<ActionResult<AccessRequestView>> {
+  return runAction(async () => {
+    const data = requestProjectAccessSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await requestProjectAccess(ctx, data.workspaceId, data.key, data.message ?? null);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+/** Approve or decline a pending access request (E10). */
+export async function decideAccessRequestAction(input: unknown): Promise<ActionResult<AccessRequestView>> {
+  return runAction(async () => {
+    const data = decideAccessRequestSchema.parse(input);
+    const ctx = await requireCtx();
+    const decided = await decideAccessRequest(ctx, data.workspaceId, data.key, data.requestId, data.approve);
+    refreshWorkspacePages();
+    return decided;
   });
 }
 

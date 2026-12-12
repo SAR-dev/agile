@@ -14,7 +14,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { fieldKind, projectRole, releaseState, starTarget } from "./enums";
+import { accessRequestStatus, fieldKind, projectRole, releaseState, starTarget } from "./enums";
 import { users } from "./identity";
 import { rankText } from "./rank";
 import { issueTypes, workspaces } from "./workspaces";
@@ -244,6 +244,37 @@ export const baselines = pgTable(
   (t) => [
     unique("baselines_project_name_uq").on(t.projectId, t.name),
     index("baselines_project_created_idx").on(t.projectId, t.createdAt.desc()),
+  ],
+);
+
+/**
+ * Access requests for restricted projects (E10): a workspace member who is
+ * not listed asks; a project lead approves in-app (same shape as triage).
+ * At most one pending request per (project, user).
+ */
+export const projectAccessRequests = pgTable(
+  "project_access_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    message: text("message"),
+    status: accessRequestStatus("status").notNull().default("pending"),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "restrict" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("project_access_requests_one_pending_uq").on(t.projectId, t.userId).where(sql`${t.status} = 'pending'`),
+    index("project_access_requests_project_status_idx").on(t.projectId, t.status, t.createdAt),
   ],
 );
 

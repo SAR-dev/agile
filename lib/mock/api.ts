@@ -12,6 +12,7 @@ import { ISSUE_CHECKLISTS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
+  ACCESS_REQUESTS,
   API_TOKENS,
   AUTOMATION_RULES,
   AUTOMATION_RUNS,
@@ -52,6 +53,7 @@ import type {
   PendingInvite,
   Person,
   Project,
+  ProjectAccessRequest,
   ProjectFieldDef,
   ProjectLabel,
   ProjectMember,
@@ -250,6 +252,12 @@ export const mockApi = {
   },
 
   templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
+
+  /** Access requests of one project (E10); unknown projects serve an empty list. */
+  accessRequests: async (workspaceId: string, key: string): Promise<ProjectAccessRequest[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? ACCESS_REQUESTS.filter((request) => request.projectKey === project.key && request.workspaceId === workspaceId) : [];
+  },
 
   /** Automation run history (A11b). */
   automationRuns: async (workspaceId: string): Promise<AutomationRun[]> => byWorkspace(AUTOMATION_RUNS, workspaceId),

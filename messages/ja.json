@@ -313,7 +313,9 @@
       "roleChanged": "プロジェクトでのあなたの役割を変更しました",
       "pageReviewDue": "ページのレビュー期限が過ぎています",
       "pagePublished": "ページを公開しました",
-      "pageUpdated": "ページを更新しました"
+      "pageUpdated": "ページを更新しました",
+      "accessRequested": "へのアクセスをリクエストしました",
+      "accessDecided": "あなたのアクセスリクエストを辞退しました"
     },
     "issueType": {
       "story": "ストーリー",
@@ -1785,7 +1787,14 @@
     "rolePresetCustom": "カスタム",
     "rolePresetHint": "オープン は誰もリストしません（全メンバーがアクセス可）。コアチームはプロジェクトをリードのみに制限します。ステークホルダーは他の全メンバーを閲覧者として追加します。プリセット適用は下の行を書き換え、監査記録に残ります。",
     "rolePresetApply": "プリセットを適用",
-    "rolePresetApplied": "プリセットを適用しました（{count}件の変更）"
+    "rolePresetApplied": "プリセットを適用しました（{count}件の変更）",
+    "accessRequestsTitle": "アクセスリクエスト",
+    "accessApprove": "承認",
+    "accessDeny": "拒否",
+    "accessApproved": "アクセスを承認しました",
+    "accessDeclined": "アクセスを拒否しました",
+    "accessStatusApproved": "承認済み",
+    "accessStatusDeclined": "拒否済み"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -1828,7 +1837,14 @@
     "saveAsTemplate": "テンプレートとして保存",
     "templateCreated": "プロジェクトテンプレートを保存しました",
     "templateDeleted": "プロジェクトテンプレートを削除しました",
-    "deleteTemplate": "削除"
+    "deleteTemplate": "削除",
+    "accessRequestTitle": "{project} は制限されています",
+    "accessRequestDescription": "このプロジェクトを開けるのはリストされた人だけです。下からプロジェクトリードにアクセスをリクエストしてください。",
+    "accessRequestDialogHint": "プロジェクトリードに通知され、ここで承認できます。",
+    "accessRequestMessageLabel": "リードへのメッセージ（任意）",
+    "accessRequestMessagePlaceholder": "例: このプロジェクトの課金エピックを担当しています",
+    "accessRequested": "アクセスをリクエストしました",
+    "sendAccessRequest": "リクエストを送信"
   },
   "sprints": {
     "sprintCount": "{count}件のスプリント",

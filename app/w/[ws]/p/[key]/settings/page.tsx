@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format/date";
 import { listIssueTemplates } from "@/lib/issues/templates";
 import { isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listAccessRequests } from "@/lib/projects/access-requests";
 import { listComponents } from "@/lib/projects/components";
 import { listAllFields } from "@/lib/projects/fields";
 import { listMemberChanges, listProjectMembers } from "@/lib/projects/members";
@@ -80,6 +81,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
           initial={projectMembers}
           primaryLeadId={project.leadId ?? null}
           canManage={canManageProject}
+          accessRequests={canManageProject ? await listAccessRequests(ctx, workspace.id, key).catch(() => []) : []}
           projects={workspaceProjects.map((workspaceProject) => ({ key: workspaceProject.key, name: workspaceProject.name }))}
           changes={memberChanges.map((change) => ({
             id: change.id,
