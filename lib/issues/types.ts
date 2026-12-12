@@ -65,6 +65,8 @@ export type IssueFilters = {
   type?: string;
   assigneeId?: string | null;
   unassigned?: boolean;
+  /** Only issues this user watches (F4 watching chip/widget). */
+  watchingUserId?: string;
   sprintId?: string | null;
   sprintState?: "planned" | "active" | "completed";
   releaseId?: string | null;

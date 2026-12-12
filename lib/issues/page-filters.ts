@@ -32,6 +32,7 @@ export async function buildPageFilters(
     openOnly: filterParams.open === "1",
     blockedOnly: filterParams.blocked === "1",
     assigneeId: filterParams.assignee === "me" ? ctx.userId : (filterParams.assignee ?? undefined),
+    watchingUserId: filterParams.watching === "1" ? ctx.userId : undefined,
     type: filterParams.type || undefined,
     status: filterParams.status || undefined,
     category: category === "todo" || category === "doing" || category === "done" ? category : undefined,

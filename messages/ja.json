@@ -1581,7 +1581,9 @@
     "viewed": "閲覧",
     "noRecentIssues": "最近閲覧した課題はありません。",
     "noStarredIssues": "スター付きの課題はまだありません。",
-    "rowMeta": "{label} {meta}"
+    "rowMeta": "{label} {meta}",
+    "watching": "見守り中",
+    "nothingWatching": "まだ未完了の課題を見守っていません。課題を見守ると、ここに活動が表示されます。"
   },
   "projectSettings": {
     "generalDescription": "キーはプロジェクト作成後に変更できません。",
@@ -1922,7 +1924,9 @@
     "noRelease": "リリースなし",
     "noComponent": "コンポーネントなし",
     "exportCsv": "CSVをエクスポート",
-    "exportTruncated": "読み込み済みの{shown}件をエクスポートしました（フィルターには合計{total}件が一致します）。"
+    "exportTruncated": "読み込み済みの{shown}件をエクスポートしました（フィルターには合計{total}件が一致します）。",
+    "chipWatching": "見守り中",
+    "savedWatching": "見守り中"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",

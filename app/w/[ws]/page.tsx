@@ -43,6 +43,8 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     issues,
     assignedRows,
     assignedTotal,
+    watchedRows,
+    watchedTotal,
     notifications,
     spaces,
     pages,
@@ -55,6 +57,8 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     listIssues(ctx, workspace.id),
     listIssues(ctx, workspace.id, undefined, { assigneeId: ctx.userId, openOnly: true, limit: 200 }),
     countIssues(ctx, workspace.id, undefined, { assigneeId: ctx.userId, openOnly: true }),
+    listIssues(ctx, workspace.id, undefined, { watchingUserId: ctx.userId, openOnly: true, limit: 200 }),
+    countIssues(ctx, workspace.id, undefined, { watchingUserId: ctx.userId, openOnly: true }),
     notificationService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     loadRecentPages(ctx, workspace.id, 6),
@@ -77,6 +81,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
     .filter((group) => group.issues.length > 0);
 
   const mentions = notifications.filter((item) => item.kind === "mention" || item.kind === "reply").slice(0, 4);
+  const watching = [...watchedRows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
 
   const recentIssues: IssueListRow[] = [...issues]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -140,6 +145,30 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             </div>
           )}
           {assignedTotal > assignedRows.length ? <ResultCount shown={assignedRows.length} total={assignedTotal} /> : null}
+        </HomeSectionCard>
+
+        <HomeSectionCard title={t("watching")} meta={t("openCount", { count: watchedTotal })}>
+          {watching.length === 0 ? (
+            <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingWatching")}</p>
+          ) : (
+            <div className="divide-y divide-border">
+              {watching.map((issue) => (
+                <Link
+                  key={issue.id}
+                  href={`${base}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+                  className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
+                >
+                  <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
+                  <IssueKey projectKey={issue.projectKey} number={issue.number} />
+                  <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
+                  <PriorityIcon priority={issue.priority} />
+                  {issue.sprintName ? <Lozenge tone="neutral">{issue.sprintName}</Lozenge> : null}
+                  <StatusLozenge category={issue.category} label={issue.statusName} />
+                </Link>
+              ))}
+            </div>
+          )}
+          {watchedTotal > watchedRows.length ? <ResultCount shown={watchedRows.length} total={watchedTotal} /> : null}
         </HomeSectionCard>
 
         <div className="grid gap-4 md:grid-cols-2">

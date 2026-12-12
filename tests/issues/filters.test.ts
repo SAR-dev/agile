@@ -6,6 +6,7 @@ import { NotFoundError } from "@/lib/errors";
 import { create } from "@/lib/issues/create";
 import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { deleteSavedFilter, listSavedFilters, saveSavedFilter, setSavedFilterShared } from "@/lib/issues/saved-filters";
+import { toggleWatcher } from "@/lib/issues/update";
 import type { Ctx } from "@/lib/permissions/can";
 import { createField } from "@/lib/projects/fields";
 import { setProjectMember } from "@/lib/projects/members";
@@ -57,6 +58,17 @@ describe("listIssues structured filters", () => {
     expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { openOnly: true }))).toEqual(["Doing task", "Todo bug"]);
     expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { type: "bug" }))).toEqual(["Todo bug"]);
     expect(titles(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { priorities: ["highest", "high"] }))).toEqual(["Todo bug"]);
+  });
+
+  it("filters by watching user (F4)", async () => {
+    const s = await setup();
+    const watched = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Watched one", assigneeId: s.member.id });
+    await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Unwatched one" });
+    await toggleWatcher(s.memberCtx, s.workspace.id, `ENG-${watched.number}`);
+    const rows = await listIssues(s.ownerCtx, s.workspace.id, "ENG", { watchingUserId: s.member.id });
+    expect(titles(rows)).toEqual(["Watched one"]);
+    expect(await countIssues(s.ownerCtx, s.workspace.id, "ENG", { watchingUserId: s.member.id })).toBe(1);
+    expect(await listIssues(s.ownerCtx, s.workspace.id, "ENG", { watchingUserId: s.owner.id })).toEqual([]);
   });
 
   it("filters by sprint state, labels, parent, assignee and due windows", async () => {

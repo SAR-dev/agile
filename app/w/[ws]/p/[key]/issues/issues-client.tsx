@@ -219,10 +219,12 @@ export function IssuesContent({
     { id: "mine", label: t("savedMine") },
     { id: "blocked", label: t("savedBlocked") },
     { id: "bugs", label: t("savedBugs") },
+    { id: "watching", label: t("savedWatching") },
   ];
   const chips: FilterChip[] = [
     { id: "open", label: t("chipOpen"), active: active.includes("open") },
     { id: "mine", label: t("chipMine"), active: active.includes("mine") },
+    { id: "watching", label: t("chipWatching"), active: active.includes("watching") },
     { id: "blocked", label: t("chipBlocked"), active: active.includes("blocked") },
     { id: "high", label: t("chipHigh"), active: active.includes("high") },
     { id: "bug", label: t("chipBugs"), active: active.includes("bug") },

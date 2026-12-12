@@ -1581,7 +1581,9 @@
     "viewed": "Viewed",
     "noRecentIssues": "No recently viewed issues.",
     "noStarredIssues": "No starred issues yet.",
-    "rowMeta": "{label} {meta}"
+    "rowMeta": "{label} {meta}",
+    "watching": "Watching",
+    "nothingWatching": "You are not watching any open issues yet. Watch an issue to follow its activity here."
   },
   "projectSettings": {
     "generalDescription": "The key is fixed once the project is created.",
@@ -1922,7 +1924,9 @@
     "noRelease": "No release",
     "noComponent": "No component",
     "exportCsv": "Export CSV",
-    "exportTruncated": "Exported the {shown} loaded issues; {total} match the filters."
+    "exportTruncated": "Exported the {shown} loaded issues; {total} match the filters.",
+    "chipWatching": "Watching",
+    "savedWatching": "Watching"
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",

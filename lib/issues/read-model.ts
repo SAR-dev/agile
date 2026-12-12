@@ -306,6 +306,9 @@ async function listConditions(
     conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
   if (filters.assigneeId) conditions.push(eq(I.assigneeId, filters.assigneeId));
+  if (filters.watchingUserId) {
+    conditions.push(inArray(I.id, db.select({ id: IW.issueId }).from(IW).where(eq(IW.userId, filters.watchingUserId))));
+  }
   if (filters.unassigned) conditions.push(isNull(I.assigneeId));
   if (filters.category) conditions.push(eq(ST.category, filters.category));
   if (filters.openOnly) conditions.push(ne(ST.category, "done"));
