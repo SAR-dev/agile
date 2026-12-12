@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues as I } from "@/db/schema/issues";
+import { issues as I, issueWatchers as IW } from "@/db/schema/issues";
 import { sprints as S } from "@/db/schema/sprints";
 import { one } from "@/lib/db/one";
 import { logger } from "@/lib/logger";
@@ -57,6 +57,15 @@ export async function cloneIssue(ctx: Ctx, workspaceId: string, key: string): Pr
     customFields: source.customFields,
     watcherIds: source.watchers.map((watcher) => watcher.id),
   });
+
+  // Preserve why each watcher watches (F5): create() applies its own
+  // reporter/assignee/manual attribution, so copy the source reasons over.
+  for (const watcher of source.watchers) {
+    await db
+      .update(IW)
+      .set({ reason: watcher.reason })
+      .where(and(eq(IW.issueId, created.id), eq(IW.userId, watcher.id)));
+  }
 
   try {
     return await linkIssue(ctx, workspaceId, created.key, key, "relates to");

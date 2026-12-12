@@ -17,7 +17,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { issueEventType, issuePriority, linkType } from "./enums";
+import { issueEventType, issuePriority, linkType, watchReason } from "./enums";
 import { users } from "./identity";
 import { labels, projectComponents, projectFields, projectReleases, projects } from "./projects";
 import { rankText } from "./rank";
@@ -127,6 +127,8 @@ export const issueWatchers = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** Why the user watches (F5); the first subscription reason wins. */
+    reason: watchReason("reason").notNull().default("manual"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.issueId, t.userId] }), index("issue_watchers_user_idx").on(t.userId)],

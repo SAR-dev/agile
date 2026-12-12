@@ -15,6 +15,9 @@ export type DetailRow = Row & {
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type EventType = typeof IE.$inferSelect.type;
 export type Person = { id: string; name: string };
+/** Why a user watches an issue (F5); mirrors the `watch_reason` enum. */
+export type WatchReason = "reporter" | "assignee" | "mentioned" | "commenter" | "manual";
+export type WatcherPerson = Person & { reason: WatchReason };
 export type Label = { id: string; name: string; color: string };
 export type Change = { type: EventType; payload: Record<string, unknown> };
 
@@ -145,7 +148,7 @@ type Extra = {
   resolvedAt: string | null;
   triagedAt: string | null;
   parentKey: string | null;
-  watchers: Person[];
+  watchers: WatcherPerson[];
   watching: boolean;
   events: IssueEvent[];
   children: IssueSummary[];

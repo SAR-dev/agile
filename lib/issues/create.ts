@@ -15,7 +15,7 @@ import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/works
 import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateIssueInput } from "./schemas";
-import type { IssueDetail } from "./types";
+import type { IssueDetail, WatchReason } from "./types";
 import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
 
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
@@ -107,10 +107,13 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     if (issue.sprintId) await recordSprintJoin(tx, issue.sprintId, issue.id, issue.estimate);
     const labelIds = [...new Set(input.labelIds ?? [])];
     if (labelIds.length > 0) await tx.insert(IL).values(labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
-    const watcherIds = [
-      ...new Set([ctx.userId, effectiveInput.assigneeId, ...(input.watcherIds ?? [])].filter((id): id is string => typeof id === "string")),
-    ];
-    await tx.insert(IW).values(watcherIds.map((userId) => ({ issueId: issue.id, userId })));
+    // Watch reasons (F5): first subscription wins; explicit inputs are
+    // manual, the assignee is "assignee", and the creator is the reporter.
+    const watcherReasons = new Map<string, WatchReason>();
+    for (const userId of input.watcherIds ?? []) watcherReasons.set(userId, "manual");
+    if (effectiveInput.assigneeId) watcherReasons.set(effectiveInput.assigneeId, "assignee");
+    watcherReasons.set(ctx.userId, "reporter");
+    await tx.insert(IW).values([...watcherReasons.entries()].map(([userId, reason]) => ({ issueId: issue.id, userId, reason })));
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
     return formatIssueKey(project.key, issue.number);
   });

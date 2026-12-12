@@ -45,6 +45,8 @@ export const notificationType = pgEnum("notification_type", [
   "role_changed",
 ]);
 export const starTarget = pgEnum("star_target", ["project", "space"]);
+/** Why a user watches an issue (F5): the first subscription reason wins. */
+export const watchReason = pgEnum("watch_reason", ["reporter", "assignee", "mentioned", "commenter", "manual"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);
 export const digestFrequency = pgEnum("digest_frequency", ["off", "daily"]);
 export const systemRole = pgEnum("system_role", ["user", "admin"]);

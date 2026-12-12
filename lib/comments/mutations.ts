@@ -62,10 +62,14 @@ export async function create(
     // Auto-watch (F1): commenting subscribes the author, and every mentioned
     // user, to the issue.
     // Only mentioned users who can open the project are subscribed.
-    const autoWatch = [...new Set([ctx.userId, ...(await projectViewerIds(tx, workspaceId, issue.projectId, mentioned))])];
+    const mentionedWatchers = await projectViewerIds(tx, workspaceId, issue.projectId, mentioned);
+    const autoWatch = [
+      { userId: ctx.userId, reason: "commenter" as const },
+      ...mentionedWatchers.filter((userId) => userId !== ctx.userId).map((userId) => ({ userId, reason: "mentioned" as const })),
+    ];
     await tx
       .insert(issueWatchers)
-      .values(autoWatch.map((userId) => ({ issueId: issue.id, userId })))
+      .values(autoWatch.map((watcher) => ({ issueId: issue.id, userId: watcher.userId, reason: watcher.reason })))
       .onConflictDoNothing();
     const watchers = await tx.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id));
     return { id: row.id, parentAuthor, watchers: watchers.map((watcher) => watcher.userId) };
@@ -107,7 +111,7 @@ export async function update(
       if (watchable.length > 0) {
         await tx
           .insert(issueWatchers)
-          .values(watchable.map((userId) => ({ issueId: issue.id, userId })))
+          .values(watchable.map((userId) => ({ issueId: issue.id, userId, reason: "mentioned" as const })))
           .onConflictDoNothing();
       }
     }

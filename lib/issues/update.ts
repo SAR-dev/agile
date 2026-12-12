@@ -98,7 +98,8 @@ export async function update(
     if (input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId) {
       changes.assigneeId = input.assigneeId;
       field("assigneeId", issue.assigneeId, input.assigneeId);
-      if (input.assigneeId) await tx.insert(IW).values({ issueId: issue.id, userId: input.assigneeId }).onConflictDoNothing();
+      if (input.assigneeId)
+        await tx.insert(IW).values({ issueId: issue.id, userId: input.assigneeId, reason: "assignee" }).onConflictDoNothing();
     }
     if (input.sprintId !== undefined && input.sprintId !== issue.sprintId) {
       changes.sprintId = input.sprintId;
@@ -258,7 +259,7 @@ export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string):
         .limit(1),
     );
     if (existing) await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
-    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId, reason: "manual" }).onConflictDoNothing();
   });
   return getByKey(ctx, workspaceId, key);
 }
@@ -297,7 +298,7 @@ export async function setWatcher(
     }
   }
   await db.transaction(async (tx) => {
-    if (watching) await tx.insert(IW).values({ issueId: issue.id, userId: targetUserId }).onConflictDoNothing();
+    if (watching) await tx.insert(IW).values({ issueId: issue.id, userId: targetUserId, reason: "manual" }).onConflictDoNothing();
     else await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, targetUserId)));
   });
   return getByKey(ctx, workspaceId, key);

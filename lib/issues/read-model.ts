@@ -226,7 +226,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     : [];
   const [summaries, watchers, watching, parents] = await Promise.all([
     toSummaries([issue, ...children, ...linkedRows]),
-    db.select({ id: U.id, name: U.name }).from(IW).innerJoin(U, eq(IW.userId, U.id)).where(eq(IW.issueId, issue.id)),
+    db.select({ id: U.id, name: U.name, reason: IW.reason }).from(IW).innerJoin(U, eq(IW.userId, U.id)).where(eq(IW.issueId, issue.id)),
     db
       .select({ userId: IW.userId })
       .from(IW)
@@ -248,7 +248,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     triagedAt: issue.triagedAt ? issue.triagedAt.toISOString() : null,
     dueDate: issue.dueDate,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
-    watchers: watchers.map((row) => ({ id: row.id, name: row.name })),
+    watchers: watchers.map((row) => ({ id: row.id, name: row.name, reason: row.reason })),
     watching: watching.length > 0,
     events: await eventsFor(issue.id),
     children: childrenSummaries,
