@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import {
@@ -12,13 +12,14 @@ import {
 import { labels as L, projects as P, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
 import { readCustomValues } from "@/lib/projects/fields";
 import { formatIssueKey } from "@/lib/utils";
 import { type ParentRule, typesByKey } from "@/lib/workspaces/issue-types";
 import { statusesByKey } from "@/lib/workspaces/statuses";
 import { issueByKey, projectByKey } from "./lookup";
+import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueCursorData, type IssueSort, parseIssueSort } from "./pagination";
 import type { DetailRow, EventType, IssueDetail, IssueEvent, IssueFilters, IssueSummary, Label, Person, Row, Tx } from "./types";
 import { DETAIL, LIST } from "./types";
 
@@ -364,6 +365,76 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     .orderBy(desc(I.rank))
     .limit(Math.min(Math.max(filters.limit ?? 50, 1), 200));
   return toSummaries(rows);
+}
+
+const PRIORITY_INDEX_SQL = sql`case ${I.priority} when 'highest' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'lowest' then 4 else 2 end`;
+
+/** ORDER BY fragments for each server sort (A2b); id is always the final tiebreak. */
+function sortOrder(sort: IssueSort): SQL[] {
+  switch (sort) {
+    case "created":
+      return [desc(I.createdAt), desc(I.id)];
+    case "due":
+      return [sql`${I.dueDate} asc nulls last`, desc(I.updatedAt), desc(I.id)];
+    case "priority":
+      return [sql`${PRIORITY_INDEX_SQL} asc`, desc(I.updatedAt), desc(I.id)];
+    case "rank":
+      return [desc(I.rank), desc(I.id)];
+    case "updated":
+      return [desc(I.updatedAt), desc(I.id)];
+  }
+}
+
+/** Keyset predicate: rows strictly after the cursor in the sort order. */
+function cursorCondition(sort: IssueSort, cursor: IssueCursorData): SQL {
+  switch (sort) {
+    case "created":
+      return sql`(${I.createdAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+    case "updated":
+      return sql`(${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+    case "due":
+      return cursor.due === null
+        ? sql`(${I.dueDate} is null and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
+        : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`;
+    case "priority":
+      return sql`(${PRIORITY_INDEX_SQL} > ${cursor.prio ?? 2} or (${PRIORITY_INDEX_SQL} = ${cursor.prio ?? 2} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`;
+    case "rank":
+      return cursor.rank === null
+        ? sql`(${I.rank} is not null or (${I.rank} is null and ${I.id} < ${cursor.id}))`
+        : sql`(${I.rank}, ${I.id}) < (${cursor.rank}::text, ${cursor.id}::uuid)`;
+  }
+}
+
+export type IssuePage = { items: IssueSummary[]; nextCursor: string | null };
+
+/**
+ * One cursor page of issues in a server-side sort (A2b). `limit` is clamped
+ * to 1–100; fetch one extra row to decide `nextCursor` without a count query.
+ */
+export async function listIssuesPage(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssuePage> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters);
+  const sort = parseIssueSort(filters.sort);
+  if (filters.cursor) {
+    const cursor = decodeIssueCursor(filters.cursor, sort);
+    if (!cursor) throw new ValidationError("Invalid pagination cursor", { cursor: "invalid" });
+    conditions.push(cursorCondition(sort, cursor));
+  }
+  const limit = Math.min(Math.max(filters.limit ?? 50, 1), 100);
+  const rows = await db
+    .select(LIST)
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
+    .leftJoin(S, eq(S.id, I.sprintId))
+    .where(and(...conditions))
+    .orderBy(...sortOrder(sort))
+    .limit(limit + 1);
+  const pageRows = rows.slice(0, limit);
+  const last = pageRows.at(-1);
+  const nextCursor = rows.length > limit && last ? encodeIssueCursor(cursorFromRow(sort, last)) : null;
+  return { items: await toSummaries(pageRows), nextCursor };
 }
 
 /** Total issues matching the same filters as `listIssues` (the `limit` window is ignored). Used for honest "Showing X of N" footers. */

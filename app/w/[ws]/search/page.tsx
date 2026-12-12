@@ -20,6 +20,7 @@ type SearchParams = {
   type?: string | string[];
   status?: string | string[];
   assignee?: string | string[];
+  sort?: string | string[];
 };
 
 function first(value: string | string[] | undefined) {
@@ -60,8 +61,11 @@ export default async function SearchPage({
     if (imported) redirect(`/w/${workspace.slug}/issues/${imported}`);
   }
 
+  const sortParam = first(query.sort);
+  const sort =
+    sortParam === "updated" || sortParam === "created" || sortParam === "due" || sortParam === "priority" ? sortParam : "relevance";
   const [hits, projects, spaces, members, workspaceStatuses] = await Promise.all([
-    globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50 }),
+    globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50, sort }),
     projectService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
@@ -97,7 +101,10 @@ export default async function SearchPage({
     <>
       <ShellBreadcrumb items={[workspace.name, nav("search")]} />
       <SearchClient
+        ws={workspace.slug}
         q={q}
+        sort={sort}
+        nextIssueCursor={hits.nextIssueCursor}
         filters={filters}
         issueResults={issueResults}
         pageResults={pageResults}

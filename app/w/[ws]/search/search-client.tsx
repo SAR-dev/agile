@@ -5,14 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
+import { toast } from "sonner";
+import { searchIssuesPageAction } from "@/app/actions/search";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
+import { Label } from "@/components/ui/label";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
@@ -96,7 +100,10 @@ function PageResults({ results, base }: { results: PageResult[]; base: string })
 }
 
 export function SearchClient({
+  ws,
   q,
+  sort,
+  nextIssueCursor,
   filters,
   issueResults,
   pageResults,
@@ -108,7 +115,10 @@ export function SearchClient({
   statusOptions,
   base,
 }: {
+  ws: string;
   q: string;
+  sort: string;
+  nextIssueCursor: string | null;
   filters: Filters;
   issueResults: IssueResult[];
   pageResults: PageResult[];
@@ -138,12 +148,41 @@ export function SearchClient({
     { key: "assignee", label: t("assignee"), options: peopleOptions },
   ];
 
-  function navigate(nextQuery: string, nextFilters: Filters) {
+  const [extraIssues, setExtraIssues] = useState<IssueResult[]>([]);
+  const [cursor, setCursor] = useState<string | null>(nextIssueCursor);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // A fresh server result set (new query/filters/sort) resets accumulation.
+  const [prevIssueResults, setPrevIssueResults] = useState(issueResults);
+  if (issueResults !== prevIssueResults) {
+    setPrevIssueResults(issueResults);
+    setExtraIssues([]);
+    setCursor(nextIssueCursor);
+  }
+  const allIssues = [...issueResults, ...extraIssues.filter((extra) => !issueResults.some((known) => known.id === extra.id))];
+
+  async function loadMoreIssues() {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    const result = await searchIssuesPageAction({ ws, q, filters, sort, cursor });
+    setLoadingMore(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setExtraIssues((prev) => [
+      ...prev,
+      ...result.data.issues.filter((issue) => ![...issueResults, ...prev].some((known) => known.id === issue.id)),
+    ]);
+    setCursor(result.data.nextIssueCursor);
+  }
+
+  function navigate(nextQuery: string, nextFilters: Filters, nextSort: string = sort) {
     const params = new URLSearchParams();
     if (nextQuery) params.set("q", nextQuery);
     for (const [key, value] of Object.entries(nextFilters)) {
       if (value) params.set(key, value);
     }
+    if (nextSort !== "relevance") params.set("sort", nextSort);
     const search = params.toString();
     router.push(`${base}/search${search ? `?${search}` : ""}`);
   }
@@ -158,7 +197,7 @@ export function SearchClient({
     navigate(String(data.get("q") ?? "").trim(), filters);
   }
 
-  const hasIssues = issueResults.length > 0;
+  const hasIssues = allIssues.length > 0;
   const hasPages = pageResults.length > 0;
   const hasResults = (tab !== "pages" && hasIssues) || (tab !== "issues" && hasPages);
 
@@ -173,6 +212,22 @@ export function SearchClient({
         </Button>
       </form>
       <p className="-mt-3 max-w-xl font-mono text-[11px] text-muted-foreground">{t("syntaxHint")}</p>
+
+      <div className="flex items-center gap-2">
+        <Label htmlFor="search-sort">{t("sortBy")}</Label>
+        <Select value={sort} onValueChange={(value) => navigate(q, filters, value)}>
+          <SelectTrigger id="search-sort" aria-label={t("sortBy")} className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="relevance">{t("sortRelevance")}</SelectItem>
+            <SelectItem value="updated">{t("sortUpdated")}</SelectItem>
+            <SelectItem value="created">{t("sortCreated")}</SelectItem>
+            <SelectItem value="due">{t("sortDue")}</SelectItem>
+            <SelectItem value="priority">{t("sortPriority")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       <div className="flex flex-col gap-2">
         {groups.map((group) => (
@@ -225,9 +280,14 @@ export function SearchClient({
                 {tab !== "pages" && hasIssues ? (
                   <section className="flex flex-col gap-2">
                     <h2 className="text-base font-semibold">{t("issues")}</h2>
-                    <IssueResults results={issueResults} base={base} />
-                    {issueTotal !== undefined && issueTotal > issueResults.length ? (
-                      <ResultCount shown={issueResults.length} total={issueTotal} />
+                    <IssueResults results={allIssues} base={base} />
+                    {issueTotal !== undefined && allIssues.length > 0 ? (
+                      <ResultCount
+                        shown={allIssues.length}
+                        total={issueTotal}
+                        onLoadMore={cursor ? () => void loadMoreIssues() : undefined}
+                        loading={loadingMore}
+                      />
                     ) : null}
                   </section>
                 ) : null}

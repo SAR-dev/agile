@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
@@ -8,6 +9,9 @@ import { cloneIssue } from "@/lib/issues/clone";
 import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
 import { createIssueOptions } from "@/lib/issues/options";
+import { buildPageFilters, toIssueListRow } from "@/lib/issues/page-filters";
+import { ISSUE_SORTS, parseIssueSort } from "@/lib/issues/pagination";
+import { countIssues, listIssuesPage } from "@/lib/issues/read-model";
 import {
   deleteSavedFilter,
   listSavedFilters,
@@ -40,6 +44,7 @@ import { addLabel, archive, removeLabel, restoreIssue, setStatus, setWatcher, to
 import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
 import { addWorklog, deleteWorklog, type WorklogView } from "@/lib/issues/worklogs";
 import { assertCan } from "@/lib/permissions/can";
+import * as projectService from "@/lib/projects/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const issueViewSchema = z.object({ workspaceId: z.uuid(), key: issueKeySchema });
@@ -53,6 +58,38 @@ export async function getIssueViewAction(input: unknown): Promise<ActionResult<I
     const data = issueViewSchema.parse(input);
     const ctx = await requireCtx();
     return getIssueViewData(ctx, data.workspaceId, data.key);
+  });
+}
+
+const issuesPageSchema = z.object({
+  workspaceId: z.uuid(),
+  projectKey: z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/),
+  params: z.record(z.string(), z.string()).refine((value) => Object.keys(value).length <= 30, "too many params"),
+  cursor: z.string().max(2000).nullable().optional(),
+  sort: z.enum(ISSUE_SORTS).optional(),
+});
+
+export type IssuesPageResult = {
+  rows: ReturnType<typeof toIssueListRow>[];
+  nextCursor: string | null;
+  total: number;
+};
+
+/** Next cursor page for the issues list load-more (A2b); filters rebuilt server-side from the same params. */
+export async function listIssuesPageAction(input: unknown): Promise<ActionResult<IssuesPageResult>> {
+  return runAction(async () => {
+    const data = issuesPageSchema.parse(input);
+    const ctx = await requireCtx();
+    const project = await projectService.getScoped(ctx, data.workspaceId, data.projectKey);
+    const { filters } = await buildPageFilters(ctx, data.workspaceId, project.key, data.params);
+    const sort = parseIssueSort(data.sort ?? data.params.sort);
+    const pageFilters = { ...filters, sort, cursor: data.cursor ?? undefined, limit: 50 };
+    const [page, total] = await Promise.all([
+      listIssuesPage(ctx, data.workspaceId, project.key, pageFilters),
+      countIssues(ctx, data.workspaceId, project.key, pageFilters),
+    ]);
+    const locale = await getLocale().catch(() => "en");
+    return { rows: page.items.map((issue) => toIssueListRow(issue, locale)), nextCursor: page.nextCursor, total };
   });
 }
 

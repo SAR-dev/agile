@@ -783,7 +783,13 @@
     "pages": "Pages",
     "noResults": "No results. Check the spelling or clear a filter.",
     "emptyQuery": "Search issues and pages by title, key or text.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "sortBy": "Sort by",
+    "sortRelevance": "Relevance",
+    "sortUpdated": "Recently updated",
+    "sortCreated": "Recently created",
+    "sortDue": "Due date",
+    "sortPriority": "Priority"
   },
   "board": {
     "expand": "Expand {label}",

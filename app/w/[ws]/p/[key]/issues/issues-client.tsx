@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createIssueAction } from "@/app/actions/issues";
+import { createIssueAction, listIssuesPageAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
 import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
@@ -17,6 +17,7 @@ import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
 import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
+import type { IssueSort } from "@/lib/issues/pagination";
 import { tonesPresent } from "@/lib/issues/row-tone";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
@@ -63,6 +64,10 @@ type Props = {
   rows: IssueRow[];
   /** Server-side total matching the active filters (A2a honest counts). */
   totalIssues?: number;
+  /** Cursor for the next server page, or null at the end (A2b). */
+  initialNextCursor?: string | null;
+  /** Active server-side sort (A2b). */
+  initialSort?: IssueSort;
   selectedDetail: IssueDetail | null;
   people: IssuePerson[];
   sprints: SprintOption[];
@@ -76,7 +81,21 @@ type Props = {
 };
 
 const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Release", "Component", "Points", "Labels", "Updated"];
-const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
+
+/** FilterBar sort labels <-> server sort keys (A2b). */
+const SORT_LABELS: Record<IssueSort, string> = {
+  updated: "Updated",
+  created: "Created",
+  due: "Due date",
+  priority: "Priority",
+  rank: "Updated",
+};
+const SORT_KEYS: Record<string, IssueSort> = {
+  Updated: "updated",
+  Created: "created",
+  "Due date": "due",
+  Priority: "priority",
+};
 
 /** Filterable, sortable issue table backed by the real issue list. */
 export function IssuesContent({
@@ -87,6 +106,8 @@ export function IssuesContent({
   statuses,
   rows,
   totalIssues,
+  initialNextCursor = null,
+  initialSort = "updated",
   selectedDetail,
   people,
   sprints,
@@ -127,7 +148,18 @@ export function IssuesContent({
       replaceParams(next);
     }, 350);
   };
-  const [sort, setSort] = useState("Updated");
+  const [sortLabel, setSortLabel] = useState(SORT_LABELS[initialSort]);
+  const serverSort: IssueSort = SORT_KEYS[sortLabel] ?? initialSort;
+  const [extraRows, setExtraRows] = useState<IssueRow[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // A fresh server page (filter/sort change or refresh) resets accumulation.
+  const [prevRows, setPrevRows] = useState(rows);
+  if (rows !== prevRows) {
+    setPrevRows(rows);
+    setExtraRows([]);
+    setNextCursor(initialNextCursor);
+  }
   const [groupBy, setGroupBy] = useState("None");
   const [hidden, setHidden] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
@@ -178,12 +210,27 @@ export function IssuesContent({
       active: active.includes(`component:${component.id}`),
     })),
   ];
-  // Filtering already happened server-side from the URL params; sorting and
-  // grouping stay client-side over the returned window.
-  const sorted = [...rows].sort((a, b) => {
-    if (sort === "Priority") return (PRIORITY_ORDER[a.priority] ?? 2) - (PRIORITY_ORDER[b.priority] ?? 2);
-    return b.number - a.number;
-  });
+  // Filtering, sorting and paging already happened server-side (A2b); grouping
+  // stays client-side over the accumulated pages.
+  const sorted = [...rows, ...extraRows.filter((extra) => !rows.some((row) => row.id === extra.id))];
+
+  const handleSortChange = (label: string) => {
+    setSortLabel(label);
+    replaceParams({ ...filterParams, sort: SORT_KEYS[label] ?? "updated" });
+  };
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    const result = await listIssuesPageAction({ workspaceId, projectKey, params: filterParams, cursor: nextCursor, sort: serverSort });
+    setLoadingMore(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setExtraRows((prev) => [...prev, ...result.data.rows.filter((row) => ![...rows, ...prev].some((known) => known.id === row.id))]);
+    setNextCursor(result.data.nextCursor);
+  };
   const groupLabel = (issue: IssueRow) => {
     if (groupBy === "Status") return te(`issueStatus.${issue.status}`);
     if (groupBy === "Assignee") return issue.assignee?.name ?? ti("unassigned");
@@ -225,7 +272,7 @@ export function IssuesContent({
     downloadCsv(
       csvFilename([projectKey, "issues"]),
       buildIssuesCsv(
-        rows.map((row) => ({
+        sorted.map((row) => ({
           key: formatIssueKey(row.projectKey, row.number),
           title: row.title,
           typeName: row.typeName,
@@ -244,8 +291,8 @@ export function IssuesContent({
         })),
       ),
     );
-    if (totalIssues !== undefined && totalIssues > rows.length) {
-      toast.warning(t("exportTruncated", { shown: rows.length, total: totalIssues }));
+    if (totalIssues !== undefined && totalIssues > sorted.length) {
+      toast.warning(t("exportTruncated", { shown: sorted.length, total: totalIssues }));
     }
   };
   const todayISO = new Date().toISOString().slice(0, 10);
@@ -256,7 +303,7 @@ export function IssuesContent({
         <Button type="button" onClick={() => setCreateOpen(true)}>
           {ti("createIssue")}
         </Button>
-        <Button type="button" variant="secondary" disabled={rows.length === 0} onClick={exportCsv}>
+        <Button type="button" variant="secondary" disabled={sorted.length === 0} onClick={exportCsv}>
           {t("exportCsv")}
         </Button>
         <span className="text-xs text-muted-foreground">{t("selectRowHint")}</span>
@@ -266,8 +313,8 @@ export function IssuesContent({
         onQueryChange={onQueryChange}
         filters={chips}
         onToggleFilter={toggleChip}
-        sort={sort}
-        onSortChange={setSort}
+        sort={sortLabel}
+        onSortChange={handleSortChange}
         groupBy={groupBy}
         onGroupByChange={setGroupBy}
         columns={COLUMNS.map(columnLabel)}
@@ -324,7 +371,14 @@ export function IssuesContent({
           />
         </>
       )}
-      {totalIssues !== undefined && totalIssues > rows.length ? <ResultCount shown={rows.length} total={totalIssues} /> : null}
+      {totalIssues !== undefined && sorted.length > 0 ? (
+        <ResultCount
+          shown={sorted.length}
+          total={totalIssues}
+          onLoadMore={nextCursor ? () => void loadMore() : undefined}
+          loading={loadingMore}
+        />
+      ) : null}
       <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />
       <CreateIssueDialog
         open={createOpen}

@@ -12,15 +12,13 @@ import { StatusLozenge } from "@/components/ui/lozenge";
 import { db } from "@/db/index";
 import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
-import { countIssues, getByKey, listDeletedIssues, listIssues } from "@/lib/issues/read-model";
+import { buildPageFilters, toIssueListRow } from "@/lib/issues/page-filters";
+import { countIssues, getByKey, listDeletedIssues, listIssues, listIssuesPage } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
-import type { IssueFilters } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listComponents } from "@/lib/projects/components";
-import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
-import { coerceFieldValue } from "@/lib/search/query";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
@@ -90,39 +88,10 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     const text = first(value);
     if (text) filterParams[name] = text;
   }
-  const projectFields = await listFields(ctx, workspace.id, project.key).catch(() => []);
-  const customEquals = Object.entries(filterParams).flatMap(([name, raw]) => {
-    if (!name.startsWith("cf_")) return [];
-    const field = projectFields.find((row) => row.id === name.slice(3));
-    if (!field) return [];
-    const coerced = coerceFieldValue(field.kind, raw);
-    return coerced.ok ? [{ fieldId: field.id, value: coerced.value }] : [];
-  });
-  const category = filterParams.category;
-  const filters: IssueFilters = {
-    search: filterParams.q || undefined,
-    openOnly: filterParams.open === "1",
-    blockedOnly: filterParams.blocked === "1",
-    assigneeId: filterParams.assignee === "me" ? ctx.userId : (filterParams.assignee ?? undefined),
-    type: filterParams.type || undefined,
-    status: filterParams.status || undefined,
-    category: category === "todo" || category === "doing" || category === "done" ? category : undefined,
-    sprintId: filterParams.sprint || undefined,
-    releaseId: filterParams.release || undefined,
-    componentId: filterParams.component || undefined,
-    parentId: filterParams.parent || undefined,
-    labelIds: filterParams.label ? filterParams.label.split(",").filter(Boolean) : undefined,
-    priorities: filterParams.priorities ? filterParams.priorities.split(",").filter(Boolean) : undefined,
-    dueFrom: filterParams.dueFrom || undefined,
-    dueTo: filterParams.dueTo || undefined,
-    dueBefore: filterParams.dueBefore || undefined,
-    noDueDate: filterParams.due === "none",
-    customEquals: customEquals.length > 0 ? customEquals : undefined,
-    limit: 200,
-  };
+  const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams);
 
-  const [issues, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses, totalIssues] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key, filters),
+  const [issuePage, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses, totalIssues] = await Promise.all([
+    listIssuesPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
     listReleases(ctx, workspace.id, project.key),
@@ -142,42 +111,14 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     getLocale(),
     getTranslations("issues"),
   ]);
+  const issues = issuePage.items;
   // Parent candidates for the create dialog must not shrink with the active filters.
   const parentSource = Object.keys(filterParams).length === 0 ? issues : await listIssues(ctx, workspace.id, project.key, { limit: 200 });
   const parentOptions = parentSource
     .filter((issue) => issue.typeParentRule === "none")
     .map((issue) => ({ id: issue.id, projectKey: issue.projectKey, number: issue.number, title: issue.title }));
 
-  const rows = issues.map((issue) => ({
-    id: issue.id,
-    key: issue.key,
-    projectKey: issue.projectKey,
-    number: issue.number,
-    title: issue.title,
-    type: issue.type,
-    typeName: issue.typeName,
-    typeColor: issue.typeColor,
-    typeParentRule: issue.typeParentRule,
-    status: issue.status,
-    statusName: issue.statusName,
-    category: issue.category,
-    priority: issue.priority,
-    assignee: issue.assignee,
-    reporter: issue.reporter,
-    points: issue.points,
-    labels: issue.labels.map(({ id, name, color }) => ({ id, name, color })),
-    epicTitle: issue.epicTitle,
-    sprintName: issue.sprintName,
-    releaseId: issue.releaseId,
-    releaseName: issue.releaseName,
-    componentId: issue.componentId,
-    componentName: issue.componentName,
-    updatedAt: formatDate(issue.updatedAt, locale),
-    dueDate: issue.dueDate,
-    childDone: issue.childDone,
-    childTotal: issue.childTotal,
-    blocked: issue.blocked,
-  }));
+  const rows = issues.map((issue) => toIssueListRow(issue, locale));
   const people = members.map((member) => ({ id: member.id, name: member.name }));
   const sprintOptions = sprintRows.map((sprint) => ({
     id: sprint.id,
@@ -211,6 +152,8 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           statuses={workspaceStatuses}
           rows={rows}
           totalIssues={totalIssues}
+          initialNextCursor={issuePage.nextCursor}
+          initialSort={filters.sort ?? "updated"}
           selectedDetail={selectedDetail}
           people={people}
           sprints={sprintOptions}

@@ -77,6 +77,10 @@ export type IssueFilters = {
   search?: string;
   limit?: number;
   before?: string;
+  /** Server-side sort for `listIssuesPage` (A2b); ignored by the legacy `listIssues` window. */
+  sort?: import("./pagination").IssueSort;
+  /** Opaque cursor from a previous `listIssuesPage` result (A2b). */
+  cursor?: string;
 };
 type Base = {
   id: string;

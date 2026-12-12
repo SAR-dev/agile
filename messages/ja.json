@@ -783,7 +783,13 @@
     "pages": "ページ",
     "noResults": "結果がありません。表記を確認するか、絞り込みを解除してください。",
     "emptyQuery": "タイトル、キー、本文で課題とページを検索できます。",
-    "clearFilters": "絞り込みを解除"
+    "clearFilters": "絞り込みを解除",
+    "sortBy": "並び替え",
+    "sortRelevance": "関連度順",
+    "sortUpdated": "更新が新しい順",
+    "sortCreated": "作成が新しい順",
+    "sortDue": "期限が近い順",
+    "sortPriority": "優先度順"
   },
   "board": {
     "expand": "{label} を展開",

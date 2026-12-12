@@ -6,6 +6,8 @@ import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { ValidationError } from "@/lib/errors";
+import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { buildPagePaths } from "@/lib/wiki/paths";
@@ -31,6 +33,9 @@ export type SearchInput = {
   filters?: SearchFilters;
   issueLimit?: number;
   pageLimit?: number;
+  /** Server sort (A2b): "relevance" (default) or an issue sort; cursor paginates in that order. */
+  sort?: string;
+  cursor?: string;
 };
 
 export type IssueHit = {
@@ -159,7 +164,7 @@ export async function globalSearch(
   ctx: Ctx,
   workspaceId: string,
   input: SearchInput = {},
-): Promise<{ issues: IssueHit[]; pages: PageHit[]; issueTotal: number; pageTotal: number }> {
+): Promise<{ issues: IssueHit[]; pages: PageHit[]; issueTotal: number; pageTotal: number; nextIssueCursor: string | null }> {
   assertCan(ctx, "issue:view", { workspaceId });
   const q = (input.q ?? "").trim();
   const parsed = parseSearchQuery(q);
@@ -187,6 +192,29 @@ export async function globalSearch(
   }
   if (filters.assignee && UUID.test(filters.assignee)) issueConditions.push(eq(I.assigneeId, filters.assignee));
 
+  // Server sort + cursor (A2b): relevance stays the default FTS order; any
+  // explicit sort pages deterministically by (sort key, updatedAt, id).
+  const requestedSort = input.sort && input.sort !== "relevance" ? parseIssueSort(input.sort) : null;
+  const effectiveSort: IssueSort | null = requestedSort === "rank" ? "updated" : requestedSort;
+  if (effectiveSort && input.cursor) {
+    const cursor = decodeIssueCursor(input.cursor, effectiveSort);
+    if (!cursor) throw new ValidationError("Invalid pagination cursor", { cursor: "invalid" });
+    const prioExpr = sql`case ${I.priority} when 'highest' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'lowest' then 4 else 2 end`;
+    if (effectiveSort === "updated") issueConditions.push(sql`(${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
+    else if (effectiveSort === "created")
+      issueConditions.push(sql`(${I.createdAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
+    else if (effectiveSort === "due")
+      issueConditions.push(
+        cursor.due === null
+          ? sql`(${I.dueDate} is null and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
+          : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`,
+      );
+    else if (effectiveSort === "priority")
+      issueConditions.push(
+        sql`(${prioExpr} > ${cursor.prio ?? 2} or (${prioExpr} = ${cursor.prio ?? 2} and (${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`,
+      );
+  }
+
   const pageConditions: (SQL | undefined)[] = [eq(SP.workspaceId, workspaceId), isNull(SP.archivedAt), isNull(PG.deletedAt)];
   if (!owner) {
     // Inherited pages follow space access; restricted pages need a grant row.
@@ -197,7 +225,23 @@ export async function globalSearch(
   if (q) pageConditions.push(pageMatchSql(q));
   if (filters.space) pageConditions.push(eq(SP.key, filters.space));
 
-  const issueOrder = text ? [issueRankSql(text), desc(I.updatedAt)] : [desc(I.updatedAt)];
+  const issueOrder =
+    effectiveSort === null
+      ? text
+        ? [issueRankSql(text), desc(I.updatedAt)]
+        : [desc(I.updatedAt)]
+      : effectiveSort === "created"
+        ? [desc(I.createdAt), desc(I.id)]
+        : effectiveSort === "due"
+          ? [sql`${I.dueDate} asc nulls last`, desc(I.updatedAt), desc(I.id)]
+          : effectiveSort === "priority"
+            ? [
+                sql`case ${I.priority} when 'highest' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'lowest' then 4 else 2 end asc`,
+                desc(I.updatedAt),
+                desc(I.id),
+              ]
+            : [desc(I.updatedAt), desc(I.id)];
+  const issueLimit = limitOf(input.issueLimit, 20);
   const pageOrder = q ? [pageRankSql(q), desc(PG.updatedAt)] : [desc(PG.updatedAt)];
 
   const [issueRows, pageRows, issueCountRows, pageCountRows] = await Promise.all([
@@ -214,6 +258,10 @@ export async function globalSearch(
         typeColor: IT.color,
         assigneeId: I.assigneeId,
         updatedAt: I.updatedAt,
+        createdAt: I.createdAt,
+        dueDate: I.dueDate,
+        priority: I.priority,
+        rank: I.rank,
         descriptionText: I.descriptionText,
         projectKey: P.key,
         projectName: P.name,
@@ -227,7 +275,7 @@ export async function globalSearch(
       .leftJoin(U, eq(U.id, I.assigneeId))
       .where(and(...issueConditions))
       .orderBy(...issueOrder)
-      .limit(limitOf(input.issueLimit, 20)),
+      .limit(effectiveSort ? issueLimit + 1 : issueLimit),
     db
       .select({
         id: PG.id,
@@ -265,8 +313,13 @@ export async function globalSearch(
 
   const paths = await buildPagePaths(pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })));
 
+  const pageIssueRows = effectiveSort ? issueRows.slice(0, issueLimit) : issueRows;
+  const lastIssueRow = pageIssueRows.at(-1);
+  const nextIssueCursor =
+    effectiveSort && issueRows.length > issueLimit && lastIssueRow ? encodeIssueCursor(cursorFromRow(effectiveSort, lastIssueRow)) : null;
+
   return {
-    issues: issueRows.map((row) => ({
+    issues: pageIssueRows.map((row) => ({
       id: row.id,
       projectKey: row.projectKey,
       number: row.number,
@@ -295,5 +348,6 @@ export async function globalSearch(
     })),
     issueTotal: issueCountRows[0]?.value ?? 0,
     pageTotal: pageCountRows[0]?.value ?? 0,
+    nextIssueCursor,
   };
 }
