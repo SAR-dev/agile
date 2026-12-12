@@ -44,7 +44,6 @@ export default async function WorkspacePickerPage() {
           <EmptyState title={auth("noWorkspaceAccessDescription")} />
         ) : (
           <WorkspaceList
-            admin={admin}
             workspaces={workspaces.map((workspace) => ({
               id: workspace.id,
               slug: workspace.slug,

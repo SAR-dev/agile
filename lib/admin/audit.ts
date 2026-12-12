@@ -5,20 +5,6 @@ import { users } from "@/db/schema/identity";
 import { NotFoundError } from "@/lib/errors";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
 
-const recentAccess = new Map<string, number>();
-
-/** Avoid one audit row per server component on the same admin page view. */
-export async function logAdminAccess(ctx: Ctx, action: string, targetType: string, targetId: string, detail?: Record<string, unknown>) {
-  const key = `${ctx.userId}:${action}:${targetId}`;
-  if (Date.now() - (recentAccess.get(key) ?? 0) < 60_000) return;
-  // Bound the in-memory dedup map: drop the oldest half once it grows past 1,000 entries.
-  if (recentAccess.size > 1000) {
-    for (const oldest of [...recentAccess.keys()].slice(0, 500)) recentAccess.delete(oldest);
-  }
-  recentAccess.set(key, Date.now());
-  await logAdminAction(ctx, action, targetType, targetId, detail);
-}
-
 /** Records a privileged action. Callers must have already checked isSystemAdmin(ctx). */
 export async function logAdminAction(
   ctx: Ctx,

@@ -316,9 +316,8 @@ export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string):
 /**
  * Subscribe or unsubscribe another user (F2). The caller needs issue:edit;
  * the target must be a workspace member who can view the project — on a
- * restricted project only listed members (or workspace owners / system
- * admins) qualify, so watching never leaks an issue to someone who cannot
- * open it.
+ * restricted project only listed members (or workspace owners) qualify, so
+ * watching never leaks an issue to someone who cannot open it.
  */
 export async function setWatcher(
   ctx: Ctx,
@@ -335,14 +334,13 @@ export async function setWatcher(
     .limit(1);
   if (!membership) throw new ValidationError("Watcher must be a workspace member", { userId: "invalid" });
   if (membership.role !== "owner") {
-    const [target] = await db.select({ systemRole: U.systemRole }).from(U).where(eq(U.id, targetUserId)).limit(1);
     const [listed] = await db
       .select({ userId: PM.userId })
       .from(PM)
       .where(and(eq(PM.projectId, project.id), eq(PM.userId, targetUserId)))
       .limit(1);
     const [anyListed] = await db.select({ userId: PM.userId }).from(PM).where(eq(PM.projectId, project.id)).limit(1);
-    if (anyListed && !listed && target?.systemRole !== "admin") {
+    if (anyListed && !listed) {
       throw new ValidationError("Watcher cannot view this project", { userId: "invalid" });
     }
   }

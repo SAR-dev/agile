@@ -140,23 +140,21 @@ export function scopeAllows(ctx: Ctx, action: Action): boolean {
   return scopes.includes("write");
 }
 
-/** System-admin reach, confined to the token's workspace for API-token contexts. */
-function adminApplies(ctx: Ctx, workspaceId: string): boolean {
-  if (!isSystemAdmin(ctx)) return false;
-  return !ctx.apiTokenId || ctx.apiWorkspaceId === workspaceId;
-}
-
 const VIEW_ACCESS: ReadonlySet<SpaceAccess> = new Set<SpaceAccess>(["view", "edit", "admin"]);
 const EDIT_ACCESS: ReadonlySet<SpaceAccess> = new Set<SpaceAccess>(["edit", "admin"]);
 
-/** A system admin can reach any workspace without holding a membership. */
+/**
+ * Whether the caller operates the whole installation. System-plane only
+ * (`/admin`, `lib/admin/service.ts`): it grants no tenant access — workspace
+ * rights come solely from memberships, for admins exactly as for anyone
+ * else. See `docs/system-admin.md`.
+ */
 export function isSystemAdmin(ctx: Ctx): boolean {
   return ctx.systemRole === "admin";
 }
 
-/** Workspace role for scoping decisions; admins act as an owner everywhere (within their token's workspace, for API tokens). */
+/** Workspace role for scoping decisions, from membership only. */
 export function roleIn(ctx: Ctx, workspaceId: string): WorkspaceRole | undefined {
-  if (adminApplies(ctx, workspaceId)) return "owner";
   return ctx.memberships.get(workspaceId);
 }
 
@@ -165,12 +163,11 @@ export function isOwnerIn(ctx: Ctx, workspaceId: string): boolean {
 }
 
 export function isVisibleWorkspace(ctx: Ctx, workspaceId: string): boolean {
-  return adminApplies(ctx, workspaceId) || ctx.memberships.has(workspaceId);
+  return ctx.memberships.has(workspaceId);
 }
 
 /** Workspace owner is always a space admin; otherwise spaceMembers overrides defaultAccess. */
 export function effectiveSpaceAccess(ctx: Ctx, resource: Resource): SpaceAccess {
-  if (adminApplies(ctx, resource.workspaceId)) return "admin";
   const role = roleIn(ctx, resource.workspaceId);
   if (role && isOwnerRole(role)) return "admin";
   if (resource.spaceAccess) return resource.spaceAccess;
@@ -180,10 +177,9 @@ export function effectiveSpaceAccess(ctx: Ctx, resource: Resource): SpaceAccess 
 /**
  * Effective access to one page: the pre-resolved `pageAccess` when the caller
  * loaded it (page restrictions applied), otherwise the space access. Workspace
- * owners and system admins always reach every page.
+ * owners always reach every page.
  */
 export function effectivePageAccess(ctx: Ctx, resource: Resource): SpaceAccess {
-  if (adminApplies(ctx, resource.workspaceId)) return "admin";
   const role = roleIn(ctx, resource.workspaceId);
   if (role && isOwnerRole(role)) return "admin";
   return resource.pageAccess ?? effectiveSpaceAccess(ctx, resource);
@@ -199,15 +195,14 @@ const PROJECT_VIEW_ACTIONS: ReadonlySet<Action> = new Set<Action>(["project:view
 
 /**
  * Effective per-project role (roadmap Phase 11), or null when the caller has
- * no access to the project: workspace owners and system admins are implicit
- * leads; on a restricted project (any `project_members` rows) only listed
- * users keep access; unrestricted projects treat every workspace member as a
- * project member (legacy behaviour). Hand-built contexts without the loaded
- * caches fall back to unrestricted semantics.
+ * no access to the project: workspace owners are implicit leads; on a
+ * restricted project (any `project_members` rows) only listed users keep
+ * access; unrestricted projects treat every workspace member as a project
+ * member (legacy behaviour). Hand-built contexts without the loaded caches
+ * fall back to unrestricted semantics.
  */
 export function effectiveProjectRole(ctx: Ctx, resource: Resource): ProjectRole | null {
   if (!resource.projectId) return null;
-  if (adminApplies(ctx, resource.workspaceId)) return "lead";
   const role = ctx.memberships.get(resource.workspaceId);
   if (!role) return null;
   if (role === "owner") return "lead";
@@ -224,7 +219,6 @@ export function isProjectLead(ctx: Ctx, workspaceId: string, projectId: string):
 
 export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
   if (!scopeAllows(ctx, action)) return false;
-  if (adminApplies(ctx, resource.workspaceId)) return true;
   const role = ctx.memberships.get(resource.workspaceId);
   if (!role) return false;
 
@@ -272,7 +266,6 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
  * (so its existence is not revealed), and ForbiddenError for role/space failures.
  */
 export function assertCan(ctx: Ctx, action: Action, resource: Resource): void {
-  if (isSystemAdmin(ctx) && !ctx.apiTokenId) return;
   if (!ctx.memberships.has(resource.workspaceId)) {
     throw new NotFoundError("Not found");
   }

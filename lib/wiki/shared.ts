@@ -3,15 +3,7 @@ import { db } from "@/db/index";
 import { pagePermissions, pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
-import {
-  assertCan,
-  type Ctx,
-  effectiveSpaceAccess,
-  isOwnerIn,
-  isSystemAdmin,
-  type Resource,
-  type SpaceAccess,
-} from "@/lib/permissions/can";
+import { assertCan, type Ctx, effectiveSpaceAccess, isOwnerIn, type Resource, type SpaceAccess } from "@/lib/permissions/can";
 import type { SpaceView } from "./types";
 
 export function spaceResource(space: { defaultAccess: SpaceAccess }, memberAccess: SpaceAccess | null): Resource["space"] {
@@ -77,9 +69,9 @@ export async function pageWithSpace(ctx: Ctx, workspaceId: string, spaceKey: str
 }
 
 /**
- * Pure page-access resolution from already-loaded rows: owners and system
- * admins always reach every page; restricted pages use the grant row (or
- * none), inheriting pages use the space access.
+ * Pure page-access resolution from already-loaded rows: workspace owners
+ * always reach every page; restricted pages use the grant row (or none),
+ * inheriting pages use the space access.
  */
 export function pageAccessOf(
   ctx: Ctx,
@@ -91,7 +83,7 @@ export function pageAccessOf(
     grantAccess: SpaceAccess | null;
   },
 ): SpaceAccess {
-  if (isSystemAdmin(ctx) || isOwnerIn(ctx, workspaceId)) return "admin";
+  if (isOwnerIn(ctx, workspaceId)) return "admin";
   if (!args.inheritSpaceAccess) return args.grantAccess ?? "none";
   return effectiveSpaceAccess(ctx, { workspaceId, space: spaceResource(args.space, args.memberAccess) });
 }
@@ -104,7 +96,7 @@ export async function resolvePageAccess(
   memberAccess: SpaceAccess | null,
   page: { id: string; inheritSpaceAccess: boolean },
 ): Promise<SpaceAccess> {
-  if (page.inheritSpaceAccess || isSystemAdmin(ctx) || isOwnerIn(ctx, workspaceId)) {
+  if (page.inheritSpaceAccess || isOwnerIn(ctx, workspaceId)) {
     return pageAccessOf(ctx, workspaceId, { space, memberAccess, inheritSpaceAccess: true, grantAccess: null });
   }
   const [grant] = await db

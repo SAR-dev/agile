@@ -40,7 +40,7 @@ describe("getCtx archived workspace scoping", () => {
     expect(ctx?.systemRole).toBe("user");
   });
 
-  it("keeps archived memberships for system admins, who retain privileged access", async () => {
+  it("omits archived workspaces for system admins too (restore is a system-plane action)", async () => {
     const user = await createUser();
     const workspace = await createWorkspace({ ownerId: user.id });
     await db.update(workspaces).set({ archivedAt: new Date() }).where(eq(workspaces.id, workspace.id));
@@ -49,7 +49,7 @@ describe("getCtx archived workspace scoping", () => {
 
     const ctx = await getCtx();
 
-    expect(ctx?.memberships.get(workspace.id)).toBe("owner");
+    expect(ctx?.memberships.has(workspace.id)).toBe(false);
     expect(ctx?.systemRole).toBe("admin");
   });
 

@@ -8,22 +8,21 @@ import type { Ctx, ProjectRole, WorkspaceRole } from "./can";
 
 /**
  * Builds the request context for a user: their role per workspace, with
- * archived workspaces excluded unless they are a system admin. Shared by the
- * web session path and the CLI, which has no session.
+ * archived workspaces excluded for everyone (system admins included;
+ * restoring one is a system-plane action, see docs/system-admin.md).
+ * Shared by the web session path and the CLI, which has no session.
  */
 export async function loadCtxForUser(userId: string): Promise<Ctx> {
   const [account] = await db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, userId)).limit(1);
-  const isAdmin = account?.systemRole === "admin";
 
   // Archived workspaces must disappear from every query that goes through the
   // context, not just from page/list helpers: server actions and download
-  // endpoints authorize with ctx.memberships. System admins keep all rows;
-  // their privileged access is handled by can()/getBySlugScoped() and audited.
+  // endpoints authorize with ctx.memberships.
   const rows = await db
     .select({ workspaceId: memberships.workspaceId, role: memberships.role })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
-    .where(isAdmin ? eq(memberships.userId, userId) : and(eq(memberships.userId, userId), isNull(workspaces.archivedAt)));
+    .where(and(eq(memberships.userId, userId), isNull(workspaces.archivedAt)));
 
   const map = new Map<string, WorkspaceRole>();
   for (const row of rows) {
@@ -34,7 +33,7 @@ export async function loadCtxForUser(userId: string): Promise<Ctx> {
 
   // Per-project roles (Phase 11): the caller's own rows plus every restricted
   // project in their workspaces, so can() can resolve project access without
-  // extra queries. System admins load the same sets for their memberships.
+  // extra queries.
   const workspaceIds = [...map.keys()];
   const projectRoles = new Map<string, ProjectRole>();
   const restrictedProjects = new Set<string>();

@@ -45,7 +45,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 1. **Locale** — the root layout resolves the request locale in `i18n/request.ts` (user setting, `NEXT_LOCALE` cookie, `Accept-Language`, then `en`), loads the matching catalog and renders `<html lang>` with it. See `i18n.md`.
 2. **Session** — `lib/auth/session.ts` reads `__Host-session` (HttpOnly, Secure, SameSite=Lax, 30 days), hashes it and loads the user. Sessions with `mfa_pending = true` may only call the 2FA endpoints.
 3. **Context** — `getCtx()` (`lib/permissions/ctx.ts`) builds `{ userId, memberships, systemRole }` once per request.
-4. **Authorization** — `can()` / `assertCan()` (`lib/permissions/can.ts`) is the single permission helper. System admins bypass the membership check directly in `can()`/`assertCan()` and get `admin` space access in `effectiveSpaceAccess()`. Services use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` where a role or visibility value is needed.
+4. **Authorization** — `can()` / `assertCan()` (`lib/permissions/can.ts`) is the single permission helper, and tenant decisions there are membership-derived for everyone. The system role is consulted only for the installation-wide admin plane (`/admin`, `lib/admin/service.ts`); it grants no workspace access (see `system-admin.md`). Services use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` where a role or visibility value is needed.
 5. **Scoped queries** — services join through `projects.workspace_id` and call `assertCan()`; wiki reads additionally apply space access (`none | view | edit | admin`) with joins to `space_members`/`spaces`. Read paths filter soft-deleted rows with `isNull(deletedAt)`.
 6. **Validation** — Zod schemas at the boundary (`app/actions/*`, `app/api/*`, `lib/*/schemas.ts`, `lib/env.ts`). Failures become typed `ActionResult` errors.
 7. **Mutation** — multi-row changes run in a Drizzle transaction; activity events and notifications are written last. Server actions call `revalidatePath` via `refreshWorkspacePages()`.
@@ -61,13 +61,13 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 
 ## Authorization model
 
-| Scope       | Roles / access                                                                                                                                                                                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Workspace   | `owner`, `member`; all members see all projects in the workspace                                                                                                                                                 |
-| Project     | Opt-in restriction: projects without `project_members` rows are open to all workspace members; listed projects resolve `lead`/`member`/`viewer` per user (workspace owners and system admins are implicit leads) |
-| Wiki space  | `none`, `view`, `edit`, `admin`; owner is always admin, then `space_members`, then `spaces.default_access`                                                                                                       |
-| System      | `users.system_role = admin`: full access to every workspace, CLI-only promotion/demotion                                                                                                                         |
-| Attachments | Access is checked against the parent issue or page before download or presign                                                                                                                                    |
+| Scope       | Roles / access                                                                                                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace   | `owner`, `member`; all members see all projects in the workspace                                                                                                                               |
+| Project     | Opt-in restriction: projects without `project_members` rows are open to all workspace members; listed projects resolve `lead`/`member`/`viewer` per user (workspace owners are implicit leads) |
+| Wiki space  | `none`, `view`, `edit`, `admin`; owner is always admin, then `space_members`, then `spaces.default_access`                                                                                     |
+| System      | `users.system_role = admin`: installation administration only (`/admin` area), CLI-only promotion/demotion; no implicit workspace access, membership still required                            |
+| Attachments | Access is checked against the parent issue or page before download or presign                                                                                                                  |
 
 The permission matrix and five-case authorization test pattern are in `.claude/skills/permissions/SKILL.md`. Admin-only UI is gated by `app/admin/_guard.ts`; mutations live in `lib/admin/service.ts`.
 

@@ -7,12 +7,13 @@ import { adminAudit } from "@/db/schema/admin";
 import { users } from "@/db/schema/identity";
 import { findLoginUserByEmail } from "@/lib/auth/user";
 import { env } from "@/lib/env";
+import { NotFoundError } from "@/lib/errors";
 import { getByKey } from "@/lib/issues/read-model";
 import { assertCan, type Ctx, can } from "@/lib/permissions/can";
 import * as workspaceService from "@/lib/workspaces/service";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
-import { createProject, createUser, createWorkspace } from "../factories/workspaces";
+import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 vi.mock("@/db/index", async () => {
   const { testDb } = await import("../factories/test-db");
@@ -57,20 +58,25 @@ describe("system admin", () => {
     expect(await findLoginUserByEmail(outsider.email)).toBeNull();
   });
 
-  it("passes every permission check, while members and outsiders stay scoped", async () => {
+  it("has no tenant access without a membership, exactly like an outsider", async () => {
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
+    const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
     const { ctx: adminCtx } = await makeAdmin();
     const memberCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
     const outsiderCtx: Ctx = { userId: (await createUser()).id, memberships: new Map(), systemRole: "user" };
 
-    expect(can(adminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(true);
-    expect(() => assertCan(adminCtx, "workspace:manage", { workspaceId: workspace.id })).not.toThrow();
-    expect(() => assertCan(outsiderCtx, "workspace:view", { workspaceId: workspace.id })).toThrow();
-    expect(memberCtx.memberships.has(workspace.id)).toBe(true);
+    // The system role governs the installation only (docs/system-admin.md):
+    // without a membership the admin is indistinguishable from an outsider.
+    expect(can(adminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(false);
+    expect(can(adminCtx, "workspace:view", { workspaceId: workspace.id })).toBe(false);
+    expect(can(adminCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(false);
+    expect(() => assertCan(adminCtx, "workspace:manage", { workspaceId: workspace.id })).toThrow(NotFoundError);
+    expect(() => assertCan(outsiderCtx, "workspace:view", { workspaceId: workspace.id })).toThrow(NotFoundError);
+    expect(() => assertCan(memberCtx, "workspace:manage", { workspaceId: workspace.id })).not.toThrow();
   });
 
-  it("lists and opens workspaces it has no membership in", async () => {
+  it("cannot list or open workspaces it has no membership in", async () => {
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
@@ -78,13 +84,36 @@ describe("system admin", () => {
     const { ctx } = await makeAdmin();
 
     const listed = await workspaceService.listForUser(ctx);
-    expect(listed.map((row) => row.slug)).toContain(workspace.slug);
-    expect(listed[0]?.role).toBe("owner");
+    expect(listed.map((row) => row.slug)).not.toContain(workspace.slug);
 
-    const opened = await workspaceService.getBySlugScoped(ctx, workspace.slug);
-    expect(opened.role).toBe("owner");
-    const detail = await getByKey(ctx, workspace.id, `ADM-${issue.number}`);
-    expect(detail.id).toBe(issue.id);
+    await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
+    await expect(getByKey(ctx, workspace.id, `ADM-${issue.number}`)).rejects.toThrow(NotFoundError);
+  });
+
+  it("acts as an ordinary member or owner where it actually holds membership", async () => {
+    const owner = await createUser();
+    const workspace = await createWorkspace({ ownerId: owner.id });
+    const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
+    const issue = await createIssue({ projectId: project.id, reporterId: owner.id, number: 1 });
+    const admin = await makeAdmin();
+    await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "member" });
+    const memberAdminCtx: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "member"]]), systemRole: "admin" };
+
+    const listed = await workspaceService.listForUser(memberAdminCtx);
+    expect(listed.map((row) => row.role)).toEqual(["member"]);
+    expect((await workspaceService.getBySlugScoped(memberAdminCtx, workspace.slug)).role).toBe("member");
+    expect((await getByKey(memberAdminCtx, workspace.id, `ADM-${issue.number}`)).id).toBe(issue.id);
+
+    // Member rights only: no owner actions, and restricted projects stay shut.
+    expect(can(memberAdminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(false);
+    const restrictedCtx: Ctx = { ...memberAdminCtx, restrictedProjects: new Set([project.id]) };
+    expect(can(restrictedCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(false);
+    expect(() => assertCan(restrictedCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toThrow(NotFoundError);
+
+    // A real owner membership still confers owner rights — in that workspace only.
+    const ownerAdminCtx: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "admin" };
+    expect(can(ownerAdminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(true);
+    expect(can(ownerAdminCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(true);
   });
 
   it("promotes and demotes through the CLI with an audit trail", async () => {
