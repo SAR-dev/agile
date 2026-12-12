@@ -163,11 +163,11 @@ describe("Jira CSV import", () => {
     expect(applied.counts.updated).toBe(1);
 
     const [project] = await db.select().from(projects).where(eq(projects.workspaceId, workspace.id));
-    const [row] = await db
+    const rows = await db
       .select()
       .from(issues)
       .where(eq(issues.projectId, project?.id ?? ""));
-    expect(row?.title).toBe("Updated summary");
+    expect(rows.find((row) => row.number === first.number)?.title).toBe("Updated summary");
   });
 
   it("resolves old Jira keys to the imported issue", async () => {

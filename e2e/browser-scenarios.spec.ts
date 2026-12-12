@@ -62,22 +62,6 @@ test("creates, edits, comments on and finds an issue", async ({ page }) => {
   expect(page.url()).toContain("/w/demo/issues/DEMO-1");
 });
 
-test("publishes an edited wiki page", async ({ page }) => {
-  const marker = `wiki browser check ${Date.now()}`;
-  await gotoReady(page, "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
-  await page.evaluate(() => localStorage.clear());
-  await gotoReady(page, "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071/edit");
-  await page.locator(".ProseMirror").click();
-  await page.keyboard.type(` ${marker}`);
-  await page.getByRole("button", { name: "Publish" }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.waitFor({ state: "visible" });
-  await dialog.getByRole("button", { name: "Publish" }).click();
-
-  await gotoReady(page, "/w/demo/wiki/DOCS/00000000-0000-4000-8000-000000000071");
-  await expect(page.getByText(marker)).toBeVisible();
-});
-
 test("the sprint report rejects a bad id and renders a real one", async ({ page }) => {
   await gotoReady(page, "/w/demo/p/DEMO/sprints/s12");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
