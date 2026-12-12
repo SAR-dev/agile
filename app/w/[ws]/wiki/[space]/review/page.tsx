@@ -5,6 +5,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getCtx } from "@/lib/permissions/ctx";
 import { getSpace } from "@/lib/wiki/spaces";
+import { listStalePages } from "@/lib/wiki/stale";
 import { listReviewQueue } from "@/lib/wiki/verification";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ReviewClient } from "./review-client";
@@ -23,6 +24,7 @@ export default async function ReviewQueuePage({ params }: Props) {
   const [nav, t] = await Promise.all([getTranslations("nav"), getTranslations("wikiPage")]);
   const isAdmin = space.access === "admin";
   const items = isAdmin ? await listReviewQueue(ctx, workspace.id, space.key).catch(() => []) : [];
+  const stale = isAdmin ? await listStalePages(ctx, workspace.id, space.key).catch(() => []) : [];
   const base = `/w/${ws}/wiki/${space.key}`;
 
   return (
@@ -31,7 +33,7 @@ export default async function ReviewQueuePage({ params }: Props) {
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={t("reviewQueue")} meta={t("reviewQueueHint")} />
         {isAdmin ? (
-          <ReviewClient workspaceId={workspace.id} spaceKey={space.key} base={base} items={items} />
+          <ReviewClient workspaceId={workspace.id} spaceKey={space.key} base={base} items={items} stale={stale} />
         ) : (
           <EmptyState title={t("reviewNotAdmin")} />
         )}

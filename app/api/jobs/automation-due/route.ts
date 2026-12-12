@@ -3,6 +3,7 @@ import { scanDueDateRules } from "@/lib/automations/due-scan";
 import { env } from "@/lib/env";
 import { scanDueAlerts } from "@/lib/feeds/due-alerts";
 import { logger } from "@/lib/logger";
+import { scanStalePageAlerts } from "@/lib/wiki/stale";
 
 /** The standalone worker calls this through a shared secret; it is not a user-facing API. */
 function authorized(request: Request): boolean {
@@ -16,7 +17,8 @@ export async function POST(request: Request) {
   try {
     const result = await scanDueDateRules();
     const alerts = await scanDueAlerts();
-    return Response.json({ ...result, alerted: alerts.alerted });
+    const stale = await scanStalePageAlerts();
+    return Response.json({ ...result, alerted: alerts.alerted, staleNotified: stale.notified });
   } catch (error) {
     logger.error({ err: error }, "automation due-date scan failed");
     return Response.json({ error: "Job failed" }, { status: 500 });

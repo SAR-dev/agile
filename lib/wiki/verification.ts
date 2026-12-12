@@ -117,7 +117,7 @@ export async function clearPageVerification(ctx: Ctx, workspaceId: string, space
   await db.update(pages).set({ verifiedById: null, verifiedAt: null, reviewDueOn: null, updatedAt: now() }).where(eq(pages.id, page.id));
 }
 
-async function administeredSpaceIds(ctx: Ctx, workspaceId: string): Promise<string[]> {
+export async function administeredSpaceIds(ctx: Ctx, workspaceId: string): Promise<string[]> {
   const rows = await db
     .select({ id: spaces.id, defaultAccess: spaces.defaultAccess, memberAccess: spaceMembers.access })
     .from(spaces)

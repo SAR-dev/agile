@@ -22,6 +22,7 @@ const pageScope = spaceScope.extend({ pageId: z.uuid() });
 export const setPageOwnerSchema = pageScope.extend({ ownerId: z.uuid().nullable() });
 export const verifyPageSchema = pageScope.extend({ reviewDueOn: z.iso.date().nullable().optional() });
 export const clearPageVerificationSchema = pageScope;
+export const nudgeStalePageSchema = pageScope;
 
 export const createSpaceFields = z.object({
   key: spaceKeySchema,

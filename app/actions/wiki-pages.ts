@@ -10,6 +10,7 @@ import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage,
 import { togglePageReaction } from "@/lib/wiki/reactions";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
+import { nudgeStalePageOwner } from "@/lib/wiki/stale";
 import { createTemplate, createTemplateFromPage, deleteTemplate, listTemplates, updateTemplate } from "@/lib/wiki/templates";
 import type {
   DraftView,
@@ -272,6 +273,17 @@ export async function clearPageVerificationAction(input: unknown): Promise<Actio
     await clearPageVerification(ctx, data.workspaceId, data.spaceKey, data.pageId);
     refreshWorkspacePages();
     return null;
+  });
+}
+
+/** Remind a stale page's owner (C2); deduped over 7 days. */
+export async function nudgeStalePageAction(input: unknown): Promise<ActionResult<{ notified: boolean }>> {
+  return runAction(async () => {
+    const data = schemas.nudgeStalePageSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await nudgeStalePageOwner(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

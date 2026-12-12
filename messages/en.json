@@ -310,7 +310,8 @@
       "statusChanged": "changed an issue status",
       "pageCommented": "commented on a page",
       "dueSoon": "has an issue due soon",
-      "roleChanged": "changed your role in"
+      "roleChanged": "changed your role in",
+      "pageReviewDue": "flagged a page as due for review"
     },
     "issueType": {
       "story": "Story",
@@ -2199,7 +2200,14 @@
     "reviewQueueEmpty": "Nothing is due for review.",
     "reviewNotAdmin": "Only space admins can see the review queue.",
     "queueDue": "Due {date}",
-    "queueUpdated": "Updated {date}"
+    "queueUpdated": "Updated {date}",
+    "staleTitle": "Stale pages",
+    "staleEmpty": "No stale pages.",
+    "staleNeverViewed": "Never viewed",
+    "staleLastViewed": "Last viewed {date}",
+    "remindOwner": "Remind owner",
+    "staleReminderSent": "Reminder sent to {name}",
+    "staleReminderDeduped": "The owner was already reminded this week"
   },
   "spaceSettings": {
     "title": "Space settings",

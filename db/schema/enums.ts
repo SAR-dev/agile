@@ -44,6 +44,7 @@ export const notificationType = pgEnum("notification_type", [
   "page_commented",
   "due_soon",
   "role_changed",
+  "page_review_due",
 ]);
 export const starTarget = pgEnum("star_target", ["project", "space"]);
 /** Why a user watches an issue (F5): the first subscription reason wins. */
