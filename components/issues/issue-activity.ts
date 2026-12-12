@@ -17,6 +17,7 @@ const FIELD_LABEL_KEYS = {
   componentId: "fieldComponent",
   parentId: "fieldParent",
   dueDate: "fieldDueDate",
+  project: "fieldProject",
   estimate: "fieldEstimate",
   description: "fieldDescription",
 } as const;

@@ -1,0 +1,174 @@
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/db/index";
+import { issues as I, issueFieldValues as IFV, issueLabels as IL } from "@/db/schema/issues";
+import { labels as L, projects as P, projectFields as PF } from "@/db/schema/projects";
+import { issueTypes as IT } from "@/db/schema/workspaces";
+import { one } from "@/lib/db/one";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import type { Ctx } from "@/lib/permissions/can";
+import { rankBetween } from "@/lib/rank";
+import { recordSprintLeave } from "@/lib/sprints/history";
+import { formatIssueKey } from "@/lib/utils";
+import { issueByKey, projectByKey } from "./lookup";
+import { getByKey, writeEvent } from "./read-model";
+import type { IssueDetail, Tx } from "./types";
+
+export type MoveIssueResult = {
+  issue: IssueDetail;
+  newKey: string;
+  movedCount: number;
+  droppedLabels: number;
+  droppedCustomFields: number;
+};
+
+type IssueRow = typeof I.$inferSelect;
+
+/** The issue plus its descendant subtree in pre-order (parent first, siblings by rank). */
+async function subtreeInOrder(tx: Tx, root: IssueRow): Promise<IssueRow[]> {
+  const ordered: IssueRow[] = [];
+  const seen = new Set<string>();
+  const visit = async (issue: IssueRow, depth: number) => {
+    if (seen.has(issue.id) || depth > 20) return;
+    seen.add(issue.id);
+    ordered.push(issue);
+    const children = await tx
+      .select()
+      .from(I)
+      .where(and(eq(I.parentId, issue.id), isNull(I.deletedAt)))
+      .orderBy(asc(I.rank), asc(I.createdAt));
+    for (const child of children) await visit(child, depth + 1);
+  };
+  await visit(root, 0);
+  return ordered;
+}
+
+/**
+ * Move an issue (with its subtask subtree) to another project (A12b). Issue
+ * ids stay stable — links, watchers and history keep pointing at the same
+ * rows — while numbers are reallocated in the target project and ranks
+ * append after the target's last issue. Per-project references are remapped
+ * by name/key where the target has a match (labels by name, custom fields by
+ * key+kind); sprint/release/component are cleared, and unmatched
+ * labels/values are dropped and counted in the result. A subtask cannot move
+ * on its own: it moves with its parent.
+ */
+export async function moveIssue(ctx: Ctx, workspaceId: string, key: string, targetProjectKey: string): Promise<MoveIssueResult> {
+  const { issue, project: sourceProject } = await issueByKey(ctx, workspaceId, key, "issue:move");
+  if (targetProjectKey === sourceProject.key) {
+    throw new ValidationError("The issue is already in that project", { targetProjectKey: "same_project" });
+  }
+  const targetProject = await projectByKey(ctx, workspaceId, targetProjectKey, "issue:create");
+  const [rootType] = await db
+    .select({ parentRule: IT.parentRule })
+    .from(IT)
+    .where(eq(IT.id, issue.typeId ?? ""))
+    .limit(1);
+  if (rootType?.parentRule === "subtask") {
+    throw new ValidationError("Subtasks move with their parent — move the parent issue instead", { parentId: "invalid" });
+  }
+
+  const outcome = await db.transaction(async (tx) => {
+    const [root] = await tx.select().from(I).where(eq(I.id, issue.id)).limit(1);
+    if (!root) throw new NotFoundError("Issue not found");
+    const ordered = await subtreeInOrder(tx, root);
+
+    const targetLabels = await tx.select({ id: L.id, name: L.name }).from(L).where(eq(L.projectId, targetProject.id));
+    const labelIdByName = new Map(targetLabels.map((row) => [row.name, row.id]));
+    const targetFields = await tx
+      .select({ id: PF.id, key: PF.key, kind: PF.kind })
+      .from(PF)
+      .where(and(eq(PF.projectId, targetProject.id), isNull(PF.archivedAt)));
+    const fieldByKeyKind = new Map(targetFields.map((row) => [`${row.key}:${row.kind}`, row.id]));
+
+    const allocated = await one(
+      tx
+        .update(P)
+        .set({ nextIssueNumber: sql`${P.nextIssueNumber} + ${ordered.length}` })
+        .where(eq(P.id, targetProject.id))
+        .returning({ number: sql<number>`${P.nextIssueNumber} - ${ordered.length}` }),
+    );
+    if (!allocated) throw new NotFoundError("Target project not found");
+
+    const [lastRank] = await tx
+      .select({ rank: I.rank })
+      .from(I)
+      .where(and(eq(I.projectId, targetProject.id), isNull(I.deletedAt)))
+      .orderBy(desc(I.rank))
+      .limit(1);
+    let rank = lastRank?.rank ?? null;
+    let droppedLabels = 0;
+    let droppedCustomFields = 0;
+
+    for (const [index, item] of ordered.entries()) {
+      rank = rankBetween(rank, null);
+      if (item.sprintId) await recordSprintLeave(tx, item.id);
+      await tx
+        .update(I)
+        .set({
+          projectId: targetProject.id,
+          number: allocated.number + index,
+          rank,
+          sprintId: null,
+          releaseId: null,
+          componentId: null,
+          // Only the root's parent stays behind (in the source project).
+          parentId: item.id === root.id ? null : item.parentId,
+        })
+        .where(eq(I.id, item.id));
+
+      // Labels remap by name; unmatched labels drop (counted for the caller).
+      const sourceLabels = await tx
+        .select({ labelId: IL.labelId, name: L.name })
+        .from(IL)
+        .innerJoin(L, eq(L.id, IL.labelId))
+        .where(eq(IL.issueId, item.id));
+      await tx.delete(IL).where(eq(IL.issueId, item.id));
+      const remappedLabels = sourceLabels.flatMap((row) => {
+        const targetId = labelIdByName.get(row.name);
+        if (!targetId) {
+          droppedLabels += 1;
+          return [];
+        }
+        return [targetId];
+      });
+      if (remappedLabels.length > 0) {
+        await tx.insert(IL).values(remappedLabels.map((labelId) => ({ issueId: item.id, labelId })));
+      }
+
+      // Custom values remap by field key+kind; unmatched values drop.
+      const sourceValues = await tx
+        .select({ fieldId: IFV.fieldId, value: IFV.value, key: PF.key, kind: PF.kind })
+        .from(IFV)
+        .innerJoin(PF, eq(PF.id, IFV.fieldId))
+        .where(eq(IFV.issueId, item.id));
+      await tx.delete(IFV).where(eq(IFV.issueId, item.id));
+      const remappedValues = sourceValues.flatMap((row) => {
+        const targetFieldId = fieldByKeyKind.get(`${row.key}:${row.kind}`);
+        if (!targetFieldId) {
+          droppedCustomFields += 1;
+          return [];
+        }
+        return [{ issueId: item.id, fieldId: targetFieldId, value: row.value }];
+      });
+      if (remappedValues.length > 0) await tx.insert(IFV).values(remappedValues);
+
+      await writeEvent(tx, item.id, ctx.userId, "field_changed", {
+        field: "project",
+        from: sourceProject.key,
+        to: targetProject.key,
+      });
+    }
+
+    return {
+      newKey: formatIssueKey(targetProject.key, allocated.number),
+      movedCount: ordered.length,
+      droppedLabels,
+      droppedCustomFields,
+    };
+  });
+
+  const detail = await getByKey(ctx, workspaceId, outcome.newKey);
+  logger.info({ from: sourceProject.key, to: targetProject.key, ...outcome }, "issue moved between projects");
+  return { issue: detail, ...outcome };
+}

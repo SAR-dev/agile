@@ -1396,7 +1396,12 @@
     "activityChecklistMoved": "moved checklist item “{label}”",
     "useTemplate": "Use template",
     "noTemplate": "No template",
-    "templateDefault": "default"
+    "templateDefault": "default",
+    "fieldProject": "Project",
+    "moveToProject": "Move to project…",
+    "moveIssue": "Move issue",
+    "moveProjectHint": "The issue gets a new number in the target project. Labels and custom fields that exist there carry over by name; sprint, release and component are cleared. Subtasks move with it.",
+    "movedToProject": "Moved to {key}"
   },
   "landing": {
     "metadata": {

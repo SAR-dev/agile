@@ -16,6 +16,7 @@ import {
 import { cloneIssue } from "@/lib/issues/clone";
 import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
+import { moveIssue } from "@/lib/issues/move";
 import { createIssueOptions } from "@/lib/issues/options";
 import { buildPageFilters, toIssueListRow } from "@/lib/issues/page-filters";
 import { ISSUE_SORTS, parseIssueSort } from "@/lib/issues/pagination";
@@ -43,6 +44,7 @@ import {
   linkIssueSchema,
   listSavedFiltersSchema,
   moveChecklistItemSchema,
+  moveIssueSchema,
   removeChecklistItemSchema,
   renameChecklistItemSchema,
   saveSavedFilterSchema,
@@ -387,6 +389,17 @@ export async function cloneIssueAction(input: unknown): Promise<ActionResult<Iss
     const cloned = await cloneIssue(ctx, data.workspaceId, data.key);
     refreshWorkspacePages();
     return cloned;
+  });
+}
+
+/** Move an issue (and its subtasks) to another project (A12b); returns the issue under its new key. */
+export async function moveIssueAction(input: unknown): Promise<ActionResult<IssueDetail>> {
+  return runAction(async () => {
+    const data = moveIssueSchema.parse(input);
+    const ctx = await requireCtx();
+    const moved = await moveIssue(ctx, data.workspaceId, data.key, data.targetProjectKey);
+    refreshWorkspacePages();
+    return moved.issue;
   });
 }
 

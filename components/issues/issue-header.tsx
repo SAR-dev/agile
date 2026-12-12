@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { archiveIssueAction, cloneIssueAction } from "@/app/actions/issues";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { InlineTitle } from "@/components/issues/inline-title";
+import { MoveIssueDialog } from "@/components/issues/move-issue-dialog";
 import { WatchButton } from "@/components/issues/watch-button";
 import {
   AlertDialog,
@@ -49,6 +50,7 @@ export function IssueHeader({
   const t = useTranslations("issues");
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const copy = (value: string, message: string) => {
     void navigator.clipboard?.writeText(value);
@@ -111,12 +113,21 @@ export function IssueHeader({
           <DropdownMenuContent align="end">
             {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
             <DropdownMenuItem onSelect={() => void cloneIssue()}>{t("cloneIssue")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setMoveOpen(true)}>{t("moveToProject")}</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
               {t("archiveIssue")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
+      <MoveIssueDialog
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        workspaceId={workspaceId}
+        issueKey={issueKey}
+        currentProjectKey={issue.projectKey}
+        onMoved={(newKey) => router.push(`/w/${ws}/issues/${newKey}`)}
+      />
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

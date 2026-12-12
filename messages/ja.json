@@ -1396,7 +1396,12 @@
     "activityChecklistMoved": "チェックリストの項目「{label}」を移動しました",
     "useTemplate": "テンプレートを使う",
     "noTemplate": "テンプレートなし",
-    "templateDefault": "既定"
+    "templateDefault": "既定",
+    "fieldProject": "プロジェクト",
+    "moveToProject": "プロジェクトへ移動…",
+    "moveIssue": "課題を移動",
+    "moveProjectHint": "課題は移動先プロジェクトで新しい番号になります。同名のラベルとカスタムフィールドは引き継がれ、スプリント・リリース・コンポーネントは解除されます。サブタスクも一緒に移動します。",
+    "movedToProject": "{key} へ移動しました"
   },
   "landing": {
     "metadata": {

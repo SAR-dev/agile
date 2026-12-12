@@ -78,6 +78,7 @@ export const bulkUpdateIssuesSchema = z.object({
 });
 
 export const setStatusSchema = keyScope.extend({ status: issueFields.shape.status });
+export const moveIssueSchema = keyScope.extend({ targetProjectKey: projectKeySchema });
 export const archiveIssueSchema = keyScope;
 export const watcherSchema = keyScope;
 /** Subscribe/unsubscribe another user (F2); self-service toggling keeps watcherSchema. */
