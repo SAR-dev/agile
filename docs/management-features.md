@@ -443,6 +443,17 @@ ask for access without side channels.
 
 ## Wave 7 — Dev-tool integrations (S to M)
 
+**Status: complete and verified** (2026-12-12, `a5d9d12`; detailed design in
+`docs/wave7-plan.md`). G1 external-links model + Development panel
+(`b7a80a5`), G2 inbound webhook receiver for GitHub/GitLab/Gitea/Forgejo
+(`b28257f`; G3 auto-link by issue key landed inside G1's extractor and G2's
+adapters), G6 PR lifecycle automation triggers (`9a7d4b4`), G9 generic
+webhook trigger (`7e8a8fd`) and G11 chat presets (`a5d9d12`). Migrations
+`0056`–`0057` additive (dev links + timeline event types, integration
+endpoints + receipts). Biome/tsc/i18n clean, 876 Vitest tests green, build
+compiled, targeted Playwright (automations, notifications, board-dnd) green;
+each item verified (signed-delivery receiver tests, browser panel/settings).
+
 Link code activity to issues with webhook secrets only (no OAuth apps).
 Depends on Waves 1–3 only; A3's secret handling is the model to follow.
 
