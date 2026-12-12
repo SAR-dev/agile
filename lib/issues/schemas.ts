@@ -71,14 +71,26 @@ export const watcherSchema = keyScope;
 export const setWatcherSchema = keyScope.extend({ userId: z.uuid(), watching: z.boolean() });
 export const labelMutationSchema = keyScope.extend({ labelId: z.uuid() });
 
-/** What a saved filter restores: the active filter chips plus the search text. */
-export const savedFilterQuerySchema = z.object({
-  chips: z.array(z.string().min(1).max(64)).max(20),
-  query: z.string().max(500),
-});
-export const listSavedFiltersSchema = scope.extend({ projectId: z.uuid() });
+/**
+ * What a saved view restores (A10): v2 stores the full URL param record
+ * (`{ version: 2, params }` — every filter incl. sort/group/columns/custom
+ * fields); the legacy `{ chips, query }` shape is still accepted on input
+ * and converted server-side.
+ */
+export const savedFilterQuerySchema = z.union([
+  z.object({
+    version: z.literal(2),
+    params: z.record(z.string().max(64), z.string().max(500)).refine((value) => Object.keys(value).length <= 40, "too many params"),
+  }),
+  z.object({
+    chips: z.array(z.string().min(1).max(64)).max(20),
+    query: z.string().max(500),
+  }),
+]);
+export const listSavedFiltersSchema = scope.extend({ projectId: z.uuid().nullable().optional() });
 export const saveSavedFilterSchema = scope.extend({
-  projectId: z.uuid(),
+  /** Null/omitted = workspace-scope saved search (A10). */
+  projectId: z.uuid().nullable().optional(),
   name: z.string().trim().min(1).max(80),
   query: savedFilterQuerySchema,
   /** Phase 5: share this view with everyone in the workspace. */

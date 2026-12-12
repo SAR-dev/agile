@@ -6,10 +6,13 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/issues";
 import { searchIssuesPageAction } from "@/app/actions/search";
+import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
@@ -105,6 +108,7 @@ export function SearchClient({
   sort,
   nextIssueCursor,
   filters,
+  savedViews,
   issueResults,
   pageResults,
   issueTotal,
@@ -114,12 +118,15 @@ export function SearchClient({
   peopleOptions,
   statusOptions,
   base,
+  workspaceId,
 }: {
   ws: string;
+  workspaceId: string;
   q: string;
   sort: string;
   nextIssueCursor: string | null;
   filters: Filters;
+  savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
   issueResults: IssueResult[];
   pageResults: PageResult[];
   issueTotal?: number;
@@ -133,6 +140,11 @@ export function SearchClient({
   const router = useRouter();
   const t = useTranslations("search");
   const te = useTranslations("enums");
+  const tb = useTranslations("boardPage");
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [saveViewName, setSaveViewName] = useState("");
+  const [savingView, setSavingView] = useState(false);
+  const [activeViewId, setActiveViewId] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("all");
   const typeOptions: Option[] = [
     { value: "story", label: te("issueType.story") },
@@ -175,6 +187,56 @@ export function SearchClient({
     ]);
     setCursor(result.data.nextIssueCursor);
   }
+
+  const applySavedView = (id: string) => {
+    const view = savedViews.find((entry) => entry.id === id);
+    if (!view) return;
+    const params = view.params;
+    const validSort = ["updated", "created", "due", "priority"].includes(params.sort ?? "") ? (params.sort as string) : "relevance";
+    setActiveViewId(id);
+    navigate(
+      params.q ?? "",
+      { project: params.project, space: params.space, type: params.type, status: params.status, assignee: params.assignee },
+      validSort,
+    );
+    setActiveViewId(id);
+  };
+
+  const saveCurrentView = async () => {
+    setSavingView(true);
+    const result = await saveSavedFilterAction({
+      workspaceId,
+      name: saveViewName.trim(),
+      shared: false,
+      query: {
+        version: 2,
+        params: {
+          ...(q ? { q } : {}),
+          ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
+          ...(sort !== "relevance" ? { sort } : {}),
+        },
+      },
+    });
+    setSavingView(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setSaveViewOpen(false);
+    setSaveViewName("");
+    toast.success(tb("viewSaved"));
+    router.refresh();
+  };
+
+  const deleteView = async (id: string) => {
+    const result = await deleteSavedFilterAction({ workspaceId, id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    if (activeViewId === id) setActiveViewId(undefined);
+    router.refresh();
+  };
 
   function navigate(nextQuery: string, nextFilters: Filters, nextSort: string = sort) {
     const params = new URLSearchParams();
@@ -227,6 +289,14 @@ export function SearchClient({
             <SelectItem value="priority">{t("sortPriority")}</SelectItem>
           </SelectContent>
         </Select>
+        <div className="flex-1" />
+        <SavedViewMenu
+          views={savedViews}
+          activeId={activeViewId}
+          onSelect={applySavedView}
+          onSaveCurrent={() => setSaveViewOpen(true)}
+          onDelete={(id) => void deleteView(id)}
+        />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -305,6 +375,22 @@ export function SearchClient({
           </TabsContent>
         ))}
       </Tabs>
+      <Dialog open={saveViewOpen} onOpenChange={setSaveViewOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="search-view-name">{tb("viewName")}</Label>
+            <Input id="search-view-name" value={saveViewName} maxLength={80} onChange={(event) => setSaveViewName(event.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
+              {tb("saveViewTitle")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

@@ -160,10 +160,32 @@ export const SAVED_FILTERS: SavedFilter[] = [
     label: "My open issues",
     chips: ["mine", "open"],
     query: "",
+    params: { assignee: "me", open: "1" },
     shared: false,
     mine: true,
   },
-  { id: "sf-2", workspaceId: "ws-acme", projectKey: "ENG", label: "Team bugs", chips: ["bug"], query: "", shared: true, mine: false },
+  {
+    id: "sf-2",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    label: "Team bugs",
+    chips: ["bug"],
+    query: "",
+    params: { type: "bug" },
+    shared: true,
+    mine: false,
+  },
+  {
+    id: "sf-3",
+    workspaceId: "ws-acme",
+    projectKey: null,
+    label: "Login search",
+    chips: [],
+    query: "login",
+    params: { q: "login", sort: "updated" },
+    shared: false,
+    mine: true,
+  },
 ];
 
 /** Phase 7: token metadata only (prefixes, never usable secrets). */

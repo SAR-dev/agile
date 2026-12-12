@@ -32,7 +32,7 @@ import type { StatusCategory } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { matchesClientFilters } from "@/lib/issues/filter-model";
-import { type BoardViewState, boardViewParams, decodeSavedViewChips, encodeSavedViewChips } from "@/lib/issues/saved-view-params";
+import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { formatIssueKey } from "@/lib/utils";
@@ -76,25 +76,13 @@ type Props = {
   selectedDetail: IssueDetail | null;
   hasActiveSprint: boolean;
   initialFilters: BoardFilters;
-  savedViews: { id: string; name: string; mine: boolean; chips: string[]; query: string }[];
+  savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
 };
 
 /** Pointer position decides the target column; corners are only a fallback. */
 const collisionDetection: CollisionDetection = (args) => {
   const pointer = pointerWithin(args);
   return pointer.length > 0 ? pointer : closestCorners(args);
-};
-
-const DEFAULT_FILTERS: BoardFilters = {
-  scope: "all",
-  query: "",
-  assigneeId: "",
-  label: "",
-  type: "",
-  epic: "",
-  mine: false,
-  blocked: false,
-  groupBy: "none",
 };
 
 /** Client shell for the board: filters, dnd-kit columns, quick create and the issue panel. */
@@ -192,18 +180,17 @@ export function BoardContent({
   const applySavedView = (id: string) => {
     const view = savedViews.find((entry) => entry.id === id);
     if (!view) return;
-    const decoded = decodeSavedViewChips(view.chips);
+    const decoded = parseBoardViewParams(view.params, hasActiveSprint);
     const next: BoardFilters = {
-      ...DEFAULT_FILTERS,
-      scope: decoded.scope ?? "all",
-      query: view.query,
-      assigneeId: decoded.assigneeId ?? "",
-      label: decoded.label ?? "",
-      type: decoded.type ?? "",
-      epic: decoded.epic ?? "",
-      mine: decoded.mine ?? false,
-      blocked: decoded.blocked ?? false,
-      groupBy: decoded.groupBy ?? "none",
+      scope: decoded.scope,
+      query: decoded.q,
+      assigneeId: decoded.assigneeId,
+      label: decoded.label,
+      type: decoded.type,
+      epic: decoded.epic,
+      mine: decoded.mine,
+      blocked: decoded.blocked,
+      groupBy: decoded.groupBy,
     };
     setActiveViewId(id);
     commitFilters(next);
@@ -217,7 +204,7 @@ export function BoardContent({
       projectId,
       name: saveViewName.trim(),
       shared: false,
-      query: { chips: encodeSavedViewChips(toViewState(filters)), query: filters.query },
+      query: { version: 2, params: boardViewParams(toViewState(filters)) },
     });
     setSavingView(false);
     if (!result.ok) {

@@ -199,8 +199,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
             id: saved.id,
             name: saved.label,
             mine: saved.mine,
-            chips: saved.chips,
-            query: saved.query,
+            params: saved.params,
           }))}
         />
       </div>

@@ -33,7 +33,7 @@ import type { StatusCategory } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle-group";
-import { boardViewParams, decodeSavedViewChips, encodeSavedViewChips } from "@/lib/issues/saved-view-params";
+import { boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -85,7 +85,7 @@ type Props = {
   initialFilters: BacklogFilters;
   people: { id: string; name: string }[];
   labelOptions: { id: string; name: string }[];
-  savedViews: { id: string; name: string; mine: boolean; chips: string[]; query: string }[];
+  savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
 };
 
 const CREATE_TRIGGER_CLASS = "h-8 w-full justify-center border border-dashed border-border-strong text-muted-foreground";
@@ -184,17 +184,17 @@ export function BacklogContent({
   const applySavedView = (id: string) => {
     const view = savedViews.find((entry) => entry.id === id);
     if (!view) return;
-    const decoded = decodeSavedViewChips(view.chips);
+    const decoded = parseBoardViewParams(view.params, false);
     const next: BacklogFilters = {
-      q: view.query,
-      assigneeId: decoded.assigneeId ?? "",
-      label: decoded.label ?? "",
-      type: decoded.type ?? "",
-      mine: decoded.mine ?? false,
-      blocked: decoded.blocked ?? false,
+      q: decoded.q,
+      assigneeId: decoded.assigneeId,
+      label: decoded.label,
+      type: decoded.type,
+      mine: decoded.mine,
+      blocked: decoded.blocked,
     };
     setActiveViewId(id);
-    commitFilters(next, decoded.epic ?? "");
+    commitFilters(next, decoded.epic);
     setActiveViewId(id);
   };
 
@@ -206,7 +206,8 @@ export function BacklogContent({
       name: saveViewName.trim(),
       shared: false,
       query: {
-        chips: encodeSavedViewChips({
+        version: 2,
+        params: boardViewParams({
           scope: "all",
           q: filters.q,
           assigneeId: filters.assigneeId,
@@ -217,7 +218,6 @@ export function BacklogContent({
           blocked: filters.blocked,
           groupBy: "none",
         }),
-        query: filters.q,
       },
     });
     setSavingView(false);

@@ -234,8 +234,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
             id: viewRow.id,
             name: viewRow.label,
             mine: viewRow.mine,
-            chips: viewRow.chips,
-            query: viewRow.query,
+            params: viewRow.params,
           }))}
         />
       </div>

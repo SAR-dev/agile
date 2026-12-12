@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { savedFilters } from "@/db/schema/issues";
 import { NotFoundError } from "@/lib/errors";
-import { listSavedFilters, saveSavedFilter } from "@/lib/issues/saved-filters";
+import { deleteSavedFilter, listSavedFilters, saveSavedFilter } from "@/lib/issues/saved-filters";
 import type { Ctx } from "@/lib/permissions/can";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -27,6 +27,8 @@ async function setup() {
     systemRole: "user",
   });
   return {
+    owner,
+    member,
     workspace,
     project,
     otherProject,
@@ -48,7 +50,13 @@ describe("saved filters", () => {
       name: "Bugs triage",
       query: { chips: ["bug", "open"], query: "crash" },
     });
-    expect(saved).toMatchObject({ label: "Bugs triage", chips: ["bug", "open"], query: "crash" });
+    expect(saved).toMatchObject({
+      label: "Bugs triage",
+      chips: ["open", "bug"],
+      query: "crash",
+      params: { open: "1", type: "bug", q: "crash" },
+      projectId: s.project.id,
+    });
 
     expect(await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id)).toEqual([saved]);
     // Another member of the same workspace does not see it (private in v1).
@@ -70,6 +78,7 @@ describe("saved filters", () => {
       query: { chips: ["blocked"], query: "x" },
     });
     expect(again.chips).toEqual(["blocked"]);
+    expect(again.params).toEqual({ blocked: "1", q: "x" });
     const rows = await db.select().from(savedFilters);
     expect(rows).toHaveLength(1);
   });
@@ -102,5 +111,102 @@ describe("saved filters", () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(await db.select().from(savedFilters)).toHaveLength(0);
+  });
+
+  it("round-trips the full v2 param record incl. sort, group, columns and custom fields (A10)", async () => {
+    const s = await setup();
+    const params = {
+      q: "login",
+      open: "1",
+      assignee: "me",
+      priorities: "high,highest",
+      sort: "due",
+      group: "Status",
+      cols: "Sprint,Release",
+      cf_severity: "high",
+      dueBefore: "2026-12-31",
+    };
+    const saved = await saveSavedFilter(s.memberCtx, {
+      workspaceId: s.workspace.id,
+      projectId: s.project.id,
+      name: "Full view",
+      query: { version: 2, params },
+    });
+    expect(saved.params).toEqual(params);
+    expect((await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id))[0]?.params).toEqual(params);
+  });
+
+  it("keeps workspace-scope saved searches separate from project views", async () => {
+    const s = await setup();
+    await saveSavedFilter(s.memberCtx, {
+      workspaceId: s.workspace.id,
+      projectId: s.project.id,
+      name: "Shared name",
+      query: { version: 2, params: { open: "1" } },
+    });
+    const wsView = await saveSavedFilter(s.memberCtx, {
+      workspaceId: s.workspace.id,
+      projectId: null,
+      name: "Shared name",
+      query: { version: 2, params: { q: "login", sort: "updated" } },
+    });
+    expect(wsView.projectId).toBeNull();
+
+    expect((await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id)).map((view) => view.params)).toEqual([{ open: "1" }]);
+    expect((await listSavedFilters(s.memberCtx, s.workspace.id, null)).map((view) => view.params)).toEqual([
+      { q: "login", sort: "updated" },
+    ]);
+
+    // Overwriting the workspace view does not touch the project view.
+    await saveSavedFilter(s.memberCtx, {
+      workspaceId: s.workspace.id,
+      projectId: null,
+      name: "Shared name",
+      query: { version: 2, params: { q: "logout" } },
+    });
+    expect((await listSavedFilters(s.memberCtx, s.workspace.id, null))[0]?.params).toEqual({ q: "logout" });
+    expect((await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id))[0]?.params).toEqual({ open: "1" });
+    expect(await db.select().from(savedFilters)).toHaveLength(2);
+  });
+
+  it("converts legacy rows (issues chips and board chips) to params on read", async () => {
+    const s = await setup();
+    await db.insert(savedFilters).values([
+      {
+        workspaceId: s.workspace.id,
+        projectId: s.project.id,
+        userId: s.member.id,
+        name: "Legacy issues",
+        query: { chips: ["mine", "open"], query: "crash" },
+      },
+      {
+        workspaceId: s.workspace.id,
+        projectId: s.project.id,
+        userId: s.member.id,
+        name: "Legacy board",
+        query: { chips: ["scope:backlog", "group:epic", "blocked"], query: "login" },
+      },
+    ]);
+    const views = await listSavedFilters(s.memberCtx, s.workspace.id, s.project.id);
+    expect(views.find((view) => view.label === "Legacy issues")?.params).toEqual({ open: "1", assignee: "me", q: "crash" });
+    expect(views.find((view) => view.label === "Legacy board")?.params).toEqual({
+      scope: "backlog",
+      group: "epic",
+      blocked: "1",
+      q: "login",
+    });
+  });
+
+  it("only the creator can delete a view", async () => {
+    const s = await setup();
+    const saved = await saveSavedFilter(s.memberCtx, {
+      workspaceId: s.workspace.id,
+      projectId: null,
+      name: "Mine to delete",
+      query: { version: 2, params: { q: "x" } },
+    });
+    await expect(deleteSavedFilter(s.ownerCtx, s.workspace.id, saved.id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await deleteSavedFilter(s.memberCtx, s.workspace.id, saved.id)).toEqual({ id: saved.id });
+    expect(await listSavedFilters(s.memberCtx, s.workspace.id, null)).toEqual([]);
   });
 });

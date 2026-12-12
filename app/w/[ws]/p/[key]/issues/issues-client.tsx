@@ -17,7 +17,7 @@ import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
 import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
-import type { IssueSort } from "@/lib/issues/pagination";
+import { type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { tonesPresent } from "@/lib/issues/row-tone";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
@@ -163,8 +163,31 @@ export function IssuesContent({
     setExtraRows([]);
     setNextCursor(initialNextCursor);
   }
-  const [groupBy, setGroupBy] = useState("None");
-  const [hidden, setHidden] = useState<string[]>([]);
+  const [groupBy, setGroupBy] = useState(filterParams.group ?? "None");
+  const [hidden, setHidden] = useState<string[]>(() => (filterParams.cols ? filterParams.cols.split(",").filter(Boolean) : []));
+
+  const handleGroupChange = (value: string) => {
+    setGroupBy(value);
+    const next = { ...filterParams };
+    if (value === "None") delete next.group;
+    else next.group = value;
+    replaceParams(next);
+  };
+  const handleToggleColumn = (column: string) => {
+    const id = columnId(column);
+    const nextHidden = hidden.includes(id) ? hidden.filter((item) => item !== id) : [...hidden, id];
+    setHidden(nextHidden);
+    const next = { ...filterParams };
+    if (nextHidden.length > 0) next.cols = nextHidden.join(",");
+    else delete next.cols;
+    replaceParams(next);
+  };
+  const applyViewParams = (params: Record<string, string>) => {
+    setGroupBy(params.group ?? "None");
+    setHidden(params.cols ? params.cols.split(",").filter(Boolean) : []);
+    setSortLabel(SORT_LABELS[parseIssueSort(params.sort)]);
+    replaceParams(params);
+  };
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const { serverSaved, saveStoredFilter, toggleStoredShared, deleteStored } = useSavedFilters({
@@ -319,16 +342,19 @@ export function IssuesContent({
         sort={sortLabel}
         onSortChange={handleSortChange}
         groupBy={groupBy}
-        onGroupByChange={setGroupBy}
+        onGroupByChange={handleGroupChange}
         columns={COLUMNS.map(columnLabel)}
         hiddenColumns={hidden.map(columnLabel)}
-        onToggleColumn={(column) => {
-          const id = columnId(column);
-          setHidden((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
-        }}
+        onToggleColumn={handleToggleColumn}
+        paramsForSave={() => ({
+          ...filterParams,
+          sort: serverSort,
+          ...(groupBy !== "None" ? { group: groupBy } : {}),
+          ...(hidden.length > 0 ? { cols: hidden.join(",") } : {}),
+        })}
         savedFilters={savedFilters}
         onApplySaved={(id) => applyChips(id === "mine" ? ["mine", "open"] : [id], "")}
-        onApplyFilterState={({ chips, query: savedQuery }) => applyChips(chips, savedQuery)}
+        onApplyFilterState={({ params }) => applyViewParams(params)}
         storedFilters={serverSaved}
         onSaveStoredFilter={saveStoredFilter}
         onToggleStoredShared={toggleStoredShared}

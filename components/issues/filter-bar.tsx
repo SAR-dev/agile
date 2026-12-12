@@ -17,20 +17,23 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { chipsToParams } from "@/lib/issues/filter-model";
 import { cn } from "@/lib/utils";
 
 export type FilterChip = { id: string; label: string; active?: boolean };
 export type SavedFilter = { id: string; label: string };
-/** A filter the user saved from this bar: the chips and query to restore. */
-export type StoredFilter = SavedFilter & { chips: string[]; query: string; shared?: boolean; mine?: boolean };
+/** A saved view (A10): the full URL param record to restore. */
+export type StoredFilter = SavedFilter & { params: Record<string, string>; shared?: boolean; mine?: boolean };
 
 type FilterBarProps = {
   query?: string;
   onQueryChange?: (query: string) => void;
   filters?: FilterChip[];
   onToggleFilter?: (id: string) => void;
-  /** Restore a whole filter state (chips + query), used by saved filters. */
-  onApplyFilterState?: (state: { chips: string[]; query: string }) => void;
+  /** Restore a whole filter state (full param record), used by saved filters. */
+  onApplyFilterState?: (state: { params: Record<string, string> }) => void;
+  /** Full current param record for saving (parent owns sort/group/columns state). */
+  paramsForSave?: () => Record<string, string>;
   sort?: string;
   onSortChange?: (value: string) => void;
   groupBy?: string;
@@ -111,9 +114,12 @@ function FilterBar(props: FilterBarProps) {
   }, [props.storedFilters]);
 
   const applyStored = (filter: StoredFilter) => {
-    setQuery(filter.query);
-    props.onQueryChange?.(filter.query);
-    props.onApplyFilterState?.({ chips: filter.chips, query: filter.query });
+    const queryText = filter.params.q ?? "";
+    setQuery(queryText);
+    // Not onQueryChange: the parent's apply handler writes the full param
+    // record (incl. q) to the URL; the debounced query writer would race it
+    // with stale params.
+    props.onApplyFilterState?.({ params: filter.params });
     // Stored rows are plain buttons (they carry share/delete actions), so the
     // menu does not close on its own — close it explicitly or the page stays inert.
     setSavedMenuOpen(false);
@@ -125,8 +131,10 @@ function FilterBar(props: FilterBarProps) {
     const next: StoredFilter = {
       id: `stored:${Date.now().toString(36)}`,
       label,
-      chips: filters.filter((chip) => chip.active).map((chip) => chip.id),
-      query,
+      params: props.paramsForSave?.() ?? {
+        ...chipsToParams(filters.filter((chip) => chip.active).map((chip) => chip.id)),
+        ...(query ? { q: query } : {}),
+      },
       shared: saveShared,
       mine: true,
     };

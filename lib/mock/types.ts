@@ -186,10 +186,11 @@ export interface Worklog {
 export interface SavedFilter {
   id: string;
   workspaceId: string;
-  projectKey: string;
   label: string;
   chips: string[];
   query: string;
+  params: Record<string, string>;
+  projectKey: string | null;
   shared: boolean;
   mine: boolean;
 }

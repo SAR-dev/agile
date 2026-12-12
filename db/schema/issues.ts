@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -143,7 +144,12 @@ export const issueEvents = pgTable(
   (t) => [index("issue_events_issue_id_idx").on(t.issueId, t.id.desc())],
 );
 
-/** Per-user saved issue-list filters for one project. Private to their owner in v1. */
+/**
+ * Per-user saved views (A10): project-scoped issue/board/backlog views plus
+ * workspace-scope saved searches (`projectId` null). The `query` jsonb holds
+ * either the v2 shape `{ version: 2, params }` (full URL param record) or a
+ * legacy `{ chips, query }` row that `toView` converts on read.
+ */
 export const savedFilters = pgTable(
   "saved_filters",
   {
@@ -151,21 +157,23 @@ export const savedFilters = pgTable(
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    projectId: uuid("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    query: jsonb("query").$type<{ chips: string[]; query: string }>().notNull(),
+    query: jsonb("query").$type<Record<string, unknown>>().notNull(),
     /** Phase 5: visible to every project member in the workspace, not just the creator. */
     shared: boolean("shared").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name),
+    // One name per user per scope: project views by (user, project, name),
+    // workspace views by (user, workspace, name) — NULL project ids need
+    // their own partial unique index (NULLs never compare equal).
+    uniqueIndex("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name).where(sql`${t.projectId} is not null`),
+    uniqueIndex("saved_filters_user_workspace_name_uq").on(t.userId, t.workspaceId, t.name).where(sql`${t.projectId} is null`),
     index("saved_filters_user_project_idx").on(t.userId, t.projectId),
   ],
 );
