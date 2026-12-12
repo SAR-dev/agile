@@ -1367,7 +1367,24 @@
     "trash": "ゴミ箱",
     "restoreIssue": "復元",
     "trashEmpty": "アーカイブされた課題はありません",
-    "openIssueTone": "{base} · {tone}"
+    "openIssueTone": "{base} · {tone}",
+    "bulkRelease": "リリース",
+    "bulkComponent": "コンポーネント",
+    "bulkLabels": "ラベル",
+    "bulkDueDate": "期限",
+    "bulkCustomField": "カスタムフィールド",
+    "bulkField": "フィールド",
+    "bulkValue": "値",
+    "bulkClearField": "フィールドをクリア",
+    "bulkReplaceLabels": "選択したすべての課題のラベルを置き換えます。",
+    "bulkNotFound": "課題が見つかりません",
+    "bulkWrongProject": "別のプロジェクトの課題です",
+    "bulkDuplicate": "選択内の重複です",
+    "bulkApplied": "適用しました",
+    "bulkApply": "適用",
+    "bulkTrue": "はい",
+    "bulkFalse": "いいえ",
+    "bulkMoveToSprint": "スプリントへ移動"
   },
   "landing": {
     "metadata": {

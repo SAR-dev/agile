@@ -46,6 +46,24 @@ export const createIssueOptionsSchema = scope.extend({
   projectKey: projectKeySchema.nullable().optional(),
 });
 
+/** Bulk change (A5): one selected-keys list plus a single-field-group change, executed per issue server-side. */
+export const bulkUpdateIssuesSchema = z.object({
+  workspaceId: z.uuid(),
+  projectKey: projectKeySchema,
+  keys: z.array(issueKeySchema).min(1).max(100),
+  change: z.object({
+    status: issueFields.shape.status.optional(),
+    assigneeId: z.uuid().nullable().optional(),
+    priority: issueFields.shape.priority.optional(),
+    sprintId: z.uuid().nullable().optional(),
+    releaseId: z.uuid().nullable().optional(),
+    componentId: z.uuid().nullable().optional(),
+    dueDate: issueFields.shape.dueDate.optional(),
+    labelIds: z.array(z.uuid()).max(100).optional(),
+    customFields: z.record(z.uuid(), z.unknown()).optional(),
+  }),
+});
+
 export const setStatusSchema = keyScope.extend({ status: issueFields.shape.status });
 export const archiveIssueSchema = keyScope;
 export const watcherSchema = keyScope;

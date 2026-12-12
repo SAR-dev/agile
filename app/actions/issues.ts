@@ -5,6 +5,7 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
+import { type BulkIssueResult, bulkUpdateIssues } from "@/lib/issues/bulk";
 import { cloneIssue } from "@/lib/issues/clone";
 import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
@@ -22,6 +23,7 @@ import {
 import {
   addWorklogSchema,
   archiveIssueSchema,
+  bulkUpdateIssuesSchema,
   createIssueOptionsSchema,
   createIssueSchema,
   deleteSavedFilterSchema,
@@ -48,6 +50,17 @@ import * as projectService from "@/lib/projects/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const issueViewSchema = z.object({ workspaceId: z.uuid(), key: issueKeySchema });
+
+/** Bulk update across selected issues of one project (A5); results are per issue. */
+export async function bulkUpdateIssuesAction(input: unknown): Promise<ActionResult<BulkIssueResult[]>> {
+  return runAction(async () => {
+    const data = bulkUpdateIssuesSchema.parse(input);
+    const ctx = await requireCtx();
+    const results = await bulkUpdateIssues(ctx, data.workspaceId, data.projectKey, data.keys, data.change);
+    refreshWorkspacePages();
+    return results;
+  });
+}
 
 /**
  * One loader for both containers: the full page loads it during render, the side

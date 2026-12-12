@@ -1,6 +1,18 @@
 "use client";
 
-import { CircleCheck, Flag, FolderInput, Trash2, UserRound, X } from "lucide-react";
+import {
+  CalendarClock,
+  CircleCheck,
+  Component,
+  Flag,
+  FolderInput,
+  Rocket,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { type PerItemResult, PerItemResults } from "@/components/ui/per-item-results";
@@ -13,6 +25,11 @@ type BulkActionBarProps = {
   onStatus?: () => void;
   onPriority?: () => void;
   onMove?: () => void;
+  onRelease?: () => void;
+  onComponent?: () => void;
+  onLabels?: () => void;
+  onDue?: () => void;
+  onCustom?: () => void;
   onDelete?: () => void;
   /** Wave 0 extension: per-item results of the last batch action, handed to PerItemResults. */
   results?: PerItemResult[];
@@ -29,6 +46,11 @@ function BulkActionBar({
   onStatus,
   onPriority,
   onMove,
+  onRelease,
+  onComponent,
+  onLabels,
+  onDue,
+  onCustom,
   onDelete,
   results,
   onRetryFailed,
@@ -56,6 +78,31 @@ function BulkActionBar({
     onMove ? (
       <Button key="move" type="button" variant="ghost" size="sm" onClick={onMove}>
         <FolderInput className="size-4" /> {t("move")}
+      </Button>
+    ) : null,
+    onRelease ? (
+      <Button key="release" type="button" variant="ghost" size="sm" onClick={onRelease}>
+        <Rocket className="size-4" /> {t("bulkRelease")}
+      </Button>
+    ) : null,
+    onComponent ? (
+      <Button key="component" type="button" variant="ghost" size="sm" onClick={onComponent}>
+        <Component className="size-4" /> {t("bulkComponent")}
+      </Button>
+    ) : null,
+    onLabels ? (
+      <Button key="labels" type="button" variant="ghost" size="sm" onClick={onLabels}>
+        <Tag className="size-4" /> {t("bulkLabels")}
+      </Button>
+    ) : null,
+    onDue ? (
+      <Button key="due" type="button" variant="ghost" size="sm" onClick={onDue}>
+        <CalendarClock className="size-4" /> {t("bulkDueDate")}
+      </Button>
+    ) : null,
+    onCustom ? (
+      <Button key="custom" type="button" variant="ghost" size="sm" onClick={onCustom}>
+        <SlidersHorizontal className="size-4" /> {t("bulkCustomField")}
       </Button>
     ) : null,
     onDelete ? (

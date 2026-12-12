@@ -17,6 +17,7 @@ import { countIssues, getByKey, listDeletedIssues, listIssues, listIssuesPage } 
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listComponents } from "@/lib/projects/components";
+import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
@@ -90,21 +91,23 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   }
   const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams);
 
-  const [issuePage, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses, totalIssues] = await Promise.all([
-    listIssuesPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
-    workspaceService.listMembers(ctx, ws),
-    projectService.listLabels(ctx, workspace.id, project.key),
-    listReleases(ctx, workspace.id, project.key),
-    listComponents(ctx, workspace.id, project.key),
-    db
-      .select({ id: sprints.id, name: sprints.name, state: sprints.state })
-      .from(sprints)
-      .where(eq(sprints.projectId, project.id))
-      .orderBy(sprints.name),
-    listSavedFilters(ctx, workspace.id, project.id),
-    listStatuses(ctx, workspace.id),
-    countIssues(ctx, workspace.id, project.key, filters),
-  ]);
+  const [issuePage, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses, totalIssues, projectFields] =
+    await Promise.all([
+      listIssuesPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
+      workspaceService.listMembers(ctx, ws),
+      projectService.listLabels(ctx, workspace.id, project.key),
+      listReleases(ctx, workspace.id, project.key),
+      listComponents(ctx, workspace.id, project.key),
+      db
+        .select({ id: sprints.id, name: sprints.name, state: sprints.state })
+        .from(sprints)
+        .where(eq(sprints.projectId, project.id))
+        .orderBy(sprints.name),
+      listSavedFilters(ctx, workspace.id, project.id),
+      listStatuses(ctx, workspace.id),
+      countIssues(ctx, workspace.id, project.key, filters),
+      listFields(ctx, workspace.id, project.key).catch(() => []),
+    ]);
   const [t, nav, locale, ti] = await Promise.all([
     getTranslations("issuesPage"),
     getTranslations("nav"),
@@ -160,6 +163,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           labels={labels.map(({ id, name, color }) => ({ id, name, color }))}
           releases={releases.filter((release) => release.state !== "archived").map(({ id, name }) => ({ id, name }))}
           components={components.map(({ id, name }) => ({ id, name }))}
+          fields={projectFields.map((field) => ({ id: field.id, label: field.label, kind: field.kind, options: field.options }))}
           filterParams={filterParams}
           queryText={filterParams.q ?? ""}
           parentOptions={parentOptions}

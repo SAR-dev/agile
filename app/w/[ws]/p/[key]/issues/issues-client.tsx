@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createIssueAction, listIssuesPageAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
-import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
+import { type BulkFieldOption, BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
@@ -74,6 +74,8 @@ type Props = {
   labels: LabelOption[];
   releases: { id: string; name: string }[];
   components: { id: string; name: string }[];
+  /** Project custom fields offered by bulk custom updates (A5). */
+  fields?: BulkFieldOption[];
   /** Active server-side filter params (everything except `selected`). */
   filterParams: Record<string, string>;
   queryText: string;
@@ -114,6 +116,7 @@ export function IssuesContent({
   labels,
   releases,
   components,
+  fields = [],
   filterParams,
   queryText,
   parentOptions,
@@ -337,6 +340,11 @@ export function IssuesContent({
         selected={sorted.filter((issue) => selected.includes(issue.id))}
         people={people}
         statuses={statuses}
+        sprints={sprints}
+        releases={releases}
+        components={components}
+        labels={labels}
+        fields={fields}
         onClear={() => setSelected([])}
       />
       {sorted.length === 0 ? (

@@ -1367,7 +1367,24 @@
     "trash": "Trash",
     "restoreIssue": "Restore",
     "trashEmpty": "No archived issues",
-    "openIssueTone": "{base} · {tone}"
+    "openIssueTone": "{base} · {tone}",
+    "bulkRelease": "Release",
+    "bulkComponent": "Component",
+    "bulkLabels": "Labels",
+    "bulkDueDate": "Due date",
+    "bulkCustomField": "Custom field",
+    "bulkField": "Field",
+    "bulkValue": "Value",
+    "bulkClearField": "Clear field",
+    "bulkReplaceLabels": "Replaces labels on all selected issues.",
+    "bulkNotFound": "Issue not found",
+    "bulkWrongProject": "Belongs to another project",
+    "bulkDuplicate": "Duplicate selection",
+    "bulkApplied": "Applied",
+    "bulkApply": "Apply",
+    "bulkTrue": "Yes",
+    "bulkFalse": "No",
+    "bulkMoveToSprint": "Move to sprint"
   },
   "landing": {
     "metadata": {
