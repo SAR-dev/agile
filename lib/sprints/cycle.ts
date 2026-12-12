@@ -5,6 +5,7 @@ import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { memberships as M } from "@/db/schema/workspaces";
 import { logger } from "@/lib/logger";
+import { can } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { completeSprint, createSprint } from "./lifecycle";
 
@@ -53,8 +54,8 @@ async function projectSprints(projectId: string): Promise<SprintRow[]> {
   return db.select().from(S).where(eq(S.projectId, projectId)).orderBy(desc(S.createdAt));
 }
 
-/** The acting user for a project: its lead, else the earliest workspace owner, else the earliest member. */
-async function pickActor(project: ProjectRow): Promise<string | null> {
+/** Candidate actors in order: the project lead, then workspace owners, then members (earliest first). */
+async function actorCandidates(project: ProjectRow): Promise<string[]> {
   const rows = await db
     .select({ userId: M.userId, role: M.role, joinedAt: M.joinedAt })
     .from(M)
@@ -65,8 +66,23 @@ async function pickActor(project: ProjectRow): Promise<string | null> {
     const rank = (role: string) => (role === "owner" ? 0 : 1);
     return rank(a.role) - rank(b.role) || a.joinedAt.getTime() - b.joinedAt.getTime();
   });
-  if (project.leadId && sorted.some((row) => row.userId === project.leadId)) return project.leadId;
-  return sorted[0]?.userId ?? null;
+  const ids = sorted.map((row) => row.userId);
+  if (project.leadId && ids.includes(project.leadId)) return [project.leadId, ...ids.filter((id) => id !== project.leadId)];
+  return ids;
+}
+
+/**
+ * The first candidate whose own context may create and complete sprints in
+ * this project. A lead who cannot see a restricted project, or is only a
+ * viewer there, is skipped instead of failing the project every day.
+ */
+async function pickActorCtx(project: ProjectRow): Promise<Awaited<ReturnType<typeof loadCtxForUser>> | null> {
+  const scope = { workspaceId: project.workspaceId, projectId: project.id };
+  for (const userId of (await actorCandidates(project)).slice(0, 10)) {
+    const ctx = await loadCtxForUser(userId);
+    if (ctx.memberships.has(project.workspaceId) && can(ctx, "sprint:create", scope) && can(ctx, "sprint:complete", scope)) return ctx;
+  }
+  return null;
 }
 
 /** Ensure the project has a planned sprint next in line; creates the contiguous next cycle when it has none. */
@@ -96,10 +112,8 @@ async function ensurePlanned(ctx: Awaited<ReturnType<typeof loadCtxForUser>>, pr
 }
 
 async function runForProject(project: ProjectRow, today: string): Promise<{ created: boolean; completed: boolean; skipped: boolean }> {
-  const actorId = await pickActor(project);
-  if (!actorId) return { created: false, completed: false, skipped: true };
-  const ctx = await loadCtxForUser(actorId);
-  if (!ctx.memberships.has(project.workspaceId)) return { created: false, completed: false, skipped: true };
+  const ctx = await pickActorCtx(project);
+  if (!ctx) return { created: false, completed: false, skipped: true };
 
   const sprints = await projectSprints(project.id);
   const active = sprints.find((sprint) => sprint.state === "active");

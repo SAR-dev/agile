@@ -315,4 +315,18 @@ describe("recipe gallery engines (B5)", () => {
     const after = await getByKey(s.ownerCtx, s.workspace.id, parent.key);
     expect(after.points).toBe(7);
   });
+
+  it("keeps the parent's own estimate when no subtask is estimated", async () => {
+    const s = await setup();
+    await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Subtask rollup",
+      trigger: "issue.created",
+      conditions: [{ field: "type", op: "eq", value: "subtask" }],
+      actions: [{ type: "rollup_estimate" }],
+    });
+    const parent = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Parent story", type: "story", estimate: 8 });
+    await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Unestimated sub", type: "subtask", parentId: parent.id });
+
+    expect((await getByKey(s.ownerCtx, s.workspace.id, parent.key)).points).toBe(8);
+  });
 });

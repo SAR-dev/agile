@@ -222,6 +222,10 @@ bulk members (`98a62d2`) and F8 grouped watcher digest (`bd4584d`). Migrations
 member-change audit + two notification enum values). Biome/tsc/i18n clean,
 full Vitest suite green, build compiled, targeted Playwright (sprint-cycle,
 palette) green; each item browser-verified desktop/mobile where UI changed.
+A post-implementation review patch is included: subtask rollup no longer
+wipes a parent estimate when no subtask is estimated, cycle automation
+skips lead actors who cannot act in the project, and seeded labels store
+colour tokens.
 
 Small-to-medium items that remove everyday friction using existing engines
 (automations, notifications, velocity, views). No new infrastructure.

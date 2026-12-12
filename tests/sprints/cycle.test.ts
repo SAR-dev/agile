@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { projects as P } from "@/db/schema/projects";
+import { projects as P, projectMembers } from "@/db/schema/projects";
 import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
 import { listIssues } from "@/lib/issues/read-model";
 import type { Ctx } from "@/lib/permissions/can";
@@ -192,5 +192,18 @@ describe("recent velocity average", () => {
 
     expect(await getRecentVelocityAverage(s.ownerCtx, s.workspace.id, "ENG", 3)).toBe(30);
     expect(await getRecentVelocityAverage(s.ownerCtx, s.workspace.id, "ENG", 2)).toBe(35);
+  });
+});
+
+describe("cycle actor selection", () => {
+  it("skips a lead who cannot see a restricted project and acts as an owner instead", async () => {
+    const s = await setup();
+    // Restrict the project to the owner; the lead pointer names an unlisted member.
+    await db.insert(projectMembers).values({ projectId: s.project.id, userId: s.owner.id, role: "lead" });
+    await db.update(P).set({ leadId: s.member.id }).where(eq(P.id, s.project.id));
+
+    const result = await runCycleAutomation(TODAY);
+    expect(result).toMatchObject({ projects: 1, created: 1, skipped: 0 });
+    expect(await allSprints(s.project.id)).toHaveLength(1);
   });
 });

@@ -93,7 +93,10 @@ async function applyAction(workspaceId: string, rule: RuleRow, detail: IssueDeta
         .select({ estimate: I.estimate })
         .from(I)
         .where(and(eq(I.parentId, detail.parentId), isNull(I.deletedAt)));
-      const total = siblings.reduce((sum, row) => sum + Number(row.estimate ?? 0), 0);
+      // An unestimated subtask must not wipe the parent's own estimate with 0.
+      const estimated = siblings.filter((row) => row.estimate !== null && row.estimate !== undefined);
+      if (estimated.length === 0) return;
+      const total = estimated.reduce((sum, row) => sum + Number(row.estimate), 0);
       await updateIssue(ownerCtx, workspaceId, formatIssueKey(parent.projectKey, parent.number), { estimate: total });
       return;
     }

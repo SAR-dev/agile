@@ -162,8 +162,8 @@ export async function seed(): Promise<void> {
   await db
     .insert(labels)
     .values([
-      { id: ids.labelFrontend, projectId: ids.project, name: "frontend", color: "#3b82f6" },
-      { id: ids.labelBackend, projectId: ids.project, name: "backend", color: "#10b981" },
+      { id: ids.labelFrontend, projectId: ids.project, name: "frontend", color: "blue" },
+      { id: ids.labelBackend, projectId: ids.project, name: "backend", color: "green" },
     ])
     .onConflictDoNothing();
 
