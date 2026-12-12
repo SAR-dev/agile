@@ -1384,7 +1384,8 @@
     "bulkApply": "Apply",
     "bulkTrue": "Yes",
     "bulkFalse": "No",
-    "bulkMoveToSprint": "Move to sprint"
+    "bulkMoveToSprint": "Move to sprint",
+    "triageLink": "Triage ({count})"
   },
   "landing": {
     "metadata": {
@@ -1685,7 +1686,14 @@
     "bulkApplied": "Role applied",
     "copyTeamFrom": "Copy team from",
     "copyTeamAction": "Copy team",
-    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test"
+    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test",
+    "triageQueue": "Triage queue",
+    "triageQueueHint": "Issues created through the API land in the triage queue for a human to accept, decline or merge.",
+    "triageRequirePriority": "Require a priority to accept",
+    "triageAssignees": "Rotating triage assignees",
+    "triageAssigneesHint": "Intake with no assignee rotates through these people in order.",
+    "addTriageAssignee": "Add assignee",
+    "removeTriageAssignee": "Remove {name}"
   },
   "projects": {
     "activeCount": "{count} active",
@@ -2861,5 +2869,24 @@
       "stepIssue": "Create your first issue",
       "stepWiki": "Publish a wiki page"
     }
+  },
+  "triage": {
+    "title": "Triage",
+    "meta": "{count, plural, one {# waiting} other {# waiting}}",
+    "offNote": "Triage intake is off for this project — new API issues go straight to the board. Waiting items below still need a decision.",
+    "empty": "Queue clear. New API issues will appear here first.",
+    "snoozedCount": "{count} snoozed",
+    "accept": "Accept",
+    "decline": "Decline",
+    "declineTitle": "Decline this issue?",
+    "declineBody": "{key} will be archived. You can restore it from the trash.",
+    "merge": "Merge as duplicate",
+    "mergeSearch": "Search for the existing issue",
+    "keysHint": "Keys: 1 accept · 2 decline · 3 merge · H snooze",
+    "accepted": "Accepted",
+    "declined": "Declined",
+    "merged": "Merged as duplicate",
+    "snoozed": "Snoozed",
+    "openIssues": "Issues"
   }
 }

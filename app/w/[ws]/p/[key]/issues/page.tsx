@@ -91,23 +91,35 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   }
   const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams);
 
-  const [issuePage, members, labels, releases, components, sprintRows, savedFilters, workspaceStatuses, totalIssues, projectFields] =
-    await Promise.all([
-      listIssuesPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
-      workspaceService.listMembers(ctx, ws),
-      projectService.listLabels(ctx, workspace.id, project.key),
-      listReleases(ctx, workspace.id, project.key),
-      listComponents(ctx, workspace.id, project.key),
-      db
-        .select({ id: sprints.id, name: sprints.name, state: sprints.state })
-        .from(sprints)
-        .where(eq(sprints.projectId, project.id))
-        .orderBy(sprints.name),
-      listSavedFilters(ctx, workspace.id, project.id),
-      listStatuses(ctx, workspace.id),
-      countIssues(ctx, workspace.id, project.key, filters),
-      listFields(ctx, workspace.id, project.key).catch(() => []),
-    ]);
+  const [
+    issuePage,
+    members,
+    labels,
+    releases,
+    components,
+    sprintRows,
+    savedFilters,
+    workspaceStatuses,
+    totalIssues,
+    projectFields,
+    triageCount,
+  ] = await Promise.all([
+    listIssuesPage(ctx, workspace.id, project.key, { ...filters, limit: 50 }),
+    workspaceService.listMembers(ctx, ws),
+    projectService.listLabels(ctx, workspace.id, project.key),
+    listReleases(ctx, workspace.id, project.key),
+    listComponents(ctx, workspace.id, project.key),
+    db
+      .select({ id: sprints.id, name: sprints.name, state: sprints.state })
+      .from(sprints)
+      .where(eq(sprints.projectId, project.id))
+      .orderBy(sprints.name),
+    listSavedFilters(ctx, workspace.id, project.id),
+    listStatuses(ctx, workspace.id),
+    countIssues(ctx, workspace.id, project.key, filters),
+    listFields(ctx, workspace.id, project.key).catch(() => []),
+    project.triageEnabled ? countIssues(ctx, workspace.id, project.key, { inTriage: true, triageSnoozed: "visible" }) : Promise.resolve(0),
+  ]);
   const [t, nav, locale, ti] = await Promise.all([
     getTranslations("issuesPage"),
     getTranslations("nav"),
@@ -142,9 +154,16 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           title={nav("issues")}
           meta={t("meta", { count: rows.length, key: project.key })}
           actions={
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`/w/${ws}/p/${project.key}/issues?deleted=1`}>{ti("trash")}</Link>
-            </Button>
+            <>
+              {project.triageEnabled ? (
+                <Button asChild variant="secondary" size="sm">
+                  <Link href={`/w/${ws}/p/${project.key}/triage`}>{ti("triageLink", { count: triageCount })}</Link>
+                </Button>
+              ) : null}
+              <Button asChild variant="secondary" size="sm">
+                <Link href={`/w/${ws}/p/${project.key}/issues?deleted=1`}>{ti("trash")}</Link>
+              </Button>
+            </>
           }
         />
         <IssuesContent

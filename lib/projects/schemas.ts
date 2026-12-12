@@ -20,6 +20,9 @@ export const updateProjectSchema = projectScope.extend({
   leadId: z.uuid().nullable().optional(),
   cycleEnabled: z.boolean().optional(),
   cycleWeeks: z.number().int().min(1).max(12).optional(),
+  triageEnabled: z.boolean().optional(),
+  triageRequirePriority: z.boolean().optional(),
+  triageAssigneeIds: z.array(z.uuid()).max(50).optional(),
 });
 
 export const archiveProjectSchema = projectScope;

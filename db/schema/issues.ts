@@ -56,6 +56,10 @@ export const issues = pgTable(
     componentId: uuid("component_id").references(() => projectComponents.id, { onDelete: "set null" }),
     estimate: numeric("estimate", { precision: 5, scale: 1 }),
     dueDate: date("due_date"),
+    /** Triage queue (B1): API/integration intake waiting for accept/decline/merge. */
+    inTriage: boolean("in_triage").notNull().default(false),
+    triageSnoozedUntil: timestamp("triage_snoozed_until", { withTimezone: true }),
+    triagedAt: timestamp("triaged_at", { withTimezone: true }),
     rank: rankText("rank"),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -74,6 +78,7 @@ export const issues = pgTable(
     index("issues_status_idx").on(t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_type_idx").on(t.typeId).where(sql`${t.deletedAt} is null`),
     index("issues_due_idx").on(t.dueDate).where(sql`${t.deletedAt} is null and ${t.dueDate} is not null`),
+    index("issues_triage_idx").on(t.projectId, t.createdAt).where(sql`${t.deletedAt} is null and ${t.inTriage} = true`),
   ],
 );
 

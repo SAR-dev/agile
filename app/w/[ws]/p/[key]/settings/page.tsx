@@ -48,6 +48,9 @@ export default async function ProjectSettingsPage({ params }: Props) {
     lead: { id: project.leadId ?? "" },
     cycleEnabled: project.cycleEnabled,
     cycleWeeks: project.cycleWeeks,
+    triageEnabled: project.triageEnabled,
+    triageRequirePriority: project.triageRequirePriority,
+    triageAssigneeIds: project.triageAssigneeIds,
     labels: labels.map((label) => ({ id: label.id, name: label.name, color: label.color })),
   };
 

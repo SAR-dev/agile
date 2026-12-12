@@ -10,6 +10,7 @@ export type DetailRow = Row & {
   descriptionJson: Record<string, unknown> | null;
   dueDate: string | null;
   resolvedAt: Date | null;
+  triagedAt: Date | null;
 };
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type EventType = typeof IE.$inferSelect.type;
@@ -36,6 +37,8 @@ export const LIST = {
   rank: I.rank,
   updatedAt: I.updatedAt,
   dueDate: I.dueDate,
+  inTriage: I.inTriage,
+  triageSnoozedUntil: I.triageSnoozedUntil,
 };
 export const DETAIL = {
   ...LIST,
@@ -43,6 +46,7 @@ export const DETAIL = {
   descriptionJson: I.descriptionJson,
   dueDate: I.dueDate,
   resolvedAt: I.resolvedAt,
+  triagedAt: I.triagedAt,
 };
 export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
 /**
@@ -81,6 +85,10 @@ export type IssueFilters = {
   sort?: import("./pagination").IssueSort;
   /** Opaque cursor from a previous `listIssuesPage` result (A2b). */
   cursor?: string;
+  /** Triage queue membership (B1). */
+  inTriage?: boolean;
+  /** Triage snooze visibility: items currently waiting vs snoozed vs either (B1). */
+  triageSnoozed?: "visible" | "snoozed" | "any";
 };
 type Base = {
   id: string;
@@ -116,6 +124,8 @@ type Meta = {
   rank: string | null;
   updatedAt: string;
   dueDate: string | null;
+  inTriage: boolean;
+  triageSnoozedUntil: string | null;
   /** Direct parent issue, when this issue is a child/subtask. */
   parentId: string | null;
   childDone: number;
@@ -133,6 +143,7 @@ type Extra = {
   dueDate: string | null;
   /** When the issue first reached `done`, not the last time anything changed. */
   resolvedAt: string | null;
+  triagedAt: string | null;
   parentKey: string | null;
   watchers: Person[];
   watching: boolean;

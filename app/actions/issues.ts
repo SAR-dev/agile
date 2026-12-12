@@ -41,6 +41,7 @@ import {
   updateIssueSchema,
   watcherSchema,
 } from "@/lib/issues/schemas";
+import { acceptTriage, declineTriage, mergeTriageDuplicate, snoozeTriage } from "@/lib/issues/triage";
 import type { CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
 import { addLabel, archive, removeLabel, restoreIssue, setStatus, setWatcher, toggleWatcher, update } from "@/lib/issues/update";
 import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
@@ -103,6 +104,52 @@ export async function listIssuesPageAction(input: unknown): Promise<ActionResult
     ]);
     const locale = await getLocale().catch(() => "en");
     return { rows: page.items.map((issue) => toIssueListRow(issue, locale)), nextCursor: page.nextCursor, total };
+  });
+}
+
+const triageKeySchema = z.object({ workspaceId: z.uuid(), key: issueKeySchema });
+const triageMergeSchema = triageKeySchema.extend({ targetKey: issueKeySchema });
+const triageSnoozeSchema = triageKeySchema.extend({ until: z.iso.datetime().nullable() });
+
+/** Accept a triage issue into the project (B1). */
+export async function acceptTriageAction(input: unknown) {
+  return runAction(async () => {
+    const data = triageKeySchema.parse(input);
+    const ctx = await requireCtx();
+    const accepted = await acceptTriage(ctx, data.workspaceId, data.key);
+    refreshWorkspacePages();
+    return accepted;
+  });
+}
+
+/** Decline a triage issue (archives it; restorable from trash). */
+export async function declineTriageAction(input: unknown): Promise<ActionResult<{ id: string; key: string }>> {
+  return runAction(async () => {
+    const data = triageKeySchema.parse(input);
+    const ctx = await requireCtx();
+    const declined = await declineTriage(ctx, data.workspaceId, data.key);
+    refreshWorkspacePages();
+    return declined;
+  });
+}
+
+/** Merge a triage issue into an existing issue as a duplicate, then archive it. */
+export async function mergeTriageAction(input: unknown): Promise<ActionResult<{ sourceKey: string; targetKey: string }>> {
+  return runAction(async () => {
+    const data = triageMergeSchema.parse(input);
+    const ctx = await requireCtx();
+    const merged = await mergeTriageDuplicate(ctx, data.workspaceId, data.key, data.targetKey);
+    refreshWorkspacePages();
+    return merged;
+  });
+}
+
+/** Snooze a queued triage issue until an instant (or unsnooze with null). */
+export async function snoozeTriageAction(input: unknown) {
+  return runAction(async () => {
+    const data = triageSnoozeSchema.parse(input);
+    const ctx = await requireCtx();
+    return snoozeTriage(ctx, data.workspaceId, data.key, data.until);
   });
 }
 

@@ -6,9 +6,9 @@
  * read model / search service.
  */
 
-export type IssueSort = "updated" | "created" | "due" | "priority" | "rank";
+export type IssueSort = "updated" | "created" | "created-asc" | "due" | "priority" | "rank";
 
-export const ISSUE_SORTS: readonly IssueSort[] = ["updated", "created", "due", "priority", "rank"];
+export const ISSUE_SORTS: readonly IssueSort[] = ["updated", "created", "created-asc", "due", "priority", "rank"];
 
 export const ISSUE_PRIORITY_INDEX: Record<string, number> = {
   highest: 0,
@@ -45,6 +45,7 @@ export type CursorRow = {
 export function cursorFromRow(sort: IssueSort, row: CursorRow): IssueCursorData {
   switch (sort) {
     case "created":
+    case "created-asc":
       return { s: sort, id: row.id, ts: row.createdAt.toISOString() };
     case "due":
       return { s: sort, id: row.id, ts: row.updatedAt.toISOString(), due: row.dueDate };
@@ -90,5 +91,5 @@ export function decodeIssueCursor(raw: string, expectedSort: IssueSort): IssueCu
 }
 
 function sortNeedsTs(sort: IssueSort): boolean {
-  return sort === "updated" || sort === "created" || sort === "due" || sort === "priority";
+  return sort === "updated" || sort === "created" || sort === "created-asc" || sort === "due" || sort === "priority";
 }

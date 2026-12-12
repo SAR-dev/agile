@@ -29,9 +29,29 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
   const key = await db.transaction(async (tx) => {
     const type = typeRow.key;
     const parentId = input.parentId ?? null;
+    // Triage intake (B1): API-token creations land in the queue when the
+    // project enables it, rotating through the configured triage assignees
+    // when the caller supplied none.
+    const triageIntake = Boolean(ctx.apiTokenId) && project.triageEnabled;
+    let effectiveInput = input;
+    if (triageIntake && !input.assigneeId && project.triageAssigneeIds.length > 0) {
+      const rotated = await one(
+        tx
+          .update(P)
+          .set({ triageRotationIndex: sql`${P.triageRotationIndex} + 1` })
+          .where(eq(P.id, project.id))
+          .returning({ index: sql<number>`${P.triageRotationIndex} - 1` }),
+      );
+      const before = rotated?.index ?? 0;
+      const pick =
+        project.triageAssigneeIds[
+          ((before % project.triageAssigneeIds.length) + project.triageAssigneeIds.length) % project.triageAssigneeIds.length
+        ];
+      if (pick) effectiveInput = { ...input, assigneeId: pick };
+    }
     await validateParent(tx, typeRow, parentId, project.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);
-    await validateRefs(tx, input, project.id, workspaceId);
+    await validateRefs(tx, effectiveInput, project.id, workspaceId);
     const customValues = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: true });
     const last = await one(
       tx
@@ -69,13 +89,14 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
           descriptionText: values.descriptionText,
           statusId: statusRow.id,
           priority: input.priority ?? "medium",
-          assigneeId: input.assigneeId ?? null,
+          assigneeId: effectiveInput.assigneeId ?? null,
           reporterId: ctx.userId,
           sprintId,
           releaseId: input.releaseId ?? null,
           componentId: input.componentId ?? null,
           estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
           dueDate: input.dueDate ?? null,
+          inTriage: triageIntake,
           rank: rankBetween(last?.rank ?? null, null),
         })
         .returning(),
@@ -87,7 +108,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     const labelIds = [...new Set(input.labelIds ?? [])];
     if (labelIds.length > 0) await tx.insert(IL).values(labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
     const watcherIds = [
-      ...new Set([ctx.userId, input.assigneeId, ...(input.watcherIds ?? [])].filter((id): id is string => typeof id === "string")),
+      ...new Set([ctx.userId, effectiveInput.assigneeId, ...(input.watcherIds ?? [])].filter((id): id is string => typeof id === "string")),
     ];
     await tx.insert(IW).values(watcherIds.map((userId) => ({ issueId: issue.id, userId })));
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });

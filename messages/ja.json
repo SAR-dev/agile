@@ -1384,7 +1384,8 @@
     "bulkApply": "適用",
     "bulkTrue": "はい",
     "bulkFalse": "いいえ",
-    "bulkMoveToSprint": "スプリントへ移動"
+    "bulkMoveToSprint": "スプリントへ移動",
+    "triageLink": "トリアージ ({count})"
   },
   "landing": {
     "metadata": {
@@ -1685,7 +1686,14 @@
     "bulkApplied": "役割を適用しました",
     "copyTeamFrom": "チームをコピー元",
     "copyTeamAction": "チームをコピー",
-    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test"
+    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test",
+    "triageQueue": "トリアージキュー",
+    "triageQueueHint": "APIから作成された課題はトリアージキューに入り、承認・却下・マージの判断を受けます。",
+    "triageRequirePriority": "承認時に優先度を必須にする",
+    "triageAssignees": "ローテーションするトリアージ担当者",
+    "triageAssigneesHint": "担当者が指定されていない取り込みは、この順番で担当者に割り当てられます。",
+    "addTriageAssignee": "担当者を追加",
+    "removeTriageAssignee": "{name}を削除"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -2861,5 +2869,24 @@
       "stepIssue": "最初の課題を作成",
       "stepWiki": "Wikiページを公開"
     }
+  },
+  "triage": {
+    "title": "トリアージ",
+    "meta": "{count}件が待機中",
+    "offNote": "このプロジェクトではトリアージ取り込みはオフです — 新しいAPI課題は直接ボードに入ります。待機中の以下の課題には判断が必要です。",
+    "empty": "キューは空です。新しいAPI課題はまずここに表示されます。",
+    "snoozedCount": "{count}件スヌーズ中",
+    "accept": "承認",
+    "decline": "却下",
+    "declineTitle": "この課題を却下しますか？",
+    "declineBody": "{key}はアーカイブされます。ゴミ箱から復元できます。",
+    "merge": "重複としてマージ",
+    "mergeSearch": "既存の課題を検索",
+    "keysHint": "キー: 1 承認 · 2 却下 · 3 マージ · H スヌーズ",
+    "accepted": "承認しました",
+    "declined": "却下しました",
+    "merged": "重複としてマージしました",
+    "snoozed": "スヌーズしました",
+    "openIssues": "課題"
   }
 }

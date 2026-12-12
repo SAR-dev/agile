@@ -88,6 +88,7 @@ const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Spri
 const SORT_LABELS: Record<IssueSort, string> = {
   updated: "Updated",
   created: "Created",
+  "created-asc": "Created",
   due: "Due date",
   priority: "Priority",
   rank: "Updated",

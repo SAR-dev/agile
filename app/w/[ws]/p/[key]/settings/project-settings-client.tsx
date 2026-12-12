@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { useState } from "react";
@@ -43,6 +43,9 @@ type ProjectView = {
   lead: { id: string };
   cycleEnabled: boolean;
   cycleWeeks: number;
+  triageEnabled: boolean;
+  triageRequirePriority: boolean;
+  triageAssigneeIds: string[];
   labels: ProjectLabelView[];
 };
 
@@ -69,6 +72,9 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const [lead, setLead] = useState(project.lead.id);
   const [cycleEnabled, setCycleEnabled] = useState(project.cycleEnabled);
   const [cycleWeeks, setCycleWeeks] = useState(String(project.cycleWeeks));
+  const [triageEnabled, setTriageEnabled] = useState(project.triageEnabled);
+  const [triageRequirePriority, setTriageRequirePriority] = useState(project.triageRequirePriority);
+  const [triageAssignees, setTriageAssignees] = useState<string[]>(project.triageAssigneeIds);
   const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
   const [newLabelColor, setNewLabelColor] = useState<LabelColor>(DEFAULT_LABEL_COLOR);
@@ -82,6 +88,9 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       leadId: lead || null,
       cycleEnabled,
       cycleWeeks: Number(cycleWeeks),
+      triageEnabled,
+      triageRequirePriority,
+      triageAssigneeIds: triageAssignees,
     });
     if (!result.ok) toast.error(result.error.message);
     else toast.success(t("saved"));
@@ -185,6 +194,69 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="project-triage-enabled"
+                checked={triageEnabled}
+                onCheckedChange={(checked) => setTriageEnabled(checked === true)}
+              />
+              <Label htmlFor="project-triage-enabled">{t("triageQueue")}</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("triageQueueHint")}</p>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="project-triage-require-priority"
+                checked={triageRequirePriority}
+                disabled={!triageEnabled}
+                onCheckedChange={(checked) => setTriageRequirePriority(checked === true)}
+              />
+              <Label htmlFor="project-triage-require-priority">{t("triageRequirePriority")}</Label>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="project-triage-assignees">{t("triageAssignees")}</Label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {triageAssignees.map((personId) => {
+                  const person = people.find((entry) => entry.id === personId);
+                  return (
+                    <span
+                      key={personId}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs"
+                    >
+                      {person?.name ?? personId}
+                      <button
+                        type="button"
+                        aria-label={t("removeTriageAssignee", { name: person?.name ?? personId })}
+                        onClick={() => setTriageAssignees((prev) => prev.filter((id) => id !== personId))}
+                        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
+                  );
+                })}
+                <Select
+                  value=""
+                  onValueChange={(value) => value && setTriageAssignees((prev) => (prev.includes(value) ? prev : [...prev, value]))}
+                  disabled={!triageEnabled}
+                >
+                  <SelectTrigger id="project-triage-assignees" aria-label={t("triageAssignees")} className="w-48">
+                    <SelectValue placeholder={t("addTriageAssignee")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {people
+                      .filter((person) => !triageAssignees.includes(person.id))
+                      .map((person) => (
+                        <SelectItem key={person.id} value={person.id}>
+                          {person.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("triageAssigneesHint")}</p>
+            </div>
           </div>
           <div className="flex justify-end">
             <Button type="button" onClick={save}>

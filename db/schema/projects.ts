@@ -18,6 +18,14 @@ export const projects = pgTable(
     /** B6 cycle automation: when on, the daily worker keeps one planned sprint ahead and rolls ended sprints over. */
     cycleEnabled: boolean("cycle_enabled").notNull().default(false),
     cycleWeeks: integer("cycle_weeks").notNull().default(2),
+    /** Triage queue (B1): API/integration-created issues land in the queue when on. */
+    triageEnabled: boolean("triage_enabled").notNull().default(false),
+    /** When on, accepting a triage issue requires a non-default priority. */
+    triageRequirePriority: boolean("triage_require_priority").notNull().default(false),
+    /** Round-robin triage assignees (user ids), assigned at intake when no assignee is supplied. */
+    triageAssigneeIds: uuid("triage_assignee_ids").array().notNull().default([]),
+    /** Monotonic rotation pointer into `triageAssigneeIds`. */
+    triageRotationIndex: integer("triage_rotation_index").notNull().default(0),
     nextIssueNumber: integer("next_issue_number").notNull().default(1),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

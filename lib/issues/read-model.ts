@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import {
@@ -15,6 +15,7 @@ import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
 import { readCustomValues } from "@/lib/projects/fields";
+import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { type ParentRule, typesByKey } from "@/lib/workspaces/issue-types";
 import { statusesByKey } from "@/lib/workspaces/statuses";
@@ -157,6 +158,8 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     rank: row.rank ?? null,
     updatedAt: row.updatedAt.toISOString(),
     dueDate: row.dueDate ?? null,
+    inTriage: row.inTriage,
+    triageSnoozedUntil: row.triageSnoozedUntil?.toISOString() ?? null,
     parentId: row.parentId ?? null,
     childDone: stats.done,
     childTotal: stats.total,
@@ -242,6 +245,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     descriptionJson: issue.descriptionJson ?? null,
     customFields: (await readCustomValues([issue.id])).get(issue.id) ?? {},
     resolvedAt: issue.resolvedAt ? issue.resolvedAt.toISOString() : null,
+    triagedAt: issue.triagedAt ? issue.triagedAt.toISOString() : null,
     dueDate: issue.dueDate,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
     watchers: watchers.map((row) => ({ id: row.id, name: row.name })),
@@ -316,6 +320,12 @@ async function listConditions(
       sql`exists (select 1 from "issue_links" il join "issues" src on src.id = il.source_issue_id join "statuses" sst on sst.id = src.status_id where il.type = 'blocks' and il.target_issue_id = "issues"."id" and sst.category <> 'done' and src.deleted_at is null)`,
     );
   }
+  if (filters.inTriage !== undefined) conditions.push(eq(I.inTriage, filters.inTriage));
+  if (filters.triageSnoozed === "visible") {
+    conditions.push(or(isNull(I.triageSnoozedUntil), lte(I.triageSnoozedUntil, now())) as SQL);
+  } else if (filters.triageSnoozed === "snoozed") {
+    conditions.push(sql`${I.triageSnoozedUntil} > ${now().toISOString()}::timestamptz`);
+  }
   if (filters.noDueDate) conditions.push(isNull(I.dueDate));
   if (filters.dueFrom) conditions.push(sql`${I.dueDate} >= ${filters.dueFrom}`);
   if (filters.dueTo) conditions.push(sql`${I.dueDate} <= ${filters.dueTo}`);
@@ -374,6 +384,8 @@ function sortOrder(sort: IssueSort): SQL[] {
   switch (sort) {
     case "created":
       return [desc(I.createdAt), desc(I.id)];
+    case "created-asc":
+      return [asc(I.createdAt), asc(I.id)];
     case "due":
       return [sql`${I.dueDate} asc nulls last`, desc(I.updatedAt), desc(I.id)];
     case "priority":
@@ -390,6 +402,8 @@ function cursorCondition(sort: IssueSort, cursor: IssueCursorData): SQL {
   switch (sort) {
     case "created":
       return sql`(${I.createdAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+    case "created-asc":
+      return sql`(${I.createdAt}, ${I.id}) > (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
     case "updated":
       return sql`(${I.updatedAt}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
     case "due":

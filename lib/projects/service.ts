@@ -18,6 +18,9 @@ export type ProjectSettingsInput = {
   leadId?: string | null;
   cycleEnabled?: boolean;
   cycleWeeks?: number;
+  triageEnabled?: boolean;
+  triageRequirePriority?: boolean;
+  triageAssigneeIds?: string[];
 };
 export type LabelInput = { name: string; color: string };
 
@@ -38,6 +41,10 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
       leadId: projects.leadId,
       cycleEnabled: projects.cycleEnabled,
       cycleWeeks: projects.cycleWeeks,
+      triageEnabled: projects.triageEnabled,
+      triageRequirePriority: projects.triageRequirePriority,
+      triageAssigneeIds: projects.triageAssigneeIds,
+      triageRotationIndex: projects.triageRotationIndex,
       archivedAt: projects.archivedAt,
       createdAt: projects.createdAt,
     })
@@ -192,6 +199,7 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
   const project = await getScoped(ctx, workspaceId, key);
   assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   await assertLead(workspaceId, input.leadId);
+  for (const assigneeId of input.triageAssigneeIds ?? []) await assertLead(workspaceId, assigneeId);
   if (input.cycleWeeks !== undefined && (!Number.isInteger(input.cycleWeeks) || input.cycleWeeks < 1 || input.cycleWeeks > 12)) {
     throw new ValidationError("Cycle length must be between 1 and 12 weeks", { cycleWeeks: "invalid" });
   }
@@ -204,6 +212,9 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
         ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
         ...(input.cycleEnabled !== undefined ? { cycleEnabled: input.cycleEnabled } : {}),
         ...(input.cycleWeeks !== undefined ? { cycleWeeks: input.cycleWeeks } : {}),
+        ...(input.triageEnabled !== undefined ? { triageEnabled: input.triageEnabled } : {}),
+        ...(input.triageRequirePriority !== undefined ? { triageRequirePriority: input.triageRequirePriority } : {}),
+        ...(input.triageAssigneeIds !== undefined ? { triageAssigneeIds: [...new Set(input.triageAssigneeIds)] } : {}),
         updatedAt: now(),
       })
       .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))

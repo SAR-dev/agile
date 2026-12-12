@@ -53,6 +53,7 @@ export const ROUTES: readonly string[] = [
   "/w/demo/p/DEMO/board",
   "/w/demo/p/DEMO/backlog",
   "/w/demo/p/DEMO/issues",
+  "/w/demo/p/DEMO/triage",
   "/w/demo/p/DEMO/epics",
   "/w/demo/p/DEMO/sprints",
   "/w/demo/p/DEMO/sprints/00000000-0000-4000-8000-000000000050",
