@@ -9,11 +9,21 @@ export type NotificationView = {
   excerpt: string | null;
   createdAt: string;
   read: boolean;
+  /** ISO instant the item is snoozed until, or null when it is in the inbox (B2). */
+  snoozedUntil: string | null;
+  archived: boolean;
+  /** Inbox priority (B2): mentions and assignments sort first. */
+  priority: "high" | "normal";
   targetHref: string;
   kind: "mention" | "assigned" | "reply" | "status" | "page";
 };
 
-export type NotificationTab = "all" | "unread" | "mentions";
+export type NotificationTab = "all" | "unread" | "mentions" | "snoozed" | "archived" | "any";
+
+/** Mentions and assignments are the high-priority inbox group (B2). */
+export function notificationPriority(type: NotificationView["type"]): NotificationView["priority"] {
+  return type === "mentioned" || type === "assigned" ? "high" : "normal";
+}
 
 /** Reads a string snapshot field without trusting the shape of jsonb payloads. */
 export function payloadString(payload: Record<string, unknown> | null, key: string): string | null {

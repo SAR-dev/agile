@@ -37,7 +37,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
   const [t, locale, notifications] = await Promise.all([
     getTranslations("notifications"),
     getLocale(),
-    notificationService.listForWorkspace(ctx, workspace.id),
+    notificationService.listForWorkspace(ctx, workspace.id, "any"),
   ]);
   const dayFormatter = new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   const timeFormatter = new Intl.DateTimeFormat(locale, {
@@ -48,29 +48,32 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
     timeZone: "UTC",
   });
 
-  const items = notifications
-    .map((notification) => {
-      const createdAt = toIso(notification.createdAt);
-      const issueKey = asText(notification.issueKey);
-      return {
-        id: notification.id,
-        actor: { id: asText(notification.actor?.id), name: asText(notification.actor?.name) || t("someone") },
-        type: asText(notification.type),
-        kind: asText(notification.kind),
-        issueKey,
-        parsed: parseIssueKey(issueKey),
-        issueTitle: asText(notification.issueTitle),
-        pageTitle: asText(notification.pageTitle),
-        excerpt: asText(notification.excerpt),
-        createdAt,
-        date: createdAt.slice(0, 10),
-        dayLabel: format(createdAt, dayFormatter),
-        time: format(createdAt, timeFormatter),
-        read: notification.read === true,
-        targetHref: asText(notification.targetHref),
-      };
-    })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const items = notifications.map((notification) => {
+    const createdAt = toIso(notification.createdAt);
+    const snoozedUntil = toIso(notification.snoozedUntil);
+    const issueKey = asText(notification.issueKey);
+    return {
+      id: notification.id,
+      actor: { id: asText(notification.actor?.id), name: asText(notification.actor?.name) || t("someone") },
+      type: asText(notification.type),
+      kind: asText(notification.kind),
+      issueKey,
+      parsed: parseIssueKey(issueKey),
+      issueTitle: asText(notification.issueTitle),
+      pageTitle: asText(notification.pageTitle),
+      excerpt: asText(notification.excerpt),
+      createdAt,
+      date: createdAt.slice(0, 10),
+      dayLabel: format(createdAt, dayFormatter),
+      time: format(createdAt, timeFormatter),
+      read: notification.read === true,
+      snoozedUntil,
+      snoozeLabel: snoozedUntil ? format(snoozedUntil, timeFormatter) : "",
+      archived: notification.archived === true,
+      priority: asText(notification.priority) || "normal",
+      targetHref: asText(notification.targetHref),
+    };
+  });
 
   return (
     <>

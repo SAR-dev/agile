@@ -293,6 +293,9 @@ export interface NotificationItem {
   createdAt: string;
   read: boolean;
   kind: "mention" | "assigned" | "reply" | "commented" | "status" | "page";
+  snoozedUntil: string | null;
+  archived: boolean;
+  priority: "high" | "normal";
 }
 
 /** Mirrors `TemplateView` in lib/wiki/types (contentJson kept for shape parity). */

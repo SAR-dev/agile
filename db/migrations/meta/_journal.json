@@ -288,6 +288,13 @@
       "when": 1797020471458,
       "tag": "0040_project_member_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797034880298,
+      "tag": "0041_notification_snooze_archive",
+      "breakpoints": true
     }
   ]
 }

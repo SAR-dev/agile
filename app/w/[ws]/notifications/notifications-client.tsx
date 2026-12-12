@@ -1,19 +1,27 @@
 "use client";
 
-import { Bell, Check, FileText } from "lucide-react";
+import { Archive, Bell, Check, FileText, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { markAllNotificationsReadAction, markNotificationReadAction } from "@/app/actions/notifications";
+import {
+  archiveNotificationAction,
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+  snoozeNotificationAction,
+} from "@/app/actions/notifications";
 import { DayGroupHeader } from "@/components/notifications/day-group-header";
 import { NotificationItem } from "@/components/notifications/notification-item";
+import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Lozenge } from "@/components/ui/lozenge";
+import { SnoozeMenu } from "@/components/ui/snooze-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { computeSnoozeUntil, type SnoozeChoice } from "@/lib/notifications/snooze";
 import { cn } from "@/lib/utils";
 
 type Item = {
@@ -30,9 +38,13 @@ type Item = {
   date: string;
   dayLabel: string;
   read: boolean;
+  snoozedUntil: string;
+  snoozeLabel: string;
+  archived: boolean;
+  priority: string;
   targetHref: string;
 };
-type Tab = "all" | "unread" | "mentions";
+type Tab = "all" | "unread" | "mentions" | "snoozed" | "archived";
 
 const VERB_KEYS: Record<
   string,
@@ -42,6 +54,8 @@ const VERB_KEYS: Record<
   | "notificationVerb.commented"
   | "notificationVerb.statusChanged"
   | "notificationVerb.pageCommented"
+  | "notificationVerb.dueSoon"
+  | "notificationVerb.roleChanged"
 > = {
   assigned: "notificationVerb.assigned",
   mentioned: "notificationVerb.mentioned",
@@ -49,10 +63,69 @@ const VERB_KEYS: Record<
   commented: "notificationVerb.commented",
   status_changed: "notificationVerb.statusChanged",
   page_commented: "notificationVerb.pageCommented",
+  due_soon: "notificationVerb.dueSoon",
+  role_changed: "notificationVerb.roleChanged",
 };
 const MENTION_TYPES = new Set(["mentioned"]);
 
-function PageRow({ item, unread, onMarkRead }: { item: Item; unread: boolean; onMarkRead: (id: string) => void }) {
+function RowActionBar({
+  item,
+  archived,
+  unread,
+  onMarkRead,
+  onSnooze,
+  onToggleArchive,
+}: {
+  item: Item;
+  archived: boolean;
+  unread: boolean;
+  onMarkRead: (id: string) => void;
+  onSnooze: (item: Item, choice: SnoozeChoice) => void;
+  onToggleArchive: (item: Item) => void;
+}) {
+  const t = useTranslations("notifications");
+  return (
+    <div className="absolute right-2 bottom-2 z-10 flex items-center gap-1">
+      {!archived ? <SnoozeMenu iconOnly onSnooze={(choice) => onSnooze(item, choice)} /> : null}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={archived ? t("unarchiveAction") : t("archiveAction")}
+        onClick={() => onToggleArchive(item)}
+      >
+        {archived ? <RotateCcw className="size-4" /> : <Archive className="size-4" />}
+      </Button>
+      {unread ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("markReadAria", { name: item.actor.name })}
+          onClick={() => onMarkRead(item.id)}
+        >
+          <Check className="size-4" aria-hidden="true" />
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function PageRow({
+  item,
+  unread,
+  archived,
+  onMarkRead,
+  onSnooze,
+  onToggleArchive,
+}: {
+  item: Item;
+  unread: boolean;
+  archived: boolean;
+  onMarkRead: (id: string) => void;
+  onSnooze: (item: Item, choice: SnoozeChoice) => void;
+  onToggleArchive: (item: Item) => void;
+}) {
   const t = useTranslations("notifications");
   const te = useTranslations("enums");
   const verb = VERB_KEYS[item.type];
@@ -72,6 +145,9 @@ function PageRow({ item, unread, onMarkRead }: { item: Item; unread: boolean; on
         </p>
         {item.excerpt ? <p className="mt-1 truncate text-xs text-muted-foreground">{item.excerpt}</p> : null}
         <p className="mt-1 text-xs text-muted-foreground">{item.time}</p>
+        {item.snoozeLabel && !archived ? (
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("snoozedUntilLabel", { when: item.snoozeLabel })}</p>
+        ) : null}
       </div>
       <div className="flex w-8 shrink-0 flex-col items-end gap-1">
         {unread ? <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" /> : null}
@@ -82,27 +158,46 @@ function PageRow({ item, unread, onMarkRead }: { item: Item; unread: boolean; on
         onClick={() => (unread ? onMarkRead(item.id) : undefined)}
         className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/40"
       />
-      {unread ? (
-        <div className="absolute right-2 bottom-2 z-10">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("markReadAria", { name: item.actor.name })}
-            onClick={() => onMarkRead(item.id)}
-          >
-            <Check className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-      ) : null}
+      <RowActionBar
+        item={item}
+        archived={archived}
+        unread={unread}
+        onMarkRead={onMarkRead}
+        onSnooze={onSnooze}
+        onToggleArchive={onToggleArchive}
+      />
     </div>
   );
 }
 
-function IssueRow({ item, unread, onMarkRead }: { item: Item; unread: boolean; onMarkRead: (id: string) => void }) {
+function IssueRow({
+  item,
+  unread,
+  archived,
+  onMarkRead,
+  onSnooze,
+  onToggleArchive,
+}: {
+  item: Item;
+  unread: boolean;
+  archived: boolean;
+  onMarkRead: (id: string) => void;
+  onSnooze: (item: Item, choice: SnoozeChoice) => void;
+  onToggleArchive: (item: Item) => void;
+}) {
   const t = useTranslations("notifications");
   const te = useTranslations("enums");
-  if (!item.parsed) return <PageRow item={item} unread={unread} onMarkRead={onMarkRead} />;
+  if (!item.parsed)
+    return (
+      <PageRow
+        item={item}
+        unread={unread}
+        archived={archived}
+        onMarkRead={onMarkRead}
+        onSnooze={onSnooze}
+        onToggleArchive={onToggleArchive}
+      />
+    );
   const verb = VERB_KEYS[item.type];
   return (
     <div className="relative">
@@ -117,25 +212,23 @@ function IssueRow({ item, unread, onMarkRead }: { item: Item; unread: boolean; o
         time={item.time}
         unread={unread}
       />
+      {item.snoozeLabel && !archived ? (
+        <p className="px-2 pb-1 text-xs text-muted-foreground">{t("snoozedUntilLabel", { when: item.snoozeLabel })}</p>
+      ) : null}
       <Link
         href={item.targetHref}
         aria-label={t("openAria", { label: item.issueKey })}
         onClick={() => (unread ? onMarkRead(item.id) : undefined)}
         className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/40"
       />
-      {unread ? (
-        <div className="absolute right-2 bottom-2 z-10">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("markReadAria", { name: item.actor.name })}
-            onClick={() => onMarkRead(item.id)}
-          >
-            <Check className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
-      ) : null}
+      <RowActionBar
+        item={item}
+        archived={archived}
+        unread={unread}
+        onMarkRead={onMarkRead}
+        onSnooze={onSnooze}
+        onToggleArchive={onToggleArchive}
+      />
     </div>
   );
 }
@@ -145,7 +238,20 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
   const t = useTranslations("notifications");
   const [tab, setTab] = useState<Tab>("all");
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set(items.filter((item) => item.read).map((item) => item.id)));
-  const remaining = items.filter((item) => !readIds.has(item.id)).length;
+  const [snoozeOverrides, setSnoozeOverrides] = useState<Map<string, string | null>>(() => new Map());
+  const [archiveOverrides, setArchiveOverrides] = useState<Map<string, boolean>>(() => new Map());
+  const nowMs = Date.now();
+
+  // Live updates (B2): a new notification for this user refreshes the server data.
+  useNotificationStream(() => router.refresh());
+
+  const effArchived = (item: Item) => archiveOverrides.get(item.id) ?? item.archived;
+  const effSnoozedUntil = (item: Item) => (snoozeOverrides.has(item.id) ? (snoozeOverrides.get(item.id) ?? "") : item.snoozedUntil);
+  const snoozedFuture = (item: Item) => {
+    const until = effSnoozedUntil(item);
+    return until !== "" && Date.parse(until) > nowMs;
+  };
+  const remaining = items.filter((item) => !readIds.has(item.id) && !effArchived(item) && !snoozedFuture(item)).length;
 
   async function markRead(id: string) {
     setReadIds((current) => new Set(current).add(id));
@@ -175,20 +281,85 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
     router.refresh();
   }
 
+  async function snooze(item: Item, choice: SnoozeChoice) {
+    const untilDate = computeSnoozeUntil(choice);
+    if (!untilDate) return;
+    const until = untilDate.toISOString();
+    setSnoozeOverrides((current) => new Map(current).set(item.id, until));
+    const result = await snoozeNotificationAction({ workspaceId, id: item.id, until });
+    if (!result.ok) {
+      setSnoozeOverrides((current) => {
+        const next = new Map(current);
+        next.delete(item.id);
+        return next;
+      });
+      toast.error(result.error.message);
+      return;
+    }
+    router.refresh();
+  }
+
+  async function toggleArchive(item: Item) {
+    const archived = !effArchived(item);
+    setArchiveOverrides((current) => new Map(current).set(item.id, archived));
+    if (archived) setSnoozeOverrides((current) => new Map(current).set(item.id, null));
+    const result = await archiveNotificationAction({ workspaceId, id: item.id, archived });
+    if (!result.ok) {
+      setArchiveOverrides((current) => {
+        const next = new Map(current);
+        next.delete(item.id);
+        return next;
+      });
+      toast.error(result.error.message);
+      return;
+    }
+    router.refresh();
+  }
+
   const visible = items.filter((item) => {
+    if (tab === "archived") return effArchived(item);
+    if (effArchived(item)) return false;
+    if (tab === "snoozed") return snoozedFuture(item);
+    if (snoozedFuture(item)) return false;
     if (tab === "unread") return !readIds.has(item.id);
     if (tab === "mentions") return MENTION_TYPES.has(item.type);
     return true;
   });
-  const groups: { date: string; label: string; rows: Item[] }[] = [];
-  for (const item of visible) {
-    let group = groups.find((entry) => entry.date === item.date);
-    if (!group) {
-      group = { date: item.date, label: item.dayLabel, rows: [] };
-      groups.push(group);
+
+  const dayGroupsFor = (rows: Item[]) => {
+    const groups: { date: string; label: string; rows: Item[] }[] = [];
+    for (const item of rows) {
+      let group = groups.find((entry) => entry.date === item.date);
+      if (!group) {
+        group = { date: item.date, label: item.dayLabel, rows: [] };
+        groups.push(group);
+      }
+      group.rows.push(item);
     }
-    group.rows.push(item);
-  }
+    return groups;
+  };
+
+  const renderRows = (rows: Item[]) =>
+    dayGroupsFor(rows).map((group) => (
+      <div key={group.date}>
+        <DayGroupHeader label={group.label} count={group.rows.length} />
+        {group.rows.map((item) => (
+          <IssueRow
+            key={item.id}
+            item={item}
+            unread={!readIds.has(item.id)}
+            archived={effArchived(item)}
+            onMarkRead={(id) => void markRead(id)}
+            onSnooze={(row, choice) => void snooze(row, choice)}
+            onToggleArchive={(row) => void toggleArchive(row)}
+          />
+        ))}
+      </div>
+    ));
+
+  const highRows = visible.filter((item) => item.priority === "high");
+  const normalRows = visible.filter((item) => item.priority !== "high");
+  const showPrioritySections = (tab === "all" || tab === "unread") && highRows.length > 0 && normalRows.length > 0;
 
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
@@ -212,6 +383,8 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
           <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
           <TabsTrigger value="unread">{t("unread")}</TabsTrigger>
           <TabsTrigger value="mentions">{t("tabMentions")}</TabsTrigger>
+          <TabsTrigger value="snoozed">{t("tabSnoozed")}</TabsTrigger>
+          <TabsTrigger value="archived">{t("tabArchived")}</TabsTrigger>
         </TabsList>
       </Tabs>
       {visible.length === 0 ? (
@@ -225,17 +398,19 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
             </Button>
           }
         />
-      ) : (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card">
-          {groups.map((group) => (
-            <div key={group.date}>
-              <DayGroupHeader label={group.label} count={group.rows.length} />
-              {group.rows.map((item) => (
-                <IssueRow key={item.id} item={item} unread={!readIds.has(item.id)} onMarkRead={(id) => void markRead(id)} />
-              ))}
-            </div>
-          ))}
+      ) : showPrioritySections ? (
+        <div className="flex flex-col gap-5">
+          <section className="flex flex-col gap-2">
+            <h2 className="px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("groupPriority")}</h2>
+            <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(highRows)}</div>
+          </section>
+          <section className="flex flex-col gap-2">
+            <h2 className="px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("groupOther")}</h2>
+            <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(normalRows)}</div>
+          </section>
         </div>
+      ) : (
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(visible)}</div>
       )}
     </main>
   );

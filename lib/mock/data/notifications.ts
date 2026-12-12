@@ -13,6 +13,9 @@ export const NOTIFICATIONS: NotificationItem[] = [
     createdAt: "2026-12-06T10:15:00Z",
     read: false,
     kind: "mention",
+    snoozedUntil: null,
+    archived: false,
+    priority: "high",
   },
   {
     workspaceId: "ws-acme",
@@ -25,6 +28,9 @@ export const NOTIFICATIONS: NotificationItem[] = [
     createdAt: "2026-12-06T08:40:00Z",
     read: false,
     kind: "assigned",
+    snoozedUntil: null,
+    archived: false,
+    priority: "high",
   },
   {
     workspaceId: "ws-acme",
@@ -37,6 +43,9 @@ export const NOTIFICATIONS: NotificationItem[] = [
     createdAt: "2026-12-05T16:20:00Z",
     read: true,
     kind: "reply",
+    snoozedUntil: null,
+    archived: false,
+    priority: "normal",
   },
   {
     workspaceId: "ws-acme",
@@ -49,6 +58,9 @@ export const NOTIFICATIONS: NotificationItem[] = [
     createdAt: "2026-12-05T11:00:00Z",
     read: true,
     kind: "status",
+    snoozedUntil: null,
+    archived: false,
+    priority: "normal",
   },
   {
     workspaceId: "ws-acme",
@@ -61,6 +73,9 @@ export const NOTIFICATIONS: NotificationItem[] = [
     createdAt: "2026-12-04T14:00:00Z",
     read: false,
     kind: "page",
+    snoozedUntil: null,
+    archived: false,
+    priority: "normal",
   },
   {
     workspaceId: "ws-acme",
@@ -73,6 +88,9 @@ export const NOTIFICATIONS: NotificationItem[] = [
     createdAt: "2026-12-03T09:30:00Z",
     read: true,
     kind: "mention",
+    snoozedUntil: null,
+    archived: false,
+    priority: "high",
   },
   {
     workspaceId: "ws-acme",
@@ -85,5 +103,8 @@ export const NOTIFICATIONS: NotificationItem[] = [
     createdAt: "2026-12-03T08:05:00Z",
     read: false,
     kind: "commented",
+    snoozedUntil: null,
+    archived: false,
+    priority: "normal",
   },
 ];

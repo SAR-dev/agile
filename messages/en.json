@@ -756,7 +756,14 @@
     "manageSettings": "Manage notification settings",
     "fallback": "notification",
     "openAria": "Open {label}",
-    "unknownVerb": "sent you a notification about"
+    "unknownVerb": "sent you a notification about",
+    "tabSnoozed": "Snoozed",
+    "tabArchived": "Archived",
+    "groupPriority": "Needs attention",
+    "groupOther": "Everything else",
+    "archiveAction": "Archive",
+    "unarchiveAction": "Unarchive",
+    "snoozedUntilLabel": "Snoozed until {when}"
   },
   "search": {
     "title": "Search",

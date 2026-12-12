@@ -23,6 +23,10 @@ export const notifications = pgTable(
     pageCommentId: uuid("page_comment_id"),
     payload: jsonb("payload").$type<Record<string, unknown>>(),
     readAt: timestamp("read_at", { withTimezone: true }),
+    /** Snoozed until this instant (B2 inbox): hidden from the inbox until then. */
+    snoozedUntil: timestamp("snoozed_until", { withTimezone: true }),
+    /** Archived from the inbox (B2): hidden everywhere except the Archived tab. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     emailPending: boolean("email_pending").notNull().default(false),
     emailedAt: timestamp("emailed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

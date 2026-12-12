@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { markAllNotificationsReadAction, markNotificationReadAction } from "@/app/actions/notifications";
+import {
+  archiveNotificationAction,
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+  snoozeNotificationAction,
+} from "@/app/actions/notifications";
 import { updateDigestAction, updateNotificationPreferenceAction } from "@/app/actions/preferences";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings } from "@/db/schema/identity";
@@ -10,7 +15,9 @@ import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { NotFoundError } from "@/lib/errors";
 import { notifyUser, queueNotificationEmails } from "@/lib/notifications/bus";
 import { sendDailyDigests } from "@/lib/notifications/digest";
+import { ensureNotificationListener, publishNotification, subscribeNotifications } from "@/lib/notifications/realtime";
 import * as service from "@/lib/notifications/service";
+import { computeSnoozeUntil } from "@/lib/notifications/snooze";
 import type { Ctx } from "@/lib/permissions/can";
 import * as preferences from "@/lib/preferences/service";
 import { formatIssueKey } from "@/lib/utils";
@@ -300,5 +307,138 @@ describe("notification bus and preferences", () => {
     expect(state.jobs).toHaveLength(1);
     expect(state.jobs[0]?.data.subject).toContain("1 unread update");
     expect((await db.select().from(notifications))[0]?.emailedAt).not.toBeNull();
+  });
+});
+
+describe("priority inbox, snooze and archive (B2)", () => {
+  const inOneHour = () => new Date(Date.now() + 3_600_000).toISOString();
+
+  it("orders mentions and assignments before watcher activity, unread first", async () => {
+    const s = await setup();
+    const ctx = ctxFor(s.member, s.workspace.id);
+    const watcherOld = await insert({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "commented" });
+    const assigned = await insert({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned" });
+    const mentionedRead = await insert({
+      userId: s.member.id,
+      workspaceId: s.workspace.id,
+      actorId: s.actor.id,
+      type: "mentioned",
+      readAt: new Date(),
+    });
+    void watcherOld;
+    const views = await service.listForWorkspace(ctx, s.workspace.id, "all");
+    expect(views.map((view) => view.id)).toEqual([assigned.id, mentionedRead.id, watcherOld.id]);
+    expect(views[0]).toMatchObject({ priority: "high", snoozedUntil: null, archived: false });
+    expect(views[2]?.priority).toBe("normal");
+  });
+
+  it("snoozes out of the inbox and back, and rejects past or distant instants", async () => {
+    const s = await setup();
+    const ctx = ctxFor(s.member, s.workspace.id);
+    const row = await insert({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "mentioned" });
+
+    const snoozed = await service.snoozeNotification(ctx, s.workspace.id, row.id, inOneHour());
+    expect(snoozed.snoozedUntil).not.toBeNull();
+    expect(await service.listForWorkspace(ctx, s.workspace.id, "all")).toEqual([]);
+    expect(await service.unreadCount(ctx, s.workspace.id)).toBe(0);
+    expect((await service.listForWorkspace(ctx, s.workspace.id, "snoozed")).map((view) => view.id)).toEqual([row.id]);
+
+    const woken = await service.snoozeNotification(ctx, s.workspace.id, row.id, null);
+    expect(woken.snoozedUntil).toBeNull();
+    expect((await service.listForWorkspace(ctx, s.workspace.id, "all")).map((view) => view.id)).toEqual([row.id]);
+
+    await expect(service.snoozeNotification(ctx, s.workspace.id, row.id, new Date(Date.now() - 1000).toISOString())).rejects.toThrow(
+      /future/i,
+    );
+    await expect(
+      service.snoozeNotification(ctx, s.workspace.id, row.id, new Date(Date.now() + 31 * 86_400_000).toISOString()),
+    ).rejects.toThrow(/future/i);
+    // Another user's notification is not found, never snoozed.
+    const outsiderCtx = ctxFor(s.outsider, s.workspace.id);
+    await expect(service.snoozeNotification(outsiderCtx, s.workspace.id, row.id, inOneHour())).rejects.toThrow(/not found/i);
+  });
+
+  it("archives out of every inbox tab except Archived, and unarchives", async () => {
+    const s = await setup();
+    const ctx = ctxFor(s.member, s.workspace.id);
+    const row = await insert({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned" });
+    await service.snoozeNotification(ctx, s.workspace.id, row.id, inOneHour());
+
+    const archived = await service.archiveNotification(ctx, s.workspace.id, row.id, true);
+    expect(archived).toMatchObject({ archived: true, snoozedUntil: null });
+    expect(await service.listForWorkspace(ctx, s.workspace.id, "all")).toEqual([]);
+    expect(await service.listForWorkspace(ctx, s.workspace.id, "snoozed")).toEqual([]);
+    expect((await service.listForWorkspace(ctx, s.workspace.id, "archived")).map((view) => view.id)).toEqual([row.id]);
+    expect(await service.unreadCount(ctx, s.workspace.id)).toBe(0);
+
+    const restored = await service.archiveNotification(ctx, s.workspace.id, row.id, false);
+    expect(restored.archived).toBe(false);
+    expect((await service.listForWorkspace(ctx, s.workspace.id, "all")).map((view) => view.id)).toEqual([row.id]);
+  });
+
+  it("wires snooze/archive through actions with workspace scoping", async () => {
+    const s = await setup();
+    const row = await insert({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned" });
+    await login(s.member);
+    expect((await snoozeNotificationAction({ workspaceId: s.workspace.id, id: row.id, until: inOneHour() })).ok).toBe(true);
+    expect((await archiveNotificationAction({ workspaceId: s.workspace.id, id: row.id, archived: true })).ok).toBe(true);
+    // Foreign workspace id: not found, nothing changes.
+    const denied = await snoozeNotificationAction({ workspaceId: s.otherWorkspace.id, id: row.id, until: inOneHour() });
+    expect(denied.ok ? null : denied.error.code).toBe("not_found");
+    // Malformed instant: validation error.
+    const invalid = await snoozeNotificationAction({ workspaceId: s.workspace.id, id: row.id, until: "next week" });
+    expect(invalid.ok ? null : invalid.error.code).toBe("validation");
+  });
+
+  it("publishes realtime events only to the recipient's subscribers", async () => {
+    const s = await setup();
+    await ensureNotificationListener();
+    const seen: string[] = [];
+    const unsubscribe = subscribeNotifications(s.member.id, (event) => seen.push(event.id));
+    await publishNotification(s.member.id, {
+      id: "n1",
+      workspaceId: s.workspace.id,
+      type: "mentioned",
+      createdAt: new Date().toISOString(),
+    });
+    await publishNotification(s.owner.id, {
+      id: "n2",
+      workspaceId: s.workspace.id,
+      type: "mentioned",
+      createdAt: new Date().toISOString(),
+    });
+    await vi.waitFor(() => expect(seen).toEqual(["n1"]));
+    unsubscribe();
+    await publishNotification(s.member.id, {
+      id: "n3",
+      workspaceId: s.workspace.id,
+      type: "mentioned",
+      createdAt: new Date().toISOString(),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(seen).toEqual(["n1"]);
+  });
+
+  it("notifyUser fans out to live subscribers", async () => {
+    const s = await setup();
+    await ensureNotificationListener();
+    const seen: string[] = [];
+    const unsubscribe = subscribeNotifications(s.member.id, (event) => seen.push(event.id));
+    await notifyUser({ userId: s.member.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "assigned", issueId: s.issue.id });
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    unsubscribe();
+    expect(seen[0]).toBeTruthy();
+  });
+
+  it("computes snooze presets in local time", () => {
+    const from = new Date(2026, 11, 11, 10, 0, 0);
+    expect(computeSnoozeUntil({ preset: "later-today" }, from)?.getHours()).toBe(17);
+    const evening = new Date(2026, 11, 11, 18, 0, 0);
+    const rolled = computeSnoozeUntil({ preset: "later-today" }, evening);
+    expect(rolled?.getDate()).toBe(12);
+    expect(rolled?.getHours()).toBe(9);
+    expect(computeSnoozeUntil({ preset: "tomorrow" }, from)?.getDate()).toBe(12);
+    expect(computeSnoozeUntil({ preset: "next-week" }, from)?.getDate()).toBe(18);
+    expect(computeSnoozeUntil({ preset: "custom", until: "not-a-date" }, from)).toBeNull();
   });
 });

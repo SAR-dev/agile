@@ -756,7 +756,14 @@
     "manageSettings": "通知設定を管理",
     "fallback": "通知",
     "openAria": "{label} を開く",
-    "unknownVerb": "通知を送信しました"
+    "unknownVerb": "通知を送信しました",
+    "tabSnoozed": "スヌーズ中",
+    "tabArchived": "アーカイブ",
+    "groupPriority": "対応が必要",
+    "groupOther": "その他の更新",
+    "archiveAction": "アーカイブ",
+    "unarchiveAction": "アーカイブ解除",
+    "snoozedUntilLabel": "{when}までスヌーズ中"
   },
   "search": {
     "title": "検索",

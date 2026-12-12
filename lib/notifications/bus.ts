@@ -11,6 +11,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
 import { notificationDetails, notificationMessage } from "./email-details";
+import { publishNotification } from "./realtime";
 import type { NotificationView } from "./types";
 
 export type NotifyInput = {
@@ -95,6 +96,14 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
       createdAt: now(),
     })
     .returning({ id: notifications.id });
+  if (created) {
+    await publishNotification(input.userId, {
+      id: created.id,
+      workspaceId: input.workspaceId,
+      type: input.type,
+      createdAt: now().toISOString(),
+    });
+  }
   // Immediate email is skipped for daily-digest users, and for heavy watchers
   // on watched-issue comments: those batch into the grouped digest (F8).
   const batched =
