@@ -56,7 +56,9 @@ export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: 
   if (days.length === 0) return [];
 
   const today = dateOnly(new Date());
-  const lastActual = sprint.state === "completed" ? days.length - 1 : days.lastIndexOf(today);
+  // Days are weekdays only, so "today" may be absent (weekend): the last
+  // actual point is the most recent weekday on or before today.
+  const lastActual = sprint.state === "completed" ? days.length - 1 : days.reduce((acc, day, index) => (day <= today ? index : acc), -1);
   return days.map((day, index) => {
     const closedBy = [...finishedAt.entries()].filter(([, at]) => dateOnly(at) <= day).reduce((sum, [id]) => sum + points(id), 0);
     return {
