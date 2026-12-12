@@ -1393,7 +1393,10 @@
     "activityChecklistChanged": "changed checklist item “{label}”",
     "activityChecklistDone": "checked off checklist item “{label}”",
     "activityChecklistUndone": "unchecked checklist item “{label}”",
-    "activityChecklistMoved": "moved checklist item “{label}”"
+    "activityChecklistMoved": "moved checklist item “{label}”",
+    "useTemplate": "Use template",
+    "noTemplate": "No template",
+    "templateDefault": "default"
   },
   "landing": {
     "metadata": {
@@ -1703,7 +1706,29 @@
     "triageAssignees": "Rotating triage assignees",
     "triageAssigneesHint": "Intake with no assignee rotates through these people in order.",
     "addTriageAssignee": "Add assignee",
-    "removeTriageAssignee": "Remove {name}"
+    "removeTriageAssignee": "Remove {name}",
+    "issueTemplatesTitle": "Issue templates",
+    "issueTemplatesHint": "Named starting shapes for new issues: prefilled title and description, a checklist, custom-field values and subtasks. Pick one in the create dialog; the per-type default applies itself.",
+    "noIssueTemplates": "No issue templates yet.",
+    "addIssueTemplate": "Add template",
+    "editIssueTemplate": "Edit template",
+    "deleteIssueTemplate": "Delete",
+    "issueTemplateName": "Template name",
+    "issueTemplateType": "Issue type",
+    "issueTemplateTitleField": "Prefilled title (optional)",
+    "issueTemplateDescription": "Description",
+    "issueTemplateChecklist": "Checklist (one item per line)",
+    "issueTemplateChecklistHint": "Start a line with [x] for an already-done item.",
+    "issueTemplateSubtasks": "Subtasks (one title per line)",
+    "issueTemplateSubtasksHint": "Created as subtasks of the new issue, in order.",
+    "issueTemplateDefault": "Default",
+    "issueTemplateDefaultForType": "Use as the default template for this type",
+    "issueTemplateSetDefault": "Set as default",
+    "issueTemplateCreated": "Template created",
+    "issueTemplateSaved": "Template saved",
+    "issueTemplateDeleted": "Template deleted",
+    "issueTemplateSave": "Save template",
+    "issueTemplateChecklistPlaceholder": "[ ] First step\n[x] Done step"
   },
   "projects": {
     "activeCount": "{count} active",

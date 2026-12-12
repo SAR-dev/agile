@@ -15,6 +15,7 @@ import {
   API_TOKENS,
   AUTOMATION_RULES,
   COMPONENTS,
+  ISSUE_TEMPLATES,
   ISSUE_TYPES,
   PROJECT_FIELDS,
   PROJECT_MEMBERS,
@@ -38,6 +39,7 @@ import type {
   Component,
   Invite,
   Issue,
+  IssueTemplate,
   IssueTypeDef,
   Member,
   NotificationItem,
@@ -175,6 +177,12 @@ export const mockApi = {
   statuses: async (workspaceId: string): Promise<WorkspaceStatus[]> => byWorkspace(STATUSES, workspaceId),
 
   issueTypes: async (workspaceId: string): Promise<IssueTypeDef[]> => byWorkspace(ISSUE_TYPES, workspaceId),
+
+  /** Issue templates of one project (B3); unknown projects serve an empty list. */
+  issueTemplates: async (workspaceId: string, key: string): Promise<IssueTemplate[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? ISSUE_TEMPLATES.filter((template) => template.projectKey === project.key) : [];
+  },
 
   fields: async (workspaceId: string, key: string): Promise<ProjectFieldDef[]> => {
     const project = await mockApi.project(workspaceId, key);

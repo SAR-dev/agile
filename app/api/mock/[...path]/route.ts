@@ -19,7 +19,7 @@ function maybe(data: unknown): Response {
 /**
  * Read-only fixture API used by demos and the screenshot smoke job.
  * Paths mirror the documented list in README.md:
- *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap]]|
+ *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap|/issue-templates]]|
  *     /issues|/issue/:key[/worklogs|/attachments|/watchers|/checklists]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
  *     /templates|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
  *     /saved-filters|/dashboard|/search|/tokens|/webhooks|/deliveries|/automations]
@@ -67,6 +67,8 @@ export async function GET(request: Request, { params }: RouteContext) {
               return ok(await mockApi.projectMembers(workspace.id, tail[0]));
             case "roadmap":
               return ok(await mockApi.roadmap(workspace.id, tail[0]));
+            case "issue-templates":
+              return ok(await mockApi.issueTemplates(workspace.id, tail[0]));
             default:
               return notFound();
           }

@@ -64,6 +64,10 @@ describe("GET /api/mock/[...path]", () => {
     expect(types[0]).toMatchObject({ key: "epic", parentRule: "none" });
     const firstOf = async (path: string[]) => ((await data(path)) as Record<string, unknown>[])[0];
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "fields"])).toMatchObject({ key: "severity", kind: "select" });
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "issue-templates"])).toMatchObject({
+      name: "Bug report",
+      typeKey: "bug",
+    });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "releases"])).toMatchObject({ name: "v1.0 Launch", state: "active" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "components"])).toMatchObject({ name: "Authentication" });
     expect(await data(["workspaces", "demo", "projects", "ENG", "labels"])).toBeInstanceOf(Array);

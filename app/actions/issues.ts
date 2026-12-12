@@ -34,6 +34,8 @@ import {
   bulkUpdateIssuesSchema,
   createIssueOptionsSchema,
   createIssueSchema,
+  createIssueTemplateSchema,
+  deleteIssueTemplateSchema,
   deleteSavedFilterSchema,
   deleteWorklogSchema,
   issueKeySchema,
@@ -46,13 +48,22 @@ import {
   saveSavedFilterSchema,
   searchIssuesSchema,
   setChecklistItemDoneSchema,
+  setDefaultIssueTemplateSchema,
   setSavedFilterSharedSchema,
   setStatusSchema,
   setWatcherSchema,
   unlinkIssueSchema,
   updateIssueSchema,
+  updateIssueTemplateSchema,
   watcherSchema,
 } from "@/lib/issues/schemas";
+import {
+  createIssueTemplate,
+  deleteIssueTemplate,
+  type IssueTemplateView,
+  setDefaultIssueTemplate,
+  updateIssueTemplate,
+} from "@/lib/issues/templates";
 import { acceptTriage, declineTriage, mergeTriageDuplicate, snoozeTriage } from "@/lib/issues/triage";
 import type { ChecklistItemView, CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
 import { addLabel, archive, removeLabel, restoreIssue, setStatus, setWatcher, toggleWatcher, update } from "@/lib/issues/update";
@@ -311,6 +322,50 @@ export async function moveChecklistItemAction(input: unknown): Promise<ActionRes
     const items = await moveChecklistItem(ctx, data.workspaceId, data.key, data.itemId, data.direction);
     refreshWorkspacePages();
     return items;
+  });
+}
+
+/** Create an issue template in a project (B3; leads only, enforced in the service). */
+export async function createIssueTemplateAction(input: unknown): Promise<ActionResult<IssueTemplateView>> {
+  return runAction(async () => {
+    const data = createIssueTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createIssueTemplate(ctx, data.workspaceId, data.projectKey, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+/** Update an issue template (B3). */
+export async function updateIssueTemplateAction(input: unknown): Promise<ActionResult<IssueTemplateView>> {
+  return runAction(async () => {
+    const data = updateIssueTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await updateIssueTemplate(ctx, data.workspaceId, data.projectKey, data.templateId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Delete an issue template (B3). */
+export async function deleteIssueTemplateAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = deleteIssueTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const removed = await deleteIssueTemplate(ctx, data.workspaceId, data.projectKey, data.templateId);
+    refreshWorkspacePages();
+    return removed;
+  });
+}
+
+/** Mark a template the default for its issue type in the project (B3). */
+export async function setDefaultIssueTemplateAction(input: unknown): Promise<ActionResult<IssueTemplateView>> {
+  return runAction(async () => {
+    const data = setDefaultIssueTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await setDefaultIssueTemplate(ctx, data.workspaceId, data.projectKey, data.templateId);
+    refreshWorkspacePages();
+    return updated;
   });
 }
 

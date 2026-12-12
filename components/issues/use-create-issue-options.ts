@@ -17,6 +17,7 @@ export type CreateIssueOptionsData = {
   parents: ParentOption[];
   types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
   fields: ProjectFieldView[];
+  templates: { id: string; name: string; typeKey: string; title: string; isDefault: boolean }[];
 };
 
 export function useCreateIssueOptions({

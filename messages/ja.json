@@ -1393,7 +1393,10 @@
     "activityChecklistChanged": "チェックリストの項目「{label}」を変更しました",
     "activityChecklistDone": "チェックリストの項目「{label}」を完了にしました",
     "activityChecklistUndone": "チェックリストの項目「{label}」を未完了に戻しました",
-    "activityChecklistMoved": "チェックリストの項目「{label}」を移動しました"
+    "activityChecklistMoved": "チェックリストの項目「{label}」を移動しました",
+    "useTemplate": "テンプレートを使う",
+    "noTemplate": "テンプレートなし",
+    "templateDefault": "既定"
   },
   "landing": {
     "metadata": {
@@ -1703,7 +1706,29 @@
     "triageAssignees": "ローテーションするトリアージ担当者",
     "triageAssigneesHint": "担当者が指定されていない取り込みは、この順番で担当者に割り当てられます。",
     "addTriageAssignee": "担当者を追加",
-    "removeTriageAssignee": "{name}を削除"
+    "removeTriageAssignee": "{name}を削除",
+    "issueTemplatesTitle": "課題テンプレート",
+    "issueTemplatesHint": "新しい課題の開始形です: タイトルと説明の初期値、チェックリスト、カスタムフィールド値、サブタスク。作成ダイアログで選択できます。タイプごとの既定は自動で適用されます。",
+    "noIssueTemplates": "課題テンプレートはまだありません。",
+    "addIssueTemplate": "テンプレートを追加",
+    "editIssueTemplate": "テンプレートを編集",
+    "deleteIssueTemplate": "削除",
+    "issueTemplateName": "テンプレート名",
+    "issueTemplateType": "課題タイプ",
+    "issueTemplateTitleField": "タイトルの初期値（任意）",
+    "issueTemplateDescription": "説明",
+    "issueTemplateChecklist": "チェックリスト（1行に1項目）",
+    "issueTemplateChecklistHint": "[x] で始まる行は完了済みの項目になります。",
+    "issueTemplateSubtasks": "サブタスク（1行に1タイトル）",
+    "issueTemplateSubtasksHint": "新しい課題のサブタスクとして順番に作成されます。",
+    "issueTemplateDefault": "既定",
+    "issueTemplateDefaultForType": "このタイプの既定テンプレートにする",
+    "issueTemplateSetDefault": "既定に設定",
+    "issueTemplateCreated": "テンプレートを作成しました",
+    "issueTemplateSaved": "テンプレートを保存しました",
+    "issueTemplateDeleted": "テンプレートを削除しました",
+    "issueTemplateSave": "テンプレートを保存",
+    "issueTemplateChecklistPlaceholder": "[ ] 最初の手順\n[x] 完了した手順"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",

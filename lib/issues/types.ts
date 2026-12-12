@@ -203,6 +203,8 @@ export type CreateIssueOptions = {
   releases: { id: string; name: string }[];
   components: { id: string; name: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
+  /** Issue templates of the requested project (B3), for the dialog picker. */
+  templates: { id: string; name: string; typeKey: string; title: string; isDefault: boolean }[];
 };
 
 /**

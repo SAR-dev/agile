@@ -1,8 +1,23 @@
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
 import { fieldKind, projectRole, releaseState, starTarget } from "./enums";
 import { users } from "./identity";
 import { rankText } from "./rank";
-import { workspaces } from "./workspaces";
+import { issueTypes, workspaces } from "./workspaces";
 
 export const projects = pgTable(
   "projects",
@@ -105,6 +120,51 @@ export const projectComponents = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("project_components_project_name_uq").on(t.projectId, t.name), index("project_components_project_idx").on(t.projectId)],
+);
+
+export type TemplateChecklistItem = { label: string; done: boolean };
+export type TemplateSubtask = { title: string; checklist: TemplateChecklistItem[] };
+
+/**
+ * Per-project issue templates (B3): a named starting shape for new issues of
+ * one type — prefilled title/description, checklist, custom-field values and
+ * subtask scaffolding. `is_default` marks at most one template per
+ * (project, type), enforced by a partial unique index.
+ */
+export const issueTemplates = pgTable(
+  "issue_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => issueTypes.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    /** Prefilled issue title; empty means the creator types their own. */
+    title: text("title").notNull().default(""),
+    descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
+    descriptionText: text("description_text"),
+    checklist: jsonb("checklist").$type<TemplateChecklistItem[]>().notNull().default([]),
+    subtasks: jsonb("subtasks").$type<TemplateSubtask[]>().notNull().default([]),
+    /** Custom-field starter values by field id; stale (archived-field) keys are dropped on apply. */
+    customValues: jsonb("custom_values").$type<Record<string, unknown>>().notNull().default({}),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("issue_templates_project_name_uq").on(t.projectId, t.name),
+    uniqueIndex("issue_templates_one_default_uq").on(t.projectId, t.typeId).where(sql`${t.isDefault}`),
+    index("issue_templates_project_type_idx").on(t.projectId, t.typeId),
+  ],
 );
 
 /**

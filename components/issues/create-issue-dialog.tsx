@@ -8,6 +8,8 @@ import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { Priority } from "@/components/ui/issue-meta";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -122,8 +124,35 @@ function CreateIssueDialog({
     projectKey,
     key,
     setKey,
-    initial: { projects, statuses: [], releases: [], components: [], people, sprints, labels, parents, types, fields },
+    initial: { projects, statuses: [], releases: [], components: [], people, sprints, labels, parents, types, fields, templates: [] },
   });
+
+  // Issue templates (B3): picking one prefills type+title here; the rest
+  // (description, checklist, fields, subtasks) merges server-side so the
+  // dialog stays the single form. The per-type default applies itself until
+  // the user picks manually.
+  const NO_TEMPLATE = "__none__";
+  const [templateId, setTemplateId] = React.useState(NO_TEMPLATE);
+  const templateTouched = React.useRef(false);
+  const applyTemplate = React.useCallback(
+    (nextTemplateId: string) => {
+      setTemplateId(nextTemplateId);
+      const picked = options.templates.find((template) => template.id === nextTemplateId);
+      if (!picked) return;
+      form.setType(picked.typeKey);
+      if (picked.title) form.setTitle(picked.title);
+    },
+    [options.templates, form],
+  );
+  React.useEffect(() => {
+    templateTouched.current = false;
+    setTemplateId(NO_TEMPLATE);
+  }, [isOpen, key]);
+  React.useEffect(() => {
+    if (!isOpen || templateTouched.current) return;
+    const fallback = options.templates.find((template) => template.isDefault && template.typeKey === type);
+    if (fallback && fallback.id !== templateId) applyTemplate(fallback.id);
+  }, [isOpen, options.templates, type, templateId, applyTemplate]);
 
   // Default the status picker to the first workspace status once options load
   // (board-column creation already presets it via defaultStatus).
@@ -234,6 +263,7 @@ function CreateIssueDialog({
       descriptionJson: json ?? null,
       ...(estimate === null ? {} : { estimate }),
       ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
+      ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
     });
     if (!result.ok) {
       setBusy(false);
@@ -344,6 +374,31 @@ function CreateIssueDialog({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 pb-4">
+          {options.templates.length > 0 ? (
+            <div className="mb-3 grid gap-1.5">
+              <Label htmlFor={`${id}-template`}>{t("useTemplate")}</Label>
+              <Select
+                value={templateId}
+                onValueChange={(value) => {
+                  templateTouched.current = true;
+                  applyTemplate(value);
+                }}
+              >
+                <SelectTrigger id={`${id}-template`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_TEMPLATE}>{t("noTemplate")}</SelectItem>
+                  {options.templates.map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                      {template.isDefault ? ` (${t("templateDefault")})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <CreateIssueFields
             id={id}
             projectKey={key}

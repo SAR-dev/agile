@@ -2,6 +2,7 @@ import type {
   ApiTokenInfo,
   AutomationRule,
   Component,
+  IssueTemplate,
   IssueTypeDef,
   ProjectFieldDef,
   ProjectMember,
@@ -127,6 +128,25 @@ export const RELEASES: Release[] = [
 export const COMPONENTS: Component[] = [
   { id: "cmp-auth", workspaceId: "ws-acme", projectKey: "ENG", name: "Authentication", lead: PEOPLE[1] },
   { id: "cmp-billing", workspaceId: "ws-acme", projectKey: "ENG", name: "Billing", lead: PEOPLE[2] },
+];
+
+/** Issue templates (B3) per project; checklists carry display ids like real items. */
+export const ISSUE_TEMPLATES: IssueTemplate[] = [
+  {
+    id: "it-bug",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    name: "Bug report",
+    typeKey: "bug",
+    title: "",
+    description: "Steps to reproduce:\n\nExpected:\n\nActual:",
+    checklist: [
+      { id: "it-bug-1", label: "Reproduced locally", done: false },
+      { id: "it-bug-2", label: "Regression test added", done: false },
+    ],
+    subtasks: [{ title: "Write up the fix notes", checklist: [] }],
+    isDefault: true,
+  },
 ];
 
 /** Phase 4: worklogs keyed by issue id. */

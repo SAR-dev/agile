@@ -11,6 +11,7 @@ import { listReleases } from "@/lib/projects/releases";
 import { listTypes, typesByKey } from "@/lib/workspaces/issue-types";
 import { listStatuses } from "@/lib/workspaces/statuses";
 import { listIssues } from "./read-model";
+import { listIssueTemplates } from "./templates";
 import type { CreateIssueOptions } from "./types";
 
 export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectKey?: string | null): Promise<CreateIssueOptions> {
@@ -38,6 +39,7 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
     listStatuses(ctx, workspaceId),
   ]);
   const typeByKey = await typesByKey(workspaceId);
+  const templates = scoped && projectKey ? await listIssueTemplates(ctx, workspaceId, projectKey).catch(() => []) : [];
   return {
     // Restricted projects (Phase 11) are not offered to unlisted members.
     projects: projects
@@ -54,5 +56,6 @@ export async function createIssueOptions(ctx: Ctx, workspaceId: string, projectK
     parents: epics
       .filter((row) => typeByKey.get(row.type)?.parentRule === "none")
       .map((row) => ({ id: row.id, projectKey: row.projectKey, number: row.number, title: row.title })),
+    templates: templates.map((row) => ({ id: row.id, name: row.name, typeKey: row.typeKey, title: row.title, isDefault: row.isDefault })),
   };
 }

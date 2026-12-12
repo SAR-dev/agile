@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issueChecklistItems as CI, issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import type { TemplateSubtask } from "@/db/schema/projects";
 import { projects as P } from "@/db/schema/projects";
 import { fireIssueCreated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
@@ -12,21 +13,39 @@ import { recordSprintJoin } from "@/lib/sprints/history";
 import { formatIssueKey } from "@/lib/utils";
 import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
+import { isEmptyDescription } from "./description";
 import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateIssueInput } from "./schemas";
+import { type LoadedTemplate, loadTemplateForCreate } from "./templates";
 import type { IssueDetail, WatchReason } from "./types";
 import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
 
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  // Issue templates (B3): the template fills type/description/checklist/custom
+  // values underneath anything the caller supplied explicitly (per-key for
+  // custom fields); subtasks are created once the parent exists.
+  let templateSubtasks: TemplateSubtask[] = [];
+  if (input.templateId) {
+    const template: LoadedTemplate = await loadTemplateForCreate(workspaceId, project.id, input.templateId);
+    templateSubtasks = template.subtasks;
+    const hasOwnDescription = Boolean(input.description?.trim()) || !isEmptyDescription(input.descriptionJson);
+    input = {
+      ...input,
+      type: input.type ?? template.typeKey,
+      checklist: input.checklist ?? template.checklist,
+      customFields: { ...template.customValues, ...(input.customFields ?? {}) },
+      ...(hasOwnDescription ? {} : { description: template.description, descriptionJson: template.descriptionJson }),
+    };
+  }
   await ensureDefaultStatuses(workspaceId);
   await ensureDefaultTypes(workspaceId);
   const statusRow = input.status ? await resolveStatus(workspaceId, input.status) : await defaultStatus(workspaceId);
   if (!statusRow) throw new ValidationError("Unknown status", { status: "invalid" });
   const typeRow = input.type ? await resolveType(workspaceId, input.type) : await defaultType(workspaceId);
   if (!typeRow) throw new ValidationError("Unknown issue type", { type: "invalid" });
-  const key = await db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const type = typeRow.key;
     const parentId = input.parentId ?? null;
     // Triage intake (B1): API-token creations land in the queue when the
@@ -121,10 +140,60 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
       await tx.insert(CI).values({ issueId: issue.id, label: item.label, done: item.done ?? false, rank: checklistRank });
     }
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
-    return formatIssueKey(project.key, issue.number);
+    return { key: formatIssueKey(project.key, issue.number), id: issue.id };
   });
+  const key = created.key;
+  // Template subtask scaffolding (B3): each subtask is a normal create, so
+  // parent rules and numbering behave as for hand-made subtasks. A failed
+  // subtask never hides the created parent — the error names its key.
+  let subtaskFailures = 0;
+  for (const subtask of templateSubtasks) {
+    try {
+      await create(ctx, workspaceId, {
+        projectKey: project.key,
+        title: subtask.title,
+        type: "subtask",
+        parentId: created.id,
+        checklist: subtask.checklist,
+      });
+    } catch {
+      subtaskFailures += 1;
+    }
+  }
   const detail = await getByKey(ctx, workspaceId, key);
   await fireIssueCreated(workspaceId, detail);
+  if (subtaskFailures > 0) {
+    throw new ValidationError(`Created ${key}, but ${subtaskFailures} template subtask(s) could not be created`, {
+      templateId: "subtasks_failed",
+    });
+  }
   // Rules may have adjusted the issue (e.g. set a field); return the freshest read.
   return getByKey(ctx, workspaceId, key);
+}
+
+/**
+ * Create an issue from a template (B3): the caller may override any field;
+ * the title falls back to the template's prefilled title when not supplied.
+ */
+export async function createIssueFromTemplate(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  templateId: string,
+  overrides: Omit<CreateIssueInput, "workspaceId" | "projectKey" | "templateId" | "title" | "type"> & {
+    title?: string;
+    type?: string;
+  } = {},
+): Promise<IssueDetail> {
+  const project = await projectByKey(ctx, workspaceId, projectKey, "issue:create");
+  const template = await loadTemplateForCreate(workspaceId, project.id, templateId);
+  const title = overrides.title?.trim() || template.title.trim();
+  if (!title) throw new ValidationError("This template has no title — provide one", { title: "required" });
+  return create(ctx, workspaceId, {
+    ...overrides,
+    projectKey,
+    templateId,
+    title,
+    type: overrides.type ?? template.typeKey,
+  });
 }

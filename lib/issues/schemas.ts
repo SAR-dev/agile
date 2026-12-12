@@ -48,6 +48,8 @@ export const createIssueSchema = scope.extend({ projectKey: projectKeySchema }).
     watcherIds: z.array(z.uuid()).max(50).optional(),
     /** Checklist items seeded at creation (B11); templates (B3) reuse this. */
     checklist: z.array(checklistItemInputSchema).max(100).optional(),
+    /** Apply this issue template under the caller's explicit values (B3). */
+    templateId: z.uuid().optional(),
   }).shape,
 );
 
@@ -117,6 +119,34 @@ export const renameChecklistItemSchema = keyScope.extend({ itemId: z.uuid(), lab
 export const setChecklistItemDoneSchema = keyScope.extend({ itemId: z.uuid(), done: z.boolean() });
 export const removeChecklistItemSchema = keyScope.extend({ itemId: z.uuid() });
 export const moveChecklistItemSchema = keyScope.extend({ itemId: z.uuid(), direction: z.enum(["up", "down"]) });
+
+/** Issue template authoring (B3): one named starting shape per project/type. */
+export const templateSubtaskSchema = z.object({
+  title: z.string().trim().min(1).max(255),
+  checklist: z.array(checklistItemInputSchema).max(100).default([]),
+});
+
+export const issueTemplateFields = z.object({
+  name: z.string().trim().min(1).max(80),
+  typeId: z.uuid(),
+  title: z.string().trim().max(255).default(""),
+  description: z.string().max(20000).default(""),
+  descriptionJson: descriptionJsonSchema.nullable().optional(),
+  checklist: z.array(checklistItemInputSchema).max(100).default([]),
+  subtasks: z.array(templateSubtaskSchema).max(20).default([]),
+  customFields: z.record(z.uuid(), z.unknown()).default({}),
+  isDefault: z.boolean().default(false),
+});
+
+export const createIssueTemplateSchema = scope.extend({ projectKey: projectKeySchema }).extend(issueTemplateFields.shape);
+export const updateIssueTemplateSchema = scope
+  .extend({ projectKey: projectKeySchema, templateId: z.uuid() })
+  .extend(issueTemplateFields.partial().shape);
+export const deleteIssueTemplateSchema = scope.extend({ projectKey: projectKeySchema, templateId: z.uuid() });
+export const setDefaultIssueTemplateSchema = scope.extend({ projectKey: projectKeySchema, templateId: z.uuid() });
+
+export type IssueTemplateInput = z.infer<typeof createIssueTemplateSchema>;
+export type UpdateIssueTemplateInput = z.infer<typeof updateIssueTemplateSchema>;
 
 export const addWorklogSchema = keyScope.extend({
   minutes: z.number().int().min(1).max(60000),

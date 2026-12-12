@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
+import { listIssueTemplates } from "@/lib/issues/templates";
 import { isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listComponents } from "@/lib/projects/components";
@@ -10,9 +11,11 @@ import { listAllFields } from "@/lib/projects/fields";
 import { listMemberChanges, listProjectMembers } from "@/lib/projects/members";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
+import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ComponentsClient } from "./components-client";
 import { ProjectFieldsClient } from "./fields-client";
+import { IssueTemplatesClient } from "./issue-templates-client";
 import { ProjectMembersClient } from "./members-client";
 import { ProjectSettingsContent } from "./project-settings-client";
 import { ReleasesClient } from "./releases-client";
@@ -27,17 +30,20 @@ export default async function ProjectSettingsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [labels, members, nav, fields, releases, components, projectMembers, memberChanges, locale] = await Promise.all([
-    projectService.listLabels(ctx, workspace.id, key),
-    workspaceService.listMembers(ctx, ws),
-    getTranslations("nav"),
-    listAllFields(ctx, workspace.id, key),
-    listReleases(ctx, workspace.id, key),
-    listComponents(ctx, workspace.id, key),
-    listProjectMembers(ctx, workspace.id, key).catch(() => []),
-    listMemberChanges(ctx, workspace.id, key).catch(() => []),
-    getLocale(),
-  ]);
+  const [labels, members, nav, fields, releases, components, projectMembers, memberChanges, locale, issueTemplates, workspaceTypes] =
+    await Promise.all([
+      projectService.listLabels(ctx, workspace.id, key),
+      workspaceService.listMembers(ctx, ws),
+      getTranslations("nav"),
+      listAllFields(ctx, workspace.id, key),
+      listReleases(ctx, workspace.id, key),
+      listComponents(ctx, workspace.id, key),
+      listProjectMembers(ctx, workspace.id, key).catch(() => []),
+      listMemberChanges(ctx, workspace.id, key).catch(() => []),
+      getLocale(),
+      listIssueTemplates(ctx, workspace.id, key).catch(() => []),
+      listTypes(ctx, workspace.id).catch(() => []),
+    ]);
   const workspaceProjects = await projectService.listForWorkspace(ctx, workspace.id).catch(() => []);
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
 
@@ -88,6 +94,15 @@ export default async function ProjectSettingsPage({ params }: Props) {
           workspaceId={workspace.id}
           projectKey={project.key}
           initial={components}
+          people={members.map((member) => ({ id: member.id, name: member.name }))}
+          canManage={canManageProject}
+        />
+        <IssueTemplatesClient
+          workspaceId={workspace.id}
+          projectKey={project.key}
+          initial={issueTemplates}
+          types={workspaceTypes.map((type) => ({ id: type.id, key: type.key, name: type.name }))}
+          fields={fields.filter((field) => !field.archived)}
           people={members.map((member) => ({ id: member.id, name: member.name }))}
           canManage={canManageProject}
         />

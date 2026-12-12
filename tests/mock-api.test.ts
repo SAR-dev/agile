@@ -58,6 +58,8 @@ describe("mockApi", () => {
     expect(await mockApi.issueChecklists(acme.id, "ENG-42")).toHaveLength(3);
     expect((await mockApi.issueChecklists(acme.id, "ENG-42"))[0]).toMatchObject({ done: true });
     expect(await mockApi.issueChecklists(acme.id, "ENG-999")).toEqual([]);
+    expect((await mockApi.issueTemplates(acme.id, "ENG"))[0]).toMatchObject({ name: "Bug report", isDefault: true });
+    expect(await mockApi.issueTemplates(northwind.id, "ENG")).toEqual([]);
     expect(await mockApi.issue(acme.id, "ENG-42")).toMatchObject({ checklistDone: 1, checklistTotal: 3 });
     expect(await mockApi.issueWatchers(acme.id, "ENG-999")).toEqual([]);
     expect((await mockApi.templates(acme.id)).some((template) => template.isBuiltin)).toBe(true);

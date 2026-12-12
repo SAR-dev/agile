@@ -183,6 +183,20 @@ export interface ChecklistItem {
   done: boolean;
 }
 
+/** Issue template (B3), mirroring `IssueTemplateView` in lib/issues/templates. */
+export interface IssueTemplate {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  name: string;
+  typeKey: string;
+  title: string;
+  description: string;
+  checklist: ChecklistItem[];
+  subtasks: { title: string; checklist: ChecklistItem[] }[];
+  isDefault: boolean;
+}
+
 export interface Worklog {
   id: string;
   issueId: string;
