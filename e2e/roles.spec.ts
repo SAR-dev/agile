@@ -70,7 +70,7 @@ test("a user denied space access cannot open its pages but can still use issues"
   await expect(page.getByRole("table")).toBeVisible();
 });
 
-test("a system admin without membership can access every workspace", async ({ context, page, baseURL }) => {
+test("a system admin without membership has no tenant access (two-plane model)", async ({ context, page, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const email = `sysadmin-${Date.now()}@example.test`;
   const slug = `unowned-${Date.now()}`;
@@ -78,20 +78,19 @@ test("a system admin without membership can access every workspace", async ({ co
   await createWorkspaceWithoutMembership(slug);
   await signInAsAdmin(context, url, email, secret);
 
+  // The picker lists memberships only: no workspaces, but the system-plane
+  // link remains (docs/system-admin.md).
   await page.goto("/w");
-  await expect(page.getByText("System admin: all workspaces")).toBeVisible();
   await expect(page.getByRole("link", { name: /System admin overview/ })).toBeVisible();
-  // The picker caps each group, so narrow it when the shared test database is long.
-  const search = page.getByLabel("Search workspaces");
-  if (await search.isVisible().catch(() => false)) await search.fill(slug);
-  await expect(page.getByRole("link", { name: new RegExp(slug) })).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(slug) })).toHaveCount(0);
 
   await page.goto("/w/demo");
-  await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
   await page.goto(`/w/${slug}`);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText("Unowned Workspace").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
 test("a member cannot open the admin overview", async ({ context, page, baseURL }) => {

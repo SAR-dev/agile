@@ -19,7 +19,12 @@ test("D16: webhook subscriptions and automation rules can be managed and fire", 
   await page.goto("/w/demo/settings/automations");
   await page.waitForLoadState("networkidle");
   await page.locator("#new-rule-name").fill(`Bugs are high ${stamp}`);
-  await page.locator("#new-rule-conditions").fill('[{"field":"type","op":"eq","value":"bug"}]');
+  // Structured pickers (A11b): add a type=bug condition row.
+  await page.getByRole("button", { name: "Add condition" }).click();
+  await page.getByLabel("Field").first().click();
+  await page.getByRole("option", { name: "Type" }).click();
+  await page.getByLabel("Value").first().click();
+  await page.getByRole("option", { name: "Bug" }).click();
   await page.getByRole("button", { name: "Create rule" }).click();
   await expect(page.getByText("Rule created")).toBeVisible();
 
