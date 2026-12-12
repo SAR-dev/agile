@@ -21,7 +21,7 @@ function maybe(data: unknown): Response {
  * Paths mirror the documented list in README.md:
  *   /workspaces, /workspaces/:slug[/projects[/:key[/fields|/releases|/components|/labels|/sprints|/members|/roadmap|/issue-templates|/baselines|/access-requests]]|
  *     /issues|/issue/:key[/worklogs|/attachments|/watchers|/checklists|/devlinks]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
- *     /templates|/project-templates|/automation-runs|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
+ *     /templates|/project-templates|/integrations|/automation-runs|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
  *     /saved-filters|/dashboard|/search|/tokens|/webhooks|/deliveries|/automations]
  *   /invites/:token, /admin[/users|/workspaces|/audit|/health], /announcements, /me
  */
@@ -94,6 +94,8 @@ export async function GET(request: Request, { params }: RouteContext) {
           return ok(await mockApi.automationRuns(workspace.id));
         case "project-templates":
           return ok(await mockApi.projectTemplates(workspace.id));
+        case "integrations":
+          return ok(await mockApi.integrations(workspace.id));
         case "statuses":
           return ok(await mockApi.statuses(workspace.id));
         case "types":

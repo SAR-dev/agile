@@ -400,6 +400,13 @@
       "when": 1797057477713,
       "tag": "0056_issue_dev_links",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797057876392,
+      "tag": "0057_integration_endpoints",
+      "breakpoints": true
     }
   ]
 }

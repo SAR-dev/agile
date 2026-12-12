@@ -18,6 +18,7 @@ import {
   AUTOMATION_RUNS,
   BASELINES,
   COMPONENTS,
+  INTEGRATION_ENDPOINTS,
   ISSUE_TEMPLATES,
   ISSUE_TYPES,
   PROJECT_FIELDS,
@@ -44,6 +45,7 @@ import type {
   ChecklistItem,
   Component,
   DevLink,
+  IntegrationEndpoint,
   Invite,
   Issue,
   IssueTemplate,
@@ -259,6 +261,9 @@ export const mockApi = {
   },
 
   templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
+
+  /** Inbound integration endpoints (G2); secrets are never exposed. */
+  integrations: async (workspaceId: string): Promise<IntegrationEndpoint[]> => byWorkspace(INTEGRATION_ENDPOINTS, workspaceId),
 
   /** Access requests of one project (E10); unknown projects serve an empty list. */
   accessRequests: async (workspaceId: string, key: string): Promise<ProjectAccessRequest[]> => {

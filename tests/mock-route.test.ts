@@ -71,6 +71,7 @@ describe("GET /api/mock/[...path]", () => {
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "baselines"])).toMatchObject({ name: "Monday scope" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "access-requests"])).toMatchObject({ status: "pending" });
     expect(await firstOf(["workspaces", "demo", "project-templates"])).toMatchObject({ name: "Standard project" });
+    expect(await firstOf(["workspaces", "demo", "integrations"])).toMatchObject({ provider: "github" });
     expect(await firstOf(["workspaces", "demo", "automation-runs"])).toMatchObject({ trigger: "issue.created", status: "succeeded" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "releases"])).toMatchObject({ name: "v1.0 Launch", state: "active" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "components"])).toMatchObject({ name: "Authentication" });

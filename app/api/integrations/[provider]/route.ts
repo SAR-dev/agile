@@ -1,0 +1,86 @@
+import { db } from "@/db/index";
+import { webhookReceipts } from "@/db/schema/api";
+import { upsertDevLink } from "@/lib/devlinks/service";
+import { decryptedEndpointSecret, enabledEndpointsForProvider, touchIntegrationEndpoint } from "@/lib/integrations/endpoints";
+import { normalizeEvent } from "@/lib/integrations/normalize";
+import { isIntegrationProvider } from "@/lib/integrations/providers";
+import { deliveryIdFor, signatureMatches } from "@/lib/integrations/verify";
+import { logger } from "@/lib/logger";
+
+type RouteContext = { params: Promise<{ provider: string }> };
+
+const MAX_BODY_BYTES = 1_048_576;
+
+/**
+ * Inbound integrations receiver (G2): the workspace is proven by the
+ * signature, not the URL — verification tries each enabled endpoint secret
+ * of the provider against the raw body. Verified deliveries dedupe on the
+ * provider delivery id, normalize, and upsert dev links (G1); unknown issue
+ * keys are counted, never fatal (providers retry on non-2xx).
+ */
+export async function POST(request: Request, { params }: RouteContext) {
+  const { provider } = await params;
+  if (!isIntegrationProvider(provider)) {
+    return Response.json({ error: "Unknown provider" }, { status: 404 });
+  }
+  const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
+    return Response.json({ error: "Payload too large" }, { status: 413 });
+  }
+
+  const candidates = await enabledEndpointsForProvider(provider);
+  const endpoint = candidates.find((candidate) => {
+    try {
+      return signatureMatches(provider, decryptedEndpointSecret(candidate), request.headers, rawBody);
+    } catch {
+      return false;
+    }
+  });
+  if (!endpoint) {
+    return Response.json({ error: "Invalid signature" }, { status: 401 });
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody) as unknown;
+  } catch {
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const deliveryId = deliveryIdFor(provider, request.headers);
+  if (deliveryId) {
+    const [receipt] = await db
+      .insert(webhookReceipts)
+      .values({ endpointId: endpoint.id, externalId: deliveryId })
+      .onConflictDoNothing()
+      .returning({ id: webhookReceipts.id });
+    if (!receipt) {
+      return Response.json({ ok: true, deduplicated: true });
+    }
+  }
+  await touchIntegrationEndpoint(endpoint.id);
+
+  const event = normalizeEvent(provider, payload);
+  if (!event) {
+    return Response.json({ ok: true, ignored: true });
+  }
+
+  let linked = 0;
+  let skipped = 0;
+  for (const link of event.devLinks) {
+    const result = await upsertDevLink({
+      workspaceId: endpoint.workspaceId,
+      provider,
+      actorId: endpoint.createdBy,
+      ...link,
+    }).catch((error) => {
+      logger.error({ err: error, provider, externalId: link.externalId }, "dev-link upsert failed");
+      return null;
+    });
+    if (result) linked += 1;
+    else skipped += 1;
+  }
+  // G6 hooks automation triggers (pr.opened/merged/…) off this normalized
+  // stream; delivery success never depends on rule outcomes.
+  return Response.json({ ok: true, action: event.action, linked, skipped });
+}

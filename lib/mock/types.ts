@@ -208,6 +208,17 @@ export interface ProjectAccessRequest {
   createdAt: string;
 }
 
+/** Inbound integration endpoint (G2), mirroring `IntegrationEndpointView` (secret never exposed). */
+export interface IntegrationEndpoint {
+  id: string;
+  workspaceId: string;
+  provider: string;
+  name: string;
+  enabled: boolean;
+  lastReceivedAt: string | null;
+  createdAt: string;
+}
+
 /** External dev link (G1), mirroring `DevLinkView` in lib/devlinks/service. */
 export interface DevLink {
   id: string;
