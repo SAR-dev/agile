@@ -57,6 +57,9 @@ export type IssueView = {
   labels: string[];
   epicTitle: string;
   blocked: boolean;
+  /** Checklist rollup (B11) shown as the n/m chip on the card. */
+  checklistDone: number;
+  checklistTotal: number;
   /** Fractional index inside its column; persisted on drag so reorders survive a reload. */
   rank: string | null;
 };
@@ -350,6 +353,7 @@ export function BoardContent({
                       epic={issue.epicTitle || null}
                       assignee={issue.assignee}
                       blocked={issue.blocked}
+                      checklist={{ done: issue.checklistDone, total: issue.checklistTotal }}
                       selected={selected === formatIssueKey(issue.projectKey, issue.number)}
                       onSelect={() => openIssue(issue)}
                     />
@@ -444,6 +448,7 @@ export function BoardContent({
               epic={activeIssue.epicTitle || null}
               assignee={activeIssue.assignee}
               blocked={activeIssue.blocked}
+              checklist={{ done: activeIssue.checklistDone, total: activeIssue.checklistTotal }}
               isOverlay
             />
           </div>

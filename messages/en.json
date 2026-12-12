@@ -1385,7 +1385,15 @@
     "bulkTrue": "Yes",
     "bulkFalse": "No",
     "bulkMoveToSprint": "Move to sprint",
-    "triageLink": "Triage ({count})"
+    "triageLink": "Triage ({count})",
+    "checklistItemAdded": "Checklist item added",
+    "checklistItemRemoved": "Checklist item removed",
+    "activityChecklistAdded": "added checklist item “{label}”",
+    "activityChecklistRemoved": "removed checklist item “{label}”",
+    "activityChecklistChanged": "changed checklist item “{label}”",
+    "activityChecklistDone": "checked off checklist item “{label}”",
+    "activityChecklistUndone": "unchecked checklist item “{label}”",
+    "activityChecklistMoved": "moved checklist item “{label}”"
   },
   "landing": {
     "metadata": {
@@ -1926,7 +1934,8 @@
     "exportCsv": "Export CSV",
     "exportTruncated": "Exported the {shown} loaded issues; {total} match the filters.",
     "chipWatching": "Watching",
-    "savedWatching": "Watching"
+    "savedWatching": "Watching",
+    "columnChecklist": "Checklist"
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",

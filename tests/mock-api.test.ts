@@ -55,6 +55,10 @@ describe("mockApi", () => {
     expect(await mockApi.worklogs(acme.id, "ENG-999")).toEqual([]);
     expect((await mockApi.issueAttachments(acme.id, "ENG-42")).map((file) => file.name)).toEqual(["login-flow.png"]);
     expect((await mockApi.issueWatchers(acme.id, "ENG-42")).length).toBeGreaterThan(0);
+    expect(await mockApi.issueChecklists(acme.id, "ENG-42")).toHaveLength(3);
+    expect((await mockApi.issueChecklists(acme.id, "ENG-42"))[0]).toMatchObject({ done: true });
+    expect(await mockApi.issueChecklists(acme.id, "ENG-999")).toEqual([]);
+    expect(await mockApi.issue(acme.id, "ENG-42")).toMatchObject({ checklistDone: 1, checklistTotal: 3 });
     expect(await mockApi.issueWatchers(acme.id, "ENG-999")).toEqual([]);
     expect((await mockApi.templates(acme.id)).some((template) => template.isBuiltin)).toBe(true);
     expect(await mockApi.templates(northwind.id)).toEqual([]);

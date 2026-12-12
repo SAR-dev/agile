@@ -7,6 +7,7 @@ import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
+import { IssueChecklistSection } from "@/components/issues/issue-checklist-section";
 import { IssueDescriptionSection } from "@/components/issues/issue-description-section";
 import { IssueDiscussionTabs } from "@/components/issues/issue-discussion-tabs";
 import { IssueHeader } from "@/components/issues/issue-header";
@@ -31,6 +32,7 @@ type Props = {
   ws: string;
   workspaceId: string;
   aiEnabled: boolean;
+  canEditChecklist: boolean;
   issue: IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
@@ -62,6 +64,7 @@ export function IssueView({
   ws,
   workspaceId,
   aiEnabled,
+  canEditChecklist,
   issue,
   descriptionContent,
   attachments,
@@ -176,6 +179,7 @@ export function IssueView({
             onInsertAiDraft={description.insertAiDraft}
             onReplaceAiDraft={description.replaceAiDraft}
           />
+          <IssueChecklistSection workspaceId={workspaceId} issueKey={key} items={issue.checklist} canEdit={canEditChecklist} />
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
           <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />

@@ -34,6 +34,7 @@ export default async function IssuePage({ params }: Props) {
           ws={data.ws}
           workspaceId={data.workspaceId}
           aiEnabled={data.aiEnabled}
+          canEditChecklist={data.canEditChecklist}
           issue={data.issue}
           descriptionContent={data.descriptionContent}
           attachments={data.attachments}

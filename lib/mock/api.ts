@@ -8,7 +8,7 @@ import {
   SESSIONS,
   STORAGE_FILES,
 } from "@/lib/mock/data/admin";
-import { ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
+import { ISSUE_CHECKLISTS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
@@ -34,6 +34,7 @@ import type {
   Announcement,
   ApiTokenInfo,
   AutomationRule,
+  ChecklistItem,
   Component,
   Invite,
   Issue,
@@ -212,6 +213,12 @@ export const mockApi = {
     if (!issue) return [];
     const key = `${issue.projectKey}-${issue.number}`;
     return STORAGE_FILES.filter((file) => file.attachedTo === key);
+  },
+
+  /** Checklist items in display order (B11); unknown issues serve an empty list. */
+  issueChecklists: async (workspaceId: string, issueKey: string): Promise<ChecklistItem[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    return issue ? (ISSUE_CHECKLISTS[issue.id] ?? []) : [];
   },
 
   issueWatchers: async (workspaceId: string, issueKey: string): Promise<Person[]> => {

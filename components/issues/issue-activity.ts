@@ -83,6 +83,15 @@ export function activityFrom(
           : t("activityChangedField", { field: label });
     } else if (event.type === "attachment_added" && typeof payload.filename === "string") {
       action = t("activityAttached", { name: payload.filename });
+    } else if (event.type === "checklist_changed") {
+      const label = typeof payload.label === "string" ? payload.label : "";
+      const act = typeof payload.action === "string" ? payload.action : "";
+      if (act === "added") action = t("activityChecklistAdded", { label });
+      else if (act === "removed") action = t("activityChecklistRemoved", { label });
+      else if (act === "moved") action = t("activityChecklistMoved", { label });
+      else if (act === "toggled")
+        action = payload.done === true ? t("activityChecklistDone", { label }) : t("activityChecklistUndone", { label });
+      else action = t("activityChecklistChanged", { label });
     } else if (event.type === "label_added") action = t("activityAddedLabel");
     else if (event.type === "label_removed") action = t("activityRemovedLabel");
     else if (event.type === "created") action = t("activityCreatedIssue");

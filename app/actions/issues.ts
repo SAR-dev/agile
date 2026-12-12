@@ -6,6 +6,13 @@ import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { type BulkIssueResult, bulkUpdateIssues } from "@/lib/issues/bulk";
+import {
+  addChecklistItem,
+  moveChecklistItem,
+  removeChecklistItem,
+  renameChecklistItem,
+  setChecklistItemDone,
+} from "@/lib/issues/checklists";
 import { cloneIssue } from "@/lib/issues/clone";
 import { create } from "@/lib/issues/create";
 import { linkIssue, searchIssues, unlinkIssue } from "@/lib/issues/links";
@@ -21,6 +28,7 @@ import {
   setSavedFilterShared,
 } from "@/lib/issues/saved-filters";
 import {
+  addChecklistItemSchema,
   addWorklogSchema,
   archiveIssueSchema,
   bulkUpdateIssuesSchema,
@@ -32,8 +40,12 @@ import {
   labelMutationSchema,
   linkIssueSchema,
   listSavedFiltersSchema,
+  moveChecklistItemSchema,
+  removeChecklistItemSchema,
+  renameChecklistItemSchema,
   saveSavedFilterSchema,
   searchIssuesSchema,
+  setChecklistItemDoneSchema,
   setSavedFilterSharedSchema,
   setStatusSchema,
   setWatcherSchema,
@@ -42,7 +54,7 @@ import {
   watcherSchema,
 } from "@/lib/issues/schemas";
 import { acceptTriage, declineTriage, mergeTriageDuplicate, snoozeTriage } from "@/lib/issues/triage";
-import type { CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
+import type { ChecklistItemView, CreateIssueOptions, IssueDetail, LinkableIssue } from "@/lib/issues/types";
 import { addLabel, archive, removeLabel, restoreIssue, setStatus, setWatcher, toggleWatcher, update } from "@/lib/issues/update";
 import { getIssueViewData, type IssueViewData } from "@/lib/issues/view-data";
 import { addWorklog, deleteWorklog, type WorklogView } from "@/lib/issues/worklogs";
@@ -244,6 +256,61 @@ export async function deleteWorklogAction(input: unknown): Promise<ActionResult<
     const removed = await deleteWorklog(ctx, data.workspaceId, data.key, data.worklogId);
     refreshWorkspacePages();
     return removed;
+  });
+}
+
+/** Append a checklist item (B11); returns the fresh ordered list. */
+export async function addChecklistItemAction(input: unknown): Promise<ActionResult<ChecklistItemView[]>> {
+  return runAction(async () => {
+    const data = addChecklistItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const items = await addChecklistItem(ctx, data.workspaceId, data.key, data.label);
+    refreshWorkspacePages();
+    return items;
+  });
+}
+
+/** Rename a checklist item (B11); returns the fresh ordered list. */
+export async function renameChecklistItemAction(input: unknown): Promise<ActionResult<ChecklistItemView[]>> {
+  return runAction(async () => {
+    const data = renameChecklistItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const items = await renameChecklistItem(ctx, data.workspaceId, data.key, data.itemId, data.label);
+    refreshWorkspacePages();
+    return items;
+  });
+}
+
+/** Check/uncheck a checklist item (B11); returns the fresh ordered list. */
+export async function setChecklistItemDoneAction(input: unknown): Promise<ActionResult<ChecklistItemView[]>> {
+  return runAction(async () => {
+    const data = setChecklistItemDoneSchema.parse(input);
+    const ctx = await requireCtx();
+    const items = await setChecklistItemDone(ctx, data.workspaceId, data.key, data.itemId, data.done);
+    refreshWorkspacePages();
+    return items;
+  });
+}
+
+/** Remove a checklist item (B11); returns the fresh ordered list. */
+export async function removeChecklistItemAction(input: unknown): Promise<ActionResult<ChecklistItemView[]>> {
+  return runAction(async () => {
+    const data = removeChecklistItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const items = await removeChecklistItem(ctx, data.workspaceId, data.key, data.itemId);
+    refreshWorkspacePages();
+    return items;
+  });
+}
+
+/** Move a checklist item one step (B11); returns the fresh ordered list. */
+export async function moveChecklistItemAction(input: unknown): Promise<ActionResult<ChecklistItemView[]>> {
+  return runAction(async () => {
+    const data = moveChecklistItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const items = await moveChecklistItem(ctx, data.workspaceId, data.key, data.itemId, data.direction);
+    refreshWorkspacePages();
+    return items;
   });
 }
 

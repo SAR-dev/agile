@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, typ
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import {
+  issueChecklistItems as CI,
   issues as I,
   issueEvents as IE,
   issueFieldValues as IFV,
@@ -36,6 +37,7 @@ type Context = {
   releases: Map<string, string>;
   components: Map<string, string>;
   stats: Map<string, { done: number; total: number; points: number; donePoints: number }>;
+  checklists: Map<string, { done: number; total: number }>;
   blocked: Set<string>;
 };
 
@@ -49,49 +51,70 @@ async function contextFor(rows: Row[]): Promise<Context> {
   const releaseIds = [...new Set(rows.map((row) => row.releaseId).filter((id): id is string => id !== null))];
   const componentIds = [...new Set(rows.map((row) => row.componentId).filter((id): id is string => id !== null))];
   const projectIds = [...new Set(rows.map((row) => row.projectId))];
-  const [people, labelRows, parentRows, sprintRows, statusRows, typeRows, projectRows, childRows, blockedRows, releaseRows, componentRows] =
-    await Promise.all([
-      db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
-      db
-        .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
-        .from(IL)
-        .innerJoin(L, eq(IL.labelId, L.id))
-        .where(inArray(IL.issueId, ids))
-        .orderBy(L.name),
-      db
-        .select({ id: I.id, title: I.title, parentId: I.parentId })
-        .from(I)
-        .innerJoin(IT, eq(IT.id, I.typeId))
-        .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
-      db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
-      db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
-      db
-        .select({ id: IT.id, key: IT.key, name: IT.name, color: IT.color, parentRule: IT.parentRule })
-        .from(IT)
-        .where(inArray(IT.id, typeIds)),
-      db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
-      db
-        .select({
-          parentId: I.parentId,
-          done: sql<number>`count(*) filter (where ${ST.category} = 'done')::int`,
-          total: sql<number>`count(*)::int`,
-          points: sql<number>`coalesce(sum(${I.estimate}), 0)::double precision`,
-          donePoints: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)::double precision`,
-        })
-        .from(I)
-        .innerJoin(ST, eq(ST.id, I.statusId))
-        .where(and(inArray(I.parentId, ids), isNull(I.deletedAt)))
-        .groupBy(I.parentId),
-      // A done blocker no longer blocks, so resolved issues clear the badge.
-      db
-        .select({ target: IK.targetIssueId })
-        .from(IK)
-        .innerJoin(I, eq(IK.sourceIssueId, I.id))
-        .innerJoin(ST, eq(ST.id, I.statusId))
-        .where(and(eq(IK.type, "blocks"), inArray(IK.targetIssueId, ids), isNull(I.deletedAt), ne(ST.category, "done"))),
-      db.select({ id: PR.id, name: PR.name }).from(PR).where(inArray(PR.id, releaseIds)),
-      db.select({ id: PC.id, name: PC.name }).from(PC).where(inArray(PC.id, componentIds)),
-    ]);
+  const [
+    people,
+    labelRows,
+    parentRows,
+    sprintRows,
+    statusRows,
+    typeRows,
+    projectRows,
+    childRows,
+    blockedRows,
+    releaseRows,
+    componentRows,
+    checklistRows,
+  ] = await Promise.all([
+    db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
+    db
+      .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
+      .from(IL)
+      .innerJoin(L, eq(IL.labelId, L.id))
+      .where(inArray(IL.issueId, ids))
+      .orderBy(L.name),
+    db
+      .select({ id: I.id, title: I.title, parentId: I.parentId })
+      .from(I)
+      .innerJoin(IT, eq(IT.id, I.typeId))
+      .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
+    db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
+    db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
+    db
+      .select({ id: IT.id, key: IT.key, name: IT.name, color: IT.color, parentRule: IT.parentRule })
+      .from(IT)
+      .where(inArray(IT.id, typeIds)),
+    db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
+    db
+      .select({
+        parentId: I.parentId,
+        done: sql<number>`count(*) filter (where ${ST.category} = 'done')::int`,
+        total: sql<number>`count(*)::int`,
+        points: sql<number>`coalesce(sum(${I.estimate}), 0)::double precision`,
+        donePoints: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)::double precision`,
+      })
+      .from(I)
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(inArray(I.parentId, ids), isNull(I.deletedAt)))
+      .groupBy(I.parentId),
+    // A done blocker no longer blocks, so resolved issues clear the badge.
+    db
+      .select({ target: IK.targetIssueId })
+      .from(IK)
+      .innerJoin(I, eq(IK.sourceIssueId, I.id))
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(eq(IK.type, "blocks"), inArray(IK.targetIssueId, ids), isNull(I.deletedAt), ne(ST.category, "done"))),
+    db.select({ id: PR.id, name: PR.name }).from(PR).where(inArray(PR.id, releaseIds)),
+    db.select({ id: PC.id, name: PC.name }).from(PC).where(inArray(PC.id, componentIds)),
+    db
+      .select({
+        issueId: CI.issueId,
+        done: sql<number>`count(*) filter (where ${CI.done})::int`,
+        total: sql<number>`count(*)::int`,
+      })
+      .from(CI)
+      .where(inArray(CI.issueId, ids))
+      .groupBy(CI.issueId),
+  ]);
   const labelMap = new Map<string, Label[]>();
   for (const row of labelRows) {
     const list = labelMap.get(row.issueId) ?? [];
@@ -113,6 +136,7 @@ async function contextFor(rows: Row[]): Promise<Context> {
         .filter((row): row is typeof row & { parentId: string } => row.parentId !== null)
         .map((row) => [row.parentId, { done: row.done, total: row.total, points: Number(row.points), donePoints: Number(row.donePoints) }]),
     ),
+    checklists: new Map(checklistRows.map((row) => [row.issueId, { done: row.done, total: row.total }])),
     blocked: new Set(blockedRows.map((row) => row.target)),
   };
 }
@@ -166,6 +190,8 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     childTotal: stats.total,
     childPoints: stats.points,
     childDonePoints: stats.donePoints,
+    checklistDone: ctx.checklists.get(row.id)?.done ?? 0,
+    checklistTotal: ctx.checklists.get(row.id)?.total ?? 0,
     blocked: ctx.blocked.has(row.id),
   };
 }
@@ -225,7 +251,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
           ),
         )
     : [];
-  const [summaries, watchers, watching, parents] = await Promise.all([
+  const [summaries, watchers, watching, parents, checklist] = await Promise.all([
     toSummaries([issue, ...children, ...linkedRows]),
     db.select({ id: U.id, name: U.name, reason: IW.reason }).from(IW).innerJoin(U, eq(IW.userId, U.id)).where(eq(IW.issueId, issue.id)),
     db
@@ -235,6 +261,11 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     issue.parentId
       ? db.select({ key: P.key, number: I.number }).from(I).innerJoin(P, eq(I.projectId, P.id)).where(eq(I.id, issue.parentId)).limit(1)
       : Promise.resolve([]),
+    db
+      .select({ id: CI.id, label: CI.label, done: CI.done })
+      .from(CI)
+      .where(eq(CI.issueId, issue.id))
+      .orderBy(asc(CI.rank), asc(CI.createdAt), asc(CI.id)),
   ]);
   const summary = summaries[0];
   if (!summary) throw new NotFoundError("Issue not found");
@@ -251,6 +282,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
     watchers: watchers.map((row) => ({ id: row.id, name: row.name, reason: row.reason })),
     watching: watching.length > 0,
+    checklist: checklist.map((row) => ({ id: row.id, label: row.label, done: row.done })),
     events: await eventsFor(issue.id),
     children: childrenSummaries,
     linked: links.flatMap((link) => {

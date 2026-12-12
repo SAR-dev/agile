@@ -14,7 +14,8 @@ import type { IssueDetail } from "./types";
  * Clone an issue (A12a): copies fields, labels, custom values, description and
  * watchers through the normal create path (so validation, numbering, sprint
  * history and created automations all behave as for a fresh issue). Status
- * resets to the default, comments/attachments/subtasks are not copied, and
+ * resets to the default, comments/attachments/subtasks are not copied, the
+ * checklist is copied with its done states, and
  * the clone is linked "relates to" the source.
  */
 export async function cloneIssue(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
@@ -56,6 +57,8 @@ export async function cloneIssue(ctx: Ctx, workspaceId: string, key: string): Pr
     dueDate: source.dueDate,
     customFields: source.customFields,
     watcherIds: source.watchers.map((watcher) => watcher.id),
+    // Checklist copies with its done states (B11), in source order.
+    checklist: source.checklist.map((item) => ({ label: item.label, done: item.done })),
   });
 
   // Preserve why each watcher watches (F5), but reporter/assignee describe the

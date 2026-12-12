@@ -114,6 +114,9 @@ export interface Issue {
   blocked?: boolean;
   childDone: number;
   childTotal: number;
+  /** Checklist rollup (B11), mirroring `IssueSummary` in lib/issues/types. */
+  checklistDone: number;
+  checklistTotal: number;
   comments: Comment[];
   releaseId?: string;
   componentId?: string;
@@ -171,6 +174,13 @@ export interface Component {
   projectKey: string;
   name: string;
   lead?: Person;
+}
+
+/** One checklist item (B11), mirroring `ChecklistItemView` in lib/issues/types. */
+export interface ChecklistItem {
+  id: string;
+  label: string;
+  done: boolean;
 }
 
 export interface Worklog {

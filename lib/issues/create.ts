@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import { issueChecklistItems as CI, issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { fireIssueCreated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
@@ -114,6 +114,12 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     if (effectiveInput.assigneeId) watcherReasons.set(effectiveInput.assigneeId, "assignee");
     watcherReasons.set(ctx.userId, "reporter");
     await tx.insert(IW).values([...watcherReasons.entries()].map(([userId, reason]) => ({ issueId: issue.id, userId, reason })));
+    // Checklist items seeded at creation (B11); ranks fix the given order.
+    let checklistRank: string | null = null;
+    for (const item of input.checklist ?? []) {
+      checklistRank = rankBetween(checklistRank, null);
+      await tx.insert(CI).values({ issueId: issue.id, label: item.label, done: item.done ?? false, rank: checklistRank });
+    }
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
     return formatIssueKey(project.key, issue.number);
   });

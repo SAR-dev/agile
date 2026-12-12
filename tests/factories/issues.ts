@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issueEvents, issueLabels, issueLinks, issues, issueWatchers } from "@/db/schema/issues";
+import { issueChecklistItems, issueEvents, issueLabels, issueLinks, issues, issueWatchers } from "@/db/schema/issues";
 import { labels, projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { rankBetween } from "@/lib/rank";
@@ -110,6 +110,20 @@ export async function createIssueLink(input: {
 export async function createWatcher(input: { issueId: string; userId?: string }) {
   const userId = input.userId ?? (await createUser()).id;
   const [row] = await db.insert(issueWatchers).values({ issueId: input.issueId, userId }).onConflictDoNothing().returning();
+  return row;
+}
+
+export async function createChecklistItem(input: { issueId: string; label?: string; done?: boolean; rank?: string }) {
+  const [row] = await db
+    .insert(issueChecklistItems)
+    .values({
+      issueId: input.issueId,
+      label: input.label ?? `step-${suffix()}`,
+      done: input.done ?? false,
+      rank: input.rank ?? rankBetween(null, null),
+    })
+    .returning();
+  if (!row) throw new Error("Could not create test checklist item");
   return row;
 }
 

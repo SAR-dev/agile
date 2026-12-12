@@ -90,6 +90,10 @@ describe("GET /api/mock/[...path]", () => {
       expect.objectContaining({ name: "login-flow.png", attachedTo: "ENG-42" }),
     ]);
     expect(await data(["workspaces", "demo", "issue", "ENG-999", "attachments"])).toEqual([]);
+    const checklists = (await data(["workspaces", "demo", "issue", "ENG-42", "checklists"])) as { label: string; done: boolean }[];
+    expect(checklists).toHaveLength(3);
+    expect(checklists[0]?.done).toBe(true);
+    expect(await data(["workspaces", "demo", "issue", "ENG-999", "checklists"])).toEqual([]);
     const watchers = (await data(["workspaces", "demo", "issue", "ENG-42", "watchers"])) as { name: string }[];
     expect(watchers.map((watcher) => watcher.name)).toContain("Ana Novak");
     expect(await data(["workspaces", "demo", "issue", "ENG-999", "watchers"])).toEqual([]);

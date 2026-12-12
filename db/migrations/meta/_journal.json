@@ -316,6 +316,13 @@
       "when": 1797038751217,
       "tag": "0044_watch_reasons",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797040607796,
+      "tag": "0045_issue_checklists",
+      "breakpoints": true
     }
   ]
 }

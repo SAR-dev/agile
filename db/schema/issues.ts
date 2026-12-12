@@ -206,6 +206,28 @@ export const worklogs = pgTable(
   (t) => [index("worklogs_issue_idx").on(t.issueId), index("worklogs_user_idx").on(t.userId)],
 );
 
+/**
+ * Structured checklist items on an issue (B11): acceptance criteria /
+ * definition of done, distinct from subtasks. Hard-deleted on removal (the
+ * `checklist_changed` event keeps the label in history); cascades with the
+ * issue row. `rank` is the fractional index that fixes display order.
+ */
+export const issueChecklistItems = pgTable(
+  "issue_checklist_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    done: boolean("done").notNull().default(false),
+    rank: rankText("rank"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("issue_checklist_items_issue_rank_idx").on(t.issueId, t.rank)],
+);
+
 /** Custom field values, one row per (issue, field); `value` is typed JSON per field kind. */
 export const issueFieldValues = pgTable(
   "issue_field_values",

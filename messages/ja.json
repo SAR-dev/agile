@@ -1385,7 +1385,15 @@
     "bulkTrue": "はい",
     "bulkFalse": "いいえ",
     "bulkMoveToSprint": "スプリントへ移動",
-    "triageLink": "トリアージ ({count})"
+    "triageLink": "トリアージ ({count})",
+    "checklistItemAdded": "チェックリストの項目を追加しました",
+    "checklistItemRemoved": "チェックリストの項目を削除しました",
+    "activityChecklistAdded": "チェックリストの項目「{label}」を追加しました",
+    "activityChecklistRemoved": "チェックリストの項目「{label}」を削除しました",
+    "activityChecklistChanged": "チェックリストの項目「{label}」を変更しました",
+    "activityChecklistDone": "チェックリストの項目「{label}」を完了にしました",
+    "activityChecklistUndone": "チェックリストの項目「{label}」を未完了に戻しました",
+    "activityChecklistMoved": "チェックリストの項目「{label}」を移動しました"
   },
   "landing": {
     "metadata": {
@@ -1926,7 +1934,8 @@
     "exportCsv": "CSVをエクスポート",
     "exportTruncated": "読み込み済みの{shown}件をエクスポートしました（フィルターには合計{total}件が一致します）。",
     "chipWatching": "見守り中",
-    "savedWatching": "見守り中"
+    "savedWatching": "見守り中",
+    "columnChecklist": "チェックリスト"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",

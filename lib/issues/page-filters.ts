@@ -82,6 +82,8 @@ export function toIssueListRow(issue: IssueSummary, locale: string) {
     dueDate: issue.dueDate,
     childDone: issue.childDone,
     childTotal: issue.childTotal,
+    checklistDone: issue.checklistDone,
+    checklistTotal: issue.checklistTotal,
     blocked: issue.blocked,
   };
 }

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
+import { ChecklistProgressChip } from "@/components/issues/checklist";
 import { LabelChip } from "@/components/issues/label-color-picker";
 import { toPriority } from "@/components/issues/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -78,6 +79,7 @@ export function IssuesTable({
           {show("Component") ? <TableHead>{t("columnComponent")}</TableHead> : null}
           {show("Points") ? <TableHead>{t("columnPoints")}</TableHead> : null}
           {show("Labels") ? <TableHead>{t("columnLabels")}</TableHead> : null}
+          {show("Checklist") ? <TableHead>{t("columnChecklist")}</TableHead> : null}
           {show("Updated") ? <TableHead>{t("columnUpdated")}</TableHead> : null}
         </TableRow>
       </TableHeader>
@@ -167,6 +169,15 @@ export function IssuesTable({
                     ))}
                     {issue.labels.length > 1 ? <Lozenge>+{issue.labels.length - 1}</Lozenge> : null}
                   </span>
+                </TableCell>
+              ) : null}
+              {show("Checklist") ? (
+                <TableCell>
+                  {issue.checklistTotal > 0 ? (
+                    <ChecklistProgressChip done={issue.checklistDone} total={issue.checklistTotal} />
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </TableCell>
               ) : null}
               {show("Updated") ? <TableCell className="text-xs text-muted-foreground">{issue.updatedAt}</TableCell> : null}

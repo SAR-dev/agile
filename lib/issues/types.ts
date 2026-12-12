@@ -19,6 +19,8 @@ export type Person = { id: string; name: string };
 export type WatchReason = "reporter" | "assignee" | "mentioned" | "commenter" | "manual";
 export type WatcherPerson = Person & { reason: WatchReason };
 export type Label = { id: string; name: string; color: string };
+/** One checklist item on an issue (B11); mirrors `issue_checklist_items`. */
+export type ChecklistItemView = { id: string; label: string; done: boolean };
 export type Change = { type: EventType; payload: Record<string, unknown> };
 
 export const LIST = {
@@ -138,6 +140,9 @@ type Meta = {
   /** Summed estimates of direct children (done children separately). */
   childPoints: number;
   childDonePoints: number;
+  /** Checklist rollup (B11): done items / total items on this issue. */
+  checklistDone: number;
+  checklistTotal: number;
   blocked: boolean;
 };
 type Extra = {
@@ -152,6 +157,8 @@ type Extra = {
   parentKey: string | null;
   watchers: WatcherPerson[];
   watching: boolean;
+  /** Checklist items in display order (B11, detail views only). */
+  checklist: ChecklistItemView[];
   events: IssueEvent[];
   children: IssueSummary[];
   linked: { type: string; issue: IssueSummary }[];

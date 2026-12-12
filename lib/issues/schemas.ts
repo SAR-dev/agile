@@ -36,9 +36,20 @@ const issueFields = z.object({
   expectedUpdatedAt: z.iso.datetime().optional(),
 });
 
-export const createIssueSchema = scope
-  .extend({ projectKey: projectKeySchema })
-  .extend(issueFields.partial().extend({ title: issueFields.shape.title, watcherIds: z.array(z.uuid()).max(50).optional() }).shape);
+/** One checklist item supplied at creation (B11/B3): label plus optional done state. */
+export const checklistItemInputSchema = z.object({
+  label: z.string().trim().min(1).max(500),
+  done: z.boolean().optional(),
+});
+
+export const createIssueSchema = scope.extend({ projectKey: projectKeySchema }).extend(
+  issueFields.partial().extend({
+    title: issueFields.shape.title,
+    watcherIds: z.array(z.uuid()).max(50).optional(),
+    /** Checklist items seeded at creation (B11); templates (B3) reuse this. */
+    checklist: z.array(checklistItemInputSchema).max(100).optional(),
+  }).shape,
+);
 
 export const updateIssueSchema = keyScope.extend(issueFields.partial().shape);
 
@@ -100,6 +111,12 @@ export type SavedFilterInput = z.infer<typeof saveSavedFilterSchema>;
 
 export const deleteSavedFilterSchema = scope.extend({ id: z.uuid() });
 export const setSavedFilterSharedSchema = scope.extend({ id: z.uuid(), shared: z.boolean() });
+
+export const addChecklistItemSchema = keyScope.extend({ label: checklistItemInputSchema.shape.label });
+export const renameChecklistItemSchema = keyScope.extend({ itemId: z.uuid(), label: checklistItemInputSchema.shape.label });
+export const setChecklistItemDoneSchema = keyScope.extend({ itemId: z.uuid(), done: z.boolean() });
+export const removeChecklistItemSchema = keyScope.extend({ itemId: z.uuid() });
+export const moveChecklistItemSchema = keyScope.extend({ itemId: z.uuid(), direction: z.enum(["up", "down"]) });
 
 export const addWorklogSchema = keyScope.extend({
   minutes: z.number().int().min(1).max(60000),

@@ -52,6 +52,8 @@ export type IssueRow = {
   dueDate: string | null;
   childDone: number;
   childTotal: number;
+  checklistDone: number;
+  checklistTotal: number;
   blocked: boolean;
 };
 
@@ -82,7 +84,21 @@ type Props = {
   parentOptions: ParentOption[];
 };
 
-const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Release", "Component", "Points", "Labels", "Updated"];
+const COLUMNS = [
+  "Key",
+  "Title",
+  "Type",
+  "Status",
+  "Priority",
+  "Assignee",
+  "Sprint",
+  "Release",
+  "Component",
+  "Points",
+  "Labels",
+  "Checklist",
+  "Updated",
+];
 
 /** FilterBar sort labels <-> server sort keys (A2b). */
 const SORT_LABELS: Record<IssueSort, string> = {
@@ -210,6 +226,7 @@ export function IssuesContent({
     Component: t("columnComponent"),
     Points: t("columnPoints"),
     Labels: t("columnLabels"),
+    Checklist: t("columnChecklist"),
     Updated: t("columnUpdated"),
   };
   const columnLabel = (column: string) => columnLabels[column] ?? column;

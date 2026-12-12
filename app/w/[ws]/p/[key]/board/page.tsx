@@ -71,6 +71,8 @@ function toView(issue: IssueSummary, labels: { untitled: string; unassigned: str
     labels: labelNames,
     epicTitle: str(r.epicTitle) || str(row(r.epic).title) || str(r.epic),
     blocked: r.blocked === true || count(r.blockedBy ?? r.blockedByCount) > 0,
+    checklistDone: issue.checklistDone,
+    checklistTotal: issue.checklistTotal,
     rank: str(r.rank) || null,
   };
 }
