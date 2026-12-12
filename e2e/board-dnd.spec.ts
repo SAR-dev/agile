@@ -137,3 +137,53 @@ test("F5: keyboard drag reorders a card within its column and persists", async (
   await expect(column(page, "To do").locator('[data-slot="sortable-board-card"]').filter({ hasText: titleB })).toBeVisible();
   expect(await relativeOrder()).toBe(-before);
 });
+
+test("F6: keyboard drag moves a card across columns and persists", async ({ page }) => {
+  const title = `Kb cross ${Date.now()}`;
+  const key = await createIssueWithKeyboard(page, title);
+  await page.goto("/w/demo/p/DEMO/board");
+  await page.waitForLoadState("networkidle");
+
+  const grip = column(page, "To do").getByRole("button", { name: `Drag ${title}` });
+  await expect(grip).toBeVisible();
+  await grip.focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(350);
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Space");
+
+  await expect(page.getByText(`${key} moved to In progress`)).toBeVisible({ timeout: 10_000 });
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(column(page, "In progress").locator('[data-slot="issue-card"]').filter({ hasText: title })).toBeVisible();
+});
+
+test("F7: keyboard drag reorders a backlog row and persists", async ({ page }) => {
+  const key = await createIssueWithKeyboard(page, `Kb backlog ${Date.now()}`);
+  await page.goto("/w/demo/p/DEMO/backlog");
+  await page.waitForLoadState("networkidle");
+
+  const rows = page.locator('[data-slot="backlog-row"]');
+  const before = (await rows.allTextContents()).findIndex((text) => text.includes(key));
+  expect(before).toBeGreaterThanOrEqual(0);
+
+  const grip = page.getByRole("button", { name: `Drag ${key}` });
+  await grip.scrollIntoViewIfNeeded();
+  await grip.focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(350);
+  // Two presses: the first moves `over` onto the next row, the second settles
+  // the translated rect (32px rows under closestCorners need the extra step).
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Space");
+  await expect(page.getByText(/moved/i).first()).toBeVisible({ timeout: 10_000 });
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const after = (await page.locator('[data-slot="backlog-row"]').allTextContents()).findIndex((text) => text.includes(key));
+  expect(after).toBe(before + 1);
+});

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { authenticator } from "otplib";
 import { Client } from "pg";
 import { encryptAiKey } from "../lib/ai/secret";
@@ -138,6 +139,40 @@ export async function deleteProjectMember(email: string, projectKey = "DEMO"): P
   });
 }
 
+/**
+ * Seed an API token owned by a user (tokens are workspace-owner managed in
+ * the UI, so a plain member cannot mint one through the browser). Mirrors
+ * mintToken in lib/api/tokens.ts; returns the plaintext shown once.
+ */
+export async function createApiTokenForUser(
+  email: string,
+  name: string,
+  scopes: ("read" | "write")[] = ["read", "write"],
+  slug = "demo",
+): Promise<string> {
+  const plain = `agt_${randomBytes(32).toString("base64url")}`;
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO api_tokens (workspace_id, name, token_hash, token_prefix, scopes, created_by)
+       SELECT w.id, $2, $3, $4, $5, u.id FROM workspaces w JOIN users u ON u.email = $1
+       WHERE w.slug = $6`,
+      [email, name, sha256Hex(plain), plain.slice(0, 12), scopes, slug],
+    );
+  });
+  return plain;
+}
+
+/** Set a user's notification timezone (digest-hour seeding). */
+export async function setUserTimezone(email: string, timezone: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      `INSERT INTO user_settings (user_id, timezone) SELECT id, $2 FROM users WHERE email = $1
+       ON CONFLICT (user_id) DO UPDATE SET timezone = EXCLUDED.timezone`,
+      [email, timezone],
+    );
+  });
+}
+
 /** Enable 2FA for a regular user without going through their browser session. */
 export async function enableTotpForUser(email: string): Promise<string> {
   const secret = authenticator.generateSecret();
@@ -231,6 +266,17 @@ export async function countPageNotifications(email: string, type: string, pageId
       `SELECT count(*)::text AS n FROM notifications n JOIN users u ON u.id = n.user_id
        WHERE u.email = $1 AND n.type = $2 AND n.page_id = $3`,
       [email, type, pageId],
+    );
+    return Number(rows.rows[0]?.n ?? 0);
+  });
+}
+
+/** Notifications of one type for one recipient (digest pending-row polls). */
+export async function countUserNotifications(email: string, type: string): Promise<number> {
+  return withDb(async (client) => {
+    const rows = await client.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = $1 AND n.type = $2",
+      [email, type],
     );
     return Number(rows.rows[0]?.n ?? 0);
   });

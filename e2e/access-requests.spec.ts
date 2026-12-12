@@ -18,6 +18,10 @@ async function createProject(page: Page, name: string, key: string, preset?: str
     await dialog.locator("#project-role-preset").click();
     await page.getByRole("option", { name: preset }).click();
   }
+  // Pin the lead explicitly: the dialog default is the alphabetically first
+  // workspace member, which accumulated e2e users can pre-empt.
+  await dialog.locator("#project-lead").click();
+  await page.getByRole("option", { name: "Demo Member", exact: true }).click();
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Project created")).toBeVisible();
 }
@@ -52,7 +56,7 @@ test("E10: an unlisted member requests access, a lead approves in settings, and 
   test.setTimeout(150_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
-  const key = `A${stamp.toString().slice(-5)}`;
+  const key = `A${stamp.toString().slice(-9)}`;
   const name = `Access project ${stamp}`;
   await createProject(page, name, key);
   await restrictToMember(page, key);
@@ -90,7 +94,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
   test.setTimeout(150_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
-  const key = `D${stamp.toString().slice(-5)}`;
+  const key = `D${stamp.toString().slice(-9)}`;
   await createProject(page, `Deny project ${stamp}`, key);
   await restrictToMember(page, key);
 
@@ -132,7 +136,7 @@ test("E10: denying a request reopens the gate for a fresh request; listed non-le
 test("E4: presets in settings rewrite member rows (Stakeholders → Core team → Open)", async ({ page }) => {
   test.setTimeout(150_000);
   const stamp = Date.now();
-  const key = `S${stamp.toString().slice(-5)}`;
+  const key = `S${stamp.toString().slice(-9)}`;
   await createProject(page, `Preset project ${stamp}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);
@@ -164,7 +168,7 @@ test("E4: presets in settings rewrite member rows (Stakeholders → Core team �
 
 test("E9: bulk add reports applied, unknown, duplicate and invalid rows without inviting anyone", async ({ page }) => {
   const stamp = Date.now();
-  const key = `B${stamp.toString().slice(-5)}`;
+  const key = `B${stamp.toString().slice(-9)}`;
   await createProject(page, `Bulk project ${stamp}`, key);
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);
@@ -188,7 +192,7 @@ test("E4: creating a project with the Core team preset restricts it immediately"
   test.setTimeout(150_000);
   const url = baseURL ?? "http://localhost:4000";
   const stamp = Date.now();
-  const key = `C${stamp.toString().slice(-5)}`;
+  const key = `C${stamp.toString().slice(-9)}`;
   await createProject(page, `Core project ${stamp}`, key, "Core team");
 
   await gotoReady(page, `/w/demo/p/${key}/settings`);

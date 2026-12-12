@@ -7,7 +7,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test("D17: restricting a project to listed viewers hides it from unlisted members", async ({ page, context, baseURL }) => {
   const stamp = Date.now();
-  const key = `R${stamp.toString().slice(-5)}`;
+  const key = `R${stamp.toString().slice(-9)}`;
 
   // Create a scratch project as the owner.
   await page.goto("/w/demo/projects");
@@ -47,7 +47,7 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
 
 test("starring a project persists across reload (projects list)", async ({ page }) => {
   const stamp = Date.now();
-  const key = `S${stamp.toString().slice(-5)}`;
+  const key = `S${stamp.toString().slice(-9)}`;
   const name = `Star me ${stamp}`;
   await page.goto("/w/demo/projects");
   await page.getByRole("button", { name: "Create project" }).click();
