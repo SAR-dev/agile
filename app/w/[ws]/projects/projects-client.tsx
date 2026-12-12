@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { createProjectAction, toggleStarAction } from "@/app/actions/projects";
+import { createProjectAction, createProjectTemplateAction, deleteProjectTemplateAction, toggleStarAction } from "@/app/actions/projects";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,10 @@ import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { ProjectTemplateView } from "@/lib/projects/templates";
 import { cn } from "@/lib/utils";
+
+const NO_TEMPLATE = "__none__";
 
 type ProjectRow = {
   id: string;
@@ -42,12 +45,15 @@ export function ProjectsClient({
   role,
   base,
   workspaceId,
+  templates = [],
 }: {
   rows: ProjectRow[];
   leads: { id: string; name: string }[];
   role: "owner" | "member";
   base: string;
   workspaceId: string;
+  /** Project templates (D5) offered in the create dialog and listed below. */
+  templates?: ProjectTemplateView[];
 }) {
   const router = useRouter();
   const t = useTranslations("projects");
@@ -59,6 +65,9 @@ export function ProjectsClient({
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
   const [leadId, setLeadId] = useState(leads[0]?.id ?? "");
+  const [templateId, setTemplateId] = useState(NO_TEMPLATE);
+  const [templateName, setTemplateName] = useState("");
+  const [templateSource, setTemplateSource] = useState(rows.find((row) => !row.archived)?.key ?? "");
 
   const visible = rows.filter((row) => showArchived || !row.archived);
 
@@ -77,7 +86,13 @@ export function ProjectsClient({
     event.preventDefault();
     const projectName = name.trim();
     const projectKey = key.trim().toUpperCase();
-    const result = await createProjectAction({ workspaceId, key: projectKey, name: projectName, leadId: leadId || null });
+    const result = await createProjectAction({
+      workspaceId,
+      key: projectKey,
+      name: projectName,
+      leadId: leadId || null,
+      ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
+    });
     if (!result.ok) {
       toast.error(result.error.message);
       return;
@@ -85,7 +100,30 @@ export function ProjectsClient({
     toast.success(t("created"), { description: `${result.data.name} (${result.data.key})` });
     setName("");
     setKey("");
+    setTemplateId(NO_TEMPLATE);
     setDialogOpen(false);
+    router.refresh();
+  }
+
+  async function saveTemplate() {
+    if (!templateName.trim() || !templateSource) return;
+    const result = await createProjectTemplateAction({ workspaceId, name: templateName.trim(), sourceProjectKey: templateSource });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setTemplateName("");
+    toast.success(t("templateCreated"));
+    router.refresh();
+  }
+
+  async function removeTemplate(template: ProjectTemplateView) {
+    const result = await deleteProjectTemplateAction({ workspaceId, templateId: template.id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(t("templateDeleted"));
     router.refresh();
   }
 
@@ -122,6 +160,24 @@ export function ProjectsClient({
                       <Label htmlFor="project-key">{t("key")}</Label>
                       <Input id="project-key" value={key} onChange={(event) => setKey(event.target.value)} maxLength={10} required />
                     </div>
+                    {templates.length > 0 ? (
+                      <div className="grid gap-1">
+                        <Label htmlFor="project-template">{t("startFromTemplate")}</Label>
+                        <Select value={templateId} onValueChange={setTemplateId}>
+                          <SelectTrigger id="project-template">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={NO_TEMPLATE}>{t("noTemplate")}</SelectItem>
+                            {templates.map((template) => (
+                              <SelectItem key={template.id} value={template.id}>
+                                {template.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : null}
                     <div className="grid gap-1">
                       <Label htmlFor="project-lead">{t("lead")}</Label>
                       <Select value={leadId} onValueChange={setLeadId}>
@@ -228,6 +284,82 @@ export function ProjectsClient({
           </Table>
         </div>
       )}
+
+      <section className="rounded-lg border border-border bg-card p-4">
+        <h2 className="text-base font-semibold">{t("projectTemplatesTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("projectTemplatesHint")}</p>
+        {templates.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">{t("noProjectTemplates")}</p>
+        ) : (
+          <div className="mt-3 divide-y divide-border rounded-lg border border-border">
+            {templates.map((template) => (
+              <div key={template.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <span className="text-sm font-medium">{template.name}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t("templateCounts", {
+                    fields: template.fieldCount,
+                    labels: template.labelCount,
+                    components: template.componentCount,
+                    releases: template.releaseCount,
+                    spaces: template.spaceCount,
+                  })}
+                </span>
+                {role === "owner" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="ml-auto text-destructive"
+                    onClick={() => void removeTemplate(template)}
+                  >
+                    {t("deleteTemplate")}
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+        {role === "owner" && rows.some((row) => !row.archived) ? (
+          <div className="mt-4 flex flex-wrap items-end gap-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-template-name">{t("templateName")}</Label>
+              <Input
+                id="new-template-name"
+                value={templateName}
+                maxLength={80}
+                onChange={(event) => setTemplateName(event.target.value)}
+                className="w-44"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="template-source">{t("templateSource")}</Label>
+              <Select value={templateSource} onValueChange={setTemplateSource}>
+                <SelectTrigger id="template-source" className="w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {rows
+                    .filter((row) => !row.archived)
+                    .map((row) => (
+                      <SelectItem key={row.key} value={row.key}>
+                        [{row.key}] {row.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={!templateName.trim() || !templateSource}
+              onClick={() => void saveTemplate()}
+            >
+              <Plus className="size-4" /> {t("saveAsTemplate")}
+            </Button>
+          </div>
+        ) : null}
+      </section>
     </main>
   );
 }

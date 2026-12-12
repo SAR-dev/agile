@@ -1789,7 +1789,19 @@
     "created": "プロジェクトを作成しました",
     "sprintProgressAria": "{name}のスプリント進捗",
     "sprintPoints": "{done}/{total}ポイント",
-    "noActiveSprint": "アクティブなスプリントはありません"
+    "noActiveSprint": "アクティブなスプリントはありません",
+    "startFromTemplate": "テンプレートから開始",
+    "noTemplate": "テンプレートなし",
+    "projectTemplatesTitle": "プロジェクトテンプレート",
+    "projectTemplatesHint": "プロジェクトの構成（カスタムフィールド、ラベル、コンポーネント、計画中のリリース、Wikiスペース）を保存し、作成ダイアログから新しいプロジェクトへ複製できます。キーが既に存在するスペースはスキップされます。",
+    "noProjectTemplates": "プロジェクトテンプレートはまだありません。",
+    "templateCounts": "フィールド {fields} · ラベル {labels} · コンポーネント {components} · リリース {releases} · スペース {spaces}",
+    "templateName": "テンプレート名",
+    "templateSource": "保存元のプロジェクト",
+    "saveAsTemplate": "テンプレートとして保存",
+    "templateCreated": "プロジェクトテンプレートを保存しました",
+    "templateDeleted": "プロジェクトテンプレートを削除しました",
+    "deleteTemplate": "削除"
   },
   "sprints": {
     "sprintCount": "{count}件のスプリント",

@@ -7,6 +7,7 @@ import type {
   IssueTypeDef,
   ProjectFieldDef,
   ProjectMember,
+  ProjectTemplate,
   Release,
   SavedFilter,
   WebhookDelivery,
@@ -159,6 +160,21 @@ export const BASELINES: Baseline[] = [
     name: "Monday scope",
     itemCount: 3,
     createdAt: "2026-12-07T09:00:00Z",
+  },
+];
+
+/** Project templates (D5) per workspace. */
+export const PROJECT_TEMPLATES: ProjectTemplate[] = [
+  {
+    id: "pt-1",
+    workspaceId: "ws-acme",
+    name: "Standard project",
+    fieldCount: 2,
+    labelCount: 3,
+    componentCount: 2,
+    releaseCount: 1,
+    spaceCount: 1,
+    createdAt: "2026-11-20T09:00:00Z",
   },
 ];
 

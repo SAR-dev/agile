@@ -207,6 +207,19 @@ export interface Baseline {
   createdAt: string;
 }
 
+/** Project template (D5), mirroring `ProjectTemplateView` in lib/projects/templates. */
+export interface ProjectTemplate {
+  id: string;
+  workspaceId: string;
+  name: string;
+  fieldCount: number;
+  labelCount: number;
+  componentCount: number;
+  releaseCount: number;
+  spaceCount: number;
+  createdAt: string;
+}
+
 export interface Worklog {
   id: string;
   issueId: string;

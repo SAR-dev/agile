@@ -1789,7 +1789,19 @@
     "created": "Project created",
     "sprintProgressAria": "{name} sprint progress",
     "sprintPoints": "{done}/{total} pts",
-    "noActiveSprint": "No active sprint"
+    "noActiveSprint": "No active sprint",
+    "startFromTemplate": "Start from template",
+    "noTemplate": "No template",
+    "projectTemplatesTitle": "Project templates",
+    "projectTemplatesHint": "Save a project's structure — custom fields, labels, components, planned releases and wiki spaces — and clone it into new projects from the create dialog. Spaces whose key already exists in the workspace are skipped.",
+    "noProjectTemplates": "No project templates yet.",
+    "templateCounts": "{fields} fields · {labels} labels · {components} components · {releases} releases · {spaces} spaces",
+    "templateName": "Template name",
+    "templateSource": "Save from project",
+    "saveAsTemplate": "Save as template",
+    "templateCreated": "Project template saved",
+    "templateDeleted": "Project template deleted",
+    "deleteTemplate": "Delete"
   },
   "sprints": {
     "sprintCount": "{count, plural, one {# sprint} other {# sprints}}",

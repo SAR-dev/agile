@@ -351,6 +351,13 @@
       "when": 1797042898815,
       "tag": "0049_baselines",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797043212555,
+      "tag": "0050_project_templates",
+      "breakpoints": true
     }
   ]
 }

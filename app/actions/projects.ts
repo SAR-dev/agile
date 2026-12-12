@@ -20,8 +20,10 @@ import {
   createFieldSchema,
   createLabelSchema,
   createProjectSchema,
+  createProjectTemplateSchema,
   createReleaseSchema,
   deleteLabelSchema,
+  deleteProjectTemplateSchema,
   fieldTargetSchema,
   renameLabelSchema,
   reorderFieldsSchema,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
 import { getScoped } from "@/lib/projects/service";
+import { createProjectTemplate, deleteProjectTemplate, type ProjectTemplateView } from "@/lib/projects/templates";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -48,6 +51,28 @@ export async function createProjectAction(input: unknown): Promise<ActionResult<
     const project = await service.create(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return project;
+  });
+}
+
+/** Save a project's structure as a reusable template (D5). */
+export async function createProjectTemplateAction(input: unknown): Promise<ActionResult<ProjectTemplateView>> {
+  return runAction(async () => {
+    const data = createProjectTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createProjectTemplate(ctx, data.workspaceId, data.name, data.sourceProjectKey);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
+/** Delete a project template (D5). */
+export async function deleteProjectTemplateAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = deleteProjectTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const removed = await deleteProjectTemplate(ctx, data.workspaceId, data.templateId);
+    refreshWorkspacePages();
+    return removed;
   });
 }
 

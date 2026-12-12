@@ -9,6 +9,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx, can, type ProjectRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { applyProjectTemplate } from "./templates";
 
 export type ProjectRow = typeof projects.$inferSelect;
 export type LabelRow = typeof labels.$inferSelect;
@@ -160,7 +161,7 @@ async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promis
 export async function create(
   ctx: Ctx,
   workspaceId: string,
-  input: { key: string; name: string; description?: string | null; leadId?: string | null },
+  input: { key: string; name: string; description?: string | null; leadId?: string | null; templateId?: string | null },
 ) {
   assertCan(ctx, "project:create", { workspaceId });
   if (!validKey(input.key)) throw new ValidationError("Invalid project key", { key: "format" });
@@ -178,6 +179,11 @@ export async function create(
       .returning();
     if (!created) throw new NotFoundError("Project could not be created");
     if (input.leadId) await upsertLeadRole(tx, created.id, input.leadId);
+    // Project templates (D5): clone the template's structure in the same tx,
+    // so an unknown template_id leaves no half-created project behind.
+    if (input.templateId) {
+      await applyProjectTemplate(tx, workspaceId, created.id, input.templateId, ctx.userId);
+    }
     return created;
   });
   return row;

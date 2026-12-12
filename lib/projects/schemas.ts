@@ -12,6 +12,19 @@ export const createProjectSchema = projectScope.extend({
   name: z.string().min(1).max(120),
   description: z.string().max(2000).optional(),
   leadId: z.uuid().nullable().optional(),
+  /** Start from a project template's structure (D5). */
+  templateId: z.uuid().nullable().optional(),
+});
+
+export const createProjectTemplateSchema = z.object({
+  workspaceId: z.uuid(),
+  name: z.string().trim().min(1).max(80),
+  sourceProjectKey: projectKeySchema,
+});
+
+export const deleteProjectTemplateSchema = z.object({
+  workspaceId: z.uuid(),
+  templateId: z.uuid(),
 });
 
 export const updateProjectSchema = projectScope.extend({

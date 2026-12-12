@@ -122,6 +122,39 @@ export const projectComponents = pgTable(
   (t) => [unique("project_components_project_name_uq").on(t.projectId, t.name), index("project_components_project_idx").on(t.projectId)],
 );
 
+/** The clonable structure captured by a project template (D5). */
+export type ProjectTemplateStructure = {
+  fields: { key: string; label: string; kind: string; required: boolean; options: string[] | null }[];
+  labels: { name: string; color: string }[];
+  components: { name: string; leadId: string | null }[];
+  releases: { name: string; state: string; startDate: string | null; releaseDate: string | null }[];
+  spaces: { key: string; name: string; description: string | null; defaultAccess: string }[];
+};
+
+/**
+ * Workspace project templates (D5): a named snapshot of one project's
+ * structure (fields, labels, components, release skeleton and workspace
+ * spaces) applied when a new project is created from it. Spaces are
+ * workspace-owned, so on apply a space is created only when its key is free.
+ */
+export const projectTemplates = pgTable(
+  "project_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    structure: jsonb("structure").$type<ProjectTemplateStructure>().notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("project_templates_workspace_name_uq").on(t.workspaceId, t.name)],
+);
+
 export type TemplateChecklistItem = { label: string; done: boolean };
 export type TemplateSubtask = { title: string; checklist: TemplateChecklistItem[] };
 

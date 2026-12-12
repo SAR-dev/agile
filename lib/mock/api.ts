@@ -20,6 +20,7 @@ import {
   ISSUE_TYPES,
   PROJECT_FIELDS,
   PROJECT_MEMBERS,
+  PROJECT_TEMPLATES,
   RELEASES,
   SAVED_FILTERS,
   STATUSES,
@@ -52,6 +53,7 @@ import type {
   ProjectFieldDef,
   ProjectLabel,
   ProjectMember,
+  ProjectTemplate,
   Release,
   SavedFilter,
   Session,
@@ -98,6 +100,9 @@ export const mockApi = {
   currentUser: async (): Promise<Person> => CURRENT_USER,
 
   workspaces: async (): Promise<Workspace[]> => WORKSPACES,
+
+  /** Project templates of the workspace (D5). */
+  projectTemplates: async (workspaceId: string): Promise<ProjectTemplate[]> => byWorkspace(PROJECT_TEMPLATES, workspaceId),
 
   workspace: async (slug: string): Promise<Workspace | undefined> => {
     const base = WORKSPACES.find((item) => item.slug === (SLUG_ALIASES[slug] ?? slug));
