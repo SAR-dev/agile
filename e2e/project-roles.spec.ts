@@ -44,3 +44,31 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(`Restricted ${stamp}`)).toHaveCount(0);
 });
+
+test("starring a project persists across reload (projects list)", async ({ page }) => {
+  const stamp = Date.now();
+  const key = `S${stamp.toString().slice(-5)}`;
+  const name = `Star me ${stamp}`;
+  await page.goto("/w/demo/projects");
+  await page.getByRole("button", { name: "Create project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create project" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByLabel("Key").fill(key);
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText("Project created")).toBeVisible();
+
+  await page.goto("/w/demo/projects");
+  await page.waitForLoadState("networkidle");
+  const starButton = page.getByRole("button", { name: new RegExp(`Star ${name}`) });
+  await expect(starButton).toBeVisible();
+  await starButton.click();
+  await expect(page.getByRole("button", { name: new RegExp(`Unstar ${name}`) })).toBeVisible();
+
+  // Regression: the list page used to hardcode starred:false, so a reload unstarred everything.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: new RegExp(`Unstar ${name}`) })).toBeVisible();
+
+  await page.getByRole("button", { name: new RegExp(`Unstar ${name}`) }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`Star ${name}`) })).toBeVisible();
+});

@@ -191,3 +191,45 @@ test("pasting a bare URL inserts a link embed card that publishes", async ({ pag
     ogServer.close();
   }
 });
+
+test("A7: Save as template in the editor, then Insert template into a blank page", async ({ page }) => {
+  const stamp = Date.now();
+  const marker = `template body ${stamp}`;
+  const templateName = `E2E template ${stamp}`;
+
+  const createBlank = async (title: string) => {
+    await gotoReady(page, "/w/demo/wiki/DOCS");
+    await page.getByRole("button", { name: "Create page" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Create a page" });
+    await dialog.getByLabel("Name").fill(title);
+    await dialog.getByRole("button", { name: "Create page" }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+    await gotoReady(page, page.url());
+  };
+
+  await createBlank(`Template source ${stamp}`);
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.type(marker);
+
+  await page.getByRole("button", { name: "Save as template" }).click();
+  const saveDialog = page.getByRole("dialog", { name: "Save as template" });
+  await saveDialog.getByLabel("Template name").fill(templateName);
+  await saveDialog.getByRole("button", { name: "Save as template" }).click();
+  await expect(page.getByText("Template saved")).toBeVisible();
+
+  await page.getByRole("button", { name: "Publish" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+  await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
+
+  await createBlank(`Template target ${stamp}`);
+  await page.getByRole("button", { name: "Insert template" }).click();
+  const insertDialog = page.getByRole("dialog", { name: "Insert template" });
+  await insertDialog.getByRole("button", { name: new RegExp(templateName) }).click();
+  await insertDialog.getByRole("button", { name: "Insert", exact: true }).click();
+  await expect(page.locator(".ProseMirror")).toContainText(marker);
+
+  await page.getByRole("button", { name: "Publish" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Publish" }).click();
+  await expect(page).not.toHaveURL(/\/edit$/, { timeout: 15_000 });
+  await expect(page.locator(".wiki-prose")).toContainText(marker);
+});
