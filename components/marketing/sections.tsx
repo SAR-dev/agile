@@ -22,6 +22,7 @@ import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { BoardGraphic, SearchGraphic, SprintGraphic, WikiGraphic } from "./feature-graphics";
 import { AccessPreview, PlanPreview, PlatformPreview, StackPreview } from "./previews";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
@@ -40,12 +41,16 @@ function SectionHeading({ id, eyebrow, title, children }: { id: string; eyebrow:
   );
 }
 
+/** Featured features carry a decorative mini-graphic (see feature-graphics.tsx). */
+const FEATURED_FEATURES: { icon: React.ComponentType<{ className?: string }>; key: FeatureKey; graphic: React.ComponentType }[] = [
+  { icon: KanbanSquare, key: "board", graphic: BoardGraphic },
+  { icon: ListTodo, key: "backlog", graphic: SprintGraphic },
+  { icon: BookOpen, key: "wiki", graphic: WikiGraphic },
+  { icon: Search, key: "search", graphic: SearchGraphic },
+];
+
 const FEATURES: { icon: React.ComponentType<{ className?: string }>; key: FeatureKey }[] = [
-  { icon: KanbanSquare, key: "board" },
-  { icon: ListTodo, key: "backlog" },
-  { icon: BookOpen, key: "wiki" },
   { icon: Timer, key: "issues" },
-  { icon: Search, key: "search" },
   { icon: Bell, key: "notifications" },
   { icon: Gauge, key: "reports" },
   { icon: SlidersHorizontal, key: "configure" },
@@ -91,14 +96,28 @@ export function Features() {
         <SectionHeading id="features-title" eyebrow={t("nav.features")} title={t("features.title")}>
           {t("features.description")}
         </SectionHeading>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, key }) => (
-            <li key={key} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
-                <Icon className="size-4" />
-              </span>
-              <h3 className="text-base font-semibold">{t(`features.items.${key}.title`)}</h3>
+        <ul className="grid gap-4 md:grid-cols-2">
+          {FEATURED_FEATURES.map(({ icon: Icon, key, graphic: Graphic }) => (
+            <li key={key} className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5">
+              <Graphic />
+              <div className="flex items-center gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
+                  <Icon className="size-5" />
+                </span>
+                <h3 className="text-lg font-semibold">{t(`features.items.${key}.title`)}</h3>
+              </div>
               <p className="text-sm text-muted-foreground">{t(`features.items.${key}.body`)}</p>
+            </li>
+          ))}
+        </ul>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map(({ icon: Icon, key }) => (
+            <li key={key} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
+              <span className="flex size-12 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
+                <Icon className="size-6" />
+              </span>
+              <h3 className="text-lg leading-snug font-semibold">{t(`features.items.${key}.title`)}</h3>
+              <p className="line-clamp-3 text-sm text-muted-foreground">{t(`features.items.${key}.body`)}</p>
             </li>
           ))}
         </ul>
