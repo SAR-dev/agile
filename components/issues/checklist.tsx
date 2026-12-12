@@ -87,6 +87,11 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
                 <Label
                   htmlFor={`checklist-${item.id}`}
                   className={cn("min-w-0 flex-1 cursor-text truncate font-normal", item.done && "text-muted-foreground line-through")}
+                  // With an edit handler, a label click must not toggle the
+                  // checkbox: the toggle's busy state would disable controls
+                  // before the double-click edit could open. Toggling stays
+                  // available on the checkbox itself.
+                  onClick={onEdit ? (event) => event.preventDefault() : undefined}
                   onDoubleClick={() => {
                     if (onEdit && !disabled) {
                       setEditingId(item.id);
