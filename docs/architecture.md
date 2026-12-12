@@ -125,7 +125,7 @@ Mentions, assignments and comments create notifications, fan out to the signed-i
 ## Frontend
 
 - The shell is rendered by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` and `app/admin/layout.tsx`; pages start with `<ShellBreadcrumb>` and own their `p-5` wrapper.
-- The public marketing page (`app/page.tsx`) is deliberately outside the dense app UI; its only CTA is Sign in.
+- The public marketing page (`app/page.tsx`) is deliberately outside the dense app UI; its only CTAs are Sign in and Showcase. Docker images build a minimal variant instead (`components/marketing/minimal-landing.tsx` via `docker/landing/page.minimal.tsx`, `LANDING_MODE=minimal` by default in `docker/Dockerfile`).
 - `components/system/announcement-banner.tsx` fetches `/api/announcements/active` on mount and renders the newest active announcement for signed-in users as a non-dismissable `role="status"` strip. Kinds are `info`, `warning` and `maintenance`; `startsAt`/`endsAt` control scheduling.
 - Client state (editor drafts, staged files, upload queues) stays local; saved filters are server-side per user and project (`saved_filters`). Server state is refreshed with `router.refresh()`.
 - Visual rules, tokens and density live in `.claude/skills/design-system/SKILL.md`.

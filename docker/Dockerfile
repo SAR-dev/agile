@@ -11,6 +11,14 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# LANDING_MODE=minimal (default) ships the minimal root page in the image instead of
+# the full marketing page; LANDING_MODE=full keeps app/page.tsx as-is.
+ARG LANDING_MODE=minimal
+RUN if [ "$LANDING_MODE" = "minimal" ]; then \
+      cp docker/landing/page.minimal.tsx app/page.tsx; \
+    elif [ "$LANDING_MODE" != "full" ]; then \
+      echo "LANDING_MODE must be minimal or full (got: $LANDING_MODE)" >&2; exit 1; \
+    fi
 # Release version (scripts/release.sh --version) stamped into the service worker so each
 # release gets a new cache name and the browser installs the updated worker.
 ARG APP_VERSION=dev

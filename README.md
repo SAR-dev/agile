@@ -31,8 +31,9 @@ you.
 - **Installable.** The app can be installed on a computer or phone like a
   native app. It still needs an internet connection.
 
-Signed-out visitors see a public overview page at `/`; signed-in users go
-straight to their workspaces. The look and feel follows the Warm Paper design
+Signed-out visitors see a public overview page at `/` (a minimal sign-in
+entry in Docker images; the full marketing page in dev/hosted builds);
+signed-in users go straight to their workspaces. The look and feel follows the Warm Paper design
 system (`/showcase` is the component catalogue). New to the terminology? See
 `docs/glossary.md`.
 
