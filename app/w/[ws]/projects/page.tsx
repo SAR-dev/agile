@@ -44,7 +44,9 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
       lastUpdated: formatDate(project.createdAt.toISOString(), locale),
     };
   });
-  const leads = members.map((member) => ({ id: member.id, name: member.name }));
+  // Deactivated users cannot be project leads (assertLead rejects them), so
+  // they must not be offered — or defaulted into — the create dialog.
+  const leads = members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }));
 
   return (
     <>
