@@ -1,0 +1,75 @@
+import { and, eq, isNotNull, isNull, lt } from "drizzle-orm";
+import { db } from "@/db/index";
+import { webhookReceipts } from "@/db/schema/api";
+import { attachments } from "@/db/schema/attachments";
+import { loginCodes, rateLimits, sessions } from "@/db/schema/identity";
+import { logger } from "@/lib/logger";
+import { deleteObject } from "@/lib/storage/s3";
+import { now } from "@/lib/time";
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Expired-row cleanup, ported from the standalone worker's daily pass so
+ * serverless deployments can run it from a cron endpoint instead.
+ */
+export async function runCleanup(at: Date = now()): Promise<{ codes: number; sessions: number; limits: number; receipts: number }> {
+  const codes = await db
+    .delete(loginCodes)
+    .where(lt(loginCodes.expiresAt, new Date(at.getTime() - 7 * DAY_MS)))
+    .returning({ id: loginCodes.tokenHash });
+  const expiredSessions = await db
+    .delete(sessions)
+    .where(lt(sessions.expiresAt, new Date(at.getTime() - 7 * DAY_MS)))
+    .returning({ id: sessions.tokenHash });
+  const limits = await db
+    .delete(rateLimits)
+    .where(lt(rateLimits.windowStart, new Date(at.getTime() - 2 * 3_600_000)))
+    .returning({ id: rateLimits.key });
+  // Inbound delivery receipts (G2/G9) only need to outlive a provider's retry window.
+  const receipts = await db
+    .delete(webhookReceipts)
+    .where(lt(webhookReceipts.receivedAt, new Date(at.getTime() - 30 * DAY_MS)))
+    .returning({ id: webhookReceipts.id });
+  const result = { codes: codes.length, sessions: expiredSessions.length, limits: limits.length, receipts: receipts.length };
+  logger.info(result, "expired rows removed");
+  return result;
+}
+
+/**
+ * Remove orphaned attachment objects: uploads that stayed `pending` (the
+ * browser never finished the PUT/confirm) and soft-deleted rows whose object
+ * delete failed earlier. Hard-deletes the rows once the object is gone.
+ */
+export async function runOrphanAttachmentCleanup(
+  at: Date = now(),
+  removeObject: (key: string) => Promise<void> = deleteObject,
+  cap = 500,
+): Promise<{ objects: number; rows: number }> {
+  const stalePending = await db
+    .select({ id: attachments.id, storageKey: attachments.storageKey })
+    .from(attachments)
+    .where(
+      and(eq(attachments.status, "pending"), isNull(attachments.deletedAt), lt(attachments.createdAt, new Date(at.getTime() - 3_600_000))),
+    )
+    .limit(cap);
+  const softDeleted = await db
+    .select({ id: attachments.id, storageKey: attachments.storageKey })
+    .from(attachments)
+    .where(and(isNotNull(attachments.deletedAt), lt(attachments.deletedAt, new Date(at.getTime() - DAY_MS))))
+    .limit(cap);
+  let objects = 0;
+  let rows = 0;
+  for (const row of [...stalePending, ...softDeleted]) {
+    try {
+      await removeObject(row.storageKey);
+      await db.delete(attachments).where(eq(attachments.id, row.id));
+      objects += 1;
+      rows += 1;
+    } catch (error) {
+      logger.warn({ err: error, attachmentId: row.id }, "orphan attachment cleanup failed for one row");
+    }
+  }
+  logger.info({ objects, rows }, "orphan attachments cleaned");
+  return { objects, rows };
+}

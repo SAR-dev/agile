@@ -10,6 +10,16 @@ export const DEV_AI_ENC_KEY = "dev-only-ai-encryption-key-change-me-000000";
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app"),
+  // Session-mode (unpooled) URL for connections that cannot share a
+  // transaction-mode pooler: Postgres LISTEN and pg-boss advisory locks.
+  // Neon/Supabase integrations expose this alongside the pooled DATABASE_URL.
+  DATABASE_URL_UNPOOLED: z.string().url().optional(),
+  // Shared secret Vercel Cron sends to /api/jobs/* (Authorization: Bearer …).
+  CRON_SECRET: z.string().min(16).optional(),
+  // How outbound email/webhook jobs are dispatched: "boss" queues pg-boss
+  // jobs for the standalone worker (self-host default); "sweep" leaves rows
+  // pending for the /api/jobs/* cron sweeps (serverless/free deployments).
+  JOB_DISPATCH: z.enum(["boss", "sweep"]).default("boss"),
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
   AUTH_SECRET: z.string().min(16).default("dev-only-auth-secret-change-me"),
   TOTP_ENC_KEY: z.string().min(32).default("dev-only-totp-encryption-key-change-me-000000"),
@@ -37,16 +47,23 @@ const schema = z.object({
   OIDC_ISSUER_URL: z.string().url().optional(),
   OIDC_CLIENT_ID: z.string().min(1).optional(),
   OIDC_CLIENT_SECRET: z.string().min(1).optional(),
-  RUSTFS_ENDPOINT: z.string().default("http://localhost:9000"),
+  // Storage endpoint/credentials: RUSTFS_* names win, with AWS_* fallbacks so
+  // managed S3-compatible providers (R2/S3 storage integrations that inject
+  // AWS_ENDPOINT_URL_S3 + AWS_ACCESS_KEY_ID/SECRET) work without renaming.
+  RUSTFS_ENDPOINT: z.string().default(process.env.RUSTFS_ENDPOINT ?? process.env.AWS_ENDPOINT_URL_S3 ?? "http://localhost:9000"),
   // What the browser is handed in a presigned URL. Same as the server endpoint
   // unless a public one is configured (the `files.` subdomain in production); it
   // must be reachable from the client and must forward the path unchanged.
-  RUSTFS_PUBLIC_ENDPOINT: z.string().default(process.env.RUSTFS_PUBLIC_ENDPOINT ?? process.env.RUSTFS_ENDPOINT ?? "http://localhost:9000"),
+  RUSTFS_PUBLIC_ENDPOINT: z
+    .string()
+    .default(
+      process.env.RUSTFS_PUBLIC_ENDPOINT ?? process.env.RUSTFS_ENDPOINT ?? process.env.AWS_ENDPOINT_URL_S3 ?? "http://localhost:9000",
+    ),
   // Tests run against the dev RustFS but in a dedicated bucket so they never
   // touch real attachments.
-  RUSTFS_BUCKET: z.string().default(process.env.NODE_ENV === "test" ? "attachments-test" : "attachments"),
-  RUSTFS_ACCESS_KEY: z.string().default("dev"),
-  RUSTFS_SECRET_KEY: z.string().default("dev-secret-change-me"),
+  RUSTFS_BUCKET: z.string().default(process.env.RUSTFS_BUCKET ?? (process.env.NODE_ENV === "test" ? "attachments-test" : "attachments")),
+  RUSTFS_ACCESS_KEY: z.string().default(process.env.RUSTFS_ACCESS_KEY ?? process.env.AWS_ACCESS_KEY_ID ?? "dev"),
+  RUSTFS_SECRET_KEY: z.string().default(process.env.RUSTFS_SECRET_KEY ?? process.env.AWS_SECRET_ACCESS_KEY ?? "dev-secret-change-me"),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -58,3 +75,10 @@ if (!parsed.success) {
 }
 
 export const env: Env = parsed.data;
+
+/**
+ * Direct (session-mode) database URL for LISTEN/pg-boss/migrations. Falls
+ * back to DATABASE_URL when no unpooled variant is configured (self-host).
+ */
+export const sessionDatabaseUrl =
+  parsed.data.NODE_ENV === "test" ? parsed.data.TEST_DATABASE_URL : (parsed.data.DATABASE_URL_UNPOOLED ?? parsed.data.DATABASE_URL);

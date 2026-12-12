@@ -14,7 +14,9 @@ const logger = pino({
 });
 
 // Standalone scripts run outside Next.js, so they read the process environment directly.
-const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
+// Prefer the session-mode (unpooled) URL when present: DDL through a
+// transaction-mode pooler is unreliable.
+const databaseUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
 const migrationsFolder = path.join(__dirname, "db", "migrations");
 
 async function main() {
