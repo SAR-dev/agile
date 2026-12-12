@@ -100,7 +100,7 @@ export function PlanPreview() {
   const te = useTranslations("enums");
   return (
     <div aria-hidden="true" className="grid gap-4 lg:grid-cols-2">
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-semibold">{t("plan.releases")}</p>
         <div className="mt-3 flex flex-col gap-3">
           <div className="flex items-center gap-3">
@@ -134,7 +134,7 @@ export function PlanPreview() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-semibold">{t("plan.velocity")}</p>
         <div className="mt-3 flex h-20 items-end gap-2" aria-hidden="true">
           {[38, 52, 44, 66, 58].map((height) => (
@@ -248,7 +248,7 @@ export function StackPreview() {
 export function AccessPreview() {
   const t = useTranslations("landing");
   return (
-    <div aria-hidden="true" className="rounded-xl border border-border bg-card p-4">
+    <div aria-hidden="true" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Mail className="size-3.5" />
         {t("access.preview.email")}
