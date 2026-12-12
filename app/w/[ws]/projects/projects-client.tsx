@@ -58,6 +58,7 @@ export function ProjectsClient({
   const router = useRouter();
   const t = useTranslations("projects");
   const nav = useTranslations("nav");
+  const tps = useTranslations("projectSettings");
   const te = useTranslations("enums");
   const [showArchived, setShowArchived] = useState(false);
   const [starred, setStarred] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((row) => [row.id, row.starred])));
@@ -66,6 +67,7 @@ export function ProjectsClient({
   const [key, setKey] = useState("");
   const [leadId, setLeadId] = useState(leads[0]?.id ?? "");
   const [templateId, setTemplateId] = useState(NO_TEMPLATE);
+  const [rolePreset, setRolePreset] = useState("open");
   const [templateName, setTemplateName] = useState("");
   const [templateSource, setTemplateSource] = useState(rows.find((row) => !row.archived)?.key ?? "");
 
@@ -92,6 +94,7 @@ export function ProjectsClient({
       name: projectName,
       leadId: leadId || null,
       ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
+      rolePreset,
     });
     if (!result.ok) {
       toast.error(result.error.message);
@@ -101,6 +104,7 @@ export function ProjectsClient({
     setName("");
     setKey("");
     setTemplateId(NO_TEMPLATE);
+    setRolePreset("open");
     setDialogOpen(false);
     router.refresh();
   }
@@ -178,6 +182,20 @@ export function ProjectsClient({
                         </Select>
                       </div>
                     ) : null}
+                    <div className="grid gap-1">
+                      <Label htmlFor="project-role-preset">{tps("rolePreset")}</Label>
+                      <Select value={rolePreset} onValueChange={setRolePreset}>
+                        <SelectTrigger id="project-role-preset">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="open">{tps("rolePresetOpen")}</SelectItem>
+                          <SelectItem value="core-team">{tps("rolePresetCoreTeam")}</SelectItem>
+                          <SelectItem value="stakeholders">{tps("rolePresetStakeholders")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">{tps("rolePresetHint")}</p>
+                    </div>
                     <div className="grid gap-1">
                       <Label htmlFor="project-lead">{t("lead")}</Label>
                       <Select value={leadId} onValueChange={setLeadId}>

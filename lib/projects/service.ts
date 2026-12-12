@@ -9,6 +9,8 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx, can, type ProjectRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { applyPresetRows } from "./presets";
+import { ROLE_PRESETS } from "./role-presets";
 import { applyProjectTemplate } from "./templates";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -161,7 +163,14 @@ async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promis
 export async function create(
   ctx: Ctx,
   workspaceId: string,
-  input: { key: string; name: string; description?: string | null; leadId?: string | null; templateId?: string | null },
+  input: {
+    key: string;
+    name: string;
+    description?: string | null;
+    leadId?: string | null;
+    templateId?: string | null;
+    rolePreset?: string | null;
+  },
 ) {
   assertCan(ctx, "project:create", { workspaceId });
   if (!validKey(input.key)) throw new ValidationError("Invalid project key", { key: "format" });
@@ -183,6 +192,14 @@ export async function create(
     // so an unknown template_id leaves no half-created project behind.
     if (input.templateId) {
       await applyProjectTemplate(tx, workspaceId, created.id, input.templateId);
+    }
+    // Role presets (E4): "open" is the fresh-project default (no rows), so
+    // only restricted presets apply rows here.
+    if (input.rolePreset && input.rolePreset !== "open") {
+      if (!(ROLE_PRESETS as readonly string[]).includes(input.rolePreset)) {
+        throw new ValidationError("Unknown role preset", { rolePreset: "invalid" });
+      }
+      await applyPresetRows(tx, workspaceId, created, input.rolePreset as (typeof ROLE_PRESETS)[number], ctx.userId);
     }
     return created;
   });

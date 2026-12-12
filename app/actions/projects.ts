@@ -10,8 +10,10 @@ import { assertCan, can } from "@/lib/permissions/can";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
+import { applyRolePreset } from "@/lib/projects/presets";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
+  applyRolePresetSchema,
   archiveProjectSchema,
   bulkProjectMembersSchema,
   componentTargetSchema,
@@ -51,6 +53,17 @@ export async function createProjectAction(input: unknown): Promise<ActionResult<
     const project = await service.create(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return project;
+  });
+}
+
+/** Apply a role preset to an existing project (E4). */
+export async function applyRolePresetAction(input: unknown): Promise<ActionResult<{ preset: string; changedCount: number }>> {
+  return runAction(async () => {
+    const data = applyRolePresetSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await applyRolePreset(ctx, data.workspaceId, data.key, data.preset);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

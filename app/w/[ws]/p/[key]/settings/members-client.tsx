@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { bulkSetProjectMembersAction, copyProjectTeamAction, setProjectMemberAction } from "@/app/actions/projects";
+import { applyRolePresetAction, bulkSetProjectMembersAction, copyProjectTeamAction, setProjectMemberAction } from "@/app/actions/projects";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,7 @@ import { type PerItemResult, PerItemResults } from "@/components/ui/per-item-res
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ProjectRole } from "@/lib/permissions/can";
 import type { ProjectMemberView } from "@/lib/projects/members";
+import { deriveRolePreset, ROLE_PRESETS, type RolePreset } from "@/lib/projects/role-presets";
 
 const NONE = "__none__";
 
@@ -58,6 +59,8 @@ export function ProjectMembersClient({
   const router = useRouter();
   const [rows, setRows] = React.useState(new Map(initial.map((row) => [row.userId, row.role])));
   const [busy, setBusy] = React.useState(false);
+  const [presetDraft, setPresetDraft] = React.useState<RolePreset>("open");
+  const [presetBusy, setPresetBusy] = React.useState(false);
   const [bulkText, setBulkText] = React.useState("");
   const [bulkRole, setBulkRole] = React.useState<ProjectRole>("member");
   const [copyFrom, setCopyFrom] = React.useState("");
@@ -86,6 +89,23 @@ export function ProjectMembersClient({
       });
       toast.success(t("memberSaved"));
     });
+  };
+
+  const currentPreset = deriveRolePreset(
+    [...rows.entries()].map(([userId, role]) => ({ userId, role })),
+    people,
+    primaryLeadId ?? null,
+  );
+  const applyPreset = async () => {
+    setPresetBusy(true);
+    const result = await applyRolePresetAction({ workspaceId, key: projectKey, preset: presetDraft });
+    setPresetBusy(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(t("rolePresetApplied", { count: result.data.changedCount }));
+    router.refresh();
   };
 
   const resultMessage = (code: string) =>
@@ -178,6 +198,44 @@ export function ProjectMembersClient({
     <section className="rounded-lg border border-border bg-card p-4">
       <h2 className="text-base font-semibold">{t("membersTitle")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("membersHint")}</p>
+      {canManage ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <span className="text-sm font-medium">{t("rolePreset")}</span>
+          <Lozenge>
+            {t(
+              currentPreset === "custom"
+                ? "rolePresetCustom"
+                : currentPreset === "open"
+                  ? "rolePresetOpen"
+                  : currentPreset === "core-team"
+                    ? "rolePresetCoreTeam"
+                    : "rolePresetStakeholders",
+            )}
+          </Lozenge>
+          <Select value={presetDraft} onValueChange={(value) => setPresetDraft(value as RolePreset)} disabled={presetBusy}>
+            <SelectTrigger aria-label={t("rolePreset")} className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ROLE_PRESETS.map((preset) => (
+                <SelectItem key={preset} value={preset}>
+                  {t(preset === "open" ? "rolePresetOpen" : preset === "core-team" ? "rolePresetCoreTeam" : "rolePresetStakeholders")}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={presetBusy || presetDraft === currentPreset}
+            onClick={() => void applyPreset()}
+          >
+            {t("rolePresetApply")}
+          </Button>
+          <p className="w-full text-xs text-muted-foreground">{t("rolePresetHint")}</p>
+        </div>
+      ) : null}
       <div className="mt-3 divide-y divide-border rounded-lg border border-border">
         {people.map((person) => (
           <div key={person.id} className="flex items-center gap-2 px-3 py-2">

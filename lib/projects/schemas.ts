@@ -14,6 +14,12 @@ export const createProjectSchema = projectScope.extend({
   leadId: z.uuid().nullable().optional(),
   /** Start from a project template's structure (D5). */
   templateId: z.uuid().nullable().optional(),
+  /** Role preset applied at creation (E4); omitted keeps the legacy open default. */
+  rolePreset: z.enum(["open", "core-team", "stakeholders"]).nullable().optional(),
+});
+
+export const applyRolePresetSchema = projectScope.extend({
+  preset: z.enum(["open", "core-team", "stakeholders"]),
 });
 
 export const createProjectTemplateSchema = z.object({

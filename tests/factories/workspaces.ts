@@ -46,13 +46,14 @@ export async function createWorkspace(input: { ownerId: string; name?: string; s
   return workspace;
 }
 
-export async function createProject(input: { workspaceId: string; key?: string; name?: string }) {
+export async function createProject(input: { workspaceId: string; key?: string; name?: string; leadId?: string | null }) {
   const [project] = await db
     .insert(projects)
     .values({
       workspaceId: input.workspaceId,
       key: input.key ?? randomKey(),
       name: input.name ?? "Test Project",
+      leadId: input.leadId ?? null,
     })
     .returning();
   if (!project) throw new Error("Could not create test project");

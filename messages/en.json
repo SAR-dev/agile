@@ -1777,7 +1777,15 @@
     "deleteRecurring": "Delete repeat",
     "createRecurring": "Create repeat",
     "recurringCreated": "Repeat created",
-    "recurringDeleted": "Repeat deleted"
+    "recurringDeleted": "Repeat deleted",
+    "rolePreset": "Role preset",
+    "rolePresetOpen": "Open",
+    "rolePresetCoreTeam": "Core team",
+    "rolePresetStakeholders": "Stakeholders",
+    "rolePresetCustom": "Custom",
+    "rolePresetHint": "Open lists nobody (every member can access). Core team restricts the project to its leads. Stakeholders adds every other member as a viewer. Applying a preset rewrites the rows below and is recorded in the audit trail.",
+    "rolePresetApply": "Apply preset",
+    "rolePresetApplied": "Preset applied ({count} changes)"
   },
   "projects": {
     "activeCount": "{count} active",
