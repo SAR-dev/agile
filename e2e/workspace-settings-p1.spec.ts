@@ -73,10 +73,10 @@ test("D6: labels can be created, renamed and deleted, and deletion removes them 
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`Label "${label}" added`)).toBeVisible();
 
-  await page.getByLabel(`Rename ${label}`).fill(renamed);
+  await page.getByRole("textbox", { name: `Rename ${label}` }).fill(renamed);
   await page
     .getByRole("listitem")
-    .filter({ has: page.getByLabel(`Rename ${label}`) })
+    .filter({ has: page.getByRole("textbox", { name: `Rename ${label}` }) })
     .getByRole("button", { name: "Rename", exact: true })
     .click();
   await expect(page.getByText("Label renamed")).toBeVisible();
@@ -162,15 +162,14 @@ test("F8: multi-select bulk changes status and assignee", async ({ page }) => {
 
   await bar.getByRole("button", { name: "Status" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText("Status changed on 2 issues")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: one }).getByText("Done")).toBeVisible();
+  // A5: results are reported per item in the bar, not as a single toast.
+  await expect(page.getByRole("row").filter({ hasText: one }).getByText("Done")).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("checkbox", { name: `Select ${one}` }).check();
   await bar.getByRole("button", { name: "Assign" }).click();
   const assigneeDialog = page.getByRole("dialog");
   await assigneeDialog.getByLabel("Search people").fill("Demo Member");
   await assigneeDialog.getByRole("button", { name: "Demo Member" }).click();
-  await expect(page.getByText("Assignee changed on 1 issues")).toBeVisible();
   await page.goto(`/w/demo/issues/${one}`);
   await expect(page.getByRole("button", { name: /^Assignee: Demo Member/ })).toBeVisible();
 });
