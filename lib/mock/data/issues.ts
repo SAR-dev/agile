@@ -302,6 +302,34 @@ export const ISSUE_CHECKLISTS: Record<string, ChecklistItem[]> = {
   ],
 };
 
+/** Dev links by issue id (G1; mirrors DevLinkView in lib/devlinks/service). */
+export const ISSUE_DEV_LINKS: Record<string, import("@/lib/mock/types").DevLink[]> = {
+  "i-42": [
+    {
+      id: "dl-1",
+      provider: "github",
+      kind: "pr",
+      title: "Paste support for the six-box input",
+      url: "https://github.com/example/agile/pull/12",
+      state: "open",
+      issueKey: "ENG-42",
+      lastSeenAt: "2026-12-06T11:00:00Z",
+      createdAt: "2026-12-05T13:00:00Z",
+    },
+    {
+      id: "dl-2",
+      provider: "github",
+      kind: "commit",
+      title: "Auto-advance between OTP boxes",
+      url: "https://github.com/example/agile/commit/abc1234",
+      state: "success",
+      issueKey: "ENG-42",
+      lastSeenAt: "2026-12-05T13:00:00Z",
+      createdAt: "2026-12-05T13:00:00Z",
+    },
+  ],
+};
+
 /** Watchers by issue id (mirrors the read-model's Person[] shape in lib/issues/types). */
 export const ISSUE_WATCHERS: Record<string, Person[]> = {
   "i-42": [PEOPLE[0], PEOPLE[1], PEOPLE[3]],

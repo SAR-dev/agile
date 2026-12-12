@@ -93,7 +93,11 @@ export function activityFrom(
       else if (act === "toggled")
         action = payload.done === true ? t("activityChecklistDone", { label }) : t("activityChecklistUndone", { label });
       else action = t("activityChecklistChanged", { label });
-    } else if (event.type === "label_added") action = t("activityAddedLabel");
+    } else if (event.type === "dev_link_added")
+      action = t("activityDevLinkAdded", { label: typeof payload.title === "string" ? payload.title : t("activityDevLink") });
+    else if (event.type === "dev_link_updated")
+      action = t("activityDevLinkUpdated", { label: typeof payload.title === "string" ? payload.title : t("activityDevLink") });
+    else if (event.type === "label_added") action = t("activityAddedLabel");
     else if (event.type === "label_removed") action = t("activityRemovedLabel");
     else if (event.type === "created") action = t("activityCreatedIssue");
     else if (event.type === "assigned") action = t("activityChangedAssignee");

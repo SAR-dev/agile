@@ -98,6 +98,9 @@ describe("GET /api/mock/[...path]", () => {
       expect.objectContaining({ name: "login-flow.png", attachedTo: "ENG-42" }),
     ]);
     expect(await data(["workspaces", "demo", "issue", "ENG-999", "attachments"])).toEqual([]);
+    const devlinks = (await data(["workspaces", "demo", "issue", "ENG-42", "devlinks"])) as { kind: string }[];
+    expect(devlinks).toHaveLength(2);
+    expect(await data(["workspaces", "demo", "issue", "ENG-999", "devlinks"])).toEqual([]);
     const checklists = (await data(["workspaces", "demo", "issue", "ENG-42", "checklists"])) as { label: string; done: boolean }[];
     expect(checklists).toHaveLength(3);
     expect(checklists[0]?.done).toBe(true);

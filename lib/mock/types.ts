@@ -208,6 +208,19 @@ export interface ProjectAccessRequest {
   createdAt: string;
 }
 
+/** External dev link (G1), mirroring `DevLinkView` in lib/devlinks/service. */
+export interface DevLink {
+  id: string;
+  provider: string;
+  kind: "branch" | "pr" | "mr" | "commit" | "deployment";
+  title: string;
+  url: string | null;
+  state: string;
+  issueKey: string;
+  lastSeenAt: string;
+  createdAt: string;
+}
+
 /** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
 export interface Baseline {
   id: string;

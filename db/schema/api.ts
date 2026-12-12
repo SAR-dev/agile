@@ -76,6 +76,41 @@ export const webhookDeliveries = pgTable(
   (t) => [index("webhook_deliveries_subscription_idx").on(t.subscriptionId), index("webhook_deliveries_workspace_idx").on(t.workspaceId)],
 );
 
+/**
+ * External dev objects linked to issues (G1): branches, PRs/MRs, commits and
+ * deployments reported by inbound webhooks (G2) or auto-linked by issue key
+ * (G3). `external_id` is the provider-native identity (id or URL); the
+ * unique triple makes redeliveries idempotent upserts.
+ */
+export const issueDevLinks = pgTable(
+  "issue_dev_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    kind: text("kind").notNull(),
+    externalId: text("external_id").notNull(),
+    title: text("title").notNull(),
+    url: text("url"),
+    state: text("state").notNull().default("unknown"),
+    detail: jsonb("detail").$type<Record<string, unknown>>(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("issue_dev_links_provider_external_issue_uq").on(t.provider, t.externalId, t.issueId),
+    index("issue_dev_links_issue_seen_idx").on(t.issueId, t.lastSeenAt.desc()),
+    index("issue_dev_links_workspace_idx").on(t.workspaceId),
+  ],
+);
+
 /** Workspace automations (roadmap Phase 8): trigger + JSON conditions/actions, evaluated in the service layer. */
 export const automationRules = pgTable(
   "automation_rules",

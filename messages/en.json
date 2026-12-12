@@ -1437,7 +1437,20 @@
     "movedToProject": "Moved to {key}",
     "fieldLabels": "Labels",
     "customActions": "Actions",
-    "customActionDone": "“{name}” applied"
+    "customActionDone": "“{name}” applied",
+    "devState": {
+      "open": "Open",
+      "draft": "Draft",
+      "merged": "Merged",
+      "closed": "Closed",
+      "active": "Active",
+      "failed": "Failed",
+      "success": "Succeeded",
+      "unknown": "Unknown"
+    },
+    "activityDevLink": "a development link",
+    "activityDevLinkAdded": "linked {label}",
+    "activityDevLinkUpdated": "updated linked {label}"
   },
   "landing": {
     "metadata": {

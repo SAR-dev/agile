@@ -1437,7 +1437,20 @@
     "movedToProject": "{key} へ移動しました",
     "fieldLabels": "ラベル",
     "customActions": "アクション",
-    "customActionDone": "「{name}」を適用しました"
+    "customActionDone": "「{name}」を適用しました",
+    "devState": {
+      "open": "オープン",
+      "draft": "下書き",
+      "merged": "マージ済み",
+      "closed": "クローズ",
+      "active": "進行中",
+      "failed": "失敗",
+      "success": "成功",
+      "unknown": "不明"
+    },
+    "activityDevLink": "開発リンク",
+    "activityDevLinkAdded": "{label} をリンクしました",
+    "activityDevLinkUpdated": "リンクされた {label} を更新しました"
   },
   "landing": {
     "metadata": {

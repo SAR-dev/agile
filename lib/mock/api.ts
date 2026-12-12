@@ -8,7 +8,7 @@ import {
   SESSIONS,
   STORAGE_FILES,
 } from "@/lib/mock/data/admin";
-import { ISSUE_CHECKLISTS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
+import { ISSUE_CHECKLISTS, ISSUE_DEV_LINKS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
@@ -43,6 +43,7 @@ import type {
   Baseline,
   ChecklistItem,
   Component,
+  DevLink,
   Invite,
   Issue,
   IssueTemplate,
@@ -244,6 +245,12 @@ export const mockApi = {
   issueChecklists: async (workspaceId: string, issueKey: string): Promise<ChecklistItem[]> => {
     const issue = await mockApi.issue(workspaceId, issueKey);
     return issue ? (ISSUE_CHECKLISTS[issue.id] ?? []) : [];
+  },
+
+  /** Dev links for one issue (G1); unknown issues serve an empty list. */
+  issueDevLinks: async (workspaceId: string, issueKey: string): Promise<DevLink[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    return issue ? (ISSUE_DEV_LINKS[issue.id] ?? []) : [];
   },
 
   issueWatchers: async (workspaceId: string, issueKey: string): Promise<Person[]> => {

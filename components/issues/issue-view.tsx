@@ -10,6 +10,7 @@ import { activityFrom } from "@/components/issues/issue-activity";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
 import { IssueChecklistSection } from "@/components/issues/issue-checklist-section";
 import { IssueDescriptionSection } from "@/components/issues/issue-description-section";
+import { IssueDevSection } from "@/components/issues/issue-dev-section";
 import { IssueDiscussionTabs } from "@/components/issues/issue-discussion-tabs";
 import { IssueHeader } from "@/components/issues/issue-header";
 import { IssueMentionedIn } from "@/components/issues/issue-mentioned-in";
@@ -44,6 +45,7 @@ type Props = {
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
   customActions?: { id: string; name: string }[];
+  devLinks?: import("@/lib/devlinks/service").DevLinkView[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
@@ -77,6 +79,7 @@ export function IssueView({
   mentionedIn,
   worklogs,
   customActions = [],
+  devLinks = [],
   statuses,
   types,
   fields,
@@ -197,6 +200,7 @@ export function IssueView({
           />
           <IssueChecklistSection workspaceId={workspaceId} issueKey={key} items={issue.checklist} canEdit={canEditChecklist} />
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
+          <IssueDevSection links={devLinks} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
           <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />
           <IssueMentionedIn ws={ws} pages={mentionedIn} />

@@ -1,0 +1,168 @@
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { db } from "@/db/index";
+import { issueDevLinks as DL } from "@/db/schema/api";
+import { issues as I, issueEvents } from "@/db/schema/issues";
+import { projects as P } from "@/db/schema/projects";
+import { one } from "@/lib/db/one";
+import { issueByKey } from "@/lib/issues/lookup";
+import type { Ctx } from "@/lib/permissions/can";
+import { now } from "@/lib/time";
+import { parseIssueKey } from "@/lib/utils";
+
+/**
+ * External dev links on issues (G1): the storage + upsert core inbound
+ * webhooks (G2) and auto-linking (G3) write through, and the issue
+ * Development panel reads. Upserts are idempotent per
+ * (provider, external, issue); timeline events fire only on first sight or
+ * a real state/title change, so re-deliveries stay silent.
+ */
+export const DEV_LINK_KINDS = ["branch", "pr", "mr", "commit", "deployment"] as const;
+export type DevLinkKind = (typeof DEV_LINK_KINDS)[number];
+export const DEV_LINK_STATES = ["open", "draft", "merged", "closed", "active", "failed", "success", "unknown"] as const;
+export type DevLinkState = (typeof DEV_LINK_STATES)[number];
+
+export type DevLinkView = {
+  id: string;
+  provider: string;
+  kind: DevLinkKind;
+  title: string;
+  url: string | null;
+  state: DevLinkState;
+  detail: Record<string, unknown> | null;
+  issueKey: string;
+  lastSeenAt: string;
+  createdAt: string;
+};
+
+export type UpsertDevLinkInput = {
+  workspaceId: string;
+  provider: string;
+  kind: DevLinkKind;
+  externalId: string;
+  issueKey: string;
+  title: string;
+  url?: string | null;
+  state?: DevLinkState;
+  detail?: Record<string, unknown> | null;
+  /** User the event is attributed to (endpoint creator for inbound, null for pure system posts). */
+  actorId?: string | null;
+};
+
+type DevLinkRow = typeof DL.$inferSelect;
+
+function toView(row: DevLinkRow, issueKey: string): DevLinkView {
+  return {
+    id: row.id,
+    provider: row.provider,
+    kind: row.kind as DevLinkKind,
+    title: row.title,
+    url: row.url,
+    state: (DEV_LINK_STATES as readonly string[]).includes(row.state) ? (row.state as DevLinkState) : "unknown",
+    detail: row.detail ?? null,
+    issueKey,
+    lastSeenAt: row.lastSeenAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/**
+ * Creates or updates one dev link for an issue key in this workspace.
+ * Returns null when the key does not resolve inside the workspace (callers
+ * count and log; delivery must never fail on unknown keys).
+ */
+export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: DevLinkView; created: boolean; changed: boolean } | null> {
+  const parsed = parseIssueKey(input.issueKey);
+  if (!parsed) return null;
+  const issue = await one(
+    db
+      .select({ id: I.id })
+      .from(I)
+      .innerJoin(P, eq(P.id, I.projectId))
+      .where(and(eq(P.workspaceId, input.workspaceId), eq(P.key, parsed.projectKey), eq(I.number, parsed.number), isNull(I.deletedAt)))
+      .limit(1),
+  );
+  if (!issue) return null;
+
+  const stamp = now();
+  const state: DevLinkState = input.state ?? "unknown";
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(DL)
+      .where(and(eq(DL.provider, input.provider), eq(DL.externalId, input.externalId), eq(DL.issueId, issue.id)))
+      .limit(1);
+    if (!existing) {
+      const [created] = await tx
+        .insert(DL)
+        .values({
+          workspaceId: input.workspaceId,
+          issueId: issue.id,
+          provider: input.provider,
+          kind: input.kind,
+          externalId: input.externalId,
+          title: input.title,
+          url: input.url ?? null,
+          state,
+          detail: input.detail ?? null,
+          createdBy: input.actorId ?? null,
+          lastSeenAt: stamp,
+        })
+        .returning();
+      if (!created) return null;
+      if (input.actorId) {
+        await tx.insert(issueEvents).values({
+          issueId: issue.id,
+          actorId: input.actorId,
+          type: "dev_link_added",
+          payload: {
+            provider: input.provider,
+            kind: input.kind,
+            externalId: input.externalId,
+            title: input.title,
+            state,
+            url: input.url ?? null,
+          },
+        });
+      }
+      return { link: toView(created, input.issueKey), created: true, changed: true };
+    }
+    const changed = existing.state !== state || existing.title !== input.title || (existing.url ?? null) !== (input.url ?? null);
+    const [updated] = await tx
+      .update(DL)
+      .set({
+        title: input.title,
+        url: input.url ?? existing.url,
+        state,
+        detail: input.detail ? { ...(existing.detail ?? {}), ...input.detail } : existing.detail,
+        lastSeenAt: stamp,
+        updatedAt: stamp,
+      })
+      .where(eq(DL.id, existing.id))
+      .returning();
+    if (!updated) return null;
+    if (changed && input.actorId) {
+      await tx.insert(issueEvents).values({
+        issueId: issue.id,
+        actorId: input.actorId,
+        type: "dev_link_updated",
+        payload: {
+          provider: input.provider,
+          kind: input.kind,
+          externalId: input.externalId,
+          title: input.title,
+          fromState: existing.state,
+          toState: state,
+          url: input.url ?? existing.url,
+        },
+      });
+    }
+    return { link: toView(updated, input.issueKey), created: false, changed };
+  });
+}
+
+/** Dev links for one issue, most recently seen first (callers need issue:view). */
+export async function listDevLinks(ctx: Ctx, workspaceId: string, key: string): Promise<DevLinkView[]> {
+  const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
+  const rows = await db.select().from(DL).where(eq(DL.issueId, issue.id)).orderBy(desc(DL.lastSeenAt), desc(DL.createdAt));
+  return rows.map((row) => toView(row, key));
+}
