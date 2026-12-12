@@ -8,6 +8,8 @@ import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { Priority } from "@/components/ui/issue-meta";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import type { ActionResult } from "@/lib/action-result";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
@@ -87,7 +89,7 @@ function CreateIssueDialog({
   const [busy, setBusy] = React.useState(false);
   const [key, setKey] = React.useState(projectKey ?? "");
 
-  const form = useCreateIssueForm({ open, onOpenChange, workspaceId, key, defaultType, defaultSprintId, defaultParentId });
+  const form = useCreateIssueForm({ open, onOpenChange, workspaceId, key, defaultType, defaultSprintId, defaultParentId, defaultStatus });
   const {
     isOpen,
     changeOpen,
@@ -100,6 +102,11 @@ function CreateIssueDialog({
     sprintId,
     parentId,
     labelIds,
+    status,
+    dueDate,
+    releaseId,
+    componentId,
+    watcherIds,
     estimate,
     customFields,
     descriptionJson,
@@ -117,8 +124,55 @@ function CreateIssueDialog({
     projectKey,
     key,
     setKey,
-    initial: { projects, people, sprints, labels, parents, types, fields },
+    initial: { projects, statuses: [], releases: [], components: [], people, sprints, labels, parents, types, fields, templates: [] },
   });
+
+  // Issue templates (B3): picking one prefills type+title here; the rest
+  // (description, checklist, fields, subtasks) merges server-side so the
+  // dialog stays the single form. The per-type default applies itself until
+  // the user picks manually.
+  const NO_TEMPLATE = "__none__";
+  const [templateId, setTemplateId] = React.useState(NO_TEMPLATE);
+  const templateTouched = React.useRef(false);
+  /** Id of a per-type default that applied itself, so it can be dropped again when the type changes. */
+  const templateAuto = React.useRef<string | null>(null);
+  const applyTemplate = React.useCallback(
+    (nextTemplateId: string) => {
+      setTemplateId(nextTemplateId);
+      const picked = options.templates.find((template) => template.id === nextTemplateId);
+      if (!picked) return;
+      form.setType(picked.typeKey);
+      if (picked.title) form.setTitle(picked.title);
+    },
+    [options.templates, form],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset whenever the dialog (re)opens or the project changes
+  React.useEffect(() => {
+    templateTouched.current = false;
+    templateAuto.current = null;
+    setTemplateId(NO_TEMPLATE);
+  }, [isOpen, key]);
+  React.useEffect(() => {
+    if (!isOpen || templateTouched.current) return;
+    const fallback = options.templates.find((template) => template.isDefault && template.typeKey === type);
+    if (fallback) {
+      if (fallback.id !== templateId) {
+        templateAuto.current = fallback.id;
+        applyTemplate(fallback.id);
+      }
+    } else if (templateAuto.current !== null && templateAuto.current === templateId) {
+      // The type changed to one without a default: an auto-applied template of
+      // the previous type must not keep merging its checklist/subtasks in.
+      templateAuto.current = null;
+      setTemplateId(NO_TEMPLATE);
+    }
+  }, [isOpen, options.templates, type, templateId, applyTemplate]);
+
+  // Default the status picker to the first workspace status once options load
+  // (board-column creation already presets it via defaultStatus).
+  React.useEffect(() => {
+    if (isOpen && !status && options.statuses[0]) form.setStatus(options.statuses[0].key);
+  }, [isOpen, status, options.statuses, form]);
 
   /** Keeps every valid file and names the ones that were turned away. */
   const addFiles = (picked: File[]) => {
@@ -187,6 +241,11 @@ function CreateIssueDialog({
       labelIds,
       estimate,
       customFields,
+      status: status || null,
+      dueDate: dueDate || null,
+      releaseId: releaseId || null,
+      componentId: componentId || null,
+      watcherIds,
     };
     if (!workspaceId || !key) {
       onCreate?.(draft);
@@ -203,7 +262,11 @@ function CreateIssueDialog({
       title: draft.title,
       type,
       priority,
-      status: defaultStatus,
+      status: status || defaultStatus,
+      dueDate: dueDate || null,
+      releaseId: releaseId || null,
+      componentId: componentId || null,
+      ...(watcherIds.length > 0 ? { watcherIds } : {}),
       assigneeId: draft.assigneeId,
       // Omit an unset sprint for children so the service can inherit the
       // parent's sprint; sending null explicitly would clear it.
@@ -214,6 +277,7 @@ function CreateIssueDialog({
       descriptionJson: json ?? null,
       ...(estimate === null ? {} : { estimate }),
       ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
+      ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
     });
     if (!result.ok) {
       setBusy(false);
@@ -324,6 +388,31 @@ function CreateIssueDialog({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 pb-4">
+          {options.templates.length > 0 ? (
+            <div className="mb-3 grid gap-1.5">
+              <Label htmlFor={`${id}-template`}>{t("useTemplate")}</Label>
+              <Select
+                value={templateId}
+                onValueChange={(value) => {
+                  templateTouched.current = true;
+                  applyTemplate(value);
+                }}
+              >
+                <SelectTrigger id={`${id}-template`} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_TEMPLATE}>{t("noTemplate")}</SelectItem>
+                  {options.templates.map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                      {template.isDefault ? ` (${t("templateDefault")})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <CreateIssueFields
             id={id}
             projectKey={key}
@@ -357,6 +446,20 @@ function CreateIssueDialog({
             parentId={parentId}
             onParentChange={form.setParentId}
             options={options}
+            status={status}
+            onStatusChange={form.setStatus}
+            statuses={options.statuses}
+            dueDate={dueDate}
+            onDueDateChange={form.setDueDate}
+            releaseId={releaseId}
+            onReleaseChange={form.setReleaseId}
+            releases={options.releases.map((release) => ({ key: release.id, name: release.name }))}
+            componentId={componentId}
+            onComponentChange={form.setComponentId}
+            components={options.components.map((component) => ({ key: component.id, name: component.name }))}
+            watcherIds={watcherIds}
+            onWatcherIdsChange={form.setWatcherIds}
+            watcherOptions={options.people}
           />
 
           <CreateIssueStagedFiles

@@ -1,5 +1,26 @@
 /** Shared client-side events for global shortcuts. */
 
+/** Destinations reachable with a `G` chord (B10a): press `G`, then the letter. */
+export type GoChord = "board" | "issues" | "wiki" | "home" | "dashboard" | "epics" | "sprints" | "roadmap" | "notifications";
+
+const GO_CHORDS: Record<string, GoChord> = {
+  b: "board",
+  i: "issues",
+  w: "wiki",
+  h: "home",
+  d: "dashboard",
+  e: "epics",
+  s: "sprints",
+  r: "roadmap",
+  n: "notifications",
+};
+
+/** Maps the second key of a `G` chord to its destination; null for anything else. */
+export function goChordForKey(key: string): GoChord | null {
+  if (key.length !== 1) return null;
+  return GO_CHORDS[key.toLowerCase()] ?? null;
+}
+
 const EDIT_REQUEST_EVENT = "agile:edit-request";
 const OPEN_PALETTE_EVENT = "agile:open-palette";
 const OPEN_CREATE_EVENT = "agile:open-create";

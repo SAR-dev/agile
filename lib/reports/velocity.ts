@@ -14,6 +14,14 @@ export type VelocityPoint = {
   issues: number;
 };
 
+/** Mean completed points over the most recent `count` finished sprints, in whole points (0 when history is empty). */
+export async function getRecentVelocityAverage(ctx: Ctx, workspaceId: string, projectKey: string, count = 3): Promise<number> {
+  const velocity = await getVelocity(ctx, workspaceId, projectKey);
+  const recent = velocity.slice(-Math.max(1, count));
+  if (recent.length === 0) return 0;
+  return Math.round(recent.reduce((sum, point) => sum + point.points, 0) / recent.length);
+}
+
 /** Completed points per finished sprint, oldest first — the velocity chart's data. */
 export async function getVelocity(ctx: Ctx, workspaceId: string, projectKey: string): Promise<VelocityPoint[]> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);

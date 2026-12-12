@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import type { NotificationSettingRow } from "@/components/notifications/notification-settings-matrix";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { hasFeedToken } from "@/lib/feeds/service";
 import { getCtx } from "@/lib/permissions/ctx";
 import type { Digest } from "@/lib/preferences/service";
 import * as preferencesService from "@/lib/preferences/service";
@@ -28,6 +29,14 @@ export default async function NotificationSettingsPage() {
       label: enums("notificationType.page_commented.label"),
       description: enums("notificationType.page_commented.description"),
     },
+    due_soon: {
+      label: enums("notificationType.due_soon.label"),
+      description: enums("notificationType.due_soon.description"),
+    },
+    role_changed: {
+      label: enums("notificationType.role_changed.label"),
+      description: enums("notificationType.role_changed.description"),
+    },
   };
 
   const preferences = await preferencesService.listPreferences(ctx);
@@ -49,7 +58,7 @@ export default async function NotificationSettingsPage() {
       <ShellBreadcrumb items={[nav("account"), nav("notifications")]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader title={nav("notifications")} meta={t("notificationsMeta")} />
-        <NotificationSettingsClient rows={rows} digest={digest} />
+        <NotificationSettingsClient rows={rows} digest={digest} hasFeedToken={await hasFeedToken(ctx)} />
       </div>
     </>
   );

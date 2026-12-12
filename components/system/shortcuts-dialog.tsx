@@ -31,9 +31,15 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
     {
       title: t("shortcuts.groups.navigation"),
       shortcuts: [
+        { label: ts("goToHome"), keys: ["G", "H"] },
         { label: ts("goToBoard"), keys: ["G", "B"] },
         { label: ts("goToIssues"), keys: ["G", "I"] },
+        { label: ts("goToEpics"), keys: ["G", "E"] },
+        { label: ts("goToSprints"), keys: ["G", "S"] },
+        { label: ts("goToRoadmap"), keys: ["G", "R"] },
         { label: ts("goToWiki"), keys: ["G", "W"] },
+        { label: ts("goToDashboard"), keys: ["G", "D"] },
+        { label: ts("goToNotifications"), keys: ["G", "N"] },
       ],
     },
   ];

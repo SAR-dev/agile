@@ -3,7 +3,10 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
-import { getByKey, listIssues } from "@/lib/issues/read-model";
+import { buildPageFilters } from "@/lib/issues/page-filters";
+import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
+import { listSavedFilters } from "@/lib/issues/saved-filters";
+import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -81,10 +84,48 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   // Same source as the Sprints table, so dates and state never disagree between the two views.
   // Summaries expose the sprint name, not its id, so load each section by filter.
   const sprintRows = (await listForProject(ctx, workspace.id, project.key)).filter((sprint) => sprint.state !== "completed");
+
+  // Persisted filters (A9): same URL params + server filter model as board/issues.
+  const rawParams: Record<string, string> = {};
+  for (const [name, value] of Object.entries(query)) {
+    if (name === "selected") continue;
+    const text = first(value);
+    if (text) rawParams[name] = text;
+  }
+  const view = parseBoardViewParams(
+    rawParams,
+    sprintRows.some((sprint) => sprint.state === "active"),
+  );
+  const boardLabels = await projectService.listLabels(ctx, workspace.id, project.key).catch(() => []);
+  const builderParams = { ...rawParams };
+  delete builderParams.label;
+  delete builderParams.epic;
+  delete builderParams.group;
+  delete builderParams.scope;
+  delete builderParams.mine;
+  const { filters } = await buildPageFilters(ctx, workspace.id, project.key, builderParams);
+  if (view.label) {
+    const found = boardLabels.find((label) => label.name === view.label);
+    filters.labelIds = [found?.id ?? "00000000-0000-4000-8000-000000000000"];
+  }
+  if (view.mine) filters.assigneeId = ctx.userId;
+
   const [unscheduledRows, ...sprintIssueRows] = await Promise.all([
-    listIssues(ctx, workspace.id, project.key, { sprintId: null }),
-    ...sprintRows.map((sprint) => listIssues(ctx, workspace.id, project.key, { sprintId: sprint.id })),
+    listIssues(ctx, workspace.id, project.key, { ...filters, sprintId: null, limit: 200 }),
+    ...sprintRows.map((sprint) => listIssues(ctx, workspace.id, project.key, { ...filters, sprintId: sprint.id, limit: 200 })),
   ]);
+  const [backlogTotal, ...sprintTotals] = await Promise.all([
+    countIssues(ctx, workspace.id, project.key, { ...filters, sprintId: null }),
+    ...sprintRows.map((sprint) => countIssues(ctx, workspace.id, project.key, { ...filters, sprintId: sprint.id })),
+  ]);
+  const [savedViews, members] = await Promise.all([
+    listSavedFilters(ctx, workspace.id, project.id).catch(() => []),
+    workspaceService.listMembers(ctx, ws).catch(() => []),
+  ]);
+  const sectionTotals: Record<string, number> = {
+    backlog: backlogTotal,
+    ...Object.fromEntries(sprintRows.map((sprint, index) => [sprint.id, sprintTotals[index] ?? 0])),
+  };
   const [t, nav, tc, ti, locale] = await Promise.all([
     getTranslations("backlog"),
     getTranslations("nav"),
@@ -137,11 +178,29 @@ export default async function BacklogPage({ params, searchParams }: Props) {
         />
         <BacklogContent
           workspaceId={workspace.id}
+          projectId={project.id}
           projectKey={project.key}
           sprints={sprints}
           issues={issues}
+          sectionTotals={sectionTotals}
           selectedDetail={selectedDetail}
-          initialEpic={first(query.epic)}
+          initialEpic={view.epic || null}
+          initialFilters={{
+            q: view.q,
+            assigneeId: view.assigneeId,
+            label: view.label,
+            type: view.type,
+            mine: view.mine,
+            blocked: view.blocked,
+          }}
+          people={members.map((member) => ({ id: member.id, name: member.name }))}
+          labelOptions={boardLabels.map((label) => ({ id: label.id, name: label.name }))}
+          savedViews={savedViews.map((saved) => ({
+            id: saved.id,
+            name: saved.label,
+            mine: saved.mine,
+            params: saved.params,
+          }))}
         />
       </div>
     </>

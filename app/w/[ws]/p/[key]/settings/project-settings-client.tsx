@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import {
   renameLabelAction,
   updateProjectSettingsAction,
 } from "@/app/actions/projects";
+import { LabelChip, LabelColorPicker } from "@/components/issues/label-color-picker";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,20 +25,27 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
+import { DEFAULT_LABEL_COLOR, type LabelColor, resolveLabelColor } from "@/lib/projects/constants";
 
 /** Plain view types for this screen — the settings form never needs the mock models. */
 type PersonOption = { id: string; name: string; email: string };
-type ProjectLabelView = { id: string; name: string; tone?: "neutral" };
+type ProjectLabelView = { id: string; name: string; color?: string };
 type ProjectView = {
   key: string;
   name: string;
   description: string;
   lead: { id: string };
+  cycleEnabled: boolean;
+  cycleWeeks: number;
+  triageEnabled: boolean;
+  triageRequirePriority: boolean;
+  triageAssigneeIds: string[];
   labels: ProjectLabelView[];
 };
 
@@ -62,8 +70,14 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [lead, setLead] = useState(project.lead.id);
+  const [cycleEnabled, setCycleEnabled] = useState(project.cycleEnabled);
+  const [cycleWeeks, setCycleWeeks] = useState(String(project.cycleWeeks));
+  const [triageEnabled, setTriageEnabled] = useState(project.triageEnabled);
+  const [triageRequirePriority, setTriageRequirePriority] = useState(project.triageRequirePriority);
+  const [triageAssignees, setTriageAssignees] = useState<string[]>(project.triageAssigneeIds);
   const [labels, setLabels] = useState<ProjectLabelView[]>(project.labels);
   const [newLabel, setNewLabel] = useState("");
+  const [newLabelColor, setNewLabelColor] = useState<LabelColor>(DEFAULT_LABEL_COLOR);
 
   const save = async () => {
     const result = await updateProjectSettingsAction({
@@ -72,6 +86,11 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       name,
       description,
       leadId: lead || null,
+      cycleEnabled,
+      cycleWeeks: Number(cycleWeeks),
+      triageEnabled,
+      triageRequirePriority,
+      triageAssigneeIds: triageAssignees,
     });
     if (!result.ok) toast.error(result.error.message);
     else toast.success(t("saved"));
@@ -80,22 +99,22 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
   const addLabel = async () => {
     const value = newLabel.trim();
     if (!value) return;
-    const result = await createLabelAction({ workspaceId, projectKey: project.key, name: value, color: DEFAULT_LABEL_COLOR });
+    const result = await createLabelAction({ workspaceId, projectKey: project.key, name: value, color: newLabelColor });
     if (!result.ok) {
       toast.error(result.error.message);
       return;
     }
-    setLabels((prev) => [...prev, { id: result.data.id, name: result.data.name, tone: "neutral" }]);
+    setLabels((prev) => [...prev, { id: result.data.id, name: result.data.name, color: result.data.color }]);
     setNewLabel("");
     toast.success(t("labelAdded", { name: value }));
   };
-  const renameLabel = async (id: string, value: string) => {
-    const result = await renameLabelAction({ workspaceId, projectKey: project.key, labelId: id, name: value });
+  const renameLabel = async (id: string, value: string, color?: LabelColor) => {
+    const result = await renameLabelAction({ workspaceId, projectKey: project.key, labelId: id, name: value, ...(color ? { color } : {}) });
     if (!result.ok) {
       toast.error(result.error.message);
       return;
     }
-    setLabels((prev) => prev.map((label) => (label.id === id ? { ...label, name: value } : label)));
+    setLabels((prev) => prev.map((label) => (label.id === id ? { ...label, name: value, ...(color ? { color } : {}) } : label)));
     toast.success(t("labelRenamed"));
   };
   const deleteLabel = async (id: string) => {
@@ -150,6 +169,95 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
               </SelectContent>
             </Select>
           </div>
+          <div className="grid gap-1.5">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="project-cycle-enabled"
+                checked={cycleEnabled}
+                onCheckedChange={(checked) => setCycleEnabled(checked === true)}
+              />
+              <Label htmlFor="project-cycle-enabled">{t("cycleAutomation")}</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("cycleAutomationHint")}</p>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="project-cycle-weeks">{t("cycleWeeks")}</Label>
+            <Select value={cycleWeeks} onValueChange={setCycleWeeks} disabled={!cycleEnabled}>
+              <SelectTrigger id="project-cycle-weeks" aria-label={t("cycleWeeks")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[1, 2, 3, 4].map((weeks) => (
+                  <SelectItem key={weeks} value={String(weeks)}>
+                    {t("cycleWeeksOption", { count: weeks })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="project-triage-enabled"
+                checked={triageEnabled}
+                onCheckedChange={(checked) => setTriageEnabled(checked === true)}
+              />
+              <Label htmlFor="project-triage-enabled">{t("triageQueue")}</Label>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("triageQueueHint")}</p>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="project-triage-require-priority"
+                checked={triageRequirePriority}
+                disabled={!triageEnabled}
+                onCheckedChange={(checked) => setTriageRequirePriority(checked === true)}
+              />
+              <Label htmlFor="project-triage-require-priority">{t("triageRequirePriority")}</Label>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="project-triage-assignees">{t("triageAssignees")}</Label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {triageAssignees.map((personId) => {
+                  const person = people.find((entry) => entry.id === personId);
+                  return (
+                    <span
+                      key={personId}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs"
+                    >
+                      {person?.name ?? personId}
+                      <button
+                        type="button"
+                        aria-label={t("removeTriageAssignee", { name: person?.name ?? personId })}
+                        onClick={() => setTriageAssignees((prev) => prev.filter((id) => id !== personId))}
+                        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
+                  );
+                })}
+                <Select
+                  value=""
+                  onValueChange={(value) => value && setTriageAssignees((prev) => (prev.includes(value) ? prev : [...prev, value]))}
+                  disabled={!triageEnabled}
+                >
+                  <SelectTrigger id="project-triage-assignees" aria-label={t("triageAssignees")} className="w-48">
+                    <SelectValue placeholder={t("addTriageAssignee")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {people
+                      .filter((person) => !triageAssignees.includes(person.id))
+                      .map((person) => (
+                        <SelectItem key={person.id} value={person.id}>
+                          {person.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("triageAssigneesHint")}</p>
+            </div>
+          </div>
           <div className="flex justify-end">
             <Button type="button" onClick={save}>
               {t("saveChanges")}
@@ -159,13 +267,16 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
       </TabsContent>
       <TabsContent value="labels">
         <Section title={t("labels")} description={t("labelsDescription")}>
-          <div className="flex gap-2">
-            <Input
-              aria-label={t("newLabelAria")}
-              placeholder={t("newLabelPlaceholder")}
-              value={newLabel}
-              onChange={(event) => setNewLabel(event.target.value)}
-            />
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="grid min-w-52 flex-1 gap-1.5">
+              <Input
+                aria-label={t("newLabelAria")}
+                placeholder={t("newLabelPlaceholder")}
+                value={newLabel}
+                onChange={(event) => setNewLabel(event.target.value)}
+              />
+            </div>
+            <LabelColorPicker value={newLabelColor} onChange={setNewLabelColor} id="new-label-color" />
             <Button type="button" onClick={addLabel} disabled={!newLabel.trim()}>
               <Plus className="size-4" /> {t("add")}
             </Button>
@@ -181,6 +292,21 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
                   }
                   className="max-w-xs"
                 />
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button type="button" variant="ghost" size="sm" aria-label={t("renameLabelAria", { name: label.name })}>
+                      <LabelChip label={label.name} color={resolveLabelColor(label.color)} />
+                      <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end">
+                    <LabelColorPicker
+                      value={resolveLabelColor(label.color)}
+                      onChange={(color) => void renameLabel(label.id, label.name, color)}
+                      id={`label-color-${label.id}`}
+                    />
+                  </PopoverContent>
+                </Popover>
                 <Button type="button" variant="secondary" size="sm" onClick={() => renameLabel(label.id, label.name)}>
                   {t("rename")}
                 </Button>

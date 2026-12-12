@@ -1,21 +1,22 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
-import { labels as L, projectFields } from "@/db/schema/projects";
-import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
+import { labels as L, projects as P, projectMembers as PM, projectFields } from "@/db/schema/projects";
+import { issueTypes as IT, memberships as M, statuses as ST } from "@/db/schema/workspaces";
 import { fireIssueUpdated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
-import { ConflictError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
-import type { Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { readCustomValues, validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
 import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { resolveStatus } from "@/lib/workspaces/statuses";
-import { issueByKey } from "./lookup";
+import { transitionsForType } from "@/lib/workspaces/transitions";
+import { issueByKey, splitKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateIssueInput } from "./schemas";
 import type { Change, DetailRow, IssueDetail, IssueEvent } from "./types";
@@ -81,7 +82,49 @@ export async function update(
       changes.priority = input.priority;
       field("priority", issue.priority, input.priority);
     }
+    // Status transition rules (D2): a type with configured edges only moves
+    // along them, and the edge's required fields must hold values after this
+    // update applies. Types without edges stay unrestricted.
     if (targetStatus && targetStatus.id !== issue.statusId) {
+      const typeRowId = (effectiveType as { id?: unknown }).id;
+      if (typeof typeRowId === "string") {
+        const transitions = await transitionsForType(tx, typeRowId);
+        if (transitions.length > 0) {
+          const edge = transitions.find((row) => row.fromStatusId === issue.statusId && row.toStatusId === targetStatus.id);
+          if (!edge) {
+            throw new ValidationError(
+              `"${currentStatus?.name ?? "Current"}" → "${targetStatus.name}" is not an allowed transition for ${type} issues`,
+              { status: "transition_not_allowed" },
+            );
+          }
+          const required = edge.requiredFields ?? [];
+          if (required.length > 0) {
+            const description =
+              input.description !== undefined || input.descriptionJson !== undefined
+                ? descriptionValues(input).descriptionText
+                : issue.descriptionText;
+            const labelCount =
+              input.labelIds !== undefined
+                ? new Set(input.labelIds).size
+                : (await tx.select({ labelId: IL.labelId }).from(IL).where(eq(IL.issueId, issue.id))).length;
+            const present: Record<string, boolean> = {
+              title: (input.title ?? issue.title).trim().length > 0,
+              description: Boolean(description?.trim()),
+              assigneeId: (input.assigneeId !== undefined ? input.assigneeId : issue.assigneeId) != null,
+              dueDate: (input.dueDate !== undefined ? input.dueDate : issue.dueDate) != null,
+              estimate: (input.estimate !== undefined ? input.estimate : issue.estimate === null ? null : Number(issue.estimate)) != null,
+              labels: labelCount > 0,
+            };
+            const missing = required.filter((field) => !present[field]);
+            if (missing.length > 0) {
+              throw new ValidationError(
+                `This transition requires a value for: ${missing.join(", ")}`,
+                Object.fromEntries([...missing.map((field) => [field, "required"]), ["status", "transition_requires_fields"]]),
+              );
+            }
+          }
+        }
+      }
       changes.statusId = targetStatus.id;
       changes.resolvedAt = targetStatus.category === "done" ? (currentStatus?.category === "done" ? issue.resolvedAt : new Date()) : null;
       events.push({
@@ -98,7 +141,8 @@ export async function update(
     if (input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId) {
       changes.assigneeId = input.assigneeId;
       field("assigneeId", issue.assigneeId, input.assigneeId);
-      if (input.assigneeId) await tx.insert(IW).values({ issueId: issue.id, userId: input.assigneeId }).onConflictDoNothing();
+      if (input.assigneeId)
+        await tx.insert(IW).values({ issueId: issue.id, userId: input.assigneeId, reason: "assignee" }).onConflictDoNothing();
     }
     if (input.sprintId !== undefined && input.sprintId !== issue.sprintId) {
       changes.sprintId = input.sprintId;
@@ -226,8 +270,14 @@ export async function setStatus(ctx: Ctx, workspaceId: string, key: string, stat
   return update(ctx, workspaceId, key, { status });
 }
 
-export async function archive(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
-  const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:delete");
+export async function archive(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  /** Triage decline/merge only needs edit rights; ordinary deletes keep the stricter rule. */
+  options: { action?: "issue:delete" | "issue:edit" } = {},
+): Promise<IssueDetail> {
+  const { issue, project } = await issueByKey(ctx, workspaceId, key, options.action ?? "issue:delete");
   const detail = await buildDetail(ctx, workspaceId, issue);
   const actor = await one(db.select({ name: U.name }).from(U).where(eq(U.id, ctx.userId)).limit(1));
   await db.transaction(async (tx) => {
@@ -258,7 +308,73 @@ export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string):
         .limit(1),
     );
     if (existing) await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
-    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId }).onConflictDoNothing();
+    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId, reason: "manual" }).onConflictDoNothing();
+  });
+  return getByKey(ctx, workspaceId, key);
+}
+
+/**
+ * Subscribe or unsubscribe another user (F2). The caller needs issue:edit;
+ * the target must be a workspace member who can view the project — on a
+ * restricted project only listed members (or workspace owners) qualify, so
+ * watching never leaks an issue to someone who cannot open it.
+ */
+export async function setWatcher(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  targetUserId: string,
+  watching: boolean,
+): Promise<IssueDetail> {
+  const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
+  const [membership] = await db
+    .select({ role: M.role })
+    .from(M)
+    .where(and(eq(M.workspaceId, workspaceId), eq(M.userId, targetUserId)))
+    .limit(1);
+  if (!membership) throw new ValidationError("Watcher must be a workspace member", { userId: "invalid" });
+  if (membership.role !== "owner") {
+    const [listed] = await db
+      .select({ userId: PM.userId })
+      .from(PM)
+      .where(and(eq(PM.projectId, project.id), eq(PM.userId, targetUserId)))
+      .limit(1);
+    const [anyListed] = await db.select({ userId: PM.userId }).from(PM).where(eq(PM.projectId, project.id)).limit(1);
+    if (anyListed && !listed) {
+      throw new ValidationError("Watcher cannot view this project", { userId: "invalid" });
+    }
+  }
+  await db.transaction(async (tx) => {
+    if (watching) await tx.insert(IW).values({ issueId: issue.id, userId: targetUserId, reason: "manual" }).onConflictDoNothing();
+    else await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, targetUserId)));
+  });
+  return getByKey(ctx, workspaceId, key);
+}
+
+/**
+ * Restore a soft-deleted (archived) issue from trash (A12a). Uses the same
+ * permission as delete (owner, or the reporter for members) and loads the
+ * row including deleted ones, scoped to its project like every other path.
+ */
+export async function restoreIssue(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
+  const { projectKey, number } = splitKey(key);
+  const project = await db
+    .select({ id: P.id })
+    .from(P)
+    .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey)))
+    .limit(1)
+    .then((rows) => rows[0]);
+  if (!project) throw new NotFoundError("Project not found");
+  const [issue] = await db
+    .select({ id: I.id, reporterId: I.reporterId })
+    .from(I)
+    .where(and(eq(I.projectId, project.id), eq(I.number, number), isNotNull(I.deletedAt)))
+    .limit(1);
+  if (!issue) throw new NotFoundError("Issue not found");
+  assertCan(ctx, "issue:delete", { workspaceId, projectId: project.id, ownerId: issue.reporterId });
+  await db.transaction(async (tx) => {
+    await tx.update(I).set({ deletedAt: null }).where(eq(I.id, issue.id));
+    await writeEvent(tx, issue.id, ctx.userId, "field_changed", { field: "deleted", from: true, to: false });
   });
   return getByKey(ctx, workspaceId, key);
 }

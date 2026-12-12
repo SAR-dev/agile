@@ -64,6 +64,14 @@ describe("GET /api/mock/[...path]", () => {
     expect(types[0]).toMatchObject({ key: "epic", parentRule: "none" });
     const firstOf = async (path: string[]) => ((await data(path)) as Record<string, unknown>[])[0];
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "fields"])).toMatchObject({ key: "severity", kind: "select" });
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "issue-templates"])).toMatchObject({
+      name: "Bug report",
+      typeKey: "bug",
+    });
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "baselines"])).toMatchObject({ name: "Monday scope" });
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "access-requests"])).toMatchObject({ status: "pending" });
+    expect(await firstOf(["workspaces", "demo", "project-templates"])).toMatchObject({ name: "Standard project" });
+    expect(await firstOf(["workspaces", "demo", "automation-runs"])).toMatchObject({ trigger: "issue.created", status: "succeeded" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "releases"])).toMatchObject({ name: "v1.0 Launch", state: "active" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "components"])).toMatchObject({ name: "Authentication" });
     expect(await data(["workspaces", "demo", "projects", "ENG", "labels"])).toBeInstanceOf(Array);
@@ -85,6 +93,24 @@ describe("GET /api/mock/[...path]", () => {
     expect(await firstOf(["workspaces", "demo", "automations"])).toMatchObject({ name: "Bugs are high priority" });
   });
 
+  it("serves issue attachments, watchers and wiki templates", async () => {
+    expect(await data(["workspaces", "demo", "issue", "ENG-42", "attachments"])).toEqual([
+      expect.objectContaining({ name: "login-flow.png", attachedTo: "ENG-42" }),
+    ]);
+    expect(await data(["workspaces", "demo", "issue", "ENG-999", "attachments"])).toEqual([]);
+    const checklists = (await data(["workspaces", "demo", "issue", "ENG-42", "checklists"])) as { label: string; done: boolean }[];
+    expect(checklists).toHaveLength(3);
+    expect(checklists[0]?.done).toBe(true);
+    expect(await data(["workspaces", "demo", "issue", "ENG-999", "checklists"])).toEqual([]);
+    const watchers = (await data(["workspaces", "demo", "issue", "ENG-42", "watchers"])) as { name: string }[];
+    expect(watchers.map((watcher) => watcher.name)).toContain("Ana Novak");
+    expect(await data(["workspaces", "demo", "issue", "ENG-999", "watchers"])).toEqual([]);
+    const templates = (await data(["workspaces", "demo", "templates"])) as { name: string; isBuiltin: boolean }[];
+    expect(templates.some((template) => template.name === "Meeting notes" && template.isBuiltin)).toBe(true);
+    const notifications = (await data(["workspaces", "demo", "notifications"])) as { kind: string }[];
+    expect(notifications.some((notification) => notification.kind === "commented")).toBe(true);
+  });
+
   it("serves the dashboard aggregate and substring search", async () => {
     const dashboard = (await data(["workspaces", "demo", "dashboard"])) as {
       myOpenIssues: { title: string }[];
@@ -93,8 +119,13 @@ describe("GET /api/mock/[...path]", () => {
     expect(dashboard.myOpenIssues.length).toBeGreaterThan(0);
     expect(dashboard.sprints.every((sprint) => sprint.state === "active")).toBe(true);
 
-    const hits = (await data(["workspaces", "demo", "search"], "?q=login")) as { issues: { title: string }[] };
+    const hits = (await data(["workspaces", "demo", "search"], "?q=login")) as {
+      issues: { title: string }[];
+      issueTotal: number;
+      pageTotal: number;
+    };
     expect(hits.issues.some((issue) => issue.title.includes("login"))).toBe(true);
+    expect(hits.issueTotal).toBe(hits.issues.length);
   });
 
   it("returns not found instead of the workspace for unknown nested resources", async () => {

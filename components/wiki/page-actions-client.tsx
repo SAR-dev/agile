@@ -1,12 +1,37 @@
 "use client";
 
-import { Archive, History, Link2, Lock, MessageSquare, MoreHorizontal, Pencil, Printer, RotateCcw } from "lucide-react";
+import {
+  Archive,
+  BadgeCheck,
+  Copy,
+  History,
+  Link2,
+  Lock,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Printer,
+  RotateCcw,
+  ShieldOff,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { archivePageAction, movePageAction, restorePageAction, setPagePermissionsAction } from "@/app/actions/wiki-pages";
+import {
+  archivePageAction,
+  clearPageVerificationAction,
+  duplicatePageAction,
+  movePageAction,
+  restorePageAction,
+  setPageOwnerAction,
+  setPagePermissionsAction,
+  togglePageWatchAction,
+  verifyPageAction,
+} from "@/app/actions/wiki-pages";
+import { WatchButton } from "@/components/issues/watch-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,6 +65,13 @@ type PageActionsClientProps = {
   archived: boolean;
   canEdit: boolean;
   canManage: boolean;
+  /** Ownership + verification (C1). */
+  ownerId: string | null;
+  isVerified: boolean;
+  canClearVerification: boolean;
+  /** Page watch subscription (C3/F9). */
+  watching: boolean;
+  watchCount: number;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   members: { id: string; name: string; email: string }[];
@@ -55,6 +87,11 @@ export function PageActionsClient({
   archived,
   canEdit,
   canManage,
+  ownerId,
+  isVerified,
+  canClearVerification,
+  watching: initialWatching,
+  watchCount: initialWatchCount,
   inheritSpaceAccess,
   pagePermissions,
   members,
@@ -70,6 +107,11 @@ export function PageActionsClient({
   const [grants, setGrants] = React.useState<Record<string, "none" | "view" | "edit">>({});
   const [savingRestrictions, setSavingRestrictions] = React.useState(false);
   const [archiveOpen, setArchiveOpen] = React.useState(false);
+  const [ownerOpen, setOwnerOpen] = React.useState(false);
+  const [ownerDraft, setOwnerDraft] = React.useState("none");
+  const [savingOwner, setSavingOwner] = React.useState(false);
+  const [watching, setWatching] = React.useState(initialWatching);
+  const [watchCount, setWatchCount] = React.useState(initialWatchCount);
   const [targetParent, setTargetParent] = React.useState("none");
   const [moving, setMoving] = React.useState(false);
   const [archiving, setArchiving] = React.useState(false);
@@ -125,6 +167,54 @@ export function PageActionsClient({
     router.refresh();
   };
 
+  const duplicatePage = async () => {
+    const result = await duplicatePageAction({ workspaceId, spaceKey, pageId });
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    toast.success(t("pageDuplicated", { title: result.data.title }));
+    router.push(`${base}/${result.data.id}`);
+  };
+
+  const saveOwner = async () => {
+    setSavingOwner(true);
+    const result = await setPageOwnerAction({
+      workspaceId,
+      spaceKey,
+      pageId,
+      ownerId: ownerDraft === "none" ? null : ownerDraft,
+    });
+    setSavingOwner(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    toast.success(t("ownerSaved"));
+    setOwnerOpen(false);
+    router.refresh();
+  };
+
+  const markVerified = async () => {
+    const result = await verifyPageAction({ workspaceId, spaceKey, pageId });
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    toast.success(t("pageVerified"));
+    router.refresh();
+  };
+
+  const clearVerification = async () => {
+    const result = await clearPageVerificationAction({ workspaceId, spaceKey, pageId });
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    toast.success(t("verificationCleared"));
+    router.refresh();
+  };
+
   const archiveOrRestore = async () => {
     setArchiving(true);
     const result = archived
@@ -148,6 +238,25 @@ export function PageActionsClient({
           </Link>
         </Button>
       ) : null}
+      <WatchButton
+        target="page"
+        watching={watching}
+        count={watchCount}
+        onToggle={() => {
+          const next = !watching;
+          setWatching(next);
+          void togglePageWatchAction({ workspaceId, spaceKey, pageId }).then((result) => {
+            if (!result.ok) {
+              setWatching(!next);
+              toast.error(result.error.message);
+              return;
+            }
+            setWatching(result.data.watching);
+            setWatchCount(result.data.count);
+            toast.success(result.data.watching ? t("watchingPage") : t("stoppedWatchingPage"));
+          });
+        }}
+      />
       <Button
         variant="secondary"
         onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -180,9 +289,34 @@ export function PageActionsClient({
               <Link2 className="size-4" /> {t("movePageEllipsis")}
             </DropdownMenuItem>
           ) : null}
+          {canEdit && !archived ? (
+            <DropdownMenuItem onSelect={() => void duplicatePage()}>
+              <Copy className="size-4" /> {t("duplicatePage")}
+            </DropdownMenuItem>
+          ) : null}
           {canManage ? (
             <DropdownMenuItem onSelect={openRestrictions}>
               <Lock className="size-4" /> {t("restrictAccess")}
+            </DropdownMenuItem>
+          ) : null}
+          {canEdit ? (
+            <DropdownMenuItem
+              onSelect={() => {
+                setOwnerDraft(ownerId ?? "none");
+                setOwnerOpen(true);
+              }}
+            >
+              <UserRound className="size-4" /> {t("setPageOwner")}
+            </DropdownMenuItem>
+          ) : null}
+          {canEdit && !archived ? (
+            <DropdownMenuItem onSelect={() => void markVerified()}>
+              <BadgeCheck className="size-4" /> {t("markVerified")}
+            </DropdownMenuItem>
+          ) : null}
+          {isVerified && canClearVerification ? (
+            <DropdownMenuItem onSelect={() => void clearVerification()}>
+              <ShieldOff className="size-4" /> {t("clearVerification")}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
@@ -269,6 +403,39 @@ export function PageActionsClient({
             </Button>
             <Button disabled={savingRestrictions} onClick={() => void saveRestrictions()}>
               {t("saveRestrictions")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={ownerOpen} onOpenChange={setOwnerOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("setPageOwner")}</DialogTitle>
+            <DialogDescription>{t("setPageOwnerDescription")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium">{t("pageOwner")}</span>
+            <Select value={ownerDraft} onValueChange={setOwnerDraft}>
+              <SelectTrigger aria-label={t("pageOwner")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t("noOwner")}</SelectItem>
+                {members.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>
+                    {member.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setOwnerOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <Button disabled={savingOwner} onClick={() => void saveOwner()}>
+              {t("saveOwner")}
             </Button>
           </DialogFooter>
         </DialogContent>

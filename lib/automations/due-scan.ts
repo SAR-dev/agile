@@ -1,6 +1,6 @@
 import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { db } from "@/db/index";
-import { automationRules } from "@/db/schema/api";
+import { automationRuleFires, automationRules } from "@/db/schema/api";
 import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { statuses as ST } from "@/db/schema/workspaces";
@@ -15,7 +15,9 @@ import { type Condition, matchesConditions } from "./evaluate";
  * Daily due-date scan (worker → /api/jobs/automation-due): for each enabled
  * `due_date_approaching` rule, evaluate its conditions against open issues
  * due within the rule's window (`dueWithinDays` condition, default 3) and
- * run its actions as the rule owner. Returns how many rule/issue pairs fired.
+ * run its actions as the rule owner. Each (rule, issue, due date) fires at
+ * most once — claims live in `automation_rule_fires` (A11a) — while a changed
+ * due date refires. Returns how many rule/issue pairs fired.
  */
 export async function scanDueDateRules(today = new Date()): Promise<{ fired: number }> {
   const rules = await db
@@ -39,7 +41,7 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
       if (!ownerCtx.memberships.has(rule.workspaceId)) continue;
 
       const candidates = await db
-        .select({ id: I.id, projectKey: P.key, number: I.number })
+        .select({ id: I.id, projectKey: P.key, number: I.number, dueDate: I.dueDate })
         .from(I)
         .innerJoin(P, eq(P.id, I.projectId))
         .innerJoin(ST, eq(ST.id, I.statusId))
@@ -53,13 +55,23 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
           ),
         );
       for (const candidate of candidates) {
+        if (!candidate.dueDate) continue;
         const key = formatIssueKey(candidate.projectKey, candidate.number);
         const detail = await getByKey(ownerCtx, rule.workspaceId, key).catch(() => null);
         if (!detail) continue;
         const evaluable = await evaluableFor(rule.workspaceId, detail);
         if (!matchesConditions(evaluable, rest)) continue;
+        // Dedupe (A11a): claim this (rule, issue, due date) firing atomically;
+        // the unique constraint makes concurrent scans fire at most once. A
+        // changed due date is a new claim, so it legitimately refires.
+        const [claimed] = await db
+          .insert(automationRuleFires)
+          .values({ ruleId: rule.id, issueId: candidate.id, dueDate: candidate.dueDate })
+          .onConflictDoNothing()
+          .returning({ id: automationRuleFires.id });
+        if (!claimed) continue;
         fired += 1;
-        await executeRuleActions(rule.workspaceId, rule, detail);
+        await executeRuleActions(rule.workspaceId, rule, detail, "due_date_approaching");
       }
     } catch (error) {
       logger.error({ err: error, ruleId: rule.id }, "due-date automation scan failed for rule");

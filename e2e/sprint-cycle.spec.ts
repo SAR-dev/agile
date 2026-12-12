@@ -120,14 +120,15 @@ test("completing a sprint moves unfinished issues to the chosen next sprint and 
   await expect(page.getByText(`${current} completed · 1 done, 1 moved`)).toBeVisible();
 
   // The report splits the sprint into completed and not completed with counts.
+  // History-based (A1): scope is both issues that ever belonged, so the carried
+  // issue still appears under Not completed even though it moved to Next.
   await page.goto("/w/demo/p/DEMO/sprints");
   await page.waitForLoadState("networkidle");
   await page.getByRole("row").filter({ hasText: current }).getByRole("link", { name: "Report" }).click();
   await page.waitForURL(/\/sprints\//);
-  await expect(page.getByText("of 1 in sprint")).toBeVisible();
+  await expect(page.getByText("of 2 in sprint")).toBeVisible();
   await expect(page.getByText(`Finishes ${stamp}`).first()).toBeVisible();
-  await expect(page.getByText("Everything in this sprint was completed.")).toBeVisible();
-  await expect(page.getByText(`Carries ${stamp}`)).toBeHidden();
+  await expect(page.getByText(`Carries ${stamp}`).first()).toBeVisible();
 
   // Starting the next sprint shows the carried issue on its board.
   await page.goto("/w/demo/p/DEMO/sprints");

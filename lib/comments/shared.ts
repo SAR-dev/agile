@@ -25,7 +25,7 @@ export async function issueByKey(ctx: Ctx, workspaceId: string, key: string, act
   assertCan(ctx, action, { workspaceId: project.workspaceId, projectId: project.id });
   const issue = await one(
     db
-      .select({ id: issues.id })
+      .select({ id: issues.id, projectId: issues.projectId })
       .from(issues)
       .where(and(eq(issues.projectId, project.id), eq(issues.number, Number(match[2] ?? "0")), isNull(issues.deletedAt)))
       .limit(1),

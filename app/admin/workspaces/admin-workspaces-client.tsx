@@ -35,6 +35,7 @@ type Row = {
   slug: string;
   name: string;
   archived: boolean;
+  canOpen: boolean;
   quotaBytes: number | null;
   members: number;
   projects: number;
@@ -115,12 +116,16 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                       <span className="truncate text-sm font-medium">{workspace.name}</span>
                       {workspace.archived ? <Lozenge tone="danger">{t("archived")}</Lozenge> : null}
                     </div>
-                    <Link
-                      href={`/w/${workspace.slug}`}
-                      className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
-                    >
-                      {workspace.slug}
-                    </Link>
+                    {workspace.canOpen ? (
+                      <Link
+                        href={`/w/${workspace.slug}`}
+                        className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline"
+                      >
+                        {workspace.slug}
+                      </Link>
+                    ) : (
+                      <span className="font-mono text-xs text-muted-foreground">{workspace.slug}</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums max-md:hidden">{workspace.members}</TableCell>
                   <TableCell className="text-right text-muted-foreground tabular-nums max-lg:hidden">{workspace.projects}</TableCell>

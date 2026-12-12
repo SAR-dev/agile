@@ -4,6 +4,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { resolveImportedKey } from "@/lib/import/old-keys";
 import { getByKey } from "@/lib/issues/read-model";
+import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { globalSearch } from "@/lib/search/service";
@@ -20,6 +21,7 @@ type SearchParams = {
   type?: string | string[];
   status?: string | string[];
   assignee?: string | string[];
+  sort?: string | string[];
 };
 
 function first(value: string | string[] | undefined) {
@@ -60,12 +62,16 @@ export default async function SearchPage({
     if (imported) redirect(`/w/${workspace.slug}/issues/${imported}`);
   }
 
-  const [hits, projects, spaces, members, workspaceStatuses] = await Promise.all([
-    globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50 }),
+  const sortParam = first(query.sort);
+  const sort =
+    sortParam === "updated" || sortParam === "created" || sortParam === "due" || sortParam === "priority" ? sortParam : "relevance";
+  const [hits, projects, spaces, members, workspaceStatuses, savedViews] = await Promise.all([
+    globalSearch(ctx, workspace.id, { q, filters, issueLimit: 50, pageLimit: 50, sort }),
     projectService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
     listStatuses(ctx, workspace.id),
+    listSavedFilters(ctx, workspace.id, null).catch(() => []),
   ]);
 
   const issueResults = hits.issues.map((issue) => ({
@@ -91,20 +97,28 @@ export default async function SearchPage({
     snippet: page.snippet,
     editor: page.editor ?? "—",
     date: formatDate(page.updatedAt.toISOString(), locale),
+    verificationState: page.verificationState,
   }));
 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("search")]} />
       <SearchClient
+        ws={workspace.slug}
+        workspaceId={workspace.id}
         q={q}
+        sort={sort}
+        nextIssueCursor={hits.nextIssueCursor}
         filters={filters}
         issueResults={issueResults}
         pageResults={pageResults}
+        issueTotal={hits.issueTotal}
+        pageTotal={hits.pageTotal}
         projectOptions={projects.map((project) => ({ value: project.key, label: `[${project.key}] ${project.name}` }))}
         spaceOptions={spaces.map((space) => ({ value: space.key, label: space.name }))}
         peopleOptions={members.map((member) => ({ value: member.id, label: member.name }))}
         statusOptions={workspaceStatuses.map((status) => ({ value: status.key, label: status.name }))}
+        savedViews={savedViews.map((view) => ({ id: view.id, name: view.label, mine: view.mine, params: view.params }))}
         base={`/w/${workspace.slug}`}
       />
     </>

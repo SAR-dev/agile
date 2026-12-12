@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import {
+  issueChecklistItems as CI,
   issues as I,
   issueEvents as IE,
   issueFieldValues as IFV,
@@ -12,13 +13,16 @@ import {
 import { labels as L, projects as P, projectComponents as PC, projectReleases as PR } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, roleIn } from "@/lib/permissions/can";
 import { readCustomValues } from "@/lib/projects/fields";
+import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import { type ParentRule, typesByKey } from "@/lib/workspaces/issue-types";
 import { statusesByKey } from "@/lib/workspaces/statuses";
+import { ms } from "./cursor-sql";
 import { issueByKey, projectByKey } from "./lookup";
+import { cursorFromRow, decodeIssueCursor, encodeIssueCursor, type IssueCursorData, type IssueSort, parseIssueSort } from "./pagination";
 import type { DetailRow, EventType, IssueDetail, IssueEvent, IssueFilters, IssueSummary, Label, Person, Row, Tx } from "./types";
 import { DETAIL, LIST } from "./types";
 
@@ -32,7 +36,8 @@ type Context = {
   issueTypes: Map<string, { key: string; name: string; color: string; parentRule: ParentRule }>;
   releases: Map<string, string>;
   components: Map<string, string>;
-  stats: Map<string, { done: number; total: number }>;
+  stats: Map<string, { done: number; total: number; points: number; donePoints: number }>;
+  checklists: Map<string, { done: number; total: number }>;
   blocked: Set<string>;
 };
 
@@ -46,47 +51,70 @@ async function contextFor(rows: Row[]): Promise<Context> {
   const releaseIds = [...new Set(rows.map((row) => row.releaseId).filter((id): id is string => id !== null))];
   const componentIds = [...new Set(rows.map((row) => row.componentId).filter((id): id is string => id !== null))];
   const projectIds = [...new Set(rows.map((row) => row.projectId))];
-  const [people, labelRows, parentRows, sprintRows, statusRows, typeRows, projectRows, childRows, blockedRows, releaseRows, componentRows] =
-    await Promise.all([
-      db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
-      db
-        .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
-        .from(IL)
-        .innerJoin(L, eq(IL.labelId, L.id))
-        .where(inArray(IL.issueId, ids))
-        .orderBy(L.name),
-      db
-        .select({ id: I.id, title: I.title, parentId: I.parentId })
-        .from(I)
-        .innerJoin(IT, eq(IT.id, I.typeId))
-        .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
-      db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
-      db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
-      db
-        .select({ id: IT.id, key: IT.key, name: IT.name, color: IT.color, parentRule: IT.parentRule })
-        .from(IT)
-        .where(inArray(IT.id, typeIds)),
-      db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
-      db
-        .select({
-          parentId: I.parentId,
-          done: sql<number>`count(*) filter (where ${ST.category} = 'done')::int`,
-          total: sql<number>`count(*)::int`,
-        })
-        .from(I)
-        .innerJoin(ST, eq(ST.id, I.statusId))
-        .where(and(inArray(I.parentId, ids), isNull(I.deletedAt)))
-        .groupBy(I.parentId),
-      // A done blocker no longer blocks, so resolved issues clear the badge.
-      db
-        .select({ target: IK.targetIssueId })
-        .from(IK)
-        .innerJoin(I, eq(IK.sourceIssueId, I.id))
-        .innerJoin(ST, eq(ST.id, I.statusId))
-        .where(and(eq(IK.type, "blocks"), inArray(IK.targetIssueId, ids), isNull(I.deletedAt), ne(ST.category, "done"))),
-      db.select({ id: PR.id, name: PR.name }).from(PR).where(inArray(PR.id, releaseIds)),
-      db.select({ id: PC.id, name: PC.name }).from(PC).where(inArray(PC.id, componentIds)),
-    ]);
+  const [
+    people,
+    labelRows,
+    parentRows,
+    sprintRows,
+    statusRows,
+    typeRows,
+    projectRows,
+    childRows,
+    blockedRows,
+    releaseRows,
+    componentRows,
+    checklistRows,
+  ] = await Promise.all([
+    db.select({ id: U.id, name: U.name }).from(U).where(inArray(U.id, userIds)),
+    db
+      .select({ issueId: IL.issueId, id: L.id, name: L.name, color: L.color })
+      .from(IL)
+      .innerJoin(L, eq(IL.labelId, L.id))
+      .where(inArray(IL.issueId, ids))
+      .orderBy(L.name),
+    db
+      .select({ id: I.id, title: I.title, parentId: I.parentId })
+      .from(I)
+      .innerJoin(IT, eq(IT.id, I.typeId))
+      .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
+    db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
+    db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
+    db
+      .select({ id: IT.id, key: IT.key, name: IT.name, color: IT.color, parentRule: IT.parentRule })
+      .from(IT)
+      .where(inArray(IT.id, typeIds)),
+    db.select({ id: P.id, key: P.key }).from(P).where(inArray(P.id, projectIds)),
+    db
+      .select({
+        parentId: I.parentId,
+        done: sql<number>`count(*) filter (where ${ST.category} = 'done')::int`,
+        total: sql<number>`count(*)::int`,
+        points: sql<number>`coalesce(sum(${I.estimate}), 0)::double precision`,
+        donePoints: sql<number>`coalesce(sum(${I.estimate}) filter (where ${ST.category} = 'done'), 0)::double precision`,
+      })
+      .from(I)
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(inArray(I.parentId, ids), isNull(I.deletedAt)))
+      .groupBy(I.parentId),
+    // A done blocker no longer blocks, so resolved issues clear the badge.
+    db
+      .select({ target: IK.targetIssueId })
+      .from(IK)
+      .innerJoin(I, eq(IK.sourceIssueId, I.id))
+      .innerJoin(ST, eq(ST.id, I.statusId))
+      .where(and(eq(IK.type, "blocks"), inArray(IK.targetIssueId, ids), isNull(I.deletedAt), ne(ST.category, "done"))),
+    db.select({ id: PR.id, name: PR.name }).from(PR).where(inArray(PR.id, releaseIds)),
+    db.select({ id: PC.id, name: PC.name }).from(PC).where(inArray(PC.id, componentIds)),
+    db
+      .select({
+        issueId: CI.issueId,
+        done: sql<number>`count(*) filter (where ${CI.done})::int`,
+        total: sql<number>`count(*)::int`,
+      })
+      .from(CI)
+      .where(inArray(CI.issueId, ids))
+      .groupBy(CI.issueId),
+  ]);
   const labelMap = new Map<string, Label[]>();
   for (const row of labelRows) {
     const list = labelMap.get(row.issueId) ?? [];
@@ -106,8 +134,9 @@ async function contextFor(rows: Row[]): Promise<Context> {
     stats: new Map(
       childRows
         .filter((row): row is typeof row & { parentId: string } => row.parentId !== null)
-        .map((row) => [row.parentId, { done: row.done, total: row.total }]),
+        .map((row) => [row.parentId, { done: row.done, total: row.total, points: Number(row.points), donePoints: Number(row.donePoints) }]),
     ),
+    checklists: new Map(checklistRows.map((row) => [row.issueId, { done: row.done, total: row.total }])),
     blocked: new Set(blockedRows.map((row) => row.target)),
   };
 }
@@ -122,7 +151,7 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     epicTitle = parent.title;
     cursor = parent.parentId;
   }
-  const stats = ctx.stats.get(row.id) ?? { done: 0, total: 0 };
+  const stats = ctx.stats.get(row.id) ?? { done: 0, total: 0, points: 0, donePoints: 0 };
   const status = ctx.statuses.get(row.statusId ?? "") ?? { key: "todo", name: "To do", category: "todo" as const };
   const issueType = ctx.issueTypes.get(row.typeId ?? "") ?? { key: "task", name: "Task", color: "task", parentRule: "epic_child" as const };
   return {
@@ -153,8 +182,16 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     componentName: row.componentId ? (ctx.components.get(row.componentId) ?? null) : null,
     rank: row.rank ?? null,
     updatedAt: row.updatedAt.toISOString(),
+    dueDate: row.dueDate ?? null,
+    inTriage: row.inTriage,
+    triageSnoozedUntil: row.triageSnoozedUntil?.toISOString() ?? null,
+    parentId: row.parentId ?? null,
     childDone: stats.done,
     childTotal: stats.total,
+    childPoints: stats.points,
+    childDonePoints: stats.donePoints,
+    checklistDone: ctx.checklists.get(row.id)?.done ?? 0,
+    checklistTotal: ctx.checklists.get(row.id)?.total ?? 0,
     blocked: ctx.blocked.has(row.id),
   };
 }
@@ -214,9 +251,9 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
           ),
         )
     : [];
-  const [summaries, watchers, watching, parents] = await Promise.all([
+  const [summaries, watchers, watching, parents, checklist] = await Promise.all([
     toSummaries([issue, ...children, ...linkedRows]),
-    db.select({ id: U.id, name: U.name }).from(IW).innerJoin(U, eq(IW.userId, U.id)).where(eq(IW.issueId, issue.id)),
+    db.select({ id: U.id, name: U.name, reason: IW.reason }).from(IW).innerJoin(U, eq(IW.userId, U.id)).where(eq(IW.issueId, issue.id)),
     db
       .select({ userId: IW.userId })
       .from(IW)
@@ -224,6 +261,11 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     issue.parentId
       ? db.select({ key: P.key, number: I.number }).from(I).innerJoin(P, eq(I.projectId, P.id)).where(eq(I.id, issue.parentId)).limit(1)
       : Promise.resolve([]),
+    db
+      .select({ id: CI.id, label: CI.label, done: CI.done })
+      .from(CI)
+      .where(eq(CI.issueId, issue.id))
+      .orderBy(asc(CI.rank), asc(CI.createdAt), asc(CI.id)),
   ]);
   const summary = summaries[0];
   if (!summary) throw new NotFoundError("Issue not found");
@@ -235,10 +277,12 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     descriptionJson: issue.descriptionJson ?? null,
     customFields: (await readCustomValues([issue.id])).get(issue.id) ?? {},
     resolvedAt: issue.resolvedAt ? issue.resolvedAt.toISOString() : null,
+    triagedAt: issue.triagedAt ? issue.triagedAt.toISOString() : null,
     dueDate: issue.dueDate,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
-    watchers: watchers.map((row) => ({ id: row.id, name: row.name })),
+    watchers: watchers.map((row) => ({ id: row.id, name: row.name, reason: row.reason })),
     watching: watching.length > 0,
+    checklist: checklist.map((row) => ({ id: row.id, label: row.label, done: row.done })),
     events: await eventsFor(issue.id),
     children: childrenSummaries,
     linked: links.flatMap((link) => {
@@ -264,10 +308,19 @@ export async function getByKey(ctx: Ctx, workspaceId: string, key: string): Prom
   return buildDetail(ctx, workspaceId, issue);
 }
 
-export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssueSummary[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
-  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
-  const conditions = [eq(P.workspaceId, workspaceId), isNull(I.deletedAt)];
+/**
+ * Shared WHERE conditions for issue lists and counts, so a "Showing X of N"
+ * footer can never disagree with the list it describes (A2a). The queries
+ * must join projects, statuses and sprints for the conditions to resolve.
+ */
+async function listConditions(
+  ctx: Ctx,
+  workspaceId: string,
+  project: Awaited<ReturnType<typeof projectByKey>> | null,
+  filters: IssueFilters,
+  deleted = false,
+) {
+  const conditions = [eq(P.workspaceId, workspaceId), deleted ? isNotNull(I.deletedAt) : isNull(I.deletedAt)];
   if (project) conditions.push(eq(I.projectId, project.id));
   // Workspace-wide lists must not leak restricted projects (Phase 11) to unlisted members.
   if (!project && roleIn(ctx, workspaceId) !== "owner") {
@@ -286,6 +339,9 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     conditions.push(found ? eq(I.typeId, found.id) : sql`false`);
   }
   if (filters.assigneeId) conditions.push(eq(I.assigneeId, filters.assigneeId));
+  if (filters.watchingUserId) {
+    conditions.push(inArray(I.id, db.select({ id: IW.issueId }).from(IW).where(eq(IW.userId, filters.watchingUserId))));
+  }
   if (filters.unassigned) conditions.push(isNull(I.assigneeId));
   if (filters.category) conditions.push(eq(ST.category, filters.category));
   if (filters.openOnly) conditions.push(ne(ST.category, "done"));
@@ -299,6 +355,13 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     conditions.push(
       sql`exists (select 1 from "issue_links" il join "issues" src on src.id = il.source_issue_id join "statuses" sst on sst.id = src.status_id where il.type = 'blocks' and il.target_issue_id = "issues"."id" and sst.category <> 'done' and src.deleted_at is null)`,
     );
+  }
+  // Triage items wait in their own queue: every other list excludes them unless asked.
+  conditions.push(eq(I.inTriage, filters.inTriage ?? false));
+  if (filters.triageSnoozed === "visible") {
+    conditions.push(or(isNull(I.triageSnoozedUntil), lte(I.triageSnoozedUntil, now())) as SQL);
+  } else if (filters.triageSnoozed === "snoozed") {
+    conditions.push(sql`${I.triageSnoozedUntil} > ${now().toISOString()}::timestamptz`);
   }
   if (filters.noDueDate) conditions.push(isNull(I.dueDate));
   if (filters.dueFrom) conditions.push(sql`${I.dueDate} >= ${filters.dueFrom}`);
@@ -332,6 +395,13 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     if (textMatch) conditions.push(textMatch);
   }
   if (filters.before) conditions.push(sql`${I.rank} < ${filters.before}`);
+  return conditions;
+}
+
+export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssueSummary[]> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters);
   const rows = await db
     .select(LIST)
     .from(I)
@@ -341,6 +411,117 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     .where(and(...conditions))
     .orderBy(desc(I.rank))
     .limit(Math.min(Math.max(filters.limit ?? 50, 1), 200));
+  return toSummaries(rows);
+}
+
+const PRIORITY_INDEX_SQL = sql`case ${I.priority} when 'highest' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 when 'lowest' then 4 else 2 end`;
+
+/** ORDER BY fragments for each server sort (A2b); id is always the final tiebreak. */
+function sortOrder(sort: IssueSort): SQL[] {
+  switch (sort) {
+    case "created":
+      return [sql`${ms(I.createdAt)} desc`, desc(I.id)];
+    case "created-asc":
+      return [sql`${ms(I.createdAt)} asc`, asc(I.id)];
+    case "due":
+      return [sql`${I.dueDate} asc nulls last`, sql`${ms(I.updatedAt)} desc`, desc(I.id)];
+    case "priority":
+      return [sql`${PRIORITY_INDEX_SQL} asc`, sql`${ms(I.updatedAt)} desc`, desc(I.id)];
+    case "rank":
+      return [desc(I.rank), desc(I.id)];
+    case "updated":
+      return [sql`${ms(I.updatedAt)} desc`, desc(I.id)];
+  }
+}
+
+/** Keyset predicate: rows strictly after the cursor in the sort order. */
+function cursorCondition(sort: IssueSort, cursor: IssueCursorData): SQL {
+  switch (sort) {
+    case "created":
+      return sql`(${ms(I.createdAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+    case "created-asc":
+      return sql`(${ms(I.createdAt)}, ${I.id}) > (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+    case "updated":
+      return sql`(${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`;
+    case "due":
+      return cursor.due === null
+        ? sql`(${I.dueDate} is null and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid))`
+        : sql`(${I.dueDate} > ${cursor.due} or (${I.dueDate} = ${cursor.due} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)) or ${I.dueDate} is null)`;
+    case "priority":
+      return sql`(${PRIORITY_INDEX_SQL} > ${cursor.prio ?? 2} or (${PRIORITY_INDEX_SQL} = ${cursor.prio ?? 2} and (${ms(I.updatedAt)}, ${I.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)))`;
+    case "rank":
+      return cursor.rank === null
+        ? sql`(${I.rank} is not null or (${I.rank} is null and ${I.id} < ${cursor.id}))`
+        : sql`(${I.rank}, ${I.id}) < (${cursor.rank}::text, ${cursor.id}::uuid)`;
+  }
+}
+
+export type IssuePage = { items: IssueSummary[]; nextCursor: string | null };
+
+/**
+ * One cursor page of issues in a server-side sort (A2b). `limit` is clamped
+ * to 1–100; fetch one extra row to decide `nextCursor` without a count query.
+ */
+export async function listIssuesPage(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<IssuePage> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters);
+  const sort = parseIssueSort(filters.sort);
+  if (filters.cursor) {
+    const cursor = decodeIssueCursor(filters.cursor, sort);
+    if (!cursor) throw new ValidationError("Invalid pagination cursor", { cursor: "invalid" });
+    conditions.push(cursorCondition(sort, cursor));
+  }
+  const limit = Math.min(Math.max(filters.limit ?? 50, 1), 100);
+  const rows = await db
+    .select(LIST)
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
+    .leftJoin(S, eq(S.id, I.sprintId))
+    .where(and(...conditions))
+    .orderBy(...sortOrder(sort))
+    .limit(limit + 1);
+  const pageRows = rows.slice(0, limit);
+  const last = pageRows.at(-1);
+  const nextCursor = rows.length > limit && last ? encodeIssueCursor(cursorFromRow(sort, last)) : null;
+  return { items: await toSummaries(pageRows), nextCursor };
+}
+
+/** Total issues matching the same filters as `listIssues` (the `limit` window is ignored). Used for honest "Showing X of N" footers. */
+export async function countIssues(ctx: Ctx, workspaceId: string, projectKey?: string, filters: IssueFilters = {}): Promise<number> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters);
+  const [row] = await db
+    .select({ value: sql<number>`count(*)::int` })
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
+    .leftJoin(S, eq(S.id, I.sprintId))
+    .where(and(...conditions));
+  return row?.value ?? 0;
+}
+
+/** Soft-deleted (archived) issues for the trash view; same scope/filters shape as listIssues. */
+export async function listDeletedIssues(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey?: string,
+  filters: IssueFilters = {},
+): Promise<IssueSummary[]> {
+  assertCan(ctx, "issue:view", { workspaceId });
+  const project = projectKey ? await projectByKey(ctx, workspaceId, projectKey, "issue:view") : null;
+  const conditions = await listConditions(ctx, workspaceId, project, filters, true);
+  const rows = await db
+    .select(LIST)
+    .from(I)
+    .innerJoin(P, eq(I.projectId, P.id))
+    .innerJoin(ST, eq(ST.id, I.statusId))
+    .leftJoin(S, eq(S.id, I.sprintId))
+    .where(and(...conditions))
+    .orderBy(desc(I.rank))
+    .limit(Math.min(Math.max(filters.limit ?? 200, 1), 200));
   return toSummaries(rows);
 }
 

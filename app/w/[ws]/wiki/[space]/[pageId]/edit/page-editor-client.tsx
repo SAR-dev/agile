@@ -1,6 +1,6 @@
 "use client";
 
-import type { Editor } from "@tiptap/react";
+import type { Editor, JSONContent } from "@tiptap/react";
 import { Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +8,13 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { assistPageSummaryAction } from "@/app/actions/ai";
-import { discardDraftAction, fetchLinkEmbedAction, publishAction, saveDraftAction } from "@/app/actions/wiki-pages";
+import {
+  createTemplateFromPageAction,
+  discardDraftAction,
+  fetchLinkEmbedAction,
+  publishAction,
+  saveDraftAction,
+} from "@/app/actions/wiki-pages";
 import { AiAssistDialog } from "@/components/ai/ai-assist-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -23,7 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConflictBanner } from "@/components/wiki/conflict-banner";
 import { DraftSavedIndicator, type DraftSaveState } from "@/components/wiki/draft-saved-indicator";
@@ -32,6 +38,7 @@ import { IssuePicker } from "@/components/wiki/editor/issue-picker";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import type { TreePage } from "@/components/wiki/space-tree-client";
 import { SpaceTreeClient } from "@/components/wiki/space-tree-client";
+import { TemplatePicker, type WikiTemplate } from "@/components/wiki/template-picker";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import { draftParagraphs } from "@/lib/editor/draft";
 import { plainEditorJson } from "@/lib/editor/plain-json";
@@ -55,6 +62,16 @@ type PageEditorClientProps = {
   hasDraft: boolean;
   pages: TreePage[];
   aiEnabled: boolean;
+  /** Workspace templates offered by Insert template (A7). */
+  templates: {
+    id: string;
+    name: string;
+    description: string | null;
+    icon?: WikiTemplate["icon"];
+    contentJson: Record<string, unknown> | null;
+  }[];
+  /** Save-as-template is owner-gated in the service; hide the action otherwise. */
+  canSaveTemplate: boolean;
 };
 
 export function PageEditorClient(props: PageEditorClientProps) {
@@ -87,6 +104,12 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [discardOpen, setDiscardOpen] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
+  const [insertOpen, setInsertOpen] = React.useState(false);
+  const [insertTemplateId, setInsertTemplateId] = React.useState<string | null>(null);
+  const [saveTemplateOpen, setSaveTemplateOpen] = React.useState(false);
+  const [templateName, setTemplateName] = React.useState(props.title);
+  const [templateDescription, setTemplateDescription] = React.useState("");
+  const [savingTemplate, setSavingTemplate] = React.useState(false);
   const [versionMessage, setVersionMessage] = React.useState("");
   const editorRef = React.useRef<Editor | null>(null);
   const titleAreaRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -207,6 +230,44 @@ export function PageEditorClient(props: PageEditorClientProps) {
     router.refresh();
   };
 
+  const insertTemplate = () => {
+    const current = editorRef.current;
+    const template = props.templates.find((item) => item.id === insertTemplateId);
+    const nodes = template?.contentJson?.content;
+    if (!current || !Array.isArray(nodes) || nodes.length === 0) {
+      toast.error(t("templateNoContent"));
+      return;
+    }
+    current
+      .chain()
+      .focus()
+      .insertContent(nodes as JSONContent[])
+      .run();
+    setInsertOpen(false);
+    markChanged();
+  };
+
+  const saveAsTemplate = async () => {
+    const current = editorRef.current;
+    if (!current) return;
+    setSavingTemplate(true);
+    const result = await createTemplateFromPageAction({
+      workspaceId,
+      spaceKey,
+      pageId,
+      name: templateName.trim() || props.title,
+      description: templateDescription.trim() || null,
+      contentJson: plainEditorJson(current),
+    });
+    setSavingTemplate(false);
+    if (!result.ok) {
+      toast.error(result.error?.message ?? terr("internal"));
+      return;
+    }
+    setSaveTemplateOpen(false);
+    toast.success(t("templateSaved"));
+  };
+
   return (
     <div className="flex flex-col">
       <PageEditor
@@ -250,6 +311,14 @@ export function PageEditorClient(props: PageEditorClientProps) {
         }
         toolbarRight={
           <>
+            <Button variant="ghost" size="sm" onClick={() => setInsertOpen(true)}>
+              {t("insertTemplate")}
+            </Button>
+            {props.canSaveTemplate ? (
+              <Button variant="ghost" size="sm" onClick={() => setSaveTemplateOpen(true)}>
+                {t("saveAsTemplate")}
+              </Button>
+            ) : null}
             <DraftSavedIndicator state={saveState} savedAt={tw("justNow")} />
             <span className="text-xs text-muted-foreground">{t("versionShort", { version: props.version })}</span>
             <Button variant="secondary" size="sm" onClick={() => setDiscardOpen(true)}>
@@ -332,6 +401,70 @@ export function PageEditorClient(props: PageEditorClientProps) {
           })
         }
       />
+
+      <Dialog open={insertOpen} onOpenChange={setInsertOpen}>
+        <DialogContent>
+          <div className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>{t("insertTemplate")}</DialogTitle>
+            </DialogHeader>
+            <TemplatePicker
+              templates={props.templates.map((template) => ({
+                id: template.id,
+                title: template.name,
+                description: template.description ?? "",
+                icon: template.icon,
+              }))}
+              selectedId={insertTemplateId ?? undefined}
+              onSelect={(id) => setInsertTemplateId(id === "blank" ? null : id)}
+            />
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setInsertOpen(false)}>
+                {t("cancel")}
+              </Button>
+              <Button disabled={!insertTemplateId} onClick={insertTemplate}>
+                {t("insert")}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={saveTemplateOpen} onOpenChange={setSaveTemplateOpen}>
+        <DialogContent>
+          <div className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>{t("saveAsTemplate")}</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="save-template-name">{t("templateName")}</Label>
+              <Input
+                id="save-template-name"
+                value={templateName}
+                maxLength={120}
+                onChange={(event) => setTemplateName(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="save-template-description">{t("templateDescription")}</Label>
+              <Input
+                id="save-template-description"
+                value={templateDescription}
+                maxLength={500}
+                onChange={(event) => setTemplateDescription(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setSaveTemplateOpen(false)}>
+                {t("cancel")}
+              </Button>
+              <Button disabled={savingTemplate || !templateName.trim()} onClick={() => void saveAsTemplate()}>
+                {t("saveAsTemplate")}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={publishOpen} onOpenChange={setPublishOpen}>
         <DialogContent>

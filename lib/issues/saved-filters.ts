@@ -1,24 +1,85 @@
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { savedFilters } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
 import { NotFoundError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { activeChipsFromParams, chipsToParams } from "./filter-model";
+import { boardViewParams, decodeSavedViewChips } from "./saved-view-params";
 import type { SavedFilterInput } from "./schemas";
+
+export type SavedFilterParams = Record<string, string>;
 
 export type SavedFilterView = {
   id: string;
   label: string;
+  /** Full URL param record the view restores (A10). */
+  params: SavedFilterParams;
+  /** Legacy chip tokens derived from params, for older consumers. */
   chips: string[];
+  /** Legacy search text (`params.q`), for older consumers. */
   query: string;
   shared: boolean;
+  projectId: string | null;
   /** True when the caller created this filter (only creators can rename, unshare or delete it). */
   mine: boolean;
 };
 
+type StoredQuery = { version?: unknown; params?: unknown; chips?: unknown; query?: unknown };
+
+function sanitizeParams(raw: unknown): SavedFilterParams {
+  if (typeof raw !== "object" || raw === null) return {};
+  const out: SavedFilterParams = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (Object.keys(out).length >= 40) break;
+    if (typeof value === "string" && key.length <= 64 && value.length <= 500) out[key] = value;
+  }
+  return out;
+}
+
+/** Converts a legacy `{chips, query}` row (issues chips or A9 board chips) to a param record. */
+function legacyToParams(stored: StoredQuery): SavedFilterParams {
+  const chips = Array.isArray(stored.chips) ? stored.chips.filter((chip): chip is string => typeof chip === "string") : [];
+  const query = typeof stored.query === "string" ? stored.query : "";
+  const isBoardView = chips.some((chip) =>
+    ["scope:", "group:", "label:", "type:", "epic:", "assignee:"].some((prefix) => chip.startsWith(prefix)),
+  );
+  if (isBoardView) {
+    const decoded = decodeSavedViewChips(chips);
+    return boardViewParams({
+      scope: decoded.scope ?? "all",
+      q: query,
+      assigneeId: decoded.assigneeId ?? "",
+      label: decoded.label ?? "",
+      type: decoded.type ?? "",
+      epic: decoded.epic ?? "",
+      mine: decoded.mine ?? false,
+      blocked: decoded.blocked ?? false,
+      groupBy: decoded.groupBy ?? "none",
+    });
+  }
+  return { ...chipsToParams(chips), ...(query ? { q: query } : {}) };
+}
+
+export function storedToParams(stored: Record<string, unknown>): SavedFilterParams {
+  const record = stored as StoredQuery;
+  if (record.version === 2) return sanitizeParams(record.params);
+  return legacyToParams(record);
+}
+
 function toView(row: typeof savedFilters.$inferSelect, userId: string): SavedFilterView {
-  return { id: row.id, label: row.name, chips: row.query.chips, query: row.query.query, shared: row.shared, mine: row.userId === userId };
+  const params = storedToParams(row.query);
+  return {
+    id: row.id,
+    label: row.name,
+    params,
+    chips: activeChipsFromParams(params),
+    query: params.q ?? "",
+    shared: row.shared,
+    projectId: row.projectId,
+    mine: row.userId === userId,
+  };
 }
 
 async function assertProjectInWorkspace(ctx: Ctx, workspaceId: string, projectId: string): Promise<void> {
@@ -31,38 +92,65 @@ async function assertProjectInWorkspace(ctx: Ctx, workspaceId: string, projectId
   assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
 }
 
-/** The caller's own saved filters plus views other members shared with the workspace. */
-export async function listSavedFilters(ctx: Ctx, workspaceId: string, projectId: string): Promise<SavedFilterView[]> {
+/**
+ * Saved views for one project, or workspace-scope saved searches when
+ * `projectId` is null/omitted (A10). Caller's own plus workspace-shared.
+ */
+export async function listSavedFilters(ctx: Ctx, workspaceId: string, projectId?: string | null): Promise<SavedFilterView[]> {
   assertCan(ctx, "issue:view", { workspaceId });
-  await assertProjectInWorkspace(ctx, workspaceId, projectId);
+  if (projectId) await assertProjectInWorkspace(ctx, workspaceId, projectId);
+  const scope = projectId ? eq(savedFilters.projectId, projectId) : isNull(savedFilters.projectId);
   const rows = await db
     .select()
     .from(savedFilters)
-    .where(and(eq(savedFilters.projectId, projectId), or(eq(savedFilters.userId, ctx.userId), eq(savedFilters.shared, true))))
+    .where(and(eq(savedFilters.workspaceId, workspaceId), scope, or(eq(savedFilters.userId, ctx.userId), eq(savedFilters.shared, true))))
     .orderBy(asc(savedFilters.createdAt));
   return rows.map((row) => toView(row, ctx.userId));
 }
 
-/** Saves (or overwrites, by name) one of the caller's filters for a project. */
+/**
+ * Saves (or overwrites, by name within its scope) one of the caller's views.
+ * Input may carry the v2 param record or a legacy chips/query pair; storage
+ * is always v2.
+ */
 export async function saveSavedFilter(ctx: Ctx, input: SavedFilterInput): Promise<SavedFilterView> {
   assertCan(ctx, "issue:view", { workspaceId: input.workspaceId });
-  await assertProjectInWorkspace(ctx, input.workspaceId, input.projectId);
+  const projectId = input.projectId ?? null;
+  if (projectId) await assertProjectInWorkspace(ctx, input.workspaceId, projectId);
   const shared = input.shared ?? false;
-  const [row] = await db
-    .insert(savedFilters)
-    .values({
-      workspaceId: input.workspaceId,
-      projectId: input.projectId,
-      userId: ctx.userId,
-      name: input.name,
-      query: input.query,
-      shared,
-    })
-    .onConflictDoUpdate({
-      target: [savedFilters.userId, savedFilters.projectId, savedFilters.name],
-      set: { query: input.query, shared, updatedAt: now() },
-    })
-    .returning();
+  const params = "params" in input.query && input.query.params ? sanitizeParams(input.query.params) : legacyToParams(input.query);
+  const stored = { version: 2, params };
+
+  const row = await db.transaction(async (tx) => {
+    const scope = projectId ? eq(savedFilters.projectId, projectId) : isNull(savedFilters.projectId);
+    const [existing] = await tx
+      .select()
+      .from(savedFilters)
+      .where(
+        and(eq(savedFilters.userId, ctx.userId), eq(savedFilters.workspaceId, input.workspaceId), eq(savedFilters.name, input.name), scope),
+      )
+      .limit(1);
+    if (existing) {
+      const [updated] = await tx
+        .update(savedFilters)
+        .set({ query: stored, shared, updatedAt: now() })
+        .where(eq(savedFilters.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [inserted] = await tx
+      .insert(savedFilters)
+      .values({
+        workspaceId: input.workspaceId,
+        projectId,
+        userId: ctx.userId,
+        name: input.name,
+        query: stored,
+        shared,
+      })
+      .returning();
+    return inserted;
+  });
   if (!row) throw new NotFoundError("Saved filter could not be created");
   return toView(row, ctx.userId);
 }

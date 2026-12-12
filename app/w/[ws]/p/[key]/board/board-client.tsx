@@ -15,17 +15,24 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { updateIssueAction } from "@/app/actions/issues";
+import { deleteSavedFilterAction, saveSavedFilterAction, updateIssueAction } from "@/app/actions/issues";
 import { BoardColumn } from "@/components/board/board-column";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
+import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
+import { Label } from "@/components/ui/label";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { matchesClientFilters } from "@/lib/issues/filter-model";
+import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { formatIssueKey } from "@/lib/utils";
@@ -50,21 +57,29 @@ export type IssueView = {
   labels: string[];
   epicTitle: string;
   blocked: boolean;
+  /** Checklist rollup (B11) shown as the n/m chip on the card. */
+  checklistDone: number;
+  checklistTotal: number;
   /** Fractional index inside its column; persisted on drag so reorders survive a reload. */
   rank: string | null;
 };
 
 type Props = {
   workspaceId: string;
+  projectId: string;
   projectKey: string;
   issues: IssueView[];
   statuses: { key: string; name: string; category: StatusCategory }[];
   people: BoardPerson[];
   labels: { id: string; name: string }[];
   currentUserId: string;
+  /** Server-side total matching the loaded window (A2a honest counts). */
+  totalIssues?: number;
   selectedKey: string | null;
   selectedDetail: IssueDetail | null;
-  initialEpic: string | null;
+  hasActiveSprint: boolean;
+  initialFilters: BoardFilters;
+  savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
 };
 
 /** Pointer position decides the target column; corners are only a fallback. */
@@ -73,29 +88,22 @@ const collisionDetection: CollisionDetection = (args) => {
   return pointer.length > 0 ? pointer : closestCorners(args);
 };
 
-const DEFAULT_FILTERS: BoardFilters = {
-  query: "",
-  assigneeId: "",
-  label: "",
-  type: "",
-  epic: "",
-  mine: false,
-  blocked: false,
-  groupBy: "none",
-};
-
 /** Client shell for the board: filters, dnd-kit columns, quick create and the issue panel. */
 export function BoardContent({
   workspaceId,
+  projectId,
   projectKey,
   issues,
   statuses,
   people,
   labels,
   currentUserId,
+  totalIssues,
   selectedKey,
   selectedDetail,
-  initialEpic,
+  hasActiveSprint,
+  initialFilters,
+  savedViews,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -104,7 +112,12 @@ export function BoardContent({
   const ti = useTranslations("issues");
   const ts = useTranslations("shell");
   const [items, setItems] = useState<IssueView[]>(issues);
-  const [filters, setFilters] = useState<BoardFilters>({ ...DEFAULT_FILTERS, epic: initialEpic ?? "" });
+  const [filters, setFilters] = useState<BoardFilters>(initialFilters);
+  const [activeViewId, setActiveViewId] = useState<string | undefined>(undefined);
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [saveViewName, setSaveViewName] = useState("");
+  const [savingView, setSavingView] = useState(false);
+  const urlTimer = useRef<number | undefined>(undefined);
   const [selected, setSelected] = useState<string | null>(selectedKey);
   const [createStatus, setCreateStatus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -113,6 +126,8 @@ export function BoardContent({
 
   useEffect(() => setItems(issues), [issues]);
   useEffect(() => setSelected(selectedKey), [selectedKey]);
+  useEffect(() => setFilters(initialFilters), [initialFilters]);
+  useEffect(() => () => window.clearTimeout(urlTimer.current), []);
 
   const statusByKey = new Map(statuses.map((status) => [status.key, status]));
   const statusName = (key: string) => statusByKey.get(key)?.name ?? key;
@@ -144,12 +159,75 @@ export function BoardContent({
   const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
   const activeIssue = items.find((issue) => issue.id === activeId) ?? null;
 
-  const buildUrl = (key: string | null) => {
-    const params = new URLSearchParams();
+  const toViewState = (value: BoardFilters): BoardViewState => ({ ...value, q: value.query });
+  const urlFor = (next: BoardFilters, key: string | null) => {
+    const params = new URLSearchParams(boardViewParams(toViewState(next)));
     if (key) params.set("selected", key);
-    if (filters.epic) params.set("epic", filters.epic);
     const search = params.toString();
     return search ? `${pathname}?${search}` : pathname;
+  };
+  const buildUrl = (key: string | null) => urlFor(filters, key);
+
+  /** Persist filters to the URL (debounced for text typing); server re-renders scope+filters. */
+  const commitFilters = (next: BoardFilters, debounce = false) => {
+    setFilters(next);
+    setActiveViewId(undefined);
+    window.clearTimeout(urlTimer.current);
+    urlTimer.current = window.setTimeout(() => router.replace(urlFor(next, selected), { scroll: false }), debounce ? 300 : 0);
+  };
+  const onFiltersChange = (patch: Partial<BoardFilters>) => {
+    const onlyQuery = Object.keys(patch).length === 1 && "query" in patch;
+    commitFilters({ ...filters, ...patch }, onlyQuery);
+  };
+
+  const applySavedView = (id: string) => {
+    const view = savedViews.find((entry) => entry.id === id);
+    if (!view) return;
+    const decoded = parseBoardViewParams(view.params, hasActiveSprint);
+    const next: BoardFilters = {
+      scope: decoded.scope,
+      query: decoded.q,
+      assigneeId: decoded.assigneeId,
+      label: decoded.label,
+      type: decoded.type,
+      epic: decoded.epic,
+      mine: decoded.mine,
+      blocked: decoded.blocked,
+      groupBy: decoded.groupBy,
+    };
+    setActiveViewId(id);
+    commitFilters(next);
+    setActiveViewId(id);
+  };
+
+  const saveCurrentView = async () => {
+    setSavingView(true);
+    const result = await saveSavedFilterAction({
+      workspaceId,
+      projectId,
+      name: saveViewName.trim(),
+      shared: false,
+      query: { version: 2, params: boardViewParams(toViewState(filters)) },
+    });
+    setSavingView(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setSaveViewOpen(false);
+    setSaveViewName("");
+    toast.success(t("viewSaved"));
+    router.refresh();
+  };
+
+  const deleteView = async (id: string) => {
+    const result = await deleteSavedFilterAction({ workspaceId, id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    if (activeViewId === id) setActiveViewId(undefined);
+    router.refresh();
   };
   const openIssue = (issue: IssueView) => {
     const key = formatIssueKey(issue.projectKey, issue.number);
@@ -275,6 +353,7 @@ export function BoardContent({
                       epic={issue.epicTitle || null}
                       assignee={issue.assignee}
                       blocked={issue.blocked}
+                      checklist={{ done: issue.checklistDone, total: issue.checklistTotal }}
                       selected={selected === formatIssueKey(issue.projectKey, issue.number)}
                       onSelect={() => openIssue(issue)}
                     />
@@ -302,13 +381,40 @@ export function BoardContent({
       onDragEnd={endDrag}
     >
       <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup
+            type="single"
+            value={filters.scope}
+            onValueChange={(value) => value && onFiltersChange({ scope: value as BoardFilters["scope"] })}
+            aria-label={t("scopeActive")}
+            className="flex-wrap"
+          >
+            <ToggleGroupItem value="backlog" className="h-7 px-2.5 text-xs">
+              {t("scopeBacklog")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="active" disabled={!hasActiveSprint} className="h-7 px-2.5 text-xs">
+              {t("scopeActive")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="all" className="h-7 px-2.5 text-xs">
+              {t("scopeAll")}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <div className="flex-1" />
+          <SavedViewMenu
+            views={savedViews}
+            activeId={activeViewId}
+            onSelect={applySavedView}
+            onSaveCurrent={() => setSaveViewOpen(true)}
+            onDelete={(id) => void deleteView(id)}
+          />
+        </div>
         <BoardToolbar
           filters={filters}
           people={people}
           labels={labels}
           epics={epics}
           currentUserId={currentUserId}
-          onChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
+          onChange={onFiltersChange}
         />
         {items.length === 0 ? (
           <EmptyState
@@ -324,6 +430,7 @@ export function BoardContent({
           />
         ) : null}
         <div className="flex gap-4 overflow-x-auto pt-1">{statuses.map((column) => renderColumn(column.key))}</div>
+        {totalIssues !== undefined && totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
       </div>
       <DragOverlay>
         {activeIssue ? (
@@ -341,6 +448,7 @@ export function BoardContent({
               epic={activeIssue.epicTitle || null}
               assignee={activeIssue.assignee}
               blocked={activeIssue.blocked}
+              checklist={{ done: activeIssue.checklistDone, total: activeIssue.checklistTotal }}
               isOverlay
             />
           </div>
@@ -354,6 +462,22 @@ export function BoardContent({
         selectedKey={selectedDetail ? formatIssueKey(selectedDetail.projectKey, selectedDetail.number) : null}
         onCloseIssue={closeIssue}
       />
+      <Dialog open={saveViewOpen} onOpenChange={setSaveViewOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("saveViewTitle")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="board-view-name">{t("viewName")}</Label>
+            <Input id="board-view-name" value={saveViewName} maxLength={80} onChange={(event) => setSaveViewName(event.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
+              {t("saveViewTitle")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DndContext>
   );
 }

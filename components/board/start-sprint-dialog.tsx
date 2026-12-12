@@ -7,7 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export type SprintFormData = { name: string; startDate: string; endDate: string; goal: string };
+/** Emitted form values: blank dates become null so the server's ISO-date schema accepts them. */
+export type SprintFormData = { name: string; startDate: string | null; endDate: string | null; goal: string };
+/** Input state: native date inputs need strings, not null. */
+type SprintFormState = { name: string; startDate: string; endDate: string; goal: string };
 
 type StartSprintDialogProps = {
   open?: boolean;
@@ -23,7 +26,8 @@ type StartSprintDialogProps = {
   onStart?: (data: SprintFormData) => void;
 };
 
-const BASE_FORM: SprintFormData = { name: "Sprint 15", startDate: "2026-12-07", endDate: "2026-12-18", goal: "" };
+/** Wave 0 extension (A8): empty defaults — callers pass real defaults for edit flows. */
+const BASE_FORM: SprintFormState = { name: "", startDate: "", endDate: "", goal: "" };
 
 /** Sprint setup form: name, date range and goal. Works controlled or via its own trigger. */
 function StartSprintDialog({
@@ -40,10 +44,10 @@ function StartSprintDialog({
 }: StartSprintDialogProps) {
   const t = useTranslations("board");
   const [internalOpen, setInternalOpen] = useState(false);
-  const [form, setForm] = useState<SprintFormData>(BASE_FORM);
+  const [form, setForm] = useState<SprintFormState>(BASE_FORM);
   const isOpen = open ?? internalOpen;
 
-  const defaults = (): SprintFormData => ({
+  const defaults = (): SprintFormState => ({
     name: defaultName ?? BASE_FORM.name,
     startDate: defaultStartDate ?? BASE_FORM.startDate,
     endDate: defaultEndDate ?? BASE_FORM.endDate,
@@ -56,13 +60,18 @@ function StartSprintDialog({
     if (next) setForm(defaults());
   };
 
-  const setField = (field: keyof SprintFormData, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
+  const setField = (field: keyof SprintFormState, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = form.name.trim();
     if (!name) return;
-    onStart?.({ ...form, name, goal: form.goal.trim() });
+    onStart?.({
+      name,
+      startDate: form.startDate || null,
+      endDate: form.endDate || null,
+      goal: form.goal.trim(),
+    });
     handleOpenChange(false);
   };
 

@@ -1,8 +1,9 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCommentAction, deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
+import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
@@ -224,6 +225,21 @@ describe("mentions and notifications", () => {
     expect((await notificationsFor(owner.id)).map((row) => row.type)).toEqual(["replied"]);
     expect((await notificationsFor(owner.id))[0]).toMatchObject({ commentId: reply.id, type: "replied" });
     expect((await notificationsFor(bob.id)).map((row) => row.type)).toEqual(["commented", "commented"]);
+  });
+
+  it("auto-watches the commenter and mentioned users (F1)", async () => {
+    const { workspace, key, issue, alice, bob, memberCtx } = await setup();
+    const watcherIds = async () =>
+      (await db.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id))).map(
+        (row) => row.userId,
+      );
+
+    const created = await create(memberCtx, workspace.id, key, { body: `hi @${alice.name}` });
+    expect(await watcherIds()).toEqual(expect.arrayContaining([memberCtx.userId, alice.id]));
+
+    // Editing to mention someone new subscribes them too; unmentioning keeps the watch.
+    await update(memberCtx, workspace.id, key, created.id, { body: `hi @${bob.name}` });
+    expect(await watcherIds()).toEqual(expect.arrayContaining([memberCtx.userId, alice.id, bob.id]));
   });
 
   it("re-diffs mentions on edit and notifies only newly mentioned users", async () => {

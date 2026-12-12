@@ -8,16 +8,21 @@ import {
   SESSIONS,
   STORAGE_FILES,
 } from "@/lib/mock/data/admin";
-import { ISSUES } from "@/lib/mock/data/issues";
+import { ISSUE_CHECKLISTS, ISSUE_WATCHERS, ISSUES } from "@/lib/mock/data/issues";
 import { NOTIFICATIONS } from "@/lib/mock/data/notifications";
 import { CURRENT_USER, PEOPLE } from "@/lib/mock/data/people";
 import {
+  ACCESS_REQUESTS,
   API_TOKENS,
   AUTOMATION_RULES,
+  AUTOMATION_RUNS,
+  BASELINES,
   COMPONENTS,
+  ISSUE_TEMPLATES,
   ISSUE_TYPES,
   PROJECT_FIELDS,
   PROJECT_MEMBERS,
+  PROJECT_TEMPLATES,
   RELEASES,
   SAVED_FILTERS,
   STATUSES,
@@ -26,7 +31,7 @@ import {
   WORKLOGS,
 } from "@/lib/mock/data/planning";
 import { PROJECTS } from "@/lib/mock/data/projects";
-import { PAGE_VERSIONS, PAGES, SPACES } from "@/lib/mock/data/wiki";
+import { PAGE_VERSIONS, PAGES, SPACES, TEMPLATES } from "@/lib/mock/data/wiki";
 import { WORKSPACES } from "@/lib/mock/data/workspaces";
 import type {
   AdminAuditEntry,
@@ -34,9 +39,13 @@ import type {
   Announcement,
   ApiTokenInfo,
   AutomationRule,
+  AutomationRun,
+  Baseline,
+  ChecklistItem,
   Component,
   Invite,
   Issue,
+  IssueTemplate,
   IssueTypeDef,
   Member,
   NotificationItem,
@@ -44,9 +53,11 @@ import type {
   PendingInvite,
   Person,
   Project,
+  ProjectAccessRequest,
   ProjectFieldDef,
   ProjectLabel,
   ProjectMember,
+  ProjectTemplate,
   Release,
   SavedFilter,
   Session,
@@ -56,6 +67,7 @@ import type {
   WebhookDelivery,
   WebhookSubscription,
   WikiPage,
+  WikiTemplate,
   Worklog,
   Workspace,
   WorkspaceStatus,
@@ -92,6 +104,9 @@ export const mockApi = {
   currentUser: async (): Promise<Person> => CURRENT_USER,
 
   workspaces: async (): Promise<Workspace[]> => WORKSPACES,
+
+  /** Project templates of the workspace (D5). */
+  projectTemplates: async (workspaceId: string): Promise<ProjectTemplate[]> => byWorkspace(PROJECT_TEMPLATES, workspaceId),
 
   workspace: async (slug: string): Promise<Workspace | undefined> => {
     const base = WORKSPACES.find((item) => item.slug === (SLUG_ALIASES[slug] ?? slug));
@@ -174,6 +189,18 @@ export const mockApi = {
 
   issueTypes: async (workspaceId: string): Promise<IssueTypeDef[]> => byWorkspace(ISSUE_TYPES, workspaceId),
 
+  /** Issue templates of one project (B3); unknown projects serve an empty list. */
+  issueTemplates: async (workspaceId: string, key: string): Promise<IssueTemplate[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? ISSUE_TEMPLATES.filter((template) => template.projectKey === project.key) : [];
+  },
+
+  /** Baselines of one project (D4); unknown projects serve an empty list. */
+  baselines: async (workspaceId: string, key: string): Promise<Baseline[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? BASELINES.filter((baseline) => baseline.projectKey === project.key && baseline.workspaceId === workspaceId) : [];
+  },
+
   fields: async (workspaceId: string, key: string): Promise<ProjectFieldDef[]> => {
     const project = await mockApi.project(workspaceId, key);
     return project ? PROJECT_FIELDS.filter((field) => field.projectId === project.id) : [];
@@ -204,6 +231,36 @@ export const mockApi = {
     const issue = await mockApi.issue(workspaceId, issueKey);
     return issue ? WORKLOGS.filter((log) => log.issueId === issue.id) : [];
   },
+
+  /** Storage files attached to the issue (fixtures key `attachedTo` by issue key, e.g. "ENG-42"). */
+  issueAttachments: async (workspaceId: string, issueKey: string): Promise<StorageFile[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    if (!issue) return [];
+    const key = `${issue.projectKey}-${issue.number}`;
+    return STORAGE_FILES.filter((file) => file.attachedTo === key);
+  },
+
+  /** Checklist items in display order (B11); unknown issues serve an empty list. */
+  issueChecklists: async (workspaceId: string, issueKey: string): Promise<ChecklistItem[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    return issue ? (ISSUE_CHECKLISTS[issue.id] ?? []) : [];
+  },
+
+  issueWatchers: async (workspaceId: string, issueKey: string): Promise<Person[]> => {
+    const issue = await mockApi.issue(workspaceId, issueKey);
+    return issue ? (ISSUE_WATCHERS[issue.id] ?? []) : [];
+  },
+
+  templates: async (workspaceId: string): Promise<WikiTemplate[]> => byWorkspace(TEMPLATES, workspaceId),
+
+  /** Access requests of one project (E10); unknown projects serve an empty list. */
+  accessRequests: async (workspaceId: string, key: string): Promise<ProjectAccessRequest[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? ACCESS_REQUESTS.filter((request) => request.projectKey === project.key && request.workspaceId === workspaceId) : [];
+  },
+
+  /** Automation run history (A11b). */
+  automationRuns: async (workspaceId: string): Promise<AutomationRun[]> => byWorkspace(AUTOMATION_RUNS, workspaceId),
 
   savedFilters: async (workspaceId: string): Promise<SavedFilter[]> => byWorkspace(SAVED_FILTERS, workspaceId),
 
@@ -254,7 +311,7 @@ export const mockApi = {
     const pages = needle
       ? byWorkspace(PAGES, workspaceId).filter((page) => `${page.title} ${page.snippet}`.toLowerCase().includes(needle))
       : byWorkspace(PAGES, workspaceId);
-    return { issues, pages };
+    return { issues, pages, issueTotal: issues.length, pageTotal: pages.length };
   },
 };
 

@@ -8,6 +8,7 @@ import { listTree } from "@/lib/wiki/pages";
 import { getSpace } from "@/lib/wiki/spaces";
 import { listTemplates } from "@/lib/wiki/templates";
 import type { PageNode } from "@/lib/wiki/types";
+import { spaceWatchState } from "@/lib/wiki/watch";
 import * as workspaceService from "@/lib/workspaces/service";
 import { type OverviewPage, SpaceOverviewClient } from "./space-overview-client";
 
@@ -35,12 +36,14 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
     getTranslations("common"),
     getLocale(),
   ]);
+  const spaceWatch = await spaceWatchState(ctx, workspace.id, space.key).catch(() => ({ watching: false, count: 0 }));
 
   const pages: OverviewPage[] = tree.map((node) => ({
     id: node.id,
     title: node.title,
     parentId: node.parentId ?? undefined,
     archived: node.archived,
+    verificationState: node.verificationState,
     excerpt: node.excerpt ?? "",
     author: node.editor?.name ?? tc("unknown"),
     authorId: node.editor?.id ?? "",
@@ -67,6 +70,8 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
         templates={templateItems}
         canEdit={space.access === "edit" || space.access === "admin"}
         canManage={space.access === "admin"}
+        watching={spaceWatch.watching}
+        watchCount={spaceWatch.count}
       />
     </>
   );

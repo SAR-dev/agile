@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
+import { issues } from "./issues";
 import { workspaces } from "./workspaces";
 
 /**
@@ -88,6 +89,9 @@ export const automationRules = pgTable(
     conditions: jsonb("conditions").$type<Record<string, unknown>[]>().notNull().default([]),
     actions: jsonb("actions").$type<Record<string, unknown>[]>().notNull().default([]),
     enabled: boolean("enabled").notNull().default(true),
+    /** Schedule-trigger bookkeeping (B4): last claimed run and the next due run date (UTC midnight). */
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -97,5 +101,57 @@ export const automationRules = pgTable(
   (t) => [
     index("automation_rules_workspace_idx").on(t.workspaceId),
     index("automation_rules_trigger_workspace_idx").on(t.trigger, t.workspaceId).where(sql`${t.enabled} = true`),
+  ],
+);
+
+/**
+ * One row per (rule, issue, due date) firing of the daily due-date scan, so a
+ * rule fires at most once per issue per due date instead of spamming daily
+ * (A11a). Changing the due date is a new row — it legitimately refires.
+ */
+/**
+ * One row per automation execution (A11b run log): which rule ran against
+ * which issue (when there is one), whether its actions succeeded, and the
+ * per-action outcome detail. `ruleName` is snapshotted so history survives
+ * rule deletion (`ruleId` nulls out).
+ */
+export const automationRuns = pgTable(
+  "automation_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    ruleId: uuid("rule_id").references(() => automationRules.id, { onDelete: "set null" }),
+    ruleName: text("rule_name").notNull(),
+    trigger: text("trigger").notNull(),
+    issueId: uuid("issue_id").references(() => issues.id, { onDelete: "set null" }),
+    issueKey: text("issue_key"),
+    status: text("status").notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("automation_runs_workspace_created_idx").on(t.workspaceId, t.createdAt.desc()),
+    index("automation_runs_rule_created_idx").on(t.ruleId, t.createdAt.desc()),
+  ],
+);
+
+export const automationRuleFires = pgTable(
+  "automation_rule_fires",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => automationRules.id, { onDelete: "cascade" }),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    dueDate: date("due_date").notNull(),
+    firedAt: timestamp("fired_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("automation_rule_fires_rule_issue_due_uq").on(t.ruleId, t.issueId, t.dueDate),
+    index("automation_rule_fires_issue_idx").on(t.issueId),
   ],
 );

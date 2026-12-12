@@ -69,6 +69,9 @@ export function useWikiEditor({
       extensions: [...editorExtensions(placeholder ?? te("placeholder")), ...(extraExtensionsRef.current ?? [])],
       content: content ?? "",
       editorProps: {
+        // Name the contenteditable itself: its wrapper's aria-label is not used
+        // by screen readers for the editable region (axe aria-input-field-name).
+        attributes: { "aria-label": te("contentAria") },
         handlePaste: (_view, event) => {
           if (takeImages(event.clipboardData?.files, event)) return true;
           const fetchEmbed = pasteUrlRef.current;

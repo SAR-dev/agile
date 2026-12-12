@@ -8,12 +8,16 @@ import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pic
 
 export type CreateIssueOptionsData = {
   projects: { key: string; name: string }[];
+  statuses: { key: string; name: string }[];
+  releases: { id: string; name: string }[];
+  components: { id: string; name: string }[];
   people: IssuePerson[];
   sprints: SprintOption[];
   labels: LabelOption[];
   parents: ParentOption[];
   types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
   fields: ProjectFieldView[];
+  templates: { id: string; name: string; typeKey: string; title: string; isDefault: boolean }[];
 };
 
 export function useCreateIssueOptions({

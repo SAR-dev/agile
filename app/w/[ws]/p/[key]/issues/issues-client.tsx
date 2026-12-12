@@ -4,16 +4,24 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createIssueAction } from "@/app/actions/issues";
+import { createBaselineAction, createIssueAction, listIssuesPageAction } from "@/app/actions/issues";
 import { InlineCreateRow } from "@/components/board/inline-create-row";
-import { BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
+import { type BulkFieldOption, BulkSelectionBar } from "@/components/issues/bulk-selection-bar";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ResultCount } from "@/components/ui/result-count";
+import { RowToneLegend } from "@/components/ui/row-tone";
+import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
+import { type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
+import { tonesPresent } from "@/lib/issues/row-tone";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 import { IssuesTable } from "./issues-table";
@@ -36,7 +44,7 @@ export type IssueRow = {
   assignee: { id: string; name: string } | null;
   reporter: { id: string; name: string };
   points: number | null;
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color?: string }[];
   epicTitle: string | null;
   sprintName: string | null;
   releaseId: string | null;
@@ -44,8 +52,11 @@ export type IssueRow = {
   componentId: string | null;
   componentName: string | null;
   updatedAt: string;
+  dueDate: string | null;
   childDone: number;
   childTotal: number;
+  checklistDone: number;
+  checklistTotal: number;
   blocked: boolean;
 };
 
@@ -56,20 +67,57 @@ type Props = {
   initialSavedFilters: StoredFilter[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   rows: IssueRow[];
+  /** Server-side total matching the active filters (A2a honest counts). */
+  totalIssues?: number;
+  /** Cursor for the next server page, or null at the end (A2b). */
+  initialNextCursor?: string | null;
+  /** Active server-side sort (A2b). */
+  initialSort?: IssueSort;
   selectedDetail: IssueDetail | null;
   people: IssuePerson[];
   sprints: SprintOption[];
   labels: LabelOption[];
   releases: { id: string; name: string }[];
   components: { id: string; name: string }[];
+  /** Project custom fields offered by bulk custom updates (A5). */
+  fields?: BulkFieldOption[];
   /** Active server-side filter params (everything except `selected`). */
   filterParams: Record<string, string>;
   queryText: string;
   parentOptions: ParentOption[];
 };
 
-const COLUMNS = ["Key", "Title", "Type", "Status", "Priority", "Assignee", "Sprint", "Release", "Component", "Points", "Labels", "Updated"];
-const PRIORITY_ORDER: Record<string, number> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
+const COLUMNS = [
+  "Key",
+  "Title",
+  "Type",
+  "Status",
+  "Priority",
+  "Assignee",
+  "Sprint",
+  "Release",
+  "Component",
+  "Points",
+  "Labels",
+  "Checklist",
+  "Updated",
+];
+
+/** FilterBar sort labels <-> server sort keys (A2b). */
+const SORT_LABELS: Record<IssueSort, string> = {
+  updated: "Updated",
+  created: "Created",
+  "created-asc": "Created",
+  due: "Due date",
+  priority: "Priority",
+  rank: "Updated",
+};
+const SORT_KEYS: Record<string, IssueSort> = {
+  Updated: "updated",
+  Created: "created",
+  "Due date": "due",
+  Priority: "priority",
+};
 
 /** Filterable, sortable issue table backed by the real issue list. */
 export function IssuesContent({
@@ -79,12 +127,16 @@ export function IssuesContent({
   initialSavedFilters,
   statuses,
   rows,
+  totalIssues,
+  initialNextCursor = null,
+  initialSort = "updated",
   selectedDetail,
   people,
   sprints,
   labels,
   releases,
   components,
+  fields = [],
   filterParams,
   queryText,
   parentOptions,
@@ -119,10 +171,56 @@ export function IssuesContent({
       replaceParams(next);
     }, 350);
   };
-  const [sort, setSort] = useState("Updated");
-  const [groupBy, setGroupBy] = useState("None");
-  const [hidden, setHidden] = useState<string[]>([]);
+  const [sortLabel, setSortLabel] = useState(SORT_LABELS[initialSort]);
+  const serverSort: IssueSort = SORT_KEYS[sortLabel] ?? initialSort;
+  const [extraRows, setExtraRows] = useState<IssueRow[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // A fresh server page (filter/sort change or refresh) resets accumulation.
+  const [prevRows, setPrevRows] = useState(rows);
+  if (rows !== prevRows) {
+    setPrevRows(rows);
+    setExtraRows([]);
+    setNextCursor(initialNextCursor);
+  }
+  const [groupBy, setGroupBy] = useState(filterParams.group ?? "None");
+  const [hidden, setHidden] = useState<string[]>(() => (filterParams.cols ? filterParams.cols.split(",").filter(Boolean) : []));
+
+  const handleGroupChange = (value: string) => {
+    setGroupBy(value);
+    const next = { ...filterParams };
+    if (value === "None") delete next.group;
+    else next.group = value;
+    replaceParams(next);
+  };
+  const handleToggleColumn = (column: string) => {
+    const id = columnId(column);
+    const nextHidden = hidden.includes(id) ? hidden.filter((item) => item !== id) : [...hidden, id];
+    setHidden(nextHidden);
+    const next = { ...filterParams };
+    if (nextHidden.length > 0) next.cols = nextHidden.join(",");
+    else delete next.cols;
+    replaceParams(next);
+  };
+  const applyViewParams = (params: Record<string, string>) => {
+    setGroupBy(params.group ?? "None");
+    setHidden(params.cols ? params.cols.split(",").filter(Boolean) : []);
+    setSortLabel(SORT_LABELS[parseIssueSort(params.sort)]);
+    replaceParams(params);
+  };
   const [createOpen, setCreateOpen] = useState(false);
+  const [snapshotOpen, setSnapshotOpen] = useState(false);
+  const [baselineName, setBaselineName] = useState("");
+  const createSnapshot = async () => {
+    const result = await createBaselineAction({ workspaceId, projectKey, name: baselineName.trim(), params: filterParams });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setSnapshotOpen(false);
+    setBaselineName("");
+    toast.success(t("baselineCreated", { name: result.data.name, count: result.data.itemCount }));
+  };
   const [selected, setSelected] = useState<string[]>([]);
   const { serverSaved, saveStoredFilter, toggleStoredShared, deleteStored } = useSavedFilters({
     workspaceId,
@@ -143,6 +241,7 @@ export function IssuesContent({
     Component: t("columnComponent"),
     Points: t("columnPoints"),
     Labels: t("columnLabels"),
+    Checklist: t("columnChecklist"),
     Updated: t("columnUpdated"),
   };
   const columnLabel = (column: string) => columnLabels[column] ?? column;
@@ -152,10 +251,12 @@ export function IssuesContent({
     { id: "mine", label: t("savedMine") },
     { id: "blocked", label: t("savedBlocked") },
     { id: "bugs", label: t("savedBugs") },
+    { id: "watching", label: t("savedWatching") },
   ];
   const chips: FilterChip[] = [
     { id: "open", label: t("chipOpen"), active: active.includes("open") },
     { id: "mine", label: t("chipMine"), active: active.includes("mine") },
+    { id: "watching", label: t("chipWatching"), active: active.includes("watching") },
     { id: "blocked", label: t("chipBlocked"), active: active.includes("blocked") },
     { id: "high", label: t("chipHigh"), active: active.includes("high") },
     { id: "bug", label: t("chipBugs"), active: active.includes("bug") },
@@ -170,12 +271,27 @@ export function IssuesContent({
       active: active.includes(`component:${component.id}`),
     })),
   ];
-  // Filtering already happened server-side from the URL params; sorting and
-  // grouping stay client-side over the returned window.
-  const sorted = [...rows].sort((a, b) => {
-    if (sort === "Priority") return (PRIORITY_ORDER[a.priority] ?? 2) - (PRIORITY_ORDER[b.priority] ?? 2);
-    return b.number - a.number;
-  });
+  // Filtering, sorting and paging already happened server-side (A2b); grouping
+  // stays client-side over the accumulated pages.
+  const sorted = [...rows, ...extraRows.filter((extra) => !rows.some((row) => row.id === extra.id))];
+
+  const handleSortChange = (label: string) => {
+    setSortLabel(label);
+    replaceParams({ ...filterParams, sort: SORT_KEYS[label] ?? "updated" });
+  };
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    const result = await listIssuesPageAction({ workspaceId, projectKey, params: filterParams, cursor: nextCursor, sort: serverSort });
+    setLoadingMore(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setExtraRows((prev) => [...prev, ...result.data.rows.filter((row) => ![...rows, ...prev].some((known) => known.id === row.id))]);
+    setNextCursor(result.data.nextCursor);
+  };
   const groupLabel = (issue: IssueRow) => {
     if (groupBy === "Status") return te(`issueStatus.${issue.status}`);
     if (groupBy === "Assignee") return issue.assignee?.name ?? ti("unassigned");
@@ -212,11 +328,47 @@ export function IssuesContent({
     router.refresh();
   };
   const parents: ParentOption[] = parentOptions;
+
+  const exportCsv = () => {
+    downloadCsv(
+      csvFilename([projectKey, "issues"]),
+      buildIssuesCsv(
+        sorted.map((row) => ({
+          key: formatIssueKey(row.projectKey, row.number),
+          title: row.title,
+          typeName: row.typeName,
+          statusName: row.statusName,
+          category: row.category,
+          priority: row.priority,
+          assigneeName: row.assignee?.name ?? null,
+          reporterName: row.reporter.name,
+          points: row.points,
+          labels: row.labels.map((label) => label.name),
+          epicTitle: row.epicTitle,
+          sprintName: row.sprintName,
+          dueDate: row.dueDate,
+          updatedAt: row.updatedAt,
+          blocked: row.blocked,
+        })),
+      ),
+    );
+    if (totalIssues !== undefined && totalIssues > sorted.length) {
+      toast.warning(t("exportTruncated", { shown: sorted.length, total: totalIssues }));
+    }
+  };
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const presentTones = tonesPresent(sorted, todayISO);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Button type="button" onClick={() => setCreateOpen(true)}>
           {ti("createIssue")}
+        </Button>
+        <Button type="button" variant="secondary" disabled={sorted.length === 0} onClick={exportCsv}>
+          {t("exportCsv")}
+        </Button>
+        <Button type="button" variant="secondary" disabled={sorted.length === 0} onClick={() => setSnapshotOpen(true)}>
+          {t("snapshotBaseline")}
         </Button>
         <span className="text-xs text-muted-foreground">{t("selectRowHint")}</span>
       </div>
@@ -225,19 +377,22 @@ export function IssuesContent({
         onQueryChange={onQueryChange}
         filters={chips}
         onToggleFilter={toggleChip}
-        sort={sort}
-        onSortChange={setSort}
+        sort={sortLabel}
+        onSortChange={handleSortChange}
         groupBy={groupBy}
-        onGroupByChange={setGroupBy}
+        onGroupByChange={handleGroupChange}
         columns={COLUMNS.map(columnLabel)}
         hiddenColumns={hidden.map(columnLabel)}
-        onToggleColumn={(column) => {
-          const id = columnId(column);
-          setHidden((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
-        }}
+        onToggleColumn={handleToggleColumn}
+        paramsForSave={() => ({
+          ...filterParams,
+          sort: serverSort,
+          ...(groupBy !== "None" ? { group: groupBy } : {}),
+          ...(hidden.length > 0 ? { cols: hidden.join(",") } : {}),
+        })}
         savedFilters={savedFilters}
         onApplySaved={(id) => applyChips(id === "mine" ? ["mine", "open"] : [id], "")}
-        onApplyFilterState={({ chips, query: savedQuery }) => applyChips(chips, savedQuery)}
+        onApplyFilterState={({ params }) => applyViewParams(params)}
         storedFilters={serverSaved}
         onSaveStoredFilter={saveStoredFilter}
         onToggleStoredShared={toggleStoredShared}
@@ -249,6 +404,11 @@ export function IssuesContent({
         selected={sorted.filter((issue) => selected.includes(issue.id))}
         people={people}
         statuses={statuses}
+        sprints={sprints}
+        releases={releases}
+        components={components}
+        labels={labels}
+        fields={fields}
         onClear={() => setSelected([])}
       />
       {sorted.length === 0 ? (
@@ -267,18 +427,59 @@ export function IssuesContent({
           }
         />
       ) : (
-        <IssuesTable
-          groups={groups}
-          groupBy={groupBy}
-          colSpan={colSpan}
-          show={show}
-          selected={selected}
-          sortedIds={sorted.map((issue) => issue.id)}
-          onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
-          onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
-          onOpen={openIssue}
-        />
+        <>
+          {presentTones.length > 0 ? <RowToneLegend tones={presentTones} className="px-1" /> : null}
+          <IssuesTable
+            groups={groups}
+            groupBy={groupBy}
+            colSpan={colSpan}
+            todayISO={todayISO}
+            show={show}
+            selected={selected}
+            sortedIds={sorted.map((issue) => issue.id)}
+            onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
+            onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
+            onOpen={openIssue}
+          />
+        </>
       )}
+      {totalIssues !== undefined && sorted.length > 0 ? (
+        <ResultCount
+          shown={sorted.length}
+          total={totalIssues}
+          onLoadMore={nextCursor ? () => void loadMore() : undefined}
+          loading={loadingMore}
+        />
+      ) : null}
+      <Dialog open={snapshotOpen} onOpenChange={setSnapshotOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("snapshotBaseline")}</DialogTitle>
+            <DialogDescription>{t("snapshotBaselineHint")}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="baseline-name">{t("baselineName")}</Label>
+            <Input
+              id="baseline-name"
+              value={baselineName}
+              maxLength={80}
+              placeholder={t("baselineNamePlaceholder")}
+              onChange={(event) => setBaselineName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && baselineName.trim()) void createSnapshot();
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setSnapshotOpen(false)}>
+              {ti("cancel")}
+            </Button>
+            <Button type="button" disabled={!baselineName.trim()} onClick={() => void createSnapshot()}>
+              {t("snapshotBaseline")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />
       <CreateIssueDialog
         open={createOpen}

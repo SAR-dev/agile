@@ -10,13 +10,36 @@ type OutlineProps = {
   items: OutlineItem[];
   activeId?: string;
   onSelect?: (id: string) => void;
+  /** Wave 0 extension: "sidebar" pins the outline as a sticky table-of-contents rail for long pages. */
+  variant?: "default" | "sidebar";
   className?: string;
 };
 
-export function Outline({ items, activeId, onSelect, className }: OutlineProps) {
+export function Outline({ items, activeId, onSelect, variant = "default", className }: OutlineProps) {
   const t = useTranslations("wiki");
+  const tw = useTranslations("wave0.outline");
+  const isSidebar = variant === "sidebar";
+  if (items.length === 0) {
+    return (
+      <div data-slot="outline" data-variant={variant} className={cn("flex min-w-0 flex-col gap-2", isSidebar && "sticky top-6", className)}>
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <ListTree className="size-4" /> {t("onThisPage")}
+        </p>
+        <p className="text-sm text-muted-foreground">{tw("empty")}</p>
+      </div>
+    );
+  }
   return (
-    <nav data-slot="outline" aria-label={t("onThisPage")} className={cn("flex flex-col gap-2", className)}>
+    <nav
+      data-slot="outline"
+      data-variant={variant}
+      aria-label={t("onThisPage")}
+      className={cn(
+        "flex min-w-0 flex-col gap-2",
+        isSidebar && "sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-lg border border-border bg-card p-3",
+        className,
+      )}
+    >
       <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
         <ListTree className="size-4" /> {t("onThisPage")}
       </p>

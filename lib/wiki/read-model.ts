@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
@@ -12,6 +13,10 @@ import { issueRefsFromJson } from "./content";
 import { pageReactionCounts } from "./reactions";
 import { pageAccessOf, resolvePageAccess, spaceResource } from "./shared";
 import type { MyDraftView, PageBacklinkView, PagePermissionView, PageView, RecentPageView, RelatedIssue } from "./types";
+import { verificationStateFor } from "./verification-state";
+
+const PageOwner = alias(users, "page_owner");
+const PageVerifier = alias(users, "page_verifier");
 
 export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<PageView> {
   const row = await one(
@@ -24,12 +29,16 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
         contentJson: pageVersions.contentJson,
         authorId: pageVersions.authorId,
         authorName: users.name,
+        ownerName: PageOwner.name,
+        verifierName: PageVerifier.name,
       })
       .from(pages)
       .innerJoin(spaces, eq(spaces.id, pages.spaceId))
       .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, ctx.userId)))
       .leftJoin(pageVersions, eq(pageVersions.id, pages.currentVersionId))
       .leftJoin(users, eq(users.id, pageVersions.authorId))
+      .leftJoin(PageOwner, eq(PageOwner.id, pages.ownerId))
+      .leftJoin(PageVerifier, eq(PageVerifier.id, pages.verifiedById))
       .where(and(eq(spaces.workspaceId, workspaceId), eq(spaces.key, spaceKey), eq(pages.id, pageId), isNull(pages.deletedAt)))
       .limit(1),
   );
@@ -133,6 +142,15 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
     editor: row.authorId ? { id: row.authorId, name: row.authorName ?? "Unknown" } : null,
     updatedAt: row.p.updatedAt.toISOString(),
     archived: row.p.archivedAt !== null,
+    owner: row.p.ownerId ? { id: row.p.ownerId, name: row.ownerName ?? "Unknown" } : null,
+    verifiedBy: row.p.verifiedById ? { id: row.p.verifiedById, name: row.verifierName ?? "Unknown" } : null,
+    verifiedAt: row.p.verifiedAt?.toISOString() ?? null,
+    reviewDueOn: row.p.reviewDueOn ?? null,
+    verificationState: verificationStateFor({
+      verifiedAt: row.p.verifiedAt,
+      reviewDueOn: row.p.reviewDueOn,
+      updatedAt: row.p.updatedAt,
+    }),
     canEdit: can(ctx, "page:edit", resource),
     hasDraft: Boolean(draft),
     ancestors,

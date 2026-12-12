@@ -163,6 +163,8 @@ export function EditorShell({
             accept="image/*"
             multiple
             className="sr-only"
+            aria-label={te("insertImage")}
+            tabIndex={-1}
             onChange={(event) => {
               const files = Array.from(event.target.files ?? []);
               event.target.value = "";

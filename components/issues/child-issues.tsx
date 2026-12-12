@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { type StatusCategory, StatusLozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
-import { cn, formatIssueKey } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { IssuePerson } from "./pickers/types";
 
 export type ChildIssue = {
@@ -65,7 +65,6 @@ function ChildIssues({ issues, onAdd, onOpen, className }: ChildIssuesProps) {
           <button
             key={issue.id}
             type="button"
-            aria-label={t("openIssue", { key: formatIssueKey(issue.projectKey, issue.number), title: issue.title })}
             onClick={() => onOpen?.(issue)}
             className="flex h-8 items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
           >

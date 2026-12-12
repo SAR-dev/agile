@@ -59,7 +59,9 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
           <TableRow>
             <TableHead>{t("memberColumn")}</TableHead>
             <TableHead>{t("accessColumn")}</TableHead>
-            <TableHead className="w-10" />
+            <TableHead className="w-10">
+              <span className="sr-only">{t("actionsColumn")}</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

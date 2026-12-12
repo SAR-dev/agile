@@ -72,6 +72,8 @@ export interface Project {
   name: string;
   description: string;
   lead: Person;
+  cycleEnabled: boolean;
+  cycleWeeks: number;
   openIssues: number;
   lastUpdated: string;
   archived: boolean;
@@ -112,6 +114,9 @@ export interface Issue {
   blocked?: boolean;
   childDone: number;
   childTotal: number;
+  /** Checklist rollup (B11), mirroring `IssueSummary` in lib/issues/types. */
+  checklistDone: number;
+  checklistTotal: number;
   comments: Comment[];
   releaseId?: string;
   componentId?: string;
@@ -171,6 +176,60 @@ export interface Component {
   lead?: Person;
 }
 
+/** One checklist item (B11), mirroring `ChecklistItemView` in lib/issues/types. */
+export interface ChecklistItem {
+  id: string;
+  label: string;
+  done: boolean;
+}
+
+/** Issue template (B3), mirroring `IssueTemplateView` in lib/issues/templates. */
+export interface IssueTemplate {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  name: string;
+  typeKey: string;
+  title: string;
+  description: string;
+  checklist: ChecklistItem[];
+  subtasks: { title: string; checklist: ChecklistItem[] }[];
+  isDefault: boolean;
+}
+
+/** Project access request (E10), mirroring `AccessRequestView` in lib/projects/access-requests. */
+export interface ProjectAccessRequest {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  userName: string;
+  message: string | null;
+  status: "pending" | "approved" | "declined";
+  createdAt: string;
+}
+
+/** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
+export interface Baseline {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  name: string;
+  itemCount: number;
+  createdAt: string;
+}
+
+/** Project template (D5), mirroring `ProjectTemplateView` in lib/projects/templates. */
+export interface ProjectTemplate {
+  id: string;
+  workspaceId: string;
+  name: string;
+  fieldCount: number;
+  labelCount: number;
+  componentCount: number;
+  releaseCount: number;
+  createdAt: string;
+}
+
 export interface Worklog {
   id: string;
   issueId: string;
@@ -184,10 +243,11 @@ export interface Worklog {
 export interface SavedFilter {
   id: string;
   workspaceId: string;
-  projectKey: string;
   label: string;
   chips: string[];
   query: string;
+  params: Record<string, string>;
+  projectKey: string | null;
   shared: boolean;
   mine: boolean;
 }
@@ -235,6 +295,21 @@ export interface AutomationRule {
   enabled: boolean;
   createdBy: Person;
   createdAt: string;
+  /** Schedule-run bookkeeping (B4), mirroring `RuleView` in lib/automations/service. */
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+}
+
+/** Automation run log row (A11b), mirroring `AutomationRunView` in lib/automations/runs. */
+export interface AutomationRun {
+  id: string;
+  workspaceId: string;
+  ruleName: string;
+  trigger: string;
+  issueKey: string | null;
+  status: string;
+  detail: Record<string, unknown>;
+  createdAt: string;
 }
 
 export interface ProjectMember {
@@ -269,6 +344,11 @@ export interface WikiPage {
   updatedAt: string;
   version: number;
   archived: boolean;
+  /** Ownership/verification (C1), mirroring PageView fields. */
+  ownerName?: string | null;
+  verifiedAt?: string | null;
+  reviewDueOn?: string | null;
+  verificationState?: "verified" | "review-due" | "stale" | "unverified";
 }
 
 export interface PageVersion {
@@ -290,7 +370,21 @@ export interface NotificationItem {
   excerpt: string;
   createdAt: string;
   read: boolean;
-  kind: "mention" | "assigned" | "reply" | "status" | "page";
+  kind: "mention" | "assigned" | "reply" | "commented" | "status" | "page";
+  snoozedUntil: string | null;
+  archived: boolean;
+  priority: "high" | "normal";
+}
+
+/** Mirrors `TemplateView` in lib/wiki/types (contentJson kept for shape parity). */
+export interface WikiTemplate {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string | null;
+  isBuiltin: boolean;
+  contentJson: Record<string, unknown> | null;
+  createdAt: string;
 }
 
 export interface Member {

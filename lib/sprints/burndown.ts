@@ -1,51 +1,37 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues as I, issueEvents as IE } from "@/db/schema/issues";
-import { sprintIssueHistory as H } from "@/db/schema/sprints";
-import { statuses as ST } from "@/db/schema/workspaces";
+import { issueEvents as IE } from "@/db/schema/issues";
 import { formatDate } from "@/lib/format/date";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
-import { sprintScoped } from "./scoped";
+import type { Ctx } from "@/lib/permissions/can";
+import { loadSprintScope, scopeWeight } from "./scope";
 import type { BurndownPoint } from "./types";
 
 /**
  * Simple burndown built from history: committed points minus everything finished by
- * that day. Completion dates come from the `status_changed → done` event, falling
- * back to `updatedAt` for issues whose transition predates the event log. Days after
- * today carry no actual value while the sprint is still running.
+ * that day, weighted by each issue's `estimateAtAdd` snapshot (current estimate as
+ * fallback for pre-history rows; plain issue counts when the sprint has no points).
+ * Completion dates come from the `status_changed → done` event, falling back to
+ * `updatedAt` for issues whose transition predates the event log. Days after today
+ * carry no actual value while the sprint is still running.
  */
 export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<BurndownPoint[]> {
-  assertCan(ctx, "issue:view", { workspaceId });
-  const { sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
+  const { sprint, entries } = await loadSprintScope(ctx, workspaceId, projectKey, sprintId);
 
   const dateOnly = (value: Date) => value.toISOString().slice(0, 10);
   const start = sprint.startDate ?? dateOnly(sprint.startedAt ?? sprint.createdAt);
   const end = sprint.endDate ?? dateOnly(sprint.completedAt ?? new Date());
   if (start > end) return [];
 
-  // Everything that ever belonged to this sprint defines its scope.
-  const historyIssueIds = (await db.select({ issueId: H.issueId }).from(H).where(eq(H.sprintId, sprint.id))).map((row) => row.issueId);
-  const current = await db
-    .select({ id: I.id, estimate: I.estimate, category: ST.category, updatedAt: I.updatedAt })
-    .from(I)
-    .innerJoin(ST, eq(ST.id, I.statusId))
-    .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)));
-  const scope = new Map(current.map((row) => [row.id, row]));
-  const missing = [...new Set(historyIssueIds)].filter((id) => !scope.has(id));
-  if (missing.length > 0) {
-    const rows = await db
-      .select({ id: I.id, estimate: I.estimate, category: ST.category, updatedAt: I.updatedAt })
-      .from(I)
-      .innerJoin(ST, eq(ST.id, I.statusId))
-      .where(inArray(I.id, missing));
-    for (const row of rows) scope.set(row.id, row);
-  }
-
-  const issueIds = [...scope.keys()];
+  const scope = new Map(entries.map((entry) => [entry.issueId, entry]));
+  const issueIds = entries.map((entry) => entry.issueId);
   if (issueIds.length === 0) return [];
-  const points = (id: string) => Number(scope.get(id)?.estimate ?? 0);
-  const committed = issueIds.reduce((sum, id) => sum + points(id), 0);
-  if (committed <= 0) return [];
+  const weightByIssue = new Map(entries.map((entry) => [entry.issueId, scopeWeight(entry)]));
+  const snapshotPoints = (id: string) => weightByIssue.get(id) ?? 0;
+  const committedPoints = entries.reduce((sum, entry) => sum + scopeWeight(entry), 0);
+  // Points-less teams still get a burndown: fall back to counting issues.
+  const countMode = committedPoints <= 0;
+  const points = (id: string) => (countMode ? 1 : snapshotPoints(id));
+  const committed = countMode ? issueIds.length : committedPoints;
 
   // Earliest "done" per issue; the event log is the history, `updatedAt` the fallback.
   const finishedAt = new Map<string, Date>();
@@ -70,7 +56,9 @@ export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: 
   if (days.length === 0) return [];
 
   const today = dateOnly(new Date());
-  const lastActual = sprint.state === "completed" ? days.length - 1 : days.lastIndexOf(today);
+  // Days are weekdays only, so "today" may be absent (weekend): the last
+  // actual point is the most recent weekday on or before today.
+  const lastActual = sprint.state === "completed" ? days.length - 1 : days.reduce((acc, day, index) => (day <= today ? index : acc), -1);
   return days.map((day, index) => {
     const closedBy = [...finishedAt.entries()].filter(([, at]) => dateOnly(at) <= day).reduce((sum, [id]) => sum + points(id), 0);
     return {

@@ -10,11 +10,17 @@ export type DetailRow = Row & {
   descriptionJson: Record<string, unknown> | null;
   dueDate: string | null;
   resolvedAt: Date | null;
+  triagedAt: Date | null;
 };
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type EventType = typeof IE.$inferSelect.type;
 export type Person = { id: string; name: string };
+/** Why a user watches an issue (F5); mirrors the `watch_reason` enum. */
+export type WatchReason = "reporter" | "assignee" | "mentioned" | "commenter" | "manual";
+export type WatcherPerson = Person & { reason: WatchReason };
 export type Label = { id: string; name: string; color: string };
+/** One checklist item on an issue (B11); mirrors `issue_checklist_items`. */
+export type ChecklistItemView = { id: string; label: string; done: boolean };
 export type Change = { type: EventType; payload: Record<string, unknown> };
 
 export const LIST = {
@@ -35,6 +41,9 @@ export const LIST = {
   estimate: I.estimate,
   rank: I.rank,
   updatedAt: I.updatedAt,
+  dueDate: I.dueDate,
+  inTriage: I.inTriage,
+  triageSnoozedUntil: I.triageSnoozedUntil,
 };
 export const DETAIL = {
   ...LIST,
@@ -42,6 +51,7 @@ export const DETAIL = {
   descriptionJson: I.descriptionJson,
   dueDate: I.dueDate,
   resolvedAt: I.resolvedAt,
+  triagedAt: I.triagedAt,
 };
 export type IssueEvent = { id: string; actor: Person; type: string; payload: Record<string, unknown>; createdAt: string };
 /**
@@ -57,6 +67,8 @@ export type IssueFilters = {
   type?: string;
   assigneeId?: string | null;
   unassigned?: boolean;
+  /** Only issues this user watches (F4 watching chip/widget). */
+  watchingUserId?: string;
   sprintId?: string | null;
   sprintState?: "planned" | "active" | "completed";
   releaseId?: string | null;
@@ -76,6 +88,14 @@ export type IssueFilters = {
   search?: string;
   limit?: number;
   before?: string;
+  /** Server-side sort for `listIssuesPage` (A2b); ignored by the legacy `listIssues` window. */
+  sort?: import("./pagination").IssueSort;
+  /** Opaque cursor from a previous `listIssuesPage` result (A2b). */
+  cursor?: string;
+  /** Triage queue membership (B1). */
+  inTriage?: boolean;
+  /** Triage snooze visibility: items currently waiting vs snoozed vs either (B1). */
+  triageSnoozed?: "visible" | "snoozed" | "any";
 };
 type Base = {
   id: string;
@@ -110,8 +130,19 @@ type Meta = {
   /** Fractional index inside its list; needed to re-order without a full reload. */
   rank: string | null;
   updatedAt: string;
+  dueDate: string | null;
+  inTriage: boolean;
+  triageSnoozedUntil: string | null;
+  /** Direct parent issue, when this issue is a child/subtask. */
+  parentId: string | null;
   childDone: number;
   childTotal: number;
+  /** Summed estimates of direct children (done children separately). */
+  childPoints: number;
+  childDonePoints: number;
+  /** Checklist rollup (B11): done items / total items on this issue. */
+  checklistDone: number;
+  checklistTotal: number;
   blocked: boolean;
 };
 type Extra = {
@@ -122,9 +153,12 @@ type Extra = {
   dueDate: string | null;
   /** When the issue first reached `done`, not the last time anything changed. */
   resolvedAt: string | null;
+  triagedAt: string | null;
   parentKey: string | null;
-  watchers: Person[];
+  watchers: WatcherPerson[];
   watching: boolean;
+  /** Checklist items in display order (B11, detail views only). */
+  checklist: ChecklistItemView[];
   events: IssueEvent[];
   children: IssueSummary[];
   linked: { type: string; issue: IssueSummary }[];
@@ -160,14 +194,17 @@ export type LinkableIssue = {
 
 export type CreateIssueOptions = {
   projects: { key: string; name: string }[];
+  statuses: { key: string; name: string }[];
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color: string }[];
   types: { id: string; key: string; name: string; color: string; parentRule: ParentRule }[];
   fields: import("@/lib/projects/fields").ProjectFieldView[];
   releases: { id: string; name: string }[];
   components: { id: string; name: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
+  /** Issue templates of the requested project (B3), for the dialog picker. */
+  templates: { id: string; name: string; typeKey: string; title: string; isDefault: boolean }[];
 };
 
 /**

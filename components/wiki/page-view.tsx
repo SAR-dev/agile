@@ -32,8 +32,10 @@ import { PageReactions } from "@/components/wiki/page-reactions";
 import { ReadingColumn } from "@/components/wiki/reading-column";
 import { SpaceTreeClient, type TreePage } from "@/components/wiki/space-tree-client";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
+import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { uploadFile } from "@/lib/attachments/upload-client";
 import type { PageCommentView, PagePermissionView, PageReactionView, RelatedIssue } from "@/lib/wiki/types";
+import type { VerificationState } from "@/lib/wiki/verification-state";
 
 type Crumb = { label: string; href?: string };
 
@@ -52,6 +54,15 @@ type PageViewClientProps = {
   archived: boolean;
   canEdit: boolean;
   canManage: boolean;
+  /** Ownership + verification (C1). */
+  ownerId: string | null;
+  ownerName: string | null;
+  verificationState: VerificationState;
+  verifiedDateLabel: string | null;
+  canClearVerification: boolean;
+  /** Page watch subscription state (C3/F9). */
+  watching: boolean;
+  watchCount: number;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   viewCount: number;
@@ -82,6 +93,13 @@ export function PageViewClient(props: PageViewClientProps) {
     archived,
     canEdit,
     canManage,
+    ownerId,
+    ownerName,
+    verificationState,
+    verifiedDateLabel,
+    canClearVerification,
+    watching,
+    watchCount,
     inheritSpaceAccess,
     pagePermissions,
     viewCount,
@@ -110,6 +128,32 @@ export function PageViewClient(props: PageViewClientProps) {
   );
   const { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
     useWikiPageContent(contentJson, issueLookup);
+  const [activeHeading, setActiveHeading] = React.useState<string | undefined>(undefined);
+
+  // Highlight the heading currently being read in the TOC (C4).
+  React.useEffect(() => {
+    if (outline.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveHeading(entry.target.id);
+        }
+      },
+      { rootMargin: "-80px 0px -70% 0px", threshold: 0 },
+    );
+    for (const item of outline) {
+      const element = document.getElementById(item.id);
+      if (element) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, [outline]);
+
+  const selectHeading = (id: string) => {
+    setActiveHeading(id);
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    document.getElementById(id)?.scrollIntoView({ behavior, block: "start" });
+    window.history.pushState(null, "", `#${id}`);
+  };
 
   const addAnchoredComment = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -235,6 +279,11 @@ export function PageViewClient(props: PageViewClientProps) {
               archived={archived}
               canEdit={canEdit}
               canManage={canManage}
+              ownerId={ownerId}
+              isVerified={verificationState === "verified" || verificationState === "review-due"}
+              canClearVerification={canClearVerification}
+              watching={watching}
+              watchCount={watchCount}
               inheritSpaceAccess={inheritSpaceAccess}
               pagePermissions={pagePermissions}
               members={members}
@@ -243,6 +292,9 @@ export function PageViewClient(props: PageViewClientProps) {
             />
           }
         />
+        <div className="mt-2">
+          <VerificationBadge state={verificationState} owner={ownerName ?? undefined} dateLabel={verifiedDateLabel ?? undefined} />
+        </div>
 
         {archived ? (
           <Alert variant="warning" className="mt-4">
@@ -259,6 +311,11 @@ export function PageViewClient(props: PageViewClientProps) {
         ) : null}
 
         <ReadingColumn className="flex flex-col gap-6 px-0">
+          {outline.length >= 3 ? (
+            <div className="xl:hidden">
+              <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
+            </div>
+          ) : null}
           <section className="flex flex-col gap-3">
             {html ? (
               // biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above
@@ -314,13 +371,9 @@ export function PageViewClient(props: PageViewClientProps) {
         </ReadingColumn>
       </div>
 
-      <aside className="hidden w-44 shrink-0 xl:block">
+      <aside className="hidden w-52 shrink-0 xl:block">
         {outline.length ? (
-          <Outline
-            items={outline}
-            onSelect={(id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="sticky top-4"
-          />
+          <Outline variant="sidebar" items={outline} activeId={activeHeading} onSelect={selectHeading} />
         ) : (
           <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outline")}</p>
         )}

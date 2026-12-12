@@ -4,7 +4,7 @@ import type { StatusCategory } from "@/components/ui/lozenge";
 export type IssuePerson = { id: string; name: string; avatarUrl?: string | null };
 /** The database sprint states; `planned` was previously called `future` here. */
 export type SprintOption = { id: string; name: string; state?: "planned" | "active" | "completed" };
-export type LabelOption = { id: string; name: string };
+export type LabelOption = { id: string; name: string; color?: string };
 export type ParentOption = { id: string; projectKey: string; number: number; title: string };
 export type ReleaseOption = { id: string; name: string };
 export type ComponentOption = { id: string; name: string };

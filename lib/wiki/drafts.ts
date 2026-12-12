@@ -9,8 +9,9 @@ import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
 import type { PublishInput, SaveDraftInput } from "./schemas";
-import { pageWithSpace } from "./shared";
+import { loadSpace, pageWithSpace } from "./shared";
 import type { DraftView, PublishResult } from "./types";
+import { notifyPageWatchers } from "./watch";
 
 export async function getDraft(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<DraftView | null> {
   await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
@@ -99,6 +100,17 @@ export async function publish(
     return next;
   });
   await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: input.title, versionNumber });
+  // Watchers (C3/F9): first publish reads as published, later ones as updated.
+  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
+  if (space) {
+    await notifyPageWatchers({
+      workspaceId,
+      space,
+      page: { ...page, title: input.title },
+      actorId: ctx.userId,
+      type: versionNumber === 1 ? "page_published" : "page_updated",
+    });
+  }
   return { versionNumber, conflict };
 }
 

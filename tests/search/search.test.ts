@@ -12,6 +12,8 @@ import { getActiveSprint } from "@/lib/sprints/queries";
 import { publish } from "@/lib/wiki/drafts";
 import { createPage } from "@/lib/wiki/pages";
 import { archiveSpace, createSpace, setSpaceMember, updateSpace } from "@/lib/wiki/spaces";
+import { defaultType, ensureDefaultTypes } from "@/lib/workspaces/issue-types";
+import { defaultStatus, ensureDefaultStatuses } from "@/lib/workspaces/statuses";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
@@ -107,6 +109,103 @@ describe("globalSearch: workspace scoping", () => {
     const scoped = await globalSearch(ownerCtx, workspace.id, { filters: { project: "OPS" } });
     expect(scoped.issues.every((hit) => hit.projectKey === "OPS")).toBe(true);
     expect(otherProject.key).toBe("OPS");
+  });
+
+  it("resolves status display names and loose forms tolerantly (A14a)", async () => {
+    const { ownerCtx, owner, member, project, workspace } = await setup();
+    const doing = await createIssue({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
+    await createIssue({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
+    await createIssue({ projectId: project.id, title: "Gamma needle" });
+
+    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).issues.map((hit) => hit.id);
+
+    expect(await idsFor('status:"In Progress"')).toEqual([doing.id]);
+    expect(await idsFor("status:in-progress")).toEqual([doing.id]);
+    expect(await idsFor("status:INPROGRESS")).toEqual([doing.id]);
+    expect(await idsFor("status:in_progress")).toEqual([doing.id]);
+    expect(await idsFor("status:doing")).toEqual([doing.id]);
+    // Unknown values match nothing rather than widening the search.
+    expect(await idsFor("status:nope")).toEqual([]);
+  });
+
+  it("resolves assignee first/last names and unassigned tolerantly (A14a)", async () => {
+    const { ownerCtx, owner, member, project, workspace } = await setup();
+    const mine = await createIssue({ projectId: project.id, title: "Alpha needle", status: "in_progress", assigneeId: owner.id });
+    const theirs = await createIssue({ projectId: project.id, title: "Beta needle", assigneeId: member.id });
+    const free = await createIssue({ projectId: project.id, title: "Gamma needle" });
+
+    const idsFor = async (q: string) => (await globalSearch(ownerCtx, workspace.id, { q })).issues.map((hit) => hit.id);
+
+    expect(await idsFor("assignee:Ada")).toEqual([mine.id]);
+    expect(await idsFor("assignee:Owner")).toEqual([mine.id]);
+    expect(await idsFor('assignee:"mo member"')).toEqual([theirs.id]);
+    expect(await idsFor("assignee:unassigned")).toEqual([free.id]);
+    expect(await idsFor("assignee:nobody@example.test")).toEqual([]);
+  });
+
+  it("reports full totals beyond the result window (A2a)", async () => {
+    const { ownerCtx, project, workspace } = await setup();
+    for (let i = 0; i < 3; i++) {
+      await createIssue({ projectId: project.id, title: `Deploy window ${i}` });
+    }
+    const hits = await globalSearch(ownerCtx, workspace.id, { q: "deploy", issueLimit: 2 });
+    expect(hits.issues).toHaveLength(2);
+    expect(hits.issueTotal).toBe(3);
+    expect(hits.pageTotal).toBe(0);
+
+    const bugs = await globalSearch(ownerCtx, workspace.id, { q: "deploy", filters: { type: "bug" } });
+    expect(bugs.issueTotal).toBe(0);
+  });
+
+  it("pages sorted search hits with a cursor (A2b)", async () => {
+    const s = await setup();
+    const { ownerCtx, project, workspace } = s;
+    // Direct inserts carry explicit updated_at values (the set_updated_at
+    // trigger would overwrite them on UPDATE).
+    await ensureDefaultStatuses(workspace.id);
+    await ensureDefaultTypes(workspace.id);
+    const status = await defaultStatus(workspace.id);
+    const type = await defaultType(workspace.id);
+    const mk = async (number: number, title: string, updatedAt: string) => {
+      const [row] = await db
+        .insert(issues)
+        .values({
+          projectId: project.id,
+          number,
+          typeId: type.id,
+          title,
+          statusId: status.id,
+          priority: "medium",
+          reporterId: s.owner.id,
+          rank: `a${number}`,
+          createdAt: new Date(updatedAt),
+          updatedAt: new Date(updatedAt),
+        })
+        .returning();
+      if (!row) throw new Error("fixture failed");
+      return row;
+    };
+    const first = await mk(1, "Cursorneedle one", "2026-12-10T10:00:00Z");
+    const second = await mk(2, "Cursorneedle two", "2026-12-09T10:00:00Z");
+    const third = await mk(3, "Cursorneedle three", "2026-12-08T10:00:00Z");
+
+    const page1 = await globalSearch(ownerCtx, workspace.id, { q: "cursorneedle", sort: "updated", issueLimit: 2 });
+    expect(page1.issues.map((hit) => hit.id)).toEqual([first.id, second.id]);
+    expect(page1.issueTotal).toBe(3);
+    expect(page1.nextIssueCursor).toBeTruthy();
+
+    const page2 = await globalSearch(ownerCtx, workspace.id, {
+      q: "cursorneedle",
+      sort: "updated",
+      issueLimit: 2,
+      cursor: page1.nextIssueCursor ?? undefined,
+    });
+    expect(page2.issues.map((hit) => hit.id)).toEqual([third.id]);
+    expect(page2.nextIssueCursor).toBeNull();
+
+    // Relevance (default) reports no cursor.
+    const relevance = await globalSearch(ownerCtx, workspace.id, { q: "cursorneedle" });
+    expect(relevance.nextIssueCursor).toBeNull();
   });
 
   it("returns recent issues and pages when the query is empty", async () => {

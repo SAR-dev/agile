@@ -1,10 +1,15 @@
 import type {
   ApiTokenInfo,
   AutomationRule,
+  AutomationRun,
+  Baseline,
   Component,
+  IssueTemplate,
   IssueTypeDef,
+  ProjectAccessRequest,
   ProjectFieldDef,
   ProjectMember,
+  ProjectTemplate,
   Release,
   SavedFilter,
   WebhookDelivery,
@@ -129,6 +134,64 @@ export const COMPONENTS: Component[] = [
   { id: "cmp-billing", workspaceId: "ws-acme", projectKey: "ENG", name: "Billing", lead: PEOPLE[2] },
 ];
 
+/** Issue templates (B3) per project; checklists carry display ids like real items. */
+export const ISSUE_TEMPLATES: IssueTemplate[] = [
+  {
+    id: "it-bug",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    name: "Bug report",
+    typeKey: "bug",
+    title: "",
+    description: "Steps to reproduce:\n\nExpected:\n\nActual:",
+    checklist: [
+      { id: "it-bug-1", label: "Reproduced locally", done: false },
+      { id: "it-bug-2", label: "Regression test added", done: false },
+    ],
+    subtasks: [{ title: "Write up the fix notes", checklist: [] }],
+    isDefault: true,
+  },
+];
+
+/** Baseline snapshots (D4) per project. */
+export const BASELINES: Baseline[] = [
+  {
+    id: "bl-1",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    name: "Monday scope",
+    itemCount: 3,
+    createdAt: "2026-12-07T09:00:00Z",
+  },
+];
+
+/** Project templates (D5) per workspace. */
+export const PROJECT_TEMPLATES: ProjectTemplate[] = [
+  {
+    id: "pt-1",
+    workspaceId: "ws-acme",
+    name: "Standard project",
+    fieldCount: 2,
+    labelCount: 3,
+    componentCount: 2,
+    releaseCount: 1,
+    createdAt: "2026-11-20T09:00:00Z",
+  },
+];
+
+/** Project access requests (E10) per project. */
+export const ACCESS_REQUESTS: ProjectAccessRequest[] = [
+  {
+    id: "ar-q1",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    userName: "Mina Park",
+    message: "I own the billing epic in this project",
+    status: "pending",
+    createdAt: "2026-12-06T10:00:00Z",
+  },
+];
+
 /** Phase 4: worklogs keyed by issue id. */
 export const WORKLOGS: Worklog[] = [
   {
@@ -160,10 +223,32 @@ export const SAVED_FILTERS: SavedFilter[] = [
     label: "My open issues",
     chips: ["mine", "open"],
     query: "",
+    params: { assignee: "me", open: "1" },
     shared: false,
     mine: true,
   },
-  { id: "sf-2", workspaceId: "ws-acme", projectKey: "ENG", label: "Team bugs", chips: ["bug"], query: "", shared: true, mine: false },
+  {
+    id: "sf-2",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    label: "Team bugs",
+    chips: ["bug"],
+    query: "",
+    params: { type: "bug" },
+    shared: true,
+    mine: false,
+  },
+  {
+    id: "sf-3",
+    workspaceId: "ws-acme",
+    projectKey: null,
+    label: "Login search",
+    chips: [],
+    query: "login",
+    params: { q: "login", sort: "updated" },
+    shared: false,
+    mine: true,
+  },
 ];
 
 /** Phase 7: token metadata only (prefixes, never usable secrets). */
@@ -238,6 +323,54 @@ export const AUTOMATION_RULES: AutomationRule[] = [
     enabled: true,
     createdBy: PEOPLE[0],
     createdAt: "2026-11-25T09:00:00Z",
+    lastRunAt: null,
+    nextRunAt: null,
+  },
+  {
+    id: "ar-2",
+    workspaceId: "ws-acme",
+    name: "Recurring: Bug report",
+    trigger: "schedule",
+    conditions: [
+      {
+        field: "schedule",
+        op: "eq",
+        value: { cadence: "weekly", weekdays: [1], monthDay: 1, startDate: "2026-12-14" },
+      },
+    ],
+    actions: [{ type: "create_from_template", templateId: "it-bug" }],
+    enabled: true,
+    createdBy: PEOPLE[0],
+    createdAt: "2026-12-01T09:00:00Z",
+    lastRunAt: "2026-12-07T05:05:00Z",
+    nextRunAt: "2026-12-14T00:00:00Z",
+  },
+  {
+    id: "ar-3",
+    workspaceId: "ws-acme",
+    name: "Start work",
+    trigger: "manual",
+    conditions: [],
+    actions: [{ type: "set_status", status: "in_progress" }],
+    enabled: true,
+    createdBy: PEOPLE[0],
+    createdAt: "2026-12-02T09:00:00Z",
+    lastRunAt: null,
+    nextRunAt: null,
+  },
+];
+
+/** Automation run history (A11b), newest first. */
+export const AUTOMATION_RUNS: AutomationRun[] = [
+  {
+    id: "run-1",
+    workspaceId: "ws-acme",
+    ruleName: "Bugs are high priority",
+    trigger: "issue.created",
+    issueKey: "ENG-43",
+    status: "succeeded",
+    detail: { actions: [{ type: "set_field", ok: true }] },
+    createdAt: "2026-12-01T09:00:00Z",
   },
 ];
 

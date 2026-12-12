@@ -3,8 +3,8 @@ import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE, savedFilters as SF } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { chipsToParams } from "@/lib/issues/filter-model";
 import { listIssues } from "@/lib/issues/read-model";
+import { storedToParams } from "@/lib/issues/saved-filters";
 import type { IssueSummary } from "@/lib/issues/types";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
@@ -127,7 +127,7 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
       shared: row.shared,
       mine: row.userId === ctx.userId,
       projectKey: row.projectKey,
-      params: chipsToParams(row.query.chips),
+      params: storedToParams(row.query),
     })),
   };
 }

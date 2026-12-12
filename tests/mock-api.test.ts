@@ -53,6 +53,27 @@ describe("mockApi", () => {
     expect((await mockApi.tokens(acme.id))[0]?.prefix).toBe("agt_demo1234");
     expect(await mockApi.worklogs(acme.id, "ENG-42")).toHaveLength(2);
     expect(await mockApi.worklogs(acme.id, "ENG-999")).toEqual([]);
+    expect((await mockApi.issueAttachments(acme.id, "ENG-42")).map((file) => file.name)).toEqual(["login-flow.png"]);
+    expect((await mockApi.issueWatchers(acme.id, "ENG-42")).length).toBeGreaterThan(0);
+    expect(await mockApi.issueChecklists(acme.id, "ENG-42")).toHaveLength(3);
+    expect((await mockApi.issueChecklists(acme.id, "ENG-42"))[0]).toMatchObject({ done: true });
+    expect(await mockApi.issueChecklists(acme.id, "ENG-999")).toEqual([]);
+    expect((await mockApi.issueTemplates(acme.id, "ENG"))[0]).toMatchObject({ name: "Bug report", isDefault: true });
+    expect((await mockApi.baselines(acme.id, "ENG"))[0]).toMatchObject({ name: "Monday scope", itemCount: 3 });
+    expect((await mockApi.projectTemplates(acme.id))[0]).toMatchObject({ name: "Standard project", fieldCount: 2 });
+    expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "manual")).toMatchObject({ name: "Start work" });
+    expect((await mockApi.automationRuns(acme.id))[0]).toMatchObject({ ruleName: "Bugs are high priority", status: "succeeded" });
+    expect(await mockApi.page(acme.id, "AUTH", "pg-1")).toMatchObject({ verificationState: "verified" });
+    expect((await mockApi.accessRequests(acme.id, "ENG"))[0]).toMatchObject({ status: "pending", userName: "Mina Park" });
+    expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "schedule")).toMatchObject({
+      name: "Recurring: Bug report",
+      nextRunAt: "2026-12-14T00:00:00Z",
+    });
+    expect(await mockApi.issueTemplates(northwind.id, "ENG")).toEqual([]);
+    expect(await mockApi.issue(acme.id, "ENG-42")).toMatchObject({ checklistDone: 1, checklistTotal: 3 });
+    expect(await mockApi.issueWatchers(acme.id, "ENG-999")).toEqual([]);
+    expect((await mockApi.templates(acme.id)).some((template) => template.isBuiltin)).toBe(true);
+    expect(await mockApi.templates(northwind.id)).toEqual([]);
   });
 
   it("derives the roadmap and dashboard from the same fixtures", async () => {

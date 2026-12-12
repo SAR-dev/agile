@@ -3,27 +3,13 @@ import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { memberships, workspaces } from "@/db/schema/workspaces";
-import { logAdminAccess } from "@/lib/admin/audit";
 import { revokeAllExcept } from "@/lib/auth/session";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx, isOwnerRole, isSystemAdmin, roleIn, type WorkspaceRole } from "@/lib/permissions/can";
+import { assertCan, type Ctx, isOwnerRole, roleIn, type WorkspaceRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import type { MemberRow, WorkspaceRow } from "./types";
 
 export async function listForUser(ctx: Ctx) {
-  if (isSystemAdmin(ctx)) {
-    const rows = await db
-      .select({
-        id: workspaces.id,
-        slug: workspaces.slug,
-        name: workspaces.name,
-        iconKey: workspaces.iconKey,
-        createdAt: workspaces.createdAt,
-      })
-      .from(workspaces)
-      .orderBy(workspaces.name);
-    return rows.map((row) => ({ ...row, role: "owner" as const }));
-  }
   return db
     .select({
       id: workspaces.id,
@@ -44,11 +30,6 @@ export async function listForUser(ctx: Ctx) {
  * established (mid two-factor) where `getCtx()` is deliberately unavailable.
  */
 export async function firstWorkspaceForUser(userId: string): Promise<{ slug: string } | null> {
-  const [user] = await db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, userId)).limit(1);
-  if (user?.systemRole === "admin") {
-    const [row] = await db.select({ slug: workspaces.slug }).from(workspaces).orderBy(workspaces.name).limit(1);
-    return row ?? null;
-  }
   const [row] = await db
     .select({ slug: workspaces.slug })
     .from(memberships)
@@ -62,7 +43,7 @@ export async function firstWorkspaceForUser(userId: string): Promise<{ slug: str
 /** How many owners each workspace has — the profile page refuses to drop the last one. */
 export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Record<string, number>> {
   // Only count workspaces the caller can actually see, whatever the page passed in.
-  const ids = isSystemAdmin(ctx) ? workspaceIds : workspaceIds.filter((id) => ctx.memberships.has(id));
+  const ids = workspaceIds.filter((id) => ctx.memberships.has(id));
   if (ids.length === 0) return {};
   const rows = await db
     .select({ workspaceId: memberships.workspaceId, total: count() })
@@ -78,7 +59,7 @@ export async function ownerCounts(ctx: Ctx, workspaceIds: string[]): Promise<Rec
 /** Same rule as `getBySlugScoped`, for callers that already hold the id (the issue sheet). */
 export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1);
-  if (!workspace || (workspace.archivedAt && !isSystemAdmin(ctx))) throw new NotFoundError("Workspace not found");
+  if (!workspace || workspace.archivedAt) throw new NotFoundError("Workspace not found");
   assertCan(ctx, "workspace:view", { workspaceId });
   const role = roleIn(ctx, workspaceId);
   return { ...workspace, role: isOwnerRole(role) ? "owner" : "member" };
@@ -87,11 +68,8 @@ export async function getByIdScoped(ctx: Ctx, workspaceId: string): Promise<Work
 /** A workspace is only visible to its members; callers must not trust a slug alone. */
 export async function getBySlugScoped(ctx: Ctx, slug: string): Promise<WorkspaceRow & { role: WorkspaceRole }> {
   const [workspace] = await db.select().from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
-  if (!workspace || (workspace.archivedAt && !isSystemAdmin(ctx))) throw new NotFoundError("Workspace not found");
+  if (!workspace || workspace.archivedAt) throw new NotFoundError("Workspace not found");
   assertCan(ctx, "workspace:view", { workspaceId: workspace.id });
-  if (isSystemAdmin(ctx) && !ctx.memberships.has(workspace.id)) {
-    await logAdminAccess(ctx, "workspace:view", "workspace", workspace.id, { slug: workspace.slug });
-  }
   const role = roleIn(ctx, workspace.id);
   return { ...workspace, role: isOwnerRole(role) ? "owner" : "member" };
 }

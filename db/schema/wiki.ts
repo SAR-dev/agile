@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
@@ -72,6 +73,12 @@ export const pages = pgTable(
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    /** Accountable owner for keeping the page current (C1); must be able to view the page. */
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+    /** Last verification (C1): who checked it, when, and when it is next due for review. */
+    verifiedById: uuid("verified_by_id").references(() => users.id, { onDelete: "restrict" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    reviewDueOn: date("review_due_on"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -79,7 +86,40 @@ export const pages = pgTable(
     /** False means only row grants in `page_permissions` decide access (owners/admins bypass). */
     inheritSpaceAccess: boolean("inherit_space_access").notNull().default(true),
   },
-  (t) => [index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank)],
+  (t) => [
+    index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank),
+    index("pages_space_review_idx").on(t.spaceId, t.reviewDueOn).where(sql`${t.deletedAt} is null and ${t.archivedAt} is null`),
+  ],
+);
+
+/** Page watch subscriptions (C3/F9): notified on publish/edit/comment while they retain view access. */
+export const pageWatchers = pgTable(
+  "page_watchers",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.pageId, t.userId] }), index("page_watchers_user_idx").on(t.userId)],
+);
+
+/** Whole-space watch subscriptions (C3/F9); page-level access still filters fan-out per page. */
+export const spaceWatchers = pgTable(
+  "space_watchers",
+  {
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.spaceId, t.userId] }), index("space_watchers_user_idx").on(t.userId)],
 );
 
 /** Per-page access grants, consulted only while the page does not inherit space access. */

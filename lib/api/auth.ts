@@ -18,9 +18,9 @@ export async function apiWorkspace(ctx: Ctx, slug: string) {
 
 /**
  * Bearer-token auth for the v1 REST API (roadmap Phase 7). A valid token
- * builds a workspace-confined Ctx: the creator's memberships restricted to
- * the token's workspace, plus the token's scopes (enforced inside `can()`).
- * System admins get an owner membership for the token workspace only.
+ * builds a workspace-confined Ctx: the creator's membership in the token's
+ * workspace, plus the token's scopes (enforced inside `can()`). The creator
+ * must actually be a member — system admins get no synthetic membership.
  */
 export async function getApiCtx(request: Request): Promise<Ctx | null> {
   const header = request.headers.get("authorization") ?? "";
@@ -36,10 +36,10 @@ export async function getApiCtx(request: Request): Promise<Ctx | null> {
 
   const base = await loadCtxForUser(row.createdBy);
   const role = base.memberships.get(row.workspaceId);
-  if (!role && base.systemRole !== "admin") return null;
+  if (!role) return null;
 
   const memberships = new Map<string, Ctx["memberships"] extends Map<string, infer R> ? R : never>();
-  memberships.set(row.workspaceId, role ?? "owner");
+  memberships.set(row.workspaceId, role);
   return {
     userId: row.createdBy,
     memberships,

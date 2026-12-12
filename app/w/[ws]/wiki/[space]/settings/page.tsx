@@ -2,8 +2,11 @@ import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import type { AccessRole, SpaceMember } from "@/components/wiki/space-access-table";
+import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import { getSpace } from "@/lib/wiki/spaces";
+import { listTemplates } from "@/lib/wiki/templates";
+import type { TemplateView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { SpaceSettingsClient } from "./space-settings-client";
 
@@ -19,6 +22,7 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const space = await getSpace(ctx, workspace.id, spaceParam).catch(() => notFound());
+  const templates = await listTemplates(ctx, workspace.id).catch(() => [] as TemplateView[]);
   const nav = await getTranslations("nav");
 
   const canManage = workspace.role === "owner" || space.access === "admin";
@@ -46,6 +50,13 @@ export default async function SpaceSettingsPage({ params }: { params: Promise<{ 
         archivedPages={space.archivedPages}
         archived={space.archived}
         canManage={canManage}
+        canManageTemplates={can(ctx, "workspace:manage", { workspaceId: workspace.id })}
+        templates={templates.map((template) => ({
+          id: template.id,
+          name: template.name,
+          description: template.description,
+          isBuiltin: template.isBuiltin,
+        }))}
       />
     </>
   );

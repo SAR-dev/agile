@@ -31,6 +31,7 @@ export const issueEventType = pgEnum("issue_event_type", [
   "attachment_added",
   "worklog_added",
   "worklog_removed",
+  "checklist_changed",
 ]);
 export const spaceAccess = pgEnum("space_access", ["none", "view", "edit", "admin"]);
 export const mentionSource = pgEnum("mention_source", ["issue", "comment", "page", "page_comment"]);
@@ -41,8 +42,18 @@ export const notificationType = pgEnum("notification_type", [
   "commented",
   "status_changed",
   "page_commented",
+  "due_soon",
+  "role_changed",
+  "page_review_due",
+  "page_published",
+  "page_updated",
+  "access_requested",
+  "access_decided",
 ]);
+export const accessRequestStatus = pgEnum("access_request_status", ["pending", "approved", "declined"]);
 export const starTarget = pgEnum("star_target", ["project", "space"]);
+/** Why a user watches an issue (F5): the first subscription reason wins. */
+export const watchReason = pgEnum("watch_reason", ["reporter", "assignee", "mentioned", "commenter", "manual"]);
 export const attachmentStatus = pgEnum("attachment_status", ["pending", "ready"]);
 export const digestFrequency = pgEnum("digest_frequency", ["off", "daily"]);
 export const systemRole = pgEnum("system_role", ["user", "admin"]);

@@ -1,9 +1,10 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { setIssueStatusAction, updateIssueAction } from "@/app/actions/issues";
+import { setIssueStatusAction, setIssueWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import { createLabelAction } from "@/app/actions/projects";
 import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import { FieldRow } from "@/components/issues/field-row";
@@ -21,11 +22,14 @@ import {
   type SprintOption,
   toPriority,
 } from "@/components/issues/pickers/types";
-import { WatcherAvatars } from "@/components/issues/watch-button";
+import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
 import { UserAvatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { MultiSelect } from "@/components/ui/multi-select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatDate } from "@/lib/format/date";
 import type { IssueDetail } from "@/lib/issues/types";
-import { DEFAULT_LABEL_COLOR } from "@/lib/projects/constants";
+import type { LabelColor } from "@/lib/projects/constants";
 import { formatIssueKey } from "@/lib/utils";
 
 type Props = {
@@ -61,6 +65,8 @@ export function IssueFieldsClient({
 }: Props) {
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
+  const tc = useTranslations("common");
+  const te = useTranslations("editor");
   const locale = useLocale();
   const key = formatIssueKey(issue.projectKey, issue.number);
   const labelIds = issue.labels.map((label) => label.id);
@@ -77,6 +83,35 @@ export function IssueFieldsClient({
   React.useEffect(() => {
     if (serverUpdatedAt) setOverrides({});
   }, [serverUpdatedAt]);
+
+  // Watchers (F2): local mirror for optimistic add/remove while writes are in flight.
+  const [localWatchers, setLocalWatchers] = React.useState<Watcher[]>(issue.watchers);
+  const [watcherPickerOpen, setWatcherPickerOpen] = React.useState(false);
+  const [watcherSelection, setWatcherSelection] = React.useState<string[]>([]);
+  React.useEffect(() => {
+    setLocalWatchers(issue.watchers);
+  }, [issue.watchers]);
+
+  const setWatcher = async (userId: string, watching: boolean) => {
+    const person = people.find((entry) => entry.id === userId);
+    setLocalWatchers((current) =>
+      watching
+        ? person && !current.some((watcher) => watcher.id === userId)
+          ? [...current, { id: person.id, name: person.name, avatarUrl: person.avatarUrl }]
+          : current
+        : current.filter((watcher) => watcher.id !== userId),
+    );
+    setPendingField("watchers");
+    const result = await setIssueWatcherAction({ workspaceId, key, userId, watching });
+    setPendingField(null);
+    if (!result.ok) {
+      setLocalWatchers(issue.watchers);
+      toast.error(result.error.message);
+      return false;
+    }
+    refresh();
+    return true;
+  };
 
   const pick = <T,>(field: string, fallback: T): T => (field in overrides ? (overrides[field] as T) : fallback);
 
@@ -121,8 +156,8 @@ export function IssueFieldsClient({
   };
 
   /** Create a label from the picker; `label:manage` is enforced by the action. */
-  const createLabel = (name: string) => {
-    void createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color: DEFAULT_LABEL_COLOR }).then((result) => {
+  const createLabel = (name: string, color: LabelColor) => {
+    void createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color }).then((result) => {
       if (!result.ok) {
         toast.error(result.error.message);
         return;
@@ -235,9 +270,53 @@ export function IssueFieldsClient({
           />
         </FieldRow>
       ))}
-      <FieldRow label={t("watchers")} inset>
-        <WatcherAvatars watchers={issue.watchers} />
-        <span className="text-xs text-muted-foreground">{issue.watchers.length}</span>
+      <FieldRow label={t("watchers")} busy={pendingField === "watchers"}>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <WatcherList
+            watchers={localWatchers}
+            disabled={pendingField === "watchers"}
+            onRemove={(userId) => void setWatcher(userId, false)}
+          />
+          <Popover
+            open={watcherPickerOpen}
+            onOpenChange={(open) => {
+              setWatcherPickerOpen(open);
+              if (open) setWatcherSelection(localWatchers.map((watcher) => watcher.id));
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button type="button" variant="secondary" size="sm" className="self-start" disabled={pendingField === "watchers"}>
+                <Plus className="size-4" /> {t("addWatcher")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72">
+              <MultiSelect
+                options={people.map((person) => ({ value: person.id, label: person.name }))}
+                values={watcherSelection}
+                onValuesChange={setWatcherSelection}
+                placeholder={t("addWatcher")}
+              />
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setWatcherPickerOpen(false)}>
+                  {tc("cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={async () => {
+                    const current = new Set(localWatchers.map((watcher) => watcher.id));
+                    const next = new Set(watcherSelection);
+                    for (const userId of next) if (!current.has(userId)) await setWatcher(userId, true);
+                    for (const userId of current) if (!next.has(userId)) await setWatcher(userId, false);
+                    setWatcherPickerOpen(false);
+                  }}
+                >
+                  {te("apply")}
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
       </FieldRow>
       <FieldRow label={t("created")} inset>
         <span className="text-xs text-muted-foreground">{createdAt ? formatDate(createdAt, locale) : "—"}</span>

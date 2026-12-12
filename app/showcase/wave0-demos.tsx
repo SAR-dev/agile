@@ -1,0 +1,176 @@
+"use client";
+
+import { BellRing, CalendarClock, Zap } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { CapacityMeter } from "@/components/board/capacity-meter";
+import { LABEL_COLORS, LabelChip, type LabelColor, LabelColorPicker } from "@/components/issues/label-color-picker";
+import { type Watcher, WatcherList } from "@/components/issues/watcher-list";
+import { EventLog } from "@/components/ui/event-log";
+import { OptionCard, OptionCardGrid } from "@/components/ui/option-card";
+import { PerItemResults } from "@/components/ui/per-item-results";
+import { ResultCount } from "@/components/ui/result-count";
+import { type RowTone, RowToneLegend, rowToneClass } from "@/components/ui/row-tone";
+import { ScheduleInput } from "@/components/ui/schedule-input";
+import { SecretReveal } from "@/components/ui/secret-reveal";
+import { SnoozeMenu } from "@/components/ui/snooze-menu";
+import { HeadingAnchor } from "@/components/wiki/heading-anchor";
+import type { ScheduleValue } from "@/lib/wave0";
+import { Section } from "./section";
+
+/** Wave 0 kit demos, part 1: secrets/logs/counts, watchers/labels, options/schedule/capacity, headings/tones, results/snooze. */
+export default function Wave0Showcase() {
+  const t = useTranslations("wave0");
+  const [labelColor, setLabelColor] = React.useState<LabelColor>("teal");
+  const [schedule, setSchedule] = React.useState<ScheduleValue>(() => ({
+    cadence: "weekly",
+    weekdays: [1, 3, 5],
+    monthDay: 1,
+    startDate: new Date().toISOString().slice(0, 10),
+  }));
+  const [watchers, setWatchers] = React.useState<Watcher[]>([
+    { id: "u-ana", name: "Ana Novak", reason: "reporter" },
+    { id: "u-rafi", name: "Rafi Sayed", reason: "assignee" },
+    { id: "u-kenji", name: "Kenji Tanaka", reason: "mentioned", expiryLabel: "Fri" },
+    { id: "u-mira", name: "Mira Patel", reason: "commenter" },
+    { id: "u-jo", name: "Jo Lee", reason: "manual" },
+  ]);
+  const [selectedRecipe, setSelectedRecipe] = React.useState("assign");
+
+  const tones: RowTone[] = ["overdue", "due-soon", "unassigned", "blocked"];
+
+  return (
+    <>
+      <Section title={t("showcase.secretLogCounts")}>
+        <div className="grid grid-cols-1 max-w-xl gap-4">
+          <SecretReveal
+            value="whsec_demo_9f8e7d6c5b4a39281706fedcba987654"
+            title={t("samples.longSecretTitle")}
+            onRotate={() => undefined}
+          />
+          <SecretReveal value="whsec_demo_short" rotateDisabled disabled />
+          <EventLog
+            items={[
+              {
+                id: "e1",
+                title: t("samples.eventCreated"),
+                statusLabel: t("samples.delivered"),
+                tone: "success",
+                time: "2m",
+                detail: t("samples.eventDetail"),
+                canRetry: false,
+              },
+              {
+                id: "e2",
+                title: t("samples.longEventTitle"),
+                statusLabel: t("samples.retrying"),
+                tone: "warning",
+                time: "9m",
+                detail: t("samples.eventDetail"),
+                canRetry: true,
+              },
+              { id: "e3", title: t("samples.eventFailed"), statusLabel: t("samples.failed"), tone: "error", time: "1h" },
+            ]}
+            onRetry={() => undefined}
+          />
+          <EventLog items={[]} />
+          <EventLog loading />
+          <EventLog error={t("eventLog.error")} onRetryAll={() => undefined} />
+          <ResultCount shown={50} total={200} onLoadMore={() => undefined} />
+          <ResultCount shown={200} total={200} loading={false} />
+        </div>
+      </Section>
+
+      <Section title={t("showcase.watchersLabels")}>
+        <div className="grid grid-cols-1 max-w-xl gap-4">
+          <WatcherList
+            watchers={watchers}
+            onAdd={() => undefined}
+            onRemove={(id) => setWatchers((current) => current.filter((w) => w.id !== id))}
+          />
+          <WatcherList watchers={[]} onAdd={() => undefined} />
+          <WatcherList watchers={watchers.slice(0, 2)} disabled onRemove={() => undefined} />
+          <div className="flex flex-col gap-3">
+            <LabelColorPicker value={labelColor} onChange={setLabelColor} id="showcase-label-color" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <LabelChip label={t("samples.labelBug")} color={labelColor} />
+              {LABEL_COLORS.map((color) => (
+                <LabelChip key={color} label={t(`labelColor.${color}`)} color={color} />
+              ))}
+            </div>
+            <LabelColorPicker value="red" disabled id="showcase-label-color-disabled" />
+          </div>
+        </div>
+      </Section>
+
+      <Section title={t("showcase.optionsScheduleCapacity")}>
+        <div className="grid grid-cols-1 max-w-2xl gap-4">
+          <OptionCardGrid>
+            <OptionCard
+              title={t("samples.recipeOne")}
+              description={t("samples.recipeOneDesc")}
+              icon={Zap}
+              selected={selectedRecipe === "assign"}
+              onUse={() => setSelectedRecipe("assign")}
+            />
+            <OptionCard
+              title={t("samples.recipeTwo")}
+              description={t("samples.recipeTwoDesc")}
+              icon={BellRing}
+              selected={selectedRecipe === "nudge"}
+              onUse={() => setSelectedRecipe("nudge")}
+            />
+            <OptionCard title={t("samples.recipeThree")} description={t("samples.recipeThreeDesc")} icon={CalendarClock} disabled />
+            <OptionCard title={t("samples.capture")} description={t("samples.captureDesc")} icon={Zap} />
+          </OptionCardGrid>
+          <ScheduleInput value={schedule} onChange={setSchedule} />
+          <ScheduleInput value={{ cadence: "monthly", weekdays: [], monthDay: 31, startDate: "" }} disabled />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CapacityMeter committed={18} velocity={24} />
+            <CapacityMeter committed={31} velocity={24} />
+          </div>
+          <CapacityMeter committed={5} velocity={0} />
+        </div>
+      </Section>
+
+      <Section title={t("showcase.headingRowTone")}>
+        <div className="flex max-w-xl flex-col gap-4">
+          <HeadingAnchor id="showcase-heading" level={2}>
+            {t("samples.heading")}
+          </HeadingAnchor>
+          <HeadingAnchor id="showcase-heading-3" level={3}>
+            {t("samples.longEventTitle")}
+          </HeadingAnchor>
+          <RowToneLegend />
+          <ul className="flex flex-col overflow-hidden rounded-lg border border-border">
+            {tones.map((tone) => (
+              <li key={tone} className={`flex h-8 items-center gap-2 px-3 text-sm ${rowToneClass(tone)}`}>
+                <span className="min-w-0 flex-1 truncate">{t("samples.issueTwo")}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{tone}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Section>
+
+      <Section title={t("showcase.resultsSnooze")}>
+        <div className="grid grid-cols-1 max-w-xl gap-4">
+          <PerItemResults
+            results={[
+              { id: "r1", label: "ENG-1", status: "success" },
+              { id: "r2", label: t("samples.issueOne"), status: "failed", message: t("samples.eventDetail") },
+              { id: "r3", label: t("samples.issueThree"), status: "skipped" },
+            ]}
+            onRetryFailed={() => undefined}
+          />
+          <PerItemResults results={[]} />
+          <PerItemResults loading />
+          <div className="flex items-center gap-2">
+            <SnoozeMenu onSnooze={() => undefined} />
+            <SnoozeMenu iconOnly disabled onSnooze={() => undefined} />
+          </div>
+        </div>
+      </Section>
+    </>
+  );
+}

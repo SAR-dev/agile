@@ -55,7 +55,8 @@
       "pageOf": "{page} / {pageCount}ページ",
       "previous": "前のページ",
       "next": "次のページ"
-    }
+    },
+    "back": "戻る"
   },
   "nav": {
     "home": "ホーム",
@@ -104,7 +105,8 @@
     "createIssue": "課題を作成",
     "starred": "スター付き",
     "commandKey": "⌘K",
-    "ai": "AI"
+    "ai": "AI",
+    "baselines": "ベースライン"
   },
   "shell": {
     "newIssue": "新しい課題",
@@ -130,7 +132,11 @@
     "markAllRead": "すべて既読にする",
     "allCaughtUp": "未読はありません",
     "unreadDot": "未読",
-    "viewAll": "すべて表示"
+    "viewAll": "すべて表示",
+    "goToDashboard": "ダッシュボードへ移動",
+    "goToEpics": "エピックへ移動",
+    "goToSprints": "スプリントへ移動",
+    "goToRoadmap": "ロードマップへ移動"
   },
   "account": {
     "photo": "写真",
@@ -171,7 +177,7 @@
     "emailDigest": "メールダイジェスト",
     "digestOff": "オフ",
     "digestDaily": "毎日",
-    "digestNote": "ダイジェストは毎日 08:00 UTC に送信され、前日の未読更新が含まれます。",
+    "digestNote": "ダイジェストは毎日現地時間08:00に送信され、前日の未読更新が含まれます。10件以上の課題を見守っている人には、課題ごとにまとめた見守りダイジェストも届きます。",
     "leftWorkspace": "{workspace} を退出しました",
     "noWorkspaces": "どのワークスペースにも属していません。オーナーに招待を依頼してください。",
     "openOrLeave": "ワークスペースを開くか、もう使わないワークスペースから退出できます。",
@@ -245,7 +251,12 @@
     "stepConfirm": "確認",
     "stepSaveCodes": "コードを保存",
     "twoFactorProgress": "二要素認証の設定手順",
-    "profileMeta": "アカウントの詳細"
+    "profileMeta": "アカウントの詳細",
+    "calendarFeed": "カレンダーフィード",
+    "calendarFeedDesc": "担当課題の期限とスプリントの節目をカレンダーアプリで購読できます。リンクはパスワード同様に扱ってください。リンクを知る人はフィードを読めます。",
+    "createFeedToken": "フィードリンクを作成",
+    "rotateFeedToken": "フィードリンクを再発行",
+    "feedTokenActive": "フィードリンクは有効です。再発行すると古いリンクはすぐに無効になります。"
   },
   "enums": {
     "notificationType": {
@@ -272,6 +283,14 @@
       "page_commented": {
         "label": "ページのコメント",
         "description": "フォロー中のWikiページにコメントがあります"
+      },
+      "due_soon": {
+        "label": "期限まもなく",
+        "description": "担当課題の期限が今日か明日です"
+      },
+      "role_changed": {
+        "label": "プロジェクトの役割変更",
+        "description": "プロジェクトでのあなたの役割が追加・削除・変更されました"
       }
     },
     "workspaceRole": {
@@ -289,7 +308,14 @@
       "replied": "コメントに返信しました",
       "commented": "フォロー中の課題にコメントしました",
       "statusChanged": "課題のステータスを変更しました",
-      "pageCommented": "ページにコメントしました"
+      "pageCommented": "ページにコメントしました",
+      "dueSoon": "担当課題の期限が近づいています",
+      "roleChanged": "プロジェクトでのあなたの役割を変更しました",
+      "pageReviewDue": "ページのレビュー期限が過ぎています",
+      "pagePublished": "ページを公開しました",
+      "pageUpdated": "ページを更新しました",
+      "accessRequested": "へのアクセスをリクエストしました",
+      "accessDecided": "あなたのアクセスリクエストを辞退しました"
     },
     "issueType": {
       "story": "ストーリー",
@@ -634,13 +660,13 @@
     "deliveriesEmpty": "配信はまだありません。",
     "deliveryAttempts": "{count}回試行",
     "automationsTitle": "自動化ルール",
-    "automationsHint": "ルールは作成者の権限でサービス層で実行されます。条件とアクションはJSONです（下記ヘルプ参照）。オーナーのみ。",
+    "automationsHint": "ルールは作成者としてサービスレイヤーで実行されます。下で条件とアクションを選び、現在の課題でドライランし、実行履歴を確認できます。オーナーのみ。",
     "automationsEmpty": "自動化ルールはまだありません。",
     "ruleName": "名前",
     "ruleTrigger": "トリガー",
     "ruleConditions": "条件（JSON配列）",
     "ruleActions": "アクション（JSON配列）",
-    "ruleHelp": "条件: field、op、valueを持つオブジェクトのJSON配列（例: field=type, op=eq, value=bug）。フィールド: status, category, type, priority, assigneeId, sprintId, releaseId, componentId, label, dueDate, キー名によるカスタムフィールド；演算子: eq, neq, contains。アクション: set_status (status), set_field (field, value), assign (assigneeId), add_comment (body), call_webhook (event, payload)。期日ルールには dueWithinDays 条件を追加できます。",
+    "ruleHelp": "条件はトリガー発生時に課題に対してチェックされます（すべて一致が必要）。アクション値: set_status はステータスキー、set_field は フィールド:値（例 priority:high）、assign はユーザーIDまたは reporter、add_comment はコメント本文、call_webhook はイベント名を取ります。期日ルールには dueWithinDays 条件を追加できます。ドライランは実行せずに現在の課題で条件のみを確認します。",
     "addRule": "ルールを作成",
     "ruleCreated": "ルールを作成しました",
     "ruleInvalidJson": "条件またはアクションのJSONが無効です",
@@ -651,7 +677,49 @@
     "storageUsed": "{total}中{used}使用",
     "storagePercentAria": "ストレージ使用率 {percent}パーセント",
     "segmentTitle": "{label}: {size}",
-    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
+    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev",
+    "rotateWebhookSecret": "シークレットをローテーション",
+    "testPingWebhook": "テスト送信",
+    "webhookPingSent": "テストを送信しました",
+    "automationRecipesTitle": "レシピから始める",
+    "automationRecipeAssignToCreator": "起票者に割り当て",
+    "automationRecipeAssignToCreatorDesc": "新しい課題は起票者に割り当てられます。",
+    "automationRecipeDueSoonNotify": "期限まもなくリマインド",
+    "automationRecipeDueSoonNotifyDesc": "期限が明日の課題にコメントします（期限ごとに1回）。",
+    "automationRecipeEpicDoneCascade": "エピック完了で子課題も完了",
+    "automationRecipeEpicDoneCascadeDesc": "エピックが完了になると、未完了の子課題も完了します。",
+    "automationRecipeSubtaskEstimateRollup": "サブタスク見積もりの合計",
+    "automationRecipeSubtaskEstimateRollupDesc": "新しいサブタスクで親課題の見積もりを子課題の合計に更新します。",
+    "automationRecipeHotBugComment": "緊急バグへのコメント",
+    "automationRecipeHotBugCommentDesc": "優先度が最高の新しいバグにコメントしてトリアージを促します。",
+    "automationRecipeUse": "使う",
+    "transitionsTitle": "ステータス遷移",
+    "transitionsHint": "各課題タイプで許可されるステータス変更です。ルールがないタイプはどこへでも移動できます。ルールがある場合はチェックした移動のみ可能です。必須フィールドは移動前に値が必要です。",
+    "transitionsUnrestricted": "ルールはまだありません — このタイプではすべてのステータス変更が許可されます。チェックすると制限が始まります。",
+    "transitionsSave": "遷移を保存",
+    "transitionsSaved": "遷移を保存しました",
+    "transitionsType": "課題タイプ",
+    "transitionsRequires": "必須:",
+    "automationRecipeStartWork": "作業開始",
+    "automationRecipeStartWorkDesc": "課題上で1クリックすると「進行中」に移動します。",
+    "automationRecipeTriageBug": "バグをトリアージ",
+    "automationRecipeTriageBugDesc": "バグ課題のボタン: 優先度を最高にしてトリアージ済みとコメントします。",
+    "ruleFieldDueWithinDays": "期日まで（日数）",
+    "ruleActionSetStatus": "ステータスを設定",
+    "ruleActionSetField": "フィールドを設定（フィールド:値）",
+    "ruleActionAssign": "担当（ユーザーIDまたは reporter）",
+    "ruleActionAddComment": "コメントを追加",
+    "ruleActionCallWebhook": "Webhookを呼ぶ（イベント）",
+    "ruleActionCompleteChildren": "未完了の子課題を完了",
+    "ruleActionRollupEstimate": "サブタスク見積もりを集計",
+    "dryRunSkippedCustom": "カスタムフィールド条件はドライランでは評価されません（未設定として扱われます）。",
+    "dryRunSample": "最初の一致: {sample}",
+    "automationRunsTitle": "実行履歴",
+    "automationRunsEmpty": "まだ実行はありません。ルールは発火するたびにここへ記録されます。",
+    "runStatusSucceeded": "成功",
+    "runStatusPartial": "一部成功",
+    "runStatusFailed": "失敗",
+    "runActionsSummary": "{ok}/{total} アクション成功"
   },
   "ai": {
     "title": "AI",
@@ -721,14 +789,21 @@
     "manageSettings": "通知設定を管理",
     "fallback": "通知",
     "openAria": "{label} を開く",
-    "unknownVerb": "通知を送信しました"
+    "unknownVerb": "通知を送信しました",
+    "tabSnoozed": "スヌーズ中",
+    "tabArchived": "アーカイブ",
+    "groupPriority": "対応が必要",
+    "groupOther": "その他の更新",
+    "archiveAction": "アーカイブ",
+    "unarchiveAction": "アーカイブ解除",
+    "snoozedUntilLabel": "{when}までスヌーズ中"
   },
   "search": {
     "title": "検索",
     "subtitle": "課題とWikiページを検索",
     "resultsFor": "「{query}」の検索結果",
     "placeholder": "単語、タイトル、キーで検索（例: ENG-42）",
-    "syntaxHint": "フィルター: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_<field>:value",
+    "syntaxHint": "フィルター: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_'<field>':value",
     "queryAria": "検索キーワード",
     "submitAria": "検索を実行",
     "project": "プロジェクト",
@@ -741,7 +816,13 @@
     "pages": "ページ",
     "noResults": "結果がありません。表記を確認するか、絞り込みを解除してください。",
     "emptyQuery": "タイトル、キー、本文で課題とページを検索できます。",
-    "clearFilters": "絞り込みを解除"
+    "clearFilters": "絞り込みを解除",
+    "sortBy": "並び替え",
+    "sortRelevance": "関連度順",
+    "sortUpdated": "更新が新しい順",
+    "sortCreated": "作成が新しい順",
+    "sortDue": "期限が近い順",
+    "sortPriority": "優先度順"
   },
   "board": {
     "expand": "{label} を展開",
@@ -1311,7 +1392,52 @@
     "filterColumnSummary": "概要",
     "filterColumnStatus": "ステータス",
     "filterColumnAssignee": "担当者",
-    "filterColumnPoints": "ポイント"
+    "filterColumnPoints": "ポイント",
+    "createBranch": "ブランチを作成",
+    "addWatcher": "ウォッチャーを追加",
+    "cloneIssue": "課題を複製",
+    "issueCloned": "課題を複製しました",
+    "trash": "ゴミ箱",
+    "restoreIssue": "復元",
+    "trashEmpty": "アーカイブされた課題はありません",
+    "openIssueTone": "{base} · {tone}",
+    "bulkRelease": "リリース",
+    "bulkComponent": "コンポーネント",
+    "bulkLabels": "ラベル",
+    "bulkDueDate": "期限",
+    "bulkCustomField": "カスタムフィールド",
+    "bulkField": "フィールド",
+    "bulkValue": "値",
+    "bulkClearField": "フィールドをクリア",
+    "bulkReplaceLabels": "選択したすべての課題のラベルを置き換えます。",
+    "bulkNotFound": "課題が見つかりません",
+    "bulkWrongProject": "別のプロジェクトの課題です",
+    "bulkDuplicate": "選択内の重複です",
+    "bulkApplied": "適用しました",
+    "bulkApply": "適用",
+    "bulkTrue": "はい",
+    "bulkFalse": "いいえ",
+    "bulkMoveToSprint": "スプリントへ移動",
+    "triageLink": "トリアージ ({count})",
+    "checklistItemAdded": "チェックリストの項目を追加しました",
+    "checklistItemRemoved": "チェックリストの項目を削除しました",
+    "activityChecklistAdded": "チェックリストの項目「{label}」を追加しました",
+    "activityChecklistRemoved": "チェックリストの項目「{label}」を削除しました",
+    "activityChecklistChanged": "チェックリストの項目「{label}」を変更しました",
+    "activityChecklistDone": "チェックリストの項目「{label}」を完了にしました",
+    "activityChecklistUndone": "チェックリストの項目「{label}」を未完了に戻しました",
+    "activityChecklistMoved": "チェックリストの項目「{label}」を移動しました",
+    "useTemplate": "テンプレートを使う",
+    "noTemplate": "テンプレートなし",
+    "templateDefault": "既定",
+    "fieldProject": "プロジェクト",
+    "moveToProject": "プロジェクトへ移動…",
+    "moveIssue": "課題を移動",
+    "moveProjectHint": "課題は移動先プロジェクトで新しい番号になります。同名のラベルとカスタムフィールドは引き継がれ、スプリント・リリース・コンポーネントは解除されます。サブタスクも一緒に移動します。",
+    "movedToProject": "{key} へ移動しました",
+    "fieldLabels": "ラベル",
+    "customActions": "アクション",
+    "customActionDone": "「{name}」を適用しました"
   },
   "landing": {
     "metadata": {
@@ -1469,7 +1595,7 @@
     }
   },
   "workspaces": {
-    "pickerMetaAdmin": "システム管理者: すべてのワークスペース",
+    "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
     "pickerMetaChoose": "続行するワークスペースを選択",
     "systemAdminOverview": "システム管理者の概要",
     "signInToSee": "サインインしてワークスペースを表示",
@@ -1507,7 +1633,9 @@
     "viewed": "閲覧",
     "noRecentIssues": "最近閲覧した課題はありません。",
     "noStarredIssues": "スター付きの課題はまだありません。",
-    "rowMeta": "{label} {meta}"
+    "rowMeta": "{label} {meta}",
+    "watching": "見守り中",
+    "nothingWatching": "まだ未完了の課題を見守っていません。課題を見守ると、ここに活動が表示されます。"
   },
   "projectSettings": {
     "generalDescription": "キーはプロジェクト作成後に変更できません。",
@@ -1591,7 +1719,82 @@
     "componentSaved": "コンポーネントを保存しました",
     "componentDeleted": "コンポーネントを削除しました",
     "deleteComponent": "削除",
-    "noLead": "リードなし"
+    "noLead": "リードなし",
+    "cycleAutomation": "サイクルの自動化",
+    "cycleAutomationHint": "オンにすると、次のスプリントが自動で計画され、終了したスプリントの未完了作業がそちらへ引き継がれます。スプリントの開始は手動のままです。",
+    "cycleWeeks": "サイクルの長さ",
+    "cycleWeeksOption": "{count}週間",
+    "memberChangesTitle": "最近の役割変更",
+    "noMemberChanges": "役割変更の記録はまだありません。",
+    "memberChangeLine": "{target}: {from} → {to}",
+    "memberChangeBy": "{actor} · {date}",
+    "bulkEmailsLabel": "メールアドレス",
+    "bulkEmailsHint": "1行に1件、またはカンマ区切りで入力してください。追加できるのは既存のワークスペースメンバーのみで、メールで招待されることはありません。",
+    "bulkRole": "役割",
+    "bulkAdd": "メンバーを追加",
+    "bulkUnknownEmail": "ワークスペースメンバーではありません — 招待されません",
+    "bulkInvalidEmail": "メールアドレスの形式が正しくありません",
+    "bulkDuplicate": "このバッチ内の重複です",
+    "bulkAlready": "すでにこの役割です",
+    "bulkDeactivated": "アカウントは無効化されています",
+    "bulkApplied": "役割を適用しました",
+    "copyTeamFrom": "チームをコピー元",
+    "copyTeamAction": "チームをコピー",
+    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test",
+    "triageQueue": "トリアージキュー",
+    "triageQueueHint": "APIから作成された課題はトリアージキューに入り、承認・却下・マージの判断を受けます。",
+    "triageRequirePriority": "承認時に優先度を必須にする",
+    "triageAssignees": "ローテーションするトリアージ担当者",
+    "triageAssigneesHint": "担当者が指定されていない取り込みは、この順番で担当者に割り当てられます。",
+    "addTriageAssignee": "担当者を追加",
+    "removeTriageAssignee": "{name}を削除",
+    "issueTemplatesTitle": "課題テンプレート",
+    "issueTemplatesHint": "新しい課題の開始形です: タイトルと説明の初期値、チェックリスト、カスタムフィールド値、サブタスク。作成ダイアログで選択できます。タイプごとの既定は自動で適用されます。",
+    "noIssueTemplates": "課題テンプレートはまだありません。",
+    "addIssueTemplate": "テンプレートを追加",
+    "editIssueTemplate": "テンプレートを編集",
+    "deleteIssueTemplate": "削除",
+    "issueTemplateName": "テンプレート名",
+    "issueTemplateType": "課題タイプ",
+    "issueTemplateTitleField": "タイトルの初期値（任意）",
+    "issueTemplateDescription": "説明",
+    "issueTemplateChecklist": "チェックリスト（1行に1項目）",
+    "issueTemplateChecklistHint": "[x] で始まる行は完了済みの項目になります。",
+    "issueTemplateSubtasks": "サブタスク（1行に1タイトル）",
+    "issueTemplateSubtasksHint": "新しい課題のサブタスクとして順番に作成されます。",
+    "issueTemplateDefault": "既定",
+    "issueTemplateDefaultForType": "このタイプの既定テンプレートにする",
+    "issueTemplateSetDefault": "既定に設定",
+    "issueTemplateCreated": "テンプレートを作成しました",
+    "issueTemplateSaved": "テンプレートを保存しました",
+    "issueTemplateDeleted": "テンプレートを削除しました",
+    "issueTemplateSave": "テンプレートを保存",
+    "issueTemplateChecklistPlaceholder": "[ ] 最初の手順\n[x] 完了した手順",
+    "repeatTemplate": "繰り返す…",
+    "repeatTemplateFor": "「{name}」を繰り返す",
+    "recurringNextRun": "次回 {date}",
+    "recurringPaused": "停止中",
+    "pauseRecurring": "一時停止",
+    "resumeRecurring": "再開",
+    "deleteRecurring": "繰り返しを削除",
+    "createRecurring": "繰り返しを作成",
+    "recurringCreated": "繰り返しを作成しました",
+    "recurringDeleted": "繰り返しを削除しました",
+    "rolePreset": "ロールのプリセット",
+    "rolePresetOpen": "オープン",
+    "rolePresetCoreTeam": "コアチーム",
+    "rolePresetStakeholders": "ステークホルダー",
+    "rolePresetCustom": "カスタム",
+    "rolePresetHint": "オープン は誰もリストしません（全メンバーがアクセス可）。コアチームはプロジェクトをリードのみに制限します。ステークホルダーは他の全メンバーを閲覧者として追加します。プリセット適用は下の行を書き換え、監査記録に残ります。",
+    "rolePresetApply": "プリセットを適用",
+    "rolePresetApplied": "プリセットを適用しました（{count}件の変更）",
+    "accessRequestsTitle": "アクセスリクエスト",
+    "accessApprove": "承認",
+    "accessDeny": "拒否",
+    "accessApproved": "アクセスを承認しました",
+    "accessDeclined": "アクセスを拒否しました",
+    "accessStatusApproved": "承認済み",
+    "accessStatusDeclined": "拒否済み"
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -1622,7 +1825,26 @@
     "created": "プロジェクトを作成しました",
     "sprintProgressAria": "{name}のスプリント進捗",
     "sprintPoints": "{done}/{total}ポイント",
-    "noActiveSprint": "アクティブなスプリントはありません"
+    "noActiveSprint": "アクティブなスプリントはありません",
+    "startFromTemplate": "テンプレートから開始",
+    "noTemplate": "テンプレートなし",
+    "projectTemplatesTitle": "プロジェクトテンプレート",
+    "projectTemplatesHint": "プロジェクトの構成（カスタムフィールド、ラベル、コンポーネント、計画中のリリース）を保存し、作成ダイアログから新しいプロジェクトへ複製できます。",
+    "noProjectTemplates": "プロジェクトテンプレートはまだありません。",
+    "templateCounts": "フィールド {fields} · ラベル {labels} · コンポーネント {components} · リリース {releases}",
+    "templateName": "テンプレート名",
+    "templateSource": "保存元のプロジェクト",
+    "saveAsTemplate": "テンプレートとして保存",
+    "templateCreated": "プロジェクトテンプレートを保存しました",
+    "templateDeleted": "プロジェクトテンプレートを削除しました",
+    "deleteTemplate": "削除",
+    "accessRequestTitle": "{project} は制限されています",
+    "accessRequestDescription": "このプロジェクトを開けるのはリストされた人だけです。下からプロジェクトリードにアクセスをリクエストしてください。",
+    "accessRequestDialogHint": "プロジェクトリードに通知され、ここで承認できます。",
+    "accessRequestMessageLabel": "リードへのメッセージ（任意）",
+    "accessRequestMessagePlaceholder": "例: このプロジェクトの課金エピックを担当しています",
+    "accessRequested": "アクセスをリクエストしました",
+    "sendAccessRequest": "リクエストを送信"
   },
   "sprints": {
     "sprintCount": "{count}件のスプリント",
@@ -1680,7 +1902,9 @@
     "scopeStart": "開始時",
     "linkCopied": "リンクをコピーしました",
     "copyLinkFailed": "リンクをコピーできませんでした",
-    "copyLink": "リンクをコピー"
+    "copyLink": "リンクをコピー",
+    "carriedOverHint": "完了時に持ち越された課題",
+    "exportCsv": "CSVをエクスポート"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -1711,7 +1935,16 @@
     "clearAssignee": "担当者をクリア",
     "groupBy": "グループ化",
     "groupBoardCards": "ボードのカードをグループ化",
-    "none": "なし"
+    "none": "なし",
+    "goalProgressLabel": "スプリントゴールの進捗",
+    "sprintProgress": "スプリントの進捗",
+    "goalProgressValue": "{done}/{total}ポイント · {percent}%",
+    "scopeActive": "進行中のスプリント",
+    "scopeBacklog": "バックログ",
+    "scopeAll": "すべての課題",
+    "saveViewTitle": "ビューを保存",
+    "viewName": "ビュー名",
+    "viewSaved": "ビューを保存しました"
   },
   "backlog": {
     "meta": "{issues}件の未計画課題 · {points}ポイント",
@@ -1724,7 +1957,13 @@
     "issuesDeleted": "課題を削除しました",
     "allEpics": "すべてのエピック",
     "empty": "バックログは空です。課題を追加して計画を始めましょう。",
-    "sectionMeta": "{issues}件の課題 · {points}ポイント"
+    "sectionMeta": "{issues}件の課題 · {points}ポイント",
+    "filterIssues": "課題を絞り込む",
+    "anyAssignee": "すべて",
+    "anyLabel": "すべてのラベル",
+    "anyType": "すべての種類",
+    "myIssues": "自分の課題",
+    "blocked": "ブロック中"
   },
   "epics": {
     "epicCount": "{count}件のエピック",
@@ -1801,7 +2040,29 @@
     "allIssues": "すべての課題",
     "noEpic": "エピックなし",
     "noRelease": "リリースなし",
-    "noComponent": "コンポーネントなし"
+    "noComponent": "コンポーネントなし",
+    "exportCsv": "CSVをエクスポート",
+    "exportTruncated": "読み込み済みの{shown}件をエクスポートしました（フィルターには合計{total}件が一致します）。",
+    "chipWatching": "見守り中",
+    "savedWatching": "見守り中",
+    "columnChecklist": "チェックリスト",
+    "snapshotBaseline": "ベースラインを保存",
+    "snapshotBaselineHint": "現在フィルターされた課題を名前付きベースラインとして保存します。後でベースライン画面で差分を確認できます。",
+    "baselineName": "ベースライン名",
+    "baselineNamePlaceholder": "例: 月曜スコープ",
+    "baselineCreated": "ベースライン「{name}」を保存しました（{count}課題）",
+    "baselinesHint": "フィルターされた課題セットのスナップショットです。課題一覧から保存し、後で差分を確認できます。",
+    "noBaselines": "ベースラインはまだありません",
+    "noBaselinesHint": "課題一覧を開いて範囲を絞り込み、「ベースラインを保存」を選択してください。",
+    "baselineCount": "{count}課題",
+    "baselineDeleted": "ベースライン「{name}」を削除しました",
+    "deleteBaseline": "削除",
+    "baselineDiffTitle": "このスナップショット以降の変更",
+    "baselineGone": "削除済み",
+    "baselineLeftScope": "範囲外へ",
+    "baselineTruncated": "現在のフィルターは1,000件を超えるため、この差分は最初の1,000件のみを対象とします。",
+    "baselinePickOne": "ベースラインを選ぶと、保存時からの変更を確認できます。",
+    "baselineDiffMeta": "「{name}」: 保存時 {beforeCount}件 · 現在 {now}件"
   },
   "wikiHome": {
     "spaceCount": "{count}件のスペース",
@@ -1847,7 +2108,10 @@
     "recentHint": "最近更新されたページがここに表示されます。",
     "nameRequired": "ページに名前を付けてください",
     "pageCreated": "ページを作成しました",
-    "pageMoved": "ページを移動しました"
+    "pageMoved": "ページを移動しました",
+    "reviewQueue": "レビューキュー",
+    "watchingSpace": "このスペースを見守っています",
+    "stoppedWatchingSpace": "このスペースの見守りを停止しました"
   },
   "wikiPage": {
     "versionLabel": "バージョン{number}",
@@ -1939,7 +2203,43 @@
     "reactions": "リアクション",
     "reactWith": "{emoji} でリアクション",
     "views": "{count} 回表示",
-    "printPage": "ページを印刷"
+    "printPage": "ページを印刷",
+    "insertTemplate": "テンプレートを挿入",
+    "saveAsTemplate": "テンプレートとして保存",
+    "templateName": "テンプレート名",
+    "templateDescription": "説明",
+    "insert": "挿入",
+    "templateSaved": "テンプレートを保存しました",
+    "templateNoContent": "このテンプレートには挿入できるコンテンツがありません。",
+    "duplicatePage": "ページを複製",
+    "pageDuplicated": "「{title}」を作成しました",
+    "pageOwner": "ページの担当者",
+    "setPageOwner": "担当者を設定…",
+    "setPageOwnerDescription": "担当者はページを最新に保ち、レビューの期限が来たときに最初に連絡されます。",
+    "noOwner": "担当者なし",
+    "saveOwner": "担当者を保存",
+    "ownerSaved": "担当者を保存しました",
+    "markVerified": "確認済みにする",
+    "pageVerified": "確認済みにしました",
+    "clearVerification": "確認を取り消す",
+    "verificationCleared": "確認を取り消しました",
+    "reviewQueue": "レビューキュー",
+    "reviewQueueHint": "このスペースでレビュー期限を過ぎたページと、未確認のまま90日以上更新されていないページです。",
+    "reviewQueueEmpty": "レビュー期限のページはありません。",
+    "reviewNotAdmin": "レビューキューはスペース管理者だけが確認できます。",
+    "queueDue": "期限 {date}",
+    "queueUpdated": "更新 {date}",
+    "staleTitle": "古くなったページ",
+    "staleEmpty": "古くなったページはありません。",
+    "staleNeverViewed": "未閲覧",
+    "staleLastViewed": "最終閲覧 {date}",
+    "remindOwner": "担当者にリマインド",
+    "staleReminderSent": "{name} にリマインドを送信しました",
+    "staleReminderDeduped": "担当者には今週すでにリマインド済みです",
+    "watchingPage": "このページを見守っています",
+    "stoppedWatchingPage": "このページの見守りを停止しました",
+    "watchingSpace": "このスペースを見守っています",
+    "stoppedWatchingSpace": "このスペースの見守りを停止しました"
   },
   "spaceSettings": {
     "title": "スペース設定",
@@ -1978,7 +2278,16 @@
     "archiveDialogTitle": "{name}をアーカイブしますか？",
     "archiveDialogBody": "メンバーはこのスペースを見られなくなります。ページは履歴に残ります。",
     "cancel": "キャンセル",
-    "archiving": "アーカイブ中…"
+    "archiving": "アーカイブ中…",
+    "editTemplate": "編集",
+    "editTemplateTitle": "テンプレートを編集",
+    "deleteTemplate": "削除",
+    "deleteTemplateTitle": "テンプレートを削除しますか？",
+    "deleteTemplateBody": "「{name}」はページ作成時には表示されなくなります。",
+    "templateSaved": "テンプレートを保存しました",
+    "templateDeleted": "テンプレートを削除しました",
+    "builtinTemplate": "組み込み",
+    "noTemplates": "テンプレートはまだありません。"
   },
   "showcase": {
     "title": "コンポーネントショーケース",
@@ -2353,7 +2662,12 @@
         "commented": "課題にコメントしました",
         "status_changed": "課題のステータスを変更しました",
         "page_commented": "ページにコメントしました",
-        "other": "通知しました"
+        "page_review_due": "レビュー期限のページを通知しました",
+        "page_published": "ページを公開しました",
+        "page_updated": "ページを更新しました",
+        "other": "通知しました",
+        "due_soon": "担当課題の期限が近づいています",
+        "role_changed": "プロジェクトでのあなたの役割を変更しました"
       },
       "fallbackTarget": "ページ",
       "subject": "{actor}さんが{verb}: {target}",
@@ -2371,6 +2685,9 @@
         "commented": "課題にコメントしました",
         "status_changed": "課題のステータスを変更しました",
         "page_commented": "ページにコメントしました",
+        "page_review_due": "レビュー期限のページを通知しました",
+        "page_published": "ページを公開しました",
+        "page_updated": "ページを更新しました",
         "other": "通知しました"
       },
       "fallbackTarget": "更新",
@@ -2381,7 +2698,8 @@
       "more": "他に{hidden}件が受信トレイにあります。",
       "openText": "受信トレイを開く: {href}",
       "openHtml": "受信トレイを開く",
-      "settingsNote": "メール通知の種類はアカウント設定で変更できます。"
+      "settingsNote": "メール通知の種類はアカウント設定で変更できます。",
+      "groupHeader": "{target}（{count}）"
     },
     "test": {
       "subject": "テストメール",
@@ -2395,5 +2713,356 @@
     "blockedType": "「{name}」は許可されていないファイル形式です",
     "needIssueContext": "添付ファイルには課題のコンテキストが必要です",
     "uploadFailed": "アップロードに失敗しました"
+  },
+  "wave0": {
+    "secret": {
+      "title": "シークレットを作成しました",
+      "description": "このシークレットを今すぐコピーして、安全な場所に保存してください。",
+      "label": "シークレット",
+      "wontShowAgain": "このシークレットは再表示されません。失くした場合は、ローテーションして新しいシークレットを取得してください。",
+      "rotate": "シークレットをローテーション",
+      "reveal": "シークレットを表示",
+      "hide": "シークレットを非表示"
+    },
+    "eventLog": {
+      "empty": "イベントはまだありません。",
+      "loading": "イベントを読み込んでいます…",
+      "error": "イベントを読み込めませんでした。",
+      "retry": "再試行",
+      "details": "詳細"
+    },
+    "resultCount": {
+      "showing": "{total} 件中 {shown} 件を表示",
+      "loadMore": "さらに読み込む",
+      "loading": "読み込んでいます…",
+      "allShown": "全 {total} 件を表示しています"
+    },
+    "watcher": {
+      "add": "ウォッチャーを追加",
+      "empty": "ウォッチャーはまだいません。",
+      "expires": "{date} まで"
+    },
+    "watchReason": {
+      "reporter": "起票者",
+      "assignee": "担当者",
+      "mentioned": "メンションされた人",
+      "commenter": "コメントした人",
+      "manual": "手動"
+    },
+    "labelColor": {
+      "label": "ラベルの色",
+      "neutral": "グレー",
+      "teal": "ティール",
+      "blue": "ブルー",
+      "green": "グリーン",
+      "amber": "アンバー",
+      "red": "レッド",
+      "purple": "パープル"
+    },
+    "optionCard": {
+      "use": "使う"
+    },
+    "schedule": {
+      "label": "スケジュール",
+      "cadence": "頻度",
+      "daily": "毎日",
+      "weekly": "毎週",
+      "monthly": "毎月",
+      "weekdays": "曜日",
+      "monthDay": "月の日",
+      "startDate": "開始日",
+      "nextRuns": "次の実行",
+      "previewEmpty": "開始日を選ぶと次の実行が表示されます。"
+    },
+    "capacity": {
+      "title": "キャパシティ",
+      "committed": "{committed} 件コミット済み",
+      "average": "平均 {velocity}",
+      "overCapacity": "キャパシティ超過",
+      "noVelocity": "ベロシティはまだありません"
+    },
+    "headingAnchor": {
+      "copyLink": "この見出しへのリンクをコピー"
+    },
+    "rowTone": {
+      "legend": "行の色分け",
+      "overdue": "期限超過",
+      "dueSoon": "まもなく期限",
+      "unassigned": "未割当",
+      "blocked": "ブロック中"
+    },
+    "perItem": {
+      "empty": "結果はまだありません。",
+      "loading": "処理しています…",
+      "summary": "{success} 件成功 · {failed} 件失敗",
+      "retryFailed": "失敗分を再試行",
+      "skipped": "スキップ"
+    },
+    "snooze": {
+      "trigger": "スヌーズ",
+      "title": "スヌーズ期限",
+      "laterToday": "今日あとで",
+      "tomorrow": "明日",
+      "nextWeek": "来週",
+      "custom": "日付を指定",
+      "apply": "スヌーズ"
+    },
+    "savedView": {
+      "trigger": "ビュー",
+      "saveCurrent": "現在のビューを保存",
+      "rename": "名前を変更",
+      "setDefault": "デフォルトに設定",
+      "delete": "ビューを削除",
+      "defaultBadge": "デフォルト",
+      "empty": "保存済みビューはまだありません。"
+    },
+    "display": {
+      "trigger": "表示",
+      "title": "表示オプション",
+      "sort": "並び替え",
+      "group": "グループ化",
+      "columns": "列",
+      "cardFields": "カードの項目",
+      "none": "なし"
+    },
+    "review": {
+      "accept": "承認",
+      "decline": "却下",
+      "duplicate": "重複としてマーク",
+      "snooze": "スヌーズ",
+      "acceptHint": "課題を承認",
+      "declineHint": "課題を却下",
+      "duplicateHint": "重複としてマーク",
+      "snoozeHint": "課題をスヌーズ"
+    },
+    "checklist": {
+      "title": "チェックリスト",
+      "addPlaceholder": "項目を追加…",
+      "add": "項目を追加",
+      "empty": "チェックリスト項目はまだありません。",
+      "remove": "項目を削除",
+      "moveUp": "項目を上へ移動",
+      "moveDown": "項目を下へ移動",
+      "progress": "{total} 件中 {done} 件完了",
+      "edit": "項目を編集"
+    },
+    "fieldMapping": {
+      "title": "フィールドマッピング",
+      "source": "ソースフィールド",
+      "target": "ターゲットフィールド",
+      "unmapped": "未マッピング",
+      "warning": "このフィールドはまだマッピングされていません。",
+      "empty": "マッピングするフィールドはありません。",
+      "dryRun": "ドライラン結果"
+    },
+    "transition": {
+      "title": "遷移可能状態",
+      "from": "遷移元",
+      "to": "遷移先",
+      "requiredField": "必須フィールド",
+      "empty": "状態はまだありません。",
+      "cellAria": "{from} から {to} への遷移を許可"
+    },
+    "condition": {
+      "title": "条件",
+      "actionsTitle": "アクション",
+      "field": "フィールド",
+      "operator": "演算子",
+      "value": "値",
+      "addCondition": "条件を追加",
+      "addAction": "アクションを追加",
+      "removeRow": "行を削除",
+      "dryRun": "ドライラン",
+      "emptyConditions": "条件はありません。条件を追加して絞り込んでください。",
+      "emptyActions": "アクションはまだありません。",
+      "matched": "{total} 件中 {matched} 件一致",
+      "equals": "である",
+      "notEquals": "でない",
+      "contains": "を含む",
+      "before": "より前である",
+      "after": "より後である"
+    },
+    "setDiff": {
+      "added": "追加",
+      "removed": "削除",
+      "changed": "変更",
+      "noChanges": "これらのスナップショット間に変更はありません。",
+      "emptyGroup": "ここには何もありません。"
+    },
+    "verification": {
+      "verified": "確認済み",
+      "reviewDue": "レビュー期限",
+      "stale": "古くなっています",
+      "unverified": "未確認",
+      "owner": "オーナー",
+      "checkedY": "{date} に確認"
+    },
+    "dev": {
+      "title": "開発",
+      "empty": "開発アクティビティはまだ関連付けられていません。",
+      "loading": "開発アクティビティを読み込んでいます…",
+      "error": "開発アクティビティを読み込めませんでした。",
+      "branch": "ブランチ",
+      "pr": "プルリクエスト",
+      "mr": "マージリクエスト",
+      "commit": "コミット",
+      "deployment": "デプロイメント",
+      "open": "開く"
+    },
+    "health": {
+      "onTrack": "順調",
+      "atRisk": "リスクあり",
+      "offTrack": "遅れています"
+    },
+    "calendar": {
+      "today": "今日",
+      "more": "あと {count} 件",
+      "entryCount": "{count}件の課題",
+      "agendaEmpty": "この日の予定はありません"
+    },
+    "editableCell": {
+      "edit": "セルを編集",
+      "save": "保存",
+      "cancel": "キャンセル"
+    },
+    "wip": {
+      "label": "{count}/{limit}",
+      "overLimitAria": "{count} 件（上限 {limit} を超過）",
+      "withinLimitAria": "{count} 件（上限 {limit}）"
+    },
+    "query": {
+      "label": "検索クエリ",
+      "suggestions": "候補",
+      "clear": "クエリをクリア"
+    },
+    "setup": {
+      "title": "はじめに",
+      "empty": "すべて完了しています。残りの作業はありません。",
+      "progress": "{total} 件中 {done} 件完了"
+    },
+    "watch": {
+      "watchPage": "ページをウォッチ",
+      "watchSpace": "スペースをウォッチ",
+      "watchingPage": "ページをウォッチ中",
+      "watchingSpace": "スペースをウォッチ中"
+    },
+    "template": {
+      "issueKind": "課題テンプレート",
+      "wikiKind": "Wikiテンプレート",
+      "saveAsTemplate": "テンプレートとして保存"
+    },
+    "members": {
+      "primaryLead": "プライマリリード",
+      "lead": "リード",
+      "leadsToReview": "確認するリード権限",
+      "leadsToReviewBody": "プライマリリードではないのにリード権限を持つ人がいます。各人がリードのままでよいか確認してください。",
+      "bulkAdd": "一括追加"
+    },
+    "outline": {
+      "empty": "このページには見出しがまだありません。"
+    },
+    "notificationAction": {
+      "snooze": "スヌーズ",
+      "archive": "アーカイブ",
+      "done": "完了としてマーク",
+      "live": "ライブ",
+      "connecting": "接続しています…"
+    },
+    "partial": {
+      "partialHistory": "履歴が部分的です"
+    },
+    "createFields": {
+      "status": "状態",
+      "dueDate": "期限",
+      "release": "リリース",
+      "component": "コンポーネント",
+      "watchers": "ウォッチャー"
+    },
+    "noAccess": {
+      "requestAccess": "アクセスをリクエスト",
+      "requestPending": "リクエスト保留中",
+      "requested": "リクエストをプロジェクトリードに送信しました。"
+    },
+    "samples": {
+      "longSecretTitle": "ショーケースデモ用に長く続く、非常に長いWebhookシークレットのタイトルの例です",
+      "eventCreated": "Webhookを配信しました",
+      "eventFailed": "配信に失敗しました",
+      "eventDetail": "POST /api/integrations/github が 503 を返しました。この配信はバックオフ付きで再試行されます。",
+      "retrying": "再試行中",
+      "failed": "失敗",
+      "delivered": "配信済み",
+      "longEventTitle": "狭いパネルでも履歴リストのレイアウトを崩さずにきれいに省略されるよう、意図的に長いイベントタイトルの例です",
+      "issueOne": "ログインのリダイレクトループを修正",
+      "issueTwo": "レビューキューで2行目に折り返す、セッション有効期限処理についての非常に長い課題タイトルの例です",
+      "issueThree": "オンボーディング文案を更新",
+      "pageTitle": "オンボーディングガイド",
+      "spaceName": "エンジニアリングハンドブック",
+      "recipeOne": "起票者に自動割当",
+      "recipeOneDesc": "新しい課題は起票者に割り当てられます。",
+      "recipeTwo": "滞留課題をリマインド",
+      "recipeTwoDesc": "1週間手つかずの課題にコメントします。",
+      "recipeThree": "期限まもなくアラート",
+      "recipeThreeDesc": "期限の1日前に担当者へ通知します。",
+      "capture": "ログインエラーをキャプチャ",
+      "captureDesc": "新しいエラーの指紋ごとにトリアージ課題を作成します。",
+      "checklistOne": "リリースノートを作成",
+      "checklistTwo": "スモークスイートにリグレッションなし",
+      "checklistThree": "変更履歴を更新してアナウンス",
+      "mappingSource": "担当者のメール",
+      "mappingSourceTwo": "重大度",
+      "dryRunSummary": "4フィールド中3つがマッピング済みです。インポート前に1フィールドの確認が必要です。",
+      "statusUpdate": "チェックアウトのクリーンアップはほぼ完了しました。残りのリスクは決済プロバイダのサンドボックスで、今週ベンダーと検証しています。",
+      "heading": "セットアップ",
+      "viewBacklog": "自分のバックログ",
+      "viewBoard": "スプリントボード",
+      "labelBug": "バグ",
+      "labelFeature": "機能",
+      "leadReviewName": "Rafi Sayed",
+      "branchName": "ana/ENG-42-session-fix",
+      "prTitle": "ENG-42 セッションのリダイレクトループを修正",
+      "commitLabel": "a1b2c3d",
+      "deployLabel": "v1.2.0 を本番環境にデプロイ",
+      "queryHint": "status:done assignee:Ana と入力してみてください",
+      "oldTitle": "旧タイトル"
+    },
+    "showcase": {
+      "secretLogCounts": "Wave 0 — シークレット、イベントログ、件数表示",
+      "watchersLabels": "Wave 0 — ウォッチャーとラベルの色",
+      "optionsScheduleCapacity": "Wave 0 — オプションカード、スケジュール、キャパシティ",
+      "headingRowTone": "Wave 0 — 見出しアンカーと行の色分け",
+      "resultsSnooze": "Wave 0 — 項目別結果とスヌーズ",
+      "savedDisplayReview": "Wave 0 — 保存ビュー、表示オプション、レビューキュー",
+      "checklistMapping": "Wave 0 — チェックリストとフィールドマッピング",
+      "transitionCondition": "Wave 0 — 遷移マトリクスと条件ビルダー",
+      "diffVerificationDev": "Wave 0 — 差分、確認バッジ、開発リンク",
+      "healthCalendarEditable": "Wave 0 — ヘルス、月カレンダー、セル編集",
+      "wipQuerySetup": "Wave 0 — WIP制限、クエリ入力、セットアップ",
+      "extensions": "Wave 0 — 既存コンポーネントの拡張",
+      "newItem": "新しい項目",
+      "stepProfile": "ワークスペースプロフィールを作成",
+      "stepProject": "最初のプロジェクトを作成",
+      "stepInvite": "チームメイトを招待",
+      "stepIssue": "最初の課題を作成",
+      "stepWiki": "Wikiページを公開"
+    }
+  },
+  "triage": {
+    "title": "トリアージ",
+    "meta": "{count}件が待機中",
+    "offNote": "このプロジェクトではトリアージ取り込みはオフです — 新しいAPI課題は直接ボードに入ります。待機中の以下の課題には判断が必要です。",
+    "empty": "キューは空です。新しいAPI課題はまずここに表示されます。",
+    "snoozedCount": "{count}件スヌーズ中",
+    "accept": "承認",
+    "decline": "却下",
+    "declineTitle": "この課題を却下しますか？",
+    "declineBody": "{key}はアーカイブされます。ゴミ箱から復元できます。",
+    "merge": "重複としてマージ",
+    "mergeSearch": "既存の課題を検索",
+    "keysHint": "キー: 1 承認 · 2 却下 · 3 マージ · H スヌーズ",
+    "accepted": "承認しました",
+    "declined": "却下しました",
+    "merged": "重複としてマージしました",
+    "snoozed": "スヌーズしました",
+    "openIssues": "課題"
   }
 }

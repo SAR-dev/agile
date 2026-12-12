@@ -172,12 +172,12 @@ describe("AI settings actions: five cases", () => {
     expect(JSON.stringify(audit)).not.toContain(KEY);
   });
 
-  it("lets a system admin manage another workspace as its owner", async () => {
+  it("gives a system admin with no membership not-found, like any outsider", async () => {
     const { workspace, outsider } = await setup();
     await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, outsider.id));
     await login(outsider);
     const saved = await saveAiSettingsAction({ slug: workspace.slug, baseUrl: "https://api.example.test/v1", model: "m" });
-    expect(saved.ok).toBe(true);
-    expect(await stored(workspace.id)).toBeTruthy();
+    expect(saved).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await stored(workspace.id)).toBeUndefined();
   });
 });

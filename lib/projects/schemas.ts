@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LABEL_COLORS } from "./constants";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
 
@@ -11,12 +12,45 @@ export const createProjectSchema = projectScope.extend({
   name: z.string().min(1).max(120),
   description: z.string().max(2000).optional(),
   leadId: z.uuid().nullable().optional(),
+  /** Start from a project template's structure (D5). */
+  templateId: z.uuid().nullable().optional(),
+  /** Role preset applied at creation (E4); omitted keeps the legacy open default. */
+  rolePreset: z.enum(["open", "core-team", "stakeholders"]).nullable().optional(),
+});
+
+export const requestProjectAccessSchema = projectScope.extend({
+  message: z.string().trim().max(500).nullable().optional(),
+});
+
+export const decideAccessRequestSchema = projectScope.extend({
+  requestId: z.uuid(),
+  approve: z.boolean(),
+});
+
+export const applyRolePresetSchema = projectScope.extend({
+  preset: z.enum(["open", "core-team", "stakeholders"]),
+});
+
+export const createProjectTemplateSchema = z.object({
+  workspaceId: z.uuid(),
+  name: z.string().trim().min(1).max(80),
+  sourceProjectKey: projectKeySchema,
+});
+
+export const deleteProjectTemplateSchema = z.object({
+  workspaceId: z.uuid(),
+  templateId: z.uuid(),
 });
 
 export const updateProjectSchema = projectScope.extend({
   name: z.string().min(1).max(120).optional(),
   description: z.string().max(2000).nullable().optional(),
   leadId: z.uuid().nullable().optional(),
+  cycleEnabled: z.boolean().optional(),
+  cycleWeeks: z.number().int().min(1).max(12).optional(),
+  triageEnabled: z.boolean().optional(),
+  triageRequirePriority: z.boolean().optional(),
+  triageAssigneeIds: z.array(z.uuid()).max(50).optional(),
 });
 
 export const archiveProjectSchema = projectScope;
@@ -25,11 +59,16 @@ const labelScope = z.object({ workspaceId: z.uuid(), projectKey: projectKeySchem
 
 const labelFields = z.object({
   name: z.string().min(1).max(60),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  // Design-token names (A13); legacy hex rows are resolved at render time.
+  color: z.enum(LABEL_COLORS),
 });
 
 export const createLabelSchema = labelScope.extend(labelFields.shape);
-export const renameLabelSchema = labelScope.extend({ labelId: z.uuid(), name: labelFields.shape.name });
+export const renameLabelSchema = labelScope.extend({
+  labelId: z.uuid(),
+  name: labelFields.shape.name,
+  color: labelFields.shape.color.optional(),
+});
 export const deleteLabelSchema = labelScope.extend({ labelId: z.uuid() });
 
 export const fieldKindSchema = z.enum(["text", "number", "select", "user", "date", "checkbox"]);
@@ -95,6 +134,18 @@ export const setProjectMemberSchema = fieldScope.extend({
   userId: z.uuid(),
   /** Null removes the row (the user is no longer listed). */
   role: z.enum(["lead", "member", "viewer"]).nullable(),
+});
+
+/** Bulk add (E9): emails stay unvalidated strings here — bad rows fail per-row, not as a whole batch. */
+export const bulkProjectMembersSchema = fieldScope.extend({
+  entries: z
+    .array(z.object({ email: z.string().trim().min(1).max(254), role: z.enum(["lead", "member", "viewer"]) }))
+    .min(1)
+    .max(100),
+});
+
+export const copyProjectTeamSchema = fieldScope.extend({
+  fromProjectKey: projectKeySchema,
 });
 
 export const toggleStarSchema = z.object({

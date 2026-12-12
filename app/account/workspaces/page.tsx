@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
 import { WorkspacesPanel } from "./workspaces-panel";
@@ -33,8 +32,7 @@ export default async function AccountWorkspacesPage() {
       <ShellBreadcrumb items={[nav("account"), nav("workspaces")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("workspaces")} meta={t("workspaceCount", { count: workspaces.length })} />
-        {/* A system admin sees every workspace without being a member, so there is nothing to leave. */}
-        <WorkspacesPanel workspaces={workspaces} canLeave={!isSystemAdmin(ctx)} />
+        <WorkspacesPanel workspaces={workspaces} canLeave />
       </div>
     </>
   );

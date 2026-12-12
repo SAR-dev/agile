@@ -69,15 +69,15 @@ export default function SystemShowcase() {
       </Section>
 
       <Section title={t("sectionSkeletons")}>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3">
             <p className="text-[11px] font-medium text-muted-foreground uppercase">{t("rows")}</p>
             <RowSkeleton />
             <RowSkeleton className="w-5/6" />
             <RowSkeleton className="w-2/3" />
           </div>
-          <CardSkeleton />
-          <PanelSkeleton />
+          <CardSkeleton className="min-w-0" />
+          <PanelSkeleton className="min-w-0" />
         </div>
       </Section>
     </>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
+import { CapacityMeter } from "@/components/board/capacity-meter";
 import { CumulativeFlowChart } from "@/components/board/cumulative-flow-chart";
 import { VelocityChart } from "@/components/board/velocity-chart";
 import { PageHeader } from "@/components/shell/page-header";
@@ -14,7 +15,7 @@ import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { getCumulativeFlow } from "@/lib/reports/cumulative-flow";
-import { getVelocity } from "@/lib/reports/velocity";
+import { getRecentVelocityAverage, getVelocity } from "@/lib/reports/velocity";
 import { listForProject } from "@/lib/sprints/queries";
 import * as workspaceService from "@/lib/workspaces/service";
 import { CreateSprintButton, SprintRowActions } from "./sprints-client";
@@ -35,11 +36,14 @@ export default async function SprintsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [sprints, velocity, flow] = await Promise.all([
+  const [sprints, velocity, flow, velocityAverage] = await Promise.all([
     listForProject(ctx, workspace.id, project.key),
     getVelocity(ctx, workspace.id, project.key),
     getCumulativeFlow(ctx, workspace.id, project.key, 30),
+    getRecentVelocityAverage(ctx, workspace.id, project.key, 3),
   ]);
+  // Capacity hint compares the sprint being worked (or planned next) against recent velocity.
+  const capacitySprint = sprints.find((sprint) => sprint.state === "active") ?? sprints.find((sprint) => sprint.state === "planned");
   const [t, nav, locale] = await Promise.all([getTranslations("sprints"), getTranslations("nav"), getLocale()]);
 
   return (
@@ -118,6 +122,12 @@ export default async function SprintsPage({ params }: Props) {
             </TableBody>
           </Table>
         )}
+
+        {capacitySprint ? (
+          <div className="max-w-md">
+            <CapacityMeter committed={capacitySprint.pointsCommitted} velocity={velocityAverage} />
+          </div>
+        ) : null}
 
         <section className="rounded-lg border border-border bg-card p-4">
           <h2 className="text-base font-semibold">{t("velocityTitle")}</h2>

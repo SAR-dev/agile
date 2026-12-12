@@ -25,7 +25,12 @@ export async function projectByKey(ctx: Ctx, workspaceId: string, projectKey: st
   return project;
 }
 
-export async function issueByKey(ctx: Ctx, workspaceId: string, key: string, action: "issue:view" | "issue:edit" | "issue:delete") {
+export async function issueByKey(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  action: "issue:view" | "issue:edit" | "issue:delete" | "issue:move",
+) {
   const { projectKey, number } = splitKey(key);
   const project = await projectByKey(ctx, workspaceId, projectKey, "issue:view");
   const issue = await one(

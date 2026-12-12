@@ -5,7 +5,9 @@
  * become filters; anything else (unknown keys, invalid values, bare words)
  * falls back to full-text words. Quotes group phrases: `label:"needs review"`.
  *
- * Supported keys: `key:`, `assignee:` (`me` or a member name), `status:`,
+ * Supported keys: `key:`, `assignee:` (`me`, a member name/token/email, or
+ * `unassigned`; resolved tolerantly in ./resolve), `status:` (key or display
+ * name, punctuation-insensitive),
  * `category:` (todo|doing|done), `label:` (repeatable), `sprint:` (state or
  * name), `type:`, `release:`, `component:`, `parent:` (issue key or epic
  * title), `due:` (overdue|none|week|today|YYYY-MM-DD) and `field_<key>:` for

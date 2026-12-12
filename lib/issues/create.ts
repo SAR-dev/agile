@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import { issueChecklistItems as CI, issues as I, issueLabels as IL, issueWatchers as IW } from "@/db/schema/issues";
+import type { TemplateSubtask } from "@/db/schema/projects";
 import { projects as P } from "@/db/schema/projects";
 import { fireIssueCreated } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
@@ -12,26 +13,64 @@ import { recordSprintJoin } from "@/lib/sprints/history";
 import { formatIssueKey } from "@/lib/utils";
 import { defaultType, ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { defaultStatus, ensureDefaultStatuses, resolveStatus } from "@/lib/workspaces/statuses";
+import { isEmptyDescription } from "./description";
 import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateIssueInput } from "./schemas";
-import type { IssueDetail } from "./types";
+import { type LoadedTemplate, loadTemplateForCreate } from "./templates";
+import type { IssueDetail, WatchReason } from "./types";
 import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
 
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  // Issue templates (B3): the template fills type/description/checklist/custom
+  // values underneath anything the caller supplied explicitly (per-key for
+  // custom fields); subtasks are created once the parent exists.
+  let templateSubtasks: TemplateSubtask[] = [];
+  if (input.templateId) {
+    const template: LoadedTemplate = await loadTemplateForCreate(workspaceId, project.id, input.templateId);
+    templateSubtasks = template.subtasks;
+    const hasOwnDescription = Boolean(input.description?.trim()) || !isEmptyDescription(input.descriptionJson);
+    input = {
+      ...input,
+      type: input.type ?? template.typeKey,
+      checklist: input.checklist ?? template.checklist,
+      customFields: { ...template.customValues, ...(input.customFields ?? {}) },
+      ...(hasOwnDescription ? {} : { description: template.description, descriptionJson: template.descriptionJson }),
+    };
+  }
   await ensureDefaultStatuses(workspaceId);
   await ensureDefaultTypes(workspaceId);
   const statusRow = input.status ? await resolveStatus(workspaceId, input.status) : await defaultStatus(workspaceId);
   if (!statusRow) throw new ValidationError("Unknown status", { status: "invalid" });
   const typeRow = input.type ? await resolveType(workspaceId, input.type) : await defaultType(workspaceId);
   if (!typeRow) throw new ValidationError("Unknown issue type", { type: "invalid" });
-  const key = await db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const type = typeRow.key;
     const parentId = input.parentId ?? null;
+    // Triage intake (B1): API-token creations land in the queue when the
+    // project enables it, rotating through the configured triage assignees
+    // when the caller supplied none.
+    const triageIntake = Boolean(ctx.apiTokenId) && project.triageEnabled;
+    let effectiveInput = input;
+    if (triageIntake && !input.assigneeId && project.triageAssigneeIds.length > 0) {
+      const rotated = await one(
+        tx
+          .update(P)
+          .set({ triageRotationIndex: sql`${P.triageRotationIndex} + 1` })
+          .where(eq(P.id, project.id))
+          .returning({ index: sql<number>`${P.triageRotationIndex} - 1` }),
+      );
+      const before = rotated?.index ?? 0;
+      const pick =
+        project.triageAssigneeIds[
+          ((before % project.triageAssigneeIds.length) + project.triageAssigneeIds.length) % project.triageAssigneeIds.length
+        ];
+      if (pick) effectiveInput = { ...input, assigneeId: pick };
+    }
     await validateParent(tx, typeRow, parentId, project.id);
     await validateLabels(tx, input.labelIds ?? [], project.id);
-    await validateRefs(tx, input, project.id, workspaceId);
+    await validateRefs(tx, effectiveInput, project.id, workspaceId);
     const customValues = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: true });
     const last = await one(
       tx
@@ -69,13 +108,14 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
           descriptionText: values.descriptionText,
           statusId: statusRow.id,
           priority: input.priority ?? "medium",
-          assigneeId: input.assigneeId ?? null,
+          assigneeId: effectiveInput.assigneeId ?? null,
           reporterId: ctx.userId,
           sprintId,
           releaseId: input.releaseId ?? null,
           componentId: input.componentId ?? null,
           estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
           dueDate: input.dueDate ?? null,
+          inTriage: triageIntake,
           rank: rankBetween(last?.rank ?? null, null),
         })
         .returning(),
@@ -86,13 +126,74 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     if (issue.sprintId) await recordSprintJoin(tx, issue.sprintId, issue.id, issue.estimate);
     const labelIds = [...new Set(input.labelIds ?? [])];
     if (labelIds.length > 0) await tx.insert(IL).values(labelIds.map((labelId) => ({ issueId: issue.id, labelId })));
-    const watcherIds = [...new Set([ctx.userId, input.assigneeId].filter((id): id is string => typeof id === "string"))];
-    await tx.insert(IW).values(watcherIds.map((userId) => ({ issueId: issue.id, userId })));
+    // Watch reasons (F5): first subscription wins; explicit inputs are
+    // manual, the assignee is "assignee", and the creator is the reporter.
+    const watcherReasons = new Map<string, WatchReason>();
+    for (const userId of input.watcherIds ?? []) watcherReasons.set(userId, "manual");
+    if (effectiveInput.assigneeId) watcherReasons.set(effectiveInput.assigneeId, "assignee");
+    watcherReasons.set(ctx.userId, "reporter");
+    await tx.insert(IW).values([...watcherReasons.entries()].map(([userId, reason]) => ({ issueId: issue.id, userId, reason })));
+    // Checklist items seeded at creation (B11); ranks fix the given order.
+    let checklistRank: string | null = null;
+    for (const item of input.checklist ?? []) {
+      checklistRank = rankBetween(checklistRank, null);
+      await tx.insert(CI).values({ issueId: issue.id, label: item.label, done: item.done ?? false, rank: checklistRank });
+    }
     await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
-    return formatIssueKey(project.key, issue.number);
+    return { key: formatIssueKey(project.key, issue.number), id: issue.id };
   });
+  const key = created.key;
+  // Template subtask scaffolding (B3): each subtask is a normal create, so
+  // parent rules and numbering behave as for hand-made subtasks. A failed
+  // subtask never hides the created parent — the error names its key.
+  let subtaskFailures = 0;
+  for (const subtask of templateSubtasks) {
+    try {
+      await create(ctx, workspaceId, {
+        projectKey: project.key,
+        title: subtask.title,
+        type: "subtask",
+        parentId: created.id,
+        checklist: subtask.checklist,
+      });
+    } catch {
+      subtaskFailures += 1;
+    }
+  }
   const detail = await getByKey(ctx, workspaceId, key);
   await fireIssueCreated(workspaceId, detail);
+  if (subtaskFailures > 0) {
+    throw new ValidationError(`Created ${key}, but ${subtaskFailures} template subtask(s) could not be created`, {
+      templateId: "subtasks_failed",
+    });
+  }
   // Rules may have adjusted the issue (e.g. set a field); return the freshest read.
   return getByKey(ctx, workspaceId, key);
+}
+
+/**
+ * Create an issue from a template (B3): the caller may override any field;
+ * the title falls back to the template's prefilled title when not supplied.
+ */
+export async function createIssueFromTemplate(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  templateId: string,
+  overrides: Omit<CreateIssueInput, "workspaceId" | "projectKey" | "templateId" | "title" | "type"> & {
+    title?: string;
+    type?: string;
+  } = {},
+): Promise<IssueDetail> {
+  const project = await projectByKey(ctx, workspaceId, projectKey, "issue:create");
+  const template = await loadTemplateForCreate(workspaceId, project.id, templateId);
+  const title = overrides.title?.trim() || template.title.trim();
+  if (!title) throw new ValidationError("This template has no title — provide one", { title: "required" });
+  return create(ctx, workspaceId, {
+    ...overrides,
+    projectKey,
+    templateId,
+    title,
+    type: overrides.type ?? template.typeKey,
+  });
 }

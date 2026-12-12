@@ -376,6 +376,42 @@ async function handleAutomationDue(jobs) {
   }
 }
 
+/** Recurring-issue schedules run in the app (lib/automations/schedule.ts) via its internal route. */
+async function handleAutomationSchedule(jobs) {
+  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
+  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
+  for (const job of jobs) {
+    const response = await fetch(`${appUrl}/api/jobs/automation-schedule`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`automation.schedule: ${response.status} ${detail}`);
+    }
+    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "schedule automation scan done");
+  }
+}
+
+/** Cycle automation runs in the app (lib/sprints/cycle.ts) via its internal route. */
+async function handleSprintCycles(jobs) {
+  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
+  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
+  for (const job of jobs) {
+    const response = await fetch(`${appUrl}/api/jobs/sprint-cycles`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`sprint.cycles: ${response.status} ${detail}`);
+    }
+    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "sprint cycle automation done");
+  }
+}
+
 let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
@@ -409,6 +445,8 @@ async function main() {
   await boss.createQueue("notification.digest");
   await boss.createQueue("webhook.deliver");
   await boss.createQueue("automation.due_scan");
+  await boss.createQueue("automation.schedule");
+  await boss.createQueue("sprint.cycles");
   await ensureBucket();
   await boss.work("email.send", handleEmail);
   await boss.work("cleanup.expired", handleCleanup);
@@ -416,14 +454,27 @@ async function main() {
   await boss.work("notification.digest", handleDigest);
   await boss.work("webhook.deliver", handleWebhookDeliver);
   await boss.work("automation.due_scan", handleAutomationDue);
+  await boss.work("automation.schedule", handleAutomationSchedule);
+  await boss.work("sprint.cycles", handleSprintCycles);
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
   await boss.schedule("notification.digest", "0 * * * *", {}, { tz: "UTC" });
   await boss.schedule("automation.due_scan", "30 7 * * *", {}, { tz: "UTC" });
+  await boss.schedule("automation.schedule", "5 * * * *", {}, { tz: "UTC" });
+  await boss.schedule("sprint.cycles", "15 5 * * *", {}, { tz: "UTC" });
   logger.info("worker ready");
 }
 
-module.exports = { handleEmail, handleDigest, handleCleanup, handleOrphanAttachments, handleWebhookDeliver, handleAutomationDue };
+module.exports = {
+  handleEmail,
+  handleDigest,
+  handleCleanup,
+  handleOrphanAttachments,
+  handleWebhookDeliver,
+  handleAutomationDue,
+  handleAutomationSchedule,
+  handleSprintCycles,
+};
 
 if (require.main === module) {
   main().catch((error) => {

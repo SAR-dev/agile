@@ -3,10 +3,12 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { runCustomActionAction } from "@/app/actions/automations";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
 import { IssueAttachmentsSection } from "@/components/issues/issue-attachments-section";
+import { IssueChecklistSection } from "@/components/issues/issue-checklist-section";
 import { IssueDescriptionSection } from "@/components/issues/issue-description-section";
 import { IssueDiscussionTabs } from "@/components/issues/issue-discussion-tabs";
 import { IssueHeader } from "@/components/issues/issue-header";
@@ -21,6 +23,7 @@ import { WorklogsSection } from "@/components/issues/worklogs-section";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import type { ActionResult } from "@/lib/action-result";
 import type { AttachmentView } from "@/lib/attachments/types";
+import { createBranchCommand } from "@/lib/issues/branch-name";
 import type { IssueDetail } from "@/lib/issues/types";
 import type { WorklogView } from "@/lib/issues/worklogs";
 import { formatIssueKey } from "@/lib/utils";
@@ -30,6 +33,7 @@ type Props = {
   ws: string;
   workspaceId: string;
   aiEnabled: boolean;
+  canEditChecklist: boolean;
   issue: IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
@@ -39,6 +43,7 @@ type Props = {
   parents: ParentOption[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  customActions?: { id: string; name: string }[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
@@ -61,6 +66,7 @@ export function IssueView({
   ws,
   workspaceId,
   aiEnabled,
+  canEditChecklist,
   issue,
   descriptionContent,
   attachments,
@@ -70,6 +76,7 @@ export function IssueView({
   parents,
   mentionedIn,
   worklogs,
+  customActions = [],
   statuses,
   types,
   fields,
@@ -84,6 +91,7 @@ export function IssueView({
   const refresh = useIssueRefresh();
   const [watching, setWatching] = useState(issue.watching);
   const key = formatIssueKey(issue.projectKey, issue.number);
+  const branchCommand = createBranchCommand(members.find((member) => member.id === viewerId) ?? null, key, issue.title);
   const description = useIssueDescriptionDraft({ issue, descriptionContent, workspaceId, issueKey: key });
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
   const events = activityFrom(issue.events, people, locale, t, te);
@@ -92,6 +100,17 @@ export function IssueView({
     if (!result.ok) return toast.error(result.error.message);
     toast.success(message);
     refresh();
+  };
+  const runCustomAction = (ruleId: string) => {
+    const action = customActions.find((candidate) => candidate.id === ruleId);
+    void runCustomActionAction({ workspaceId, key, ruleId }).then((result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("customActionDone", { name: action?.name ?? ruleId }));
+      refresh();
+    });
   };
   const saveTitle = (title: string) => {
     void updateIssueAction({ workspaceId, key, title }).then((result) => done(result, t("titleUpdated")));
@@ -119,7 +138,10 @@ export function IssueView({
         issueKey={key}
         watching={watching}
         onToggleWatch={toggleWatch}
+        customActions={customActions}
+        onRunCustomAction={runCustomAction}
         onSaveTitle={saveTitle}
+        branchCommand={branchCommand}
       />
 
       {/* Narrow screens: the fields people reach for most sit under the title. */}
@@ -173,6 +195,7 @@ export function IssueView({
             onInsertAiDraft={description.insertAiDraft}
             onReplaceAiDraft={description.replaceAiDraft}
           />
+          <IssueChecklistSection workspaceId={workspaceId} issueKey={key} items={issue.checklist} canEdit={canEditChecklist} />
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
           <WorklogsSection workspaceId={workspaceId} issueKey={key} worklogs={worklogs} />

@@ -345,7 +345,7 @@ export function WikiToolbar({
             accept="image/*"
             multiple
             className="sr-only"
-            aria-hidden="true"
+            aria-label={te("insertImage")}
             tabIndex={-1}
             onChange={(event) => {
               uploadImages(event.target.files);

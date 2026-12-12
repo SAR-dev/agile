@@ -1,4 +1,4 @@
-import type { Comment, Issue, Person } from "@/lib/mock/types";
+import type { ChecklistItem, Comment, Issue, Person } from "@/lib/mock/types";
 import { PEOPLE } from "./people";
 
 const comment = (id: string, author: Person, body: string, createdAt: string): Comment => ({
@@ -31,6 +31,8 @@ export const ISSUES: Issue[] = [
     description: "Apply per-email and per-IP limits to code requests and verification attempts.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [comment("c-1", PEOPLE[1], "The limit table is in the plan. Use generic errors for both cases.", "2026-12-04T10:00:00Z")],
   },
   {
@@ -53,6 +55,8 @@ export const ISSUES: Issue[] = [
     description: "Auto-advance between boxes and distribute a pasted six-digit code.",
     childDone: 2,
     childTotal: 3,
+    checklistDone: 1,
+    checklistTotal: 3,
     releaseId: "rel-1.0",
     componentId: "cmp-auth",
     customFields: { "f-severity": "High" },
@@ -79,6 +83,8 @@ export const ISSUES: Issue[] = [
     blocked: true,
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -101,6 +107,8 @@ export const ISSUES: Issue[] = [
     description: "Include the seven-day expiry and a clear Join action.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -123,6 +131,8 @@ export const ISSUES: Issue[] = [
     description: "Drag between columns to change status and within a column to reorder.",
     childDone: 1,
     childTotal: 2,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -144,6 +154,8 @@ export const ISSUES: Issue[] = [
     description: "Every list needs loading, empty and error states.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -164,6 +176,8 @@ export const ISSUES: Issue[] = [
     description: "Surface last seen on each session row.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -184,6 +198,8 @@ export const ISSUES: Issue[] = [
     description: "Record who sent an invite and when.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -205,6 +221,8 @@ export const ISSUES: Issue[] = [
     description: "Scan, confirm, then save recovery codes once.",
     childDone: 1,
     childTotal: 3,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -225,6 +243,8 @@ export const ISSUES: Issue[] = [
     description: "Drag a page before, after or inside another page.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -245,6 +265,8 @@ export const ISSUES: Issue[] = [
     description: "Cmd+K opens the palette, ? shows shortcut help.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
   {
@@ -265,6 +287,24 @@ export const ISSUES: Issue[] = [
     description: "Track the steps for adding a new vendor.",
     childDone: 0,
     childTotal: 0,
+    checklistDone: 0,
+    checklistTotal: 0,
     comments: [],
   },
 ];
+
+/** Checklist items by issue id (B11; mirrors `ChecklistItemView[]` in lib/issues/types). */
+export const ISSUE_CHECKLISTS: Record<string, ChecklistItem[]> = {
+  "i-42": [
+    { id: "cl-1", label: "Paste distributes across all six boxes", done: true },
+    { id: "cl-2", label: "Keyboard navigation between boxes", done: false },
+    { id: "cl-3", label: "Screen-reader announcements per digit", done: false },
+  ],
+};
+
+/** Watchers by issue id (mirrors the read-model's Person[] shape in lib/issues/types). */
+export const ISSUE_WATCHERS: Record<string, Person[]> = {
+  "i-42": [PEOPLE[0], PEOPLE[1], PEOPLE[3]],
+  "i-41": [PEOPLE[1], PEOPLE[2]],
+  "i-45": [PEOPLE[4]],
+};

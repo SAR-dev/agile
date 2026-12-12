@@ -26,16 +26,38 @@ export type NotificationBellData = {
   workspaceId?: string;
 };
 
+/** Wave 0 extension (B2): realtime channel state shown next to the bell heading. */
+export type NotificationLiveState = "live" | "connecting" | "off";
+
+/** Wave 0 extension (B2): group inbox items by priority, highest first, preserving in-group order. */
+export function groupByPriority<T>(
+  items: readonly T[],
+  priorityOf: (item: T) => string | null | undefined,
+): { priority: string; items: T[] }[] {
+  const order = ["highest", "high", "medium", "low", "lowest"];
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const priority = priorityOf(item) ?? "none";
+    const group = groups.get(priority) ?? [];
+    group.push(item);
+    groups.set(priority, group);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+    .map(([priority, group]) => ({ priority, items: group }));
+}
+
 function bellTime(value: unknown, locale: string): string {
   const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) return "";
   return formatDate(date.toISOString(), locale);
 }
 
-/** Top-bar bell: unread count, recent items, mark-read and a link to the full inbox. */
-export function NotificationBell({ data }: { data: NotificationBellData }) {
+/** Top-bar bell: unread count, recent items, mark-read and a link to the full inbox. Wave 0: optional live-update state. */
+export function NotificationBell({ data, live }: { data: NotificationBellData; live?: NotificationLiveState }) {
   const router = useRouter();
   const t = useTranslations("shell");
+  const ta = useTranslations("wave0.notificationAction");
   const te = useTranslations("enums");
   const locale = useLocale();
 
@@ -84,6 +106,15 @@ export function NotificationBell({ data }: { data: NotificationBellData }) {
             {t("notifications")}
             {data.unreadCount > 0 ? (
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("unread", { count: data.unreadCount })}</span>
+            ) : null}
+            {live && live !== "off" ? (
+              <span className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-normal text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className={live === "live" ? "size-1.5 rounded-full bg-primary" : "size-1.5 animate-pulse rounded-full bg-border-strong"}
+                />
+                {live === "live" ? ta("live") : ta("connecting")}
+              </span>
             ) : null}
           </span>
           {data.unreadCount > 0 && data.workspaceId ? (

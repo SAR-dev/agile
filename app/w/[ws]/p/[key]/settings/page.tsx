@@ -1,17 +1,23 @@
 import { notFound, redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { listRecurringRules } from "@/lib/automations/service";
+import { formatDate } from "@/lib/format/date";
+import { listIssueTemplates } from "@/lib/issues/templates";
 import { isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listAccessRequests } from "@/lib/projects/access-requests";
 import { listComponents } from "@/lib/projects/components";
 import { listAllFields } from "@/lib/projects/fields";
-import { listProjectMembers } from "@/lib/projects/members";
+import { listMemberChanges, listProjectMembers } from "@/lib/projects/members";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
+import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ComponentsClient } from "./components-client";
 import { ProjectFieldsClient } from "./fields-client";
+import { IssueTemplatesClient } from "./issue-templates-client";
 import { ProjectMembersClient } from "./members-client";
 import { ProjectSettingsContent } from "./project-settings-client";
 import { ReleasesClient } from "./releases-client";
@@ -26,23 +32,35 @@ export default async function ProjectSettingsPage({ params }: Props) {
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
-  const [labels, members, nav, fields, releases, components, projectMembers] = await Promise.all([
-    projectService.listLabels(ctx, workspace.id, key),
-    workspaceService.listMembers(ctx, ws),
-    getTranslations("nav"),
-    listAllFields(ctx, workspace.id, key),
-    listReleases(ctx, workspace.id, key),
-    listComponents(ctx, workspace.id, key),
-    listProjectMembers(ctx, workspace.id, key).catch(() => []),
-  ]);
+  const [labels, members, nav, fields, releases, components, projectMembers, memberChanges, locale, issueTemplates, workspaceTypes] =
+    await Promise.all([
+      projectService.listLabels(ctx, workspace.id, key),
+      workspaceService.listMembers(ctx, ws),
+      getTranslations("nav"),
+      listAllFields(ctx, workspace.id, key),
+      listReleases(ctx, workspace.id, key),
+      listComponents(ctx, workspace.id, key),
+      listProjectMembers(ctx, workspace.id, key).catch(() => []),
+      listMemberChanges(ctx, workspace.id, key).catch(() => []),
+      getLocale(),
+      listIssueTemplates(ctx, workspace.id, key).catch(() => []),
+      listTypes(ctx, workspace.id).catch(() => []),
+    ]);
+  const workspaceProjects = await projectService.listForWorkspace(ctx, workspace.id).catch(() => []);
   const canManageProject = workspace.role === "owner" || isProjectLead(ctx, workspace.id, project.id);
+  const recurringRules = workspace.role === "owner" ? await listRecurringRules(ctx, workspace.id, key).catch(() => []) : [];
 
   const view = {
     key: project.key,
     name: project.name,
     description: project.description ?? "",
     lead: { id: project.leadId ?? "" },
-    labels: labels.map((label) => ({ id: label.id, name: label.name })),
+    cycleEnabled: project.cycleEnabled,
+    cycleWeeks: project.cycleWeeks,
+    triageEnabled: project.triageEnabled,
+    triageRequirePriority: project.triageRequirePriority,
+    triageAssigneeIds: project.triageAssigneeIds,
+    labels: labels.map((label) => ({ id: label.id, name: label.name, color: label.color })),
   };
 
   return (
@@ -61,7 +79,18 @@ export default async function ProjectSettingsPage({ params }: Props) {
           projectKey={project.key}
           people={members.map((member) => ({ id: member.id, name: member.name, email: member.email, role: member.role }))}
           initial={projectMembers}
+          primaryLeadId={project.leadId ?? null}
           canManage={canManageProject}
+          accessRequests={canManageProject ? await listAccessRequests(ctx, workspace.id, key).catch(() => []) : []}
+          projects={workspaceProjects.map((workspaceProject) => ({ key: workspaceProject.key, name: workspaceProject.name }))}
+          changes={memberChanges.map((change) => ({
+            id: change.id,
+            targetName: change.targetName,
+            actorName: change.actorName,
+            fromRole: change.fromRole,
+            toRole: change.toRole,
+            date: formatDate(change.createdAt, locale),
+          }))}
         />
         <ProjectFieldsClient workspaceId={workspace.id} projectKey={project.key} initial={fields} canManage={canManageProject} />
         <ReleasesClient workspaceId={workspace.id} projectKey={project.key} initial={releases} canManage={canManageProject} />
@@ -69,6 +98,17 @@ export default async function ProjectSettingsPage({ params }: Props) {
           workspaceId={workspace.id}
           projectKey={project.key}
           initial={components}
+          people={members.map((member) => ({ id: member.id, name: member.name }))}
+          canManage={canManageProject}
+        />
+        <IssueTemplatesClient
+          workspaceId={workspace.id}
+          projectKey={project.key}
+          initial={issueTemplates}
+          recurring={recurringRules}
+          canManageRecurring={workspace.role === "owner"}
+          types={workspaceTypes.map((type) => ({ id: type.id, key: type.key, name: type.name }))}
+          fields={fields.filter((field) => !field.archived)}
           people={members.map((member) => ({ id: member.id, name: member.name }))}
           canManage={canManageProject}
         />

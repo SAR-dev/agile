@@ -14,18 +14,26 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { updateIssueAction } from "@/app/actions/issues";
+import { deleteSavedFilterAction, saveSavedFilterAction, updateIssueAction } from "@/app/actions/issues";
 import { BacklogRow } from "@/components/board/backlog-row";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueSheet } from "@/components/issues/issue-sheet";
+import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
+import { Label } from "@/components/ui/label";
 import type { StatusCategory } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Toggle } from "@/components/ui/toggle-group";
+import { boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -62,13 +70,22 @@ export type SprintView = {
   state: "active" | "planned";
 };
 
+type BacklogFilters = { q: string; assigneeId: string; label: string; type: string; mine: boolean; blocked: boolean };
+
 type Props = {
   workspaceId: string;
+  projectId: string;
   projectKey: string;
   sprints: SprintView[];
   issues: IssueView[];
+  /** Server totals per section id ("backlog" or sprint id) for honest counts (A2a). */
+  sectionTotals?: Record<string, number>;
   selectedDetail: IssueDetail | null;
   initialEpic: string | null;
+  initialFilters: BacklogFilters;
+  people: { id: string; name: string }[];
+  labelOptions: { id: string; name: string }[];
+  savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
 };
 
 const CREATE_TRIGGER_CLASS = "h-8 w-full justify-center border border-dashed border-border-strong text-muted-foreground";
@@ -83,19 +100,43 @@ function SectionDropZone({ id, children }: { id: string; children: ReactNode }) 
 }
 
 /** Backlog sections with epic filtering, multi-select, dnd-kit moves and the issue panel. */
-export function BacklogContent({ workspaceId, projectKey, sprints, issues, selectedDetail, initialEpic }: Props) {
+export function BacklogContent({
+  workspaceId,
+  projectId,
+  projectKey,
+  sprints,
+  issues,
+  sectionTotals,
+  selectedDetail,
+  initialEpic,
+  initialFilters,
+  people,
+  labelOptions,
+  savedViews,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("backlog");
   const ti = useTranslations("issues");
   const tn = useTranslations("nav");
+  const tb = useTranslations("boardPage");
+  const te = useTranslations("enums");
   const [items, setItems] = useState<IssueView[]>(issues);
   const [epic, setEpic] = useState(initialEpic ?? "");
+  const [filters, setFilters] = useState<BacklogFilters>(initialFilters);
+  const [activeViewId, setActiveViewId] = useState<string | undefined>(undefined);
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [saveViewName, setSaveViewName] = useState("");
+  const [savingView, setSavingView] = useState(false);
+  const urlTimer = useRef<number | undefined>(undefined);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   useEffect(() => setItems(issues), [issues]);
+  useEffect(() => setFilters(initialFilters), [initialFilters]);
+  useEffect(() => setEpic(initialEpic ?? ""), [initialEpic]);
+  useEffect(() => () => window.clearTimeout(urlTimer.current), []);
 
   const epics = [...new Set(items.map((issue) => issue.epicTitle).filter(Boolean))];
   const filtered = items.filter((issue) => !epic || issue.epicTitle === epic);
@@ -107,12 +148,97 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
     ...extraSprintIds.map((id) => ({ id, name: ti("sprint"), sprint: null })),
   ];
 
-  const buildUrl = (key: string | null) => {
-    const params = new URLSearchParams();
+  const urlFor = (nextFilters: BacklogFilters, nextEpic: string, key: string | null) => {
+    const params = new URLSearchParams(
+      boardViewParams({
+        scope: "all",
+        q: nextFilters.q,
+        assigneeId: nextFilters.assigneeId,
+        label: nextFilters.label,
+        type: nextFilters.type,
+        epic: nextEpic,
+        mine: nextFilters.mine,
+        blocked: nextFilters.blocked,
+        groupBy: "none",
+      }),
+    );
     if (key) params.set("selected", key);
-    if (epic) params.set("epic", epic);
     const search = params.toString();
     return search ? `${pathname}?${search}` : pathname;
+  };
+  const buildUrl = (key: string | null) => urlFor(filters, epic, key);
+
+  const commitFilters = (next: BacklogFilters, nextEpic: string = epic, debounce = false, key: string | null = null) => {
+    setFilters(next);
+    setEpic(nextEpic);
+    setActiveViewId(undefined);
+    window.clearTimeout(urlTimer.current);
+    urlTimer.current = window.setTimeout(() => router.replace(urlFor(next, nextEpic, key), { scroll: false }), debounce ? 300 : 0);
+  };
+  const onFiltersChange = (patch: Partial<BacklogFilters>) => {
+    const onlyQuery = Object.keys(patch).length === 1 && "q" in patch;
+    commitFilters({ ...filters, ...patch }, epic, onlyQuery);
+  };
+  const setEpicAndSync = (nextEpic: string) => commitFilters(filters, nextEpic);
+
+  const applySavedView = (id: string) => {
+    const view = savedViews.find((entry) => entry.id === id);
+    if (!view) return;
+    const decoded = parseBoardViewParams(view.params, false);
+    const next: BacklogFilters = {
+      q: decoded.q,
+      assigneeId: decoded.assigneeId,
+      label: decoded.label,
+      type: decoded.type,
+      mine: decoded.mine,
+      blocked: decoded.blocked,
+    };
+    setActiveViewId(id);
+    commitFilters(next, decoded.epic);
+    setActiveViewId(id);
+  };
+
+  const saveCurrentView = async () => {
+    setSavingView(true);
+    const result = await saveSavedFilterAction({
+      workspaceId,
+      projectId,
+      name: saveViewName.trim(),
+      shared: false,
+      query: {
+        version: 2,
+        params: boardViewParams({
+          scope: "all",
+          q: filters.q,
+          assigneeId: filters.assigneeId,
+          label: filters.label,
+          type: filters.type,
+          epic,
+          mine: filters.mine,
+          blocked: filters.blocked,
+          groupBy: "none",
+        }),
+      },
+    });
+    setSavingView(false);
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    setSaveViewOpen(false);
+    setSaveViewName("");
+    toast.success(tb("viewSaved"));
+    router.refresh();
+  };
+
+  const deleteView = async (id: string) => {
+    const result = await deleteSavedFilterAction({ workspaceId, id });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    if (activeViewId === id) setActiveViewId(undefined);
+    router.refresh();
   };
   const openIssue = (issue: IssueView) => router.replace(buildUrl(formatIssueKey(issue.projectKey, issue.number)), { scroll: false });
   const closeIssue = () => router.replace(buildUrl(null), { scroll: false });
@@ -240,6 +366,11 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             ) : null}
           </SectionDropZone>
         )}
+        {(() => {
+          const total = sectionTotals?.[id];
+          const shown = issues.filter((issue) => (id === "backlog" ? issue.sprintId === null : issue.sprintId === id)).length;
+          return total !== undefined && total > shown ? <ResultCount shown={shown} total={total} /> : null;
+        })()}
         {isCollapsed ? null : (
           <CreateIssueDialog
             workspaceId={workspaceId}
@@ -259,6 +390,81 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
   return (
     <DndContext id="backlog-dnd" sensors={sensors} collisionDetection={closestCorners} onDragEnd={endDrag} onDragCancel={() => undefined}>
       <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            aria-label={t("filterIssues")}
+            placeholder={t("filterIssues")}
+            value={filters.q}
+            onChange={(event) => onFiltersChange({ q: event.target.value })}
+            className="h-7 w-48 text-xs"
+          />
+          <Select
+            value={filters.assigneeId || "__any"}
+            onValueChange={(value) => onFiltersChange({ assigneeId: value === "__any" ? "" : value })}
+          >
+            <SelectTrigger aria-label={t("anyAssignee")} className="h-7 w-44 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__any">{t("anyAssignee")}</SelectItem>
+              {people.map((person) => (
+                <SelectItem key={person.id} value={person.id}>
+                  {person.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filters.label || "__any"} onValueChange={(value) => onFiltersChange({ label: value === "__any" ? "" : value })}>
+            <SelectTrigger aria-label={t("anyLabel")} className="h-7 w-40 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__any">{t("anyLabel")}</SelectItem>
+              {labelOptions.map((label) => (
+                <SelectItem key={label.id} value={label.name}>
+                  {label.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filters.type || "__any"} onValueChange={(value) => onFiltersChange({ type: value === "__any" ? "" : value })}>
+            <SelectTrigger aria-label={t("anyType")} className="h-7 w-36 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__any">{t("anyType")}</SelectItem>
+              {(["story", "task", "bug", "epic"] as const).map((type) => (
+                <SelectItem key={type} value={type}>
+                  {te(`issueType.${type}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Toggle
+            pressed={filters.mine}
+            onPressedChange={(mine) => onFiltersChange({ mine })}
+            aria-label={t("myIssues")}
+            className="h-7 px-2.5 text-xs"
+          >
+            {t("myIssues")}
+          </Toggle>
+          <Toggle
+            pressed={filters.blocked}
+            onPressedChange={(blocked) => onFiltersChange({ blocked })}
+            aria-label={t("blocked")}
+            className="h-7 px-2.5 text-xs"
+          >
+            {t("blocked")}
+          </Toggle>
+          <div className="flex-1" />
+          <SavedViewMenu
+            views={savedViews}
+            activeId={activeViewId}
+            onSelect={applySavedView}
+            onSaveCurrent={() => setSaveViewOpen(true)}
+            onDelete={(id) => void deleteView(id)}
+          />
+        </div>
         <MultiSelectToolbar
           count={selectedIds.length}
           onClear={() => setSelectedIds([])}
@@ -269,7 +475,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
             <span className="pb-1 text-[11px] font-semibold uppercase text-muted-foreground">{tn("epics")}</span>
             <button
               type="button"
-              onClick={() => setEpic("")}
+              onClick={() => setEpicAndSync("")}
               className={cn("h-7 rounded-md px-2 text-left text-sm hover:bg-accent", !epic && "bg-primary-subtle text-primary-strong")}
             >
               {t("allEpics")}
@@ -278,7 +484,7 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
               <button
                 key={name}
                 type="button"
-                onClick={() => setEpic(name)}
+                onClick={() => setEpicAndSync(name)}
                 className={cn(
                   "h-7 truncate rounded-md px-2 text-left text-sm hover:bg-accent",
                   epic === name && "bg-primary-subtle text-primary-strong",
@@ -330,6 +536,22 @@ export function BacklogContent({ workspaceId, projectKey, sprints, issues, selec
           }}
         />
       ) : null}
+      <Dialog open={saveViewOpen} onOpenChange={setSaveViewOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="backlog-view-name">{tb("viewName")}</Label>
+            <Input id="backlog-view-name" value={saveViewName} maxLength={80} onChange={(event) => setSaveViewName(event.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
+              {tb("saveViewTitle")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DndContext>
   );
 }

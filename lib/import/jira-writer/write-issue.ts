@@ -99,7 +99,7 @@ export async function writeIssue(
     if (!issueId) throw new Error("issue insert returned no row");
     outcome.counts.issues = (outcome.counts.issues ?? 0) + 1;
 
-    await tx.insert(issueWatchers).values({ issueId, userId: reporterId }).onConflictDoNothing();
+    await tx.insert(issueWatchers).values({ issueId, userId: reporterId, reason: "reporter" }).onConflictDoNothing();
     await tx.insert(issueEvents).values({ issueId, actorId: reporterId, type: "created", payload: { source: "jira", key: source.key } });
     const status = STATUS[source.statusName.toLowerCase()] ?? "todo";
     if (status !== "todo") {

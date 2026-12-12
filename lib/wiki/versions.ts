@@ -7,8 +7,9 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
-import { pageWithSpace } from "./shared";
+import { loadSpace, pageWithSpace } from "./shared";
 import type { PublishResult, VersionDetail, VersionView } from "./types";
+import { notifyPageWatchers } from "./watch";
 
 export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<VersionView[]> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
@@ -119,5 +120,9 @@ export async function restoreVersion(
       .where(eq(pages.id, page.id));
     return versionNumberNext;
   });
+  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
+  if (space) {
+    await notifyPageWatchers({ workspaceId, space, page: { ...page, title: old.title }, actorId: ctx.userId, type: "page_updated" });
+  }
   return { versionNumber: next, conflict: false };
 }

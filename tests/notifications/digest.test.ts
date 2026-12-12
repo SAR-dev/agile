@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/jobs/digest/route";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
+import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
+import { digestEmail, groupDigestItems } from "@/emails/digest";
 import { env } from "@/lib/env";
+import { notifyUser } from "@/lib/notifications/bus";
 import { isDigestHour, sendDailyDigests } from "@/lib/notifications/digest";
 import { createIssue } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
@@ -142,6 +145,45 @@ describe("sendDailyDigests", () => {
     expect(String(state.jobs[0]?.data.html)).toContain("さんが");
   });
 
+  it("rolls up heavy watchers even when they never opted in, grouped by issue (F8)", async () => {
+    const s = await setup("off");
+    // Watching the digest issue plus nine more crosses the heavy threshold.
+    await db.insert(issueWatchers).values({ issueId: s.issue.id, userId: s.recipient.id });
+    for (let index = 0; index < 9; index += 1) {
+      const watched = await createIssue({ projectId: s.project.id, reporterId: s.actor.id, title: `Watched ${index}` });
+      await db.insert(issueWatchers).values({ issueId: watched.id, userId: s.recipient.id });
+    }
+    await addNotification(s, { type: "commented" });
+    await addNotification(s, { type: "commented" });
+    await addNotification(s, { type: "assigned" });
+
+    expect(await sendDailyDigests(AT)).toEqual({ users: 1, sent: 1, notifications: 3 });
+    expect(state.jobs).toHaveLength(1);
+    expect(String(state.jobs[0]?.data.text)).toContain("ENG-1 (3)");
+    expect(String(state.jobs[0]?.data.html)).toContain("ENG-1 (3)");
+
+    expect(await sendDailyDigests(AT)).toEqual({ users: 1, sent: 0, notifications: 0 });
+  });
+
+  it("batches watcher comments for heavy watchers instead of emailing immediately", async () => {
+    const s = await setup("off");
+    await db.insert(issueWatchers).values({ issueId: s.issue.id, userId: s.recipient.id });
+    for (let index = 0; index < 9; index += 1) {
+      const watched = await createIssue({ projectId: s.project.id, reporterId: s.actor.id, title: `Watched ${index}` });
+      await db.insert(issueWatchers).values({ issueId: watched.id, userId: s.recipient.id });
+    }
+
+    await notifyUser({ userId: s.recipient.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "commented", issueId: s.issue.id });
+    expect(state.jobs).toHaveLength(0);
+    const [row] = await db.select().from(notifications).where(eq(notifications.userId, s.recipient.id));
+    expect(row).toMatchObject({ type: "commented", emailPending: true, emailedAt: null });
+
+    // A non-heavy watcher still gets the immediate email.
+    await db.delete(issueWatchers).where(eq(issueWatchers.userId, s.recipient.id));
+    await notifyUser({ userId: s.recipient.id, workspaceId: s.workspace.id, actorId: s.actor.id, type: "commented", issueId: s.issue.id });
+    expect(state.jobs).toHaveLength(1);
+  });
+
   it("only sends at 08:00 in the user's timezone", async () => {
     const s = await setup();
     await db.update(userSettings).set({ timezone: "Asia/Tokyo" }).where(eq(userSettings.userId, s.recipient.id));
@@ -151,6 +193,34 @@ describe("sendDailyDigests", () => {
     expect(await sendDailyDigests(new Date("2026-12-08T00:00:00Z"))).toEqual({ users: 0, sent: 0, notifications: 0 });
     // 08:00 in Tokyo is 23:00 UTC the day before.
     expect(await sendDailyDigests(new Date("2026-12-07T23:00:00Z"))).toEqual({ users: 1, sent: 1, notifications: 1 });
+  });
+});
+
+describe("groupDigestItems", () => {
+  it("groups by issue key in first-seen order", () => {
+    const groups = groupDigestItems([
+      { actorName: "A", type: "commented", target: "ENG-1", href: "/1", groupKey: "ENG-1" },
+      { actorName: "B", type: "commented", target: "ENG-2", href: "/2", groupKey: "ENG-2" },
+      { actorName: "C", type: "replied", target: "ENG-1", href: "/1", groupKey: "ENG-1" },
+    ]);
+    expect(groups.map((group) => [group.groupKey, group.items.length])).toEqual([
+      ["ENG-1", 2],
+      ["ENG-2", 1],
+    ]);
+  });
+
+  it("renders group headers in text and nested lists in html", () => {
+    const email = digestEmail({
+      items: [
+        { actorName: "A", type: "commented", target: "ENG-1", href: "/w/x/issues/ENG-1", groupKey: "ENG-1" },
+        { actorName: "B", type: "replied", target: "ENG-1", href: "/w/x/issues/ENG-1", groupKey: "ENG-1" },
+      ],
+      total: 2,
+      inboxHref: "/w/x/notifications",
+      locale: "en",
+    });
+    expect(email.text).toContain("ENG-1 (2)");
+    expect(email.html).toContain("<strong>ENG-1 (2)</strong>");
   });
 });
 

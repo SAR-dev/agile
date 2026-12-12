@@ -7,6 +7,7 @@ import { one } from "@/lib/db/one";
 import { ValidationError } from "@/lib/errors";
 import type { ParentRule } from "@/lib/workspaces/issue-types";
 import type { Tx } from "./types";
+import { projectViewerIds } from "./viewers";
 
 export function plainText(value: unknown): string {
   if (typeof value === "string") return value;
@@ -82,7 +83,13 @@ export async function validateParent(
 
 export async function validateRefs(
   tx: Tx,
-  input: { assigneeId?: string | null; sprintId?: string | null; releaseId?: string | null; componentId?: string | null },
+  input: {
+    assigneeId?: string | null;
+    sprintId?: string | null;
+    releaseId?: string | null;
+    componentId?: string | null;
+    watcherIds?: string[];
+  },
   projectId: string,
   workspaceId: string,
 ) {
@@ -125,5 +132,18 @@ export async function validateRefs(
         .limit(1),
     );
     if (!component) throw new ValidationError("Component must belong to the project", { componentId: "invalid" });
+  }
+  if (input.watcherIds && input.watcherIds.length > 0) {
+    const members = await tx
+      .select({ userId: M.userId })
+      .from(M)
+      .where(and(eq(M.workspaceId, workspaceId), inArray(M.userId, input.watcherIds)));
+    if (members.length !== new Set(input.watcherIds).size) {
+      throw new ValidationError("Watchers must be workspace members", { watcherIds: "invalid" });
+    }
+    const visible = await projectViewerIds(tx, workspaceId, projectId, input.watcherIds);
+    if (visible.length !== new Set(input.watcherIds).size) {
+      throw new ValidationError("Watchers must be able to view the project", { watcherIds: "invalid" });
+    }
   }
 }

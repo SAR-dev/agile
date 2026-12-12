@@ -39,6 +39,7 @@ export function chipParams(params: Record<string, string>, chip: string, on: boo
     if (on) next.assignee = "me";
     else if (next.assignee === "me") delete next.assignee;
   } else if (chip === "blocked") set("blocked", "1");
+  else if (chip === "watching") set("watching", "1");
   else if (chip === "high") set("priorities", "high,highest");
   else if (chip === "bug") {
     if (on) next.type = "bug";
@@ -65,6 +66,7 @@ export function activeChipsFromParams(params: Record<string, string>): string[] 
     ...(params.open === "1" ? ["open"] : []),
     ...(params.assignee === "me" ? ["mine"] : []),
     ...(params.blocked === "1" ? ["blocked"] : []),
+    ...(params.watching === "1" ? ["watching"] : []),
     ...(params.priorities?.includes("high") ? ["high"] : []),
     ...(params.type === "bug" ? ["bug"] : []),
     ...(params.release ? [`release:${params.release}`] : []),

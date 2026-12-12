@@ -2,12 +2,18 @@
 
 import { useTranslations } from "next-intl";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
+import { ChecklistProgressChip } from "@/components/issues/checklist";
+import { LabelChip } from "@/components/issues/label-color-picker";
 import { toPriority } from "@/components/issues/pickers/types";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IssueKey, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
+import { rowToneClass } from "@/components/ui/row-tone";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { rowToneForIssue } from "@/lib/issues/row-tone";
+import { resolveLabelColor } from "@/lib/projects/constants";
+import { cn } from "@/lib/utils";
 import type { IssueRow } from "./issues-client";
 
 export type IssueGroup = { label: string; issues: IssueRow[] };
@@ -16,6 +22,8 @@ type Props = {
   groups: IssueGroup[];
   groupBy: string;
   colSpan: number;
+  /** `YYYY-MM-DD` for overdue/due-soon tones (D8), supplied by the client shell. */
+  todayISO: string;
   show: (column: string) => boolean;
   selected: string[];
   sortedIds: string[];
@@ -25,9 +33,30 @@ type Props = {
 };
 
 /** The issues table: header row, group bands and one row per issue. */
-export function IssuesTable({ groups, groupBy, colSpan, show, selected, sortedIds, onToggleSelectAll, onToggleSelect, onOpen }: Props) {
+export function IssuesTable({
+  groups,
+  groupBy,
+  colSpan,
+  todayISO,
+  show,
+  selected,
+  sortedIds,
+  onToggleSelectAll,
+  onToggleSelect,
+  onOpen,
+}: Props) {
   const t = useTranslations("issuesPage");
   const ti = useTranslations("issues");
+  const tt = useTranslations("wave0.rowTone");
+  const toneOf = (issue: IssueRow) => rowToneForIssue(issue, todayISO);
+  const toneLabel = (issue: IssueRow) => {
+    const tone = toneOf(issue);
+    if (tone === "overdue") return tt("overdue");
+    if (tone === "due-soon") return tt("dueSoon");
+    if (tone === "unassigned") return tt("unassigned");
+    if (tone === "blocked") return tt("blocked");
+    return null;
+  };
   return (
     <Table>
       <TableHeader>
@@ -50,6 +79,7 @@ export function IssuesTable({ groups, groupBy, colSpan, show, selected, sortedId
           {show("Component") ? <TableHead>{t("columnComponent")}</TableHead> : null}
           {show("Points") ? <TableHead>{t("columnPoints")}</TableHead> : null}
           {show("Labels") ? <TableHead>{t("columnLabels")}</TableHead> : null}
+          {show("Checklist") ? <TableHead>{t("columnChecklist")}</TableHead> : null}
           {show("Updated") ? <TableHead>{t("columnUpdated")}</TableHead> : null}
         </TableRow>
       </TableHeader>
@@ -70,8 +100,13 @@ export function IssuesTable({ groups, groupBy, colSpan, show, selected, sortedId
                 if (event.key === "Enter") onOpen(issue);
               }}
               tabIndex={0}
-              aria-label={ti("openIssue", { key: issue.key, title: issue.title })}
-              className="cursor-pointer"
+              aria-label={
+                toneLabel(issue)
+                  ? ti("openIssueTone", { base: ti("openIssue", { key: issue.key, title: issue.title }), tone: toneLabel(issue) })
+                  : ti("openIssue", { key: issue.key, title: issue.title })
+              }
+              data-tone={toneOf(issue)}
+              className={cn("cursor-pointer", rowToneClass(toneOf(issue)))}
             >
               <TableCell onClick={(event) => event.stopPropagation()}>
                 <Checkbox
@@ -130,10 +165,19 @@ export function IssuesTable({ groups, groupBy, colSpan, show, selected, sortedId
                 <TableCell>
                   <span className="flex gap-1" title={issue.labels.map((label) => label.name).join(", ")}>
                     {issue.labels.slice(0, 1).map((label) => (
-                      <Lozenge key={label.id}>{label.name}</Lozenge>
+                      <LabelChip key={label.id} label={label.name} color={resolveLabelColor(label.color)} />
                     ))}
                     {issue.labels.length > 1 ? <Lozenge>+{issue.labels.length - 1}</Lozenge> : null}
                   </span>
+                </TableCell>
+              ) : null}
+              {show("Checklist") ? (
+                <TableCell>
+                  {issue.checklistTotal > 0 ? (
+                    <ChecklistProgressChip done={issue.checklistDone} total={issue.checklistTotal} />
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </TableCell>
               ) : null}
               {show("Updated") ? <TableCell className="text-xs text-muted-foreground">{issue.updatedAt}</TableCell> : null}

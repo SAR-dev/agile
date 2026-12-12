@@ -6,11 +6,12 @@ import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
 import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
-import { archivePage, createPage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
+import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
 import { togglePageReaction } from "@/lib/wiki/reactions";
 import { issueBacklinks } from "@/lib/wiki/read-model";
 import * as schemas from "@/lib/wiki/schemas";
-import { createTemplate, listTemplates } from "@/lib/wiki/templates";
+import { nudgeStalePageOwner } from "@/lib/wiki/stale";
+import { createTemplate, createTemplateFromPage, deleteTemplate, listTemplates, updateTemplate } from "@/lib/wiki/templates";
 import type {
   DraftView,
   PageBacklinkView,
@@ -21,7 +22,9 @@ import type {
   VersionDetail,
   VersionView,
 } from "@/lib/wiki/types";
+import { clearPageVerification, setPageOwner, verifyPage } from "@/lib/wiki/verification";
 import { getVersion, listVersions, restoreVersion } from "@/lib/wiki/versions";
+import { togglePageWatch, toggleSpaceWatch, type WatchState } from "@/lib/wiki/watch";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 /* --------------------------------- page tree --------------------------------- */
@@ -71,6 +74,16 @@ export async function archivePageAction(input: unknown): Promise<ActionResult<nu
     await archivePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
     refreshWorkspacePages();
     return null;
+  });
+}
+
+export async function duplicatePageAction(input: unknown): Promise<ActionResult<{ id: string; title: string }>> {
+  return runAction(async () => {
+    const data = schemas.archivePageSchema.parse(input);
+    const ctx = await requireCtx();
+    const duplicated = await duplicatePage(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return duplicated;
   });
 }
 
@@ -178,6 +191,36 @@ export async function createTemplateAction(input: unknown): Promise<ActionResult
   });
 }
 
+export async function updateTemplateAction(input: unknown): Promise<ActionResult<TemplateView>> {
+  return runAction(async () => {
+    const data = schemas.updateTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await updateTemplate(ctx, data.workspaceId, data.templateId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+export async function deleteTemplateAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const data = schemas.deleteTemplateSchema.parse(input);
+    const ctx = await requireCtx();
+    const deleted = await deleteTemplate(ctx, data.workspaceId, data.templateId);
+    refreshWorkspacePages();
+    return deleted;
+  });
+}
+
+export async function createTemplateFromPageAction(input: unknown): Promise<ActionResult<TemplateView>> {
+  return runAction(async () => {
+    const data = schemas.createTemplateFromPageSchema.parse(input);
+    const ctx = await requireCtx();
+    const created = await createTemplateFromPage(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
+    refreshWorkspacePages();
+    return created;
+  });
+}
+
 /**
  * Fetches Open Graph metadata for a pasted URL (signed-in users only; the
  * fetch itself is SSRF-guarded in `lib/editor/link-embed.ts`).
@@ -198,6 +241,72 @@ export async function setPagePermissionsAction(input: unknown): Promise<ActionRe
     const grants = await setPagePermissions(ctx, data.workspaceId, data.spaceKey, data.pageId, data);
     refreshWorkspacePages();
     return grants;
+  });
+}
+
+/** Assign or clear the accountable page owner (C1). */
+export async function setPageOwnerAction(input: unknown): Promise<ActionResult<{ ownerId: string | null }>> {
+  return runAction(async () => {
+    const data = schemas.setPageOwnerSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await setPageOwner(ctx, data.workspaceId, data.spaceKey, data.pageId, data.ownerId);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+/** Mark a page verified, optionally setting its next review due date (C1). */
+export async function verifyPageAction(input: unknown): Promise<ActionResult<{ verifiedAt: string; reviewDueOn: string | null }>> {
+  return runAction(async () => {
+    const data = schemas.verifyPageSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await verifyPage(ctx, data.workspaceId, data.spaceKey, data.pageId, data.reviewDueOn);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+/** Clear a page's verification stamp (C1; owner or space admin only). */
+export async function clearPageVerificationAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(async () => {
+    const data = schemas.clearPageVerificationSchema.parse(input);
+    const ctx = await requireCtx();
+    await clearPageVerification(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return null;
+  });
+}
+
+/** Remind a stale page's owner (C2); deduped over 7 days. */
+export async function nudgeStalePageAction(input: unknown): Promise<ActionResult<{ notified: boolean }>> {
+  return runAction(async () => {
+    const data = schemas.nudgeStalePageSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await nudgeStalePageOwner(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+/** Toggle the caller's page watch subscription (C3/F9). */
+export async function togglePageWatchAction(input: unknown): Promise<ActionResult<WatchState>> {
+  return runAction(async () => {
+    const data = schemas.togglePageWatchSchema.parse(input);
+    const ctx = await requireCtx();
+    const state = await togglePageWatch(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return state;
+  });
+}
+
+/** Toggle the caller's space watch subscription (C3/F9). */
+export async function toggleSpaceWatchAction(input: unknown): Promise<ActionResult<WatchState>> {
+  return runAction(async () => {
+    const data = schemas.toggleSpaceWatchSchema.parse(input);
+    const ctx = await requireCtx();
+    const state = await toggleSpaceWatch(ctx, data.workspaceId, data.spaceKey);
+    refreshWorkspacePages();
+    return state;
   });
 }
 

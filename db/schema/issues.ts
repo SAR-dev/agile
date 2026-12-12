@@ -13,10 +13,11 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { issueEventType, issuePriority, linkType } from "./enums";
+import { issueEventType, issuePriority, linkType, watchReason } from "./enums";
 import { users } from "./identity";
 import { labels, projectComponents, projectFields, projectReleases, projects } from "./projects";
 import { rankText } from "./rank";
@@ -55,6 +56,10 @@ export const issues = pgTable(
     componentId: uuid("component_id").references(() => projectComponents.id, { onDelete: "set null" }),
     estimate: numeric("estimate", { precision: 5, scale: 1 }),
     dueDate: date("due_date"),
+    /** Triage queue (B1): API/integration intake waiting for accept/decline/merge. */
+    inTriage: boolean("in_triage").notNull().default(false),
+    triageSnoozedUntil: timestamp("triage_snoozed_until", { withTimezone: true }),
+    triagedAt: timestamp("triaged_at", { withTimezone: true }),
     rank: rankText("rank"),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -73,6 +78,7 @@ export const issues = pgTable(
     index("issues_status_idx").on(t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_type_idx").on(t.typeId).where(sql`${t.deletedAt} is null`),
     index("issues_due_idx").on(t.dueDate).where(sql`${t.deletedAt} is null and ${t.dueDate} is not null`),
+    index("issues_triage_idx").on(t.projectId, t.createdAt).where(sql`${t.deletedAt} is null and ${t.inTriage} = true`),
   ],
 );
 
@@ -121,6 +127,8 @@ export const issueWatchers = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** Why the user watches (F5); the first subscription reason wins. */
+    reason: watchReason("reason").notNull().default("manual"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.issueId, t.userId] }), index("issue_watchers_user_idx").on(t.userId)],
@@ -143,7 +151,12 @@ export const issueEvents = pgTable(
   (t) => [index("issue_events_issue_id_idx").on(t.issueId, t.id.desc())],
 );
 
-/** Per-user saved issue-list filters for one project. Private to their owner in v1. */
+/**
+ * Per-user saved views (A10): project-scoped issue/board/backlog views plus
+ * workspace-scope saved searches (`projectId` null). The `query` jsonb holds
+ * either the v2 shape `{ version: 2, params }` (full URL param record) or a
+ * legacy `{ chips, query }` row that `toView` converts on read.
+ */
 export const savedFilters = pgTable(
   "saved_filters",
   {
@@ -151,21 +164,23 @@ export const savedFilters = pgTable(
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    projectId: uuid("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    query: jsonb("query").$type<{ chips: string[]; query: string }>().notNull(),
+    query: jsonb("query").$type<Record<string, unknown>>().notNull(),
     /** Phase 5: visible to every project member in the workspace, not just the creator. */
     shared: boolean("shared").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name),
+    // One name per user per scope: project views by (user, project, name),
+    // workspace views by (user, workspace, name) — NULL project ids need
+    // their own partial unique index (NULLs never compare equal).
+    uniqueIndex("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name).where(sql`${t.projectId} is not null`),
+    uniqueIndex("saved_filters_user_workspace_name_uq").on(t.userId, t.workspaceId, t.name).where(sql`${t.projectId} is null`),
     index("saved_filters_user_project_idx").on(t.userId, t.projectId),
   ],
 );
@@ -189,6 +204,28 @@ export const worklogs = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("worklogs_issue_idx").on(t.issueId), index("worklogs_user_idx").on(t.userId)],
+);
+
+/**
+ * Structured checklist items on an issue (B11): acceptance criteria /
+ * definition of done, distinct from subtasks. Hard-deleted on removal (the
+ * `checklist_changed` event keeps the label in history); cascades with the
+ * issue row. `rank` is the fractional index that fixes display order.
+ */
+export const issueChecklistItems = pgTable(
+  "issue_checklist_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    issueId: uuid("issue_id")
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    done: boolean("done").notNull().default(false),
+    rank: rankText("rank"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("issue_checklist_items_issue_rank_idx").on(t.issueId, t.rank)],
 );
 
 /** Custom field values, one row per (issue, field); `value` is typed JSON per field kind. */

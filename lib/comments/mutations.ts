@@ -6,6 +6,7 @@ import { mentions } from "@/db/schema/notifications";
 import { fireCommentAdded } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { projectViewerIds } from "@/lib/issues/viewers";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { diffMentions, parseMentions } from "./mentions";
@@ -58,6 +59,18 @@ export async function create(
         .values(mentioned.map((userId) => ({ sourceType: "comment" as const, sourceId: row.id, userId })))
         .onConflictDoNothing();
     }
+    // Auto-watch (F1): commenting subscribes the author, and every mentioned
+    // user, to the issue.
+    // Only mentioned users who can open the project are subscribed.
+    const mentionedWatchers = await projectViewerIds(tx, workspaceId, issue.projectId, mentioned);
+    const autoWatch = [
+      { userId: ctx.userId, reason: "commenter" as const },
+      ...mentionedWatchers.filter((userId) => userId !== ctx.userId).map((userId) => ({ userId, reason: "mentioned" as const })),
+    ];
+    await tx
+      .insert(issueWatchers)
+      .values(autoWatch.map((watcher) => ({ issueId: issue.id, userId: watcher.userId, reason: watcher.reason })))
+      .onConflictDoNothing();
     const watchers = await tx.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id));
     return { id: row.id, parentAuthor, watchers: watchers.map((watcher) => watcher.userId) };
   });
@@ -93,6 +106,14 @@ export async function update(
         .insert(mentions)
         .values(diff.added.map((userId) => ({ sourceType: "comment" as const, sourceId: commentId, userId })))
         .onConflictDoNothing();
+      // Auto-watch (F1): users newly mentioned by an edit start watching too.
+      const watchable = await projectViewerIds(tx, workspaceId, issue.projectId, diff.added);
+      if (watchable.length > 0) {
+        await tx
+          .insert(issueWatchers)
+          .values(watchable.map((userId) => ({ issueId: issue.id, userId, reason: "mentioned" as const })))
+          .onConflictDoNothing();
+      }
     }
     await tx
       .update(comments)

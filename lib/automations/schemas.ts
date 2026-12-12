@@ -9,6 +9,37 @@ export const ruleInputSchema = z.object({
   enabled: z.boolean().optional(),
 });
 
+export const scheduleSchema = z.object({
+  cadence: z.enum(["daily", "weekly", "monthly"]),
+  weekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+  monthDay: z.number().int().min(1).max(31).default(1),
+  startDate: z.iso.date(),
+});
+
+export const createRecurringRuleSchema = z.object({
+  workspaceId: z.uuid(),
+  projectKey: z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/),
+  templateId: z.uuid(),
+  schedule: scheduleSchema,
+});
+
+export const recurringRuleTargetSchema = z.object({
+  workspaceId: z.uuid(),
+  ruleId: z.uuid(),
+  enabled: z.boolean().optional(),
+});
+
+export const runCustomActionSchema = z.object({
+  workspaceId: z.uuid(),
+  key: z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/),
+  ruleId: z.uuid(),
+});
+
+export const dryRunSchema = z.object({
+  slug: slugSchema,
+  conditions: z.array(z.record(z.string(), z.unknown())).max(20),
+});
+
 export const createRuleSchema = ruleInputSchema.extend({ slug: slugSchema });
 export const updateRuleSchema = ruleInputSchema.partial().extend({ slug: slugSchema, id: z.uuid() });
 export const ruleTargetSchema = z.object({ slug: slugSchema, id: z.uuid() });

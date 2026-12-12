@@ -9,7 +9,8 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
-import { listIssues } from "@/lib/issues/read-model";
+import { ResultCount } from "@/components/ui/result-count";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import type { IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
@@ -78,24 +79,34 @@ export default async function EpicsPage({ params }: Props) {
     getTranslations("common"),
     getTranslations("issues"),
   ]);
-  const issues = (await listIssues(ctx, workspace.id, project.key)).map((issue) =>
-    toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }),
-  );
+  const [issueRows, totalIssues] = await Promise.all([
+    listIssues(ctx, workspace.id, project.key, { limit: 200 }),
+    countIssues(ctx, workspace.id, project.key),
+  ]);
+  const issues = issueRows.map((issue) => toView(issue, { untitled: tc("untitled"), unassigned: ti("unassigned") }));
 
-  const byEpic = new Map<string, IssueView[]>();
-  for (const issue of issues) {
-    if (!issue.epicTitle) continue;
-    byEpic.set(issue.epicTitle, [...(byEpic.get(issue.epicTitle) ?? []), issue]);
-  }
-  // Fallback numbers cover titles used as free text before real epic issues exist.
-  const epics = [...byEpic.entries()].map(([title, children], index) => ({
-    title,
-    children,
-    number: issues.find((issue) => issue.typeParentRule === "none" && issue.title === title)?.number ?? 100 + index,
-    owner: issues.find((issue) => issue.typeParentRule === "none" && issue.title === title)?.assignee ?? null,
-    childDone: children.filter((issue) => issue.status === "done").length,
-    childTotal: children.length,
-  }));
+  // Real epics (A1): issues that actually have direct children, keyed by the
+  // epic issue itself — no title grouping, no invented numbers, and points are
+  // summed child estimates (read-model stats), not child counts.
+  const childrenByParent = new Map<string, IssueView[]>();
+  issueRows.forEach((row, index) => {
+    if (!row.parentId) return;
+    const view = issues[index];
+    if (view) childrenByParent.set(row.parentId, [...(childrenByParent.get(row.parentId) ?? []), view]);
+  });
+  const epics = issueRows
+    .filter((issue) => issue.childTotal > 0)
+    .map((epic) => ({
+      id: epic.id,
+      title: epic.title || tc("untitled"),
+      number: epic.number,
+      owner: epic.assignee,
+      childDone: epic.childDone,
+      childTotal: epic.childTotal,
+      childPoints: epic.childPoints,
+      childDonePoints: epic.childDonePoints,
+      children: childrenByParent.get(epic.id) ?? [],
+    }));
 
   return (
     <>
@@ -111,14 +122,14 @@ export default async function EpicsPage({ params }: Props) {
         ) : (
           <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
             {epics.map((epic) => (
-              <div key={epic.title} className="flex flex-col gap-1 p-2">
+              <div key={epic.id} className="flex flex-col gap-1 p-2">
                 <EpicRow
                   projectKey={project.key}
                   number={epic.number}
                   title={epic.title}
                   issueCount={epic.childTotal}
-                  points={epic.childTotal}
-                  completedPoints={epic.childDone}
+                  points={epic.childPoints}
+                  completedPoints={epic.childDonePoints}
                 >
                   {epic.children.map((issue) => (
                     <Link
@@ -149,6 +160,7 @@ export default async function EpicsPage({ params }: Props) {
             ))}
           </div>
         )}
+        {totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
       </div>
     </>
   );

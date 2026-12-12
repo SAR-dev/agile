@@ -4,11 +4,11 @@ A short walkthrough of the app for people invited to a workspace. No technical b
 
 ## Who can do what
 
-| Role             | What it means                                | Typical abilities                                                                                                                         |
-| ---------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Member**       | Anyone invited to a workspace.               | See every project in the workspace; create and edit issues, comments and sprints; use the wiki according to each space's access level.    |
-| **Owner**        | A member with extra rights in one workspace. | Everything a member can do, plus manage members, invites and storage in **Settings**, and create wiki spaces and set who can access them. |
-| **System admin** | An operator of the whole installation.       | Open any workspace and use the **System admin** area (users, workspaces, health, announcements). Granted only by whoever runs the server. |
+| Role             | What it means                                | Typical abilities                                                                                                                                                                                                                                   |
+| ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Member**       | Anyone invited to a workspace.               | See every project in the workspace; create and edit issues, comments and sprints; use the wiki according to each space's access level.                                                                                                              |
+| **Owner**        | A member with extra rights in one workspace. | Everything a member can do, plus manage members, invites and storage in **Settings**, and create wiki spaces and set who can access them.                                                                                                           |
+| **System admin** | An operator of the whole installation.       | Use the **System admin** area (users, workspaces, health, announcements) to run the instance. System admin alone grants no access to workspace contents — that still requires membership like anyone else. Granted only by whoever runs the server. |
 
 If you cannot see or do something, ask a workspace owner. Most gaps are about membership or wiki space access.
 
@@ -31,7 +31,7 @@ Unknown email addresses get the same response as known ones — the app delibera
 
 The left rail switches between Home, Issues (projects), Wiki and Notifications, with a **System admin** section shown only to admins. The second sidebar changes with the area and shows starred projects/spaces, project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the notification bell and your avatar.
 
-Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are typing in a text field or editor — inside the wiki editor, `/` opens the block menu instead of search.
+Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I` issues, `G W` wiki, `G H` home, `G D` dashboard, `G E` epics, `G S` sprints, `G R` roadmap, `G N` notifications, `E` edit the description, `?` list shortcuts, `Esc` close a dialog or panel. Shortcuts are ignored while you are typing in a text field or editor — inside the wiki editor, `/` opens the block menu instead of search.
 
 ## Issues
 
@@ -115,7 +115,7 @@ The bell shows unread notifications and links to the inbox; mentions, assignment
 
 Project settings cover the project key/name, members and roles, custom fields, releases and components; project leads can administer their project, while workspace settings stay owner-only.
 
-A **system admin** sees every workspace under "Your workspaces", can open any of them, create new workspaces with an owner invite, and has five `/admin` sections: Overview, Users, Workspaces, Health and Announcements. There they can deactivate/reactivate users, revoke sessions, reset 2FA (which disables it so the user re-enrolls), archive/restore workspaces, set attachment quotas and publish banner messages. Announcements are `info`, `warning` or `maintenance`, can have an end time, appear only to signed-in users and cannot be dismissed.
+A **system admin** runs the instance from five `/admin` sections — Overview, Users, Workspaces, Health and Announcements — and can create new workspaces with an owner invite. Under "Your workspaces" they see only workspaces they actually belong to, with the same member or owner rights as anyone else there. There they can deactivate/reactivate users, revoke sessions, reset 2FA (which disables it so the user re-enrolls), archive/restore workspaces, set attachment quotas and publish banner messages. Announcements are `info`, `warning` or `maintenance`, can have an end time, appear only to signed-in users and cannot be dismissed.
 
 Admin roles and 2FA are server-only: `cli.js promote-admin`, `cli.js demote-admin` and `cli.js setup-admin-2fa --email <address> [--reset true]`. A system admin can sign in with just the emailed code; if they have enabled 2FA (in Account → Security, or pre-enrolled by the operator with `setup-admin-2fa`), they also enter an authenticator or recovery code. A system admin cannot demote the last admin.
 

@@ -5,6 +5,7 @@ import { sprints } from "@/db/schema/sprints";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { listForIssue as listAttachmentsForIssue } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
+import { listCustomActions } from "@/lib/automations/custom-actions";
 import { type CommentNode, listForIssue } from "@/lib/comments/read-model";
 import type { CommentData } from "@/lib/comments/types";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
@@ -33,6 +34,8 @@ export type IssueViewData = {
   ws: string;
   workspaceId: string;
   canModerate: boolean;
+  /** The viewer may edit this issue, so checklist mutations are offered (B11). */
+  canEditChecklist: boolean;
   /** The workspace AI server is enabled and the viewer may use it. */
   aiEnabled: boolean;
   issue: IssueDetail;
@@ -40,10 +43,12 @@ export type IssueViewData = {
   attachments: AttachmentView[];
   people: { id: string; name: string }[];
   sprints: { id: string; name: string; state: "planned" | "active" | "completed" }[];
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color: string }[];
   parents: { id: string; projectKey: string; number: number; title: string }[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  /** Manual custom actions available on this issue (D3). */
+  customActions: { id: string; name: string }[];
   statuses: StatusView[];
   types: IssueTypeView[];
   fields: ProjectFieldView[];
@@ -119,6 +124,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     projectReleases,
     projectComponentsList,
     aiConfig,
+    customActionViews,
   ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -138,6 +144,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     soft("releases", listReleases(ctx, workspace.id, project.key), [] as ReleaseView[]),
     soft("components", listComponents(ctx, workspace.id, project.key), [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
+    soft("customActions", listCustomActions(ctx, workspace.id, key), [] as { id: string; name: string }[]),
   ]);
 
   const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -160,16 +167,18 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     ws,
     workspaceId: workspace.id,
     canModerate: workspace.role === "owner",
+    canEditChecklist: can(ctx, "issue:edit", { workspaceId: workspace.id, projectId: project.id, ownerId: issue.reporter.id }),
     aiEnabled: aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id }),
     issue,
     descriptionContent: descriptionContent(issue),
     attachments: attachmentViews,
     people: members.map((member) => ({ id: member.id, name: member.name })),
     sprints: sprintRows.map((sprint) => ({ id: sprint.id, name: sprint.name, state: sprint.state })),
-    labels: labels.map(({ id, name }) => ({ id, name })),
+    labels: labels.map(({ id, name, color }) => ({ id, name, color })),
     parents,
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
+    customActions: customActionViews,
     statuses: workspaceStatuses,
     types: workspaceTypes,
     fields: projectFieldsList,

@@ -12,9 +12,10 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge, StatusLozenge } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
 import { findUserById } from "@/lib/auth/user";
 import { formatDate } from "@/lib/format/date";
-import { listIssues } from "@/lib/issues/read-model";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import * as notificationService from "@/lib/notifications/service";
 import { notificationVerbKey } from "@/lib/notifications/types";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -36,10 +37,28 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const [te, t, nav, locale] = await Promise.all([getTranslations("enums"), getTranslations("home"), getTranslations("nav"), getLocale()]);
 
-  const [user, projectRows, issues, notifications, spaces, pages, starredProjectIds, starredSpaceIds, activeSprints] = await Promise.all([
+  const [
+    user,
+    projectRows,
+    issues,
+    assignedRows,
+    assignedTotal,
+    watchedRows,
+    watchedTotal,
+    notifications,
+    spaces,
+    pages,
+    starredProjectIds,
+    starredSpaceIds,
+    activeSprints,
+  ] = await Promise.all([
     findUserById(ctx.userId),
     projectService.listForWorkspace(ctx, workspace.id),
     listIssues(ctx, workspace.id),
+    listIssues(ctx, workspace.id, undefined, { assigneeId: ctx.userId, openOnly: true, limit: 200 }),
+    countIssues(ctx, workspace.id, undefined, { assigneeId: ctx.userId, openOnly: true }),
+    listIssues(ctx, workspace.id, undefined, { watchingUserId: ctx.userId, openOnly: true, limit: 200 }),
+    countIssues(ctx, workspace.id, undefined, { watchingUserId: ctx.userId, openOnly: true }),
     notificationService.listForWorkspace(ctx, workspace.id),
     listSpaces(ctx, workspace.id),
     loadRecentPages(ctx, workspace.id, 6),
@@ -55,14 +74,14 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   const starredProjects = new Set(starredProjectIds);
   const starredSpaces = new Set(starredSpaceIds);
 
-  const assigned = issues
-    .filter((issue) => issue.category !== "done" && issue.assignee?.id === (user?.id ?? ""))
-    .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+  // Server-side filter: the old in-memory filter only saw the 50 newest workspace issues.
+  const assigned = [...assignedRows].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
   const assignedGroups = activeProjects
     .map((project) => ({ project, issues: assigned.filter((issue) => issue.projectKey === project.key) }))
     .filter((group) => group.issues.length > 0);
 
   const mentions = notifications.filter((item) => item.kind === "mention" || item.kind === "reply").slice(0, 4);
+  const watching = [...watchedRows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
 
   const recentIssues: IssueListRow[] = [...issues]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -92,7 +111,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
           <EmptyState title={workspace.role === "owner" ? t("noProjectsOwner") : t("noProjectsMember")} />
         ) : null}
 
-        <HomeSectionCard title={t("assignedToMe")} meta={t("openCount", { count: assigned.length })}>
+        <HomeSectionCard title={t("assignedToMe")} meta={t("openCount", { count: assignedTotal })}>
           {assigned.length === 0 ? (
             <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingAssigned")}</p>
           ) : (
@@ -125,6 +144,31 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
               ))}
             </div>
           )}
+          {assignedTotal > assignedRows.length ? <ResultCount shown={assignedRows.length} total={assignedTotal} /> : null}
+        </HomeSectionCard>
+
+        <HomeSectionCard title={t("watching")} meta={t("openCount", { count: watchedTotal })}>
+          {watching.length === 0 ? (
+            <p className="px-2 py-3 text-xs text-muted-foreground">{t("nothingWatching")}</p>
+          ) : (
+            <div className="divide-y divide-border">
+              {watching.map((issue) => (
+                <Link
+                  key={issue.id}
+                  href={`${base}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+                  className="flex h-8 items-center gap-2 px-2 transition-colors hover:bg-accent/60"
+                >
+                  <TypeDot type={issue.type} color={issue.typeColor} label={issue.typeName} />
+                  <IssueKey projectKey={issue.projectKey} number={issue.number} />
+                  <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
+                  <PriorityIcon priority={issue.priority} />
+                  {issue.sprintName ? <Lozenge tone="neutral">{issue.sprintName}</Lozenge> : null}
+                  <StatusLozenge category={issue.category} label={issue.statusName} />
+                </Link>
+              ))}
+            </div>
+          )}
+          {watchedTotal > watchedRows.length ? <ResultCount shown={watchedRows.length} total={watchedTotal} /> : null}
         </HomeSectionCard>
 
         <div className="grid gap-4 md:grid-cols-2">

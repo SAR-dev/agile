@@ -87,11 +87,10 @@ function Group({
 
 /**
  * Workspace picker body. Grouped by role (owners first), searchable once the list gets long, and capped per group
- * so a person in dozens of workspaces still lands on a short page. A system admin sees one flat group.
+ * so a person in dozens of workspaces still lands on a short page.
  */
-function WorkspaceList({ workspaces, admin }: { workspaces: readonly PickerWorkspace[]; admin: boolean }) {
+function WorkspaceList({ workspaces }: { workspaces: readonly PickerWorkspace[] }) {
   const t = useTranslations("workspaces");
-  const nav = useTranslations("nav");
   const te = useTranslations("enums");
   const [query, setQuery] = React.useState("");
   const needle = query.trim().toLowerCase();
@@ -122,8 +121,6 @@ function WorkspaceList({ workspaces, admin }: { workspaces: readonly PickerWorks
             </Button>
           }
         />
-      ) : admin ? (
-        <Group title={null} items={matches} label={nav("systemAdmin")} searching={needle !== ""} />
       ) : (
         <>
           {owned.length > 0 ? (

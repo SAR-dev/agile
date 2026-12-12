@@ -205,7 +205,7 @@ test("I9: announcements are signed-in only and respect deactivation and end time
   }
 });
 
-test("I11/I12: workspace opens and privileged actions are audited and deduped", async ({ browser, baseURL }) => {
+test("I11/I12: a system admin without membership cannot open a workspace and leaves no access audit", async ({ browser, baseURL }) => {
   const url = baseURL ?? "http://localhost:4000";
   const slug = `audit-${Date.now()}`;
   await createWorkspaceWithoutMembership(slug);
@@ -213,12 +213,14 @@ test("I11/I12: workspace opens and privileged actions are audited and deduped", 
   try {
     const page = await adminContext.newPage();
     for (let i = 0; i < 2; i += 1) {
-      await gotoReady(page, `/w/${slug}`);
+      const response = await gotoReady(page, `/w/${slug}`);
+      expect([200, 404], `/w/${slug} returned ${response?.status()}`).toContain(response?.status());
+      await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     }
-    expect(await countAdminAudit("workspace:view", slug)).toBe(1);
+    expect(await countAdminAudit("workspace:view", slug)).toBe(0);
     await gotoReady(page, "/admin");
     await expect(page.getByRole("heading", { name: "Recent admin activity" })).toBeVisible();
-    await expect(page.getByText("Opened a workspace").first()).toBeVisible();
+    await expect(page.getByText("Opened a workspace")).toHaveCount(0);
   } finally {
     await adminContext.close();
   }

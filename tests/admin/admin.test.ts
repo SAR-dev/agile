@@ -153,7 +153,7 @@ describe("admin controls", () => {
     expect(actions).toEqual(expect.arrayContaining(["user:deactivate", "user:sessions-revoke", "user:totp-reset"]));
   });
 
-  it("archives a workspace for members but leaves it visible to admins", async () => {
+  it("hides an archived workspace from members and admins alike in the tenant plane, and restores it from the system plane", async () => {
     const { ctx } = await makeAdmin();
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
@@ -162,8 +162,13 @@ describe("admin controls", () => {
     await adminService.setWorkspaceArchived(ctx, workspace.slug, true);
     expect((await workspaceService.listForUser(memberCtx)).some((row) => row.id === workspace.id)).toBe(false);
     await expect(workspaceService.getBySlugScoped(memberCtx, workspace.slug)).rejects.toThrow(NotFoundError);
-    expect((await workspaceService.listForUser(ctx)).some((row) => row.id === workspace.id)).toBe(true);
-    await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).resolves.toMatchObject({ id: workspace.id, role: "owner" });
+    // No implicit tenant access: the pure admin cannot list or open it either.
+    expect((await workspaceService.listForUser(ctx)).some((row) => row.id === workspace.id)).toBe(false);
+    await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
+
+    // Restoring needs no membership — it is a system-plane action.
+    await adminService.setWorkspaceArchived(ctx, workspace.slug, false);
+    expect((await workspaceService.listForUser(memberCtx)).some((row) => row.id === workspace.id)).toBe(true);
 
     await adminService.setWorkspaceQuota(ctx, workspace.slug, 1024);
     const [updated] = await db.select().from(workspaces).where(eq(workspaces.id, workspace.id));
@@ -185,15 +190,15 @@ describe("admin controls", () => {
     expect((await db.select().from(adminAudit)).some((entry) => entry.action === "announcement:create")).toBe(true);
   });
 
-  it("records an admin's first cross-workspace access", async () => {
+  it("opens no workspace and writes no access audit without a membership", async () => {
     const { ctx } = await makeAdmin();
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
-    await workspaceService.getBySlugScoped(ctx, workspace.slug);
+    await expect(workspaceService.getBySlugScoped(ctx, workspace.slug)).rejects.toThrow(NotFoundError);
     const rows = await db
       .select()
       .from(adminAudit)
       .where(and(eq(adminAudit.action, "workspace:view"), eq(adminAudit.targetId, workspace.id)));
-    expect(rows.length).toBe(1);
+    expect(rows.length).toBe(0);
   });
 });

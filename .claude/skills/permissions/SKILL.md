@@ -12,8 +12,8 @@ Most serious bugs in multi-tenant apps are missing authorization checks. This pr
 
 - Workspace roles: `owner` and `member` (`memberships.role`). All members can see all projects in the workspace (MVP).
 - Wiki spaces add their own access: `none | view | edit | admin`. Resolve in this order: workspace owner is always admin; else a row in `space_members`; else `spaces.default_access`.
-- A user with no membership in a workspace has no access to anything in it, unless they are a system admin (`users.system_role = admin`), who can access every workspace without a membership.
-- Use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` from `can.ts` for scoping decisions; never read `ctx.memberships` directly when an admin could be involved. Archived workspaces are filtered for members but visible to admins; privileged admin actions go through `lib/admin/service.ts` and are written to `admin_audit`.
+- A user with no membership in a workspace has no access to anything in it — system admins (`users.system_role = admin`) included. The system role governs only the installation-wide admin plane (`/admin`, `lib/admin/service.ts`); tenant authorization is membership-derived for everyone.
+- Use `roleIn()`, `isOwnerIn()` and `isVisibleWorkspace()` from `can.ts` for scoping decisions. Archived workspaces are filtered from the tenant context for everyone; restoring one is a system-plane action. Privileged admin actions go through `lib/admin/service.ts` and are written to `admin_audit`.
 
 ## Core helpers (`lib/permissions`)
 
@@ -48,7 +48,7 @@ assertCan(ctx, action, resource): void   // throws NotFoundError or ForbiddenErr
 | View pages                                                     | per space access | per space access         |
 | Edit pages and page comments                                   | per space access | per space access         |
 
-A system admin passes every action in this matrix (`can()` returns `true` early) and gets `admin` space access everywhere. Admin-only UI is gated by `app/admin/_guard.ts`, not by a `can()` action.
+A system admin follows this exact matrix from their real membership (member, owner, or none → not found); the system role adds nothing in the tenant plane. Admin-only UI is gated by `app/admin/_guard.ts`, not by a `can()` action.
 
 ## The access flow for every action
 

@@ -7,6 +7,7 @@ import * as React from "react";
 import { notificationBellAction } from "@/app/actions/notifications";
 import { starredNavAction } from "@/app/actions/projects";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
+import { useNotificationStream } from "@/components/notifications/use-notification-stream";
 import { AppShell, Rail, type RailItem, Sidebar, type SidebarItem, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
@@ -60,9 +61,18 @@ function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, un
     ];
   }
   const base = `/w/${workspace.slug}`;
-  const isProject = ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "project-settings", "issue"].includes(
-    section,
-  );
+  const isProject = [
+    "board",
+    "backlog",
+    "issues",
+    "epics",
+    "sprints",
+    "sprint-report",
+    "roadmap",
+    "baselines",
+    "project-settings",
+    "issue",
+  ].includes(section);
   return [
     { id: "home", label: t("home"), href: base, icon: <Home />, active: section === "home" },
     { id: "issues", label: t("issues"), href: `${base}/projects`, icon: <KanbanSquare />, active: isProject || section === "projects" },
@@ -113,7 +123,11 @@ function sidebarFor({
       ],
     };
   }
-  if (["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "project-settings", "issue"].includes(section)) {
+  if (
+    ["board", "backlog", "issues", "epics", "sprints", "sprint-report", "roadmap", "baselines", "project-settings", "issue"].includes(
+      section,
+    )
+  ) {
     const project = `${base}/p/${projectKey ?? ""}`;
     return {
       title: t("project"),
@@ -125,6 +139,7 @@ function sidebarFor({
         { id: "epics", label: t("epics"), href: `${project}/epics`, active: section === "epics" },
         { id: "sprints", label: t("sprints"), href: `${project}/sprints`, active: section === "sprints" || section === "sprint-report" },
         { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, active: section === "roadmap" },
+        { id: "baselines", label: t("baselines"), href: `${project}/baselines`, active: section === "baselines" },
         { id: "settings", label: t("projectSettings"), href: `${project}/settings`, active: section === "project-settings" },
       ],
     };
@@ -216,8 +231,16 @@ export function WorkspaceShell({
   }, []);
   const store = React.useMemo(() => ({ breadcrumb, setBreadcrumb }), [breadcrumb, setBreadcrumb]);
 
+  const loadBell = React.useCallback(() => {
+    if (!workspace.slug) return;
+    void notificationBellAction({ ws: workspace.slug }).then((result) => {
+      if (result.ok) setBell(result.data);
+    });
+  }, [workspace.slug]);
+
   // Sidebar STARRED section and the top-bar bell load after the shell paints so a slow
   // action never delays first render. Empty slug = signed-out account page: no queries.
+  // The bell then stays live: SSE pushes trigger a refetch, with a slow poll as fallback.
   React.useEffect(() => {
     if (!workspace.slug) return;
     let cancelled = false;
@@ -225,14 +248,15 @@ export function WorkspaceShell({
       if (cancelled || !result.ok) return;
       setStarred(result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, active: false })));
     });
-    void notificationBellAction({ ws: workspace.slug }).then((result) => {
-      if (cancelled || !result.ok) return;
-      setBell(result.data);
-    });
+    loadBell();
+    const poll = window.setInterval(loadBell, 60_000);
     return () => {
       cancelled = true;
+      window.clearInterval(poll);
     };
-  }, [workspace.slug]);
+  }, [workspace.slug, loadBell]);
+
+  const liveState = useNotificationStream(loadBell, Boolean(workspace.slug));
 
   const sidebar = sidebarFor({ t, workspace, section, projectKey, spaceKey, accountPage, settingsItem, adminPage });
   const unread = (bell?.unreadCount ?? 0) > 0;
@@ -259,6 +283,7 @@ export function WorkspaceShell({
               <>
                 <NotificationBell
                   data={bell ?? { unreadCount: 0, items: [], href: workspace.slug ? `/w/${workspace.slug}/notifications` : "/w" }}
+                  live={workspace.slug ? liveState : undefined}
                 />
                 {signedIn ? <SignOutButton /> : null}
               </>

@@ -3,9 +3,10 @@
 import { Check, ChevronDown, Plus, Search, Tag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { LabelChip, LabelColorPicker } from "@/components/issues/label-color-picker";
 import { Input } from "@/components/ui/input";
-import { Lozenge } from "@/components/ui/lozenge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DEFAULT_LABEL_COLOR, type LabelColor, resolveLabelColor } from "@/lib/projects/constants";
 import { cn } from "@/lib/utils";
 import type { PickerProps } from "./option-picker";
 import type { LabelOption } from "./types";
@@ -14,11 +15,12 @@ export function LabelsPicker({
   labels = [],
   onCreate,
   ...props
-}: PickerProps<string[]> & { labels?: LabelOption[]; onCreate?: (name: string) => void }) {
+}: PickerProps<string[]> & { labels?: LabelOption[]; onCreate?: (name: string, color: LabelColor) => void }) {
   const t = useTranslations("issues");
   const [internal, setInternal] = React.useState<string[]>(props.defaultValue ?? []);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  const [newColor, setNewColor] = React.useState<LabelColor>(DEFAULT_LABEL_COLOR);
   React.useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
@@ -45,9 +47,10 @@ export function LabelsPicker({
           )}
         >
           <span className="flex min-w-0 items-center gap-1 truncate">
-            {current.slice(0, 2).map((id) => (
-              <Lozenge key={id}>{labels.find((label) => label.id === id)?.name ?? id}</Lozenge>
-            ))}
+            {current.slice(0, 2).map((id) => {
+              const label = labels.find((entry) => entry.id === id);
+              return <LabelChip key={id} label={label?.name ?? id} color={resolveLabelColor(label?.color)} />;
+            })}
             {current.length > 2 ? <span className="text-xs text-muted-foreground">+{current.length - 2}</span> : null}
             {current.length === 0 ? (
               <span className="flex items-center gap-1 text-muted-foreground">
@@ -90,17 +93,21 @@ export function LabelsPicker({
           </button>
         ))}
         {onCreate && needle && !exists ? (
-          <button
-            type="button"
-            onClick={() => {
-              onCreate(needle);
-              setQuery("");
-            }}
-            className="mt-1 flex h-8 w-full items-center gap-2 rounded-md border border-dashed border-border-strong px-1.5 text-left text-sm outline-none hover:bg-accent"
-          >
-            <Plus className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">{t("createLabel", { name: needle })}</span>
-          </button>
+          <div className="mt-1 flex flex-col gap-1.5">
+            <LabelColorPicker value={newColor} onChange={setNewColor} id="new-label-color" />
+            <button
+              type="button"
+              onClick={() => {
+                onCreate(needle, newColor);
+                setQuery("");
+                setNewColor(DEFAULT_LABEL_COLOR);
+              }}
+              className="flex h-8 w-full items-center gap-2 rounded-md border border-dashed border-border-strong px-1.5 text-left text-sm outline-none hover:bg-accent"
+            >
+              <Plus className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate">{t("createLabel", { name: needle })}</span>
+            </button>
+          </div>
         ) : null}
       </PopoverContent>
     </Popover>

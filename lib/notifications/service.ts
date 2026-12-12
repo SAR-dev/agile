@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
@@ -6,16 +6,25 @@ import { notifications } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
 import { pages, spaces } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
-import { NotFoundError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
-import { type NotificationTab, type NotificationView, notificationHref, notificationKind, payloadString } from "./types";
+import {
+  type NotificationTab,
+  type NotificationView,
+  notificationHref,
+  notificationKind,
+  notificationPriority,
+  payloadString,
+} from "./types";
 
 type Row = {
   id: string;
   type: NotificationView["type"];
   readAt: Date | null;
+  snoozedUntil: Date | null;
+  archivedAt: Date | null;
   createdAt: Date;
   actorId: string | null;
   actorName: string | null;
@@ -43,6 +52,9 @@ function toView(row: Row): NotificationView {
     excerpt: payloadString(row.payload, "excerpt"),
     createdAt: row.createdAt.toISOString(),
     read: row.readAt !== null,
+    snoozedUntil: row.snoozedUntil?.toISOString() ?? null,
+    archived: row.archivedAt !== null,
+    priority: notificationPriority(row.type),
     targetHref: notificationHref({
       workspaceSlug: row.workspaceSlug,
       issueId: row.issueId,
@@ -64,6 +76,19 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
       sql`(${notifications.issueId} is null or not exists (select 1 from "project_members" r where r.project_id = ${projects.id}) or exists (select 1 from "project_members" pm where pm.project_id = ${projects.id} and pm.user_id = ${ctx.userId}))`,
     );
   }
+  // Inbox visibility (B2): snoozed items wait in their tab, archived items
+  // only show in Archived; "any" is the unfiltered fetch for mutations.
+  const stamp = now();
+  if (tab === "archived") {
+    conditions.push(isNotNull(notifications.archivedAt));
+  } else if (tab === "snoozed") {
+    conditions.push(isNull(notifications.archivedAt), gt(notifications.snoozedUntil, stamp));
+  } else if (tab !== "any") {
+    conditions.push(
+      isNull(notifications.archivedAt),
+      or(isNull(notifications.snoozedUntil), lte(notifications.snoozedUntil, stamp)) as SQL,
+    );
+  }
   if (tab === "unread") conditions.push(isNull(notifications.readAt));
   if (tab === "mentions") conditions.push(eq(notifications.type, "mentioned"));
   if (extra) conditions.push(extra);
@@ -72,6 +97,8 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
       id: notifications.id,
       type: notifications.type,
       readAt: notifications.readAt,
+      snoozedUntil: notifications.snoozedUntil,
+      archivedAt: notifications.archivedAt,
       createdAt: notifications.createdAt,
       actorId: notifications.actorId,
       actorName: users.name,
@@ -94,7 +121,13 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
     .leftJoin(pages, eq(notifications.pageId, pages.id))
     .leftJoin(spaces, and(eq(pages.spaceId, spaces.id), eq(spaces.workspaceId, notifications.workspaceId)))
     .where(and(...conditions))
-    .orderBy(desc(notifications.createdAt), desc(notifications.id));
+    // Priority first (B2: mentions/assignments), then unread, then newest.
+    .orderBy(
+      sql`case when ${notifications.type} in ('mentioned', 'assigned') then 0 else 1 end`,
+      sql`case when ${notifications.readAt} is null then 0 else 1 end`,
+      desc(notifications.createdAt),
+      desc(notifications.id),
+    );
   return limit === undefined ? base : base.limit(limit);
 }
 
@@ -105,10 +138,13 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string, tab: Notif
 
 export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number> {
   assertCan(ctx, "workspace:view", { workspaceId });
+  const stamp = now();
   const conditions: SQL[] = [
     eq(notifications.userId, ctx.userId),
     eq(notifications.workspaceId, workspaceId),
     isNull(notifications.readAt),
+    isNull(notifications.archivedAt),
+    or(isNull(notifications.snoozedUntil), lte(notifications.snoozedUntil, stamp)) as SQL,
   ];
   if (!isOwnerIn(ctx, workspaceId)) {
     conditions.push(
@@ -122,11 +158,17 @@ export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number
   return rows[0]?.count ?? 0;
 }
 
+async function fetchView(ctx: Ctx, workspaceId: string, id: string): Promise<NotificationView> {
+  const [view] = (await query(ctx, workspaceId, "any", undefined, eq(notifications.id, id))).map(toView);
+  if (!view) throw new NotFoundError("Notification not found");
+  return view;
+}
+
 export async function markRead(ctx: Ctx, workspaceId: string, id: string): Promise<NotificationView> {
   assertCan(ctx, "workspace:view", { workspaceId });
   await db
     .update(notifications)
-    .set({ readAt: now() })
+    .set({ readAt: now(), snoozedUntil: null })
     .where(
       and(
         eq(notifications.id, id),
@@ -135,19 +177,56 @@ export async function markRead(ctx: Ctx, workspaceId: string, id: string): Promi
         isNull(notifications.readAt),
       ),
     );
-  const [view] = (await query(ctx, workspaceId, "all", undefined, eq(notifications.id, id))).map(toView);
-  if (!view) throw new NotFoundError("Notification not found");
-  return view;
+  return fetchView(ctx, workspaceId, id);
 }
 
 export async function markAllRead(ctx: Ctx, workspaceId: string): Promise<{ count: number }> {
   assertCan(ctx, "workspace:view", { workspaceId });
   const rows = await db
     .update(notifications)
-    .set({ readAt: now() })
-    .where(and(eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId), isNull(notifications.readAt)))
+    .set({ readAt: now(), snoozedUntil: null })
+    .where(
+      and(
+        eq(notifications.userId, ctx.userId),
+        eq(notifications.workspaceId, workspaceId),
+        isNull(notifications.readAt),
+        isNull(notifications.archivedAt),
+      ),
+    )
     .returning({ id: notifications.id });
   return { count: rows.length };
+}
+
+/**
+ * Snooze (or unsnooze with `until: null`) one of the caller's notifications
+ * (B2). The instant must be in the future and at most 30 days out.
+ */
+export async function snoozeNotification(ctx: Ctx, workspaceId: string, id: string, until: string | null): Promise<NotificationView> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  let snoozedUntil: Date | null = null;
+  if (until !== null) {
+    const parsed = new Date(until);
+    const stamp = now().getTime();
+    if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= stamp || parsed.getTime() > stamp + 30 * 86_400_000) {
+      throw new ValidationError("Snooze until must be in the future and within 30 days", { until: "invalid" });
+    }
+    snoozedUntil = parsed;
+  }
+  await db
+    .update(notifications)
+    .set({ snoozedUntil })
+    .where(and(eq(notifications.id, id), eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId)));
+  return fetchView(ctx, workspaceId, id);
+}
+
+/** Archive (or unarchive) one of the caller's notifications (B2). Archiving clears any snooze. */
+export async function archiveNotification(ctx: Ctx, workspaceId: string, id: string, archived: boolean): Promise<NotificationView> {
+  assertCan(ctx, "workspace:view", { workspaceId });
+  await db
+    .update(notifications)
+    .set({ archivedAt: archived ? now() : null, ...(archived ? { snoozedUntil: null } : {}) })
+    .where(and(eq(notifications.id, id), eq(notifications.userId, ctx.userId), eq(notifications.workspaceId, workspaceId)));
+  return fetchView(ctx, workspaceId, id);
 }
 
 /** Bell dropdown: newest notifications for this user in this workspace only. */

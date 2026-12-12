@@ -64,6 +64,7 @@ export function notificationMessage(row: DetailRow): Omit<NotificationEmailInput
     issueKey,
     issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
     pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle"),
+    targetLabel: payloadString(row.payload, "targetLabel"),
     excerpt,
     href: notificationHref({
       workspaceSlug: row.workspaceSlug,

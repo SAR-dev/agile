@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesClientFilters } from "@/lib/issues/filter-model";
+import { activeChipsFromParams, chipParams, matchesClientFilters } from "@/lib/issues/filter-model";
 import { coerceFieldValue, parseSearchQuery } from "@/lib/search/query";
 
 describe("parseSearchQuery", () => {
@@ -55,6 +55,15 @@ describe("coerceFieldValue", () => {
     expect(coerceFieldValue("date", "15/01/2027")).toEqual({ ok: false });
     expect(coerceFieldValue("text", " hello ")).toEqual({ ok: true, value: "hello" });
     expect(coerceFieldValue("select", "High")).toEqual({ ok: true, value: "High" });
+  });
+});
+
+describe("watching chip params (F4)", () => {
+  it("round-trips through chipParams and activeChipsFromParams", () => {
+    const on = chipParams({}, "watching", true);
+    expect(on).toEqual({ watching: "1" });
+    expect(activeChipsFromParams(on)).toContain("watching");
+    expect(chipParams(on, "watching", false)).toEqual({});
   });
 });
 

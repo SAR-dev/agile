@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issueEvents, issueLabels, issueLinks, issues, issueWatchers } from "@/db/schema/issues";
-import { labels, projects } from "@/db/schema/projects";
+import { issueChecklistItems, issueEvents, issueLabels, issueLinks, issues, issueWatchers } from "@/db/schema/issues";
+import { issueTemplates, labels, projects } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
@@ -110,6 +110,48 @@ export async function createIssueLink(input: {
 export async function createWatcher(input: { issueId: string; userId?: string }) {
   const userId = input.userId ?? (await createUser()).id;
   const [row] = await db.insert(issueWatchers).values({ issueId: input.issueId, userId }).onConflictDoNothing().returning();
+  return row;
+}
+
+export async function createChecklistItem(input: { issueId: string; label?: string; done?: boolean; rank?: string }) {
+  const [row] = await db
+    .insert(issueChecklistItems)
+    .values({
+      issueId: input.issueId,
+      label: input.label ?? `step-${suffix()}`,
+      done: input.done ?? false,
+      rank: input.rank ?? rankBetween(null, null),
+    })
+    .returning();
+  if (!row) throw new Error("Could not create test checklist item");
+  return row;
+}
+
+export async function createIssueTemplate(input: {
+  workspaceId: string;
+  projectId: string;
+  createdBy: string;
+  name?: string;
+  typeKey?: string;
+  title?: string;
+  isDefault?: boolean;
+}) {
+  await ensureDefaultTypes(input.workspaceId);
+  const typeRow = await resolveType(input.workspaceId, input.typeKey ?? "task");
+  if (!typeRow) throw new Error("Unknown issue type for test template");
+  const [row] = await db
+    .insert(issueTemplates)
+    .values({
+      workspaceId: input.workspaceId,
+      projectId: input.projectId,
+      typeId: typeRow.id,
+      name: input.name ?? `template-${suffix()}`,
+      title: input.title ?? "",
+      isDefault: input.isDefault ?? false,
+      createdBy: input.createdBy,
+    })
+    .returning();
+  if (!row) throw new Error("Could not create test issue template");
   return row;
 }
 

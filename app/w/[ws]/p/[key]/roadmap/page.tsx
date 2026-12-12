@@ -5,8 +5,9 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { ResultCount } from "@/components/ui/result-count";
 import { formatDate } from "@/lib/format/date";
-import { listIssues } from "@/lib/issues/read-model";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
@@ -35,7 +36,11 @@ export default async function RoadmapPage({ params }: Props) {
     getTranslations("enums"),
     getLocale(),
   ]);
-  const [releases, issues] = await Promise.all([listReleases(ctx, workspace.id, project.key), listIssues(ctx, workspace.id, project.key)]);
+  const [releases, issues, totalIssues] = await Promise.all([
+    listReleases(ctx, workspace.id, project.key),
+    listIssues(ctx, workspace.id, project.key),
+    countIssues(ctx, workspace.id, project.key),
+  ]);
 
   const visibleReleases = releases.filter((release) => release.state !== "archived");
   const dated = visibleReleases.flatMap((release) =>
@@ -165,6 +170,7 @@ export default async function RoadmapPage({ params }: Props) {
             </div>
           )}
         </section>
+        {totalIssues > issues.length ? <ResultCount shown={issues.length} total={totalIssues} /> : null}
       </div>
     </>
   );

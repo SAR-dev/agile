@@ -13,6 +13,7 @@ import {
   pageComments,
   pageIssueRefs,
   pages,
+  pageTemplates,
   pageVersions,
   projectComponents,
   projectReleases,
@@ -49,6 +50,7 @@ const ids = {
   pageVersion: "00000000-0000-4000-8000-000000000072",
   pageComment: "00000000-0000-4000-8000-000000000073",
   notification: "00000000-0000-4000-8000-000000000080",
+  template: "00000000-0000-4000-8000-000000000090",
   typeEpic: "00000000-0000-4000-8000-0000000000b0",
   typeStory: "00000000-0000-4000-8000-0000000000b1",
   typeTask: "00000000-0000-4000-8000-0000000000b2",
@@ -160,8 +162,8 @@ export async function seed(): Promise<void> {
   await db
     .insert(labels)
     .values([
-      { id: ids.labelFrontend, projectId: ids.project, name: "frontend", color: "#3b82f6" },
-      { id: ids.labelBackend, projectId: ids.project, name: "backend", color: "#10b981" },
+      { id: ids.labelFrontend, projectId: ids.project, name: "frontend", color: "blue" },
+      { id: ids.labelBackend, projectId: ids.project, name: "backend", color: "green" },
     ])
     .onConflictDoNothing();
 
@@ -354,6 +356,19 @@ export async function seed(): Promise<void> {
     .onConflictDoNothing();
 
   await db.update(pages).set({ currentVersionId: ids.pageVersion }).where(eq(pages.id, ids.page));
+
+  await db
+    .insert(pageTemplates)
+    .values({
+      id: ids.template,
+      workspaceId: ids.workspace,
+      name: "Demo template",
+      description: "A seeded workspace template for the screenshot job.",
+      contentJson: doc("Template body"),
+      isBuiltin: false,
+      createdBy: ids.owner,
+    })
+    .onConflictDoNothing();
 
   await db
     .insert(pageComments)

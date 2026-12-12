@@ -27,6 +27,8 @@ export const userSettings = pgTable("user_settings", {
   /** UI language (`en` or `ja`); null means follow the browser. */
   locale: text("locale"),
   emailDigest: digestFrequency("email_digest").notNull().default("off"),
+  /** SHA-256 of the personal iCalendar feed token (D7); the plaintext is shown once at rotation. */
+  feedTokenHash: text("feed_token_hash").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

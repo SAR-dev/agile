@@ -2,16 +2,29 @@ import { and, count, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
-import { labels, projects, stars } from "@/db/schema/projects";
+import { labels, projectMemberChanges, projectMembers, projects, stars } from "@/db/schema/projects";
 import { spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { assertCan, type Ctx, can } from "@/lib/permissions/can";
+import { notifyUser } from "@/lib/notifications/bus";
+import { assertCan, type Ctx, can, type ProjectRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { applyPresetRows } from "./presets";
+import { ROLE_PRESETS } from "./role-presets";
+import { applyProjectTemplate } from "./templates";
 
 export type ProjectRow = typeof projects.$inferSelect;
 export type LabelRow = typeof labels.$inferSelect;
-export type ProjectSettingsInput = { name?: string; description?: string | null; leadId?: string | null };
+export type ProjectSettingsInput = {
+  name?: string;
+  description?: string | null;
+  leadId?: string | null;
+  cycleEnabled?: boolean;
+  cycleWeeks?: number;
+  triageEnabled?: boolean;
+  triageRequirePriority?: boolean;
+  triageAssigneeIds?: string[];
+};
 export type LabelInput = { name: string; color: string };
 
 const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
@@ -29,6 +42,12 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
       name: projects.name,
       description: projects.description,
       leadId: projects.leadId,
+      cycleEnabled: projects.cycleEnabled,
+      cycleWeeks: projects.cycleWeeks,
+      triageEnabled: projects.triageEnabled,
+      triageRequirePriority: projects.triageRequirePriority,
+      triageAssigneeIds: projects.triageAssigneeIds,
+      triageRotationIndex: projects.triageRotationIndex,
       archivedAt: projects.archivedAt,
       createdAt: projects.createdAt,
     })
@@ -67,25 +86,123 @@ async function assertLead(workspaceId: string, leadId?: string | null): Promise<
   if (!member) throw new ValidationError("Project lead must belong to this workspace", { leadId: "foreign" });
 }
 
+/**
+ * Primary lead ⇒ lead role (E1): the member role stays authoritative for
+ * permissions. Any `project_members` row makes a project restricted, so on an
+ * open project the primary lead is only the displayed pointer: writing a row
+ * there would silently lock every other member out.
+ */
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export type MemberRoleChange = {
+  projectId: string;
+  actorId: string;
+  targetUserId: string;
+  fromRole: ProjectRole | null;
+  toRole: ProjectRole | null;
+};
+
+/** Append the E3 audit row inside the caller's transaction, so trail and change commit together. */
+export async function recordMemberChange(tx: Tx, change: MemberRoleChange): Promise<void> {
+  await tx.insert(projectMemberChanges).values({
+    projectId: change.projectId,
+    actorId: change.actorId,
+    targetUserId: change.targetUserId,
+    fromRole: change.fromRole,
+    toRole: change.toRole,
+  });
+}
+
+/**
+ * Notify the affected user about their project role change (E3). Self-changes
+ * are recorded in the audit trail but not notified — leads already see them
+ * in project settings.
+ */
+export async function notifyMemberRoleChanged(input: {
+  workspaceId: string;
+  projectKey: string;
+  actorId: string;
+  targetUserId: string;
+  fromRole: ProjectRole | null;
+  toRole: ProjectRole | null;
+}): Promise<void> {
+  if (input.actorId === input.targetUserId) return;
+  await notifyUser({
+    userId: input.targetUserId,
+    workspaceId: input.workspaceId,
+    actorId: input.actorId,
+    type: "role_changed",
+    payload: {
+      projectKey: input.projectKey,
+      targetLabel: input.projectKey,
+      fromRole: input.fromRole,
+      toRole: input.toRole,
+    },
+  });
+}
+
+async function upsertLeadRole(tx: Tx, projectId: string, leadId: string): Promise<{ userId: string; fromRole: ProjectRole | null } | null> {
+  const [anyRow] = await tx
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .where(eq(projectMembers.projectId, projectId))
+    .limit(1);
+  if (!anyRow) return null;
+  const [existing] = await tx
+    .select({ role: projectMembers.role })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, leadId)))
+    .limit(1);
+  await tx
+    .insert(projectMembers)
+    .values({ projectId, userId: leadId, role: "lead" })
+    .onConflictDoUpdate({ target: [projectMembers.projectId, projectMembers.userId], set: { role: "lead" } });
+  return { userId: leadId, fromRole: existing?.role ?? null };
+}
+
 export async function create(
   ctx: Ctx,
   workspaceId: string,
-  input: { key: string; name: string; description?: string | null; leadId?: string | null },
+  input: {
+    key: string;
+    name: string;
+    description?: string | null;
+    leadId?: string | null;
+    templateId?: string | null;
+    rolePreset?: string | null;
+  },
 ) {
   assertCan(ctx, "project:create", { workspaceId });
   if (!validKey(input.key)) throw new ValidationError("Invalid project key", { key: "format" });
   await assertLead(workspaceId, input.leadId);
-  const [row] = await db
-    .insert(projects)
-    .values({
-      workspaceId,
-      key: input.key,
-      name: input.name,
-      description: input.description ?? null,
-      leadId: input.leadId ?? null,
-    })
-    .returning();
-  if (!row) throw new NotFoundError("Project could not be created");
+  const row = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(projects)
+      .values({
+        workspaceId,
+        key: input.key,
+        name: input.name,
+        description: input.description ?? null,
+        leadId: input.leadId ?? null,
+      })
+      .returning();
+    if (!created) throw new NotFoundError("Project could not be created");
+    if (input.leadId) await upsertLeadRole(tx, created.id, input.leadId);
+    // Project templates (D5): clone the template's structure in the same tx,
+    // so an unknown template_id leaves no half-created project behind.
+    if (input.templateId) {
+      await applyProjectTemplate(tx, workspaceId, created.id, input.templateId);
+    }
+    // Role presets (E4): "open" is the fresh-project default (no rows), so
+    // only restricted presets apply rows here.
+    if (input.rolePreset && input.rolePreset !== "open") {
+      if (!(ROLE_PRESETS as readonly string[]).includes(input.rolePreset)) {
+        throw new ValidationError("Unknown role preset", { rolePreset: "invalid" });
+      }
+      await applyPresetRows(tx, workspaceId, created, input.rolePreset as (typeof ROLE_PRESETS)[number], ctx.userId);
+    }
+    return created;
+  });
   return row;
 }
 
@@ -105,17 +222,54 @@ export async function updateSettings(ctx: Ctx, workspaceId: string, key: string,
   const project = await getScoped(ctx, workspaceId, key);
   assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
   await assertLead(workspaceId, input.leadId);
-  const [updated] = await db
-    .update(projects)
-    .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
-      updatedAt: now(),
-    })
-    .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
-    .returning();
-  if (!updated) throw new NotFoundError("Project not found");
+  for (const assigneeId of input.triageAssigneeIds ?? []) await assertLead(workspaceId, assigneeId);
+  if (input.cycleWeeks !== undefined && (!Number.isInteger(input.cycleWeeks) || input.cycleWeeks < 1 || input.cycleWeeks > 12)) {
+    throw new ValidationError("Cycle length must be between 1 and 12 weeks", { cycleWeeks: "invalid" });
+  }
+  const { row: updated, leadChange } = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(projects)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
+        ...(input.cycleEnabled !== undefined ? { cycleEnabled: input.cycleEnabled } : {}),
+        ...(input.cycleWeeks !== undefined ? { cycleWeeks: input.cycleWeeks } : {}),
+        ...(input.triageEnabled !== undefined ? { triageEnabled: input.triageEnabled } : {}),
+        ...(input.triageRequirePriority !== undefined ? { triageRequirePriority: input.triageRequirePriority } : {}),
+        ...(input.triageAssigneeIds !== undefined ? { triageAssigneeIds: [...new Set(input.triageAssigneeIds)] } : {}),
+        updatedAt: now(),
+      })
+      .where(and(eq(projects.id, project.id), eq(projects.workspaceId, workspaceId)))
+      .returning();
+    if (!row) throw new NotFoundError("Project not found");
+    // Setting a primary lead grants the lead role in the same transaction (E1);
+    // an actual role upgrade joins the audit trail (E3) in that transaction.
+    let leadChange: { userId: string; fromRole: ProjectRole | null } | null = null;
+    if (input.leadId) {
+      leadChange = await upsertLeadRole(tx, project.id, input.leadId);
+      if (leadChange && leadChange.fromRole !== "lead") {
+        await recordMemberChange(tx, {
+          projectId: project.id,
+          actorId: ctx.userId,
+          targetUserId: input.leadId,
+          fromRole: leadChange.fromRole,
+          toRole: "lead",
+        });
+      }
+    }
+    return { row, leadChange };
+  });
+  if (leadChange && leadChange.fromRole !== "lead") {
+    await notifyMemberRoleChanged({
+      workspaceId,
+      projectKey: project.key,
+      actorId: ctx.userId,
+      targetUserId: leadChange.userId,
+      fromRole: leadChange.fromRole,
+      toRole: "lead",
+    });
+  }
   return updated;
 }
 
@@ -170,11 +324,11 @@ export async function createLabel(ctx: Ctx, workspaceId: string, projectKey: str
   return row;
 }
 
-export async function renameLabel(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string, name: string) {
+export async function renameLabel(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string, name: string, color?: string) {
   const label = await labelScoped(ctx, workspaceId, projectKey, labelId);
   const [updated] = await db
     .update(labels)
-    .set({ name })
+    .set({ name, ...(color !== undefined ? { color } : {}) })
     .where(and(eq(labels.id, label.id), eq(labels.projectId, label.projectId)))
     .returning();
   if (!updated) throw new NotFoundError("Label not found");

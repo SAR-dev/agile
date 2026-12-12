@@ -1,13 +1,14 @@
 "use client";
 
-import { Copy, Link2, MoreHorizontal } from "lucide-react";
+import { Copy, Link2, MoreHorizontal, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { archiveIssueAction } from "@/app/actions/issues";
+import { archiveIssueAction, cloneIssueAction } from "@/app/actions/issues";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { InlineTitle } from "@/components/issues/inline-title";
+import { MoveIssueDialog } from "@/components/issues/move-issue-dialog";
 import { WatchButton } from "@/components/issues/watch-button";
 import {
   AlertDialog,
@@ -20,9 +21,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import type { IssueDetail } from "@/lib/issues/types";
+import { formatIssueKey } from "@/lib/utils";
 
 export function IssueHeader({
   ws,
@@ -31,7 +34,10 @@ export function IssueHeader({
   issueKey,
   watching,
   onToggleWatch,
+  customActions = [],
+  onRunCustomAction,
   onSaveTitle,
+  branchCommand,
 }: {
   ws: string;
   workspaceId: string;
@@ -39,15 +45,31 @@ export function IssueHeader({
   issueKey: string;
   watching: boolean;
   onToggleWatch: () => void;
+  /** Manual custom actions matching this issue (D3); the menu hides when empty. */
+  customActions?: { id: string; name: string }[];
+  onRunCustomAction?: (ruleId: string) => void;
   onSaveTitle: (title: string) => void;
+  /** G5: full `git checkout -b …` command; the button renders only when supplied. */
+  branchCommand?: string;
 }) {
   const t = useTranslations("issues");
   const router = useRouter();
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const copy = (value: string, message: string) => {
     void navigator.clipboard?.writeText(value);
     toast.success(message);
+  };
+
+  const cloneIssue = async () => {
+    const result = await cloneIssueAction({ workspaceId, key: issueKey });
+    if (!result.ok) {
+      toast.error(result.error.message);
+      return;
+    }
+    toast.success(t("issueCloned"));
+    router.push(`/w/${ws}/issues/${formatIssueKey(result.data.projectKey, result.data.number)}`);
   };
 
   const archiveIssue = async () => {
@@ -67,7 +89,24 @@ export function IssueHeader({
         <IssueKey projectKey={issue.projectKey} number={issue.number} />
         <BlockedBadge count={issue.blocked ? 1 : 0} />
         <InlineTitle value={issue.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
+        {branchCommand ? <CopyButton value={branchCommand} label={t("createBranch")} /> : null}
         <WatchButton watching={watching} count={issue.watchers.length} onToggle={onToggleWatch} />
+        {customActions.length > 0 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="secondary" size="sm">
+                <Zap className="size-4" /> {t("customActions")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {customActions.map((action) => (
+                <DropdownMenuItem key={action.id} onSelect={() => onRunCustomAction?.(action.id)}>
+                  {action.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
         <Button
           type="button"
           variant="secondary"
@@ -94,12 +133,22 @@ export function IssueHeader({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {/* Type and sprint are edited in the Details column; no duplicate bar here. */}
+            <DropdownMenuItem onSelect={() => void cloneIssue()}>{t("cloneIssue")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setMoveOpen(true)}>{t("moveToProject")}</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => setArchiveOpen(true)}>
               {t("archiveIssue")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
+      <MoveIssueDialog
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        workspaceId={workspaceId}
+        issueKey={issueKey}
+        currentProjectKey={issue.projectKey}
+        onMoved={(newKey) => router.push(`/w/${ws}/issues/${newKey}`)}
+      />
       <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

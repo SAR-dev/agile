@@ -4,6 +4,10 @@ import * as React from "react";
 import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction, setSavedFilterSharedAction } from "@/app/actions/issues";
 import type { StoredFilter } from "@/components/issues/filter-bar";
+import { chipsToParams } from "@/lib/issues/filter-model";
+
+/** Pre-server localStorage shape (legacy chips + query). */
+type LegacyStored = { label: string; chips: string[]; query: string };
 
 /**
  * Server-saved filters for one project: the caller's own plus workspace-shared
@@ -40,12 +44,12 @@ export function useSavedFilters({
     }
     if (!Array.isArray(parsed)) return;
     const valid = parsed.filter(
-      (item): item is StoredFilter =>
+      (item): item is LegacyStored =>
         typeof item === "object" &&
         item !== null &&
-        typeof (item as StoredFilter).label === "string" &&
-        Array.isArray((item as StoredFilter).chips) &&
-        typeof (item as StoredFilter).query === "string",
+        typeof (item as LegacyStored).label === "string" &&
+        Array.isArray((item as LegacyStored).chips) &&
+        typeof (item as LegacyStored).query === "string",
     );
     try {
       window.localStorage.removeItem(key);
@@ -60,7 +64,7 @@ export function useSavedFilters({
           workspaceId,
           projectId,
           name: item.label,
-          query: { chips: item.chips, query: item.query },
+          query: { version: 2, params: { ...chipsToParams(item.chips), ...(item.query ? { q: item.query } : {}) } },
         });
         if (result.ok) saved.push(result.data);
       }
@@ -73,7 +77,7 @@ export function useSavedFilters({
       workspaceId,
       projectId,
       name: filter.label,
-      query: { chips: filter.chips, query: filter.query },
+      query: { version: 2, params: filter.params },
       shared: filter.shared ?? false,
     }).then((result) => {
       if (result.ok) setServerSaved((prev) => [...prev.filter((p) => !(p.mine !== false && p.label === result.data.label)), result.data]);

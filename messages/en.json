@@ -55,7 +55,8 @@
       "pageOf": "Page {page} of {pageCount}",
       "previous": "Previous page",
       "next": "Next page"
-    }
+    },
+    "back": "Back"
   },
   "nav": {
     "home": "Home",
@@ -104,7 +105,8 @@
     "createIssue": "Create Issue",
     "starred": "STARRED",
     "commandKey": "⌘K",
-    "ai": "AI"
+    "ai": "AI",
+    "baselines": "Baselines"
   },
   "shell": {
     "newIssue": "New issue",
@@ -130,7 +132,11 @@
     "markAllRead": "Mark all read",
     "allCaughtUp": "You're all caught up",
     "unreadDot": "Unread",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "goToDashboard": "Go to dashboard",
+    "goToEpics": "Go to epics",
+    "goToSprints": "Go to sprints",
+    "goToRoadmap": "Go to roadmap"
   },
   "account": {
     "photo": "Photo",
@@ -171,7 +177,7 @@
     "emailDigest": "Email digest",
     "digestOff": "Off",
     "digestDaily": "Daily",
-    "digestNote": "The daily digest is sent at 08:00 UTC and includes unread updates from the previous day.",
+    "digestNote": "The daily digest is sent at 08:00 in your timezone and includes unread updates from the previous day. People watching 10 or more issues also get a grouped watcher rollup.",
     "leftWorkspace": "You left {workspace}",
     "noWorkspaces": "You are not a member of any workspace. Ask an owner for an invite.",
     "openOrLeave": "Open a workspace, or leave one you no longer work in.",
@@ -245,7 +251,12 @@
     "stepConfirm": "Confirm",
     "stepSaveCodes": "Save codes",
     "twoFactorProgress": "Two-factor setup progress",
-    "profileMeta": "Your account details"
+    "profileMeta": "Your account details",
+    "calendarFeed": "Calendar feed",
+    "calendarFeedDesc": "Subscribe your calendar app to your assigned issues' due dates and sprint boundaries. Treat the link like a password: anyone with it can read your feed.",
+    "createFeedToken": "Create feed link",
+    "rotateFeedToken": "Rotate feed link",
+    "feedTokenActive": "A feed link is active. Rotating it immediately invalidates the old link."
   },
   "enums": {
     "notificationType": {
@@ -272,6 +283,14 @@
       "page_commented": {
         "label": "Page comments",
         "description": "A comment on a wiki page you follow"
+      },
+      "due_soon": {
+        "label": "Due soon",
+        "description": "An issue assigned to you is due today or tomorrow"
+      },
+      "role_changed": {
+        "label": "Project role changes",
+        "description": "Your role in a project was added, removed or changed"
       }
     },
     "workspaceRole": {
@@ -289,7 +308,14 @@
       "replied": "replied to your comment",
       "commented": "commented on an issue you follow",
       "statusChanged": "changed an issue status",
-      "pageCommented": "commented on a page"
+      "pageCommented": "commented on a page",
+      "dueSoon": "has an issue due soon",
+      "roleChanged": "changed your role in",
+      "pageReviewDue": "flagged a page as due for review",
+      "pagePublished": "published a page",
+      "pageUpdated": "updated a page",
+      "accessRequested": "requested access to",
+      "accessDecided": "declined your access request for"
     },
     "issueType": {
       "story": "Story",
@@ -634,13 +660,13 @@
     "deliveriesEmpty": "No deliveries yet.",
     "deliveryAttempts": "{count} attempts",
     "automationsTitle": "Automation rules",
-    "automationsHint": "Rules run in the service layer as their creator. Conditions and actions are JSON (see help below). Owners only.",
+    "automationsHint": "Rules run in the service layer as their creator. Pick conditions and actions below, dry-run them against current issues, and review executions in the run history. Owners only.",
     "automationsEmpty": "No automation rules yet.",
     "ruleName": "Name",
     "ruleTrigger": "Trigger",
     "ruleConditions": "Conditions (JSON array)",
     "ruleActions": "Actions (JSON array)",
-    "ruleHelp": "Conditions: a JSON array of objects with field, op and value (for example field=type, op=eq, value=bug). Fields: status, category, type, priority, assigneeId, sprintId, releaseId, componentId, label, dueDate, custom fields by key; ops: eq, neq, contains. Actions: set_status (status), set_field (field, value), assign (assigneeId), add_comment (body), call_webhook (event, payload). Due-date rules may add a dueWithinDays condition.",
+    "ruleHelp": "Conditions are checked against the issue when the trigger fires (all must match). Action values: set_status takes a status key; set_field takes field:value (for example priority:high); assign takes a user id or reporter; add_comment takes the comment text; call_webhook takes the event name. Due-date rules may add a dueWithinDays condition. Dry run checks conditions against current issues without running anything.",
     "addRule": "Create rule",
     "ruleCreated": "Rule created",
     "ruleInvalidJson": "Invalid JSON in conditions or actions",
@@ -651,7 +677,49 @@
     "storageUsed": "{used} of {total} used",
     "storagePercentAria": "Storage {percent} percent used",
     "segmentTitle": "{label}: {size}",
-    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev"
+    "emailsPlaceholder": "ana@acme.dev, rafi@acme.dev",
+    "rotateWebhookSecret": "Rotate secret",
+    "testPingWebhook": "Send test ping",
+    "webhookPingSent": "Test ping sent",
+    "automationRecipesTitle": "Start from a recipe",
+    "automationRecipeAssignToCreator": "Assign to creator",
+    "automationRecipeAssignToCreatorDesc": "New issues are assigned to the person who created them.",
+    "automationRecipeDueSoonNotify": "Due-soon reminder",
+    "automationRecipeDueSoonNotifyDesc": "Comment on issues due tomorrow, once per due date.",
+    "automationRecipeEpicDoneCascade": "Epic done completes children",
+    "automationRecipeEpicDoneCascadeDesc": "When an epic is marked done, its open children are completed too.",
+    "automationRecipeSubtaskEstimateRollup": "Subtask estimate rollup",
+    "automationRecipeSubtaskEstimateRollupDesc": "A new subtask sets its parent's estimate to the sum of child estimates.",
+    "automationRecipeHotBugComment": "Hot bug comment",
+    "automationRecipeHotBugCommentDesc": "Comment on new highest-priority bugs so they get triaged.",
+    "automationRecipeUse": "Use",
+    "transitionsTitle": "Status transitions",
+    "transitionsHint": "Which status changes each issue type allows. A type with no rules can move anywhere; once a rule exists, only the checked moves are legal. Required fields must have values before the move.",
+    "transitionsUnrestricted": "No rules yet — every status change is allowed for this type. Check a box to start restricting it.",
+    "transitionsSave": "Save transitions",
+    "transitionsSaved": "Transitions saved",
+    "transitionsType": "Issue type",
+    "transitionsRequires": "requires",
+    "automationRecipeStartWork": "Start work",
+    "automationRecipeStartWorkDesc": "One click on the issue moves it to In progress.",
+    "automationRecipeTriageBug": "Triage bug",
+    "automationRecipeTriageBugDesc": "Buttons on bug issues: raise priority to highest and comment that it was triaged.",
+    "ruleFieldDueWithinDays": "Due within (days)",
+    "ruleActionSetStatus": "Set status",
+    "ruleActionSetField": "Set field (field:value)",
+    "ruleActionAssign": "Assign (user id or reporter)",
+    "ruleActionAddComment": "Add comment",
+    "ruleActionCallWebhook": "Call webhook (event)",
+    "ruleActionCompleteChildren": "Complete open children",
+    "ruleActionRollupEstimate": "Roll up subtask estimates",
+    "dryRunSkippedCustom": "Custom-field conditions are not evaluated in dry runs (they read as unset).",
+    "dryRunSample": "First matches: {sample}",
+    "automationRunsTitle": "Run history",
+    "automationRunsEmpty": "No runs yet. Rules log here every time they fire.",
+    "runStatusSucceeded": "Succeeded",
+    "runStatusPartial": "Partial",
+    "runStatusFailed": "Failed",
+    "runActionsSummary": "{ok}/{total} actions ok"
   },
   "ai": {
     "title": "AI",
@@ -721,14 +789,21 @@
     "manageSettings": "Manage notification settings",
     "fallback": "notification",
     "openAria": "Open {label}",
-    "unknownVerb": "sent you a notification about"
+    "unknownVerb": "sent you a notification about",
+    "tabSnoozed": "Snoozed",
+    "tabArchived": "Archived",
+    "groupPriority": "Needs attention",
+    "groupOther": "Everything else",
+    "archiveAction": "Archive",
+    "unarchiveAction": "Unarchive",
+    "snoozedUntilLabel": "Snoozed until {when}"
   },
   "search": {
     "title": "Search",
     "subtitle": "Search issues and wiki pages",
     "resultsFor": "Results for “{query}”",
     "placeholder": "Search by word, title or key (e.g. ENG-42)",
-    "syntaxHint": "Filters: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_<field>:value",
+    "syntaxHint": "Filters: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_'<field>':value",
     "queryAria": "Search query",
     "submitAria": "Submit search",
     "project": "Project",
@@ -741,7 +816,13 @@
     "pages": "Pages",
     "noResults": "No results. Check the spelling or clear a filter.",
     "emptyQuery": "Search issues and pages by title, key or text.",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "sortBy": "Sort by",
+    "sortRelevance": "Relevance",
+    "sortUpdated": "Recently updated",
+    "sortCreated": "Recently created",
+    "sortDue": "Due date",
+    "sortPriority": "Priority"
   },
   "board": {
     "expand": "Expand {label}",
@@ -1311,7 +1392,52 @@
     "filterColumnSummary": "Summary",
     "filterColumnStatus": "Status",
     "filterColumnAssignee": "Assignee",
-    "filterColumnPoints": "Points"
+    "filterColumnPoints": "Points",
+    "createBranch": "Create branch",
+    "addWatcher": "Add watcher",
+    "cloneIssue": "Clone issue",
+    "issueCloned": "Issue cloned",
+    "trash": "Trash",
+    "restoreIssue": "Restore",
+    "trashEmpty": "No archived issues",
+    "openIssueTone": "{base} · {tone}",
+    "bulkRelease": "Release",
+    "bulkComponent": "Component",
+    "bulkLabels": "Labels",
+    "bulkDueDate": "Due date",
+    "bulkCustomField": "Custom field",
+    "bulkField": "Field",
+    "bulkValue": "Value",
+    "bulkClearField": "Clear field",
+    "bulkReplaceLabels": "Replaces labels on all selected issues.",
+    "bulkNotFound": "Issue not found",
+    "bulkWrongProject": "Belongs to another project",
+    "bulkDuplicate": "Duplicate selection",
+    "bulkApplied": "Applied",
+    "bulkApply": "Apply",
+    "bulkTrue": "Yes",
+    "bulkFalse": "No",
+    "bulkMoveToSprint": "Move to sprint",
+    "triageLink": "Triage ({count})",
+    "checklistItemAdded": "Checklist item added",
+    "checklistItemRemoved": "Checklist item removed",
+    "activityChecklistAdded": "added checklist item “{label}”",
+    "activityChecklistRemoved": "removed checklist item “{label}”",
+    "activityChecklistChanged": "changed checklist item “{label}”",
+    "activityChecklistDone": "checked off checklist item “{label}”",
+    "activityChecklistUndone": "unchecked checklist item “{label}”",
+    "activityChecklistMoved": "moved checklist item “{label}”",
+    "useTemplate": "Use template",
+    "noTemplate": "No template",
+    "templateDefault": "default",
+    "fieldProject": "Project",
+    "moveToProject": "Move to project…",
+    "moveIssue": "Move issue",
+    "moveProjectHint": "The issue gets a new number in the target project. Labels and custom fields that exist there carry over by name; sprint, release and component are cleared. Subtasks move with it.",
+    "movedToProject": "Moved to {key}",
+    "fieldLabels": "Labels",
+    "customActions": "Actions",
+    "customActionDone": "“{name}” applied"
   },
   "landing": {
     "metadata": {
@@ -1469,7 +1595,7 @@
     }
   },
   "workspaces": {
-    "pickerMetaAdmin": "System admin: all workspaces",
+    "pickerMetaAdmin": "System admin: your workspaces",
     "pickerMetaChoose": "Choose a workspace to continue",
     "systemAdminOverview": "System admin overview",
     "signInToSee": "Sign in to see your workspaces",
@@ -1507,7 +1633,9 @@
     "viewed": "Viewed",
     "noRecentIssues": "No recently viewed issues.",
     "noStarredIssues": "No starred issues yet.",
-    "rowMeta": "{label} {meta}"
+    "rowMeta": "{label} {meta}",
+    "watching": "Watching",
+    "nothingWatching": "You are not watching any open issues yet. Watch an issue to follow its activity here."
   },
   "projectSettings": {
     "generalDescription": "The key is fixed once the project is created.",
@@ -1591,7 +1719,82 @@
     "componentSaved": "Component saved",
     "componentDeleted": "Component deleted",
     "deleteComponent": "Delete",
-    "noLead": "No lead"
+    "noLead": "No lead",
+    "cycleAutomation": "Automatic cycles",
+    "cycleAutomationHint": "When on, the next sprint is planned ahead automatically and an ended sprint rolls its unfinished work into it. Starting a sprint stays manual.",
+    "cycleWeeks": "Cycle length",
+    "cycleWeeksOption": "{count, plural, one {# week} other {# weeks}}",
+    "memberChangesTitle": "Recent role changes",
+    "noMemberChanges": "No role changes recorded yet.",
+    "memberChangeLine": "{target}: {from} → {to}",
+    "memberChangeBy": "by {actor} · {date}",
+    "bulkEmailsLabel": "Email addresses",
+    "bulkEmailsHint": "One per line, or comma-separated. Only existing workspace members can be added — nobody is invited by email.",
+    "bulkRole": "Role",
+    "bulkAdd": "Add members",
+    "bulkUnknownEmail": "Not a workspace member — not invited",
+    "bulkInvalidEmail": "Not a valid email address",
+    "bulkDuplicate": "Duplicate in this batch",
+    "bulkAlready": "Already has this role",
+    "bulkDeactivated": "Account deactivated",
+    "bulkApplied": "Role applied",
+    "copyTeamFrom": "Copy team from",
+    "copyTeamAction": "Copy team",
+    "bulkEmailsPlaceholder": "ada@example.test\nmo@example.test",
+    "triageQueue": "Triage queue",
+    "triageQueueHint": "Issues created through the API land in the triage queue for a human to accept, decline or merge.",
+    "triageRequirePriority": "Require a priority to accept",
+    "triageAssignees": "Rotating triage assignees",
+    "triageAssigneesHint": "Intake with no assignee rotates through these people in order.",
+    "addTriageAssignee": "Add assignee",
+    "removeTriageAssignee": "Remove {name}",
+    "issueTemplatesTitle": "Issue templates",
+    "issueTemplatesHint": "Named starting shapes for new issues: prefilled title and description, a checklist, custom-field values and subtasks. Pick one in the create dialog; the per-type default applies itself.",
+    "noIssueTemplates": "No issue templates yet.",
+    "addIssueTemplate": "Add template",
+    "editIssueTemplate": "Edit template",
+    "deleteIssueTemplate": "Delete",
+    "issueTemplateName": "Template name",
+    "issueTemplateType": "Issue type",
+    "issueTemplateTitleField": "Prefilled title (optional)",
+    "issueTemplateDescription": "Description",
+    "issueTemplateChecklist": "Checklist (one item per line)",
+    "issueTemplateChecklistHint": "Start a line with [x] for an already-done item.",
+    "issueTemplateSubtasks": "Subtasks (one title per line)",
+    "issueTemplateSubtasksHint": "Created as subtasks of the new issue, in order.",
+    "issueTemplateDefault": "Default",
+    "issueTemplateDefaultForType": "Use as the default template for this type",
+    "issueTemplateSetDefault": "Set as default",
+    "issueTemplateCreated": "Template created",
+    "issueTemplateSaved": "Template saved",
+    "issueTemplateDeleted": "Template deleted",
+    "issueTemplateSave": "Save template",
+    "issueTemplateChecklistPlaceholder": "[ ] First step\n[x] Done step",
+    "repeatTemplate": "Repeat…",
+    "repeatTemplateFor": "Repeat “{name}”",
+    "recurringNextRun": "Next run {date}",
+    "recurringPaused": "Paused",
+    "pauseRecurring": "Pause",
+    "resumeRecurring": "Resume",
+    "deleteRecurring": "Delete repeat",
+    "createRecurring": "Create repeat",
+    "recurringCreated": "Repeat created",
+    "recurringDeleted": "Repeat deleted",
+    "rolePreset": "Role preset",
+    "rolePresetOpen": "Open",
+    "rolePresetCoreTeam": "Core team",
+    "rolePresetStakeholders": "Stakeholders",
+    "rolePresetCustom": "Custom",
+    "rolePresetHint": "Open lists nobody (every member can access). Core team restricts the project to its leads. Stakeholders adds every other member as a viewer. Applying a preset rewrites the rows below and is recorded in the audit trail.",
+    "rolePresetApply": "Apply preset",
+    "rolePresetApplied": "Preset applied ({count} changes)",
+    "accessRequestsTitle": "Access requests",
+    "accessApprove": "Approve",
+    "accessDeny": "Deny",
+    "accessApproved": "Access approved",
+    "accessDeclined": "Access declined",
+    "accessStatusApproved": "Approved",
+    "accessStatusDeclined": "Declined"
   },
   "projects": {
     "activeCount": "{count} active",
@@ -1622,7 +1825,26 @@
     "created": "Project created",
     "sprintProgressAria": "{name} sprint progress",
     "sprintPoints": "{done}/{total} pts",
-    "noActiveSprint": "No active sprint"
+    "noActiveSprint": "No active sprint",
+    "startFromTemplate": "Start from template",
+    "noTemplate": "No template",
+    "projectTemplatesTitle": "Project templates",
+    "projectTemplatesHint": "Save a project's structure — custom fields, labels, components and planned releases — and clone it into new projects from the create dialog.",
+    "noProjectTemplates": "No project templates yet.",
+    "templateCounts": "{fields} fields · {labels} labels · {components} components · {releases} releases",
+    "templateName": "Template name",
+    "templateSource": "Save from project",
+    "saveAsTemplate": "Save as template",
+    "templateCreated": "Project template saved",
+    "templateDeleted": "Project template deleted",
+    "deleteTemplate": "Delete",
+    "accessRequestTitle": "{project} is restricted",
+    "accessRequestDescription": "Only people listed on this project can open it. Ask a project lead for access below.",
+    "accessRequestDialogHint": "A project lead will be notified and can approve you here.",
+    "accessRequestMessageLabel": "Message for the leads (optional)",
+    "accessRequestMessagePlaceholder": "e.g. I own the billing epic in this project",
+    "accessRequested": "Access requested",
+    "sendAccessRequest": "Send request"
   },
   "sprints": {
     "sprintCount": "{count, plural, one {# sprint} other {# sprints}}",
@@ -1680,7 +1902,9 @@
     "scopeStart": "Start",
     "linkCopied": "Link copied",
     "copyLinkFailed": "Could not copy the link",
-    "copyLink": "Copy link"
+    "copyLink": "Copy link",
+    "carriedOverHint": "rolled over at completion",
+    "exportCsv": "Export CSV"
   },
   "boardPage": {
     "sprintRange": "{start} – {end}",
@@ -1711,7 +1935,16 @@
     "clearAssignee": "Clear assignee",
     "groupBy": "Group by",
     "groupBoardCards": "Group board cards",
-    "none": "None"
+    "none": "None",
+    "goalProgressLabel": "Sprint goal progress",
+    "sprintProgress": "Sprint progress",
+    "goalProgressValue": "{done}/{total} pts · {percent}%",
+    "scopeActive": "Active sprint",
+    "scopeBacklog": "Backlog",
+    "scopeAll": "All issues",
+    "saveViewTitle": "Save view",
+    "viewName": "View name",
+    "viewSaved": "View saved"
   },
   "backlog": {
     "meta": "{issues, plural, one {# unscheduled issue} other {# unscheduled issues}} · {points, plural, one {# point} other {# points}}",
@@ -1724,7 +1957,13 @@
     "issuesDeleted": "Issues deleted",
     "allEpics": "All epics",
     "empty": "Backlog is empty. Add an issue to start planning.",
-    "sectionMeta": "{issues, plural, one {# issue} other {# issues}} · {points} pts"
+    "sectionMeta": "{issues, plural, one {# issue} other {# issues}} · {points} pts",
+    "filterIssues": "Filter issues",
+    "anyAssignee": "Anyone",
+    "anyLabel": "Any label",
+    "anyType": "Any type",
+    "myIssues": "My issues",
+    "blocked": "Blocked"
   },
   "epics": {
     "epicCount": "{count, plural, one {# epic} other {# epics}}",
@@ -1801,7 +2040,29 @@
     "allIssues": "All issues",
     "noEpic": "No epic",
     "noRelease": "No release",
-    "noComponent": "No component"
+    "noComponent": "No component",
+    "exportCsv": "Export CSV",
+    "exportTruncated": "Exported the {shown} loaded issues; {total} match the filters.",
+    "chipWatching": "Watching",
+    "savedWatching": "Watching",
+    "columnChecklist": "Checklist",
+    "snapshotBaseline": "Snapshot baseline",
+    "snapshotBaselineHint": "Saves the currently filtered issues as a named baseline. Diff it later from the Baselines page to see what changed since.",
+    "baselineName": "Baseline name",
+    "baselineNamePlaceholder": "e.g. Monday scope",
+    "baselineCreated": "Baseline “{name}” saved ({count} issues)",
+    "baselinesHint": "Snapshots of filtered issue sets. Take one from the issues list, then diff it later to see what entered, left or changed.",
+    "noBaselines": "No baselines yet",
+    "noBaselinesHint": "Open the issues list, filter to a scope and choose “Snapshot baseline”.",
+    "baselineCount": "{count} issues",
+    "baselineDeleted": "Baseline “{name}” deleted",
+    "deleteBaseline": "Delete",
+    "baselineDiffTitle": "Since this snapshot",
+    "baselineGone": "deleted",
+    "baselineLeftScope": "left scope",
+    "baselineTruncated": "The current filter matches more than 1,000 issues; this diff only covers the first 1,000.",
+    "baselinePickOne": "Pick a baseline above to see what changed since it was taken.",
+    "baselineDiffMeta": "“{name}”: {beforeCount} then · {now} now"
   },
   "wikiHome": {
     "spaceCount": "{count, plural, one {# space} other {# spaces}}",
@@ -1847,7 +2108,10 @@
     "recentHint": "Recently updated pages will appear here.",
     "nameRequired": "Give the page a name",
     "pageCreated": "Page created",
-    "pageMoved": "Page moved"
+    "pageMoved": "Page moved",
+    "reviewQueue": "Review queue",
+    "watchingSpace": "Watching this space",
+    "stoppedWatchingSpace": "Stopped watching this space"
   },
   "wikiPage": {
     "versionLabel": "Version {number}",
@@ -1939,7 +2203,43 @@
     "reactions": "Reactions",
     "reactWith": "React with {emoji}",
     "views": "{count, plural, one {# view} other {# views}}",
-    "printPage": "Print page"
+    "printPage": "Print page",
+    "insertTemplate": "Insert template",
+    "saveAsTemplate": "Save as template",
+    "templateName": "Template name",
+    "templateDescription": "Description",
+    "insert": "Insert",
+    "templateSaved": "Template saved",
+    "templateNoContent": "This template has no content to insert.",
+    "duplicatePage": "Duplicate page",
+    "pageDuplicated": "“{title}” created",
+    "pageOwner": "Page owner",
+    "setPageOwner": "Set owner…",
+    "setPageOwnerDescription": "The owner keeps this page current and is first in line when it comes due for review.",
+    "noOwner": "No owner",
+    "saveOwner": "Save owner",
+    "ownerSaved": "Owner saved",
+    "markVerified": "Mark verified",
+    "pageVerified": "Page marked verified",
+    "clearVerification": "Clear verification",
+    "verificationCleared": "Verification cleared",
+    "reviewQueue": "Review queue",
+    "reviewQueueHint": "Pages in this space whose review due date passed, or that were never verified and untouched for 90+ days.",
+    "reviewQueueEmpty": "Nothing is due for review.",
+    "reviewNotAdmin": "Only space admins can see the review queue.",
+    "queueDue": "Due {date}",
+    "queueUpdated": "Updated {date}",
+    "staleTitle": "Stale pages",
+    "staleEmpty": "No stale pages.",
+    "staleNeverViewed": "Never viewed",
+    "staleLastViewed": "Last viewed {date}",
+    "remindOwner": "Remind owner",
+    "staleReminderSent": "Reminder sent to {name}",
+    "staleReminderDeduped": "The owner was already reminded this week",
+    "watchingPage": "Watching this page",
+    "stoppedWatchingPage": "Stopped watching this page",
+    "watchingSpace": "Watching this space",
+    "stoppedWatchingSpace": "Stopped watching this space"
   },
   "spaceSettings": {
     "title": "Space settings",
@@ -1978,7 +2278,16 @@
     "archiveDialogTitle": "Archive {name}?",
     "archiveDialogBody": "Members will no longer see this space. Its pages remain in history.",
     "cancel": "Cancel",
-    "archiving": "Archiving…"
+    "archiving": "Archiving…",
+    "editTemplate": "Edit",
+    "editTemplateTitle": "Edit template",
+    "deleteTemplate": "Delete",
+    "deleteTemplateTitle": "Delete template?",
+    "deleteTemplateBody": "“{name}” will no longer be offered when creating pages.",
+    "templateSaved": "Template saved",
+    "templateDeleted": "Template deleted",
+    "builtinTemplate": "Built-in",
+    "noTemplates": "No templates yet."
   },
   "showcase": {
     "title": "Component showcase",
@@ -2353,7 +2662,12 @@
         "commented": "commented on",
         "status_changed": "changed the status of",
         "page_commented": "commented on your wiki page",
-        "other": "updated"
+        "page_review_due": "asked for a review of",
+        "page_published": "published",
+        "page_updated": "updated",
+        "other": "updated",
+        "due_soon": "has an issue due soon",
+        "role_changed": "changed your project role in"
       },
       "fallbackTarget": "a page",
       "subject": "{actor} {verb} {target}",
@@ -2371,6 +2685,9 @@
         "commented": "commented on",
         "status_changed": "changed the status of",
         "page_commented": "commented on your wiki page",
+        "page_review_due": "asked for a review of",
+        "page_published": "published",
+        "page_updated": "updated",
         "other": "updated"
       },
       "fallbackTarget": "update",
@@ -2381,7 +2698,8 @@
       "more": "...and {hidden, plural, one {# more} other {# more}} in your inbox.",
       "openText": "Open your inbox: {href}",
       "openHtml": "Open your inbox",
-      "settingsNote": "You can change which notifications arrive by email in your account settings."
+      "settingsNote": "You can change which notifications arrive by email in your account settings.",
+      "groupHeader": "{target} ({count})"
     },
     "test": {
       "subject": "Test email",
@@ -2395,5 +2713,356 @@
     "blockedType": "\"{name}\" is not an allowed file type",
     "needIssueContext": "Attachments need an issue context",
     "uploadFailed": "Upload failed"
+  },
+  "wave0": {
+    "secret": {
+      "title": "Secret created",
+      "description": "Copy this secret now and store it somewhere safe.",
+      "label": "Secret",
+      "wontShowAgain": "This secret won't be shown again. If you lose it, rotate it to get a new one.",
+      "rotate": "Rotate secret",
+      "reveal": "Reveal secret",
+      "hide": "Hide secret"
+    },
+    "eventLog": {
+      "empty": "No events yet.",
+      "loading": "Loading events…",
+      "error": "Events couldn't be loaded.",
+      "retry": "Retry",
+      "details": "Details"
+    },
+    "resultCount": {
+      "showing": "Showing {shown} of {total}",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "allShown": "Showing all {total}"
+    },
+    "watcher": {
+      "add": "Add watcher",
+      "empty": "No watchers yet.",
+      "expires": "Until {date}"
+    },
+    "watchReason": {
+      "reporter": "Reporter",
+      "assignee": "Assignee",
+      "mentioned": "Mentioned",
+      "commenter": "Commenter",
+      "manual": "Manual"
+    },
+    "labelColor": {
+      "label": "Label colour",
+      "neutral": "Grey",
+      "teal": "Teal",
+      "blue": "Blue",
+      "green": "Green",
+      "amber": "Amber",
+      "red": "Red",
+      "purple": "Purple"
+    },
+    "optionCard": {
+      "use": "Use"
+    },
+    "schedule": {
+      "label": "Schedule",
+      "cadence": "Cadence",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "weekdays": "Weekdays",
+      "monthDay": "Day of month",
+      "startDate": "Start date",
+      "nextRuns": "Next runs",
+      "previewEmpty": "Pick a start date to preview runs."
+    },
+    "capacity": {
+      "title": "Capacity",
+      "committed": "{committed} committed",
+      "average": "{velocity} average",
+      "overCapacity": "Over capacity",
+      "noVelocity": "No velocity yet"
+    },
+    "headingAnchor": {
+      "copyLink": "Copy link to this heading"
+    },
+    "rowTone": {
+      "legend": "Row colours",
+      "overdue": "Overdue",
+      "dueSoon": "Due soon",
+      "unassigned": "Unassigned",
+      "blocked": "Blocked"
+    },
+    "perItem": {
+      "empty": "No results yet.",
+      "loading": "Working…",
+      "summary": "{success} succeeded · {failed} failed",
+      "retryFailed": "Retry failed",
+      "skipped": "Skipped"
+    },
+    "snooze": {
+      "trigger": "Snooze",
+      "title": "Snooze until",
+      "laterToday": "Later today",
+      "tomorrow": "Tomorrow",
+      "nextWeek": "Next week",
+      "custom": "Custom date",
+      "apply": "Snooze"
+    },
+    "savedView": {
+      "trigger": "Views",
+      "saveCurrent": "Save current view",
+      "rename": "Rename",
+      "setDefault": "Set as default",
+      "delete": "Delete view",
+      "defaultBadge": "Default",
+      "empty": "No saved views yet."
+    },
+    "display": {
+      "trigger": "Display",
+      "title": "Display options",
+      "sort": "Sort",
+      "group": "Group",
+      "columns": "Columns",
+      "cardFields": "Card fields",
+      "none": "None"
+    },
+    "review": {
+      "accept": "Accept",
+      "decline": "Decline",
+      "duplicate": "Mark duplicate",
+      "snooze": "Snooze",
+      "acceptHint": "Accept issue",
+      "declineHint": "Decline issue",
+      "duplicateHint": "Mark duplicate issue",
+      "snoozeHint": "Snooze issue"
+    },
+    "checklist": {
+      "title": "Checklist",
+      "addPlaceholder": "Add an item…",
+      "add": "Add item",
+      "empty": "No checklist items yet.",
+      "remove": "Remove item",
+      "moveUp": "Move item up",
+      "moveDown": "Move item down",
+      "progress": "{done} of {total} done",
+      "edit": "Edit item"
+    },
+    "fieldMapping": {
+      "title": "Field mapping",
+      "source": "Source field",
+      "target": "Target field",
+      "unmapped": "Unmapped",
+      "warning": "This field is not mapped yet.",
+      "empty": "No fields to map.",
+      "dryRun": "Dry-run summary"
+    },
+    "transition": {
+      "title": "Allowed transitions",
+      "from": "From",
+      "to": "To",
+      "requiredField": "Required field",
+      "empty": "No statuses yet.",
+      "cellAria": "Allow {from} to {to}"
+    },
+    "condition": {
+      "title": "Conditions",
+      "actionsTitle": "Actions",
+      "field": "Field",
+      "operator": "Operator",
+      "value": "Value",
+      "addCondition": "Add condition",
+      "addAction": "Add action",
+      "removeRow": "Remove row",
+      "dryRun": "Dry run",
+      "emptyConditions": "No conditions. Add one to narrow the match.",
+      "emptyActions": "No actions yet.",
+      "matched": "{matched} of {total} match",
+      "equals": "is",
+      "notEquals": "is not",
+      "contains": "contains",
+      "before": "is before",
+      "after": "is after"
+    },
+    "setDiff": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed",
+      "noChanges": "No changes between these snapshots.",
+      "emptyGroup": "Nothing here."
+    },
+    "verification": {
+      "verified": "Verified",
+      "reviewDue": "Review due",
+      "stale": "Stale",
+      "unverified": "Unverified",
+      "owner": "Owner",
+      "checkedY": "Checked {date}"
+    },
+    "dev": {
+      "title": "Development",
+      "empty": "No development activity linked yet.",
+      "loading": "Loading development activity…",
+      "error": "Development activity couldn't be loaded.",
+      "branch": "Branch",
+      "pr": "Pull request",
+      "mr": "Merge request",
+      "commit": "Commit",
+      "deployment": "Deployment",
+      "open": "Open"
+    },
+    "health": {
+      "onTrack": "On track",
+      "atRisk": "At risk",
+      "offTrack": "Off track"
+    },
+    "calendar": {
+      "today": "Today",
+      "more": "{count} more",
+      "entryCount": "{count, plural, one {# issue} other {# issues}}",
+      "agendaEmpty": "Nothing scheduled this day"
+    },
+    "editableCell": {
+      "edit": "Edit cell",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "wip": {
+      "label": "{count}/{limit}",
+      "overLimitAria": "{count} items, limit {limit} exceeded",
+      "withinLimitAria": "{count} items, limit {limit}"
+    },
+    "query": {
+      "label": "Search query",
+      "suggestions": "Suggestions",
+      "clear": "Clear query"
+    },
+    "setup": {
+      "title": "Get started",
+      "empty": "All set. Nothing left to do here.",
+      "progress": "{done} of {total} done"
+    },
+    "watch": {
+      "watchPage": "Watch page",
+      "watchSpace": "Watch space",
+      "watchingPage": "Watching page",
+      "watchingSpace": "Watching space"
+    },
+    "template": {
+      "issueKind": "Issue templates",
+      "wikiKind": "Wiki templates",
+      "saveAsTemplate": "Save as template"
+    },
+    "members": {
+      "primaryLead": "Primary lead",
+      "lead": "Lead",
+      "leadsToReview": "Lead roles to review",
+      "leadsToReviewBody": "These people hold the lead role but are not the primary lead. Review whether each should stay a lead.",
+      "bulkAdd": "Bulk add"
+    },
+    "outline": {
+      "empty": "No headings on this page yet."
+    },
+    "notificationAction": {
+      "snooze": "Snooze",
+      "archive": "Archive",
+      "done": "Mark done",
+      "live": "Live",
+      "connecting": "Connecting…"
+    },
+    "partial": {
+      "partialHistory": "Partial history"
+    },
+    "createFields": {
+      "status": "Status",
+      "dueDate": "Due date",
+      "release": "Release",
+      "component": "Component",
+      "watchers": "Watchers"
+    },
+    "noAccess": {
+      "requestAccess": "Request access",
+      "requestPending": "Request pending",
+      "requested": "Your request was sent to a project lead."
+    },
+    "samples": {
+      "longSecretTitle": "A very long webhook secret that keeps going and going for the showcase demo",
+      "eventCreated": "Webhook delivered",
+      "eventFailed": "Delivery failed",
+      "eventDetail": "POST /api/integrations/github returned 503. This delivery will be retried with backoff.",
+      "retrying": "Retrying",
+      "failed": "Failed",
+      "delivered": "Delivered",
+      "longEventTitle": "A deliberately long event title that should truncate gracefully in a narrow panel without breaking the layout of the history list at all",
+      "issueOne": "Fix login redirect loop",
+      "issueTwo": "A very long issue title about session expiry handling that wraps onto a second line in the review queue",
+      "issueThree": "Update onboarding copy",
+      "pageTitle": "Onboarding guide",
+      "spaceName": "Engineering handbook",
+      "recipeOne": "Auto-assign to creator",
+      "recipeOneDesc": "New issues go to the person who created them.",
+      "recipeTwo": "Nudge stale items",
+      "recipeTwoDesc": "Comment when an issue sits untouched for a week.",
+      "recipeThree": "Due-soon alert",
+      "recipeThreeDesc": "Notify the assignee a day before the due date.",
+      "capture": "Capture login errors",
+      "captureDesc": "Create a triage issue for each new error fingerprint.",
+      "checklistOne": "Write the release notes",
+      "checklistTwo": "No regressions in the smoke suite",
+      "checklistThree": "Update the changelog and announce",
+      "mappingSource": "Assignee email",
+      "mappingSourceTwo": "Severity",
+      "dryRunSummary": "3 of 4 fields mapped. 1 field needs attention before import.",
+      "statusUpdate": "Checkout cleanup is nearly done. Remaining risk is the payment provider sandbox, which we are verifying with the vendor this week.",
+      "heading": "Getting set up",
+      "viewBacklog": "My backlog",
+      "viewBoard": "Sprint board",
+      "labelBug": "bug",
+      "labelFeature": "feature",
+      "leadReviewName": "Rafi Sayed",
+      "branchName": "ana/ENG-42-session-fix",
+      "prTitle": "ENG-42 Fix session redirect loop",
+      "commitLabel": "a1b2c3d",
+      "deployLabel": "v1.2.0 to production",
+      "queryHint": "Try status:done assignee:Ana",
+      "oldTitle": "Old"
+    },
+    "showcase": {
+      "secretLogCounts": "Wave 0 — secrets, event log, result counts",
+      "watchersLabels": "Wave 0 — watchers and label colours",
+      "optionsScheduleCapacity": "Wave 0 — option cards, schedule, capacity",
+      "headingRowTone": "Wave 0 — heading anchors and row tones",
+      "resultsSnooze": "Wave 0 — per-item results and snooze",
+      "savedDisplayReview": "Wave 0 — saved views, display options, review queue",
+      "checklistMapping": "Wave 0 — checklist and field mapping",
+      "transitionCondition": "Wave 0 — transition matrix and condition builder",
+      "diffVerificationDev": "Wave 0 — set diff, verification, development links",
+      "healthCalendarEditable": "Wave 0 — health, month calendar, editable cells",
+      "wipQuerySetup": "Wave 0 — WIP limits, query input, setup checklist",
+      "extensions": "Wave 0 — extensions to existing components",
+      "newItem": "New item",
+      "stepProfile": "Create your workspace profile",
+      "stepProject": "Create your first project",
+      "stepInvite": "Invite a teammate",
+      "stepIssue": "Create your first issue",
+      "stepWiki": "Publish a wiki page"
+    }
+  },
+  "triage": {
+    "title": "Triage",
+    "meta": "{count, plural, one {# waiting} other {# waiting}}",
+    "offNote": "Triage intake is off for this project — new API issues go straight to the board. Waiting items below still need a decision.",
+    "empty": "Queue clear. New API issues will appear here first.",
+    "snoozedCount": "{count} snoozed",
+    "accept": "Accept",
+    "decline": "Decline",
+    "declineTitle": "Decline this issue?",
+    "declineBody": "{key} will be archived. You can restore it from the trash.",
+    "merge": "Merge as duplicate",
+    "mergeSearch": "Search for the existing issue",
+    "keysHint": "Keys: 1 accept · 2 decline · 3 merge · H snooze",
+    "accepted": "Accepted",
+    "declined": "Declined",
+    "merged": "Merged as duplicate",
+    "snoozed": "Snoozed",
+    "openIssues": "Issues"
   }
 }

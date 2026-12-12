@@ -22,6 +22,8 @@ type SortableBoardCardProps = {
   assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
   blocked?: boolean;
   selected?: boolean;
+  /** Checklist rollup chip (B11), rendered when total > 0. */
+  checklist?: { done: number; total: number };
   /** Render the card in a DragOverlay: no sortable registration, just the floating face. */
   isOverlay?: boolean;
   onSelect?: () => void;
@@ -41,6 +43,7 @@ function BoardCardFace({
   assignee,
   blocked,
   selected,
+  checklist,
   isOverlay,
   onSelect,
   className,
@@ -59,6 +62,7 @@ function BoardCardFace({
       assignee={assignee}
       blocked={blocked}
       selected={selected}
+      checklist={checklist}
       onClick={onSelect}
       className={cn(isOverlay && "cursor-grabbing shadow-md ring-1 ring-ring/30", className)}
     />

@@ -5,11 +5,12 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { localeCookie } from "@/i18n/config";
 import type { ActionResult } from "@/lib/action-result";
+import { rotateFeedToken } from "@/lib/feeds/service";
 import * as service from "@/lib/preferences/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 const preferenceSchema = z.object({
-  type: z.enum(["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented"]),
+  type: z.enum(["assigned", "mentioned", "replied", "commented", "status_changed", "page_commented", "due_soon", "role_changed"]),
   channel: z.enum(["inApp", "email"]),
   enabled: z.boolean(),
 });
@@ -68,6 +69,15 @@ export async function updateDigestAction(input: unknown): Promise<ActionResult<n
     await service.updateDigest(ctx, data.digest);
     revalidatePath("/account/notifications");
     return null;
+  });
+}
+
+/** Rotates the caller's calendar feed token; the plaintext returns once and the old link dies immediately. */
+export async function rotateFeedTokenAction(): Promise<ActionResult<{ token: string }>> {
+  return runAction(async () => {
+    const ctx = await requireCtx();
+    const token = await rotateFeedToken(ctx);
+    return { token };
   });
 }
 
