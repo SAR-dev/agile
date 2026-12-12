@@ -20,7 +20,7 @@ import { formatDateTime } from "@/lib/format/date";
 import type { CreatedEndpoint, IntegrationEndpointView } from "@/lib/integrations/endpoints";
 import type { IntegrationProvider } from "@/lib/integrations/providers";
 
-const PROVIDERS: IntegrationProvider[] = ["github", "gitlab", "gitea", "forgejo"];
+const PROVIDERS: IntegrationProvider[] = ["github", "gitlab", "gitea", "forgejo", "generic"];
 
 /** Inbound webhook endpoints (G2): create with show-once secret, rotate, enable/disable, delete. */
 export function IntegrationEndpointsClient({ slug, initial }: { slug: string; initial: IntegrationEndpointView[] }) {

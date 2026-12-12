@@ -666,7 +666,7 @@
     "ruleTrigger": "トリガー",
     "ruleConditions": "条件（JSON配列）",
     "ruleActions": "アクション（JSON配列）",
-    "ruleHelp": "条件はトリガー発生時に課題に対してチェックされます（すべて一致が必要）。アクション値: set_status はステータスキー、set_field は フィールド:値（例 priority:high）、assign はユーザーIDまたは reporter、add_comment はコメント本文、call_webhook はイベント名を取ります。期日ルールには dueWithinDays 条件を追加できます。ドライランは実行せずに現在の課題で条件のみを確認します。",
+    "ruleHelp": "条件はトリガー発生時に課題に対してチェックされます（すべて一致が必要）。アクション値: set_status はステータスキー、set_field は フィールド:値（例 priority:high）、assign はユーザーIDまたは reporter、add_comment はコメント本文、call_webhook はイベント名を取ります。期日ルールには dueWithinDays 条件を追加できます。ドライランは実行せずに現在の課題で条件のみを確認します。 webhook.received ルール（generic エンドポイント）はペイロードのキーを条件フィールドとして照合します。課題へのアクションにはペイロードに issueKey が必要です。",
     "addRule": "ルールを作成",
     "ruleCreated": "ルールを作成しました",
     "ruleInvalidJson": "条件またはアクションのJSONが無効です",

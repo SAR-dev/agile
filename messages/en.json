@@ -666,7 +666,7 @@
     "ruleTrigger": "Trigger",
     "ruleConditions": "Conditions (JSON array)",
     "ruleActions": "Actions (JSON array)",
-    "ruleHelp": "Conditions are checked against the issue when the trigger fires (all must match). Action values: set_status takes a status key; set_field takes field:value (for example priority:high); assign takes a user id or reporter; add_comment takes the comment text; call_webhook takes the event name. Due-date rules may add a dueWithinDays condition. Dry run checks conditions against current issues without running anything.",
+    "ruleHelp": "Conditions are checked against the issue when the trigger fires (all must match). Action values: set_status takes a status key; set_field takes field:value (for example priority:high); assign takes a user id or reporter; add_comment takes the comment text; call_webhook takes the event name. Due-date rules may add a dueWithinDays condition. Dry run checks conditions against current issues without running anything. webhook.received rules (from generic endpoints) match condition fields against payload keys; issue actions need an issueKey in the payload.",
     "addRule": "Create rule",
     "ruleCreated": "Rule created",
     "ruleInvalidJson": "Invalid JSON in conditions or actions",

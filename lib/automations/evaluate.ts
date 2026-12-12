@@ -18,6 +18,7 @@ export const AUTOMATION_TRIGGERS = [
   "pr.merged",
   "pr.closed",
   "pr.checks_failed",
+  "webhook.received",
 ] as const;
 export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 
@@ -40,6 +41,8 @@ export type EvaluableIssue = {
   labelIds: string[];
   /** Custom field values by field key. */
   custom: Record<string, unknown>;
+  /** Extra payload fields (generic webhooks, G9): condition fields fall back to these. */
+  [key: string]: unknown;
 };
 
 function fieldValue(issue: EvaluableIssue, field: string): unknown {
@@ -54,7 +57,8 @@ function fieldValue(issue: EvaluableIssue, field: string): unknown {
   if (field === "releaseId" || field === "release") return issue.releaseId;
   if (field === "componentId" || field === "component") return issue.componentId;
   if (field === "dueDate" || field === "due") return issue.dueDate;
-  return undefined;
+  // Generic webhook payloads (G9): condition fields read payload keys.
+  return issue[field];
 }
 
 function equals(left: unknown, right: unknown): boolean {

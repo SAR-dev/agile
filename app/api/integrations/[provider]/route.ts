@@ -1,8 +1,11 @@
 import { db } from "@/db/index";
 import { webhookReceipts } from "@/db/schema/api";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { upsertDevLink } from "@/lib/devlinks/service";
+import { RateLimitError } from "@/lib/errors";
 import { dispatchDevLinkTriggers } from "@/lib/integrations/dispatch";
 import { decryptedEndpointSecret, enabledEndpointsForProvider, touchIntegrationEndpoint } from "@/lib/integrations/endpoints";
+import { dispatchGenericWebhook, parseGenericPayload } from "@/lib/integrations/generic";
 import { normalizeEvent } from "@/lib/integrations/normalize";
 import { isIntegrationProvider } from "@/lib/integrations/providers";
 import { deliveryIdFor, signatureMatches } from "@/lib/integrations/verify";
@@ -60,6 +63,23 @@ export async function POST(request: Request, { params }: RouteContext) {
     }
   }
   await touchIntegrationEndpoint(endpoint.id);
+
+  if (provider === "generic") {
+    try {
+      await checkRateLimit(`webhook:${endpoint.id}`, 300, 60_000);
+    } catch (error) {
+      if (error instanceof RateLimitError) return Response.json({ error: "Rate limited" }, { status: 429 });
+      throw error;
+    }
+    const generic = parseGenericPayload(payload);
+    if (!generic) return Response.json({ ok: true, ignored: true });
+    const { matched } = await dispatchGenericWebhook({
+      workspaceId: endpoint.workspaceId,
+      actorUserId: endpoint.createdBy,
+      payload: generic,
+    });
+    return Response.json({ ok: true, matched });
+  }
 
   const event = normalizeEvent(provider, payload);
   if (!event) {
