@@ -331,6 +331,19 @@ actions report per-item results, and saved views round-trip every filter.
 
 ## Wave 4 — Planning rigour (S–M to M)
 
+**Status: complete and verified** (2026-12-12, `03b75d2`). B11 checklists
+with card/list rollup (`2a93006`), B3 issue templates (`498a990`), B4
+recurring issues on a schedule trigger (`12e8089`), A12b move-issue (`5b3e59a`),
+D2 status transition rules with required fields (`615043e`), D3 manual custom
+actions (`03dc099`), D4 baselines (`7698e28`), D5 project templates
+(`7ae98e7`) and A11b structured automation pickers + dry-run + run history
+(`03b75d2`), plus a screenshot-route registration fix (`f660cea`). Migrations
+`0045`–`0051` additive (checklist items, issue templates, automation schedule
+run timestamps, status transitions, baselines, project templates, automation
+runs). Biome/tsc/i18n clean, 832 Vitest tests green, build compiled, targeted
+Playwright (board-dnd, palette, sprint-cycle) green; each item browser-verified
+where UI changed.
+
 Richer issue structure and workflow control. Depends on Waves 1–3 only.
 
 **Done when:** teams can template, schedule, constrain and snapshot their
