@@ -1,11 +1,16 @@
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { comments } from "@/db/schema/comments";
+import { issueTypes as IT, statuses as ST } from "@/db/schema/workspaces";
 import { listCustomActions, runCustomAction } from "@/lib/automations/custom-actions";
 import { createRule, updateRule } from "@/lib/automations/service";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { create } from "@/lib/issues/create";
+import { getByKey } from "@/lib/issues/read-model";
 import type { Ctx } from "@/lib/permissions/can";
+import { ensureDefaultStatuses } from "@/lib/workspaces/statuses";
+import { setTransitions } from "@/lib/workspaces/transitions";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -75,5 +80,32 @@ describe("custom actions (D3)", () => {
     const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
     await expect(runCustomAction(outsiderCtx, s.workspace.id, bug.key, s.triageRule.id)).rejects.toBeInstanceOf(NotFoundError);
     await expect(listCustomActions(outsiderCtx, s.workspace.id, bug.key)).rejects.toBeInstanceOf(NotFoundError);
+  });
+  it("fails loudly when the action set is blocked (e.g. by a status transition rule)", async () => {
+    const s = await setup();
+    await ensureDefaultStatuses(s.workspace.id);
+    const idOf = async (table: typeof ST | typeof IT, key: string) => {
+      const column = table === ST ? ST.key : IT.key;
+      const [row] = await db
+        .select({ id: table.id })
+        .from(table)
+        .where(and(eq(table.workspaceId, s.workspace.id), eq(column, key)))
+        .limit(1);
+      if (!row) throw new Error(`missing ${key}`);
+      return row.id;
+    };
+    const finish = await createRule(s.ownerCtx, s.workspace.id, {
+      name: "Finish now",
+      trigger: "manual",
+      conditions: [],
+      actions: [{ type: "set_status", status: "done" }],
+    });
+    const bug = await create(s.memberCtx, s.workspace.id, { projectKey: "ENG", title: "Blocked", type: "bug" });
+    await setTransitions(s.ownerCtx, s.workspace.id, await idOf(IT, "bug"), [
+      { fromStatusId: await idOf(ST, "todo"), toStatusId: await idOf(ST, "in_progress") },
+    ]);
+
+    await expect(runCustomAction(s.memberCtx, s.workspace.id, bug.key, finish.id)).rejects.toBeInstanceOf(ValidationError);
+    expect((await getByKey(s.ownerCtx, s.workspace.id, bug.key)).status).not.toBe("done");
   });
 });

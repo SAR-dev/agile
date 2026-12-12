@@ -182,7 +182,7 @@ export async function create(
     // Project templates (D5): clone the template's structure in the same tx,
     // so an unknown template_id leaves no half-created project behind.
     if (input.templateId) {
-      await applyProjectTemplate(tx, workspaceId, created.id, input.templateId, ctx.userId);
+      await applyProjectTemplate(tx, workspaceId, created.id, input.templateId);
     }
     return created;
   });

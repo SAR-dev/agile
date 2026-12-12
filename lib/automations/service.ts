@@ -218,9 +218,11 @@ export async function updateRule(
   const nextConditions = input.conditions !== undefined ? normalizeConditions(input.conditions) : (row.conditions as Condition[]);
   const nextActions = input.actions !== undefined ? normalizeActions(input.actions) : (row.actions as AutomationAction[]);
   await validateScheduleShape(workspaceId, nextTrigger, nextConditions, nextActions);
-  // Editing the schedule (or switching to/from it) recomputes the next run
-  // from now; a plain enable/name edit leaves the claimed cadence untouched.
-  const scheduleTouched = input.trigger !== undefined || input.conditions !== undefined;
+  // Editing the schedule, switching to/from it, or resuming a paused rule
+  // recomputes the next run from now (a resumed rule must not back-fill the
+  // days it was paused); a plain name edit leaves the claimed cadence alone.
+  const resuming = input.enabled === true && !row.enabled;
+  const scheduleTouched = input.trigger !== undefined || input.conditions !== undefined || resuming;
   const nextRunPatch =
     nextTrigger === "schedule"
       ? scheduleTouched

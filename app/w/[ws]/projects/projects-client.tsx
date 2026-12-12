@@ -301,7 +301,6 @@ export function ProjectsClient({
                     labels: template.labelCount,
                     components: template.componentCount,
                     releases: template.releaseCount,
-                    spaces: template.spaceCount,
                   })}
                 </span>
                 {role === "owner" ? (

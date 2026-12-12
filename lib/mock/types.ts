@@ -216,7 +216,6 @@ export interface ProjectTemplate {
   labelCount: number;
   componentCount: number;
   releaseCount: number;
-  spaceCount: number;
   createdAt: string;
 }
 

@@ -174,7 +174,6 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     labelCount: 3,
     componentCount: 2,
     releaseCount: 1,
-    spaceCount: 1,
     createdAt: "2026-11-20T09:00:00Z",
   },
 ];

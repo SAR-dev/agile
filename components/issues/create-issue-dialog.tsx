@@ -134,6 +134,8 @@ function CreateIssueDialog({
   const NO_TEMPLATE = "__none__";
   const [templateId, setTemplateId] = React.useState(NO_TEMPLATE);
   const templateTouched = React.useRef(false);
+  /** Id of a per-type default that applied itself, so it can be dropped again when the type changes. */
+  const templateAuto = React.useRef<string | null>(null);
   const applyTemplate = React.useCallback(
     (nextTemplateId: string) => {
       setTemplateId(nextTemplateId);
@@ -144,14 +146,26 @@ function CreateIssueDialog({
     },
     [options.templates, form],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset whenever the dialog (re)opens or the project changes
   React.useEffect(() => {
     templateTouched.current = false;
+    templateAuto.current = null;
     setTemplateId(NO_TEMPLATE);
   }, [isOpen, key]);
   React.useEffect(() => {
     if (!isOpen || templateTouched.current) return;
     const fallback = options.templates.find((template) => template.isDefault && template.typeKey === type);
-    if (fallback && fallback.id !== templateId) applyTemplate(fallback.id);
+    if (fallback) {
+      if (fallback.id !== templateId) {
+        templateAuto.current = fallback.id;
+        applyTemplate(fallback.id);
+      }
+    } else if (templateAuto.current !== null && templateAuto.current === templateId) {
+      // The type changed to one without a default: an auto-applied template of
+      // the previous type must not keep merging its checklist/subtasks in.
+      templateAuto.current = null;
+      setTemplateId(NO_TEMPLATE);
+    }
   }, [isOpen, options.templates, type, templateId, applyTemplate]);
 
   // Default the status picker to the first workspace status once options load

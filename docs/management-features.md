@@ -344,6 +344,16 @@ runs). Biome/tsc/i18n clean, 832 Vitest tests green, build compiled, targeted
 Playwright (board-dnd, palette, sprint-cycle) green; each item browser-verified
 where UI changed.
 
+Review patch (2026-12-12): resuming a paused recurring rule now restarts its
+cadence instead of back-filling the paused days (B4); a manual custom action
+whose steps are blocked (e.g. by a D2 transition rule) now fails with the
+reason instead of reporting success (D3); the create dialog drops an
+auto-applied per-type default template when the type changes to one without a
+default (B3) and its reset effect passes biome. Project templates (D5) no
+longer carry wiki spaces: like Jira project templates they copy project
+configuration only, and spaces stay workspace-owned and are created separately
+(legacy template rows keep a `spaces` key that is now ignored; no migration).
+
 Richer issue structure and workflow control. Depends on Waves 1–3 only.
 
 **Done when:** teams can template, schedule, constrain and snapshot their

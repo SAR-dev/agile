@@ -43,6 +43,14 @@ export async function runCustomAction(ctx: Ctx, workspaceId: string, key: string
   const rules = await availableRules(workspaceId, detail);
   const rule = rules.find((candidate) => candidate.id === ruleId);
   if (!rule) throw new ValidationError("This action is not available for this issue", { ruleId: "invalid" });
-  await executeRuleActions(workspaceId, rule, detail, "manual");
+  const outcomes = await executeRuleActions(workspaceId, rule, detail, "manual");
+  // The engine never throws; without this the person would see a success
+  // toast for a blocked step (transition rules, validation, a missing field).
+  const failed = outcomes.filter((outcome) => !outcome.ok);
+  if (failed.length > 0) {
+    const reason = failed[0]?.error ?? "the action could not be applied";
+    const prefix = failed.length === outcomes.length ? "" : `${outcomes.length - failed.length} of ${outcomes.length} steps applied; `;
+    throw new ValidationError(`${prefix}${reason}`, { ruleId: "action_failed" });
+  }
   return getByKey(ctx, workspaceId, key);
 }

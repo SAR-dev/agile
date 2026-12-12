@@ -50,7 +50,7 @@ describe("project templates (D5)", () => {
     const s = await setup();
     await seedSource(s);
     const template = await createProjectTemplate(s.ownerCtx, s.workspace.id, "Standard", "ENG");
-    expect(template).toMatchObject({ name: "Standard", fieldCount: 1, labelCount: 1, componentCount: 1, releaseCount: 1, spaceCount: 1 });
+    expect(template).toMatchObject({ name: "Standard", fieldCount: 1, labelCount: 1, componentCount: 1, releaseCount: 1 });
 
     const created = await create(s.ownerCtx, s.workspace.id, { key: "NEW", name: "NewCo", templateId: template.id });
     const fields = await db.select().from(PF).where(eq(PF.projectId, created.id));
@@ -62,21 +62,18 @@ describe("project templates (D5)", () => {
     ]);
     // Released releases are not part of the skeleton.
     expect((await db.select().from(PR).where(eq(PR.projectId, created.id))).map((row) => row.name)).toEqual(["v1.0"]);
-    // DOCS already exists in the workspace: skipped, not duplicated.
+    // Wiki spaces are not part of a project template.
     expect(await db.select().from(SP).where(eq(SP.workspaceId, s.workspace.id))).toHaveLength(1);
   });
 
-  it("creates a missing space from the template, once", async () => {
+  it("never creates or recreates wiki spaces from a template", async () => {
     const s = await setup();
     await seedSource(s);
     const template = await createProjectTemplate(s.ownerCtx, s.workspace.id, "Standard", "ENG");
     await db.delete(SP).where(eq(SP.key, "DOCS"));
 
     await create(s.ownerCtx, s.workspace.id, { key: "NW1", name: "One", templateId: template.id });
-    expect((await db.select().from(SP).where(eq(SP.workspaceId, s.workspace.id))).map((row) => row.key)).toEqual(["DOCS"]);
-
-    await create(s.ownerCtx, s.workspace.id, { key: "NW2", name: "Two", templateId: template.id });
-    expect(await db.select().from(SP).where(eq(SP.workspaceId, s.workspace.id))).toHaveLength(1);
+    expect(await db.select().from(SP).where(eq(SP.workspaceId, s.workspace.id))).toEqual([]);
   });
 
   it("rolls back project creation for an unknown template and guards management", async () => {

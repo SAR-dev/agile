@@ -8,7 +8,6 @@ import {
   type ProjectTemplateStructure,
   projectTemplates as PT,
 } from "@/db/schema/projects";
-import { spaces as SP } from "@/db/schema/wiki";
 import { memberships as M } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -19,7 +18,7 @@ import { rankBetween } from "@/lib/rank";
 
 /**
  * Project templates (D5): workspace-owned snapshots of a project's structure
- * (custom fields, labels, components, release skeleton, wiki spaces) applied
+ * (custom fields, labels, components, release skeleton) applied
  * when a new project is created from the template. Owners manage templates;
  * snapshotting a project needs project:update on the source (lead or owner).
  */
@@ -30,7 +29,6 @@ export type ProjectTemplateView = {
   labelCount: number;
   componentCount: number;
   releaseCount: number;
-  spaceCount: number;
   createdAt: string;
 };
 
@@ -44,13 +42,12 @@ function toView(row: TemplateRow): ProjectTemplateView {
     labelCount: row.structure.labels.length,
     componentCount: row.structure.components.length,
     releaseCount: row.structure.releases.length,
-    spaceCount: row.structure.spaces.length,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-async function snapshotStructure(workspaceId: string, projectId: string): Promise<ProjectTemplateStructure> {
-  const [fields, labels, components, releases, spaces] = await Promise.all([
+async function snapshotStructure(projectId: string): Promise<ProjectTemplateStructure> {
+  const [fields, labels, components, releases] = await Promise.all([
     db
       .select({ key: PF.key, label: PF.label, kind: PF.kind, required: PF.required, options: PF.options })
       .from(PF)
@@ -63,18 +60,12 @@ async function snapshotStructure(workspaceId: string, projectId: string): Promis
       .from(PR)
       .where(and(eq(PR.projectId, projectId), inArray(PR.state, ["planned", "active"])))
       .orderBy(sql`${PR.startDate} ASC NULLS LAST`, asc(PR.name)),
-    db
-      .select({ key: SP.key, name: SP.name, description: SP.description, defaultAccess: SP.defaultAccess })
-      .from(SP)
-      .where(and(eq(SP.workspaceId, workspaceId), isNull(SP.archivedAt)))
-      .orderBy(asc(SP.key)),
   ]);
   return {
     fields: fields.map((field) => ({ ...field, kind: field.kind, options: field.options ?? null })),
     labels,
     components,
     releases: releases.map((release) => ({ ...release, state: release.state })),
-    spaces: spaces.map((space) => ({ ...space, defaultAccess: space.defaultAccess })),
   };
 }
 
@@ -97,7 +88,7 @@ export async function createProjectTemplate(
       .limit(1),
   );
   if (clash) throw new ValidationError("A project template with this name already exists", { name: "taken" });
-  const structure = await snapshotStructure(workspaceId, source.id);
+  const structure = await snapshotStructure(source.id);
   const [row] = await db.insert(PT).values({ workspaceId, name: trimmed, structure, createdBy: ctx.userId }).returning();
   if (!row) throw new ValidationError("Template could not be created");
   return toView(row);
@@ -123,15 +114,13 @@ export async function deleteProjectTemplate(ctx: Ctx, workspaceId: string, templ
 
 const FIELD_KINDS = ["text", "number", "select", "user", "date", "checkbox"] as const;
 const RELEASE_STATES = ["planned", "active"] as const;
-const SPACE_ACCESS = ["none", "view", "edit", "admin"] as const;
 
 /**
  * Applies a template's structure to a freshly created project inside the
  * caller's transaction (create()). Duplicates that already exist in the
- * target are skipped; spaces whose key is taken in the workspace (including
- * archived ones) are skipped rather than failing project creation.
+ * target are skipped. Wiki spaces are deliberately not part of a template.
  */
-export async function applyProjectTemplate(tx: Tx, workspaceId: string, projectId: string, templateId: string, actorId: string) {
+export async function applyProjectTemplate(tx: Tx, workspaceId: string, projectId: string, templateId: string) {
   const [template] = await tx
     .select({ structure: PT.structure })
     .from(PT)
@@ -191,22 +180,6 @@ export async function applyProjectTemplate(tx: Tx, workspaceId: string, projectI
       state: release.state as (typeof RELEASE_STATES)[number],
       startDate: release.startDate,
       releaseDate: release.releaseDate,
-    });
-  }
-
-  const existingSpaceKeys = new Set(
-    (await tx.select({ key: SP.key }).from(SP).where(eq(SP.workspaceId, workspaceId))).map((row) => row.key),
-  );
-  for (const space of structure.spaces) {
-    if (existingSpaceKeys.has(space.key)) continue;
-    if (!(SPACE_ACCESS as readonly string[]).includes(space.defaultAccess)) continue;
-    await tx.insert(SP).values({
-      workspaceId,
-      key: space.key,
-      name: space.name,
-      description: space.description,
-      defaultAccess: space.defaultAccess as (typeof SPACE_ACCESS)[number],
-      createdBy: actorId,
     });
   }
 }

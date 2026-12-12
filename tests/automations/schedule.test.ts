@@ -6,7 +6,7 @@ import { issues } from "@/db/schema/issues";
 import { issueTemplates } from "@/db/schema/projects";
 import { issueTypes as IT } from "@/db/schema/workspaces";
 import { parseSchedule, scanScheduledRules } from "@/lib/automations/schedule";
-import { createRecurringRule, createRule, listRecurringRules } from "@/lib/automations/service";
+import { createRecurringRule, createRule, listRecurringRules, updateRule } from "@/lib/automations/service";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { listIssues } from "@/lib/issues/read-model";
 import { createIssueTemplate } from "@/lib/issues/templates";
@@ -181,5 +181,23 @@ describe("recurring issues (B4)", () => {
     const [row] = await db.select().from(automationRules).where(eq(automationRules.id, rule.id));
     expect(row?.nextRunAt?.toISOString()).toBe("2026-01-12T00:00:00.000Z");
     expect(await db.select().from(issues)).toHaveLength(0);
+  });
+  it("resuming a paused rule restarts the cadence instead of back-filling the paused days", async () => {
+    const s = await setup();
+    const rule = await createRecurringRule(s.ownerCtx, s.workspace.id, "ENG", s.template.id, DAILY);
+    // The rule is stale: its claim sits far in the past, as it would after a long pause.
+    await db
+      .update(automationRules)
+      .set({ nextRunAt: new Date("2026-01-05T00:00:00Z") })
+      .where(eq(automationRules.id, rule.id));
+
+    await updateRule(s.ownerCtx, s.workspace.id, rule.id, { enabled: false });
+    const resumed = await updateRule(s.ownerCtx, s.workspace.id, rule.id, { enabled: true });
+
+    expect(resumed.nextRunAt).not.toBeNull();
+    expect(new Date(resumed.nextRunAt ?? 0).getTime()).toBeGreaterThanOrEqual(Date.now() - 86_400_000);
+    // Scanning well after the paused window creates nothing for the paused days.
+    expect(await scanScheduledRules(new Date("2026-01-20T12:00:00Z"))).toEqual({ fired: 0 });
+    expect(await titlesWith(s, "Recurring bug")).toEqual([]);
   });
 });

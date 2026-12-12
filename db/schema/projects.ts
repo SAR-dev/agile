@@ -128,14 +128,14 @@ export type ProjectTemplateStructure = {
   labels: { name: string; color: string }[];
   components: { name: string; leadId: string | null }[];
   releases: { name: string; state: string; startDate: string | null; releaseDate: string | null }[];
-  spaces: { key: string; name: string; description: string | null; defaultAccess: string }[];
 };
 
 /**
  * Workspace project templates (D5): a named snapshot of one project's
- * structure (fields, labels, components, release skeleton and workspace
- * spaces) applied when a new project is created from it. Spaces are
- * workspace-owned, so on apply a space is created only when its key is free.
+ * structure (fields, labels, components, release skeleton) applied when a new
+ * project is created from it. Like Jira project templates, it carries project
+ * configuration only: wiki spaces are workspace-owned and created separately,
+ * so legacy rows that still hold a `spaces` key have it ignored.
  */
 export const projectTemplates = pgTable(
   "project_templates",
