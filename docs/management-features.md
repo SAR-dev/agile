@@ -417,6 +417,15 @@ and people can follow pages they care about.
 
 ## Wave 6 — Roles (S–M to M)
 
+**Status: complete and verified** (2026-12-12, `5d65f09`). E4 role presets
+(open/core-team/stakeholders, derived labels, no schema change) (`f483439`)
+and E10 request-access flow (`5d65f09`). Migration `0055` additive
+(project access requests + two notification types). Biome/tsc/i18n clean,
+859 Vitest tests green, build compiled, targeted Playwright (board-dnd,
+palette, sprint-cycle, project-roles) green; each item browser-verified
+where UI changed. The D17 project-roles spec now expects the E10 access
+gate instead of a bare 404 for unlisted members.
+
 Make per-project access easier to manage at scale. Depends on Waves 1–3
 only (E1/E2 in Wave 1 are the base).
 

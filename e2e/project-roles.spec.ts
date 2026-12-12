@@ -33,11 +33,13 @@ test("D17: restricting a project to listed viewers hides it from unlisted member
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(key, { exact: true }).first()).toBeVisible();
 
-  // …but an unlisted member (viewer@example.test) gets a 404 and no listing.
+  // …but an unlisted member (viewer@example.test) gets the E10 access gate
+  // (request access) instead of the board, and no listing.
   await signInAs(context, baseURL ?? "http://localhost:4000", "viewer@example.test");
   await page.goto(`/w/demo/p/${key}/board`);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText("404")).toBeVisible();
+  await expect(page.getByText(/is restricted/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Request access" })).toBeVisible();
   await page.goto("/w/demo/projects");
   await page.waitForLoadState("networkidle");
   await expect(page.getByText(`Restricted ${stamp}`)).toHaveCount(0);
