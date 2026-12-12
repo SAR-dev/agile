@@ -1,20 +1,40 @@
 # Agile — Jira + wiki workspace
 
-A self-hosted, invitation-only workspace where teams plan work and keep their knowledge in one place. It is a lightweight alternative to combining a Jira-style issue tracker with a wiki, and you run it on your own server so your data stays with you.
+Agile is a self-hosted, invitation-only workspace where your team plans work
+and keeps its knowledge in one place. Think of a Jira-style issue tracker and
+a wiki in a single app, running on your own server so your data stays with
+you.
 
 ## What it does
 
-- **Issues and projects.** Create tasks, bugs and stories, assign them, comment, attach files and link related work.
-- **Boards, backlog and sprints.** Plan sprints, drag cards between To do, In progress and Done, and review sprint reports with a burndown chart.
-- **Wiki.** Write pages in shared spaces with version history, inline comments and links to issues.
-- **Search and notifications.** Find issues and pages quickly (`⌘K`), and get notified about mentions, assignments and replies, in the app and by email.
-- **AI assistance (bring your own server).** Connect an OpenAI-compatible AI server per workspace to draft issue descriptions; the API key is encrypted at rest.
-- **English and Japanese.** The interface, emails and error messages are translated; what people write is never translated.
-- **Controlled access.** There is no public sign-up. People join by invitation, sign in with an emailed code, and system admins can enable two-factor authentication.
-- **System admin area.** Operators manage users, workspaces, storage limits and site-wide announcements.
-- **Installable.** The app can be installed on a computer or phone like a native app. It still needs an internet connection.
+- **Issues and projects.** Create tasks, bugs and stories, assign them,
+  comment, attach files and link related work.
+- **Boards, backlog and sprints.** Plan sprints, drag cards between To do, In
+  progress and Done, and review sprint reports with a burndown chart.
+- **Wiki.** Write pages in shared spaces with version history, inline
+  comments and links to issues.
+- **Search and notifications.** Find issues and pages quickly (`⌘K`), and get
+  notified about mentions, assignments and replies, in the app and by email.
+- **Dev-tool integrations.** Link pull requests and branches from GitHub,
+  GitLab, Gitea or Forgejo to issues, and send notifications to Slack, Discord
+  or Teams.
+- **AI assistance (bring your own server).** Connect an OpenAI-compatible AI
+  server per workspace to draft issue descriptions; the API key is encrypted
+  at rest.
+- **English and Japanese.** The interface, emails and error messages are
+  translated; what people write is never translated.
+- **Controlled access.** There is no public sign-up. People join by
+  invitation, sign in with an emailed code, and can turn on two-factor
+  authentication; system admins manage the instance.
+- **System admin area.** Operators manage users, workspaces, storage limits
+  and site-wide announcements.
+- **Installable.** The app can be installed on a computer or phone like a
+  native app. It still needs an internet connection.
 
-Signed-out visitors see a public overview page at `/`; signed-in users go straight to their workspaces. The look and feel follows the Warm Paper design system (`/showcase` is the component catalogue). New to the terminology? See `docs/glossary.md`.
+Signed-out visitors see a public overview page at `/`; signed-in users go
+straight to their workspaces. The look and feel follows the Warm Paper design
+system (`/showcase` is the component catalogue). New to the terminology? See
+`docs/glossary.md`.
 
 ## Who should read what
 
@@ -27,7 +47,7 @@ Signed-out visitors see a public overview page at `/`; signed-in users go straig
 
 ## Quick start
 
-Requires Node 22+, pnpm 10 (`corepack enable`) and Docker. The fastest way to
+You need Node 22+, pnpm 10 (`corepack enable`) and Docker. The fastest way to
 a running app is the local Docker stack (step-by-step in
 [`docs/docker.md`](docs/docker.md), Part A):
 
@@ -53,11 +73,15 @@ pnpm build            # production build
 pnpm start            # serve the production build
 ```
 
-`pnpm test` expects the dedicated `app_test` database on the local Postgres container; CI creates it before running the suite.
+`pnpm test` expects the dedicated `app_test` database on the local Postgres
+container; CI creates it before running the suite.
 
 ## Data and mock fixtures
 
-All product screens read and write Postgres through server components, server actions and route handlers. The in-memory fixtures are only served by the read-only mock endpoint `/api/mock/[...path]` for demos and screenshot smoke tests — there is no separate mock-server process.
+All product screens read and write Postgres through server components,
+server actions and route handlers. The in-memory fixtures are only served by
+the read-only mock endpoint `/api/mock/[...path]` for demos and screenshot
+smoke tests — there is no separate mock-server process.
 
 ```bash
 # examples (with pnpm dev running):
@@ -116,36 +140,66 @@ All product screens read and write Postgres through server components, server ac
 # /api/mock/announcements
 ```
 
-Once seeded (`pnpm seed`, see above), the local workspace is `demo`, project `DEMO`, with three demo users: `owner@example.test` (workspace owner), and `member@example.test` and `viewer@example.test` (both ordinary members; "viewer" is only a name, not a separate role). Login is invitation-only with a six-digit email code; the local Mailpit catcher holds those emails.
+Once seeded (`pnpm seed`, see above), the local workspace is `demo`, project
+`DEMO`, with three demo users: `owner@example.test` (workspace owner), and
+`member@example.test` and `viewer@example.test` (both ordinary members;
+"viewer" is only a name, not a separate role). Login is invitation-only with
+a six-digit email code; the local Mailpit catcher holds those emails.
 
 ## Local services
 
-Postgres 16, RustFS (S3-compatible object store) and Mailpit run via Docker Compose. `scripts/dev-up.sh` creates development-only secrets and starts the stack with the `dev` profile. The full step-by-step for both the local stack and a production server (including loading the sample data, and what to do after the first launch) is in [`docs/docker.md`](docs/docker.md):
+Postgres 16, RustFS (S3-compatible object store) and Mailpit run via Docker
+Compose. `scripts/dev-up.sh` creates development-only secrets and starts the
+stack with the `dev` profile. The full step-by-step for both the local stack
+and a production server (including loading the sample data, and what to do
+after the first launch) is in [`docs/docker.md`](docs/docker.md):
 
 ```bash
 bash scripts/dev-up.sh
 # Mailpit UI: http://localhost:11125
 ```
 
-To run the app directly against local containers instead, `lib/env.ts` defaults to Postgres on `localhost:55432` and SMTP on `localhost:11025`. Apply migrations and seed demo data with `pnpm migrate` and `pnpm seed`.
+To run the app directly against local containers instead, `lib/env.ts`
+defaults to Postgres on `localhost:55432` and SMTP on `localhost:11025`.
+Apply migrations and seed demo data with `pnpm migrate` and `pnpm seed`.
 
 ## Screenshots
 
-Capture the documented member/account/auth/sprint/wiki routes (desktop, 1280x900) with a deterministic seeded session:
+Capture the documented member/account/auth/sprint/wiki routes (desktop,
+1280x900) with a deterministic seeded session:
 
 ```bash
 pnpm screenshots
 ```
 
-The script seeds demo data, starts a temporary dev server on port 3100, logs in with a generated one-time code, writes PNGs plus `report.json` to `screenshots/` (gitignored). Admin pages are not currently screenshotted because they need a system-admin session. Override the port with `SCREENSHOT_PORT=3200 pnpm screenshots`; install Chromium once with `pnpm exec playwright install chromium`.
+The script seeds demo data, starts a temporary dev server on port 3100, logs
+in with a generated one-time code, writes PNGs plus `report.json` to
+`screenshots/` (gitignored). Admin pages are not currently screenshotted
+because they need a system-admin session. Override the port with
+`SCREENSHOT_PORT=3200 pnpm screenshots`; install Chromium once with
+`pnpm exec playwright install chromium`.
 
-The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e` needs the running dev stack (`DATABASE_URL`, optional `MAILPIT_URL`); CI starts its own Postgres, RustFS, Mailpit, app and worker for that job.
+The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e`
+needs the running dev stack (`DATABASE_URL`, optional `MAILPIT_URL`); CI
+starts its own Postgres, RustFS, Mailpit, app and worker for that job.
 
 ## CI and releases
 
-- `.github/workflows/ci.yml` is the only workflow. On every push to `main`/`develop` and every pull request it runs, in parallel: `static` (Biome, typegen, typecheck), `unit` (Vitest with Postgres and RustFS), `docker` (build the image, then run its migration, CLI and app boot as a smoke test), `screenshots` (seeded routes on a temporary dev server) and `e2e` (production build, then Playwright with Postgres, RustFS and Mailpit). The `CI passed` job fails unless all of them succeeded; it is the one check branch protection needs.
-- Publishing a GitHub release runs the same workflow on the tagged commit. `release-guard` requires a `vX.Y.Z[-suffix]` tag on a commit that is on `main`; once `CI passed` is green, `publish-image` uses `scripts/release.sh` to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases).
-- Actions are pinned to commit SHAs; bump a pin by hand when a release needs it.
+- `.github/workflows/ci.yml` is the only workflow. On every push to
+  `main`/`develop` and every pull request it runs, in parallel: `static`
+  (Biome, typegen, typecheck), `unit` (Vitest with Postgres and RustFS),
+  `docker` (build the image, then run its migration, CLI and app boot as a
+  smoke test), `screenshots` (seeded routes on a temporary dev server) and
+  `e2e` (production build, then Playwright with Postgres, RustFS and
+  Mailpit). The `CI passed` job fails unless all of them succeeded; it is the
+  one check branch protection needs.
+- Publishing a GitHub release runs the same workflow on the tagged commit.
+  `release-guard` requires a `vX.Y.Z[-suffix]` tag on a commit that is on
+  `main`; once `CI passed` is green, `publish-image` uses `scripts/release.sh`
+  to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable
+  releases).
+- Actions are pinned to commit SHAs; bump a pin by hand when a release needs
+  it.
 
 ## Documentation
 
@@ -157,9 +211,12 @@ The same command runs in the `screenshots` job of the CI workflow. `pnpm e2e` ne
 - `docs/architecture.md` — runtime shape, request lifecycle, data model, core flows, admin operations, installable app
 - `docs/decisions.md` — design choices and their rationale
 - `docs/roadmap.md` — remaining plan (real-time co-editing) plus the shipped-phase appendix
+- `docs/notifications.md` — what creates a notification and how it reaches you
+- `docs/i18n.md` — adding strings, working with English and Japanese
 - `docs/env.md` — app and operational environment variables
 - `docs/ui-checklist.md` — manual visual review checklist
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `.claude/skills/*/SKILL.md` — project rules for agents
 
-`AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the repository root.
+`AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the repository
+root.

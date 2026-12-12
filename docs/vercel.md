@@ -1,23 +1,21 @@
 # Running on Vercel (free tier)
 
-Step-by-step instructions for running this app on Vercel with Neon (Postgres),
-Cloudflare R2 (attachments) and Gmail SMTP — a $0/month topology for small-team
-or personal use. This doc is the entry point; operation details that only
-matter after a successful start (releases, rollback policy) stay in
-[`runbook.md`](runbook.md), and every environment variable is listed in
-[`env.md`](env.md). For the self-hosted equivalent see [`docker.md`](docker.md).
+This guide gets you from an empty Vercel account to a running app on the free tier, using Neon for Postgres, Cloudflare R2 for attachments and Gmail for outgoing mail — a $0/month setup for a small team or personal use.
 
-There are two parts. Do not mix their accounts/secrets:
+It is the entry point for this deployment. Details that only matter after a successful start (releases, rollback policy) stay in [`runbook.md`](runbook.md), and every environment variable is listed in [`env.md`](env.md). For the self-hosted equivalent, see [`docker.md`](docker.md).
+
+There are two parts. Do not mix their accounts or secrets:
 
 | Part                     | What happens there                                     | Start here |
 | ------------------------ | ------------------------------------------------------ | ---------- |
 | **A. External services** | Neon database, R2 bucket, Gmail sending account        | Part A     |
 | **B. Vercel project**    | Env vars, crons, first deploy, first workspace, verify | Part B     |
 
+**In this guide:** the stack, Part A (external services), Part B (the Vercel project), what to do after the first launch, free-tier limits, day-2 operations, and troubleshooting.
+
 ## The stack
 
-There is no server and no Docker here. Each Compose service maps to a managed
-equivalent, and the worker is replaced by cron-triggered sweep endpoints:
+There is no server and no Docker here. Each Compose service maps to a managed equivalent, and the worker is replaced by cron-triggered sweep endpoints:
 
 | Docker service | Vercel equivalent                 | Job                                                                    |
 | -------------- | --------------------------------- | ---------------------------------------------------------------------- |
@@ -30,46 +28,23 @@ equivalent, and the worker is replaced by cron-triggered sweep endpoints:
 
 **Three rules that prevent most confusion:**
 
-1. Set `JOB_DISPATCH=sweep` on Vercel. Without it the app queues pg-boss jobs
-   (`email.send`, `webhook.deliver`) that nothing will ever consume — there is
-   no worker. Rows stay pending in Postgres and the cron sweeps process them.
-   The Docker deployment keeps the default `boss` mode with its worker.
-2. Environment changes only apply to **new deployments**. After editing any
-   variable in the dashboard, redeploy (Deployments → ⋯ → Redeploy) or the
-   running functions keep the old values.
-3. Migrations run **at build time** here, unlike Docker: `vercel-build`
-   (`node migrate.js && next build`) applies them on every deploy, and a
-   failed migration fails the deploy instead of drifting silently. Keep
-   migrations additive so the previous deployment still runs during rollout.
+1. Set `JOB_DISPATCH=sweep` on Vercel. Without it the app queues pg-boss jobs (`email.send`, `webhook.deliver`) that nothing will ever consume — there is no worker. Rows stay pending in Postgres and the cron sweeps process them. The Docker deployment keeps the default `boss` mode with its worker.
+2. Environment changes only apply to **new deployments**. After editing any variable in the dashboard, redeploy (Deployments → ⋯ → Redeploy) or the running functions keep the old values.
+3. Migrations run **at build time** here, unlike Docker: `vercel-build` (`node migrate.js && next build`) applies them on every deploy, and a failed migration fails the deploy instead of drifting silently. Keep migrations additive so the previous deployment still runs during rollout.
 
 ## Part A — External services
 
 ### A1. Neon database
 
-If you imported the project through Vercel's storage integrations, Neon is
-already attached and injects `DATABASE_URL` (pooled) plus
-`DATABASE_URL_UNPOOLED` (session-mode) — that split is required: LISTEN/NOTIFY,
-pg-boss locks and migrations need the unpooled connection, normal queries use
-the pooled one. If you created Neon separately, create a project, then set
-both variables in Vercel from the Neon dashboard connection strings (enable
-the pooler for `DATABASE_URL`, use the direct host for the unpooled one).
+If you imported the project through Vercel's storage integrations, Neon is already attached and injects `DATABASE_URL` (pooled) plus `DATABASE_URL_UNPOOLED` (session-mode) — that split is required: LISTEN/NOTIFY, pg-boss locks and migrations need the unpooled connection, normal queries use the pooled one. If you created Neon separately, create a project, then set both variables in Vercel from the Neon dashboard connection strings (enable the pooler for `DATABASE_URL`, use the direct host for the unpooled one).
 
-Keep Neon autosuspend at its default (5 minutes idle). The Free plan budget is
-100 CU-hours/month at the 0.25 CU floor (~400 active hours): anything that
-keeps the database awake around the clock (a polling worker, minutely crons,
-many always-open tabs on the SSE stream) burns 0.25 × 720 ≈ 180 CU-hours and
-gets compute suspended around day 17. Request-driven use that idles overnight
-fits easily. Storage allowance (~1 GB) is ample for a small team because
-attachments live in R2, not Postgres.
+Keep Neon autosuspend at its default (5 minutes idle). The Free plan budget is 100 CU-hours/month at the 0.25 CU floor (~400 active hours): anything that keeps the database awake around the clock (a polling worker, minutely crons, many always-open tabs on the SSE stream) burns 0.25 × 720 ≈ 180 CU-hours and gets compute suspended around day 17. Request-driven use that idles overnight fits easily. Storage allowance (~1 GB) is ample for a small team because attachments live in R2, not Postgres.
 
 ### A2. R2 bucket for attachments
 
 1. Cloudflare dashboard → R2 → create a bucket, e.g. `agile-attachments`.
-2. R2 → Manage API tokens → Create API token: Object Read & Write, scoped to
-   that bucket. Copy the Access Key ID and Secret (shown once).
-3. Bucket → Settings → CORS policy → paste this, with your production origin
-   replacing the placeholder (this mirrors what `worker.js` applies to RustFS
-   automatically on the Docker path):
+2. R2 → Manage API tokens → Create API token: Object Read & Write, scoped to that bucket. Copy the Access Key ID and Secret (shown once).
+3. Bucket → Settings → CORS policy → paste this, with your production origin replacing the placeholder (this mirrors what `worker.js` applies to RustFS automatically on the Docker path):
 
    ```json
    [
@@ -83,37 +58,23 @@ attachments live in R2, not Postgres.
    ]
    ```
 
-You will enter the credentials as `RUSTFS_*` variables in B2. The app also
-falls back to `AWS_ENDPOINT_URL_S3` / `AWS_ACCESS_KEY_ID` /
-`AWS_SECRET_ACCESS_KEY` when the `RUSTFS_*` names are unset, if your storage
-integration injects those names instead.
+You will enter the credentials as `RUSTFS_*` variables in B2. The app also falls back to `AWS_ENDPOINT_URL_S3` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` when the `RUSTFS_*` names are unset, if your storage integration injects those names instead.
 
 ### A3. Gmail SMTP
 
-On the sending Google account: enable 2-Step Verification, then Security →
-App passwords → create one (e.g. “Agile”) and use that 16-character password
-(spaces removed) as `SMTP_PASS`. You will enter these in B2:
+On the sending Google account: enable 2-Step Verification, then Security → App passwords → create one (e.g. “Agile”) and use that 16-character password (spaces removed) as `SMTP_PASS`. You will enter these in B2:
 
 - `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`
 - `SMTP_USER` = the Gmail address, `SMTP_FROM` = the same address
-  (personal Gmail cannot send as a custom domain; that needs Google
-  Workspace, which also raises the limit below)
+  (personal Gmail cannot send as a custom domain; that needs Google Workspace, which also raises the limit below)
 
-Limits to know before you rely on it: **500 recipients/day** rolling cap for
-personal Gmail (2,000 for paid Workspace), shared by login codes, invites,
-mention mail and digests. The app logs SMTP failures but never surfaces them
-to users, so quota exhaustion or a Google “suspicious sign-in” block presents
-as codes that simply never arrive — check Vercel function logs if that happens.
+Limits to know before you rely on it: **500 recipients/day** rolling cap for personal Gmail (2,000 for paid Workspace), shared by login codes, invites, mention mail and digests. The app logs SMTP failures but never surfaces them to users, so quota exhaustion or a Google “suspicious sign-in” block presents as codes that simply never arrive — check Vercel function logs if that happens.
 
 ## Part B — Vercel project
 
 ### B1. Connect the repo
 
-Import the GitHub repository in Vercel (or run `vercel link` in a checkout).
-Vercel auto-detects Next.js; the only build customization is the existing
-`vercel-build` script in `package.json`, which runs migrations first. Note
-which branch is the Production branch (Settings → Git) — deploys, crons and
-the env values below apply to it.
+Import the GitHub repository in Vercel (or run `vercel link` in a checkout). Vercel auto-detects Next.js; the only build customization is the existing `vercel-build` script in `package.json`, which runs migrations first. Note which branch is the Production branch (Settings → Git) — deploys, crons and the env values below apply to it.
 
 ### B2. Set the environment variables
 
@@ -135,15 +96,11 @@ In Vercel → Settings → Environment Variables (Production scope), set at leas
 | `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`                           | R2 token credentials from A2                                                                        |
 | `RUSTFS_BUCKET`                                                     | The bucket name from A2                                                                             |
 
-`vercel env pull .env.local` syncs these into a local checkout when you need
-them for CLI steps (B5/B6); `.env.local` is gitignored — never commit it, and
-never paste secret values into chat/issues.
+`vercel env pull .env.local` syncs these into a local checkout when you need them for CLI steps (B5/B6); `.env.local` is gitignored — never commit it, and never paste secret values into chat/issues.
 
 ### B3. Know the crons you are getting
 
-`vercel.json` declares seven **daily** crons (the Hobby maximum frequency;
-expressions more frequent than once/day fail the deployment on Hobby, and
-Hobby timing precision is ±59 minutes):
+`vercel.json` declares seven **daily** crons (the Hobby maximum frequency; expressions more frequent than once/day fail the deployment on Hobby, and Hobby timing precision is ±59 minutes):
 
 | Schedule (UTC) | Path                            | What it does                                                    |
 | -------------- | ------------------------------- | --------------------------------------------------------------- |
@@ -155,33 +112,22 @@ Hobby timing precision is ±59 minutes):
 | `30 7 * * *`   | `/api/jobs/automation-due`      | Due-soon automations/alerts, stale-page nudges                  |
 | `40 7 * * *`   | `/api/jobs/webhook-deliveries`  | Pending outbound webhooks (2xx = delivered, bounded retries)    |
 
-On Vercel Pro you may raise email/webhook/automation-schedule to minutely or
-hourly expressions; keep the digest cron daily (its GET handler forces a full
-run, which hourly would turn into hourly mail).
+On Vercel Pro you may raise email/webhook/automation-schedule to minutely or hourly expressions; keep the digest cron daily (its GET handler forces a full run, which hourly would turn into hourly mail).
 
 ### B4. Deploy
 
-Push/merge to the Production branch (or Deployments → Deploy). The build runs
-`node migrate.js && next build`; if migrations fail, the deploy fails and the
-previous deployment keeps serving — fix forward with a new commit. After the
-first successful deploy, open the **Cron** tab and confirm all seven jobs are
-registered.
+Push/merge to the Production branch (or Deployments → Deploy). The build runs `node migrate.js && next build`; if migrations fail, the deploy fails and the previous deployment keeps serving — fix forward with a new commit. After the first successful deploy, open the **Cron** tab and confirm all seven jobs are registered.
 
 ### B5. Create the first workspace and owner
 
-There is no database to shell into, so bootstrap from a checkout with the
-production database URL in the environment (the shell value wins over
-`.env.local`):
+There is no database to shell into, so bootstrap from a checkout with the production database URL in the environment (the shell value wins over `.env.local`):
 
 ```bash
 DATABASE_URL='<DATABASE_URL_UNPOOLED value>' node cli.js create-workspace \
   --name "My Workspace" --owner-email you@example.com --owner-name "Your Name"
 ```
 
-> **Never run `pnpm seed` against this database** — it creates known demo
-> users (`example.test` addresses). Production gets its first workspace from
-> this CLI step; later workspaces can be created in the UI at
-> `/admin/workspaces` once a system admin exists.
+> **Never run `pnpm seed` against this database** — it creates known demo users (`example.test` addresses). Production gets its first workspace from this CLI step; later workspaces can be created in the UI at `/admin/workspaces` once a system admin exists.
 
 ### B6. (Recommended) Make that owner a system admin
 
@@ -190,8 +136,7 @@ DATABASE_URL='<DATABASE_URL_UNPOOLED value>' node cli.js promote-admin --email y
 DATABASE_URL='<DATABASE_URL_UNPOOLED value>' node cli.js setup-admin-2fa --email you@example.com
 ```
 
-2FA enrollment is optional for admins (see `docker.md` B7 for the semantics);
-hand the printed secret/recovery codes to the admin over a secure channel.
+2FA enrollment is optional for admins (see `docker.md` B7 for the semantics); hand the printed secret/recovery codes to the admin over a secure channel.
 
 ### B7. Verify
 
@@ -200,25 +145,15 @@ curl -fsS https://<domain>/api/health                          # database reacha
 curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/api/jobs/cleanup   # expect 401 (auth works)
 ```
 
-Then open `https://<domain>`, sign in with the emailed code (this verifies
-Gmail SMTP end-to-end), and smoke-test: create an issue, attach a file
-(exercises R2 presigned PUT + CORS), download it back.
+Then open `https://<domain>`, sign in with the emailed code (this verifies Gmail SMTP end-to-end), and smoke-test: create an issue, attach a file (exercises R2 presigned PUT + CORS), download it back.
 
 ## After the first launch
 
-1. Enter the code from your inbox. If no code arrives, check the Vercel
-   function logs for SMTP errors: app-password rejection, Google blocking
-   datacenter sign-ins, or the 500/day quota all fail **silently** for users.
-2. You land in the empty workspace from B5. Create the first project from the
-   home/projects empty state (**Create your first project**).
+1. Enter the code from your inbox. If no code arrives, check the Vercel function logs for SMTP errors: app-password rejection, Google blocking datacenter sign-ins, or the 500/day quota all fail **silently** for users.
+2. You land in the empty workspace from B5. Create the first project from the home/projects empty state (**Create your first project**).
 3. Invite your team: **Settings → Members** (owners only) emails invites.
-4. Smoke-test the moving parts: create an issue, comment with an `@mention`
-   (in-app notification within ~60s via poll; the email arrives at the next
-   07:20 UTC sweep), attach a file, publish a wiki page.
-5. Protect the keys: losing `TOTP_ENC_KEY` locks out stored 2FA secrets and
-   losing `AI_ENC_KEY` makes saved AI keys unreadable. The values live in the
-   Vercel dashboard and your local `.env.local` — back both up somewhere safe
-   and offline before inviting real users.
+4. Smoke-test the moving parts: create an issue, comment with an `@mention` (in-app notification within ~60s via poll; the email arrives at the next 07:20 UTC sweep), attach a file, publish a wiki page.
+5. Protect the keys: losing `TOTP_ENC_KEY` locks out stored 2FA secrets and losing `AI_ENC_KEY` makes saved AI keys unreadable. The values live in the Vercel dashboard and your local `.env.local` — back both up somewhere safe and offline before inviting real users.
 
 ## Free-tier limitations (vs the Docker deployment)
 
@@ -232,11 +167,7 @@ Gmail SMTP end-to-end), and smoke-test: create an issue, attach a file
 | Realtime bell           | Live via LISTEN/NOTIFY             | 60s poll fallback; SSE capped at 60s per connection |
 | Cleanup                 | Daily/hourly in worker             | Daily cron ✓                                        |
 
-Hard ceilings to watch: Neon 100 CU-hours/month (suspends compute at the cap
-until reset — an always-awake database exhausts it around day 17), Gmail
-500 recipients/day, Vercel Hobby allowances (1M invocations, 100 GB transfer,
-4 CPU-hours, 360 GB-hours provisioned memory — long-lived SSE tabs are the
-main memory-hours drain), and Hobby's personal/non-commercial use terms.
+Hard ceilings to watch: Neon 100 CU-hours/month (suspends compute at the cap until reset — an always-awake database exhausts it around day 17), Gmail 500 recipients/day, Vercel Hobby allowances (1M invocations, 100 GB transfer, 4 CPU-hours, 360 GB-hours provisioned memory — long-lived SSE tabs are the main memory-hours drain), and Hobby's personal/non-commercial use terms.
 
 ## Day-2 operations
 

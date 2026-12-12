@@ -1,8 +1,12 @@
 # Contributing
 
+Thanks for helping. This page covers getting the app running, the checks we
+expect before a pull request, and how we name branches, commits and docs.
+
 ## Setup
 
-This project uses pnpm (`pnpm@10.28.0`, pinned in `package.json`) and Node 22 with Corepack enabled.
+This project uses pnpm (`pnpm@10.28.0`, pinned in `package.json`) and Node 22
+with Corepack enabled.
 
 ```bash
 pnpm install
@@ -12,7 +16,8 @@ pnpm seed
 pnpm dev
 ```
 
-The app runs at http://localhost:4000. The component review page is `/showcase`.
+The app runs at http://localhost:4000. The component review page is
+`/showcase`.
 
 ## Before you open a PR
 
@@ -27,13 +32,21 @@ pnpm build
 pnpm e2e   # with the dev stack running and seeded
 ```
 
-`pnpm test` needs the local `app_test` database. `pnpm e2e` needs a running app on `localhost:4000`, seeded data and Mailpit (override its URL with `MAILPIT_URL`); CI starts all of these itself.
+`pnpm test` needs the local `app_test` database. `pnpm e2e` needs a running
+app on `localhost:4000`, seeded data and Mailpit (override its URL with
+`MAILPIT_URL`); CI starts all of these itself.
 
-Follow the repository skills in `.claude/skills/`. Use `project-conventions` for structure, validation, errors and commits, `design-system` for every UI change, and `permissions`, `auth-and-sessions` and `testing` when touching auth, authorization, admin controls or tests. Auth and admin changes need manual security review. UI changes should be reviewed on `/showcase`.
+Follow the repository skills in `.claude/skills/`. Use
+`project-conventions` for structure, validation, errors and commits,
+`design-system` for every UI change, and `permissions`, `auth-and-sessions`
+and `testing` when touching auth, authorization, admin controls or tests.
+Auth and admin changes need manual security review. UI changes should be
+reviewed on `/showcase`.
 
 ## Branches and commits
 
-Use short, task-scoped branches (for example `feat/admin-controls` or `fix/admin-2fa`) and conventional commit messages:
+Use short, task-scoped branches (for example `feat/admin-controls` or
+`fix/admin-2fa`) and conventional commit messages:
 
 ```
 feat(issues): add create issue dialog
@@ -42,17 +55,27 @@ chore(deps): pin TipTap extensions
 test(sprints): cover completion rollover
 ```
 
-Keep one task per commit. Do not commit secrets, `.env*` files or generated build output.
+Keep one task per commit. Do not commit secrets, `.env*` files or generated
+build output.
 
 ## Writing and updating documentation
 
-Documentation is part of the change. If code and docs disagree, update the docs in the same commit.
+Documentation is part of the change. If code and docs disagree, update the
+docs in the same commit.
 
-- **Know your reader.** `docs/user-guide.md`, `README.md` and `docs/glossary.md` are for non-developers: use everyday words, explain any term the first time, and prefer short steps over paragraphs of detail. `docs/runbook.md` is for operators. `docs/architecture.md`, `docs/decisions.md` and this file are for developers.
-- **Lead with the outcome.** Say what something is for before how it works, and put the most common task first.
-- **Be exact about commands, paths and names.** Check them against the code or by running them; never document behaviour you have not verified.
-- **Keep one source of truth.** Link to another document instead of copying its content. New terms go in `docs/glossary.md`.
-- **Mark what is out of date.** Snapshots (such as the deployment state in `docs/env.md`) should say they are snapshots and when to re-check them.
+- **Know your reader.** `docs/user-guide.md`, `README.md` and
+  `docs/glossary.md` are for non-developers: use everyday words, explain any
+  term the first time, and prefer short steps over paragraphs of detail.
+  `docs/runbook.md` is for operators. `docs/architecture.md`,
+  `docs/decisions.md` and this file are for developers.
+- **Lead with the outcome.** Say what something is for before how it works,
+  and put the most common task first.
+- **Be exact about commands, paths and names.** Check them against the code
+  or by running them; never document behaviour you have not verified.
+- **Keep one source of truth.** Link to another document instead of copying
+  its content. New terms go in `docs/glossary.md`.
+- **Mark what is out of date.** Snapshots (such as the deployment state in
+  `docs/env.md`) should say they are snapshots and when to re-check them.
 
 ## Documentation map
 
@@ -67,4 +90,5 @@ Documentation is part of the change. If code and docs disagree, update the docs 
 - `docs/ui-checklist.md` — manual visual review checklist
 - `.claude/skills/*/SKILL.md` — project rules for agents
 
-`AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the repository root.
+`AGENTS.md` and `CLAUDE.md` are agent instructions and stay at the repository
+root.

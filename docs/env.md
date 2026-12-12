@@ -1,10 +1,16 @@
 # Environment variables
 
-Environment variables are settings that live outside the code, such as the public web address, database location and secret keys. Operators set them when deploying; developers rely on safe defaults locally. Variables marked **Required** or **secret** must be set deliberately in production. See `docs/glossary.md` for other terms.
+Environment variables are settings that live outside the code: your public web address, where the database runs, and the secret keys that protect sign-in. You set them when you deploy. In development, safe defaults let you start without configuring anything.
 
-App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, the worker, migrations and e2e helpers read their own operational variables directly from `process.env` (listed below). Copy `.env.example` to `.env` for host development or `.env.production` for Docker Compose; both are gitignored.
+Treat anything marked **Required** or **secret** as a value you must set deliberately in production. For other unfamiliar terms, see [`glossary.md`](glossary.md).
+
+The app reads its runtime configuration once, in `lib/env.ts`, and validates it with Zod. CLI scripts, the worker, migrations and e2e helpers read their own operational variables directly from `process.env`; those are listed in the second table. To get started, copy `.env.example` to `.env` for host development or `.env.production` for Docker Compose. Both files are gitignored.
+
+**In this guide:** the app variables, the operational variables read by scripts, where values come from, a snapshot of one deployment, and the safety rules for secrets.
 
 ## App variables (`lib/env.ts`)
+
+These are the variables the app itself reads at startup.
 
 | Variable                                  | Default                                                 | Production                     | Purpose                                                                                                                                                                                   |
 | ----------------------------------------- | ------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,6 +39,8 @@ App runtime configuration is parsed once in `lib/env.ts` with Zod. CLI scripts, 
 | `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY` | `dev` / `dev-secret-change-me`                          | Attachments secret             | RustFS credentials; replace in production.                                                                                                                                                |
 
 ## Operational variables (read by scripts)
+
+These are not part of the app's runtime config. Scripts, tests and build tooling read them directly when they run.
 
 | Variable                                              | Used by                                         | Purpose                                                                                                                                                         |
 | ----------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |

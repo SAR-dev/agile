@@ -1,6 +1,6 @@
 # Runbook
 
-This guide covers self-hosted deployment on one Docker host. It is for whoever operates the server and assumes basic comfort with a terminal; unfamiliar terms are in `glossary.md`. For the step-by-step launch itself (local dev stack or first server setup), start with [`docker.md`](docker.md).
+This guide covers self-hosted deployment on one Docker host. It is for whoever operates the server, and it assumes basic comfort with a terminal; unfamiliar terms are in `glossary.md`. For the step-by-step launch itself (local dev stack or first server setup), start with [`docker.md`](docker.md).
 
 | I want to...                              | Go to                 |
 | ----------------------------------------- | --------------------- |
@@ -67,7 +67,11 @@ For local development use `scripts/dev-up.sh` (see [`docker.md`](docker.md) Part
 
 ## Release
 
-CI is a single workflow, `.github/workflows/ci.yml`. On every push to `main` or `develop` and every pull request it runs lint and typecheck, unit and integration tests, a Docker image build with a smoke test of the built image (migrations, CLI and app boot), the screenshot smoke and the Playwright suite (the runners need a CJK font such as `fonts-noto-cjk`, or Japanese screenshots render as empty boxes) (Chromium only; the WebKit smoke specs need `E2E_WEBKIT=1` and an HTTPS base URL), and a final `CI passed` job that fails unless all of them succeeded. Make `CI passed` the required status check on `main` and `develop`. Publishing a GitHub release runs the same workflow on the tagged commit: `release-guard` requires a `vX.Y.Z` (or `vX.Y.Z-suffix`) tag on a commit that is on `main`, and once `CI passed` is green `publish-image` calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). Releases are cut from `main` only; `scripts/release.sh` refuses to run when HEAD is not on `origin/main`. To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository. The release version is also built into the installable app's service worker, so no manual version bump is needed (see "Installable app" below).
+CI is a single workflow, `.github/workflows/ci.yml`. On every push to `main` or `develop` and every pull request it runs lint and typecheck, unit and integration tests, a Docker image build with a smoke test of the built image (migrations, CLI and app boot), the screenshot smoke and the Playwright suite, and a final `CI passed` job that fails unless all of them succeeded. The Playwright suite is Chromium only; the WebKit smoke specs need `E2E_WEBKIT=1` and an HTTPS base URL. The runners need a CJK font such as `fonts-noto-cjk`, or Japanese screenshots render as empty boxes. Make `CI passed` the required status check on `main` and `develop`.
+
+Publishing a GitHub release runs the same workflow on the tagged commit. `release-guard` requires a `vX.Y.Z` (or `vX.Y.Z-suffix`) tag on a commit that is on `main`. Once `CI passed` is green, `publish-image` calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases).
+
+Releases are cut from `main` only; `scripts/release.sh` refuses to run when HEAD is not on `origin/main`. To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository. The release version is also built into the installable app's service worker, so no manual version bump is needed (see "Installable app" below).
 
 On the server:
 
