@@ -1,6 +1,7 @@
 import { db } from "@/db/index";
 import { webhookReceipts } from "@/db/schema/api";
 import { upsertDevLink } from "@/lib/devlinks/service";
+import { dispatchDevLinkTriggers } from "@/lib/integrations/dispatch";
 import { decryptedEndpointSecret, enabledEndpointsForProvider, touchIntegrationEndpoint } from "@/lib/integrations/endpoints";
 import { normalizeEvent } from "@/lib/integrations/normalize";
 import { isIntegrationProvider } from "@/lib/integrations/providers";
@@ -80,7 +81,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     if (result) linked += 1;
     else skipped += 1;
   }
-  // G6 hooks automation triggers (pr.opened/merged/…) off this normalized
-  // stream; delivery success never depends on rule outcomes.
+  // G6: fire PR automation triggers off the normalized stream; delivery
+  // success never depends on rule outcomes.
+  await dispatchDevLinkTriggers({ workspaceId: endpoint.workspaceId, actorUserId: endpoint.createdBy, event });
   return Response.json({ ok: true, action: event.action, linked, skipped });
 }

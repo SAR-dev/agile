@@ -13,6 +13,11 @@ export const AUTOMATION_TRIGGERS = [
   "due_date_approaching",
   "schedule",
   "manual",
+  "pr.opened",
+  "pr.ready",
+  "pr.merged",
+  "pr.closed",
+  "pr.checks_failed",
 ] as const;
 export type AutomationTrigger = (typeof AUTOMATION_TRIGGERS)[number];
 

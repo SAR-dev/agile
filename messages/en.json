@@ -735,7 +735,13 @@
     "endpointNeverReceived": "Never received",
     "endpointSecretTitle": "Secret for “{name}”",
     "endpointSecretDescription": "Point the provider at {url} and paste this secret into its webhook settings. It is shown once — copy it now.",
-    "endpointSecretLabel": "Signing secret"
+    "endpointSecretLabel": "Signing secret",
+    "automationRecipePrMergedDone": "PR merged → Done",
+    "automationRecipePrMergedDoneDesc": "When a linked pull request merges, move the issue to Done.",
+    "automationRecipePrOpenedProgress": "PR opened → In progress",
+    "automationRecipePrOpenedProgressDesc": "When a linked pull request opens, move the issue to In progress.",
+    "automationRecipePrChecksFailedComment": "Checks failed → comment",
+    "automationRecipePrChecksFailedCommentDesc": "Comment on the issue when CI checks fail on its pull request."
   },
   "ai": {
     "title": "AI",

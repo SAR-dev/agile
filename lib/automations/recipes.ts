@@ -59,6 +59,24 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
     ],
   },
   {
+    id: "pr-merged-done",
+    trigger: "pr.merged",
+    conditions: [],
+    actions: [{ type: "set_status", status: "done" }],
+  },
+  {
+    id: "pr-opened-progress",
+    trigger: "pr.opened",
+    conditions: [],
+    actions: [{ type: "set_status", status: "in_progress" }],
+  },
+  {
+    id: "pr-checks-failed-comment",
+    trigger: "pr.checks_failed",
+    conditions: [],
+    actions: [{ type: "add_comment", body: "Checks failed on the linked pull request — please take a look." }],
+  },
+  {
     id: "hot-bug-comment",
     trigger: "issue.created",
     conditions: [
