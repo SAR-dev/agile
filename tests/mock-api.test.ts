@@ -59,6 +59,7 @@ describe("mockApi", () => {
     expect((await mockApi.issueChecklists(acme.id, "ENG-42"))[0]).toMatchObject({ done: true });
     expect(await mockApi.issueChecklists(acme.id, "ENG-999")).toEqual([]);
     expect((await mockApi.issueTemplates(acme.id, "ENG"))[0]).toMatchObject({ name: "Bug report", isDefault: true });
+    expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "manual")).toMatchObject({ name: "Start work" });
     expect((await mockApi.automations(acme.id)).find((rule) => rule.trigger === "schedule")).toMatchObject({
       name: "Recurring: Bug report",
       nextRunAt: "2026-12-14T00:00:00Z",

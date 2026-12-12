@@ -693,7 +693,11 @@
     "transitionsSave": "遷移を保存",
     "transitionsSaved": "遷移を保存しました",
     "transitionsType": "課題タイプ",
-    "transitionsRequires": "必須:"
+    "transitionsRequires": "必須:",
+    "automationRecipeStartWork": "作業開始",
+    "automationRecipeStartWorkDesc": "課題上で1クリックすると「進行中」に移動します。",
+    "automationRecipeTriageBug": "バグをトリアージ",
+    "automationRecipeTriageBugDesc": "バグ課題のボタン: 優先度を最高にしてトリアージ済みとコメントします。"
   },
   "ai": {
     "title": "AI",
@@ -1409,7 +1413,9 @@
     "moveIssue": "課題を移動",
     "moveProjectHint": "課題は移動先プロジェクトで新しい番号になります。同名のラベルとカスタムフィールドは引き継がれ、スプリント・リリース・コンポーネントは解除されます。サブタスクも一緒に移動します。",
     "movedToProject": "{key} へ移動しました",
-    "fieldLabels": "ラベル"
+    "fieldLabels": "ラベル",
+    "customActions": "アクション",
+    "customActionDone": "「{name}」を適用しました"
   },
   "landing": {
     "metadata": {

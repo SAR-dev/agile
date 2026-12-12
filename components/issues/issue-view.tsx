@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { runCustomActionAction } from "@/app/actions/automations";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import type { CommentData } from "@/components/issues/comment-item";
 import { activityFrom } from "@/components/issues/issue-activity";
@@ -42,6 +43,7 @@ type Props = {
   parents: ParentOption[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  customActions?: { id: string; name: string }[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
@@ -74,6 +76,7 @@ export function IssueView({
   parents,
   mentionedIn,
   worklogs,
+  customActions = [],
   statuses,
   types,
   fields,
@@ -97,6 +100,17 @@ export function IssueView({
     if (!result.ok) return toast.error(result.error.message);
     toast.success(message);
     refresh();
+  };
+  const runCustomAction = (ruleId: string) => {
+    const action = customActions.find((candidate) => candidate.id === ruleId);
+    void runCustomActionAction({ workspaceId, key, ruleId }).then((result) => {
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("customActionDone", { name: action?.name ?? ruleId }));
+      refresh();
+    });
   };
   const saveTitle = (title: string) => {
     void updateIssueAction({ workspaceId, key, title }).then((result) => done(result, t("titleUpdated")));
@@ -124,6 +138,8 @@ export function IssueView({
         issueKey={key}
         watching={watching}
         onToggleWatch={toggleWatch}
+        customActions={customActions}
+        onRunCustomAction={runCustomAction}
         onSaveTitle={saveTitle}
         branchCommand={branchCommand}
       />

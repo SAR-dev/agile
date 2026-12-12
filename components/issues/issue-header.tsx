@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Link2, MoreHorizontal } from "lucide-react";
+import { Copy, Link2, MoreHorizontal, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -34,6 +34,8 @@ export function IssueHeader({
   issueKey,
   watching,
   onToggleWatch,
+  customActions = [],
+  onRunCustomAction,
   onSaveTitle,
   branchCommand,
 }: {
@@ -43,6 +45,9 @@ export function IssueHeader({
   issueKey: string;
   watching: boolean;
   onToggleWatch: () => void;
+  /** Manual custom actions matching this issue (D3); the menu hides when empty. */
+  customActions?: { id: string; name: string }[];
+  onRunCustomAction?: (ruleId: string) => void;
   onSaveTitle: (title: string) => void;
   /** G5: full `git checkout -b …` command; the button renders only when supplied. */
   branchCommand?: string;
@@ -86,6 +91,22 @@ export function IssueHeader({
         <InlineTitle value={issue.title} onSave={onSaveTitle} className="min-w-56 flex-1" heading />
         {branchCommand ? <CopyButton value={branchCommand} label={t("createBranch")} /> : null}
         <WatchButton watching={watching} count={issue.watchers.length} onToggle={onToggleWatch} />
+        {customActions.length > 0 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="secondary" size="sm">
+                <Zap className="size-4" /> {t("customActions")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {customActions.map((action) => (
+                <DropdownMenuItem key={action.id} onSelect={() => onRunCustomAction?.(action.id)}>
+                  {action.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
         <Button
           type="button"
           variant="secondary"

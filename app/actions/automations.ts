@@ -1,14 +1,17 @@
 "use server";
 
 import type { ActionResult } from "@/lib/action-result";
+import { runCustomAction } from "@/lib/automations/custom-actions";
 import {
   createRecurringRuleSchema,
   createRuleSchema,
   recurringRuleTargetSchema,
   ruleTargetSchema,
+  runCustomActionSchema,
   updateRuleSchema,
 } from "@/lib/automations/schemas";
 import { createRecurringRule, createRule, deleteRule, type RecurringRuleView, type RuleView, updateRule } from "@/lib/automations/service";
+import type { IssueDetail } from "@/lib/issues/types";
 import { getBySlugScoped } from "@/lib/workspaces/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -64,6 +67,17 @@ export async function recurringRuleAction(input: unknown): Promise<ActionResult<
     const updated = await updateRule(ctx, data.workspaceId, data.ruleId, { enabled: data.enabled });
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+/** Run a manual custom action against an issue (D3); returns the fresh issue. */
+export async function runCustomActionAction(input: unknown): Promise<ActionResult<IssueDetail>> {
+  return runAction(async () => {
+    const data = runCustomActionSchema.parse(input);
+    const ctx = await requireCtx();
+    const detail = await runCustomAction(ctx, data.workspaceId, data.key, data.ruleId);
+    refreshWorkspacePages();
+    return detail;
   });
 }
 

@@ -44,6 +44,21 @@ export const AUTOMATION_RECIPES: AutomationRecipe[] = [
     actions: [{ type: "rollup_estimate" }],
   },
   {
+    id: "start-work",
+    trigger: "manual",
+    conditions: [],
+    actions: [{ type: "set_status", status: "in_progress" }],
+  },
+  {
+    id: "triage-bug",
+    trigger: "manual",
+    conditions: [{ field: "type", op: "eq", value: "bug" }],
+    actions: [
+      { type: "set_field", field: "priority", value: "highest" },
+      { type: "add_comment", body: "Triaged — marked highest priority." },
+    ],
+  },
+  {
     id: "hot-bug-comment",
     trigger: "issue.created",
     conditions: [

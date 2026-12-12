@@ -693,7 +693,11 @@
     "transitionsSave": "Save transitions",
     "transitionsSaved": "Transitions saved",
     "transitionsType": "Issue type",
-    "transitionsRequires": "requires"
+    "transitionsRequires": "requires",
+    "automationRecipeStartWork": "Start work",
+    "automationRecipeStartWorkDesc": "One click on the issue moves it to In progress.",
+    "automationRecipeTriageBug": "Triage bug",
+    "automationRecipeTriageBugDesc": "Buttons on bug issues: raise priority to highest and comment that it was triaged."
   },
   "ai": {
     "title": "AI",
@@ -1409,7 +1413,9 @@
     "moveIssue": "Move issue",
     "moveProjectHint": "The issue gets a new number in the target project. Labels and custom fields that exist there carry over by name; sprint, release and component are cleared. Subtasks move with it.",
     "movedToProject": "Moved to {key}",
-    "fieldLabels": "Labels"
+    "fieldLabels": "Labels",
+    "customActions": "Actions",
+    "customActionDone": "“{name}” applied"
   },
   "landing": {
     "metadata": {

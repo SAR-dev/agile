@@ -5,6 +5,7 @@ import { sprints } from "@/db/schema/sprints";
 import * as aiSettings from "@/lib/ai/settings-service";
 import { listForIssue as listAttachmentsForIssue } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
+import { listCustomActions } from "@/lib/automations/custom-actions";
 import { type CommentNode, listForIssue } from "@/lib/comments/read-model";
 import type { CommentData } from "@/lib/comments/types";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
@@ -46,6 +47,8 @@ export type IssueViewData = {
   parents: { id: string; projectKey: string; number: number; title: string }[];
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
+  /** Manual custom actions available on this issue (D3). */
+  customActions: { id: string; name: string }[];
   statuses: StatusView[];
   types: IssueTypeView[];
   fields: ProjectFieldView[];
@@ -121,6 +124,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     projectReleases,
     projectComponentsList,
     aiConfig,
+    customActionViews,
   ] = await Promise.all([
     workspaceService.listMembers(ctx, ws),
     projectService.listLabels(ctx, workspace.id, project.key),
@@ -140,6 +144,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     soft("releases", listReleases(ctx, workspace.id, project.key), [] as ReleaseView[]),
     soft("components", listComponents(ctx, workspace.id, project.key), [] as ComponentView[]),
     aiSettings.getSettings(workspace.id),
+    soft("customActions", listCustomActions(ctx, workspace.id, key), [] as { id: string; name: string }[]),
   ]);
 
   const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -173,6 +178,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     parents,
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
+    customActions: customActionViews,
     statuses: workspaceStatuses,
     types: workspaceTypes,
     fields: projectFieldsList,

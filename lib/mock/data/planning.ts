@@ -302,6 +302,19 @@ export const AUTOMATION_RULES: AutomationRule[] = [
     lastRunAt: "2026-12-07T05:05:00Z",
     nextRunAt: "2026-12-14T00:00:00Z",
   },
+  {
+    id: "ar-3",
+    workspaceId: "ws-acme",
+    name: "Start work",
+    trigger: "manual",
+    conditions: [],
+    actions: [{ type: "set_status", status: "in_progress" }],
+    enabled: true,
+    createdBy: PEOPLE[0],
+    createdAt: "2026-12-02T09:00:00Z",
+    lastRunAt: null,
+    nextRunAt: null,
+  },
 ];
 
 /** Phase 11: ENG is restricted to the listed members. */

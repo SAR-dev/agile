@@ -29,6 +29,12 @@ export const recurringRuleTargetSchema = z.object({
   enabled: z.boolean().optional(),
 });
 
+export const runCustomActionSchema = z.object({
+  workspaceId: z.uuid(),
+  key: z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/),
+  ruleId: z.uuid(),
+});
+
 export const createRuleSchema = ruleInputSchema.extend({ slug: slugSchema });
 export const updateRuleSchema = ruleInputSchema.partial().extend({ slug: slugSchema, id: z.uuid() });
 export const ruleTargetSchema = z.object({ slug: slugSchema, id: z.uuid() });

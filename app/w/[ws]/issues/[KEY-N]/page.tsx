@@ -44,6 +44,7 @@ export default async function IssuePage({ params }: Props) {
           parents={data.parents}
           mentionedIn={data.mentionedIn}
           worklogs={data.worklogs}
+          customActions={data.customActions}
           statuses={data.statuses}
           types={data.types}
           fields={data.fields}
