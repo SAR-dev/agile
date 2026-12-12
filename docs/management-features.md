@@ -395,6 +395,10 @@ Migrations `0052`–`0054` additive (page ownership/verification columns,
 `page_published`/`page_updated` types). Biome/tsc/i18n clean, 852 Vitest tests
 green, build compiled, targeted Playwright (board-dnd, palette, sprint-cycle,
 wiki-editor, wiki-lifecycle) green; each item browser-verified where UI changed.
+A post-implementation review patch is included (`3fc7253`): email verbs for
+the new notification types, ownership/clear-verification edits no longer
+reset the C2 stale clock, and the review-queue due boundary aligned with
+the badge state (due today is not yet due).
 
 Keep wiki content owned and current. Depends on Waves 1–3 only.
 
