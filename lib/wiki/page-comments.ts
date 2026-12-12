@@ -11,8 +11,9 @@ import { notifyUser } from "@/lib/notifications/bus";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import type { PageCommentInput } from "./schemas";
-import { pageWithSpace, spaceByKey } from "./shared";
+import { loadSpace, pageWithSpace, spaceByKey } from "./shared";
 import type { PageCommentView } from "./types";
+import { pageWatcherIds } from "./watch";
 
 type PageCommentRow = {
   id: string;
@@ -178,6 +179,15 @@ export async function addPageComment(
     notices.push({ userId: written.parentAuthor, type: "replied" });
   }
   if (page.createdBy !== ctx.userId && !notified.has(page.createdBy)) notices.push({ userId: page.createdBy, type: "page_commented" });
+  // Watchers (C3/F9) join the same deduped fan-out.
+  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
+  if (space) {
+    for (const userId of await pageWatcherIds(workspaceId, space, page)) {
+      if (notified.has(userId)) continue;
+      notified.add(userId);
+      notices.push({ userId, type: "page_commented" });
+    }
+  }
   await Promise.all(
     notices.map((notice) =>
       notifyUser({

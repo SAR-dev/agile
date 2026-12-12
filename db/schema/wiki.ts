@@ -92,6 +92,36 @@ export const pages = pgTable(
   ],
 );
 
+/** Page watch subscriptions (C3/F9): notified on publish/edit/comment while they retain view access. */
+export const pageWatchers = pgTable(
+  "page_watchers",
+  {
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => pages.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.pageId, t.userId] }), index("page_watchers_user_idx").on(t.userId)],
+);
+
+/** Whole-space watch subscriptions (C3/F9); page-level access still filters fan-out per page. */
+export const spaceWatchers = pgTable(
+  "space_watchers",
+  {
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.spaceId, t.userId] }), index("space_watchers_user_idx").on(t.userId)],
+);
+
 /** Per-page access grants, consulted only while the page does not inherit space access. */
 export const pagePermissions = pgTable(
   "page_permissions",

@@ -60,6 +60,9 @@ type PageViewClientProps = {
   verificationState: VerificationState;
   verifiedDateLabel: string | null;
   canClearVerification: boolean;
+  /** Page watch subscription state (C3/F9). */
+  watching: boolean;
+  watchCount: number;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   viewCount: number;
@@ -95,6 +98,8 @@ export function PageViewClient(props: PageViewClientProps) {
     verificationState,
     verifiedDateLabel,
     canClearVerification,
+    watching,
+    watchCount,
     inheritSpaceAccess,
     pagePermissions,
     viewCount,
@@ -277,6 +282,8 @@ export function PageViewClient(props: PageViewClientProps) {
               ownerId={ownerId}
               isVerified={verificationState === "verified" || verificationState === "review-due"}
               canClearVerification={canClearVerification}
+              watching={watching}
+              watchCount={watchCount}
               inheritSpaceAccess={inheritSpaceAccess}
               pagePermissions={pagePermissions}
               members={members}

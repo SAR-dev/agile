@@ -379,6 +379,13 @@
       "when": 1797049448546,
       "tag": "0053_page_review_due_notification",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797049915969,
+      "tag": "0054_wiki_watchers",
+      "breakpoints": true
     }
   ]
 }

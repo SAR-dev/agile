@@ -28,8 +28,10 @@ import {
   restorePageAction,
   setPageOwnerAction,
   setPagePermissionsAction,
+  togglePageWatchAction,
   verifyPageAction,
 } from "@/app/actions/wiki-pages";
+import { WatchButton } from "@/components/issues/watch-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,6 +69,9 @@ type PageActionsClientProps = {
   ownerId: string | null;
   isVerified: boolean;
   canClearVerification: boolean;
+  /** Page watch subscription (C3/F9). */
+  watching: boolean;
+  watchCount: number;
   inheritSpaceAccess: boolean;
   pagePermissions: PagePermissionView[];
   members: { id: string; name: string; email: string }[];
@@ -85,6 +90,8 @@ export function PageActionsClient({
   ownerId,
   isVerified,
   canClearVerification,
+  watching: initialWatching,
+  watchCount: initialWatchCount,
   inheritSpaceAccess,
   pagePermissions,
   members,
@@ -103,6 +110,8 @@ export function PageActionsClient({
   const [ownerOpen, setOwnerOpen] = React.useState(false);
   const [ownerDraft, setOwnerDraft] = React.useState("none");
   const [savingOwner, setSavingOwner] = React.useState(false);
+  const [watching, setWatching] = React.useState(initialWatching);
+  const [watchCount, setWatchCount] = React.useState(initialWatchCount);
   const [targetParent, setTargetParent] = React.useState("none");
   const [moving, setMoving] = React.useState(false);
   const [archiving, setArchiving] = React.useState(false);
@@ -229,6 +238,25 @@ export function PageActionsClient({
           </Link>
         </Button>
       ) : null}
+      <WatchButton
+        target="page"
+        watching={watching}
+        count={watchCount}
+        onToggle={() => {
+          const next = !watching;
+          setWatching(next);
+          void togglePageWatchAction({ workspaceId, spaceKey, pageId }).then((result) => {
+            if (!result.ok) {
+              setWatching(!next);
+              toast.error(result.error.message);
+              return;
+            }
+            setWatching(result.data.watching);
+            setWatchCount(result.data.count);
+            toast.success(result.data.watching ? t("watchingPage") : t("stoppedWatchingPage"));
+          });
+        }}
+      />
       <Button
         variant="secondary"
         onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}

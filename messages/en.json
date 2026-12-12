@@ -311,7 +311,9 @@
       "pageCommented": "commented on a page",
       "dueSoon": "has an issue due soon",
       "roleChanged": "changed your role in",
-      "pageReviewDue": "flagged a page as due for review"
+      "pageReviewDue": "flagged a page as due for review",
+      "pagePublished": "published a page",
+      "pageUpdated": "updated a page"
     },
     "issueType": {
       "story": "Story",
@@ -2083,7 +2085,9 @@
     "nameRequired": "Give the page a name",
     "pageCreated": "Page created",
     "pageMoved": "Page moved",
-    "reviewQueue": "Review queue"
+    "reviewQueue": "Review queue",
+    "watchingSpace": "Watching this space",
+    "stoppedWatchingSpace": "Stopped watching this space"
   },
   "wikiPage": {
     "versionLabel": "Version {number}",
@@ -2207,7 +2211,11 @@
     "staleLastViewed": "Last viewed {date}",
     "remindOwner": "Remind owner",
     "staleReminderSent": "Reminder sent to {name}",
-    "staleReminderDeduped": "The owner was already reminded this week"
+    "staleReminderDeduped": "The owner was already reminded this week",
+    "watchingPage": "Watching this page",
+    "stoppedWatchingPage": "Stopped watching this page",
+    "watchingSpace": "Watching this space",
+    "stoppedWatchingSpace": "Stopped watching this space"
   },
   "spaceSettings": {
     "title": "Space settings",

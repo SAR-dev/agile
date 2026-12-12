@@ -24,6 +24,7 @@ import type {
 } from "@/lib/wiki/types";
 import { clearPageVerification, setPageOwner, verifyPage } from "@/lib/wiki/verification";
 import { getVersion, listVersions, restoreVersion } from "@/lib/wiki/versions";
+import { togglePageWatch, toggleSpaceWatch, type WatchState } from "@/lib/wiki/watch";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 /* --------------------------------- page tree --------------------------------- */
@@ -284,6 +285,28 @@ export async function nudgeStalePageAction(input: unknown): Promise<ActionResult
     const result = await nudgeStalePageOwner(ctx, data.workspaceId, data.spaceKey, data.pageId);
     refreshWorkspacePages();
     return result;
+  });
+}
+
+/** Toggle the caller's page watch subscription (C3/F9). */
+export async function togglePageWatchAction(input: unknown): Promise<ActionResult<WatchState>> {
+  return runAction(async () => {
+    const data = schemas.togglePageWatchSchema.parse(input);
+    const ctx = await requireCtx();
+    const state = await togglePageWatch(ctx, data.workspaceId, data.spaceKey, data.pageId);
+    refreshWorkspacePages();
+    return state;
+  });
+}
+
+/** Toggle the caller's space watch subscription (C3/F9). */
+export async function toggleSpaceWatchAction(input: unknown): Promise<ActionResult<WatchState>> {
+  return runAction(async () => {
+    const data = schemas.toggleSpaceWatchSchema.parse(input);
+    const ctx = await requireCtx();
+    const state = await toggleSpaceWatch(ctx, data.workspaceId, data.spaceKey);
+    refreshWorkspacePages();
+    return state;
   });
 }
 

@@ -10,6 +10,8 @@ export type NotificationView = {
     | "status_changed"
     | "page_commented"
     | "due_soon"
+    | "page_published"
+    | "page_updated"
     | "role_changed"
     | "page_review_due";
   issueKey: string | null;
@@ -51,6 +53,8 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
       return "status";
     case "page_commented":
     case "page_review_due":
+    case "page_published":
+    case "page_updated":
       return "page";
     case "due_soon":
       return "assigned";
@@ -82,6 +86,10 @@ export function notificationVerbKey(type: NotificationView["type"]) {
       return "notificationVerb.roleChanged" as const;
     case "page_review_due":
       return "notificationVerb.pageReviewDue" as const;
+    case "page_published":
+      return "notificationVerb.pagePublished" as const;
+    case "page_updated":
+      return "notificationVerb.pageUpdated" as const;
   }
 }
 

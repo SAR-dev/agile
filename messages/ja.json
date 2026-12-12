@@ -311,7 +311,9 @@
       "pageCommented": "ページにコメントしました",
       "dueSoon": "担当課題の期限が近づいています",
       "roleChanged": "プロジェクトでのあなたの役割を変更しました",
-      "pageReviewDue": "ページのレビュー期限が過ぎています"
+      "pageReviewDue": "ページのレビュー期限が過ぎています",
+      "pagePublished": "ページを公開しました",
+      "pageUpdated": "ページを更新しました"
     },
     "issueType": {
       "story": "ストーリー",
@@ -2083,7 +2085,9 @@
     "nameRequired": "ページに名前を付けてください",
     "pageCreated": "ページを作成しました",
     "pageMoved": "ページを移動しました",
-    "reviewQueue": "レビューキュー"
+    "reviewQueue": "レビューキュー",
+    "watchingSpace": "このスペースを見守っています",
+    "stoppedWatchingSpace": "このスペースの見守りを停止しました"
   },
   "wikiPage": {
     "versionLabel": "バージョン{number}",
@@ -2207,7 +2211,11 @@
     "staleLastViewed": "最終閲覧 {date}",
     "remindOwner": "担当者にリマインド",
     "staleReminderSent": "{name} にリマインドを送信しました",
-    "staleReminderDeduped": "担当者には今週すでにリマインド済みです"
+    "staleReminderDeduped": "担当者には今週すでにリマインド済みです",
+    "watchingPage": "このページを見守っています",
+    "stoppedWatchingPage": "このページの見守りを停止しました",
+    "watchingSpace": "このスペースを見守っています",
+    "stoppedWatchingSpace": "このスペースの見守りを停止しました"
   },
   "spaceSettings": {
     "title": "スペース設定",

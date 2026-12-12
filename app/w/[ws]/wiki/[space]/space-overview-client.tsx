@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createPageAction } from "@/app/actions/wiki-pages";
+import { createPageAction, toggleSpaceWatchAction } from "@/app/actions/wiki-pages";
+import { WatchButton } from "@/components/issues/watch-button";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -34,6 +35,9 @@ type SpaceOverviewClientProps = {
   templates: WikiTemplate[];
   canEdit: boolean;
   canManage: boolean;
+  /** Space watch subscription (C3/F9). */
+  watching: boolean;
+  watchCount: number;
 };
 
 const SECTION_TITLE = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
@@ -48,6 +52,8 @@ export function SpaceOverviewClient({
   templates,
   canEdit,
   canManage,
+  watching: initialWatching,
+  watchCount: initialWatchCount,
 }: SpaceOverviewClientProps) {
   const router = useRouter();
   const t = useTranslations("wikiSpace");
@@ -57,6 +63,8 @@ export function SpaceOverviewClient({
   const [pageName, setPageName] = React.useState("");
   const [templateId, setTemplateId] = React.useState("blank");
   const [creating, setCreating] = React.useState(false);
+  const [watching, setWatching] = React.useState(initialWatching);
+  const [watchCount, setWatchCount] = React.useState(initialWatchCount);
 
   const visible = pages.filter((page) => !page.archived);
   const topLevel = visible.filter((page) => !page.parentId);
@@ -112,6 +120,25 @@ export function SpaceOverviewClient({
           meta={t("meta", { key: spaceKey, count: visible.length })}
           actions={
             <>
+              <WatchButton
+                target="space"
+                watching={watching}
+                count={watchCount}
+                onToggle={() => {
+                  const next = !watching;
+                  setWatching(next);
+                  void toggleSpaceWatchAction({ workspaceId, spaceKey }).then((result) => {
+                    if (!result.ok) {
+                      setWatching(!next);
+                      toast.error(result.error.message);
+                      return;
+                    }
+                    setWatching(result.data.watching);
+                    setWatchCount(result.data.count);
+                    toast.success(result.data.watching ? t("watchingSpace") : t("stoppedWatchingSpace"));
+                  });
+                }}
+              />
               {canManage ? (
                 <>
                   <Button variant="secondary" onClick={() => router.push(`${base}/review`)}>
