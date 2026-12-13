@@ -145,7 +145,7 @@ async function postJobRoute(route, label, doneMessage, jobs) {
   for (const job of jobs) {
     const response = await fetch(`${APP_URL}${route}`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, "x-request-id": job.id },
       body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
     });
     if (!response.ok) {

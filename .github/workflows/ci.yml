@@ -533,12 +533,20 @@ jobs:
           mkdir -p secrets
           printf 'ci-dev-password\n' > secrets/pg_password
           sed \
+            -e 's|postgres://postgres:dev@|postgres://postgres:ci-dev-password@|g' \
             -e 's|@localhost:55432/|@postgres:5432/|g' \
             -e 's|^SMTP_HOST=localhost|SMTP_HOST=mailpit|' \
             -e 's|^SMTP_PORT=11025|SMTP_PORT=1025|' \
             -e 's|^RUSTFS_ENDPOINT=http://localhost:9000|RUSTFS_ENDPOINT=http://rustfs:9000|' \
             .env.example > .env.production
-          printf '\nAPP_IMAGE=jira-wiki:ci\n' >> .env.production
+          sed -i \
+            -e 's|^AUTH_SECRET=.*|AUTH_SECRET=ci-compose-auth-secret-0123456789abcdef|' \
+            -e 's|^TOTP_ENC_KEY=.*|TOTP_ENC_KEY=ci-compose-totp-enc-key-0123456789ab|' \
+            -e 's|^AI_ENC_KEY=.*|AI_ENC_KEY=ci-compose-ai-enc-key-0123456789abcd|' \
+            -e 's|^RUSTFS_ACCESS_KEY=.*|RUSTFS_ACCESS_KEY=ci-compose-access|' \
+            -e 's|^RUSTFS_SECRET_KEY=.*|RUSTFS_SECRET_KEY=ci-compose-secret-key-0123456789|' \
+            .env.production
+          printf '\nAPP_IMAGE=jira-wiki:ci\nJOB_SECRET=ci-compose-job-secret-0123456789\n' >> .env.production
 
       - name: Validate deployment Compose file
         run: docker compose --env-file .env.production -f docker/docker-compose.yml config -q
@@ -566,6 +574,22 @@ jobs:
           MARKER="$(docker compose --env-file .env.production -f docker/docker-compose.yml exec -T postgres psql -U postgres -d "$SCRATCH" -tAc "SELECT count(*) FROM users WHERE email = 'backup-marker@example.test'" | tr -d '[:space:]')"
           test "$MARKER" = "1"
           echo "Backup round-trip verified in $SCRATCH"
+
+      - name: Build the app image
+        run: docker build -f docker/Dockerfile -t jira-wiki:ci .
+
+      - name: Boot the full Compose stack
+        run: docker compose --env-file .env.production -f docker/docker-compose.yml up -d --wait
+
+      - name: App reachable through Caddy
+        run: |
+          curl -kfsS https://localhost/api/health
+          code="$(curl -k -o /dev/null -s -w '%{http_code}' https://files.localhost/)"
+          echo "files host responded with HTTP $code"
+          test "$code" != "000"
+
+      - name: Worker ready under Compose env
+        run: docker compose --env-file .env.production -f docker/docker-compose.yml logs worker | grep -q "worker ready"
 
       - name: Tear down
         if: always()

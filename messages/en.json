@@ -1121,7 +1121,8 @@
     "quotaMb": "Quota in MB",
     "noLimitPlaceholder": "No limit",
     "quotaInvalid": "Enter a whole number of 1 or more, or leave it empty.",
-    "saveQuota": "Save quota"
+    "saveQuota": "Save quota",
+    "jobsUnavailable": "Job queue unavailable"
   },
   "wiki": {
     "saved": "Saved",

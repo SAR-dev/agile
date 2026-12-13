@@ -1121,7 +1121,8 @@
     "quotaMb": "上限（MB）",
     "noLimitPlaceholder": "上限なし",
     "quotaInvalid": "1以上の整数を入力するか、空欄にしてください。",
-    "saveQuota": "上限を保存"
+    "saveQuota": "上限を保存",
+    "jobsUnavailable": "ジョブキューに接続できません"
   },
   "wiki": {
     "saved": "保存しました",

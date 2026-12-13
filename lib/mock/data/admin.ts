@@ -138,6 +138,7 @@ export const ADMIN_HEALTH: AdminHealth = {
   database: "ok",
   latencyMs: 3,
   storageReachable: true,
+  jobsError: null,
   jobs: [
     { name: "email.send", state: "active", count: 0 },
     { name: "webhook.deliver", state: "active", count: 0 },

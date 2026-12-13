@@ -44,8 +44,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
-# Standalone tracing omits modules used only by the plain-JS CLI/migrate/worker
-# entrypoints, so the runner also gets the pruned production install.
+# Single node_modules in the image: the pruned production install below
+# replaces the standalone tracer's copy (same lockfile, so server and
+# worker/cli/migrate entrypoints share one tree with no duplicated layers).
+RUN rm -rf node_modules
 COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
 # import.js is a build artifact (gitignored), so it comes from the builder.

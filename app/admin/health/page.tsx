@@ -64,7 +64,11 @@ export default async function AdminHealthPage() {
           <h2 id="jobs-heading" className="text-lg font-semibold">
             {t("backgroundJobs")}
           </h2>
-          {health.jobs.length === 0 ? (
+          {health.jobsError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t("jobsUnavailable")}: {health.jobsError}
+            </p>
+          ) : health.jobs.length === 0 ? (
             <EmptyState title={t("noJobData")} />
           ) : (
             <div className="rounded-lg border border-border bg-card">
