@@ -18,7 +18,7 @@ export function BrandLink({ className }: { className?: string }) {
       className={cn("flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
     >
       <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" priority />
-      <span className="text-base font-semibold">{t("appName")}</span>
+      <span className="whitespace-nowrap text-base font-semibold">{t("appName")}</span>
     </Link>
   );
 }
