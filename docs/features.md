@@ -1,0 +1,217 @@
+# Feature list
+
+What the app does today, by area. This reflects the codebase on `main` (the
+admin activity analytics are merged but not yet released). For how to use
+these features, see [`user-guide.md`](user-guide.md); for the design decisions
+behind them, see [`decisions.md`](decisions.md); for release-by-release
+history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
+
+## Workspaces, projects, and access
+
+- **Workspaces** — multi-tenant containers for projects, wiki spaces, members
+  and settings; archive/restore; attachment storage quota per workspace.
+- **Projects** — keyed projects (e.g. `ENG`) with settings, archive, and
+  project templates/presets.
+- **Workspace roles** — `owner` (full settings, members, invites) and `member`;
+  invitations by email with one-time setup links (7-day expiry).
+- **Per-project roles** — opt-in restriction: once a project has explicit
+  members (`lead | member | viewer`), only listed users (workspace owners are
+  implicit leads) can see it; unrestricted projects stay open to all workspace
+  members. Viewers are read-only; leads administer the project.
+- **Access requests** — workspace members can request access to restricted
+  projects.
+- **Project components and releases** — sub-area components (optional lead)
+  and planned → active → released releases, both assigned on issues and
+  managed from project settings.
+
+## Issues and planning
+
+- **Issues** — tasks/bugs/stories and epics with subtasks (parent rules from
+  configurable issue types, not fixed enums); assignees, watchers, priorities,
+  labels, estimates, due dates, components and releases.
+- **Custom statuses and issue types** — workspace-managed, ranked, color-coded
+  statuses (board columns are dynamic) and issue types with parent rules.
+- **Custom fields** — per-project fields (text, number, select, user, date,
+  checkbox) shown on issues and in the create dialog; kind is immutable once set.
+- **Comments and reactions** — threaded replies, @mentions, reactions,
+  edit-your-own, author/owner delete; rich-text bodies with inline images.
+- **Checklists** — checklist items on issues.
+- **Attachments** — files on issues and comments via two-phase presigned
+  uploads to S3-compatible storage; permission-gated short-lived download URLs.
+- **Links** — related-issue links, plus dev links to pull requests/branches
+  from GitHub, GitLab, Gitea or Forgejo (external title/state sync).
+- **Worklogs** — log and delete time entries per issue with totals.
+- **Issue templates** — per-project templates for repeatable issue shapes.
+- **CSV export** — of the issues list and of sprint reports.
+- **Soft delete** — with matrix rules (own reported issues for members, any
+  for owners); everything recoverable follows the same pattern.
+
+## Boards, backlog, sprints, and reporting
+
+- **Board** — drag cards between status columns; shares the issues list filter model.
+- **Backlog** — fractional-rank ordering (smooth reprioritization, no integer gaps).
+- **Sprints** — create, start (one active per project), complete with rollover
+  of unfinished work; sprint history is preserved for reporting.
+- **Sprint report** — burndown chart, scope changes, CSV export.
+- **Epics page** — epic progress across child issues.
+- **Roadmap** — release bars on a timeline with a today marker, plus epic child progress.
+- **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
+- **Triage queue** — API/integration-created issues wait here until a human
+  accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).
+- **Reports** — velocity (completed points per finished sprint) and cumulative
+  flow (issues per status category per day) derived from issue history events.
+- **Workspace dashboard** — my open issues, active sprint progress, recent
+  activity, and saved views.
+
+## Search, filters, and saved views
+
+- **Global search** (`⌘K` command palette + search page) across issues and wiki.
+- **JQL-lite** — fielded queries (`key:`, `assignee:me`, `status:`, `label:`,
+  `sprint:`, `type:`, `release:`, `component:`, `parent:`, `due:`,
+  `field_<key>:`); unknown keys fall back to full text, and no SQL is built
+  from raw text.
+- **Advanced issue filters** — URL-driven filter model shared by list, board
+  and search (status category, sprint state, labels, parent, priority,
+  blocked-only, due windows, custom-field equality, unassigned).
+- **Saved filters/views** — server-side per user+project, with optional sharing
+  to the workspace (only the creator can share/unshare/delete).
+
+## Wiki
+
+- **Spaces** — keyed spaces (`DOCS`) with default access (`none | view |
+  edit | admin`), explicit space members, starring, archive/restore.
+- **Pages** — hierarchical pages in a TipTap rich-text editor (headings,
+  tables, checklists, code, embeds); tree navigation, recents, backlinks.
+- **Drafts and publishing** — explicit publish creates immutable versions;
+  per-user drafts with conflict checks against the published base.
+- **Version history** — view, diff-ready history, and restore.
+- **Templates** — built-in templates (blank, how-to, release notes, …) and
+  custom per-space templates.
+- **Macros and embeds** — live issue chips (insert via picker; shows current
+  title/status, muted when missing) and link-embed cards from pasted URLs
+  (server-side Open Graph fetch with DNS pinning).
+- **Per-page permissions** — optional page-level restrictions on top of space
+  access (`inherit_space_access` + explicit grants; owners bypass), enforced
+  across reads, search, attachments, backlinks and AI.
+- **Comments and reactions** — page comments and emoji reactions.
+- **Attachments on pages** — same presigned flow as issues.
+- **Print view** (`…/print`) — clean printable rendering of a page.
+- **View counters** — daily per-page view totals (aggregate only, no per-user
+  tracking), summed into the page header count.
+- **Verification (C1/C2)** — page owners, verified-by/at, review-due dates;
+  a review queue for space admins and a stale-content radar (untouched and
+  unviewed for 90+ days) with owner nudges, deduped weekly.
+
+## Notifications, feeds, and digests
+
+- **In-app inbox** — mentions, assignments, replies, watcher and page events,
+  with read/unread state.
+- **Email notifications and digests** — immediate mail plus a daily digest
+  sent at 08:00 in each user’s timezone.
+- **Notification preferences** — per-user account settings.
+- **Due-date alerts** — personal due-soon digests via the worker.
+- **Personal iCalendar feed** — per-user token-protected `.ics` feed of due work.
+
+## Integrations, API, and automation
+
+- **REST API v1** — bearer-token access to projects, issues CRUD + status
+  transitions, sprints (create/start/complete), search (full-text + JQL-lite),
+  wiki spaces/pages read, and token admin; OpenAPI document generated from the
+  route Zod schemas at `/api/v1/openapi.json`.
+- **API tokens** — workspace-scoped `read`/`write` tokens, hashed at rest,
+  shown once, rate-limited (300/min), immediately revocable, audited;
+  workspace-confined contexts (system-admin bypass does not leak across).
+- **Outbound webhooks** — issue created/updated/status-changed, comment added,
+  sprint completed, page published; HMAC-SHA256 signatures, SSRF-guarded
+  delivery, bounded backoff retries, delivery log.
+- **Chat notifications** — Slack, Discord and Teams destinations
+  (provider/generic endpoint dispatch).
+- **Inbound provider webhooks** — GitHub/GitLab/Gitea/Forgejo (and generic
+  HMAC-verified) endpoints that create dev links or triage intake; inbound
+  integration endpoints are per-workspace subscriptions with encrypted secrets.
+- **Automations** — trigger + conditions + actions rules (issue
+  created/status-changed/assigned, plus a daily due-date scan): set status or
+  fields (incl. custom), assign, comment as the rule owner, or call a webhook;
+  writes never re-trigger rules (depth guard).
+- **Jira/Confluence importer** — one-off migration of Atlassian data into an
+  isolated workspace via the CLI (`lib/import`), with fixture tooling for tests.
+
+## AI assistance (bring your own server)
+
+- **Per-workspace AI settings** — any OpenAI-compatible endpoint (own server,
+  OpenAI, OpenRouter, Ollama, …); API keys encrypted at rest; private/loopback
+  targets blocked unless explicitly allowed.
+- **AI drafting** — draft issue descriptions (and summarize wiki content,
+  ACL-enforced) using the workspace’s server; the app ships no provider key.
+
+## Identity, accounts, and security
+
+- **Invitation-only access** — no public signup anywhere; accounts are created
+  by accepting an invite or via the bootstrap CLI.
+- **Passwordless sign-in** — emailed six-digit codes and magic links
+  (single-use, expiring, attempt-limited), enumeration-safe responses.
+- **Optional SSO (OIDC)** — single-provider authorization-code flow with
+  JWKS-verified ID tokens, just-in-time provisioning without memberships,
+  account linking from Account → Security; system-admin grants stay CLI-only.
+- **Optional two-factor (TOTP)** — authenticator enrollment with recovery
+  codes; optional for system admins (pre-enroll via CLI or self-enroll later),
+  MFA-pending sessions locked to the second step.
+- **Sessions** — list and revoke your own sessions; session cookies are
+  `__Host-` prefixed, HttpOnly, Secure, SameSite=Lax.
+- **Account settings** — profile (name, avatar, locale), security (2FA,
+  linked SSO, sessions), notification preferences, your workspaces.
+- **Deactivation** — deactivated users are signed out everywhere and their
+  API tokens die with the account (system-admin action, audited).
+
+## System admin (`/admin`, system role only, CLI-granted)
+
+- **Overview** — user/workspace totals (incl. admins, deactivated, archived)
+  and recent admin activity.
+- **Users** — search accounts; deactivate/reactivate, revoke all sessions,
+  reset 2FA (destructive actions confirmed, all audited).
+- **Workspaces** — create (with owner setup invite), archive/restore, set the
+  attachment quota.
+- **Activity** — installation-wide aggregates: active users (1/7/30 days),
+  sign-ins (30 days), dormant accounts, recent active sessions, most-viewed
+  wiki pages/spaces (30 days), never-viewed published pages, weekly
+  content growth, workspaces ranked by issues, storage by workspace vs quota,
+  largest attachments, and stale API tokens (unused 90+ days). Aggregate
+  only — no per-user browsing history.
+- **Health** — database status/latency, object-storage reachability, record
+  counts, attachment bytes, background-job counts by name and state.
+- **Audit log** — every privileged admin action (filterable), newest first.
+- **Announcements** — publish/activate/deactivate instance-wide banner
+  messages (info/warning/maintenance, optional end time).
+- **Two-plane model** — the system role alone grants no workspace access;
+  tenant access always comes from real membership.
+
+## Platform and experience
+
+- **English and Japanese** — full UI, email, and error localization;
+  user-written content is never translated.
+- **Installable app (PWA)** — manifest + service worker for install on
+  desktop/mobile; online-only by design (no page/API caching of workspace data).
+- **Keyboard-first** — command palette (`⌘K`), quick-create (`C`), and
+  `G`-chord navigation.
+- **Warm Paper design system** — light-only dense UI (`/showcase` catalogue),
+  token-based styling.
+- **Public pages** — marketing landing page at `/` (full in dev/hosted builds,
+  minimal sign-in entry in Docker images), `/docs/docker` deployment guide,
+  `/showcase`; signed-out visitors never see a signup path.
+- **Self-hosted deployment** — one Docker Compose stack (Caddy terminates
+  TLS as the only public entry point; Postgres, RustFS object storage,
+  Mailpit for local dev); the published image carries the deployment bundle
+  at `/deploy` so installs need no source checkout; migrations run explicitly,
+  never on app start; backup/restore scripts for Postgres and attachments.
+- **Serverless option** — documented Vercel free-tier deployment (Neon + R2 +
+  cron-driven job endpoints) in `docs/vercel.md`.
+- **Demo/mock fixture API** — read-only `/api/mock/…` fixture surface mirroring
+  the real shapes for demos, screenshot smoke jobs, and tests without Postgres.
+
+## Explicitly not included
+
+Recorded in `docs/decisions.md` / `docs/roadmap.md` so they are not
+re-litigated: public signup, dark mode, offline editing, an AI chat
+assistant or built-in AI provider, native mobile apps, a plugin marketplace,
+real-time co-editing (the one remaining roadmap bulk, spike-gated), and
+per-user traffic/behaviour tracking.
