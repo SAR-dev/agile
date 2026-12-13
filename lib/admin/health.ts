@@ -11,7 +11,7 @@ export type SystemHealth = {
   database: "ok" | "down";
   latencyMs: number;
   storageReachable: boolean;
-  jobs: { state: string; count: number }[];
+  jobs: { name: string; state: string; count: number }[];
   counts: { users: number; workspaces: number; issues: number };
   storageBytes: number;
   lastAdminAction: string | null;
@@ -38,10 +38,12 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     db.select({ action: adminAudit.action }).from(adminAudit).orderBy(desc(adminAudit.createdAt)).limit(1),
   ]);
 
-  let jobs: { state: string; count: number }[] = [];
+  let jobs: { name: string; state: string; count: number }[] = [];
   try {
-    const rows = await db.execute(sql`select state::text as state, count(*)::int as n from pgboss.job group by state`);
-    jobs = rows.rows.map((row) => ({ state: String(row.state), count: Number(row.n) }));
+    const rows = await db.execute(
+      sql`select name, state::text as state, count(*)::int as n from pgboss.job group by name, state order by name, state`,
+    );
+    jobs = rows.rows.map((row) => ({ name: String(row.name), state: String(row.state), count: Number(row.n) }));
   } catch {
     jobs = [];
   }

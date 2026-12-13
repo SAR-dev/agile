@@ -138,6 +138,7 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/admin/workspaces
 # /api/mock/admin/audit
 # /api/mock/admin/health
+# /api/mock/admin/activity
 # /api/mock/announcements
 ```
 

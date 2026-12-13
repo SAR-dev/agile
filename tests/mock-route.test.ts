@@ -32,6 +32,10 @@ describe("GET /api/mock/[...path]", () => {
     expect(await data(["admin", "workspaces"])).toBeInstanceOf(Array);
     expect(await data(["admin", "audit"])).toBeInstanceOf(Array);
     expect(await data(["admin", "health"])).toMatchObject({ database: "ok" });
+    expect(await data(["admin", "activity"])).toMatchObject({
+      summary: { activeUsers30d: expect.any(Number) },
+      staleTokens: { count: expect.any(Number) },
+    });
     expect(await data(["announcements"])).toBeInstanceOf(Array);
   });
 

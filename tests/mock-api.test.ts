@@ -91,6 +91,16 @@ describe("mockApi", () => {
     expect(dashboard.savedViews.length).toBeGreaterThan(0);
   });
 
+  it("serves admin activity aggregates matching the real service shapes", async () => {
+    const activity = await mockApi.adminActivity();
+    expect(activity.summary.activeUsers30d).toBeGreaterThanOrEqual(activity.summary.activeUsers1d);
+    expect(activity.summary.dormantCount).toBe(activity.summary.dormantUsers.length);
+    expect(activity.recentSessions.length).toBeGreaterThan(0);
+    expect(activity.wiki.topPages[0]?.views).toBeGreaterThan(0);
+    expect(activity.staleTokens.count).toBe(activity.staleTokens.tokens.length);
+    expect(activity.staleTokens.tokens[0]?.lastUsedAt).toBeNull();
+  });
+
   it("formats dates deterministically in UTC", () => {
     expect(formatDate("2026-12-06T10:00:00Z")).toBe("Dec 6");
   });

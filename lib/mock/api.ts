@@ -1,4 +1,5 @@
 import {
+  ADMIN_ACTIVITY,
   ADMIN_AUDIT,
   ADMIN_HEALTH,
   ANNOUNCEMENTS,
@@ -35,6 +36,7 @@ import { PROJECTS } from "@/lib/mock/data/projects";
 import { PAGE_VERSIONS, PAGES, SPACES, TEMPLATES } from "@/lib/mock/data/wiki";
 import { WORKSPACES } from "@/lib/mock/data/workspaces";
 import type {
+  AdminActivity,
   AdminAuditEntry,
   AdminHealth,
   Announcement,
@@ -177,6 +179,9 @@ export const mockApi = {
   adminAudit: async (): Promise<AdminAuditEntry[]> => ADMIN_AUDIT,
 
   adminHealth: async (): Promise<AdminHealth> => ADMIN_HEALTH,
+
+  /** `/admin/activity`: usage aggregates (active/dormant users, sessions, wiki, content, storage, stale tokens). */
+  adminActivity: async (): Promise<AdminActivity> => ADMIN_ACTIVITY,
 
   adminUsers: async (): Promise<Person[]> => PEOPLE,
 

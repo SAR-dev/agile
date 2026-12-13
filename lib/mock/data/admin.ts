@@ -1,4 +1,14 @@
-import type { AdminAuditEntry, AdminHealth, Announcement, Invite, Member, PendingInvite, Session, StorageFile } from "@/lib/mock/types";
+import type {
+  AdminActivity,
+  AdminAuditEntry,
+  AdminHealth,
+  Announcement,
+  Invite,
+  Member,
+  PendingInvite,
+  Session,
+  StorageFile,
+} from "@/lib/mock/types";
 import { PEOPLE } from "./people";
 import { WORKSPACES } from "./workspaces";
 
@@ -90,6 +100,80 @@ export const ADMIN_HEALTH: AdminHealth = {
   jobs: { created: 0, active: 0, failed: 0 },
   storageBytes: STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
   lastBackup: "2026-12-08T02:00:00Z",
+};
+
+export const ADMIN_ACTIVITY: AdminActivity = {
+  summary: {
+    activeUsers1d: 3,
+    activeUsers7d: 5,
+    activeUsers30d: 8,
+    signIns30d: 42,
+    dormantCount: 1,
+    dormantUsers: [{ id: PEOPLE[3].id, name: PEOPLE[3].name, email: PEOPLE[3].email, lastLoginAt: null }],
+  },
+  recentSessions: SESSIONS.map((session, index) => {
+    const person = PEOPLE[index % PEOPLE.length];
+    return {
+      id: session.id,
+      userName: person.name,
+      userEmail: person.email,
+      createdAt: session.lastActive,
+      lastSeenAt: session.lastActive,
+      userAgent: `${session.device} · ${session.browser}`,
+      ip: session.ip,
+    };
+  }),
+  wiki: {
+    topPages: [{ title: "Welcome", spaceKey: "DOCS", spaceName: "Documentation", workspaceName: WORKSPACES[0].name, views: 128 }],
+    topSpaces: [{ spaceKey: "DOCS", spaceName: "Documentation", workspaceName: WORKSPACES[0].name, views: 128 }],
+    neverViewedCount: 1,
+    neverViewedPages: [{ title: "Old roadmap", spaceKey: "DOCS", workspaceName: WORKSPACES[0].name, updatedAt: "2026-11-01T09:00:00Z" }],
+  },
+  content: {
+    weeks: [
+      { week: "2026-12-07", issues: 12, comments: 34 },
+      { week: "2026-11-30", issues: 8, comments: 21 },
+    ],
+    workspaceRanking: WORKSPACES.map((workspace, index) => ({
+      id: workspace.id,
+      name: workspace.name,
+      slug: workspace.slug,
+      archived: false,
+      issues: [42, 17][index] ?? 0,
+      members: workspace.memberCount,
+    })),
+  },
+  storage: {
+    byWorkspace: WORKSPACES.map((workspace, index) => ({
+      id: workspace.id,
+      name: workspace.name,
+      slug: workspace.slug,
+      usedBytes: index === 0 ? STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0) : 0,
+      quotaBytes: null,
+    })),
+    largest: STORAGE_FILES.map((file) => ({
+      id: file.id,
+      filename: file.name,
+      workspaceName: WORKSPACES[0].name,
+      sizeBytes: file.sizeBytes,
+      createdAt: "2026-12-05T10:00:00Z",
+    })),
+  },
+  staleTokens: {
+    count: 1,
+    tokens: [
+      {
+        id: "tok-stale-1",
+        name: "Old integration",
+        tokenPrefix: "agt_demo",
+        workspaceName: WORKSPACES[0].name,
+        creatorName: PEOPLE[0].name,
+        creatorEmail: PEOPLE[0].email,
+        createdAt: "2026-08-01T09:00:00Z",
+        lastUsedAt: null,
+      },
+    ],
+  },
 };
 
 export const ANNOUNCEMENTS: Announcement[] = [

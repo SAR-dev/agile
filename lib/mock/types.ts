@@ -28,6 +28,63 @@ export interface AdminHealth {
   lastBackup: string | null;
 }
 
+/** Mirrors `lib/admin/activity.ts` return shapes (dates as ISO strings). */
+export interface AdminActivitySummary {
+  activeUsers1d: number;
+  activeUsers7d: number;
+  activeUsers30d: number;
+  signIns30d: number;
+  dormantCount: number;
+  dormantUsers: { id: string; name: string; email: string; lastLoginAt: string | null }[];
+}
+
+export interface AdminRecentSession {
+  id: string;
+  userName: string;
+  userEmail: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+  userAgent: string | null;
+  ip: string | null;
+}
+
+export interface AdminWikiActivity {
+  topPages: { title: string; spaceKey: string; spaceName: string; workspaceName: string; views: number }[];
+  topSpaces: { spaceKey: string; spaceName: string; workspaceName: string; views: number }[];
+  neverViewedCount: number;
+  neverViewedPages: { title: string; spaceKey: string; workspaceName: string; updatedAt: string }[];
+}
+
+export interface AdminContentActivity {
+  weeks: { week: string; issues: number; comments: number }[];
+  workspaceRanking: { id: string; name: string; slug: string; archived: boolean; issues: number; members: number }[];
+}
+
+export interface AdminStorageActivity {
+  byWorkspace: { id: string; name: string; slug: string; usedBytes: number; quotaBytes: number | null }[];
+  largest: { id: string; filename: string; workspaceName: string; sizeBytes: number; createdAt: string }[];
+}
+
+export interface AdminStaleToken {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  workspaceName: string;
+  creatorName: string;
+  creatorEmail: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface AdminActivity {
+  summary: AdminActivitySummary;
+  recentSessions: AdminRecentSession[];
+  wiki: AdminWikiActivity;
+  content: AdminContentActivity;
+  storage: AdminStorageActivity;
+  staleTokens: { count: number; tokens: AdminStaleToken[] };
+}
+
 export interface Announcement {
   id: string;
   message: string;

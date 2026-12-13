@@ -28,7 +28,6 @@ export const LOCAL_COMPOSE =
 export const LOCAL_STOP = [`${LOCAL_COMPOSE} down`] as const;
 export const LOCAL_START = [`${LOCAL_COMPOSE} up -d`] as const;
 export const LOCAL_RESET = [`${LOCAL_COMPOSE} down -v`] as const;
-export const DEMO_DATA = ["pnpm install", "pnpm migrate", "pnpm seed"] as const;
 
 /** Compose prefix for a server deployment (docs/docker.md B4). Always carries --env-file. */
 export const SERVER_COMPOSE_DEFINITION = 'COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml"';
