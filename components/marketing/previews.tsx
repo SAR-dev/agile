@@ -67,8 +67,8 @@ export function BoardPreview() {
         </Lozenge>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {PREVIEW_COLUMNS.map((col) => (
-          <div key={col.status} className={`flex flex-col gap-2.5 border-t-[3px] pt-2 ${col.bar}`}>
+        {PREVIEW_COLUMNS.map((col, index) => (
+          <div key={col.status} className={`${index > 1 ? "hidden sm:flex" : "flex"} flex-col gap-2.5 border-t-[3px] pt-2 ${col.bar}`}>
             <div className="flex items-center gap-2 text-xs">
               <span className="font-semibold">{te(`issueStatus.${col.status}`)}</span>
               <span className="text-muted-foreground">{col.cards.length}</span>
