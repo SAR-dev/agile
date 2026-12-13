@@ -786,7 +786,9 @@
       "slack": "Slack",
       "discord": "Discord",
       "teams": "Microsoft Teams"
-    }
+    },
+    "secretDialogTitle": "エンドポイントの秘密鍵",
+    "secretDialogDescription": "この秘密鍵を今すぐコピーしてください。一度だけ表示されます。"
   },
   "ai": {
     "title": "AI",
@@ -1240,7 +1242,8 @@
     "issueNoResults": "一致する課題はありません",
     "fullWidth": "全幅表示",
     "expandTree": "ページ一覧を表示",
-    "collapseTree": "ページ一覧を隠す"
+    "collapseTree": "ページ一覧を隠す",
+    "issuePickerDescription": "課題を検索してリンクを挿入します。"
   },
   "issues": {
     "blockedBy": "ブロッカー {count}件",
@@ -2171,7 +2174,8 @@
     "scopeAll": "すべての課題",
     "saveViewTitle": "ビューを保存",
     "viewName": "ビュー名",
-    "viewSaved": "ビューを保存しました"
+    "viewSaved": "ビューを保存しました",
+    "saveViewDescription": "このビューに名前を付けてワークスペースに保存します。"
   },
   "backlog": {
     "meta": "{issues}件の未計画課題 · {points}ポイント",

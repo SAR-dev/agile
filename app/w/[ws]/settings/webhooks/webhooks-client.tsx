@@ -14,7 +14,7 @@ import {
 } from "@/app/actions/webhooks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EventLog, type EventLogItem } from "@/components/ui/event-log";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -234,6 +234,10 @@ export function WebhooksClient({
 
       <Dialog open={secretReveal !== null} onOpenChange={(open) => !open && setSecretReveal(null)}>
         <DialogContent className="sm:max-w-md">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{t("secretDialogTitle")}</DialogTitle>
+            <DialogDescription>{t("secretDialogDescription")}</DialogDescription>
+          </DialogHeader>
           {secretReveal ? (
             <SecretReveal
               value={secretReveal.secret}

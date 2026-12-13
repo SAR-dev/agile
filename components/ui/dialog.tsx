@@ -42,7 +42,7 @@ function DialogContent({
         {showClose ? (
           <DialogPrimitive.Close
             aria-label={t("close")}
-            className="absolute top-3 right-3 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="absolute top-3 right-3 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <X className="size-4" />
           </DialogPrimitive.Close>

@@ -24,7 +24,7 @@ import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
@@ -469,6 +469,7 @@ export function BoardContent({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("saveViewTitle")}</DialogTitle>
+            <DialogDescription className="sr-only">{t("saveViewDescription")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="board-view-name">{t("viewName")}</Label>

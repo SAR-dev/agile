@@ -23,7 +23,7 @@ function LinkEmbedView({ node }: NodeViewProps) {
     <span className="wiki-link-embed" data-link-embed="" data-url={attrs.url} contentEditable={false}>
       <span className="wiki-link-embed-link">
         {/* biome-ignore lint/performance/noImgElement: external Open Graph images must render as-is; next/image would proxy them server-side */}
-        {attrs.image ? <img src={attrs.image} alt="" className="wiki-link-embed-image" /> : null}
+        {attrs.image ? <img src={attrs.image} alt="" loading="lazy" decoding="async" className="wiki-link-embed-image" /> : null}
         <EmbedBody attrs={attrs} />
       </span>
     </span>

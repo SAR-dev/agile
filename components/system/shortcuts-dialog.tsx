@@ -6,7 +6,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
-import { isTypingTarget } from "@/lib/client/is-typing-target";
+import { isInDialog, isTypingTarget } from "@/lib/client/is-typing-target";
 
 type Shortcut = { label: string; keys: string[] };
 type ShortcutGroup = { title: string; shortcuts: Shortcut[] };
@@ -54,7 +54,8 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "?" || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+      if (event.key !== "?" || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target) || isInDialog(event.target))
+        return;
       event.preventDefault();
       setOpen((value) => !value);
     };

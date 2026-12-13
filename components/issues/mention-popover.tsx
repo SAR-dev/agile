@@ -32,6 +32,8 @@ function MentionPopover({ children, members = [], onSelect, open, onOpenChange, 
   const [internalOpen, setInternalOpen] = React.useState(false);
   const [internalQuery, setInternalQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
+  const listboxId = React.useId().replace(/:/g, "");
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
   const isOpen = open ?? internalOpen;
   const term = (query ?? internalQuery).trim().toLowerCase();
   const results = members.filter(
@@ -88,14 +90,27 @@ function MentionPopover({ children, members = [], onSelect, open, onOpenChange, 
           value={query ?? internalQuery}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onKeyDown}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
+          aria-activedescendant={results[active] ? optionId(active) : undefined}
         />
-        <div data-slot="mention-results" role="listbox" aria-label={t("people")} className="mt-1 flex max-h-56 flex-col overflow-y-auto">
+        <div
+          id={listboxId}
+          data-slot="mention-results"
+          role="listbox"
+          aria-label={t("people")}
+          className="mt-1 flex max-h-56 flex-col overflow-y-auto"
+        >
           {results.length === 0 ? <p className="p-2 text-sm text-muted-foreground">{t("noPeopleFound")}</p> : null}
           {results.map((member, index) => (
             <button
               key={member.id}
+              id={optionId(index)}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={index === active}
               onClick={() => choose(member)}
               onMouseEnter={() => setActive(index)}

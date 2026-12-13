@@ -42,7 +42,7 @@ const ALLOWED_TAGS = new Set([
 
 const ALLOWED_ATTRS: Record<string, string[]> = {
   a: ["href", "title"],
-  img: ["src", "alt", "title"],
+  img: ["src", "alt", "title", "loading", "decoding"],
   input: ["type", "disabled"],
   ol: ["start"],
   li: ["data-checked"],

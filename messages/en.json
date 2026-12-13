@@ -786,7 +786,9 @@
       "slack": "Slack",
       "discord": "Discord",
       "teams": "Microsoft Teams"
-    }
+    },
+    "secretDialogTitle": "Endpoint secret",
+    "secretDialogDescription": "Copy this secret now — it is shown only once."
   },
   "ai": {
     "title": "AI",
@@ -1240,7 +1242,8 @@
     "issueNoResults": "No issues match",
     "fullWidth": "Full width",
     "expandTree": "Show page tree",
-    "collapseTree": "Hide page tree"
+    "collapseTree": "Hide page tree",
+    "issuePickerDescription": "Search issues to insert a link."
   },
   "issues": {
     "blockedBy": "{count, plural, one {Blocked by # issue} other {Blocked by # issues}}",
@@ -2171,7 +2174,8 @@
     "scopeAll": "All issues",
     "saveViewTitle": "Save view",
     "viewName": "View name",
-    "viewSaved": "View saved"
+    "viewSaved": "View saved",
+    "saveViewDescription": "Name this view to save it for your workspace."
   },
   "backlog": {
     "meta": "{issues, plural, one {# unscheduled issue} other {# unscheduled issues}} · {points, plural, one {# point} other {# points}}",

@@ -12,7 +12,7 @@ import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
@@ -384,6 +384,7 @@ export function SearchClient({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
+            <DialogDescription className="sr-only">{tb("saveViewDescription")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="search-view-name">{tb("viewName")}</Label>

@@ -73,7 +73,9 @@ export const LinkEmbedNodeBase = Node.create({
       [
         "a",
         { href: attrs.url, target: "_blank", rel: "noreferrer noopener", class: "wiki-link-embed-link" },
-        ...(attrs.image ? [["img", { src: attrs.image, alt: "", class: "wiki-link-embed-image" }]] : []),
+        ...(attrs.image
+          ? [["img", { src: attrs.image, alt: "", loading: "lazy", decoding: "async", class: "wiki-link-embed-image" }]]
+          : []),
         body,
       ],
     ];
