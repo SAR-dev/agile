@@ -5,6 +5,11 @@ const F = ({ children }: { children: string }) => <span className="text-status-p
 const S = ({ children }: { children: string }) => <span className="text-status-done-fg">{children}</span>;
 const K = ({ children }: { children: string }) => <span className="text-type-epic">{children}</span>;
 
+const CMD_CURL = "curl";
+const CMD_FLAG = "-H";
+const CMD_AUTH = '"Authorization: Bearer agt_…"';
+const CMD_URL = '"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/issues?open=1"';
+
 const RESPONSE = [
   ["key", "ENG-42"],
   ["status", "in_progress"],
@@ -15,8 +20,8 @@ export function CodeBlock() {
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card font-mono text-xs leading-relaxed">
       <pre className="whitespace-pre-wrap break-all p-4">
-        <C>curl</C> <F>-H</F> <S>"Authorization: Bearer agt_…"</S> {"\\\n  "}
-        <S>"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/issues?open=1"</S>
+        <C>{CMD_CURL}</C> <F>{CMD_FLAG}</F> <S>{CMD_AUTH}</S> {"\\\n  "}
+        <S>{CMD_URL}</S>
       </pre>
       <pre className="whitespace-pre-wrap break-all border-t border-border bg-muted p-4">
         {"{\n"}
