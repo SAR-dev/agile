@@ -14,7 +14,7 @@ export function PlanPreview() {
   const t = useTranslations("landing");
   const te = useTranslations("enums");
   return (
-    <div aria-hidden="true" className="grid gap-4 lg:grid-cols-2">
+    <div aria-hidden="true" className="grid gap-4 md:grid-cols-2">
       <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-semibold">{t("plan.releases")}</p>
         <div className="mt-3 flex flex-col gap-3">

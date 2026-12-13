@@ -1597,9 +1597,13 @@
         "burndown": {
           "title": "Sprint burndown",
           "body": "Progress and scope changes, with CSV export."
+        },
+        "triage": {
+          "title": "Triage queue",
+          "body": "API and integration issues wait for your call."
         }
       },
-      "andMore": "Also included: a triage queue, baselines, time tracking and saved views."
+      "andMore": "Also included: baselines, time tracking and saved views."
     },
     "keyboard": {
       "title": "Built for the keyboard",
@@ -1770,6 +1774,10 @@
       },
       "commandLabel": "Plan the import",
       "copy": "Copy import commands"
+    },
+    "triage": {
+      "accept": "Accept",
+      "accepted": "Accepted"
     }
   },
   "workspaces": {
