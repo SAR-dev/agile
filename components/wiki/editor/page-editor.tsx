@@ -2,7 +2,7 @@
 
 import { type Editor, EditorContent } from "@tiptap/react";
 import { FloatingMenu } from "@tiptap/react/menus";
-import { Bold, CircleDot, Info, Italic, Link2, ListTodo, Minus, Plus, SquareCode, Table2, Underline } from "lucide-react";
+import { CircleDot, Info, ListTodo, Minus, Plus, SquareCode, Table2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
