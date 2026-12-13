@@ -17,6 +17,7 @@ import {
   Smartphone,
   Sparkles,
 } from "lucide-react";
+import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -24,14 +25,13 @@ import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Kbd } from "@/components/ui/kbd";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
-import { useStory } from "./use-story";
+import { Loop, useLoop } from "./motion";
 
 /**
  * Decorative graphics for the Features section (bento cards and chips).
  * They are small sketches of the real product built from Warm Paper tokens and
  * existing components. The copy around them carries the meaning, so every graphic
- * is `aria-hidden`. Only the four bento cards move: each plays
- * once on view (and again on hover) through `useStory`; the chips are still.
+ * is `aria-hidden`. Bento cards loop through `useLoop`; chips use `Loop`.
  */
 
 type SampleKey =
@@ -69,7 +69,7 @@ function MiniCard({ card, className, style }: { card: MiniCardData; className?: 
 }
 
 /** A dashed outline with the same size as `card`: the empty slot a dragged card leaves or lands in. */
-function _Slot({ card }: { card: MiniCardData }) {
+function Slot({ card }: { card: MiniCardData }) {
   return <MiniCard card={card} className="border-dashed bg-transparent [&>*]:invisible" />;
 }
 
@@ -96,10 +96,10 @@ const BOARD_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; car
 /** Three board columns; one card moves from To do to In progress once, then stays. */
 export function BoardGraphic() {
   const te = useTranslations("enums");
-  const { ref, step, replay } = useStory(1, 1, 700);
+  const { ref, step, cycle } = useLoop(1, 1300);
   const at = step === 0 ? "todo" : "in_progress";
   return (
-    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={FRAME}>
+    <div ref={ref} aria-hidden="true" className={FRAME}>
       <div className="grid h-full grid-cols-2 gap-2 sm:grid-cols-3">
         {BOARD_COLUMNS.map((col) => (
           <div
@@ -112,10 +112,12 @@ export function BoardGraphic() {
             {col.cards.map((card) => (
               <MiniCard key={card.number} card={card} />
             ))}
-            {col.status !== "done" ? (
-              <div data-flip="mini" className={cn("relative z-10", col.status !== at && "invisible")}>
+            {col.status === at ? (
+              <motion.div key={cycle} layoutId={`mini-${cycle}`} initial={cycle ? { opacity: 0 } : false} animate={{ opacity: 1 }}>
                 <MiniCard card={MOVING_CARD} className="border-primary/40 shadow-sm" />
-              </div>
+              </motion.div>
+            ) : col.status !== "done" ? (
+              <Slot card={MOVING_CARD} />
             ) : null}
           </div>
         ))}
@@ -133,11 +135,11 @@ const SPRINT_ROWS: { titleKey: SampleKey; points: number; type: IssueType }[] = 
 /** Sprint progress bar over backlog rows; the last row is dragged to the top once. */
 export function SprintGraphic() {
   const t = useTranslations("landing");
-  const { ref, step, replay } = useStory(1, 1, 700);
-  const [first, second, third] = SPRINT_ROWS;
-  const rows = step === 0 ? [first, second, third] : [third, first, second];
+  const { ref, tick } = useLoop(1, 2000);
+  const cut = SPRINT_ROWS.length - (tick % SPRINT_ROWS.length);
+  const rows = [...SPRINT_ROWS.slice(cut), ...SPRINT_ROWS.slice(0, cut)];
   return (
-    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-3")}>
+    <div ref={ref} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-3")}>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold">{t("preview.sprintName", { number: 4 })}</span>
@@ -148,23 +150,21 @@ export function SprintGraphic() {
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        {rows.map((row) =>
-          row ? (
-            <div
-              key={row.titleKey}
-              data-flip={row.titleKey}
-              className={cn(
-                "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
-                row === third && "z-10 border-primary/40 shadow-sm",
-              )}
-            >
-              <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
-              <TypeDot type={row.type} />
-              <span className="min-w-0 flex-1 truncate text-xs">{t(`sample.${row.titleKey}`)}</span>
-              <Lozenge>{row.points}</Lozenge>
-            </div>
-          ) : null,
-        )}
+        {rows.map((row, index) => (
+          <motion.div
+            layout="position"
+            key={row.titleKey}
+            className={cn(
+              "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
+              index === 0 && "z-10 border-primary/40 shadow-sm",
+            )}
+          >
+            <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
+            <TypeDot type={row.type} />
+            <span className="min-w-0 flex-1 truncate text-xs">{t(`sample.${row.titleKey}`)}</span>
+            <Lozenge>{row.points}</Lozenge>
+          </motion.div>
+        ))}
       </div>
     </div>
   );
@@ -183,9 +183,9 @@ const WIKI_VERSIONS = "v3 → v4";
 /** Page tree beside a page whose removed and added lines appear once, like opening a version diff. */
 export function WikiGraphic() {
   const t = useTranslations("landing");
-  const { ref, step, replay } = useStory(2, 2, 600);
+  const { ref, step } = useLoop(2, 900, 3);
   return (
-    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
+    <div ref={ref} aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
       <div className="relative flex w-[45%] shrink-0 flex-col gap-1 pt-0.5 sm:w-2/5">
         {WIKI_TREE.map((page) => (
           <div
@@ -239,9 +239,9 @@ const SEARCH_SHORTCUT = "⌘K";
 export function SearchGraphic() {
   const t = useTranslations("landing");
   const query = [...t("sample.searchQuery")];
-  const { ref, step, replay } = useStory(query.length + 1, query.length + 1, 120);
+  const { ref, step } = useLoop(query.length + 1, 150, 14);
   return (
-    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
+    <div ref={ref} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
       <div className="flex h-8 items-center gap-2 rounded-md border border-primary/40 bg-card px-2.5">
         <Search className="size-3.5 shrink-0 text-primary" />
         <span className="flex min-w-0 items-center gap-px font-mono text-xs whitespace-nowrap">
@@ -281,10 +281,15 @@ const ISSUE_DETAIL_ICONS = [
 export function IssuesChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }) => (
-        <span key={key} className="flex size-7 items-center justify-center rounded-md border border-border bg-card">
+      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }, index) => (
+        <Loop
+          key={key}
+          kind="pop"
+          delay={index * 0.3}
+          className="flex size-7 items-center justify-center rounded-md border border-border bg-card"
+        >
           <Icon className="size-3.5 text-muted-foreground" />
-        </span>
+        </Loop>
       ))}
     </div>
   );
@@ -295,7 +300,9 @@ export function NotificationsChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
       <span className="relative flex size-8 items-center justify-center rounded-md border border-border bg-card">
-        <Bell className="size-4 text-muted-foreground" />
+        <Loop kind="swing">
+          <Bell className="size-4 text-muted-foreground" />
+        </Loop>
         <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" />
       </span>
       <span className="flex w-1/2 flex-col gap-1.5">
@@ -310,9 +317,9 @@ export function NotificationsChipGraphic() {
 export function ConfigureChipGraphic() {
   return (
     <div aria-hidden="true" className={cn(CHIP_FRAME, "gap-1")}>
-      {["bg-status-todo-bar", "bg-status-progress-bar", "bg-status-done-bar"].map((bar) => (
+      {["bg-status-todo-bar", "bg-status-progress-bar", "bg-status-done-bar"].map((bar, index) => (
         <span key={bar} className="flex items-center gap-1">
-          <span className={cn("h-2 w-4 rounded-full sm:w-6", bar)} />
+          <Loop kind="pop" delay={index * 0.4} className={cn("h-2 w-4 rounded-full sm:w-6", bar)} />
           <ChevronRight className="size-3 text-muted-foreground" />
         </span>
       ))}
@@ -327,8 +334,8 @@ export function ConfigureChipGraphic() {
 export function ReportsChipGraphic() {
   return (
     <div aria-hidden="true" className={cn(CHIP_FRAME, "items-end pt-2 pb-2")}>
-      {[38, 52, 44, 66, 58, 80].map((height) => (
-        <span key={height} className="w-4 rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+      {[38, 52, 44, 66, 58, 80].map((height, index) => (
+        <Loop key={height} kind="grow" delay={index * 0.2} className="w-4 rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
       ))}
     </div>
   );
@@ -353,7 +360,9 @@ export function PlatformChipGraphic() {
 export function AiChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <Sparkles className="size-4 shrink-0 text-primary" />
+      <Loop kind="pop">
+        <Sparkles className="size-4 shrink-0 text-primary" />
+      </Loop>
       <span className="flex w-1/2 flex-col gap-1.5">
         <span className="origin-left h-1.5 w-full rounded-full bg-border" />
         <span className="origin-left h-1.5 w-3/4 rounded-full bg-primary/30" />
@@ -386,7 +395,9 @@ export function InstallChipGraphic() {
     <div aria-hidden="true" className={CHIP_FRAME}>
       <Monitor className="size-6 text-muted-foreground" strokeWidth={1.5} />
       <span className="inline-flex">
-        <Smartphone className="size-5 text-primary" strokeWidth={1.5} />
+        <Loop kind="bob">
+          <Smartphone className="size-5 text-primary" strokeWidth={1.5} />
+        </Loop>
       </span>
     </div>
   );

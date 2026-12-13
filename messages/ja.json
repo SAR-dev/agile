@@ -1506,7 +1506,8 @@
       "inviteNote": "招待制です。ワークスペースのオーナーにアクセスを依頼してください。"
     },
     "preview": {
-      "replay": "もう一度再生",
+      "pause": "アニメーションを停止",
+      "play": "アニメーションを再生",
       "sprintName": "スプリント{number}",
       "sprintMeta": "バックログを完了 · 残り5日",
       "blocked": "ブロック中"
@@ -1658,8 +1659,6 @@
         "automations": "ノーコードの自動化ルール",
         "integrations": "GitHub、GitLab、Slack、Discord、Teams"
       },
-      "codeRequest": "curl -H \"Authorization: Bearer agt_…\" \"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/issues?open=1\"",
-      "codeResponse": "\"key\": \"ENG-42\", \"status\": \"in_progress\", \"priority\": \"high\"",
       "ruleWhen": "課題が作成されたとき",
       "ruleCondition": "type = bug",
       "ruleThen": "優先度を「高」に設定"

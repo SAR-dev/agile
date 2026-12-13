@@ -1,13 +1,12 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
-import { useStory } from "./use-story";
+import { useLoop } from "./motion";
 
 type SampleKey =
   | "reviewInvite"
@@ -77,7 +76,7 @@ const PATH = ["todo", "in_progress", "done"] as const;
 export function BoardPreview() {
   const t = useTranslations("landing");
   const te = useTranslations("enums");
-  const { ref, step, playing, replay } = useStory(PATH.length - 1, 0, 1300);
+  const { ref, step, cycle } = useLoop(PATH.length - 1, 1300);
   const at = PATH[step];
   const done = step === PATH.length - 1 ? 16 : 13;
   const moving = PREVIEW_COLUMNS.flatMap((col) => col.cards).find((card) => card.number === MOVING);
@@ -136,19 +135,28 @@ export function BoardPreview() {
                 ))}
                 {/* Every stop keeps room for the moving card, so the board never changes height. */}
                 {onPath && moving ? (
-                  <div data-flip="hero" className={cn(CARD, "z-10 border-primary/40 shadow-sm", !here && "invisible")}>
-                    {renderCard(moving)}
-                  </div>
+                  here ? (
+                    // A new id each cycle: the card fades in at To do instead of sliding backwards from Done.
+                    <motion.div
+                      key={cycle}
+                      layoutId={`hero-${cycle}`}
+                      data-card="hero"
+                      initial={cycle ? { opacity: 0 } : false}
+                      animate={{ opacity: 1 }}
+                      transition={{ type: "spring", duration: 0.7, bounce: 0.15 }}
+                      className={cn(CARD, "z-10 border-primary/40 shadow-sm")}
+                    >
+                      {renderCard(moving)}
+                    </motion.div>
+                  ) : (
+                    <div className={cn(CARD, "invisible")}>{renderCard(moving)}</div>
+                  )
                 ) : null}
               </div>
             );
           })}
         </div>
       </div>
-      <Button variant="ghost" size="sm" className={cn("self-end motion-reduce:hidden", playing && "invisible")} onClick={replay}>
-        <RotateCcw className="size-4" aria-hidden="true" />
-        {t("preview.replay")}
-      </Button>
     </div>
   );
 }

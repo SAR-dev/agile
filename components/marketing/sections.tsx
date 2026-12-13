@@ -22,7 +22,6 @@ import {
   Webhook,
   Workflow,
 } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -42,13 +41,24 @@ import {
   SprintGraphic,
   WikiGraphic,
 } from "./feature-graphics";
-import { AccessPreview, PlanPreview, PlatformPreview, StackPreview } from "./previews";
+import { Loop } from "./motion";
+import { PlanPreview, PlatformPreview, StackPreview } from "./previews";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("mx-auto w-full max-w-[1120px] px-5", className)} {...props} />;
 }
 
-function SectionHeading({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children?: React.ReactNode }) {
+export function SectionHeading({
+  id,
+  eyebrow,
+  title,
+  children,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="flex max-w-[640px] flex-col gap-2">
       <p className="text-[11px] font-semibold tracking-wide text-primary-strong uppercase">{eyebrow}</p>
@@ -131,8 +141,6 @@ type ShortcutKey = "search" | "createIssue" | "goToBoard" | "goToIssues" | "goTo
 const SELF_HOSTING_KEYS = ["docker", "search", "backups", "edge"] as const;
 
 const PLATFORM_KEYS = ["api", "tokens", "webhooks", "automations", "integrations"] as const;
-
-const ACCESS_STEPS = ["invite", "accept", "signIn"] as const;
 
 /** Four facts under the hero, so the value is clear before anyone scrolls. */
 export function Glance() {
@@ -277,11 +285,13 @@ export function SelfHosting() {
             {t("selfHosting.description")}
           </SectionHeading>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {SELF_HOSTING_KEYS.map((key) => {
+            {SELF_HOSTING_KEYS.map((key, i) => {
               const Icon = SELF_HOSTING_ICONS[key];
               return (
                 <li key={key} className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm">
-                  <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <Loop kind="pop" delay={i * 0.5} className="shrink-0">
+                    <Icon className="size-4 text-primary" aria-hidden="true" />
+                  </Loop>
                   <span>{t(`selfHosting.items.${key}`)}</span>
                 </li>
               );
@@ -289,45 +299,6 @@ export function SelfHosting() {
           </ul>
         </div>
         <StackPreview />
-      </Container>
-    </section>
-  );
-}
-
-export function Access() {
-  const t = useTranslations("landing");
-  const ta = useTranslations("auth");
-  return (
-    <section id="access" aria-labelledby="access-title" className="scroll-mt-4 border-b border-border bg-muted">
-      <Container className="grid gap-8 py-12 md:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] md:items-start md:gap-12 md:py-16">
-        <div className="flex flex-col gap-6">
-          <SectionHeading id="access-title" eyebrow={t("nav.access")} title={t("access.title")}>
-            {t("access.description")}
-          </SectionHeading>
-          <ol className="flex flex-col gap-2">
-            {ACCESS_STEPS.map((step, i) => (
-              <li key={step} className="flex gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-mono text-xs font-medium text-primary-strong">
-                  {i + 1}
-                </span>
-                <span className="flex flex-col gap-0.5">
-                  <h3 className="text-sm font-semibold">{t(`access.steps.${step}.title`)}</h3>
-                  <p className="text-sm text-muted-foreground">{t(`access.steps.${step}.body`)}</p>
-                </span>
-              </li>
-            ))}
-          </ol>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button asChild>
-              <Link href="/login">{ta("signIn")}</Link>
-            </Button>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="size-4" aria-hidden="true" />
-              {t("access.securityNote")}
-            </span>
-          </div>
-        </div>
-        <AccessPreview />
       </Container>
     </section>
   );
