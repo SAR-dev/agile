@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Bell,
   BookOpen,
@@ -22,13 +24,14 @@ import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Kbd } from "@/components/ui/kbd";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
+import { useStory } from "./use-story";
 
 /**
  * Decorative graphics for the Features section (bento cards and chips).
  * They are small sketches of the real product built from Warm Paper tokens and
  * existing components. The copy around them carries the meaning, so every graphic
- * is `aria-hidden`. Motion is CSS only (see the `feature-*` utilities in
- * `app/globals.css`) and the reduced-motion block there turns it all off.
+ * is `aria-hidden`. Only the four bento cards move: each plays
+ * once on view (and again on hover) through `useStory`; the chips are still.
  */
 
 type SampleKey =
@@ -66,7 +69,7 @@ function MiniCard({ card, className, style }: { card: MiniCardData; className?: 
 }
 
 /** A dashed outline with the same size as `card`: the empty slot a dragged card leaves or lands in. */
-function Slot({ card }: { card: MiniCardData }) {
+function _Slot({ card }: { card: MiniCardData }) {
   return <MiniCard card={card} className="border-dashed bg-transparent [&>*]:invisible" />;
 }
 
@@ -90,11 +93,13 @@ const BOARD_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; car
   },
 ];
 
-/** Three board columns; one card lifts out of To do and drops into In progress, on a slow loop. */
+/** Three board columns; one card moves from To do to In progress once, then stays. */
 export function BoardGraphic() {
   const te = useTranslations("enums");
+  const { ref, step, replay } = useStory(1, 1, 700);
+  const at = step === 0 ? "todo" : "in_progress";
   return (
-    <div aria-hidden="true" className={FRAME}>
+    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={FRAME}>
       <div className="grid h-full grid-cols-2 gap-2 sm:grid-cols-3">
         {BOARD_COLUMNS.map((col) => (
           <div
@@ -104,20 +109,14 @@ export function BoardGraphic() {
             <div className="flex items-center gap-1.5 text-[11px]">
               <span className="font-semibold">{te(`issueStatus.${col.status}`)}</span>
             </div>
-            {col.status === "todo" ? (
-              <div className="relative">
-                <Slot card={MOVING_CARD} />
-                <MiniCard
-                  card={MOVING_CARD}
-                  style={{ animationDuration: "11s" }}
-                  className="feature-drag absolute inset-0 z-10 border-primary/40 shadow-sm"
-                />
-              </div>
-            ) : null}
             {col.cards.map((card) => (
               <MiniCard key={card.number} card={card} />
             ))}
-            {col.status === "in_progress" ? <Slot card={MOVING_CARD} /> : null}
+            {col.status !== "done" ? (
+              <div data-flip="mini" className={cn("relative z-10", col.status !== at && "invisible")}>
+                <MiniCard card={MOVING_CARD} className="border-primary/40 shadow-sm" />
+              </div>
+            ) : null}
           </div>
         ))}
       </div>
@@ -131,37 +130,41 @@ const SPRINT_ROWS: { titleKey: SampleKey; points: number; type: IssueType }[] = 
   { titleKey: "codeInput" as const, points: 3, type: "story" },
 ];
 
-/** Sprint progress bar over backlog rows; the three rows continuously rotate as if reordered by drag. */
+/** Sprint progress bar over backlog rows; the last row is dragged to the top once. */
 export function SprintGraphic() {
   const t = useTranslations("landing");
+  const { ref, step, replay } = useStory(1, 1, 700);
+  const [first, second, third] = SPRINT_ROWS;
+  const rows = step === 0 ? [first, second, third] : [third, first, second];
   return (
-    <div aria-hidden="true" className={cn(FRAME, "flex flex-col gap-3")}>
+    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-3")}>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold">{t("preview.sprintName", { number: 4 })}</span>
           <span className="text-muted-foreground">{t("plan.points", { done: 16, total: 24 })}</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-border">
-          <div className="feature-fill h-full w-2/3 origin-left rounded-full bg-primary" />
+          <div className="h-full w-2/3 rounded-full bg-primary" />
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        {SPRINT_ROWS.map((row, index) => (
-          <div
-            key={t(`sample.${row.titleKey}`)}
-            className={cn(
-              "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
-              index === 0 && "feature-cycle-a z-10",
-              index === 1 && "feature-cycle-b",
-              index === 2 && "feature-cycle-c z-10",
-            )}
-          >
-            <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
-            <TypeDot type={row.type} />
-            <span className="min-w-0 flex-1 truncate text-xs">{t(`sample.${row.titleKey}`)}</span>
-            <Lozenge>{row.points}</Lozenge>
-          </div>
-        ))}
+        {rows.map((row) =>
+          row ? (
+            <div
+              key={row.titleKey}
+              data-flip={row.titleKey}
+              className={cn(
+                "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
+                row === third && "z-10 border-primary/40 shadow-sm",
+              )}
+            >
+              <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
+              <TypeDot type={row.type} />
+              <span className="min-w-0 flex-1 truncate text-xs">{t(`sample.${row.titleKey}`)}</span>
+              <Lozenge>{row.points}</Lozenge>
+            </div>
+          ) : null,
+        )}
       </div>
     </div>
   );
@@ -177,20 +180,20 @@ const WIKI_TREE: { titleKey: SampleKey; depth: number; active?: boolean }[] = [
 const WIKI_DEPTH = ["ml-0", "ml-3", "ml-6"] as const;
 const WIKI_VERSIONS = "v3 → v4";
 
-/** Page tree (active-page highlight cycles down it) beside a scrolling page with an added and a removed line, a version tag and a comment. */
+/** Page tree beside a page whose removed and added lines appear once, like opening a version diff. */
 export function WikiGraphic() {
   const t = useTranslations("landing");
+  const { ref, step, replay } = useStory(2, 2, 600);
   return (
-    <div aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
+    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
       <div className="relative flex w-[45%] shrink-0 flex-col gap-1 pt-0.5 sm:w-2/5">
-        <span className="feature-tree-cycle pointer-events-none absolute inset-x-0 top-0.5 h-6 rounded-md bg-primary-subtle" />
         {WIKI_TREE.map((page) => (
           <div
             key={t(`sample.${page.titleKey}`)}
             className={cn(
               "relative z-10 flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs",
               WIKI_DEPTH[page.depth],
-              page.active ? "font-semibold text-primary-strong" : "text-muted-foreground",
+              page.active ? "bg-primary-subtle font-semibold text-primary-strong" : "text-muted-foreground",
             )}
           >
             <FileText className="size-3.5 shrink-0" />
@@ -203,28 +206,27 @@ export function WikiGraphic() {
           <span className="h-2.5 w-1/3 rounded-full bg-foreground/80" />
           <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
             <Clock className="size-3.5" />
-            <span className="feature-pop-loop inline-flex">
+            <span className="inline-flex">
               <Lozenge>{WIKI_VERSIONS}</Lozenge>
             </span>
           </span>
         </div>
-        <div className="relative min-h-0 flex-1 overflow-hidden">
-          <div className="feature-scroll-y flex flex-col">
-            {[0, 1].map((copy) => (
-              <div key={copy} className="flex flex-col gap-2 pb-2">
-                <span className="h-2 w-full rounded-full bg-secondary" />
-                <span className="h-2 w-5/6 rounded-full bg-secondary" />
-                <div className="flex items-center gap-2 rounded bg-danger-subtle px-1.5 py-1">
-                  <span className="h-2 w-3/5 rounded-full bg-danger-strong/40" />
-                </div>
-                <div className="flex items-center gap-2 rounded bg-status-done-bg px-1.5 py-1">
-                  <span className="h-2 w-4/5 animate-pulse rounded-full bg-status-done-bar" />
-                  <MessageSquare className="ml-auto size-3.5 shrink-0 text-status-done-fg" />
-                </div>
-                <span className="h-2 w-2/3 rounded-full bg-secondary" />
-              </div>
-            ))}
+        <div className="flex flex-col gap-2">
+          <span className="h-2 w-full rounded-full bg-secondary" />
+          <span className="h-2 w-5/6 rounded-full bg-secondary" />
+          <div className={cn("rounded bg-danger-subtle px-1.5 py-2 transition-opacity duration-500", step < 1 && "opacity-0")}>
+            <span className="block h-2 w-3/5 rounded-full bg-danger-strong/40" />
           </div>
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded bg-status-done-bg px-1.5 py-1 transition-opacity duration-500",
+              step < 2 && "opacity-0",
+            )}
+          >
+            <span className="h-2 w-4/5 rounded-full bg-status-done-bar" />
+            <MessageSquare className="ml-auto size-3.5 shrink-0 text-status-done-fg" />
+          </div>
+          <span className="h-2 w-2/3 rounded-full bg-secondary" />
         </div>
       </div>
     </div>
@@ -233,22 +235,23 @@ export function WikiGraphic() {
 
 const SEARCH_SHORTCUT = "⌘K";
 
-/** Command-palette sketch: a query typing itself, a scan bar moving down the results. */
+/** Command-palette sketch: the query types once, then the top result is selected. */
 export function SearchGraphic() {
   const t = useTranslations("landing");
+  const query = [...t("sample.searchQuery")];
+  const { ref, step, replay } = useStory(query.length + 1, query.length + 1, 120);
   return (
-    <div aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
+    <div ref={ref} onPointerEnter={replay} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
       <div className="flex h-8 items-center gap-2 rounded-md border border-primary/40 bg-card px-2.5">
         <Search className="size-3.5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 overflow-hidden">
-          <span className="feature-type block overflow-hidden font-mono text-xs whitespace-nowrap">{t("sample.searchQuery")}</span>
+        <span className="flex min-w-0 items-center gap-px font-mono text-xs whitespace-nowrap">
+          {query.slice(0, step).join("")}
+          <span className="h-3.5 w-px shrink-0 bg-foreground" />
         </span>
-        <span className="feature-caret h-3.5 w-px shrink-0 bg-foreground" />
         <Kbd className="ml-auto">{SEARCH_SHORTCUT}</Kbd>
       </div>
       <div className="relative flex flex-col gap-2">
-        <span className="feature-scan-y pointer-events-none absolute top-0 left-0 h-8 w-1 rounded-full bg-primary" />
-        <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
+        <div className={cn("flex items-center gap-2 rounded-md px-2.5 py-2 transition-colors", step > query.length && "bg-primary-subtle")}>
           <TypeDot type="bug" />
           <IssueKey projectKey="DEMO" number={9} />
           <span className="h-2 min-w-0 flex-1 rounded-full bg-primary/20" />
@@ -278,12 +281,8 @@ const ISSUE_DETAIL_ICONS = [
 export function IssuesChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }, index) => (
-        <span
-          key={key}
-          style={{ animationDelay: `${index * 450}ms` }}
-          className="feature-pop-loop flex size-7 items-center justify-center rounded-md border border-border bg-card"
-        >
+      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }) => (
+        <span key={key} className="flex size-7 items-center justify-center rounded-md border border-border bg-card">
           <Icon className="size-3.5 text-muted-foreground" />
         </span>
       ))}
@@ -295,13 +294,13 @@ export function IssuesChipGraphic() {
 export function NotificationsChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <span className="feature-bell relative flex size-8 items-center justify-center rounded-md border border-border bg-card">
+      <span className="relative flex size-8 items-center justify-center rounded-md border border-border bg-card">
         <Bell className="size-4 text-muted-foreground" />
-        <span className="feature-pop-loop absolute top-1 right-1 size-2 rounded-full bg-destructive" />
+        <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" />
       </span>
       <span className="flex w-1/2 flex-col gap-1.5">
-        <span className="feature-fill-soft h-1.5 w-full rounded-full bg-border" />
-        <span className="feature-fill-soft h-1.5 w-2/3 rounded-full bg-border" style={{ animationDelay: "900ms" }} />
+        <span className="h-1.5 w-full rounded-full bg-border" />
+        <span className="h-1.5 w-2/3 rounded-full bg-border" />
       </span>
     </div>
   );
@@ -311,16 +310,13 @@ export function NotificationsChipGraphic() {
 export function ConfigureChipGraphic() {
   return (
     <div aria-hidden="true" className={cn(CHIP_FRAME, "gap-1")}>
-      {["bg-status-todo-bar", "bg-status-progress-bar", "bg-status-done-bar"].map((bar, index) => (
+      {["bg-status-todo-bar", "bg-status-progress-bar", "bg-status-done-bar"].map((bar) => (
         <span key={bar} className="flex items-center gap-1">
-          <span className={cn("feature-pop-loop h-2 w-4 rounded-full sm:w-6", bar)} style={{ animationDelay: `${index * 500}ms` }} />
+          <span className={cn("h-2 w-4 rounded-full sm:w-6", bar)} />
           <ChevronRight className="size-3 text-muted-foreground" />
         </span>
       ))}
-      <span
-        className="feature-pop-loop flex size-5 items-center justify-center rounded-full border border-dashed border-border-strong"
-        style={{ animationDelay: "1500ms" }}
-      >
+      <span className="flex size-5 items-center justify-center rounded-full border border-dashed border-border-strong">
         <Plus className="size-3 text-muted-foreground" />
       </span>
     </div>
@@ -331,12 +327,8 @@ export function ConfigureChipGraphic() {
 export function ReportsChipGraphic() {
   return (
     <div aria-hidden="true" className={cn(CHIP_FRAME, "items-end pt-2 pb-2")}>
-      {[38, 52, 44, 66, 58, 80].map((height, index) => (
-        <span
-          key={height}
-          className="feature-grow-y w-4 rounded-t-sm bg-primary"
-          style={{ height: `${height}%`, animationDelay: `${index * 300}ms` }}
-        />
+      {[38, 52, 44, 66, 58, 80].map((height) => (
+        <span key={height} className="w-4 rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
       ))}
     </div>
   );
@@ -349,11 +341,8 @@ const API_STATUS = "200";
 export function PlatformChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-        {API_REQUEST}
-        <span className="feature-caret ml-1 inline-block h-3 w-px bg-foreground align-middle" />
-      </span>
-      <span className="feature-pop-loop inline-flex">
+      <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">{API_REQUEST}</span>
+      <span className="inline-flex">
         <Lozenge tone="done">{API_STATUS}</Lozenge>
       </span>
     </div>
@@ -364,10 +353,10 @@ export function PlatformChipGraphic() {
 export function AiChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <Sparkles className="feature-pop-loop size-4 shrink-0 text-primary" />
+      <Sparkles className="size-4 shrink-0 text-primary" />
       <span className="flex w-1/2 flex-col gap-1.5">
-        <span className="feature-fill origin-left h-1.5 w-full rounded-full bg-border" />
-        <span className="feature-fill origin-left h-1.5 w-3/4 rounded-full bg-primary/30" style={{ animationDelay: "900ms" }} />
+        <span className="origin-left h-1.5 w-full rounded-full bg-border" />
+        <span className="origin-left h-1.5 w-3/4 rounded-full bg-primary/30" />
       </span>
     </div>
   );
@@ -380,7 +369,7 @@ export function LanguagesChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
       <span className="relative flex rounded-full border border-border bg-card p-0.5 text-[11px] font-medium">
-        <span className="feature-slide-x absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary-subtle" />
+        <span className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary-subtle" />
         {LANGUAGE_OPTIONS.map((label) => (
           <span key={label} className="relative z-10 flex-1 px-2.5 py-0.5 text-center whitespace-nowrap text-muted-foreground">
             {label}
@@ -396,7 +385,7 @@ export function InstallChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
       <Monitor className="size-6 text-muted-foreground" strokeWidth={1.5} />
-      <span className="feature-bob inline-flex">
+      <span className="inline-flex">
         <Smartphone className="size-5 text-primary" strokeWidth={1.5} />
       </span>
     </div>

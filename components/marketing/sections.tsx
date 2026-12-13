@@ -50,7 +50,7 @@ function Container({ className, ...props }: React.ComponentProps<"div">) {
 
 function SectionHeading({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children?: React.ReactNode }) {
   return (
-    <div className="reveal-rise flex max-w-[640px] flex-col gap-2">
+    <div className="flex max-w-[640px] flex-col gap-2">
       <p className="text-[11px] font-semibold tracking-wide text-primary-strong uppercase">{eyebrow}</p>
       <h2 id={id} className="text-xl font-semibold md:text-[28px] md:leading-tight">
         {title}
@@ -141,11 +141,9 @@ export function Glance() {
     <section className="border-b border-border bg-muted">
       <Container className="py-4">
         <ul className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
-          {GLANCE.map(({ icon: Icon, key }, i) => (
-            <li key={key} style={{ animationDelay: `${i * 90}ms` }} className="reveal-rise flex items-center gap-2 text-sm font-medium">
-              <span className="feature-bob inline-flex shrink-0" style={{ animationDelay: `${i * 350}ms` }}>
-                <Icon className="size-4 text-primary" aria-hidden="true" />
-              </span>
+          {GLANCE.map(({ icon: Icon, key }) => (
+            <li key={key} className="flex items-center gap-2 text-sm font-medium">
+              <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
               {t(`glance.${key}`)}
             </li>
           ))}
@@ -164,12 +162,8 @@ export function Features() {
           {t("features.description")}
         </SectionHeading>
         <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
-          {FEATURED_FEATURES.map(({ icon: Icon, key, graphic: Graphic, className }, i) => (
-            <li
-              key={key}
-              style={{ animationDelay: `${i * 110}ms` }}
-              className={cn("reveal-rise flex flex-col gap-4 rounded-lg border border-border bg-card p-4", className)}
-            >
+          {FEATURED_FEATURES.map(({ icon: Icon, key, graphic: Graphic, className }) => (
+            <li key={key} className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-4", className)}>
               <Graphic />
               <div className="flex items-start gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
@@ -184,12 +178,8 @@ export function Features() {
           ))}
         </ul>
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {FEATURE_CHIPS.map(({ icon: Icon, key, graphic: Graphic }, i) => (
-            <li
-              key={key}
-              style={{ animationDelay: `${i * 60}ms` }}
-              className="reveal-rise flex flex-col gap-3 rounded-lg border border-border bg-card p-3"
-            >
+          {FEATURE_CHIPS.map(({ icon: Icon, key, graphic: Graphic }) => (
+            <li key={key} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
               <Graphic />
               <div className="flex items-center gap-2">
                 <Icon className="size-4 shrink-0 text-primary-strong" aria-hidden="true" />
@@ -261,8 +251,8 @@ export function Keyboard() {
           <p className="text-base text-muted-foreground">{t("keyboard.description")}</p>
         </div>
         <ul className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
-          {SHORTCUTS.map(({ keys, key }, i) => (
-            <li key={key} style={{ animationDelay: `${i * 110}ms` }} className="reveal-pop flex items-center gap-2 text-sm">
+          {SHORTCUTS.map(({ keys, key }) => (
+            <li key={key} className="flex items-center gap-2 text-sm">
               <span className="flex gap-1">
                 {keys.map((k) => (
                   <Kbd key={k}>{k}</Kbd>
