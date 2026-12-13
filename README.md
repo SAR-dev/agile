@@ -220,6 +220,7 @@ starts its own Postgres, RustFS, Mailpit, app and worker for that job.
 - `docs/i18n.md` — adding strings, working with English and Japanese
 - `docs/env.md` — app and operational environment variables
 - `docs/ui-checklist.md` — manual visual review checklist
+- `docs/audit-2026-12-13.md` — improvement-points audit: code, browser/UX and ops findings by severity
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `.claude/skills/*/SKILL.md` — project rules for agents
 
