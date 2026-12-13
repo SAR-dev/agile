@@ -35,14 +35,13 @@ function SelectContent({ className, children, position = "popper", ...props }: R
         position={position}
         sideOffset={4}
         className={cn(
-          "relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-md data-[position=popper]:w-[var(--radix-select-trigger-width)]",
+          "relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-md",
+          position === "popper" && "min-w-[max(8rem,var(--radix-select-trigger-width))]",
           className,
         )}
         {...props}
       >
-        <SelectPrimitive.Viewport className="p-1 data-[position=popper]:min-w-[var(--radix-select-trigger-width)]">
-          {children}
-        </SelectPrimitive.Viewport>
+        <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );

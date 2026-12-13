@@ -33,6 +33,7 @@ env:
 jobs:
   static:
     name: Lint and typecheck
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -53,6 +54,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
       - name: Check formatting and lint
         run: pnpm biome ci .
 
@@ -72,11 +76,12 @@ jobs:
 
   unit:
     name: Unit and integration tests
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.4-alpine
         env:
           POSTGRES_PASSWORD: dev
           POSTGRES_DB: app
@@ -87,7 +92,7 @@ jobs:
       rustfs:
         # S3-compatible object store for the attachment tests (they create their
         # own bucket via ensureBucket); credentials match the RUSTFS_* env defaults.
-        image: rustfs/rustfs:1.0.7
+        image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
         env:
           RUSTFS_ROOT_USER: dev
           RUSTFS_ROOT_PASSWORD: dev-secret-change-me
@@ -124,11 +129,12 @@ jobs:
 
   docker:
     name: Docker image
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.4-alpine
         env:
           POSTGRES_PASSWORD: dev
           POSTGRES_DB: app
@@ -196,11 +202,12 @@ jobs:
 
   screenshots:
     name: Mock server smoke
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.4-alpine
         env:
           POSTGRES_PASSWORD: dev
           POSTGRES_DB: app
@@ -266,7 +273,7 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.4-alpine
         env:
           POSTGRES_PASSWORD: dev
           POSTGRES_DB: app
@@ -275,7 +282,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
       rustfs:
-        image: rustfs/rustfs:1.0.7
+        image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
         env:
           RUSTFS_ROOT_USER: dev
           RUSTFS_ROOT_PASSWORD: dev-secret-change-me
@@ -284,7 +291,7 @@ jobs:
         options: >-
           --health-cmd "wget -qO- http://localhost:9000/minio/health/live" --health-interval 10s --health-timeout 5s --health-retries 5
       mailpit:
-        image: axllent/mailpit
+        image: axllent/mailpit:v1.21.2
         ports:
           - 11125:8025
           - 11025:1025
@@ -406,7 +413,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.4-alpine
         env:
           POSTGRES_PASSWORD: dev
           POSTGRES_DB: app
@@ -415,7 +422,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
       rustfs:
-        image: rustfs/rustfs:1.0.7
+        image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
         env:
           RUSTFS_ROOT_USER: dev
           RUSTFS_ROOT_PASSWORD: dev-secret-change-me
@@ -424,7 +431,7 @@ jobs:
         options: >-
           --health-cmd "wget -qO- http://localhost:9000/minio/health/live" --health-interval 10s --health-timeout 5s --health-retries 5
       mailpit:
-        image: axllent/mailpit
+        image: axllent/mailpit:v1.21.2
         ports:
           - 11125:8025
           - 11025:1025
@@ -498,6 +505,7 @@ jobs:
   # round-trips a marker row into a scratch database.
   compose:
     name: Compose and backup round-trip
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -536,7 +544,7 @@ jobs:
         run: docker compose --env-file .env.production -f docker/docker-compose.yml config -q
 
       - name: Validate Caddyfile
-        run: docker run --rm -v "$PWD/docker/Caddyfile:/etc/caddy/Caddyfile:ro" -e DOMAIN=ci.example.test caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+        run: docker run --rm -v "$PWD/docker/Caddyfile:/etc/caddy/Caddyfile:ro" -e DOMAIN=ci.example.test caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
       - name: Boot Postgres from the deployment Compose file
         run: docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/dev-host-ports.yml up -d --wait postgres
@@ -575,9 +583,11 @@ jobs:
       - name: Require every job to succeed
         env:
           NEEDS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+          # On schedule runs only the Firefox job runs; the rest legitimately skip.
+          jq -e --arg ev "$EVENT_NAME" 'all(.[]; .result == "success" or (.result == "skipped" and $ev == "schedule"))' > /dev/null <<< "$NEEDS"
 
   release-guard:
     name: Release guard

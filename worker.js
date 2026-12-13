@@ -414,75 +414,86 @@ async function handleWebhookDeliver(jobs) {
     if (typeof deliveryId !== "string" || !/^[0-9a-f-]{36}$/i.test(deliveryId)) {
       throw new Error("webhook.deliver: deliveryId must be a uuid");
     }
-    const { rows } = await pool.query(
-      `SELECT d.attempts, d.status, d.event, d.payload, d.workspace_id, d.created_at, s.url, s.secret
+    // Per-delivery advisory lock held across the post (mirrors lib
+    // deliverById): concurrent duplicate jobs queue here, then observe the
+    // settled row instead of sending a second time.
+    const lockClient = await pool.connect();
+    try {
+      await lockClient.query("select pg_advisory_lock(hashtextextended($1, 0))", [`webhook-delivery:${deliveryId}`]);
+      const { rows } = await pool.query(
+        `SELECT d.attempts, d.status, d.event, d.payload, d.workspace_id, d.created_at, s.url, s.secret
        FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id WHERE d.id = $1`,
-      [deliveryId],
-    );
-    const row = rows[0];
-    if (!row || row.status === "delivered" || row.status === "failed") continue;
-    // Claim-before-send (mirrors lib deliverById): only the caller that
-    // bumps attempts from the value just read may send.
-    const claim = await pool.query(
-      "UPDATE webhook_deliveries SET attempts = attempts + 1 WHERE id = $1 AND attempts = $2 AND status = 'pending' RETURNING id",
-      [deliveryId, row.attempts],
-    );
-    if (claim.rows.length === 0) continue;
-    const attempts = row.attempts + 1;
-    const fail = async (message, statusCode) => {
-      const status = attempts >= WEBHOOK_MAX_ATTEMPTS ? "failed" : "pending";
-      await pool.query("UPDATE webhook_deliveries SET attempts = $2, status = $3, last_status_code = $4, last_error = $5 WHERE id = $1", [
-        deliveryId,
-        attempts,
-        status,
-        statusCode,
-        String(message).slice(0, 500),
-      ]);
-      // Do not throw here: one bad delivery must not abort the rest of the
-      // batch. The first still-pending failure is rethrown after the loop
-      // so pg-boss retries the batch (settled rows are skipped on retry).
-      if (status === "pending" && !pendingFailure) pendingFailure = new Error(message);
-    };
-    let target;
-    try {
-      target = await assertWebhookUrl(row.url);
-    } catch (error) {
-      await fail(error.message, null);
-      continue;
-    }
-    const chatTarget = chatTargetFor(row.url);
-    const body = chatTarget
-      ? chatBody(chatTarget, row.event, row.payload && typeof row.payload === "object" ? row.payload : {})
-      : JSON.stringify({
-          event: row.event,
-          deliveryId,
-          workspaceId: row.workspace_id,
-          createdAt: new Date(row.created_at).toISOString(),
-          data: row.payload,
-        });
-    let response;
-    try {
-      // Decryption inside the try: an undecryptable secret (e.g. after key
-      // rotation) must settle through fail() like any other delivery
-      // failure, not strand the row pending forever.
-      const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
-      response = await postWebhookPinned(target, body, {
-        "x-agile-event": row.event,
-        "x-agile-delivery": deliveryId,
-        "x-agile-signature": `sha256=${signature}`,
-      });
-    } catch (error) {
-      await fail(error.message, null);
-      continue;
-    }
-    if (response.status >= 200 && response.status < 300) {
-      await pool.query(
-        "UPDATE webhook_deliveries SET attempts = $2, status = 'delivered', last_status_code = $3, last_error = NULL WHERE id = $1",
-        [deliveryId, attempts, response.status],
+        [deliveryId],
       );
-      logger.info({ deliveryId, status: response.status }, "webhook delivered");
-    } else {
-      await fail(`HTTP ${response.status}`, response.status);
+      const row = rows[0];
+      if (!row || row.status === "delivered" || row.status === "failed") continue;
+      // Claim-before-send under the advisory lock: bump attempts, then send.
+      const claim = await pool.query(
+        "UPDATE webhook_deliveries SET attempts = attempts + 1 WHERE id = $1 AND status = 'pending' RETURNING id",
+        [deliveryId],
+      );
+      if (claim.rows.length === 0) continue;
+      const attempts = row.attempts + 1;
+      const fail = async (message, statusCode) => {
+        const status = attempts >= WEBHOOK_MAX_ATTEMPTS ? "failed" : "pending";
+        await pool.query("UPDATE webhook_deliveries SET attempts = $2, status = $3, last_status_code = $4, last_error = $5 WHERE id = $1", [
+          deliveryId,
+          attempts,
+          status,
+          statusCode,
+          String(message).slice(0, 500),
+        ]);
+        // Do not throw here: one bad delivery must not abort the rest of the
+        // batch. The first still-pending failure is rethrown after the loop
+        // so pg-boss retries the batch (settled rows are skipped on retry).
+        if (status === "pending" && !pendingFailure) pendingFailure = new Error(message);
+      };
+      let target;
+      try {
+        target = await assertWebhookUrl(row.url);
+      } catch (error) {
+        await fail(error.message, null);
+        continue;
+      }
+      const chatTarget = chatTargetFor(row.url);
+      const body = chatTarget
+        ? chatBody(chatTarget, row.event, row.payload && typeof row.payload === "object" ? row.payload : {})
+        : JSON.stringify({
+            event: row.event,
+            deliveryId,
+            workspaceId: row.workspace_id,
+            createdAt: new Date(row.created_at).toISOString(),
+            data: row.payload,
+          });
+      let response;
+      try {
+        // Decryption inside the try: an undecryptable secret (e.g. after key
+        // rotation) must settle through fail() like any other delivery
+        // failure, not strand the row pending forever.
+        const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
+        response = await postWebhookPinned(target, body, {
+          "x-agile-event": row.event,
+          "x-agile-delivery": deliveryId,
+          "x-agile-signature": `sha256=${signature}`,
+        });
+      } catch (error) {
+        await fail(error.message, null);
+        continue;
+      }
+      if (response.status >= 200 && response.status < 300) {
+        await pool.query(
+          "UPDATE webhook_deliveries SET attempts = $2, status = 'delivered', last_status_code = $3, last_error = NULL WHERE id = $1",
+          [deliveryId, attempts, response.status],
+        );
+        logger.info({ deliveryId, status: response.status }, "webhook delivered");
+      } else {
+        await fail(`HTTP ${response.status}`, response.status);
+      }
+    } finally {
+      await lockClient
+        .query("select pg_advisory_unlock(hashtextextended($1, 0))", [`webhook-delivery:${deliveryId}`])
+        .catch(() => undefined);
+      lockClient.release();
     }
   }
   if (pendingFailure) throw pendingFailure;
@@ -596,6 +607,7 @@ module.exports = {
   totpEncKey,
   postJobRoute,
   assertStorageSecret,
+  assertWebhookUrl,
 };
 
 if (require.main === module) {
