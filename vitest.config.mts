@@ -21,8 +21,10 @@ export default defineConfig({
       include: ["lib/**/*.ts"],
       exclude: ["lib/mock/**"],
       reporter: ["text-summary"],
-      // Ratchet: raise these as coverage improves; CI fails below them.
-      thresholds: { lines: 55, functions: 55, branches: 45, statements: 55 },
+      // Ratchet calibrated 2026-12-13 (measured: lines 89.95, statements
+      // 85.57, functions 87.8, branches 74.29): raise as coverage improves;
+      // CI fails below these.
+      thresholds: { lines: 85, functions: 82, branches: 69, statements: 80 },
     },
   },
 });
