@@ -115,7 +115,9 @@ export async function setAnnouncementActive(ctx: Ctx, id: string, active: boolea
   return { id, active };
 }
 
-async function uniqueWorkspaceSlug(name: string): Promise<string> {
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function uniqueWorkspaceSlug(name: string, executor: Executor = db): Promise<string> {
   const base =
     name
       .toLowerCase()
@@ -125,7 +127,7 @@ async function uniqueWorkspaceSlug(name: string): Promise<string> {
       .slice(0, 60) || "workspace";
   for (let suffix = 1; ; suffix += 1) {
     const slug = suffix === 1 ? base : `${base}-${suffix}`;
-    const [existing] = await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
+    const [existing] = await executor.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.slug, slug)).limit(1);
     if (!existing) return slug;
   }
 }
@@ -161,7 +163,7 @@ export async function createWorkspace(
     }
     if (!userId) throw new ValidationError("Owner could not be created", { ownerEmail: "invalid" });
 
-    const slug = await uniqueWorkspaceSlug(name);
+    const slug = await uniqueWorkspaceSlug(name, tx);
     const [workspace] = await tx
       .insert(workspaces)
       .values({ slug, name, createdBy: userId })

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidRank } from "@/lib/rank";
 import { descriptionJsonSchema } from "./description";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
@@ -20,7 +21,12 @@ const issueFields = z.object({
   labelIds: z.array(z.uuid()),
   estimate: z.number().finite().min(0).max(99999),
   /** Fractional index within its list; the client computes it with `rankBetween`. */
-  rank: z.string().min(1).max(64).optional(),
+  rank: z
+    .string()
+    .min(1)
+    .max(64)
+    .refine((value) => isValidRank(value), "Invalid rank")
+    .optional(),
   dueDate: z.iso
     .date()
     .refine((value) => {

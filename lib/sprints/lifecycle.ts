@@ -7,6 +7,7 @@ import { fireSprintCompleted } from "@/lib/automations/triggers";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { recordSprintJoin } from "./history";
 import { listForProject } from "./queries";
 import { projectScoped, sprintScoped } from "./scoped";
 import type { CompleteSprintInput, CompleteSprintResult, SprintInput, SprintStats } from "./types";
@@ -136,6 +137,17 @@ export async function completeSprint(
   // Destination creation and the member snapshot live INSIDE the completion
   // transaction: a failure cannot leave an orphan sprint or stale outcomes.
   const result = await db.transaction(async (tx) => {
+    // Claim the sprint inside the transaction: only the caller whose
+    // active -> completed update lands proceeds. A concurrent retry sees
+    // zero claimed rows and fails instead of moving issues twice, writing
+    // duplicate history and firing the completion automation again.
+    const [claimed] = await tx
+      .update(S)
+      .set({ state: "completed", completedAt: stamp })
+      .where(and(eq(S.id, sprint.id), eq(S.state, "active")))
+      .returning({ id: S.id });
+    if (!claimed) throw new ValidationError("That sprint is already completed");
+
     let targetSprintId: string | null = null;
     if (input.destination === "next_sprint") {
       if (!input.nextSprintId) throw new ValidationError("Choose the sprint to move unfinished issues to", { nextSprintId: "required" });
@@ -200,7 +212,15 @@ export async function completeSprint(
         });
       }
     }
-    await tx.update(S).set({ state: "completed", completedAt: stamp }).where(eq(S.id, sprint.id));
+    // Open destination history for rolled-over issues (after the old rows
+    // above are closed, so recordSprintJoin's close-all-open step cannot
+    // clobber the outcomes just written): burndown/velocity then see the
+    // work arrive in the target sprint at rollover time.
+    if (targetSprintId) {
+      for (const issue of unfinished) {
+        await recordSprintJoin(tx, targetSprintId, issue.id, issue.estimate);
+      }
+    }
     return {
       sprintId: sprint.id,
       completed: members.length - unfinished.length,

@@ -411,3 +411,47 @@ describe("sprint actions: permissions", () => {
 function logout() {
   state.jar.delete(SESSION_COOKIE);
 }
+
+describe("concurrent completion and rollover history", () => {
+  it("completes exactly once under concurrent calls", async () => {
+    const { ownerCtx, workspace, project } = await setup();
+    const sprint = await createSprint(ownerCtx, workspace.id, project.key, { name: "Race Sprint" });
+    await startSprint(ownerCtx, workspace.id, project.key, sprint.id);
+    const issue = await createIssue({ projectId: project.id, sprintId: sprint.id, estimate: 3 });
+
+    const results = await Promise.allSettled([
+      completeSprint(ownerCtx, workspace.id, project.key, sprint.id, { destination: "new_sprint", newSprintName: "Follow-up" }),
+      completeSprint(ownerCtx, workspace.id, project.key, sprint.id, { destination: "new_sprint", newSprintName: "Follow-up" }),
+    ]);
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    // Exactly one follow-up sprint and one closed history row exist.
+    const all = await listForProject(ownerCtx, workspace.id, project.key);
+    expect(all.filter((row) => row.name === "Follow-up")).toHaveLength(1);
+    const history = await db.select().from(sprintIssueHistory).where(eq(sprintIssueHistory.issueId, issue.id));
+    expect(history).toHaveLength(2);
+    expect(history.filter((row) => row.outcome !== null)).toHaveLength(1);
+  });
+
+  it("opens destination history for rolled-over issues", async () => {
+    const { ownerCtx, workspace, project } = await setup();
+    const current = await createSprint(ownerCtx, workspace.id, project.key, { name: "Current" });
+    await startSprint(ownerCtx, workspace.id, project.key, current.id);
+    const target = await createSprint(ownerCtx, workspace.id, project.key, { name: "Next" });
+    const issue = await createIssue({ projectId: project.id, sprintId: current.id, estimate: 5 });
+
+    await completeSprint(ownerCtx, workspace.id, project.key, current.id, { destination: "next_sprint", nextSprintId: target.id });
+
+    const history = await db.select().from(sprintIssueHistory).where(eq(sprintIssueHistory.issueId, issue.id));
+    const destRow = history.find((row) => row.sprintId === target.id);
+    expect(destRow).toBeTruthy();
+    expect(destRow?.removedAt).toBeNull();
+    expect(Number(destRow?.estimateAtAdd)).toBe(5);
+    const oldRow = history.find((row) => row.sprintId === current.id);
+    expect(oldRow?.outcome).toBe("incomplete_to_sprint");
+    expect(oldRow?.removedAt).toBeTruthy();
+  });
+});

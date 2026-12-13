@@ -38,8 +38,8 @@ function toView(row: FieldRow): ProjectFieldView {
   };
 }
 
-async function activeOrdered(projectId: string): Promise<FieldRow[]> {
-  return db
+async function activeOrdered(projectId: string, executor: typeof db | Tx = db): Promise<FieldRow[]> {
+  return executor
     .select()
     .from(projectFields)
     .where(and(eq(projectFields.projectId, projectId), isNull(projectFields.archivedAt)))
@@ -209,7 +209,7 @@ export async function validateCustomValues(
   values: Record<string, unknown> | undefined,
   opts: { requireAll: boolean },
 ): Promise<Map<string, unknown>> {
-  const fields = await activeOrdered(projectId);
+  const fields = await activeOrdered(projectId, tx);
   const byId = new Map(fields.map((field) => [field.id, field]));
   const normalized = new Map<string, unknown>();
   for (const [fieldId, raw] of Object.entries(values ?? {})) {
@@ -289,11 +289,13 @@ export async function writeCustomValues(tx: Tx, issueId: string, normalized: Map
   }
 }
 
-/** Batch-reads custom values: issueId → { fieldId: value }. */
-export async function readCustomValues(issueIds: string[]): Promise<Map<string, Record<string, unknown>>> {
+/** Batch-reads custom values: issueId → { fieldId: value }. Pass the
+ * transaction executor when called inside one (avoids a second pool
+ * connection and sees the transaction's own writes). */
+export async function readCustomValues(issueIds: string[], executor: typeof db | Tx = db): Promise<Map<string, Record<string, unknown>>> {
   const out = new Map<string, Record<string, unknown>>();
   if (issueIds.length === 0) return out;
-  const rows = await db
+  const rows = await executor
     .select({ issueId: issueFieldValues.issueId, fieldId: issueFieldValues.fieldId, value: issueFieldValues.value })
     .from(issueFieldValues)
     .where(inArray(issueFieldValues.issueId, issueIds));

@@ -60,7 +60,7 @@ export const issues = pgTable(
     inTriage: boolean("in_triage").notNull().default(false),
     triageSnoozedUntil: timestamp("triage_snoozed_until", { withTimezone: true }),
     triagedAt: timestamp("triaged_at", { withTimezone: true }),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

@@ -1,11 +1,15 @@
 import pg from "pg";
 import { env } from "../lib/env";
-import { applyMigrations } from "./factories/database";
+import { applyPendingMigrations } from "./factories/database";
 
-/** Ensure the dedicated test database has the schema before any test file runs. */
+/**
+ * Ensure the dedicated test database has the current schema before any test
+ * file runs: fresh databases are migrated wholesale, existing ones get
+ * only the migrations added since they were stamped (see
+ * tests/factories/database.ts).
+ */
 export default async function setup() {
   const pool = new pg.Pool({ connectionString: env.TEST_DATABASE_URL });
-  const { rows } = await pool.query<{ name: string | null }>("SELECT to_regclass('public.users') AS name");
-  if (!rows[0]?.name) await applyMigrations(pool);
+  await applyPendingMigrations(pool);
   await pool.end();
 }

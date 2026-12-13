@@ -637,3 +637,39 @@ describe("restricted project uploads", () => {
     expect(allowed.ok).toBe(true);
   });
 });
+
+describe("quota re-check on confirm", () => {
+  it("rejects when the quota filled up between request and confirm", async () => {
+    const s = await setup();
+    const { workspaces } = await import("@/db/schema/workspaces");
+    await db.update(workspaces).set({ attachmentQuotaBytes: 50 }).where(eq(workspaces.id, s.workspaceId));
+
+    await login(s.owner);
+    const requested = await requestUploadAction({ issueId: s.issueId, filename: "a.txt", sizeBytes: 10, mimeType: "text/plain" });
+    expect(requested.ok).toBe(true);
+    if (!requested.ok) return;
+    const put = await fetch(requested.data.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": requested.data.contentType },
+      body: new Uint8Array(Buffer.alloc(10)),
+    });
+    expect(put.status).toBe(200);
+
+    // Another upload lands first and leaves only 5 bytes of quota.
+    await db.insert(attachments).values({
+      workspaceId: s.workspaceId,
+      uploaderId: s.owner.id,
+      filename: "filler.bin",
+      mimeType: "application/octet-stream",
+      sizeBytes: 45,
+      storageKey: `${s.workspaceId}/filler.bin`,
+      status: "ready",
+    });
+
+    const confirmed = await confirmUploadAction({ attachmentId: requested.data.attachmentId });
+    expect(confirmed.ok).toBe(false);
+    if (!confirmed.ok) expect(confirmed.error.message).toMatch(/quota/i);
+    const rows = await db.select().from(attachments).where(eq(attachments.id, requested.data.attachmentId));
+    expect(rows).toHaveLength(0);
+  });
+});

@@ -94,7 +94,7 @@ export async function moveIssue(ctx: Ctx, workspaceId: string, key: string, targ
       .select({ rank: I.rank })
       .from(I)
       .where(and(eq(I.projectId, targetProject.id), isNull(I.deletedAt)))
-      .orderBy(desc(I.rank))
+      .orderBy(desc(I.rank), desc(I.id))
       .limit(1);
     let rank = lastRank?.rank ?? null;
     let droppedLabels = 0;

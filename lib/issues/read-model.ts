@@ -226,7 +226,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
       .select(DETAIL)
       .from(I)
       .where(and(eq(I.parentId, issue.id), isNull(I.deletedAt)))
-      .orderBy(asc(I.rank)),
+      .orderBy(asc(I.rank), asc(I.createdAt), asc(I.id)),
     db
       .select({ type: IK.type, source: IK.sourceIssueId, target: IK.targetIssueId })
       .from(IK)
@@ -409,7 +409,7 @@ export async function listIssues(ctx: Ctx, workspaceId: string, projectKey?: str
     .innerJoin(ST, eq(ST.id, I.statusId))
     .leftJoin(S, eq(S.id, I.sprintId))
     .where(and(...conditions))
-    .orderBy(desc(I.rank))
+    .orderBy(desc(I.rank), desc(I.id))
     .limit(Math.min(Math.max(filters.limit ?? 50, 1), 200));
   return toSummaries(rows);
 }
@@ -520,7 +520,7 @@ export async function listDeletedIssues(
     .innerJoin(ST, eq(ST.id, I.statusId))
     .leftJoin(S, eq(S.id, I.sprintId))
     .where(and(...conditions))
-    .orderBy(desc(I.rank))
+    .orderBy(desc(I.rank), desc(I.id))
     .limit(Math.min(Math.max(filters.limit ?? 200, 1), 200));
   return toSummaries(rows);
 }

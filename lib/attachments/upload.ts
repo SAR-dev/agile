@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
@@ -10,7 +10,7 @@ import type { Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchPrefix, headObject, presignPut } from "@/lib/storage/s3";
 import { extension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
-import { findOwned, resolveUploadTarget, toView, validateUpload } from "./shared";
+import { assertQuotaFits, findOwned, resolveUploadTarget, toView, validateUpload } from "./shared";
 import type { AttachmentView, RequestUploadResult } from "./types";
 
 const UPLOAD_TTL = 600;
@@ -85,11 +85,33 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   }
 
   const resolvedMime = sniffed?.mime ?? EXTENSION_MIME[extension(row.filename)] ?? row.mimeType;
-  const [updated] = await db
-    .update(A)
-    .set({ status: "ready", sizeBytes: head.contentLength, mimeType: resolvedMime })
-    .where(eq(A.id, row.id))
-    .returning();
+  // Re-check the quota against the REAL size under the same advisory lock
+  // the request path reserves with: the row currently counts at its
+  // declared size, so exclude that and fit the actual bytes instead.
+  // Declaring 1 byte and storing 25 MB must not slip past the quota.
+  let overQuota = false;
+  const updated = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${row.workspaceId}))`);
+    try {
+      await assertQuotaFits(row.workspaceId, head.contentLength, row.sizeBytes, tx);
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      overQuota = true;
+      return null;
+    }
+    const [fresh] = await tx
+      .update(A)
+      .set({ status: "ready", sizeBytes: head.contentLength, mimeType: resolvedMime })
+      .where(and(eq(A.id, row.id), eq(A.status, "pending")))
+      .returning();
+    return fresh ?? null;
+  });
+  if (overQuota) {
+    await deleteObject(row.storageKey);
+    await db.delete(A).where(eq(A.id, row.id));
+    throw new ValidationError("The workspace storage quota is full");
+  }
+  if (!updated) throw new ValidationError("This upload has already been processed");
 
   if (row.issueId) {
     await db

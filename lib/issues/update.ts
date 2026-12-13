@@ -10,6 +10,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { readCustomValues, validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
+import { isValidRank } from "@/lib/rank";
 import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
@@ -38,6 +39,7 @@ export async function update(
     .limit(1);
   const targetStatus = input.status !== undefined ? await resolveStatus(workspaceId, input.status) : null;
   if (input.status !== undefined && !targetStatus) throw new ValidationError("Unknown status", { status: "invalid" });
+  if (input.rank !== undefined && !isValidRank(input.rank)) throw new ValidationError("Invalid rank", { rank: "invalid" });
   const [currentType] = await db
     .select()
     .from(IT)
@@ -176,7 +178,7 @@ export async function update(
     }
     if (input.customFields !== undefined) {
       const normalized = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: false });
-      const currentValues = (await readCustomValues([issue.id])).get(issue.id) ?? {};
+      const currentValues = (await readCustomValues([issue.id], tx)).get(issue.id) ?? {};
       const fieldRows = await tx.select().from(projectFields).where(eq(projectFields.projectId, project.id));
       const byId = new Map(fieldRows.map((row) => [row.id, row]));
       for (const [fieldId, value] of normalized) {

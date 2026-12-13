@@ -72,14 +72,6 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     await validateLabels(tx, input.labelIds ?? [], project.id);
     await validateRefs(tx, effectiveInput, project.id, workspaceId);
     const customValues = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: true });
-    const last = await one(
-      tx
-        .select({ rank: I.rank })
-        .from(I)
-        .where(and(eq(I.projectId, project.id), isNull(I.deletedAt)))
-        .orderBy(desc(I.rank))
-        .limit(1),
-    );
     const allocated = await one(
       tx
         .update(P)
@@ -88,6 +80,17 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
         .returning({ number: sql<number>`${P.nextIssueNumber} - 1` }),
     );
     if (!allocated) throw new NotFoundError("Project not found");
+    // Read the last rank only AFTER the project row update above: that
+    // UPDATE takes the project row lock, serializing concurrent creates
+    // so two transactions cannot both snapshot the same tail rank.
+    const last = await one(
+      tx
+        .select({ rank: I.rank })
+        .from(I)
+        .where(and(eq(I.projectId, project.id), isNull(I.deletedAt)))
+        .orderBy(desc(I.rank), desc(I.id))
+        .limit(1),
+    );
     const values = descriptionValues(input);
     // A subtask follows its parent's sprint unless the caller says otherwise.
     let sprintId = input.sprintId;

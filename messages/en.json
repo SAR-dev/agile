@@ -292,6 +292,26 @@
       "role_changed": {
         "label": "Project role changes",
         "description": "Your role in a project was added, removed or changed"
+      },
+      "page_review_due": {
+        "label": "Page review due",
+        "description": "A page you own is due for review"
+      },
+      "page_published": {
+        "label": "Page published",
+        "description": "A wiki page you follow is published"
+      },
+      "page_updated": {
+        "label": "Page updated",
+        "description": "A wiki page you follow changes"
+      },
+      "access_requested": {
+        "label": "Access requests",
+        "description": "Someone requests access to a project"
+      },
+      "access_decided": {
+        "label": "Access decisions",
+        "description": "Your project access request is approved or declined"
       }
     },
     "workspaceRole": {

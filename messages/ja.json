@@ -292,6 +292,26 @@
       "role_changed": {
         "label": "プロジェクトの役割変更",
         "description": "プロジェクトでのあなたの役割が追加・削除・変更されました"
+      },
+      "page_review_due": {
+        "label": "ページの確認期限",
+        "description": "あなたが担当するページの確認期限が近づきました"
+      },
+      "page_published": {
+        "label": "ページの公開",
+        "description": "フォロー中のWikiページが公開されました"
+      },
+      "page_updated": {
+        "label": "ページの更新",
+        "description": "フォロー中のWikiページが更新されました"
+      },
+      "access_requested": {
+        "label": "アクセスリクエスト",
+        "description": "プロジェクトへのアクセスがリクエストされました"
+      },
+      "access_decided": {
+        "label": "アクセスの決定",
+        "description": "プロジェクトへのアクセスリクエストが承認または却下されました"
       }
     },
     "workspaceRole": {

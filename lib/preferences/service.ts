@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
+import { notificationType } from "@/db/schema/enums";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { isLocale, type Locale } from "@/i18n/config";
 import { ValidationError } from "@/lib/errors";
@@ -12,16 +13,12 @@ export type Channel = "inApp" | "email";
 export type PreferenceChannel = { inApp: boolean; email: boolean };
 export type PreferencesView = { timezone: string; locale: Locale | null; emailDigest: Digest; types: Record<string, PreferenceChannel> };
 
-const TYPES: readonly NotificationView["type"][] = [
-  "assigned",
-  "mentioned",
-  "replied",
-  "commented",
-  "status_changed",
-  "page_commented",
-  "due_soon",
-  "role_changed",
-];
+/**
+ * Every notification type the user can toggle. Derived from the pgEnum so
+ * new types are pref-controllable by default instead of silently locked on
+ * (tests/preferences/parity.test.ts pins this against the catalog enums).
+ */
+const TYPES: readonly NotificationView["type"][] = notificationType.enumValues;
 const KNOWN = new Set<string>(TYPES);
 
 function validType(type: string): type is NotificationView["type"] {
