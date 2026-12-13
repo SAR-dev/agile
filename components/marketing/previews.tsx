@@ -4,9 +4,22 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, type IssueType, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 
+type SampleKey =
+  | "reviewInvite"
+  | "exportReport"
+  | "dragBacklog"
+  | "retryUploads"
+  | "codeInput"
+  | "connectSmtp"
+  | "handbook"
+  | "onboarding"
+  | "setupGuide"
+  | "releases"
+  | "searchQuery";
+
 type PreviewCard = {
   number: number;
-  title: string;
+  titleKey: SampleKey;
   type: IssueType;
   priority: Priority;
   points: number;
@@ -19,18 +32,18 @@ const PREVIEW_COLUMNS: { status: "todo" | "in_progress" | "done" | "in_review"; 
     status: "todo",
     bar: "border-status-todo-bar",
     cards: [
-      { number: 12, title: "Review invite email wording", type: "task", priority: "medium", points: 2, assignee: "Aiko Tanaka" },
-      { number: 15, title: "Export the sprint report", type: "story", priority: "low", points: 3, assignee: "Sam Lee" },
+      { number: 12, titleKey: "reviewInvite" as const, type: "task", priority: "medium", points: 2, assignee: "Aiko Tanaka" },
+      { number: 15, titleKey: "exportReport" as const, type: "story", priority: "low", points: 3, assignee: "Sam Lee" },
     ],
   },
   {
     status: "in_progress",
     bar: "border-status-progress-bar",
     cards: [
-      { number: 8, title: "Drag and drop on the backlog", type: "story", priority: "high", points: 5, assignee: "Priya Nair" },
+      { number: 8, titleKey: "dragBacklog" as const, type: "story", priority: "high", points: 5, assignee: "Priya Nair" },
       {
         number: 9,
-        title: "Retry failed attachment uploads",
+        titleKey: "retryUploads" as const,
         type: "bug",
         priority: "highest",
         points: 2,
@@ -42,14 +55,12 @@ const PREVIEW_COLUMNS: { status: "todo" | "in_progress" | "done" | "in_review"; 
   {
     status: "in_review",
     bar: "border-status-progress-bar",
-    cards: [
-      { number: 11, title: "Six-box code input with paste support", type: "story", priority: "medium", points: 3, assignee: "Priya Nair" },
-    ],
+    cards: [{ number: 11, titleKey: "codeInput" as const, type: "story", priority: "medium", points: 3, assignee: "Priya Nair" }],
   },
   {
     status: "done",
     bar: "border-status-done-bar",
-    cards: [{ number: 4, title: "Connect the SMTP server", type: "task", priority: "medium", points: 1, assignee: "Sam Lee" }],
+    cards: [{ number: 4, titleKey: "connectSmtp" as const, type: "task", priority: "medium", points: 1, assignee: "Sam Lee" }],
   },
 ];
 
@@ -73,9 +84,13 @@ export function BoardPreview() {
               <span className="font-semibold">{te(`issueStatus.${col.status}`)}</span>
               <span className="text-muted-foreground">{col.cards.length}</span>
             </div>
-            {col.cards.map((card) => (
-              <div key={card.number} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-                <p className="line-clamp-2 text-sm font-medium">{card.title}</p>
+            {col.cards.map((card, row) => (
+              <div
+                key={card.number}
+                style={{ animationDelay: `${350 + index * 140 + row * 90}ms` }}
+                className="reveal-rise flex flex-col gap-2 rounded-lg border border-border bg-card p-3"
+              >
+                <p className="line-clamp-2 text-sm font-medium">{t(`sample.${card.titleKey}`)}</p>
                 <div className="flex items-center gap-2">
                   <TypeDot type={card.type} />
                   <IssueKey projectKey="DEMO" number={card.number} />
@@ -109,7 +124,7 @@ export function PlanPreview() {
               <span className="text-xs text-muted-foreground">{t("plan.releaseLaunchDates")}</span>
             </div>
             <div className="relative h-5 flex-1 rounded-md bg-muted">
-              <div className="absolute top-1 left-[8%] h-3 w-[58%] rounded-full bg-status-progress-bar" />
+              <div className="absolute top-1 left-[8%] reveal-grow-x h-3 w-[58%] rounded-full bg-status-progress-bar" />
             </div>
             <Lozenge tone="progress">{te("releaseState.active")}</Lozenge>
           </div>
@@ -119,7 +134,7 @@ export function PlanPreview() {
               <span className="text-xs text-muted-foreground">{t("plan.releaseNextDates")}</span>
             </div>
             <div className="relative h-5 flex-1 rounded-md bg-muted">
-              <div className="absolute top-1 left-[38%] h-3 w-[46%] rounded-full bg-rail" />
+              <div className="absolute top-1 left-[38%] reveal-grow-x h-3 w-[46%] rounded-full bg-rail" />
             </div>
             <Lozenge>{te("releaseState.planned")}</Lozenge>
           </div>
@@ -128,7 +143,7 @@ export function PlanPreview() {
         <div className="mt-2 flex items-center gap-3">
           <span className="text-sm">{t("plan.epicName")}</span>
           <div className="h-1.5 flex-1 rounded-full bg-rail">
-            <div className="h-full w-[66%] rounded-full bg-status-done-bar" />
+            <div className="reveal-grow-x h-full w-[66%] rounded-full bg-status-done-bar" />
           </div>
           <span className="text-xs text-muted-foreground">{t("plan.childrenDone", { done: 4, total: 6 })}</span>
         </div>
@@ -137,8 +152,12 @@ export function PlanPreview() {
       <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-semibold">{t("plan.velocity")}</p>
         <div className="mt-3 flex h-20 items-end gap-2" aria-hidden="true">
-          {[38, 52, 44, 66, 58].map((height) => (
-            <div key={height} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+          {[38, 52, 44, 66, 58].map((height, i) => (
+            <div
+              key={height}
+              className="reveal-grow-y w-full rounded-t-sm bg-primary"
+              style={{ height: `${height}%`, animationDelay: `${i * 90}ms` }}
+            />
           ))}
         </div>
         <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
@@ -157,14 +176,14 @@ export function PlanPreview() {
           {[
             {
               number: 12,
-              title: "Review invite email wording",
+              titleKey: "reviewInvite" as const,
               type: "task" as IssueType,
               tone: "neutral" as const,
               labelKey: "todo" as const,
             },
             {
               number: 8,
-              title: "Drag and drop on the backlog",
+              titleKey: "dragBacklog" as const,
               type: "story" as IssueType,
               tone: "progress" as const,
               labelKey: "in_progress" as const,
@@ -173,7 +192,7 @@ export function PlanPreview() {
             <div key={row.number} className="flex h-9 items-center gap-2 text-sm">
               <TypeDot type={row.type} />
               <IssueKey projectKey="DEMO" number={row.number} />
-              <span className="min-w-0 flex-1 truncate">{row.title}</span>
+              <span className="min-w-0 flex-1 truncate">{t(`sample.${row.titleKey}`)}</span>
               <span className="text-xs text-muted-foreground">{t("plan.points", { done: 16, total: 24 })}</span>
               <Lozenge tone={row.tone}>{te(`issueStatus.${row.labelKey}`)}</Lozenge>
             </div>
@@ -195,11 +214,17 @@ export function PlatformPreview() {
         <p className="mt-2 break-all text-muted-foreground">{t("platform.codeResponse")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-4">
-        <Lozenge tone="progress">{t("platform.ruleWhen")}</Lozenge>
+        <span className="reveal-pop" style={{ animationDelay: "0ms" }}>
+          <Lozenge tone="progress">{t("platform.ruleWhen")}</Lozenge>
+        </span>
         <span className="text-muted-foreground">→</span>
-        <Lozenge>{t("platform.ruleCondition")}</Lozenge>
+        <span className="reveal-pop" style={{ animationDelay: "250ms" }}>
+          <Lozenge>{t("platform.ruleCondition")}</Lozenge>
+        </span>
         <span className="text-muted-foreground">→</span>
-        <Lozenge tone="done">{t("platform.ruleThen")}</Lozenge>
+        <span className="reveal-pop" style={{ animationDelay: "500ms" }}>
+          <Lozenge tone="done">{t("platform.ruleThen")}</Lozenge>
+        </span>
       </div>
     </div>
   );
@@ -215,21 +240,30 @@ export function StackPreview() {
   ] as const;
   return (
     <div aria-hidden="true" className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card p-4">
-      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs">
+      <div
+        style={{ animationDelay: "0ms" }}
+        className="reveal-rise flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs"
+      >
         <Globe className="size-4 text-primary" />
         {t("selfHosting.diagram.browser")}
       </div>
       <div className="h-3 w-px bg-border" />
-      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+      <div
+        style={{ animationDelay: "180ms" }}
+        className="reveal-rise flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs"
+      >
         <ShieldCheck className="size-4 text-primary" />
         {t("selfHosting.diagram.edge")}
       </div>
       <div className="h-3 w-px bg-border" />
-      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary-subtle px-3 py-2 text-xs font-medium text-primary-strong">
+      <div
+        style={{ animationDelay: "360ms" }}
+        className="reveal-rise flex w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary-subtle px-3 py-2 text-xs font-medium text-primary-strong"
+      >
         <Server className="size-4" />
         {t("selfHosting.diagram.app")}
       </div>
-      <div className="grid w-full grid-cols-3 gap-2 pt-1">
+      <div style={{ animationDelay: "540ms" }} className="reveal-rise grid w-full grid-cols-3 gap-2 pt-1">
         {services.map(({ icon: Icon, key }) => (
           <div
             key={key}
@@ -254,12 +288,14 @@ export function AccessPreview() {
         {t("access.preview.email")}
       </div>
       <div className="mt-3 flex gap-1.5">
-        {["4", "8", "2", "0", "7", "1"].map((digit) => (
+        {["4", "8", "2", "0", "7", "1"].map((digit, i) => (
           <span
             key={digit}
             className="flex h-9 flex-1 items-center justify-center rounded-md border border-border bg-background font-mono text-sm"
           >
-            {digit}
+            <span className="reveal-pop" style={{ animationDelay: `${i * 110}ms` }}>
+              {digit}
+            </span>
           </span>
         ))}
       </div>
@@ -268,9 +304,14 @@ export function AccessPreview() {
         {t("access.preview.twoFactor")}
       </div>
       <div className="mt-2 flex gap-1.5">
-        {["1", "9", "3"].map((digit) => (
-          <span key={digit} className="flex h-7 w-9 items-center justify-center rounded-md border border-border bg-muted font-mono text-xs">
-            {digit}
+        {["1", "9", "3", "5", "0", "6"].map((digit, i) => (
+          <span
+            key={digit}
+            className="flex h-7 flex-1 items-center justify-center rounded-md border border-border bg-muted font-mono text-xs"
+          >
+            <span className="reveal-pop" style={{ animationDelay: `${700 + i * 110}ms` }}>
+              {digit}
+            </span>
           </span>
         ))}
       </div>

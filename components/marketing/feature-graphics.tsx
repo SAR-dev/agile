@@ -30,15 +30,29 @@ import { cn } from "@/lib/utils";
  * `app/globals.css`) and the reduced-motion block there turns it all off.
  */
 
+type SampleKey =
+  | "reviewInvite"
+  | "exportReport"
+  | "dragBacklog"
+  | "retryUploads"
+  | "codeInput"
+  | "connectSmtp"
+  | "handbook"
+  | "onboarding"
+  | "setupGuide"
+  | "releases"
+  | "searchQuery";
+
 const FRAME = "relative overflow-hidden rounded-lg border border-border bg-muted p-3 md:min-h-48";
 const CHIP_FRAME = "flex h-14 items-center justify-center gap-2 rounded-md bg-muted px-3";
 
-type MiniCardData = { number: number; title: string; type: IssueType; assignee: string };
+type MiniCardData = { number: number; titleKey: SampleKey; type: IssueType; assignee: string };
 
 function MiniCard({ card, className }: { card: MiniCardData; className?: string }) {
+  const t = useTranslations("landing");
   return (
     <div className={cn("flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5", className)}>
-      <p className="line-clamp-1 text-xs font-medium">{card.title}</p>
+      <p className="line-clamp-1 text-xs font-medium">{t(`sample.${card.titleKey}`)}</p>
       <div className="flex items-center gap-1.5">
         <TypeDot type={card.type} />
         <IssueKey projectKey="DEMO" number={card.number} />
@@ -55,23 +69,23 @@ function Slot({ card }: { card: MiniCardData }) {
   return <MiniCard card={card} className="border-dashed bg-transparent [&>*]:invisible" />;
 }
 
-const MOVING_CARD: MiniCardData = { number: 15, title: "Export the sprint report", type: "story", assignee: "Sam Lee" };
+const MOVING_CARD: MiniCardData = { number: 15, titleKey: "exportReport" as const, type: "story", assignee: "Sam Lee" };
 
 const BOARD_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; cards: MiniCardData[] }[] = [
   {
     status: "todo",
     bar: "border-status-todo-bar",
-    cards: [{ number: 12, title: "Review invite email wording", type: "task", assignee: "Aiko Tanaka" }],
+    cards: [{ number: 12, titleKey: "reviewInvite" as const, type: "task", assignee: "Aiko Tanaka" }],
   },
   {
     status: "in_progress",
     bar: "border-status-progress-bar",
-    cards: [{ number: 8, title: "Drag and drop on the backlog", type: "story", assignee: "Priya Nair" }],
+    cards: [{ number: 8, titleKey: "dragBacklog" as const, type: "story", assignee: "Priya Nair" }],
   },
   {
     status: "done",
     bar: "border-status-done-bar",
-    cards: [{ number: 4, title: "Connect the SMTP server", type: "task", assignee: "Sam Lee" }],
+    cards: [{ number: 4, titleKey: "connectSmtp" as const, type: "task", assignee: "Sam Lee" }],
   },
 ];
 
@@ -106,10 +120,10 @@ export function BoardGraphic() {
   );
 }
 
-const SPRINT_ROWS: { title: string; points: number; type: IssueType }[] = [
-  { title: "Drag and drop on the backlog", points: 5, type: "story" },
-  { title: "Retry failed attachment uploads", points: 2, type: "bug" },
-  { title: "Six-box code input", points: 3, type: "story" },
+const SPRINT_ROWS: { titleKey: SampleKey; points: number; type: IssueType }[] = [
+  { titleKey: "dragBacklog" as const, points: 5, type: "story" },
+  { titleKey: "retryUploads" as const, points: 2, type: "bug" },
+  { titleKey: "codeInput" as const, points: 3, type: "story" },
 ];
 
 /** Sprint progress bar over backlog rows; the first two rows swap places as if reordered by drag. */
@@ -129,7 +143,7 @@ export function SprintGraphic() {
       <div className="flex flex-col gap-1.5">
         {SPRINT_ROWS.map((row, index) => (
           <div
-            key={row.title}
+            key={t(`sample.${row.titleKey}`)}
             className={cn(
               "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
               index === 0 && "feature-swap-down z-10",
@@ -138,7 +152,7 @@ export function SprintGraphic() {
           >
             <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
             <TypeDot type={row.type} />
-            <span className="min-w-0 flex-1 truncate text-xs">{row.title}</span>
+            <span className="min-w-0 flex-1 truncate text-xs">{t(`sample.${row.titleKey}`)}</span>
             <Lozenge>{row.points}</Lozenge>
           </div>
         ))}
@@ -147,11 +161,11 @@ export function SprintGraphic() {
   );
 }
 
-const WIKI_TREE: { title: string; depth: number; active?: boolean }[] = [
-  { title: "Handbook", depth: 0 },
-  { title: "Onboarding", depth: 1 },
-  { title: "Setup guide", depth: 2, active: true },
-  { title: "Releases", depth: 1 },
+const WIKI_TREE: { titleKey: SampleKey; depth: number; active?: boolean }[] = [
+  { titleKey: "handbook" as const, depth: 0 },
+  { titleKey: "onboarding" as const, depth: 1 },
+  { titleKey: "setupGuide" as const, depth: 2, active: true },
+  { titleKey: "releases" as const, depth: 1 },
 ];
 
 const WIKI_DEPTH = ["ml-0", "ml-3", "ml-6"] as const;
@@ -159,12 +173,13 @@ const WIKI_VERSIONS = "v3 → v4";
 
 /** Page tree beside a page with an added and a removed line, a version tag and a comment. */
 export function WikiGraphic() {
+  const t = useTranslations("landing");
   return (
     <div aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
       <div className="flex w-[45%] shrink-0 flex-col gap-1 pt-0.5 sm:w-2/5">
         {WIKI_TREE.map((page) => (
           <div
-            key={page.title}
+            key={t(`sample.${page.titleKey}`)}
             className={cn(
               "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs",
               WIKI_DEPTH[page.depth],
@@ -172,7 +187,7 @@ export function WikiGraphic() {
             )}
           >
             <FileText className="size-3.5 shrink-0" />
-            <span className="truncate">{page.title}</span>
+            <span className="truncate">{t(`sample.${page.titleKey}`)}</span>
           </div>
         ))}
       </div>
@@ -199,16 +214,16 @@ export function WikiGraphic() {
   );
 }
 
-const SEARCH_QUERY = "upload";
 const SEARCH_SHORTCUT = "⌘K";
 
 /** Command-palette sketch: a query being typed, one issue result and one wiki result. */
 export function SearchGraphic() {
+  const t = useTranslations("landing");
   return (
     <div aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
       <div className="flex h-8 items-center gap-2 rounded-md border border-primary/40 bg-card px-2.5">
         <Search className="size-3.5 shrink-0 text-primary" />
-        <span className="font-mono text-xs">{SEARCH_QUERY}</span>
+        <span className="font-mono text-xs">{t("sample.searchQuery")}</span>
         <span className="h-3.5 w-px animate-pulse bg-foreground" />
         <Kbd className="ml-auto">{SEARCH_SHORTCUT}</Kbd>
       </div>

@@ -385,6 +385,50 @@
   animation: feature-fill 8s ease-in-out infinite;
 }
 
+/* Marketing entrances (components/marketing): one-shot, `backwards` fill so content rests
+   in its normal state. `Reveal` holds them until the section is on screen. */
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes reveal-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes reveal-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes reveal-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@utility reveal-rise {
+  animation: reveal-rise 500ms ease-out backwards;
+}
+@utility reveal-pop {
+  display: inline-block;
+  animation: reveal-pop 300ms ease-out backwards;
+}
+@utility reveal-grow-x {
+  transform-origin: left;
+  animation: reveal-grow-x 800ms ease-out backwards;
+}
+@utility reveal-grow-y {
+  transform-origin: bottom;
+  animation: reveal-grow-y 600ms ease-out backwards;
+}
+[data-reveal="wait"] [class*="reveal-"] {
+  opacity: 0;
+  animation: none;
+}
+
 /* Shared prose for wiki content: the page editor and the published view render
    through this one class so what you edit is exactly what readers see. Issue
    descriptions use it too (via EditorShell), keeping every TipTap surface alike.
@@ -746,6 +790,8 @@
     animation-duration: 0.01ms !important;
     /* biome-ignore lint/complexity/noImportantStyles: same reason as above */
     animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: same reason as above */
+    animation-delay: 0ms !important;
     /* biome-ignore lint/complexity/noImportantStyles: same reason as above */
     transition-duration: 0.01ms !important;
     /* biome-ignore lint/complexity/noImportantStyles: same reason as above */

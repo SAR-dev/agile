@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { lozengeVariants } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
@@ -26,9 +27,12 @@ export async function MinimalLanding() {
             <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" priority />
             <span className="text-base font-semibold">{t("appName")}</span>
           </Link>
-          <Button asChild size="sm">
-            <Link href="/login">{ta("signIn")}</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <Button asChild size="sm">
+              <Link href="/login">{ta("signIn")}</Link>
+            </Button>
+          </div>
         </div>
       </header>
 

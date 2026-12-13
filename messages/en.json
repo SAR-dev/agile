@@ -1668,6 +1668,19 @@
       "languages": "English and Japanese",
       "invite": "Invitation only",
       "api": "REST API"
+    },
+    "sample": {
+      "reviewInvite": "Review invite email wording",
+      "exportReport": "Export the sprint report",
+      "dragBacklog": "Drag and drop on the backlog",
+      "retryUploads": "Retry failed attachment uploads",
+      "codeInput": "Six-box code input with paste support",
+      "connectSmtp": "Connect the SMTP server",
+      "handbook": "Handbook",
+      "onboarding": "Onboarding",
+      "setupGuide": "Setup guide",
+      "releases": "Releases",
+      "searchQuery": "upload"
     }
   },
   "workspaces": {
