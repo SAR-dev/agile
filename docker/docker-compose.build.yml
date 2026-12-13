@@ -1,0 +1,19 @@
+# Local source builds only. Layer on top of docker/docker-compose.yml when
+# building the app/worker images from this checkout:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.build.yml up -d --build
+# Server deployments never use this file: they pull the published image.
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        # minimal (default): sign-in entry page at /; full: marketing page.
+        LANDING_MODE: ${LANDING_MODE:-minimal}
+
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        LANDING_MODE: ${LANDING_MODE:-minimal}

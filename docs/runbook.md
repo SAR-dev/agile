@@ -18,6 +18,11 @@ Caddy is the only service with public interface ports; the app binds loopback an
 Every release publishes `ghcr.io/sar-dev/agile:<tag>` (and `:latest` for stable releases). Pin an immutable tag; `:latest` is only for trying it out. This is the short version of "First setup" below.
 
 ```bash
+# 0. Deployment files, extracted from the published image (no checkout needed).
+mkdir agile && cd agile
+docker pull ghcr.io/sar-dev/agile:v0.0.3
+docker run --rm --user root -v "$PWD:/out" ghcr.io/sar-dev/agile:v0.0.3 cp -rp /deploy/. /out/
+
 # 1. Files: .env.production and the database password.
 cp .env.example .env.production          # fill in real values (see env.md)
 mkdir -p secrets && printf '%s\n' '<db password>' > secrets/pg_password
@@ -46,7 +51,7 @@ $COMPOSE up -d app worker caddy
 
 Open `https://<domain>` (Caddy gets a certificate automatically once DNS points at the server). Without `DOMAIN` it serves `localhost` over plain HTTP.
 
-The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bundled `import.js` (see the migration section below). Attachments need `RUSTFS_PUBLIC_ENDPOINT` reachable from browsers, normally `https://files.<domain>` through the same Caddy instance.
+The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bundled `import.js` (see the migration section below), plus the deployment bundle under `/deploy` (Compose files, `Caddyfile`, `.env.example`, operator scripts) that step 0 extracts. Attachments need `RUSTFS_PUBLIC_ENDPOINT` reachable from browsers, normally `https://files.<domain>` through the same Caddy instance.
 
 **Upgrade**: run `scripts/backup.sh`, pull the new tag, set `APP_IMAGE`, `$COMPOSE run --rm app node migrate.js`, then `$COMPOSE up -d app worker`. **Rollback**: set `APP_IMAGE` back and `$COMPOSE up -d app worker` (see "Rollback" below). Never deploy `:latest` to production.
 
@@ -54,9 +59,9 @@ The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bund
 
 Step-by-step launch (env file, image, migrations, first workspace, verify) is in [`docker.md`](docker.md) Part B. The same steps condensed, using the `$COMPOSE` prefix defined in the quick start above:
 
-1. Copy `.env.example` to `.env.production` and replace every placeholder (secrets, domain, SMTP). Caddy must be the only public ingress: Compose sets `TRUST_PROXY=1` on the app so rate limits trust `X-Forwarded-For`, which Caddy overwrites with the real client IP.
+1. Extract the deployment bundle from the published image (quick-start step 0), copy `.env.example` to `.env.production` and replace every placeholder (secrets, domain, SMTP). Caddy must be the only public ingress: Compose sets `TRUST_PROXY=1` on the app so rate limits trust `X-Forwarded-For`, which Caddy overwrites with the real client IP.
 2. Create `secrets/pg_password` with the database password and restrict it to the deploy user. Never commit it.
-3. Build or load the image and set `APP_IMAGE` to an immutable tag (a git SHA; never `latest`).
+3. Pull the image and set `APP_IMAGE` to an immutable release tag (never `latest`).
 4. Apply migrations: `$COMPOSE run --rm app node migrate.js`.
 5. Create the first workspace: `$COMPOSE run --rm app node cli.js create-workspace --name "<name>" --owner-email "<address>" --owner-name "<name>"`.
 6. Start services: `$COMPOSE up -d app worker caddy`.
@@ -69,7 +74,7 @@ For local development use `scripts/dev-up.sh` (see [`docker.md`](docker.md) Part
 
 CI is a single workflow, `.github/workflows/ci.yml`. On every push to `main` or `develop` and every pull request it runs lint and typecheck, unit and integration tests, a Docker image build with a smoke test of the built image (migrations, CLI and app boot), the screenshot smoke and the Playwright suite, and a final `CI passed` job that fails unless all of them succeeded. The Playwright suite is Chromium only; the WebKit smoke specs need `E2E_WEBKIT=1` and an HTTPS base URL. The runners need a CJK font such as `fonts-noto-cjk`, or Japanese screenshots render as empty boxes. Make `CI passed` the required status check on `main` and `develop`.
 
-Publishing a GitHub release runs the same workflow on the tagged commit. `release-guard` requires a `vX.Y.Z` (or `vX.Y.Z-suffix`) tag on a commit that is on `main`. Once `CI passed` is green, `publish-image` calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases).
+Publishing a GitHub release runs the same workflow on the tagged commit. `release-guard` requires a `vX.Y.Z` (or `vX.Y.Z-suffix`) tag on a commit that is on `main`. Once `CI passed` is green, `publish-image` calls `scripts/release.sh --push` to publish `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable releases). The image carries the deployment bundle at `/deploy`, so the source repository can be private while installs stay checkout-free.
 
 Releases are cut from `main` only; `scripts/release.sh` refuses to run when HEAD is not on `origin/main`. To build and push from another machine, log in with `docker login ghcr.io` and run `scripts/release.sh --version v0.0.3 --push --latest`; omit `--push` to build locally. Set `IMAGE_NAME` / `REGISTRY` to use a different repository. The release version is also built into the installable app's service worker, so no manual version bump is needed (see "Installable app" below).
 

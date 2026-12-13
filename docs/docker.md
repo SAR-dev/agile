@@ -24,11 +24,11 @@ There are two different setups. Do not mix their env files:
 | `rustfs`   | `rustfs/rustfs:1.0.7`        | S3-compatible attachment storage                           | — (internal `rustfs:9000`)                 |
 | `mailpit`  | `axllent/mailpit` (dev only) | Catches outgoing email instead of sending it               | `11025` (SMTP), `11125` (web UI), loopback |
 
-Data lives in named volumes (`pg_data`, `rustfs_data`, `caddy_data`, `caddy_config`) so it survives `docker compose down`. The app/worker image is selected by `APP_IMAGE` in `.env.production`; the default `jira-wiki:dev` is built from this repo.
+Data lives in named volumes (`pg_data`, `rustfs_data`, `caddy_data`, `caddy_config`) so it survives `docker compose down`. The app/worker image is selected by `APP_IMAGE` in `.env.production`; the default `jira-wiki:dev` is built from this repo. The base `docker/docker-compose.yml` has no `build:` section, so it runs from a published image alone; local source builds layer `docker/docker-compose.build.yml` on top. The published image also carries the deployment bundle (this Compose file, `Caddyfile`, `.env.example`, operator scripts) under `/deploy`, so a server never needs a checkout of this repo (Part B, B1).
 
 **Three rules that prevent most confusion:**
 
-1. Run every command below from the **repository root** (the folder containing `docker/`). Compose file paths are relative to it.
+1. Run every command below from the **deployment folder** (the folder containing `docker/`): a checkout for local development, or the folder you extracted the `/deploy` bundle into on a server. Compose file paths are relative to it.
 2. Always pass `--env-file .env.production`. The compose file marks the env file `required: false`, so a missing file fails silently and the containers fall back to code defaults that point at `localhost` _inside the container_ — the classic "database connection refused" trap.
 3. Migrations never run on app start. After any image change, run `node migrate.js` explicitly (Step B5) before starting the new app.
 
@@ -44,6 +44,8 @@ bash scripts/quickstart.sh
 
 This runs `scripts/dev-up.sh` (A1), then applies the migrations and creates a workspace owned by `you@example.test` (override with `QUICKSTART_EMAIL`), using only what the app image already ships. It is safe to re-run. Open <http://localhost:4000/login>, enter that address and read the six-digit code in Mailpit at <http://localhost:11125>. The landing page's "Run it locally" section and `/docs/docker` show this command. The default address differs from the demo users on purpose, so A3 can still be run afterwards. Steps A1–A3 below do the same things one at a time.
 
+From a checkout the image is built locally (`jira-wiki:dev`). From an extracted `/deploy` bundle (no checkout), pull the published image instead: `APP_IMAGE=ghcr.io/sar-dev/agile:latest bash scripts/quickstart.sh`.
+
 **A1. Start everything with one script**
 
 ```bash
@@ -53,7 +55,7 @@ bash scripts/dev-up.sh
 This only creates files that do not exist yet, then builds and starts the whole stack, including the `dev` profile (Mailpit) and `docker/dev-host-ports.yml` (publishes Postgres on `localhost:55432` and RustFS on `localhost:9000` so host tooling can reach them):
 
 - `secrets/pg_password` — dev-only database password (`dev`)
-- `.env.production` — generated from `.env.example`, with container hostnames (`postgres:5432`, `rustfs:9000`, `mailpit:1025`) and `APP_IMAGE=jira-wiki:dev` appended
+- `.env.production` — generated from `.env.example`, with container hostnames (`postgres:5432`, `rustfs:9000`, `mailpit:1025`) and `APP_IMAGE` appended (`jira-wiki:dev` for a local build, or the image passed in via `APP_IMAGE`, which is then pulled instead of built)
 
 **A2. Wait until healthy, then open the app**
 
@@ -87,9 +89,9 @@ Sign in at <http://localhost:4000/login> with `owner@example.test` and read the 
 **A4. Stop, restart, or reset**
 
 ```bash
-COMPOSE="docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev"
+COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev"
 $COMPOSE down          # stop containers; data volumes are kept
-$COMPOSE up -d         # start again (add --build to rebuild after code changes)
+$COMPOSE up -d         # start again (in a checkout, add -f docker/docker-compose.build.yml --build to rebuild after code changes)
 $COMPOSE down -v       # WARNING: deletes the local database and attachments
 ```
 
@@ -108,14 +110,14 @@ Useful for debugging: `$COMPOSE logs -f app` (stack mode) or the terminal in hos
 
 You need a Linux host with Docker Engine + Compose v2, a domain whose `A` records point at the host, and ports 80/443 free. Two extra DNS names are needed: the app domain itself (e.g. `example.com`) and `files.example.com` for attachments — Caddy terminates TLS for both and proxies them (see `docker/Caddyfile`; the `files.` path must be forwarded unchanged or S3 signatures break).
 
-### B1. Get the files
+### B1. Get the deployment files
 
-You need this repo on the server even when using the published image — it contains the Compose files and operator scripts:
+Pull the published image and extract the deployment bundle it carries — the Compose files, `Caddyfile`, `.env.example` and operator scripts. No checkout of this repo is needed on the server (replace `<release-tag>` with the pinned release tag you deploy):
 
 ```bash
-git clone https://github.com/SAR-dev/agile.git
-cd agile
-git checkout <release-tag>     # optional for the published-image path below
+mkdir agile && cd agile
+docker pull ghcr.io/sar-dev/agile:<release-tag>
+docker run --rm --user root -v "$PWD:/out" ghcr.io/sar-dev/agile:<release-tag> cp -rp /deploy/. /out/
 ```
 
 ### B2. Create the two secret files
@@ -149,22 +151,16 @@ Set `NODE_ENV=production` and leave the `TRUST_PROXY` line alone: Compose forces
 
 ### B4. Define the command prefix, then pull (or build) the image
 
-Every later step needs the same prefix. Run commands from the repo root, and redefine it in each new shell:
+Every later step needs the same prefix. Run commands from the deployment folder, and redefine it in each new shell:
 
 ```bash
 COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml"
 ```
 
-Published image (recommended):
+The image was already pulled in B1; pull again whenever you change `APP_IMAGE`:
 
 ```bash
 docker pull "$(grep '^APP_IMAGE=' .env.production | cut -d= -f2-)"
-```
-
-Or build from this checkout instead (leave `APP_IMAGE=jira-wiki:dev`):
-
-```bash
-$COMPOSE build app worker
 ```
 
 ### B5. Start the data services, then migrate
@@ -254,17 +250,17 @@ Never run `docker compose down -v` on a production host: `-v` deletes the databa
 
 ## Troubleshooting
 
-| Symptom                                                             | Likely cause and fix                                                                                                                                                                                                  |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App exits immediately; logs mention connecting to `localhost:55432` | `.env.production` missing or `DATABASE_URL` still has the host-dev value. Containers must use `@postgres:5432` (B3), and every command needs `--env-file .env.production` (rule 2).                                   |
-| `postgres` unhealthy, password authentication failed                | `secrets/pg_password` changed after the volume was created. Postgres only reads it on first init: restore the original value, or (data loss) `down -v` and recreate.                                                  |
-| `image "…" not found` / pull access denied                          | `APP_IMAGE` unset or the pull/build step (B4) was skipped. Check with `grep '^APP_IMAGE=' .env.production`.                                                                                                           |
-| `port is already allocated` (80/443/4000)                           | Another stack or service owns the port. The Compose project name `jira-wiki` is fixed in the compose file, so two checkouts cannot run side by side on one host without editing `name:` — stop the other stack first. |
-| HTTPS certificate errors / site unreachable                         | DNS for `<domain>` **and** `files.<domain>` must point at the host, and port 80 must be reachable for Caddy's ACME challenge. `DOMAIN` in `.env.production` must match `APP_URL`.                                     |
-| Attachments fail with 403                                           | `RUSTFS_PUBLIC_ENDPOINT` is not `https://files.<domain>`, or the `files.` DNS record is missing. Do not “fix” the Caddyfile with `handle_path` — path stripping breaks S3 signatures.                                 |
-| Login emails never arrive                                           | Wrong `SMTP_*` in `.env.production`. Send a test with `cli.js test-email` (table above); in dev, read the code in Mailpit at `http://localhost:11125` instead.                                                        |
-| Workers/mail stop after an update                                   | The `worker` service was not recreated: always `up -d app worker` together after updating `APP_IMAGE`.                                                                                                                |
-| Users still see the old app after an update                         | The installable app's service worker caches the previous version until the next visit; see “Installable app (PWA)” in `runbook.md`.                                                                                   |
+| Symptom                                                             | Likely cause and fix                                                                                                                                                                                                           |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App exits immediately; logs mention connecting to `localhost:55432` | `.env.production` missing or `DATABASE_URL` still has the host-dev value. Containers must use `@postgres:5432` (B3), and every command needs `--env-file .env.production` (rule 2).                                            |
+| `postgres` unhealthy, password authentication failed                | `secrets/pg_password` changed after the volume was created. Postgres only reads it on first init: restore the original value, or (data loss) `down -v` and recreate.                                                           |
+| `image "…" not found` / pull access denied                          | `APP_IMAGE` unset or the pull/build step (B4) was skipped. Check with `grep '^APP_IMAGE=' .env.production`.                                                                                                                    |
+| `port is already allocated` (80/443/4000)                           | Another stack or service owns the port. The Compose project name `jira-wiki` is fixed in the compose file, so two deployment folders cannot run side by side on one host without editing `name:` — stop the other stack first. |
+| HTTPS certificate errors / site unreachable                         | DNS for `<domain>` **and** `files.<domain>` must point at the host, and port 80 must be reachable for Caddy's ACME challenge. `DOMAIN` in `.env.production` must match `APP_URL`.                                              |
+| Attachments fail with 403                                           | `RUSTFS_PUBLIC_ENDPOINT` is not `https://files.<domain>`, or the `files.` DNS record is missing. Do not “fix” the Caddyfile with `handle_path` — path stripping breaks S3 signatures.                                          |
+| Login emails never arrive                                           | Wrong `SMTP_*` in `.env.production`. Send a test with `cli.js test-email` (table above); in dev, read the code in Mailpit at `http://localhost:11125` instead.                                                                 |
+| Workers/mail stop after an update                                   | The `worker` service was not recreated: always `up -d app worker` together after updating `APP_IMAGE`.                                                                                                                         |
+| Users still see the old app after an update                         | The installable app's service worker caches the previous version until the next visit; see “Installable app (PWA)” in `runbook.md`.                                                                                            |
 
 ## See also
 

@@ -198,7 +198,9 @@ starts its own Postgres, RustFS, Mailpit, app and worker for that job.
   `release-guard` requires a `vX.Y.Z[-suffix]` tag on a commit that is on
   `main`; once `CI passed` is green, `publish-image` uses `scripts/release.sh`
   to build and push `ghcr.io/<owner>/<repo>:<tag>` (plus `:latest` for stable
-  releases).
+  releases). The image carries the deployment bundle at `/deploy` (Compose
+  files, `Caddyfile`, `.env.example`, operator scripts), so installs work from
+  the published image alone — no checkout needed (see `docs/docker.md` Part B).
 - Actions are pinned to commit SHAs; bump a pin by hand when a release needs
   it.
 

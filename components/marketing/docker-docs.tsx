@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type * as React from "react";
@@ -9,7 +9,6 @@ import {
   LOCAL_RESET,
   LOCAL_START,
   LOCAL_STOP,
-  REPO_DOCS_URL,
   RUN_LINES,
   SERVER_COMPOSE_DEFINITION,
   SERVER_STEPS,
@@ -22,10 +21,11 @@ const SECTIONS = ["stack", "quickstart", "server", "images", "env", "data", "upd
 const SERVICES = ["app", "worker", "caddy", "postgres", "rustfs", "mailpit"] as const;
 const ENV_ROWS = ["database", "url", "domain", "secrets", "smtp", "storage", "publicStorage", "keys", "image"] as const;
 const TROUBLE = ["localhost", "password", "image", "port", "https", "attachments", "mail", "worker", "stale"] as const;
+/** Cards jump to the matching section of this page (the source repo may be private; this page is not). */
 const GUIDES = [
-  { id: "docker", file: "docker.md" },
-  { id: "env", file: "env.md" },
-  { id: "runbook", file: "runbook.md" },
+  { id: "docker", href: "#server" },
+  { id: "env", href: "#env" },
+  { id: "runbook", href: "#updates" },
 ] as const;
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -220,19 +220,13 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
             <Section id="more" title={t("sections.more")}>
               <Para>{t("more.intro")}</Para>
               <ul className="grid gap-3 sm:grid-cols-3">
-                {GUIDES.map(({ id, file }) => (
+                {GUIDES.map(({ id, href }) => (
                   <li key={id}>
                     <a
-                      href={`${REPO_DOCS_URL}/${file}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={href}
                       className="flex h-full flex-col gap-1 rounded-xl border border-border bg-card p-4 outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring/40 motion-safe:transition-colors"
                     >
-                      <span className="flex items-center gap-1.5 text-sm font-semibold text-primary-strong">
-                        {t(`more.links.${id}.title`)}
-                        <ExternalLink className="size-3.5" aria-hidden="true" />
-                        <span className="sr-only">{t("more.opensInGitHub")}</span>
-                      </span>
+                      <span className="text-sm font-semibold text-primary-strong">{t(`more.links.${id}.title`)}</span>
                       <span className="text-sm text-muted-foreground">{t(`more.links.${id}.body`)}</span>
                     </a>
                   </li>

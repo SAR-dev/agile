@@ -33,7 +33,9 @@ test("the marketing page shows how to run it locally, with no email-for-access p
   await section.getByRole("button", { name: "Copy command" }).click();
   await expect(section.getByRole("button", { name: "Copied" })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe("git clone https://github.com/SAR-dev/agile.git && cd agile\nbash scripts/quickstart.sh");
+  expect(copied).toBe(
+    'mkdir agile && cd agile\ndocker pull ghcr.io/sar-dev/agile:latest\ndocker run --rm --user root -v "$PWD:/out" ghcr.io/sar-dev/agile:latest cp -rp /deploy/. /out/\nAPP_IMAGE=ghcr.io/sar-dev/agile:latest bash scripts/quickstart.sh',
+  );
 });
 
 test("the run-locally call to action opens the Docker docs page while signed out", async ({ page }) => {
