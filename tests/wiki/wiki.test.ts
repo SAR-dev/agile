@@ -10,6 +10,7 @@ import { mentions, notifications } from "@/db/schema/notifications";
 import { stars } from "@/db/schema/projects";
 import { pageIssueRefs, pagePermissions, pages } from "@/db/schema/wiki";
 import { statuses } from "@/db/schema/workspaces";
+import { SEED_IDS } from "@/db/seed-ids";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -868,7 +869,7 @@ describe("page view reads", () => {
 });
 
 describe("wiki content validation (golden rule 5)", () => {
-  const scope = { workspaceId: "00000000-0000-4000-8000-000000000001", spaceKey: "ENG", pageId: "00000000-0000-4000-8000-000000000002" };
+  const scope = { workspaceId: SEED_IDS.owner, spaceKey: "ENG", pageId: SEED_IDS.member };
   const validDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] };
 
   it("accepts a well-formed document for drafts, publish and templates", () => {

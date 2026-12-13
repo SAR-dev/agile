@@ -307,8 +307,8 @@ Project settings cover the project key/name, members and roles, custom
 fields, releases and components; project leads can administer their project,
 while workspace settings stay owner-only.
 
-A **system admin** runs the instance from six `/admin` sections — Overview,
-Users, Workspaces, Health, Audit and Announcements — and can create new workspaces
+A **system admin** runs the instance from seven `/admin` sections — Overview,
+Users, Workspaces, Activity, Health, Audit and Announcements — and can create new workspaces
 with an owner invite. Under "Your workspaces" they see only workspaces they
 actually belong to, with the same member or owner rights as anyone else
 there. There they can deactivate/reactivate users, revoke sessions, reset 2FA

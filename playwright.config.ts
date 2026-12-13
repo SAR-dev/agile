@@ -14,7 +14,7 @@ import { defineConfig } from "playwright/test";
  * CI starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
  * Set E2E_WEBKIT=1 to also run the three cross-browser smoke specs in WebKit.
  * WebKit rejects the Secure __Host-session cookie on plain http://localhost,
- * so WebKit runs need an HTTPS base URL (CI runs Chromium only).
+ * so WebKit runs need an HTTPS base URL (CI: Chromium per-commit, Firefox weekly, WebKit manual).
  */
 const withWebkit = process.env.E2E_WEBKIT === "1";
 const withFirefox = process.env.E2E_FIREFOX === "1";

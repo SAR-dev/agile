@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issueChecklistItems, issueEvents, issueLabels, issueLinks, issues, issueWatchers } from "@/db/schema/issues";
 import { issueTemplates, labels, projects } from "@/db/schema/projects";
@@ -39,11 +39,29 @@ export async function createIssue(input: {
   await ensureDefaultTypes(workspaceId);
   const statusRow = (input.status ? await resolveStatus(workspaceId, input.status) : null) ?? (await defaultStatus(workspaceId));
   const typeRow = (input.type ? await resolveType(workspaceId, input.type) : null) ?? (await defaultType(workspaceId));
-  const number = input.number ?? project?.nextIssueNumber ?? 1;
-  await db
-    .update(projects)
-    .set({ nextIssueNumber: Math.max(number + 1, project?.nextIssueNumber ?? 1) })
-    .where(eq(projects.id, input.projectId));
+  // Atomic allocation (mirrors lib/issues/create.ts): safe under any
+  // interleaving, unlike the old read-modify-write of nextIssueNumber.
+  let number: number;
+  if (input.number !== undefined) {
+    number = input.number;
+    await db
+      .update(projects)
+      .set({ nextIssueNumber: sql`greatest(${projects.nextIssueNumber}, ${number + 1})` })
+      .where(eq(projects.id, input.projectId));
+  } else {
+    const [allocated] = await db
+      .update(projects)
+      .set({ nextIssueNumber: sql`${projects.nextIssueNumber} + 1` })
+      .where(eq(projects.id, input.projectId))
+      .returning({ number: sql<number>`${projects.nextIssueNumber} - 1` });
+    number = allocated?.number ?? 1;
+  }
+  const lastRankRow = input.rank
+    ? null
+    : (
+        await db.select({ rank: issues.rank }).from(issues).where(eq(issues.projectId, input.projectId)).orderBy(desc(issues.rank)).limit(1)
+      )[0];
+  const rank = input.rank ?? rankBetween(lastRankRow?.rank ?? null, null);
   const [row] = await db
     .insert(issues)
     .values({
@@ -61,7 +79,7 @@ export async function createIssue(input: {
       componentId: input.componentId ?? null,
       estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
       dueDate: input.dueDate ?? null,
-      rank: input.rank ?? rankBetween(null, null),
+      rank,
     })
     .returning();
   if (!row) throw new Error("Could not create test issue");

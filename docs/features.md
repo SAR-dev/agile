@@ -187,7 +187,7 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
 
 ## Platform and experience
 
-- **English and Japanese** — full UI, email, and error localization;
+- **English and Japanese** — full interface and email localization (service errors are translated where they carry a catalog key; others fall back to English);
   user-written content is never translated.
 - **Installable app (PWA)** — manifest + service worker for install on
   desktop/mobile; online-only by design (no page/API caching of workspace data).

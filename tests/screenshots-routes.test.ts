@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { SEED_IDS } from "@/db/seed-ids";
 import { ROUTES } from "../scripts/screenshots";
 
 /**
@@ -14,9 +15,9 @@ const SEGMENTS: Record<string, string> = {
   key: "DEMO",
   "KEY-N": "DEMO-1",
   space: "DOCS",
-  pageId: "00000000-0000-4000-8000-000000000071",
-  templateId: "00000000-0000-4000-8000-000000000090",
-  id: "00000000-0000-4000-8000-000000000050",
+  pageId: SEED_IDS.page,
+  templateId: SEED_IDS.template,
+  id: SEED_IDS.sprint,
 };
 
 /** Pages the screenshot job cannot visit and why. Keep this list short. */

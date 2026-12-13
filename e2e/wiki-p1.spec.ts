@@ -1,8 +1,9 @@
 import { expect, test } from "playwright/test";
+import { SEED_IDS } from "../db/seed-ids";
 import { linkPageToIssue, pageIssueRefs, setPageIssueLink } from "./fixtures";
 import { createIssueWithKeyboard, gotoReady, signIn } from "./helpers";
 
-const PAGE_ID = "00000000-0000-4000-8000-000000000071";
+const PAGE_ID = SEED_IDS.page;
 const PAGE_URL = `/w/demo/wiki/DOCS/${PAGE_ID}`;
 
 test.beforeEach(async ({ context, baseURL }) => {

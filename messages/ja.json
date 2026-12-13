@@ -143,9 +143,6 @@
     "goToRoadmap": "ロードマップへ移動"
   },
   "account": {
-    "photo": "写真",
-    "photoUpdated": "写真を更新しました（プロトタイプ）",
-    "photoRemoved": "写真を削除しました（プロトタイプ）",
     "details": "詳細",
     "name": "名前",
     "email": "メールアドレス",
@@ -156,8 +153,6 @@
     "saveProfile": "プロフィールを保存",
     "profileSaved": "プロフィールを保存しました",
     "nameError": "名前を入力してください（1〜80文字）。",
-    "uploadFailed": "写真をアップロードできませんでした。もう一度お試しください。",
-    "removeFailed": "写真を削除できませんでした。もう一度お試しください。",
     "useImageType": "PNG、JPG、WebP のいずれかを使用してください。",
     "imageTooLarge": "画像は {size} MB 以下にしてください。",
     "uploading": "アップロード中…",
@@ -165,9 +160,7 @@
     "uploadPhoto": "写真をアップロード",
     "removing": "削除中…",
     "remove": "削除",
-    "avatarHint": "PNG、JPG、WebP、最大 {size} MB。",
     "choosePhoto": "プロフィール写真を選択",
-    "avatarAlt": "{name}のプロフィール写真",
     "deliveryPreferences": "配信設定",
     "notificationsMeta": "受け取る内容と方法を選択",
     "matrixCaption": "通知の配信設定",
@@ -2668,7 +2661,6 @@
       "sectionSignIn": "認証: サインインメールカード",
       "sectionTwoFactor": "二要素認証ウィザード（ステッパー、QRボックス、リカバリーコード）",
       "sectionSessions": "セッション一覧",
-      "sectionAvatar": "アバターアップロード",
       "default": "既定",
       "filled": "入力済み",
       "invalid": "無効",
@@ -2681,8 +2673,7 @@
       "justNow": "たった今",
       "hoursAgo": "{count}時間前",
       "daysAgo": "{count}日前",
-      "serverRejectedImage": "サーバーがこの画像を拒否しました。",
-      "avatarDemoHint": "デモ: 画像を選択してください。「fail」で始まるファイル名はサーバーエラーの状態を表示します。"
+      "serverRejectedImage": "サーバーがこの画像を拒否しました。"
     },
     "notifications": {
       "actionMentioned": "であなたをメンションしました",

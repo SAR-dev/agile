@@ -2,7 +2,7 @@
 
 These are research notes for making day-to-day management easier in this app. They are organised **by delivery wave** so the sequence is executable: each wave only contains items whose prerequisites are in earlier waves (or in the same wave, listed in order).
 
-**Waves 0–7 are complete and shipped** (through v0.13.1, 2026-12-12): the UI kit, trust fixes, the daily management loop, inbox/lists/views, planning rigour, wiki governance, roles and dev-tool integrations. Their sections were removed from this document once shipped; only the remaining work is specced below — Wave 8 (on-demand breadth), the **Later** section, and Deferred items. The primary goal is making the app easier to use day to day, so heavy items with little everyday benefit sit in a separate **Later** section outside the waves.
+**Waves 0–7 are complete and shipped** (through v0.15.0, 2026-12-13): the UI kit, trust fixes, the daily management loop, inbox/lists/views, planning rigour, wiki governance, roles and dev-tool integrations. Their sections were removed from this document once shipped; only the remaining work is specced below — Wave 8 (on-demand breadth), the **Later** section, and Deferred items. The primary goal is making the app easier to use day to day, so heavy items with little everyday benefit sit in a separate **Later** section outside the waves.
 
 Item IDs are stable references from the original research. The letter tells you which source area the item came from:
 

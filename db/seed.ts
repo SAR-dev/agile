@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 import { db, pool } from "./index";
 import {
@@ -27,51 +27,33 @@ import {
   users,
   workspaces,
 } from "./schema";
+import { SEED_IDS } from "./seed-ids";
 
-const ids = {
-  owner: "00000000-0000-4000-8000-000000000001",
-  member: "00000000-0000-4000-8000-000000000002",
-  viewer: "00000000-0000-4000-8000-000000000003",
-  workspace: "00000000-0000-4000-8000-000000000010",
-  project: "00000000-0000-4000-8000-000000000020",
-  labelFrontend: "00000000-0000-4000-8000-000000000030",
-  labelBackend: "00000000-0000-4000-8000-000000000031",
-  epic: "00000000-0000-4000-8000-000000000040",
-  story: "00000000-0000-4000-8000-000000000041",
-  subtask: "00000000-0000-4000-8000-000000000042",
-  sprint: "00000000-0000-4000-8000-000000000050",
-  sprintHistory: "00000000-0000-4000-8000-000000000051",
-  sprintZero: "00000000-0000-4000-8000-000000000052",
-  sprintZeroHistory: "00000000-0000-4000-8000-000000000053",
-  comment: "00000000-0000-4000-8000-000000000060",
-  reply: "00000000-0000-4000-8000-000000000061",
-  space: "00000000-0000-4000-8000-000000000070",
-  page: "00000000-0000-4000-8000-000000000071",
-  pageVersion: "00000000-0000-4000-8000-000000000072",
-  pageComment: "00000000-0000-4000-8000-000000000073",
-  notification: "00000000-0000-4000-8000-000000000080",
-  template: "00000000-0000-4000-8000-000000000090",
-  typeEpic: "00000000-0000-4000-8000-0000000000b0",
-  typeStory: "00000000-0000-4000-8000-0000000000b1",
-  typeTask: "00000000-0000-4000-8000-0000000000b2",
-  typeBug: "00000000-0000-4000-8000-0000000000b3",
-  typeSubtask: "00000000-0000-4000-8000-0000000000b4",
-  releaseDemo: "00000000-0000-4000-8000-0000000000c0",
-  componentDemo: "00000000-0000-4000-8000-0000000000c1",
-  statusTodo: "00000000-0000-4000-8000-0000000000a0",
-  statusInProgress: "00000000-0000-4000-8000-0000000000a1",
-  statusDone: "00000000-0000-4000-8000-0000000000a2",
-} as const;
+export { SEED_IDS };
 
-/** Demo timestamps are relative to seed time so boards/charts always look alive. */
+const ids = SEED_IDS;
+
+/**
+ * Demo timestamps are relative to seed time so boards/charts always look
+ * alive. Set SEED_NOW_ISO (e.g. 2026-12-13T09:00:00Z) to freeze the clock
+ * for reproducible demo data/screenshots.
+ */
+function seedNow(): Date {
+  const frozen = process.env.SEED_NOW_ISO;
+  if (!frozen) return new Date();
+  const parsed = new Date(frozen);
+  if (Number.isNaN(parsed.getTime())) throw new Error(`SEED_NOW_ISO is not a valid date: ${frozen}`);
+  return parsed;
+}
+
 function daysAgo(days: number): Date {
-  const date = new Date();
+  const date = seedNow();
   date.setUTCDate(date.getUTCDate() - days);
   return date;
 }
 
 function dayString(offsetDays: number): string {
-  const date = new Date();
+  const date = seedNow();
   date.setUTCDate(date.getUTCDate() + offsetDays);
   return date.toISOString().slice(0, 10);
 }
@@ -82,6 +64,19 @@ function doc(text: string): Record<string, unknown> {
 
 /** Idempotent demo data. All identities are fictional and use example.test addresses. */
 export async function seed(): Promise<void> {
+  // Remove e2e leftovers from previous runs against this demo database
+  // (spec-created issues such as "Digest mention <epoch-ms>"), which would
+  // otherwise accumulate in project numbering and dominate screenshots.
+  const leftoverIds = (
+    await db
+      .select({ id: issues.id })
+      .from(issues)
+      .where(and(eq(issues.projectId, ids.project), sql`${issues.title} ~* '(mention [0-9]{10,}|\be2e\b)'`))
+  ).map((row) => row.id);
+  if (leftoverIds.length > 0) {
+    await db.delete(comments).where(inArray(comments.issueId, leftoverIds));
+    await db.delete(issues).where(inArray(issues.id, leftoverIds));
+  }
   await db
     .insert(users)
     .values([

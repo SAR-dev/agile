@@ -50,6 +50,6 @@ token is a per-user credential, not fixture data.
 
 Known gaps as of the last audit — add fixtures when you next touch that area:
 issue relations/links and activity feed, per-sprint burndown series and scope
-changes, wiki page comments/reactions/backlinks, automation run history,
-notification preferences, workspace AI settings fixture, account 2FA/preference
-fields on `Person`. If you close one of these, delete it from this list.
+changes, wiki page comments/reactions/backlinks, notification preferences,
+workspace AI settings fixture, account 2FA/preference fields on `Person`.
+If you close one of these, delete it from this list.
