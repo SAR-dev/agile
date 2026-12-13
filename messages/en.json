@@ -1510,7 +1510,10 @@
       "play": "Play animations",
       "sprintName": "Sprint {number}",
       "sprintMeta": "Ship the backlog · 5 days left",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "testing": "Testing",
+      "ready": "Ready to ship",
+      "boardLabel": "Sprint board, drag or scroll sideways"
     },
     "features": {
       "title": "Plan, write and ship in one place.",
@@ -1575,7 +1578,8 @@
         "goToBoard": "Go to the board",
         "goToIssues": "Go to issues",
         "goToWiki": "Go to the wiki"
-      }
+      },
+      "hint": "Press a shortcut, or tap one."
     },
     "selfHosting": {
       "eyebrow": "Self-hosting",
@@ -1680,7 +1684,20 @@
       "onboarding": "Onboarding",
       "setupGuide": "Setup guide",
       "releases": "Releases",
-      "searchQuery": "upload"
+      "searchQuery": "upload",
+      "planSprint": "Plan the next sprint",
+      "auditFilters": "Filter the audit log",
+      "darkLinks": "Fix broken wiki links",
+      "mentionEmail": "Email people on mention",
+      "burndown": "Burndown chart tooltips",
+      "sessionList": "Show active sessions",
+      "webhookRetry": "Retry webhook deliveries",
+      "jaCopy": "Review Japanese copy",
+      "searchRank": "Rank search results",
+      "inviteExpiry": "Expire old invites",
+      "backupDocs": "Document backup restore",
+      "healthPage": "Add a health page",
+      "uploadLimits": "Upload size limits"
     }
   },
   "workspaces": {

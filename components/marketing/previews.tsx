@@ -8,7 +8,7 @@ import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "./code-block";
-import { Loop, useLoop } from "./motion";
+import { useStory } from "./motion";
 
 export function PlanPreview() {
   const t = useTranslations("landing");
@@ -47,7 +47,7 @@ export function PlanPreview() {
         <div className="mt-2 flex items-center gap-3">
           <span className="text-sm">{t("plan.epicName")}</span>
           <div className="h-1.5 flex-1 rounded-full bg-rail">
-            <div className="origin-left h-full w-[66%] rounded-full bg-status-done-bar" />
+            <div className="h-full w-[66%] rounded-full bg-status-done-bar" />
           </div>
           <span className="text-xs text-muted-foreground">{t("plan.childrenDone", { done: 4, total: 6 })}</span>
         </div>
@@ -56,8 +56,8 @@ export function PlanPreview() {
       <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-semibold">{t("plan.velocity")}</p>
         <div className="mt-3 flex h-20 items-end gap-2" aria-hidden="true">
-          {[38, 52, 44, 66, 58].map((height, i) => (
-            <Loop key={height} kind="grow" delay={i * 0.2} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+          {[38, 52, 44, 66, 58].map((height) => (
+            <span key={height} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
           ))}
         </div>
         <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
@@ -93,7 +93,6 @@ export function PlanPreview() {
               <TypeDot type={row.type} />
               <IssueKey projectKey="DEMO" number={row.number} />
               <span className="min-w-0 flex-1 truncate">{t(`sample.${row.titleKey}`)}</span>
-              <span className="text-xs text-muted-foreground">{t("plan.points", { done: 16, total: 24 })}</span>
               <Lozenge tone={row.tone}>{te(`issueStatus.${row.labelKey}`)}</Lozenge>
             </div>
           ))}
@@ -103,38 +102,36 @@ export function PlanPreview() {
   );
 }
 
+/** One journey: the API request goes out, the response comes back, and the automation rule fires. */
 export function PlatformPreview() {
   const t = useTranslations("landing");
+  const { ref, step } = useStory(7, 450);
+  const rule = [
+    { key: "ruleWhen", tone: "progress" },
+    { key: "ruleCondition", tone: "neutral" },
+    { key: "ruleThen", tone: "done" },
+  ] as const;
   return (
-    <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
-      <CodeBlock />
+    <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+      <CodeBlock step={step} />
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-4">
-        <span>
-          <Loop kind="pop" delay={0}>
-            <Lozenge tone="progress">{t("platform.ruleWhen")}</Lozenge>
-          </Loop>
-        </span>
-        <span className="text-muted-foreground">→</span>
-        <span>
-          <Loop kind="pop" delay={0.5}>
-            <Lozenge>{t("platform.ruleCondition")}</Lozenge>
-          </Loop>
-        </span>
-        <span className="text-muted-foreground">→</span>
-        <span>
-          <Loop kind="pop" delay={1}>
-            <Lozenge tone="done">{t("platform.ruleThen")}</Lozenge>
-          </Loop>
-        </span>
+        {rule.map(({ key, tone }, i) => (
+          <Fragment key={key}>
+            {i > 0 ? <span className="text-muted-foreground">→</span> : null}
+            <span className={cn("transition-[opacity,scale] duration-300", step < 5 + i && "scale-95 opacity-30")}>
+              <Lozenge tone={tone}>{t(`platform.${key}`)}</Lozenge>
+            </span>
+          </Fragment>
+        ))}
       </div>
     </div>
   );
 }
 
-/** Deployment sketch: a request travels browser → Caddy → app → data services, lighting each stop. */
+/** Deployment sketch: one request travels browser → Caddy → app → data services, and each stop stays lit. */
 export function StackPreview() {
   const t = useTranslations("landing");
-  const { ref, step } = useLoop(3, 900, 0);
+  const { ref, step, run } = useStory(6, 500);
   const nodes = [
     { icon: Globe, key: "browser" },
     { icon: ShieldCheck, key: "edge" },
@@ -150,42 +147,40 @@ export function StackPreview() {
     <div ref={ref} aria-hidden="true" className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card p-4">
       {nodes.map(({ icon: Icon, key }, i) => (
         <Fragment key={key}>
-          <motion.div
-            animate={{ scale: step === i ? 1.04 : 1 }}
+          <div
             className={cn(
               "flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs transition-colors",
-              step === i && lit,
+              step >= i * 2 && lit,
             )}
           >
             <Icon className="size-4 text-primary" />
             {t(`selfHosting.diagram.${key}`)}
-          </motion.div>
+          </div>
           <div className="relative h-5 w-px bg-border">
-            {step === i ? (
+            {step === i * 2 + 1 ? (
               <motion.span
-                className="absolute -left-[3.5px] top-0 size-2 rounded-full bg-primary"
-                initial={{ y: 0 }}
-                animate={{ y: 12 }}
-                transition={{ duration: 0.8, ease: "linear" }}
+                key={run}
+                className="absolute -left-[3.5px] -mt-1 size-2 rounded-full bg-primary"
+                initial={{ top: "0%" }}
+                animate={{ top: "100%" }}
+                transition={{ duration: 0.45, ease: "linear" }}
               />
             ) : null}
           </div>
         </Fragment>
       ))}
       <div className="grid w-full grid-cols-3 gap-2">
-        {services.map(({ icon: Icon, key }, i) => (
-          <motion.div
+        {services.map(({ icon: Icon, key }) => (
+          <div
             key={key}
-            animate={{ y: step === 3 ? [0, -5, 0] : 0 }}
-            transition={{ duration: 0.5, delay: i * 0.12 }}
             className={cn(
               "flex flex-col items-center gap-1 rounded-md border border-border bg-muted px-2 py-2 text-center text-[11px] transition-colors",
-              step === 3 && lit,
+              step >= 6 && lit,
             )}
           >
             <Icon className="size-3.5 text-rail-foreground" />
             {t(`selfHosting.diagram.${key}`)}
-          </motion.div>
+          </div>
         ))}
       </div>
     </div>

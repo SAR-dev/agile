@@ -2,7 +2,6 @@ import {
   Bell,
   BookOpen,
   Braces,
-  Command,
   Container as ContainerIcon,
   DatabaseBackup,
   Download,
@@ -25,7 +24,6 @@ import {
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import {
   AiChipGraphic,
@@ -41,7 +39,6 @@ import {
   SprintGraphic,
   WikiGraphic,
 } from "./feature-graphics";
-import { Loop } from "./motion";
 import { PlanPreview, PlatformPreview, StackPreview } from "./previews";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
@@ -128,16 +125,6 @@ const SELF_HOSTING_ICONS: Record<(typeof SELF_HOSTING_KEYS)[number], IconCompone
   edge: ShieldCheck,
 };
 
-const SHORTCUTS: { keys: string[]; key: ShortcutKey }[] = [
-  { keys: ["⌘K"], key: "search" },
-  { keys: ["C"], key: "createIssue" },
-  { keys: ["G", "B"], key: "goToBoard" },
-  { keys: ["G", "I"], key: "goToIssues" },
-  { keys: ["G", "W"], key: "goToWiki" },
-];
-
-type ShortcutKey = "search" | "createIssue" | "goToBoard" | "goToIssues" | "goToWiki";
-
 const SELF_HOSTING_KEYS = ["docker", "search", "backups", "edge"] as const;
 
 const PLATFORM_KEYS = ["api", "tokens", "webhooks", "automations", "integrations"] as const;
@@ -187,7 +174,10 @@ export function Features() {
         </ul>
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {FEATURE_CHIPS.map(({ icon: Icon, key, graphic: Graphic }) => (
-            <li key={key} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
+            <li
+              key={key}
+              className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3 motion-safe:[&>*:first-child>*]:transition-transform motion-safe:[&:hover>*:first-child>*]:-translate-y-0.5"
+            >
               <Graphic />
               <div className="flex items-center gap-2">
                 <Icon className="size-4 shrink-0 text-primary-strong" aria-hidden="true" />
@@ -246,35 +236,6 @@ export function Platform() {
   );
 }
 
-export function Keyboard() {
-  const t = useTranslations("landing");
-  return (
-    <section aria-labelledby="keyboard-title" className="border-b border-border bg-muted">
-      <Container className="flex flex-col gap-6 py-12 md:flex-row md:items-center md:justify-between md:py-14">
-        <div className="flex max-w-[460px] flex-col gap-2">
-          <h2 id="keyboard-title" className="flex items-center gap-2 text-xl font-semibold">
-            <Command className="size-4 text-rail-foreground" aria-hidden="true" />
-            {t("keyboard.title")}
-          </h2>
-          <p className="text-base text-muted-foreground">{t("keyboard.description")}</p>
-        </div>
-        <ul className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
-          {SHORTCUTS.map(({ keys, key }) => (
-            <li key={key} className="flex items-center gap-2 text-sm">
-              <span className="flex gap-1">
-                {keys.map((k) => (
-                  <Kbd key={k}>{k}</Kbd>
-                ))}
-              </span>
-              <span className="text-muted-foreground">{t(`keyboard.shortcuts.${key}`)}</span>
-            </li>
-          ))}
-        </ul>
-      </Container>
-    </section>
-  );
-}
-
 export function SelfHosting() {
   const t = useTranslations("landing");
   return (
@@ -285,13 +246,14 @@ export function SelfHosting() {
             {t("selfHosting.description")}
           </SectionHeading>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {SELF_HOSTING_KEYS.map((key, i) => {
+            {SELF_HOSTING_KEYS.map((key) => {
               const Icon = SELF_HOSTING_ICONS[key];
               return (
-                <li key={key} className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm">
-                  <Loop kind="pop" delay={i * 0.5} className="shrink-0">
-                    <Icon className="size-4 text-primary" aria-hidden="true" />
-                  </Loop>
+                <li key={key} className="group flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm">
+                  <Icon
+                    className="size-4 shrink-0 text-primary motion-safe:transition-transform motion-safe:group-hover:scale-125"
+                    aria-hidden="true"
+                  />
                   <span>{t(`selfHosting.items.${key}`)}</span>
                 </li>
               );
