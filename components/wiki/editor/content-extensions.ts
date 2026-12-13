@@ -1,0 +1,27 @@
+import type { Extensions } from "@tiptap/core";
+import { Image } from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
+import { TaskItem } from "@tiptap/extension-task-item";
+import { TaskList } from "@tiptap/extension-task-list";
+import StarterKit from "@tiptap/starter-kit";
+import { IssueNodeBase } from "./issue-node-base";
+import { LinkEmbedNodeBase } from "./link-embed-node-base";
+import { Panel } from "./panel";
+
+/**
+ * Server-safe rendering extension list: the same nodes/marks the editor
+ * uses (see extensions.ts), but built on the base node definitions with
+ * no React node views, so generateHTML can run in a Server Component
+ * (lib/wiki/render-html.ts). tests/wiki/content-extensions.test.ts pins
+ * the schema node/mark sets of the two lists together.
+ */
+export const contentExtensions: Extensions = [
+  StarterKit,
+  TaskList,
+  TaskItem.configure({ nested: true }),
+  TableKit,
+  Image,
+  Panel,
+  IssueNodeBase,
+  LinkEmbedNodeBase,
+];
