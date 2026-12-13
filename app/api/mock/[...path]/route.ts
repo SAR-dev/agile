@@ -120,7 +120,10 @@ export async function GET(request: Request, { params }: RouteContext) {
         case "pages":
           if (!tail[0]) return ok(await mockApi.pages(workspace.id));
           if (!tail[1]) return ok(await mockApi.pages(workspace.id, tail[0]));
-          if (tail[2] === "versions") return ok(await mockApi.pageVersions(tail[1]));
+          if (tail[2] === "versions") {
+            const versions = await mockApi.pageVersions(tail[1]);
+            return versions ? ok(versions) : notFound();
+          }
           return maybe(await mockApi.page(workspace.id, tail[0], tail[1]));
         case "notifications":
           return ok(await mockApi.notifications(workspace.id));

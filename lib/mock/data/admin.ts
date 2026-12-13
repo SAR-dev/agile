@@ -13,6 +13,7 @@ import { PEOPLE } from "./people";
 import { WORKSPACES } from "./workspaces";
 
 export const MEMBERS: Member[] = PEOPLE.map((person, index) => ({
+  workspaceId: WORKSPACES[0]!.id,
   person,
   role: index === 0 ? "owner" : "member",
   joinedAt: `2026-0${9 + (index % 2)}-1${index + 1}T09:00:00Z`,
@@ -21,6 +22,7 @@ export const MEMBERS: Member[] = PEOPLE.map((person, index) => ({
 
 export const INVITES: Invite[] = [
   {
+    workspaceId: WORKSPACES[0]!.id,
     id: "inv-1",
     email: "new.person@example.test",
     role: "member",
@@ -30,6 +32,7 @@ export const INVITES: Invite[] = [
     state: "pending",
   },
   {
+    workspaceId: WORKSPACES[0]!.id,
     id: "inv-2",
     email: "another@example.test",
     role: "owner",
@@ -39,6 +42,7 @@ export const INVITES: Invite[] = [
     state: "pending",
   },
   {
+    workspaceId: WORKSPACES[0]!.id,
     id: "inv-3",
     email: "jo@example.test",
     role: "member",
@@ -48,6 +52,7 @@ export const INVITES: Invite[] = [
     state: "accepted",
   },
   {
+    workspaceId: WORKSPACES[0]!.id,
     id: "inv-4",
     email: "old@example.test",
     role: "member",
@@ -65,10 +70,10 @@ export const SESSIONS: Session[] = [
 ];
 
 export const STORAGE_FILES: StorageFile[] = [
-  { id: "f1", name: "login-flow.png", sizeBytes: 2_400_000, uploader: PEOPLE[0], attachedTo: "ENG-42", kind: "image" },
-  { id: "f2", name: "auth-spec.pdf", sizeBytes: 1_100_000, uploader: PEOPLE[1], attachedTo: "Authentication overview", kind: "document" },
-  { id: "f3", name: "sprint-12.zip", sizeBytes: 5_800_000, uploader: PEOPLE[2], attachedTo: "ENG-45", kind: "archive" },
-  { id: "f4", name: "session-table.png", sizeBytes: 860_000, uploader: PEOPLE[3], attachedTo: "ENG-61", kind: "image" },
+  { workspaceId: WORKSPACES[0]!.id, id: "f1", name: "login-flow.png", sizeBytes: 2_400_000, uploader: PEOPLE[0], attachedTo: "ENG-42", kind: "image" },
+  { workspaceId: WORKSPACES[0]!.id, id: "f2", name: "auth-spec.pdf", sizeBytes: 1_100_000, uploader: PEOPLE[1], attachedTo: "Authentication overview", kind: "document" },
+  { workspaceId: WORKSPACES[0]!.id, id: "f3", name: "sprint-12.zip", sizeBytes: 5_800_000, uploader: PEOPLE[2], attachedTo: "ENG-45", kind: "archive" },
+  { workspaceId: WORKSPACES[0]!.id, id: "f4", name: "session-table.png", sizeBytes: 860_000, uploader: PEOPLE[3], attachedTo: "ENG-61", kind: "image" },
 ];
 
 export const PENDING_INVITES: Record<string, PendingInvite> = {
@@ -97,9 +102,14 @@ export const ADMIN_AUDIT: AdminAuditEntry[] = [
 export const ADMIN_HEALTH: AdminHealth = {
   database: "ok",
   latencyMs: 3,
-  jobs: { created: 0, active: 0, failed: 0 },
+  storageReachable: true,
+  jobs: [
+    { name: "email.send", state: "active", count: 0 },
+    { name: "webhook.deliver", state: "active", count: 0 },
+  ],
+  counts: { users: PEOPLE.length, workspaces: WORKSPACES.length, issues: 12 },
   storageBytes: STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
-  lastBackup: "2026-12-08T02:00:00Z",
+  lastAdminAction: "2026-12-08T02:00:00Z",
 };
 
 export const ADMIN_ACTIVITY: AdminActivity = {
