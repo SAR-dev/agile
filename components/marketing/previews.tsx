@@ -1,7 +1,14 @@
-import { Cog, Database, Globe, HardDrive, Mail, Server, ShieldCheck } from "lucide-react";
+"use client";
+
+import { Cog, Database, Globe, HardDrive, Server, ShieldCheck } from "lucide-react";
+import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
+import { Fragment } from "react";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+import { CodeBlock } from "./code-block";
+import { Loop, useLoop } from "./motion";
 
 export function PlanPreview() {
   const t = useTranslations("landing");
@@ -49,8 +56,8 @@ export function PlanPreview() {
       <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-semibold">{t("plan.velocity")}</p>
         <div className="mt-3 flex h-20 items-end gap-2" aria-hidden="true">
-          {[38, 52, 44, 66, 58].map((height) => (
-            <div key={height} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+          {[38, 52, 44, 66, 58].map((height, i) => (
+            <Loop key={height} kind="grow" delay={i * 0.2} className="w-full rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
           ))}
         </div>
         <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
@@ -99,104 +106,87 @@ export function PlanPreview() {
 export function PlatformPreview() {
   const t = useTranslations("landing");
   return (
-    <div aria-hidden="true" className="flex flex-col gap-4">
-      <div className="rounded-xl border border-border bg-card p-4 font-mono text-xs leading-relaxed">
-        <p className="break-all">
-          <span className="text-primary-strong">$</span> {t("platform.codeRequest")}
-        </p>
-        <p className="mt-2 break-all text-muted-foreground">{t("platform.codeResponse")}</p>
-      </div>
+    <div aria-hidden="true" className="flex min-w-0 flex-col gap-4">
+      <CodeBlock />
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-4">
         <span>
-          <Lozenge tone="progress">{t("platform.ruleWhen")}</Lozenge>
+          <Loop kind="pop" delay={0}>
+            <Lozenge tone="progress">{t("platform.ruleWhen")}</Lozenge>
+          </Loop>
         </span>
         <span className="text-muted-foreground">→</span>
         <span>
-          <Lozenge>{t("platform.ruleCondition")}</Lozenge>
+          <Loop kind="pop" delay={0.5}>
+            <Lozenge>{t("platform.ruleCondition")}</Lozenge>
+          </Loop>
         </span>
         <span className="text-muted-foreground">→</span>
         <span>
-          <Lozenge tone="done">{t("platform.ruleThen")}</Lozenge>
+          <Loop kind="pop" delay={1}>
+            <Lozenge tone="done">{t("platform.ruleThen")}</Lozenge>
+          </Loop>
         </span>
       </div>
     </div>
   );
 }
 
-/** Decorative deployment sketch: browser → Caddy → app → data services. */
+/** Deployment sketch: a request travels browser → Caddy → app → data services, lighting each stop. */
 export function StackPreview() {
   const t = useTranslations("landing");
+  const { ref, step } = useLoop(3, 900, 0);
+  const nodes = [
+    { icon: Globe, key: "browser" },
+    { icon: ShieldCheck, key: "edge" },
+    { icon: Server, key: "app" },
+  ] as const;
   const services = [
     { icon: Database, key: "database" },
     { icon: HardDrive, key: "storage" },
     { icon: Cog, key: "worker" },
   ] as const;
+  const lit = "border-primary bg-primary-subtle text-primary-strong";
   return (
-    <div aria-hidden="true" className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card p-4">
-      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs">
-        <Globe className="size-4 text-primary" />
-        {t("selfHosting.diagram.browser")}
-      </div>
-      <div className="relative h-3 w-px bg-border"></div>
-      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
-        <ShieldCheck className="size-4 text-primary" />
-        {t("selfHosting.diagram.edge")}
-      </div>
-      <div className="relative h-3 w-px bg-border"></div>
-      <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary/30 bg-primary-subtle px-3 py-2 text-xs font-medium text-primary-strong">
-        <Server className="size-4" />
-        {t("selfHosting.diagram.app")}
-      </div>
-      <div className="grid w-full grid-cols-3 gap-2 pt-1">
-        {services.map(({ icon: Icon, key }) => (
-          <div
+    <div ref={ref} aria-hidden="true" className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card p-4">
+      {nodes.map(({ icon: Icon, key }, i) => (
+        <Fragment key={key}>
+          <motion.div
+            animate={{ scale: step === i ? 1.04 : 1 }}
+            className={cn(
+              "flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs transition-colors",
+              step === i && lit,
+            )}
+          >
+            <Icon className="size-4 text-primary" />
+            {t(`selfHosting.diagram.${key}`)}
+          </motion.div>
+          <div className="relative h-5 w-px bg-border">
+            {step === i ? (
+              <motion.span
+                className="absolute -left-[3.5px] top-0 size-2 rounded-full bg-primary"
+                initial={{ y: 0 }}
+                animate={{ y: 12 }}
+                transition={{ duration: 0.8, ease: "linear" }}
+              />
+            ) : null}
+          </div>
+        </Fragment>
+      ))}
+      <div className="grid w-full grid-cols-3 gap-2">
+        {services.map(({ icon: Icon, key }, i) => (
+          <motion.div
             key={key}
-            className="flex flex-col items-center gap-1 rounded-md border border-border bg-muted px-2 py-2 text-center text-[11px]"
+            animate={{ y: step === 3 ? [0, -5, 0] : 0 }}
+            transition={{ duration: 0.5, delay: i * 0.12 }}
+            className={cn(
+              "flex flex-col items-center gap-1 rounded-md border border-border bg-muted px-2 py-2 text-center text-[11px] transition-colors",
+              step === 3 && lit,
+            )}
           >
             <Icon className="size-3.5 text-rail-foreground" />
             {t(`selfHosting.diagram.${key}`)}
-          </div>
+          </motion.div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-/** Decorative sign-in sketch: emailed code, then an optional 2FA step. */
-export function AccessPreview() {
-  const t = useTranslations("landing");
-  return (
-    <div aria-hidden="true" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Mail className="size-3.5" />
-        {t("access.preview.email")}
-      </div>
-      <div className="mt-3 flex gap-1.5">
-        {["4", "8", "2", "0", "7", "1"].map((digit) => (
-          <span
-            key={digit}
-            className="flex h-9 flex-1 items-center justify-center rounded-md border border-border bg-background font-mono text-sm"
-          >
-            <span>{digit}</span>
-          </span>
-        ))}
-      </div>
-      <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-        <ShieldCheck className="size-3.5 text-primary" />
-        {t("access.preview.twoFactor")}
-      </div>
-      <div className="mt-2 flex gap-1.5">
-        {["1", "9", "3", "5", "0", "6"].map((digit) => (
-          <span
-            key={digit}
-            className="flex h-7 flex-1 items-center justify-center rounded-md border border-border bg-muted font-mono text-xs"
-          >
-            <span>{digit}</span>
-          </span>
-        ))}
-      </div>
-      <div className="mt-4 flex h-8 items-center justify-center rounded-md bg-primary text-xs font-medium text-primary-foreground">
-        {t("access.preview.submit")}
       </div>
     </div>
   );
