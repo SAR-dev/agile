@@ -22,7 +22,8 @@ export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentV
     .from(A)
     .innerJoin(U, eq(A.uploaderId, U.id))
     .where(and(eq(A.pageId, pageId), eq(A.status, "ready"), isNull(A.deletedAt)))
-    .orderBy(A.createdAt);
+    .orderBy(A.createdAt)
+    .limit(500);
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
 }
 
@@ -127,6 +128,7 @@ export async function listForIssue(ctx: Ctx, issueId: string): Promise<Attachmen
     .from(A)
     .innerJoin(U, eq(A.uploaderId, U.id))
     .where(and(eq(A.issueId, issueId), eq(A.status, "ready"), isNull(A.deletedAt)))
-    .orderBy(A.createdAt);
+    .orderBy(A.createdAt)
+    .limit(500);
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
 }

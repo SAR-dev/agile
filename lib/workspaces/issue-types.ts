@@ -156,7 +156,7 @@ export async function updateType(
 ): Promise<IssueTypeView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"workspace-issue-types:" + workspaceId}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-issue-types:${workspaceId}`}))`);
     const row = await scopedType(workspaceId, typeId, tx);
     // A parentRule change must not strand existing issues: validate the
     // current parent relationships against the new rule under the lock.

@@ -89,8 +89,12 @@ export async function createProjectTemplate(
   );
   if (clash) throw new ValidationError("A project template with this name already exists", { name: "taken" });
   const structure = await snapshotStructure(source.id);
-  const [row] = await db.insert(PT).values({ workspaceId, name: trimmed, structure, createdBy: ctx.userId }).returning();
-  if (!row) throw new ValidationError("Template could not be created");
+  const [row] = await db
+    .insert(PT)
+    .values({ workspaceId, name: trimmed, structure, createdBy: ctx.userId })
+    .onConflictDoNothing({ target: [PT.workspaceId, PT.name] })
+    .returning();
+  if (!row) throw new ValidationError("A project template with this name already exists", { name: "taken" });
   return toView(row);
 }
 
@@ -139,21 +143,24 @@ export async function applyProjectTemplate(tx: Tx, workspaceId: string, projectI
       throw new ValidationError(`Template field ${field.key} has an unknown kind`, { templateId: "invalid" });
     }
     fieldRank = rankBetween(fieldRank, null);
-    await tx.insert(PF).values({
-      projectId,
-      key: field.key,
-      label: field.label,
-      kind: field.kind as (typeof FIELD_KINDS)[number],
-      required: field.required,
-      options: field.options,
-      rank: fieldRank,
-    });
+    await tx
+      .insert(PF)
+      .values({
+        projectId,
+        key: field.key,
+        label: field.label,
+        kind: field.kind as (typeof FIELD_KINDS)[number],
+        required: field.required,
+        options: field.options,
+        rank: fieldRank,
+      })
+      .onConflictDoNothing();
   }
 
   const existingLabelNames = new Set((await tx.select({ name: L.name }).from(L).where(eq(L.projectId, projectId))).map((row) => row.name));
   for (const label of structure.labels) {
     if (existingLabelNames.has(label.name)) continue;
-    await tx.insert(L).values({ projectId, name: label.name, color: label.color });
+    await tx.insert(L).values({ projectId, name: label.name, color: label.color }).onConflictDoNothing();
   }
 
   const existingComponentNames = new Set(
@@ -161,11 +168,14 @@ export async function applyProjectTemplate(tx: Tx, workspaceId: string, projectI
   );
   for (const component of structure.components) {
     if (existingComponentNames.has(component.name)) continue;
-    await tx.insert(PC).values({
-      projectId,
-      name: component.name,
-      leadId: component.leadId && memberIds.has(component.leadId) ? component.leadId : null,
-    });
+    await tx
+      .insert(PC)
+      .values({
+        projectId,
+        name: component.name,
+        leadId: component.leadId && memberIds.has(component.leadId) ? component.leadId : null,
+      })
+      .onConflictDoNothing();
   }
 
   const existingReleaseNames = new Set(
@@ -174,12 +184,15 @@ export async function applyProjectTemplate(tx: Tx, workspaceId: string, projectI
   for (const release of structure.releases) {
     if (existingReleaseNames.has(release.name)) continue;
     if (!(RELEASE_STATES as readonly string[]).includes(release.state)) continue;
-    await tx.insert(PR).values({
-      projectId,
-      name: release.name,
-      state: release.state as (typeof RELEASE_STATES)[number],
-      startDate: release.startDate,
-      releaseDate: release.releaseDate,
-    });
+    await tx
+      .insert(PR)
+      .values({
+        projectId,
+        name: release.name,
+        state: release.state as (typeof RELEASE_STATES)[number],
+        startDate: release.startDate,
+        releaseDate: release.releaseDate,
+      })
+      .onConflictDoNothing();
   }
 }

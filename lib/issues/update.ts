@@ -304,15 +304,13 @@ export async function archive(
 export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
   await db.transaction(async (tx) => {
-    const existing = await one(
-      tx
-        .select({ userId: IW.userId })
-        .from(IW)
-        .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)))
-        .limit(1),
-    );
-    if (existing) await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
-    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId, reason: "manual" }).onConflictDoNothing();
+    const scope = and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId));
+    const [inserted] = await tx
+      .insert(IW)
+      .values({ issueId: issue.id, userId: ctx.userId, reason: "manual" })
+      .onConflictDoNothing()
+      .returning({ userId: IW.userId });
+    if (!inserted) await tx.delete(IW).where(scope);
   });
   return getByKey(ctx, workspaceId, key);
 }

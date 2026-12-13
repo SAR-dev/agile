@@ -9,7 +9,6 @@ import { linkIssue } from "./links";
 import { issueByKey } from "./lookup";
 import { getByKey, listIssuesPage, writeEvent } from "./read-model";
 import type { IssueSummary } from "./types";
-import { archive } from "./update";
 
 /**
  * Triage queue (B1): API/integration intake (see create.ts) waits here until
@@ -53,9 +52,12 @@ export async function acceptTriage(ctx: Ctx, workspaceId: string, key: string) {
 
 export async function declineTriage(ctx: Ctx, workspaceId: string, key: string): Promise<{ id: string; key: string }> {
   const { issue, project } = await triageIssue(ctx, workspaceId, key);
-  // Archive first: if it is refused nothing has changed, instead of the issue being silently accepted.
-  await archive(ctx, workspaceId, key, { action: "issue:edit" });
-  await db.update(I).set({ inTriage: false }).where(eq(I.id, issue.id));
+  // Archive and leave triage in one transaction: a crash between the two
+  // writes must not strand a deleted issue still flagged in_triage.
+  await db.transaction(async (tx) => {
+    await tx.update(I).set({ deletedAt: now(), inTriage: false }).where(eq(I.id, issue.id));
+    await writeEvent(tx, issue.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
+  });
   return { id: issue.id, key: formatIssueKey(project.key, issue.number) };
 }
 
@@ -72,8 +74,10 @@ export async function mergeTriageDuplicate(
   const source = formatIssueKey(project.key, issue.number);
   if (target === source) throw new ValidationError("An issue cannot be a duplicate of itself", { targetKey: "invalid" });
   await linkIssue(ctx, workspaceId, source, target, "duplicates");
-  await archive(ctx, workspaceId, source, { action: "issue:edit" });
-  await db.update(I).set({ inTriage: false }).where(eq(I.id, issue.id));
+  await db.transaction(async (tx) => {
+    await tx.update(I).set({ deletedAt: now(), inTriage: false }).where(eq(I.id, issue.id));
+    await writeEvent(tx, issue.id, ctx.userId, "field_changed", { field: "deleted", from: false, to: true });
+  });
   return { sourceKey: source, targetKey: target };
 }
 

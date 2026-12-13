@@ -228,7 +228,7 @@ export const issueChecklistItems = pgTable(
       .references(() => issues.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
     done: boolean("done").notNull().default(false),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issueChecklistItems as CI, issues as I, issueLinks as IK, issueLabels as IL } from "@/db/schema/issues";
@@ -33,6 +33,23 @@ export type Context = {
 };
 
 export async function contextFor(rows: Row[]): Promise<Context> {
+  if (rows.length === 0) {
+    // Empty page: skip all twelve companion queries.
+    return {
+      people: new Map(),
+      labelMap: new Map(),
+      parents: new Map(),
+      keys: new Map(),
+      sprints: new Map(),
+      statuses: new Map(),
+      issueTypes: new Map(),
+      releases: new Map(),
+      components: new Map(),
+      stats: new Map(),
+      checklists: new Map(),
+      blocked: new Set(),
+    };
+  }
   const ids = rows.map((row) => row.id);
   const userIds = [...new Set(rows.flatMap((row) => [row.reporterId, row.assigneeId]).filter((id): id is string => id !== null))];
   const parentIds = [...new Set(rows.map((row) => row.parentId).filter((id): id is string => id !== null))];
@@ -63,11 +80,31 @@ export async function contextFor(rows: Row[]): Promise<Context> {
       .innerJoin(L, eq(IL.labelId, L.id))
       .where(inArray(IL.issueId, ids))
       .orderBy(L.name),
-    db
-      .select({ id: I.id, title: I.title, parentId: I.parentId })
-      .from(I)
-      .innerJoin(IT, eq(IT.id, I.typeId))
-      .where(and(inArray(I.projectId, projectIds), or(inArray(I.id, parentIds), eq(IT.parentRule, "none")))),
+    // Ancestor closure only (was: every root-type issue in the projects,
+    // i.e. all epics on every list page). One recursive CTE walks parents.
+    (async () => {
+      if (parentIds.length === 0) return [] as { id: string; title: string; parentId: string | null }[];
+      const result = await db.execute(sql`
+        with recursive anc(id, title, parent_id, depth) as (
+          select ${I.id}, ${I.title}, ${I.parentId}, 0 from ${I}
+          where ${I.id} in (${sql.join(
+            parentIds.map((id) => sql`${id}`),
+            sql`, `,
+          )})
+          union all
+          select parent.id, parent.title, parent.parent_id, anc.depth + 1
+          from anc
+          join ${I} parent on parent.id = anc.parent_id
+          where anc.depth < 20
+        )
+        select id, title, parent_id from anc
+      `);
+      return (result as unknown as { rows: { id: string; title: string; parent_id: string | null }[] }).rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        parentId: row.parent_id,
+      }));
+    })(),
     db.select({ id: S.id, name: S.name }).from(S).where(inArray(S.id, sprintIds)),
     db.select({ id: ST.id, key: ST.key, name: ST.name, category: ST.category }).from(ST).where(inArray(ST.id, statusIds)),
     db

@@ -295,14 +295,28 @@ export async function queueNotificationEmails(): Promise<number> {
       // SMTP actually accepted are marked sent; failures stay pending and
       // are retried by the next catch-up pass.
       const locale = resolveLocale({ userLocale: settings?.locale });
-      const sentIds: string[] = [];
+      let sentCount = 0;
       for (const row of ready) {
-        if (await sendNotificationEmail(recipient.email, { ...notificationMessage(row), locale })) sentIds.push(row.id);
+        // Claim-before-send: atomically take the row out of the pending
+        // pool so a concurrent catch-up cannot send the same mail twice.
+        // A failed send releases the claim back to pending for the next pass.
+        const [claimed] = await db
+          .update(notifications)
+          .set({ emailedAt: now(), emailPending: false })
+          .where(and(eq(notifications.id, row.id), eq(notifications.emailPending, true), isNull(notifications.emailedAt)))
+          .returning({ id: notifications.id });
+        if (!claimed) continue;
+        if (await sendNotificationEmail(recipient.email, { ...notificationMessage(row), locale })) {
+          sentCount += 1;
+        } else {
+          await db
+            .update(notifications)
+            .set({ emailedAt: null, emailPending: true })
+            .where(eq(notifications.id, row.id))
+            .catch(() => undefined);
+        }
       }
-      if (sentIds.length > 0) {
-        await db.update(notifications).set({ emailedAt: now(), emailPending: false }).where(inArray(notifications.id, sentIds));
-      }
-      handled += sentIds.length;
+      handled += sentCount;
     } catch (error) {
       logger.error({ err: error, userId }, "notification email batch failed");
     }

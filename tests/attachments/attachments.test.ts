@@ -661,6 +661,7 @@ describe("quota re-check on confirm", () => {
     await db.insert(attachments).values({
       workspaceId: s.workspaceId,
       uploaderId: s.owner.id,
+      issueId: s.issueId,
       filename: "filler.bin",
       mimeType: "application/octet-stream",
       sizeBytes: 45,

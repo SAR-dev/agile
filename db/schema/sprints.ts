@@ -50,7 +50,7 @@ export const sprintIssueHistory = pgTable(
     index("sprint_issue_history_issue_idx").on(t.issueId),
     // One open history row per (sprint, issue) — hand-written in 0002_search.sql,
     // declared here so snapshots see it (see db/handwritten-migrations.json).
-    uniqueIndex("sprint_issue_history_open_idx").on(t.sprintId, t.issueId).where(sql`${t.removedAt} is null`),
+    uniqueIndex("sprint_issue_history_open_idx").on(t.issueId).where(sql`${t.removedAt} is null`),
     index("sprint_issue_history_sprint_added_idx").on(t.sprintId, t.addedAt),
   ],
 );

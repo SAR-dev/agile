@@ -32,15 +32,6 @@ export type StalePageItem = {
 export const STALE_NUDGE_DEDUPE_DAYS = 7;
 
 const PageOwner = alias(users, "page_owner");
-const viewAgg = db
-  .select({
-    pageId: pageDailyViews.pageId,
-    lastViewedOn: sql<string | null>`max(${pageDailyViews.day})`.as("last_viewed_on"),
-    totalViews: sql<number>`coalesce(sum(${pageDailyViews.views}), 0)::int`.as("total_views"),
-  })
-  .from(pageDailyViews)
-  .groupBy(pageDailyViews.pageId)
-  .as("page_view_agg");
 
 function staleCutoff(from: Date): string {
   return new Date(from.getTime() - STALE_AFTER_DAYS * 86_400_000).toISOString().slice(0, 10);
@@ -48,6 +39,19 @@ function staleCutoff(from: Date): string {
 
 async function staleRows(workspaceId: string, spaceIds: string[], asOf: Date) {
   const cutoff = staleCutoff(asOf);
+  // Aggregate only this call's spaces' views (was: every workspace's page
+  // views, recomputed per workspace in the daily scan).
+  const viewAgg = db
+    .select({
+      pageId: pageDailyViews.pageId,
+      lastViewedOn: sql<string | null>`max(${pageDailyViews.day})`.as("last_viewed_on"),
+      totalViews: sql<number>`coalesce(sum(${pageDailyViews.views}), 0)::int`.as("total_views"),
+    })
+    .from(pageDailyViews)
+    .innerJoin(pages, eq(pages.id, pageDailyViews.pageId))
+    .where(inArray(pages.spaceId, spaceIds))
+    .groupBy(pageDailyViews.pageId)
+    .as("page_view_agg");
   return db
     .select({
       pageId: pages.id,

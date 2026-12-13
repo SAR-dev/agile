@@ -70,8 +70,24 @@ export async function scanDueDateRules(today = new Date()): Promise<{ fired: num
           .onConflictDoNothing()
           .returning({ id: automationRuleFires.id });
         if (!claimed) continue;
-        fired += 1;
-        await executeRuleActions(rule.workspaceId, rule, detail, "due_date_approaching");
+        try {
+          await executeRuleActions(rule.workspaceId, rule, detail, "due_date_approaching");
+          fired += 1;
+        } catch (error) {
+          // Release the dedupe claim so the next scan retries this issue
+          // instead of silently never firing for this due date.
+          await db
+            .delete(automationRuleFires)
+            .where(
+              and(
+                eq(automationRuleFires.ruleId, rule.id),
+                eq(automationRuleFires.issueId, candidate.id),
+                eq(automationRuleFires.dueDate, candidate.dueDate),
+              ),
+            )
+            .catch(() => undefined);
+          logger.error({ err: error, ruleId: rule.id, issueId: candidate.id }, "due-date automation action failed; claim released");
+        }
       }
     } catch (error) {
       logger.error({ err: error, ruleId: rule.id }, "due-date automation scan failed for rule");

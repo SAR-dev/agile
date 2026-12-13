@@ -29,7 +29,7 @@ export type CreatedEndpoint = IntegrationEndpointView & { secret: string };
 
 type EndpointRow = typeof IE.$inferSelect;
 
-function toView(row: EndpointRow): IntegrationEndpointView {
+function toView(row: Pick<EndpointRow, "id" | "provider" | "name" | "enabled" | "lastReceivedAt" | "createdAt">): IntegrationEndpointView {
   return {
     id: row.id,
     provider: row.provider as IntegrationProvider,
@@ -66,7 +66,19 @@ export async function createIntegrationEndpoint(
 
 export async function listIntegrationEndpoints(ctx: Ctx, workspaceId: string): Promise<IntegrationEndpointView[]> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const rows = await db.select().from(IE).where(eq(IE.workspaceId, workspaceId)).orderBy(asc(IE.createdAt));
+  // Never load the encrypted secret column for a list that cannot show it.
+  const rows = await db
+    .select({
+      id: IE.id,
+      provider: IE.provider,
+      name: IE.name,
+      enabled: IE.enabled,
+      lastReceivedAt: IE.lastReceivedAt,
+      createdAt: IE.createdAt,
+    })
+    .from(IE)
+    .where(eq(IE.workspaceId, workspaceId))
+    .orderBy(asc(IE.createdAt));
   return rows.map(toView);
 }
 

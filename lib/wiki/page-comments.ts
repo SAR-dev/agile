@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { users } from "@/db/schema/identity";
@@ -76,13 +76,19 @@ async function pageCommentInPage(pageId: string, commentId: string) {
   return row;
 }
 
+export const PAGE_COMMENT_LIMIT = 500;
+
 async function fetchPageComments(pageId: string): Promise<PageCommentRow[]> {
-  return db
+  // Latest-N window: fetch newest first bounded, then present ascending
+  // for tree assembly (was: every comment row incl. bodyJson, unbounded).
+  const rows = await db
     .select(commentRowFields())
     .from(pageComments)
     .innerJoin(users, eq(users.id, pageComments.authorId))
     .where(and(eq(pageComments.pageId, pageId), isNull(pageComments.deletedAt)))
-    .orderBy(asc(pageComments.createdAt));
+    .orderBy(desc(pageComments.createdAt))
+    .limit(PAGE_COMMENT_LIMIT);
+  return rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 }
 
 async function singlePageComment(commentId: string): Promise<PageCommentView | null> {

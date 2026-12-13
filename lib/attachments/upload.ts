@@ -6,13 +6,13 @@ import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
 import { issueEvents as IE } from "@/db/schema/issues";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
-import type { Ctx } from "@/lib/permissions/can";
 import { logger } from "@/lib/logger";
+import type { Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
-import { isThumbnailableMime, makeThumbnail, thumbKeyFor } from "./thumbnail";
 import { extension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
 import { assertQuotaFits, findOwned, resolveUploadTarget, toView, validateUpload } from "./shared";
+import { isThumbnailableMime, makeThumbnail, thumbKeyFor } from "./thumbnail";
 import type { AttachmentView, RequestUploadResult } from "./types";
 
 const UPLOAD_TTL = 600;

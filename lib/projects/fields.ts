@@ -95,18 +95,26 @@ export async function createField(
   let suffix = 2;
   while (keys.has(key)) key = `${slugifyLabel(input.label)}-${suffix++}`;
   const active = await activeOrdered(project.id);
-  const [row] = await db
-    .insert(projectFields)
-    .values({
-      projectId: project.id,
-      key,
-      label: input.label,
-      kind: input.kind,
-      required: input.required ?? false,
-      options: normalizeOptions(input.kind, input.options),
-      rank: rankBetween(active.at(-1)?.rank ?? null, null),
-    })
-    .returning();
+  const rank = rankBetween(active.at(-1)?.rank ?? null, null);
+  // Retry on the unique (project, key) constraint: a concurrent create may
+  // have claimed the slug the snapshot above suggested.
+  let row: typeof projectFields.$inferSelect | undefined;
+  for (let attempt = 0; attempt < 20 && !row; attempt += 1) {
+    [row] = await db
+      .insert(projectFields)
+      .values({
+        projectId: project.id,
+        key,
+        label: input.label,
+        kind: input.kind,
+        required: input.required ?? false,
+        options: normalizeOptions(input.kind, input.options),
+        rank,
+      })
+      .onConflictDoNothing({ target: [projectFields.projectId, projectFields.key] })
+      .returning();
+    if (!row) key = `${slugifyLabel(input.label)}-${suffix++}`;
+  }
   if (!row) throw new ValidationError("Field could not be created");
   return toView(row);
 }

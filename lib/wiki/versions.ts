@@ -26,7 +26,8 @@ export async function listVersions(ctx: Ctx, workspaceId: string, spaceKey: stri
     .from(pageVersions)
     .innerJoin(users, eq(users.id, pageVersions.authorId))
     .where(eq(pageVersions.pageId, page.id))
-    .orderBy(desc(pageVersions.versionNumber));
+    .orderBy(desc(pageVersions.versionNumber))
+    .limit(200);
   return rows.map((row) => ({
     id: row.id,
     versionNumber: row.versionNumber,

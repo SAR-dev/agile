@@ -23,14 +23,16 @@ const {
  * RustFS (S3) access for the attachment jobs. The worker only ever touches
  * orphaned objects; live downloads go through presigned URLs in the app.
  */
+// Mirror lib/env.ts: RUSTFS_* wins, AWS_* fallbacks so AWS-vars-only
+// deployments (R2/S3) reap orphans against the right endpoint.
 const s3 = new S3Client({
-  endpoint: process.env.RUSTFS_ENDPOINT || "http://localhost:9000",
+  endpoint: process.env.RUSTFS_ENDPOINT || process.env.AWS_ENDPOINT_URL_S3 || "http://localhost:9000",
   credentials: {
-    accessKeyId: process.env.RUSTFS_ACCESS_KEY || "dev",
-    secretAccessKey: process.env.RUSTFS_SECRET_KEY || "dev-secret-change-me",
+    accessKeyId: process.env.RUSTFS_ACCESS_KEY || process.env.AWS_ACCESS_KEY_ID || "dev",
+    secretAccessKey: process.env.RUSTFS_SECRET_KEY || process.env.AWS_SECRET_ACCESS_KEY || "dev-secret-change-me",
   },
   forcePathStyle: true,
-  region: "us-east-1",
+  region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || "us-east-1",
 });
 const BUCKET = process.env.RUSTFS_BUCKET || "attachments";
 
@@ -419,6 +421,13 @@ async function handleWebhookDeliver(jobs) {
     );
     const row = rows[0];
     if (!row || row.status === "delivered" || row.status === "failed") continue;
+    // Claim-before-send (mirrors lib deliverById): only the caller that
+    // bumps attempts from the value just read may send.
+    const claim = await pool.query(
+      "UPDATE webhook_deliveries SET attempts = attempts + 1 WHERE id = $1 AND attempts = $2 AND status = 'pending' RETURNING id",
+      [deliveryId, row.attempts],
+    );
+    if (claim.rows.length === 0) continue;
     const attempts = row.attempts + 1;
     const fail = async (message, statusCode) => {
       const status = attempts >= WEBHOOK_MAX_ATTEMPTS ? "failed" : "pending";

@@ -122,17 +122,24 @@ export async function createStatus(
   let key = slugifyName(input.name);
   let suffix = 2;
   while (existing.has(key)) key = `${slugifyName(input.name)}-${suffix++}`;
-  const [row] = await db
-    .insert(statuses)
-    .values({
-      workspaceId,
-      key,
-      name: input.name,
-      category: input.category,
-      color: input.color ?? input.category,
-      rank: rankBetween(await lastActiveRank(workspaceId), null),
-    })
-    .returning();
+  const rank = rankBetween(await lastActiveRank(workspaceId), null);
+  // Retry on the unique (workspace, key) constraint for concurrent creates.
+  let row: typeof statuses.$inferSelect | undefined;
+  for (let attempt = 0; attempt < 20 && !row; attempt += 1) {
+    [row] = await db
+      .insert(statuses)
+      .values({
+        workspaceId,
+        key,
+        name: input.name,
+        category: input.category,
+        color: input.color ?? input.category,
+        rank,
+      })
+      .onConflictDoNothing({ target: [statuses.workspaceId, statuses.key] })
+      .returning();
+    if (!row) key = `${slugifyName(input.name)}-${suffix++}`;
+  }
   if (!row) throw new ValidationError("Status could not be created");
   return toView(row);
 }

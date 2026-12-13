@@ -154,9 +154,14 @@ export async function toggleReaction(ctx: Ctx, workspaceId: string, key: string,
       eq(commentReactions.userId, ctx.userId),
       eq(commentReactions.emoji, emoji),
     );
-    const existing = await one(tx.select({ commentId: commentReactions.commentId }).from(commentReactions).where(scope).limit(1));
-    if (existing) await tx.delete(commentReactions).where(scope);
-    else await tx.insert(commentReactions).values({ commentId, userId: ctx.userId, emoji });
+    // Atomic toggle: the insert lands only for the first caller; a
+    // concurrent double-click then deletes instead of hitting the PK.
+    const [inserted] = await tx
+      .insert(commentReactions)
+      .values({ commentId, userId: ctx.userId, emoji })
+      .onConflictDoNothing()
+      .returning({ commentId: commentReactions.commentId });
+    if (!inserted) await tx.delete(commentReactions).where(scope);
   });
   return singleNode(commentId);
 }

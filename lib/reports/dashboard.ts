@@ -3,7 +3,7 @@ import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I, issueEvents as IE, savedFilters as SF } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
-import { listIssues } from "@/lib/issues/read-model";
+import { listIssuesPage } from "@/lib/issues/read-model";
 import { storedToParams } from "@/lib/issues/saved-filters";
 import type { IssueSummary } from "@/lib/issues/types";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
@@ -57,8 +57,10 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
     );
   }
 
-  const [mine, activeSprints, activityRows, savedRows, projectRows] = await Promise.all([
-    listIssues(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true, limit: 50 }),
+  const [minePage, activeSprints, activityRows, savedRows, projectRows] = await Promise.all([
+    // Top 8 by updated_at in SQL (was: a 50-row rank window re-sorted in JS,
+    // which could miss the real most-recent eight).
+    listIssuesPage(ctx, workspaceId, undefined, { assigneeId: ctx.userId, openOnly: true, sort: "updated", limit: 8 }),
     listActiveForWorkspace(ctx, workspaceId),
     db
       .select({
@@ -100,7 +102,7 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
   const projectById = new Map(projectRows.map((row) => [row.id, row]));
 
   return {
-    myOpenIssues: [...mine].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8),
+    myOpenIssues: minePage.items,
     sprints: activeSprints.map((sprint) => ({
       id: sprint.id,
       name: sprint.name,

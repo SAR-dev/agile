@@ -1,4 +1,4 @@
-import { and, count, eq, gte, isNull } from "drizzle-orm";
+import { and, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings } from "@/db/schema/identity";
 import { invites } from "@/db/schema/workspaces";
@@ -35,18 +35,19 @@ export async function invite(ctx: Ctx, slug: string, emails: string[], role: Wor
   const uniqueEmails = [...new Set(emails.map((email) => email.toLowerCase()))];
   if (uniqueEmails.length === 0) throw new ValidationError("At least one email is required", { emails: "required" });
 
-  const [sentToday] = await db
-    .select({ value: count() })
-    .from(invites)
-    .where(and(eq(invites.workspaceId, workspace.id), gte(invites.createdAt, startOfUtcDay(now()))));
-  const used = sentToday?.value ?? 0;
-  if (used + uniqueEmails.length > DAILY_INVITE_LIMIT) {
-    throw new RateLimitError("Daily invite limit reached");
-  }
-
   const expiresAt = new Date(now().getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
   const locale = await inviterLocale(ctx.userId);
   return db.transaction(async (tx) => {
+    // Daily-limit check inside the transaction under a per-workspace lock,
+    // so concurrent invite batches cannot both pass the count.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`invite-limit:${workspace.id}`}))`);
+    const [sentToday] = await tx
+      .select({ value: count() })
+      .from(invites)
+      .where(and(eq(invites.workspaceId, workspace.id), gte(invites.createdAt, startOfUtcDay(now()))));
+    if ((sentToday?.value ?? 0) + uniqueEmails.length > DAILY_INVITE_LIMIT) {
+      throw new RateLimitError("Daily invite limit reached");
+    }
     const result: SentInvite[] = [];
     for (const email of uniqueEmails) {
       await tx
@@ -99,9 +100,33 @@ export async function resendInvite(ctx: Ctx, id: string): Promise<SentInvite> {
   const [updated] = await db
     .update(invites)
     .set({ tokenHash, expiresAt, revokedAt: null, locale })
-    .where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt)))
+    .where(
+      and(
+        eq(invites.id, invite.id),
+        isNull(invites.acceptedAt),
+        // Never reactivate beside a newer active invite for the same email
+        // (the partial unique would surface it as a raw 23505).
+        sql`not exists (select 1 from "invites" other where other.workspace_id = ${invite.workspaceId} and other.email = ${invite.email} and other.id <> ${invite.id} and other.accepted_at is null and other.revoked_at is null and other.created_at > ${invite.createdAt})`,
+      ),
+    )
     .returning();
-  if (!updated) throw new NotFoundError("Invite not found");
+  if (!updated) {
+    const [newer] = await db
+      .select({ id: invites.id })
+      .from(invites)
+      .where(
+        and(
+          eq(invites.workspaceId, invite.workspaceId),
+          eq(invites.email, invite.email),
+          isNull(invites.acceptedAt),
+          isNull(invites.revokedAt),
+          sql`${invites.id} <> ${invite.id}`,
+        ),
+      )
+      .limit(1);
+    if (newer) throw new ValidationError("A newer invite is already active for this email", { id: "active_exists" });
+    throw new NotFoundError("Invite not found");
+  }
   return { id: updated.id, email: updated.email, role: updated.role, expiresAt, locale, token };
 }
 

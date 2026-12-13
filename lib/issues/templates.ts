@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { projectFields as PF, issueTemplates as T, type TemplateChecklistItem, type TemplateSubtask } from "@/db/schema/projects";
 import { issueTypes as IT } from "@/db/schema/workspaces";
@@ -135,9 +135,11 @@ async function typeRowFor(workspaceId: string, typeId: string) {
   return row;
 }
 
-async function nameTaken(projectId: string, name: string, exceptId?: string) {
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function nameTaken(projectId: string, name: string, exceptId?: string, executor: Executor = db) {
   const clash = await one(
-    db
+    executor
       .select({ id: T.id })
       .from(T)
       .where(and(eq(T.projectId, projectId), eq(T.name, name), exceptId ? ne(T.id, exceptId) : undefined))
@@ -172,6 +174,10 @@ export async function createIssueTemplate(
   const subtasks = normalizeSubtasks(input.subtasks);
   const description = descriptionValues({ description: input.description, descriptionJson: input.descriptionJson ?? null });
   const created = await db.transaction(async (tx) => {
+    // Serialize template writes per project so the name check and the
+    // one-default-per-type invariant hold under concurrency.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`issue-templates:${project.id}`}))`);
+    await nameTaken(project.id, input.name, undefined, tx);
     const customValues = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: false });
     const values = Object.fromEntries(customValues.entries());
     if (input.isDefault) await clearSiblingDefaults(tx, project.id, input.typeId);
@@ -218,6 +224,8 @@ export async function updateIssueTemplate(
         })
       : null;
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`issue-templates:${project.id}`}))`);
+    if (input.name !== undefined && input.name !== existing.name) await nameTaken(project.id, input.name, existing.id, tx);
     const patch: Partial<typeof T.$inferInsert> = {};
     if (input.name !== undefined) patch.name = input.name;
     if (input.typeId !== undefined) patch.typeId = input.typeId;
@@ -259,6 +267,7 @@ export async function setDefaultIssueTemplate(
   const project = await manageGate(ctx, workspaceId, projectKey);
   const existing = await templateScoped(project.id, templateId);
   await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`issue-templates:${project.id}`}))`);
     await clearSiblingDefaults(tx, project.id, existing.typeId, existing.id);
     await tx.update(T).set({ isDefault: true }).where(eq(T.id, existing.id));
   });

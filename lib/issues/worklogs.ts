@@ -56,7 +56,8 @@ export async function listWorklogs(ctx: Ctx, workspaceId: string, key: string): 
     .from(worklogs)
     .innerJoin(users, eq(users.id, worklogs.userId))
     .where(and(eq(worklogs.issueId, issue.id), isNull(worklogs.deletedAt)))
-    .orderBy(desc(worklogs.startedOn), desc(worklogs.createdAt));
+    .orderBy(desc(worklogs.startedOn), desc(worklogs.createdAt))
+    .limit(200);
   return rows.map((row) => toView(ctx, workspaceId, row));
 }
 

@@ -85,8 +85,24 @@ async function pickActorCtx(project: ProjectRow): Promise<Awaited<ReturnType<typ
   return null;
 }
 
+/** Session advisory lock per project: two concurrent cycle runs (worker + sweep route) must not both create the next planned sprint. */
+async function withProjectCycleLock<T>(projectId: string, run: () => Promise<T>): Promise<T> {
+  const client = await db.$client.connect();
+  try {
+    await client.query("select pg_advisory_lock(hashtextextended($1, 0))", [`sprint-cycle:${projectId}`]);
+    return await run();
+  } finally {
+    await client.query("select pg_advisory_unlock(hashtextextended($1, 0))", [`sprint-cycle:${projectId}`]).catch(() => undefined);
+    client.release();
+  }
+}
+
 /** Ensure the project has a planned sprint next in line; creates the contiguous next cycle when it has none. */
 async function ensurePlanned(ctx: Awaited<ReturnType<typeof loadCtxForUser>>, project: ProjectRow, today: string) {
+  return withProjectCycleLock(project.id, () => ensurePlannedUnlocked(ctx, project, today));
+}
+
+async function ensurePlannedUnlocked(ctx: Awaited<ReturnType<typeof loadCtxForUser>>, project: ProjectRow, today: string) {
   const sprints = await projectSprints(project.id);
   const planned = sprints.filter((sprint) => sprint.state === "planned").sort(byStartThenCreated)[0];
   if (planned) return { sprint: planned, created: false };

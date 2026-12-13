@@ -148,8 +148,25 @@ export async function saveSavedFilter(ctx: Ctx, input: SavedFilterInput): Promis
         query: stored,
         shared,
       })
+      .onConflictDoNothing()
       .returning();
-    return inserted;
+    if (inserted) return inserted;
+    // Lost the create race to a concurrent save of the same name: overwrite
+    // that row instead of surfacing the unique violation.
+    const [winner] = await tx
+      .select()
+      .from(savedFilters)
+      .where(
+        and(eq(savedFilters.userId, ctx.userId), eq(savedFilters.workspaceId, input.workspaceId), eq(savedFilters.name, input.name), scope),
+      )
+      .limit(1);
+    if (!winner) throw new NotFoundError("Saved filter could not be created");
+    const [updatedRow] = await tx
+      .update(savedFilters)
+      .set({ query: stored, shared, updatedAt: now() })
+      .where(eq(savedFilters.id, winner.id))
+      .returning();
+    return updatedRow;
   });
   if (!row) throw new NotFoundError("Saved filter could not be created");
   return toView(row, ctx.userId);

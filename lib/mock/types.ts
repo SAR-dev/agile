@@ -1,6 +1,6 @@
-import type { SystemHealth } from "@/lib/admin/health";
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
+import type { SystemHealth } from "@/lib/admin/health";
 
 export type Role = "owner" | "member";
 export type SystemRole = "user" | "admin";

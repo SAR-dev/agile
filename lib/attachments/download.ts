@@ -8,9 +8,9 @@ import { pageVersions as PV, pages as WP, spaces as WS } from "@/db/schema/wiki"
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { deleteObject, headObject, presignGet } from "@/lib/storage/s3";
-import { thumbKeyFor } from "./thumbnail";
 import { isInlineSafe } from "./filename";
 import { findOwned, issueWorkspace, pageResource } from "./shared";
+import { thumbKeyFor } from "./thumbnail";
 
 async function commentIssueId(commentId: string): Promise<string | null> {
   const [row] = await db.select({ issueId: C.issueId }).from(C).where(eq(C.id, commentId)).limit(1);
@@ -57,21 +57,44 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
   // An image can be embedded in an issue description or a wiki page; deleting the
   // bytes would leave a broken reference behind, so the text has to go first.
   const needle = `%${row.id}%`;
-  const [issueRef] = await db
-    .select({ id: I.id })
-    .from(I)
-    .innerJoin(P, eq(P.id, I.projectId))
-    .where(and(eq(P.workspaceId, row.workspaceId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
-    .limit(1);
-  if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
-  const [pageRef] = await db
-    .select({ id: WP.id })
-    .from(WP)
-    .innerJoin(WS, eq(WS.id, WP.spaceId))
-    .innerJoin(PV, eq(PV.id, WP.currentVersionId))
-    .where(and(eq(WS.workspaceId, row.workspaceId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
-    .limit(1);
-  if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
+  // Fast paths: an attachment has exactly one parent, so only that parent's
+  // content can embed it (was: leading-wildcard scan of every description
+  // and page version in the workspace). Unparented legacy rows (none under
+  // the =1 check) fall back to the workspace scan.
+  const parentIssueId = row.issueId ?? (row.commentId ? await commentIssueId(row.commentId) : null);
+  if (row.pageId) {
+    const [pageRef] = await db
+      .select({ id: WP.id })
+      .from(WP)
+      .innerJoin(WS, eq(WS.id, WP.spaceId))
+      .innerJoin(PV, eq(PV.id, WP.currentVersionId))
+      .where(and(eq(WP.id, row.pageId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
+  } else if (parentIssueId) {
+    const [issueRef] = await db
+      .select({ id: I.id })
+      .from(I)
+      .where(and(eq(I.id, parentIssueId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
+  } else {
+    const [issueRef] = await db
+      .select({ id: I.id })
+      .from(I)
+      .innerJoin(P, eq(P.id, I.projectId))
+      .where(and(eq(P.workspaceId, row.workspaceId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
+    const [pageRef] = await db
+      .select({ id: WP.id })
+      .from(WP)
+      .innerJoin(WS, eq(WS.id, WP.spaceId))
+      .innerJoin(PV, eq(PV.id, WP.currentVersionId))
+      .where(and(eq(WS.workspaceId, row.workspaceId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
+  }
 
   await db.update(A).set({ deletedAt: new Date() }).where(eq(A.id, row.id));
   // Remove the object (and its thumbnail variant) best-effort; the orphan

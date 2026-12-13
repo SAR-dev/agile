@@ -4,6 +4,7 @@ import { users } from "@/db/schema/identity";
 import { pages, spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
+import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, effectiveSpaceAccess } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -71,10 +72,16 @@ export async function createSpace(ctx: Ctx, workspaceId: string, input: CreateSp
       .where(and(eq(spaces.workspaceId, workspaceId), eq(spaces.key, input.key))),
   );
   if (duplicate) throw new ValidationError("A space with this key already exists");
-  const [row] = await db
-    .insert(spaces)
-    .values({ workspaceId, key: input.key, name: input.name, description: input.description, createdBy: ctx.userId })
-    .returning();
+  let row: typeof spaces.$inferSelect | undefined;
+  try {
+    [row] = await db
+      .insert(spaces)
+      .values({ workspaceId, key: input.key, name: input.name, description: input.description, createdBy: ctx.userId })
+      .returning();
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ValidationError("A space with this key already exists");
+    throw error;
+  }
   if (!row) throw new ValidationError("Space could not be created");
   return toSpaceView(ctx, { s: row, memberAccess: null, pageCount: 0 });
 }

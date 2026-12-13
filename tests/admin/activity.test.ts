@@ -206,10 +206,15 @@ describe("admin activity", () => {
     const workspaceA = await createWorkspace({ ownerId: owner.id });
     const workspaceB = await createWorkspace({ ownerId: owner.id });
 
+    const projectA = await createProject({ workspaceId: workspaceA.id, key: "STA" });
+    const issueA = await createIssue({ projectId: projectA.id, reporterId: owner.id });
+    const projectB = await createProject({ workspaceId: workspaceB.id, key: "STB" });
+    const issueB = await createIssue({ projectId: projectB.id, reporterId: owner.id });
     async function addAttachment(workspaceId: string, filename: string, sizeBytes: number, status = "ready", deleted = false) {
       await db.insert(attachments).values({
         workspaceId,
         uploaderId: owner.id,
+        issueId: workspaceId === workspaceA.id ? issueA.id : issueB.id,
         filename,
         mimeType: "text/plain",
         sizeBytes,

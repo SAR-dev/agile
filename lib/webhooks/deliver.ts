@@ -1,6 +1,6 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { decryptSecret } from "@/lib/auth/crypto";
@@ -80,6 +80,25 @@ export async function deliverById(deliveryId: string, post: WebhookPost = pinned
   const { delivery, url, secret } = joined;
   if (delivery.status === "delivered" || delivery.status === "failed") return toView(delivery);
 
+  // Claim-before-send: bump attempts atomically keyed on the value just
+  // read. Concurrent callers (sweep + worker) race the same UPDATE; only
+  // one wins, the loser returns the current row without sending again.
+  const [claimedRow] = await db
+    .update(webhookDeliveries)
+    .set({ attempts: delivery.attempts + 1 })
+    .where(
+      and(
+        eq(webhookDeliveries.id, delivery.id),
+        eq(webhookDeliveries.attempts, delivery.attempts),
+        eq(webhookDeliveries.status, "pending"),
+      ),
+    )
+    .returning({ id: webhookDeliveries.id });
+  if (!claimedRow) {
+    const [fresh] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.id, delivery.id)).limit(1);
+    return fresh ? toView(fresh) : toView(delivery);
+  }
+
   const attempts = delivery.attempts + 1;
   const settle = async (patch: Partial<typeof webhookDeliveries.$inferInsert>) => {
     const [updated] = await db.update(webhookDeliveries).set(patch).where(eq(webhookDeliveries.id, delivery.id)).returning();
@@ -135,12 +154,15 @@ export async function deliverDueWebhooks(
   limit = 25,
   post: WebhookPost = pinnedPost,
 ): Promise<{ attempted: number; delivered: number; failed: number }> {
+  // SKIP LOCKED keeps concurrent sweeps from picking the same rows; the
+  // attempts CAS inside deliverById is the backstop claim before sending.
   const due = await db
     .select({ id: webhookDeliveries.id })
     .from(webhookDeliveries)
     .where(eq(webhookDeliveries.status, "pending"))
     .orderBy(asc(webhookDeliveries.createdAt))
-    .limit(limit);
+    .limit(limit)
+    .for("update", { of: webhookDeliveries, skipLocked: true });
   let delivered = 0;
   let failed = 0;
   for (const row of due) {
