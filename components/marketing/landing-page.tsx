@@ -9,7 +9,7 @@ import { Access } from "./access";
 import { BoardPreview } from "./hero-board";
 import { Keyboard } from "./keyboard";
 import { PauseButton } from "./motion";
-import { Container, Features, Glance, Plan, Platform, RequestAccess, SelfHosting } from "./sections";
+import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
 
 function SiteHeader() {
   const t = useTranslations("landing");
@@ -33,6 +33,9 @@ function SiteHeader() {
           </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="#access">{t("nav.access")}</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="#run-locally">{t("nav.runLocally")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="/showcase">{t("nav.showcase")}</Link>
@@ -114,7 +117,7 @@ function SiteFooter() {
   );
 }
 
-/** Public marketing page for logged-out visitors at `/`. Invitation only: sign in is the only call to action, never signup. */
+/** Public marketing page for logged-out visitors at `/`. There is no public signup: sign in and run-it-locally are the only calls to action. */
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -128,7 +131,7 @@ export function LandingPage() {
         <Platform />
         <SelfHosting />
         <Access />
-        <RequestAccess />
+        <RunLocally />
       </main>
       <SiteFooter />
       <PauseButton />

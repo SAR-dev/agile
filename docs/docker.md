@@ -36,6 +36,14 @@ Data lives in named volumes (`pg_data`, `rustfs_data`, `caddy_data`, `caddy_conf
 
 You need Docker Engine with the Compose v2 plugin, and ports 80, 443, 4000, 55432, 9000/9001 and 11025/11125 free on your machine.
 
+**A0. Fastest path: one script**
+
+```bash
+bash scripts/quickstart.sh
+```
+
+This runs `scripts/dev-up.sh` (A1), then applies the migrations and creates a workspace owned by `you@example.test` (override with `QUICKSTART_EMAIL`), using only what the app image already ships. It is safe to re-run. Open <http://localhost:4000/login>, enter that address and read the six-digit code in Mailpit at <http://localhost:11125>. The landing page's "Run it locally" section and `/docs/docker` show this command. The default address differs from the demo users on purpose, so A3 can still be run afterwards. Steps A1–A3 below do the same things one at a time.
+
 **A1. Start everything with one script**
 
 ```bash

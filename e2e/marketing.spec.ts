@@ -9,17 +9,56 @@ test("a signed-out visitor sees the marketing page and can only sign in", async 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Issues, sprints and a wiki");
 
-  // Invitation only: the one call to action is Sign in, never signup.
+  // No public signup: the one account call to action is Sign in, never signup.
   await expect(page.getByRole("link", { name: /sign up|create account|get started|register/i })).toHaveCount(0);
   await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("anyone can email to request workspace access from the marketing page", async ({ page }) => {
+test("the marketing page shows how to run it locally, with no email-for-access path", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  const mailto = page.getByRole("link", { name: /email to request access/i });
-  await expect(mailto).toHaveAttribute("href", /^mailto:kikuyarafi@gmail\.com\?subject=/);
-  await expect(page.getByText("kikuyarafi@gmail.com").first()).toBeVisible();
+
+  // Nobody has to ask a person for access: no mailto link and no personal address anywhere on the page.
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await expect(page.getByText(/@gmail\.com/)).toHaveCount(0);
+  await expect(page.getByText(/invitation only\. ask/i)).toHaveCount(0);
+
+  const section = page.locator("#run-locally");
+  await expect(section.getByRole("heading", { level: 2, name: "Run it on your own machine." })).toBeVisible();
+  await expect(section).toContainText("bash scripts/quickstart.sh");
+  await expect(section).toContainText("http://localhost:11125");
+
+  // The copy button has a name, copies the command without the decorative prompt, and shows a copied state.
+  await section.getByRole("button", { name: "Copy command" }).click();
+  await expect(section.getByRole("button", { name: "Copied" })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toBe("git clone https://github.com/SAR-dev/agile.git && cd agile\nbash scripts/quickstart.sh");
+});
+
+test("the run-locally call to action opens the Docker docs page while signed out", async ({ page }) => {
+  await page.goto("/");
+  const cta = page.locator("#run-locally").getByRole("link", { name: "Customize your setup" });
+  await expect(cta).toHaveAttribute("href", "/docs/docker");
+  await cta.click();
+
+  await expect(page).toHaveURL(/\/docs\/docker$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Run it with Docker");
+  await expect(page.getByRole("heading", { level: 2, name: "Troubleshooting" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "The stack" })).toHaveAttribute(
+    "href",
+    "#stack",
+  );
+
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("the Docker docs page is public and carries no workspace redirect", async ({ page }) => {
+  const response = await page.goto("/docs/docker");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveURL(/\/docs\/docker$/);
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
 });
 
 test("section links scroll within the page and do not leave it", async ({ page }) => {
