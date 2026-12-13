@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { SignOutButton } from "@/components/shell/sign-out-button";
+import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,7 @@ export function BrandLink({ className }: { className?: string }) {
  * left, Showcase plus a context-aware auth link on the right. Signed-in
  * visitors get "Your workspaces" instead of "Sign in".
  */
-export function SiteNavbar({ signedIn = false }: { signedIn?: boolean }) {
+export function SiteNavbar({ signedIn = false, languageSwitcher = false }: { signedIn?: boolean; languageSwitcher?: boolean }) {
   const t = useTranslations("landing");
   const ta = useTranslations("auth");
   const tn = useTranslations("nav");
@@ -37,7 +38,8 @@ export function SiteNavbar({ signedIn = false }: { signedIn?: boolean }) {
       <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between gap-4 px-5">
         <BrandLink />
         <nav aria-label={t("nav.label")} className="flex items-center gap-1">
-          <Button asChild variant="ghost" size="sm">
+          {languageSwitcher ? <LanguageSwitcher /> : null}
+          <Button asChild variant="ghost" size="sm" className={languageSwitcher ? "hidden sm:inline-flex" : undefined}>
             <Link href="/showcase">{t("nav.showcase")}</Link>
           </Button>
           {signedIn ? <SignOutButton /> : null}

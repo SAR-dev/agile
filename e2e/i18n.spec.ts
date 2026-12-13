@@ -41,3 +41,11 @@ test("the signed-out language toggle on the login page persists after a reload",
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.getByRole("heading", { name: "サインイン" })).toBeVisible();
 });
+
+for (const path of ["/", "/showcase"]) {
+  test(`the top-nav language switcher works on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await page.getByRole("banner").getByRole("button", { name: "日本語" }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+  });
+}

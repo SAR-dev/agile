@@ -2,9 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BrandLink } from "@/components/shell/site-navbar";
+import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./previews";
+import { Reveal } from "./reveal";
 import { Access, Container, Features, Glance, Keyboard, Plan, Platform, RequestAccess, SelfHosting } from "./sections";
 
 function SiteHeader() {
@@ -34,9 +36,12 @@ function SiteHeader() {
             <Link href="/showcase">{t("nav.showcase")}</Link>
           </Button>
         </nav>
-        <Button asChild size="sm">
-          <Link href="/login">{ta("signIn")}</Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <Button asChild size="sm">
+            <Link href="/login">{ta("signIn")}</Link>
+          </Button>
+        </div>
       </Container>
     </header>
   );
@@ -52,11 +57,17 @@ function Hero() {
           <Lozenge tone="neutral" className="self-start">
             {t("hero.badge")}
           </Lozenge>
-          <h1 id="hero-title" className="text-[32px] leading-[1.15] font-semibold tracking-tight md:text-[48px]">
+          <h1
+            id="hero-title"
+            style={{ animationDelay: "80ms" }}
+            className="reveal-rise text-[32px] leading-[1.15] font-semibold tracking-tight md:text-[48px]"
+          >
             {t("hero.title")}
           </h1>
-          <p className="text-lg text-muted-foreground md:text-xl">{t("hero.description")}</p>
-          <div className="flex flex-wrap items-center gap-3">
+          <p style={{ animationDelay: "160ms" }} className="reveal-rise text-lg text-muted-foreground md:text-xl">
+            {t("hero.description")}
+          </p>
+          <div style={{ animationDelay: "240ms" }} className="reveal-rise flex flex-wrap items-center gap-3">
             <Button asChild>
               <Link href="/login">{ta("signIn")}</Link>
             </Button>
@@ -114,14 +125,30 @@ export function LandingPage() {
       <SiteHeader />
       <main>
         <Hero />
-        <Glance />
-        <Features />
-        <Keyboard />
-        <Plan />
-        <Platform />
-        <SelfHosting />
-        <Access />
-        <RequestAccess />
+        <Reveal>
+          <Glance />
+        </Reveal>
+        <Reveal>
+          <Features />
+        </Reveal>
+        <Reveal>
+          <Keyboard />
+        </Reveal>
+        <Reveal>
+          <Plan />
+        </Reveal>
+        <Reveal>
+          <Platform />
+        </Reveal>
+        <Reveal>
+          <SelfHosting />
+        </Reveal>
+        <Reveal>
+          <Access />
+        </Reveal>
+        <Reveal>
+          <RequestAccess />
+        </Reveal>
       </main>
       <SiteFooter />
     </div>

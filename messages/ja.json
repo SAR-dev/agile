@@ -1668,6 +1668,19 @@
       "languages": "英語と日本語",
       "invite": "招待制",
       "api": "REST API"
+    },
+    "sample": {
+      "reviewInvite": "招待メールの文面を確認",
+      "exportReport": "スプリントレポートを出力",
+      "dragBacklog": "バックログのドラッグ&ドロップ",
+      "retryUploads": "失敗した添付アップロードを再試行",
+      "codeInput": "貼り付け対応の6桁コード入力",
+      "connectSmtp": "SMTPサーバーを接続",
+      "handbook": "ハンドブック",
+      "onboarding": "オンボーディング",
+      "setupGuide": "セットアップ手順",
+      "releases": "リリース",
+      "searchQuery": "アップロード"
     }
   },
   "workspaces": {

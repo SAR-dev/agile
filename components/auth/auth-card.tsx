@@ -1,18 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import type * as React from "react";
-import { LanguageSwitcher } from "@/components/system/language-switcher";
+import { SiteNavbar } from "@/components/shell/site-navbar";
 import { cn } from "@/lib/utils";
 
 /** Full-page wrapper for public auth pages: one card, centered, on the page background. */
 function AuthLayout({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <main data-slot="auth-layout" className={cn("flex min-h-screen items-center justify-center bg-background p-5", className)}>
-      <div className="flex w-full max-w-[380px] flex-col gap-4">
-        {children}
-        <LanguageSwitcher />
-      </div>
-    </main>
+    <div data-slot="auth-layout" className="flex min-h-screen flex-col bg-background">
+      <SiteNavbar languageSwitcher />
+      <main className={cn("flex flex-1 items-center justify-center p-5", className)}>
+        <div className="flex w-full max-w-[380px] flex-col gap-4">{children}</div>
+      </main>
+    </div>
   );
 }
 
@@ -45,7 +45,7 @@ function AuthCard({
         <Link
           href="/"
           aria-label={appName}
-          className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40 in-data-[slot=auth-layout]:hidden"
         >
           <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" />
           <span className="text-sm font-semibold">{appName}</span>
