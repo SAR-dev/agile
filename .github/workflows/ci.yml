@@ -158,11 +158,13 @@ jobs:
           headers="$(curl -sS -D - -o /dev/null http://localhost:4000/)"
           grep -qi '^content-security-policy:' <<< "$headers"
           # Docker images ship the minimal landing page at / (LANDING_MODE=minimal):
-          # Sign in + Showcase entry points, but not the full marketing page.
+          # Sign in + Showcase entry points, but not the full marketing page. The leak
+          # marker must be rendered-only markup: copy strings travel in the serialized
+          # i18n messages payload on every page, so text greps would false-positive.
           body="$(curl -fsS http://localhost:4000/)"
           grep -q 'href="/login"' <<< "$body"
           grep -q 'href="/showcase"' <<< "$body"
-          if grep -q 'Review invite email wording' <<< "$body"; then echo "full marketing page leaked into the minimal image"; exit 1; fi
+          if grep -q 'href="#features"' <<< "$body"; then echo "full marketing page leaked into the minimal image"; exit 1; fi
 
       - name: Container logs
         if: failure()
