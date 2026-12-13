@@ -23,7 +23,7 @@ function maybe(data: unknown): Response {
  *     /issues|/issue/:key[/worklogs|/attachments|/watchers|/checklists|/devlinks]|/spaces[/:key]|/pages[/:space[/:page[/versions]]]|
  *     /templates|/project-templates|/integrations|/automation-runs|/notifications|/members|/invites|/sessions|/storage|/people|/statuses|/types|
  *     /saved-filters|/dashboard|/search|/tokens|/webhooks|/deliveries|/automations]
- *   /invites/:token, /admin[/users|/workspaces|/audit|/health], /announcements, /me
+ *   /invites/:token, /admin[/users|/workspaces|/audit|/health|/activity], /announcements, /me
  */
 export async function GET(request: Request, { params }: RouteContext) {
   // Fixtures are for demos/screenshots only — never serve them in production
@@ -150,6 +150,8 @@ export async function GET(request: Request, { params }: RouteContext) {
           return ok(await mockApi.adminAudit());
         case "health":
           return ok(await mockApi.adminHealth());
+        case "activity":
+          return ok(await mockApi.adminActivity());
         default:
           return notFound();
       }

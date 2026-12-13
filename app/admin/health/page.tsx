@@ -71,14 +71,16 @@ export default async function AdminHealthPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="pl-3">{t("state")}</TableHead>
+                    <TableHead className="pl-3">{t("jobName")}</TableHead>
+                    <TableHead>{t("state")}</TableHead>
                     <TableHead className="pr-3 text-right">{t("jobs")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {health.jobs.map((job) => (
-                    <TableRow key={job.state}>
-                      <TableCell className="pl-3">
+                    <TableRow key={`${job.name}:${job.state}`}>
+                      <TableCell className="max-w-56 truncate pl-3">{job.name}</TableCell>
+                      <TableCell>
                         <Lozenge tone={job.state === "failed" ? "danger" : job.state === "completed" ? "done" : "neutral"}>
                           {job.state}
                         </Lozenge>

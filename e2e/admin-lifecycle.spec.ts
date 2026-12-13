@@ -11,7 +11,7 @@ import {
 } from "./fixtures";
 import { createSystemAdmin, createWorkspaceWithoutMembership, gotoReady, signIn, signInAs, signInAsAdmin } from "./helpers";
 
-const ADMIN_PATHS = ["/admin", "/admin/users", "/admin/workspaces", "/admin/health", "/admin/announcements"];
+const ADMIN_PATHS = ["/admin", "/admin/users", "/admin/workspaces", "/admin/activity", "/admin/health", "/admin/announcements"];
 
 async function adminSession(browser: Browser, url: string): Promise<{ context: BrowserContext; email: string }> {
   const email = `lifecycle-admin-${Date.now()}-${Math.floor(Math.random() * 10000)}@example.test`;

@@ -14,12 +14,31 @@ test("opens every admin section", async ({ page }) => {
     ["/admin", "System admin"],
     ["/admin/users", "Users"],
     ["/admin/workspaces", "Workspaces"],
+    ["/admin/activity", "Activity"],
     ["/admin/health", "System health"],
     ["/admin/announcements", "Announcements"],
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+  }
+});
+
+test("shows usage aggregates on the activity page", async ({ page }) => {
+  await page.goto("/admin/activity");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { name: "Activity", level: 1 })).toBeVisible();
+  await expect(page.getByText("Active users (30 days)")).toBeVisible();
+  await expect(page.getByText("Sign-ins (30 days)")).toBeVisible();
+  for (const heading of [
+    /Dormant accounts/,
+    /Recent active sessions/,
+    /Wiki popularity/,
+    /Content activity/,
+    /Storage by workspace/,
+    /Stale API tokens/,
+  ]) {
+    await expect(page.getByRole("heading", { name: heading, level: 2 })).toBeVisible();
   }
 });
 

@@ -5,7 +5,6 @@ import type * as React from "react";
 import { SiteNavbar } from "@/components/shell/site-navbar";
 import { CommandBlock } from "./command-block";
 import {
-  DEMO_DATA,
   LOCAL_RESET,
   LOCAL_START,
   LOCAL_STOP,
@@ -190,12 +189,6 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
                 <h3 className="text-base font-semibold">{t("data.volumes.title")}</h3>
                 <Para>{t("data.volumes.body")}</Para>
               </div>
-              <div className="flex flex-col gap-3">
-                <h3 className="text-base font-semibold">{t("data.demo.title")}</h3>
-                <Para>{t("data.demo.body")}</Para>
-                <CommandBlock lines={DEMO_DATA} label={t("labels.demo")} />
-              </div>
-              <Warning title={t("data.production.title")}>{t("data.production.body")}</Warning>
             </Section>
 
             <Section id="updates" title={t("sections.updates")}>
