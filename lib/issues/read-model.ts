@@ -201,12 +201,15 @@ async function toSummaries(rows: Row[]): Promise<IssueSummary[]> {
   return rows.map((row) => toSummary(row, ctx));
 }
 async function eventsFor(issueId: string): Promise<IssueEvent[]> {
+  // Newest-first activity window: very long-lived issues keep growing
+  // history, and the detail view only renders the recent tail.
   const rows = await db
     .select({ id: IE.id, actorId: IE.actorId, name: U.name, type: IE.type, payload: IE.payload, createdAt: IE.createdAt })
     .from(IE)
     .innerJoin(U, eq(IE.actorId, U.id))
     .where(eq(IE.issueId, issueId))
-    .orderBy(desc(IE.id));
+    .orderBy(desc(IE.id))
+    .limit(200);
   return rows.map((row) => ({
     id: String(row.id),
     actor: { id: row.actorId, name: row.name },

@@ -29,32 +29,36 @@ function issuePayload(detail: IssueDetail): Record<string, unknown> {
   };
 }
 
-async function runRules(trigger: string, workspaceId: string, detail: IssueDetail): Promise<void> {
+async function runRules(trigger: string, workspaceId: string, detail: IssueDetail): Promise<boolean> {
   try {
     const { runAutomations } = await import("./engine");
-    await runAutomations(trigger, workspaceId, detail);
+    return await runAutomations(trigger, workspaceId, detail);
   } catch (error) {
     logger.error({ err: error, workspaceId, trigger }, "automation trigger failed");
+    return false;
   }
 }
 
-export async function fireIssueCreated(workspaceId: string, detail: IssueDetail): Promise<void> {
+/** Returns true when automation actions changed the issue (callers refetch then). */
+export async function fireIssueCreated(workspaceId: string, detail: IssueDetail): Promise<boolean> {
   await emitWebhookEvent(workspaceId, "issue.created", issuePayload(detail));
-  await runRules("issue.created", workspaceId, detail);
+  return runRules("issue.created", workspaceId, detail);
 }
 
 export async function fireIssueUpdated(
   workspaceId: string,
   detail: IssueDetail,
   flags: { statusChanged: boolean; assigned: boolean },
-): Promise<void> {
+): Promise<boolean> {
   const payload = issuePayload(detail);
   await emitWebhookEvent(workspaceId, "issue.updated", payload);
+  let changed = false;
   if (flags.statusChanged) {
     await emitWebhookEvent(workspaceId, "issue.status_changed", payload);
-    await runRules("issue.status_changed", workspaceId, detail);
+    changed = (await runRules("issue.status_changed", workspaceId, detail)) || changed;
   }
-  if (flags.assigned) await runRules("issue.assigned", workspaceId, detail);
+  if (flags.assigned) changed = (await runRules("issue.assigned", workspaceId, detail)) || changed;
+  return changed;
 }
 
 export async function fireCommentAdded(

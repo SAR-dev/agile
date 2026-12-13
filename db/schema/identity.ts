@@ -39,6 +39,7 @@ export const users = pgTable(
     // 0021_oidc_subject_unique.sql, declared here so snapshots see it
     // (see db/handwritten-migrations.json).
     uniqueIndex("users_oidc_subject_uq").on(t.oidcSubject).where(sql`${t.oidcSubject} is not null`),
+    index("users_last_login_idx").on(t.lastLoginAt),
   ],
 );
 
@@ -120,6 +121,7 @@ export const sessions = pgTable(
     // Active sessions per user — hand-written in 0002_search.sql, declared
     // here so snapshots see it (see db/handwritten-migrations.json).
     index("sessions_active_user_idx").on(t.userId).where(sql`${t.revokedAt} is null`),
+    index("sessions_active_seen_idx").on(t.userId, t.lastSeenAt).where(sql`${t.revokedAt} is null`),
   ],
 );
 

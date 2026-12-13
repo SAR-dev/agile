@@ -32,6 +32,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {

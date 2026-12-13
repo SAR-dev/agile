@@ -67,6 +67,8 @@ export async function setPageOwner(
     const targetCtx: Ctx = {
       userId: ownerId,
       memberships: new Map([[workspaceId, membership.role]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
       systemRole:
         (await one(db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, ownerId)).limit(1)))?.systemRole ?? "user",
     };

@@ -54,6 +54,8 @@ async function setup() {
   const ctx = (user: typeof owner, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId: user.id,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
   });
   const space = await createSpace(ctx(owner, "owner"), workspace.id, { key: "ENG", name: "Engineering" });
   return {
@@ -115,7 +117,9 @@ describe("spaces", () => {
 
     await archiveSpace(ownerCtx, workspace.id, space.key);
     expect(await listSpaces(ownerCtx, workspace.id)).toHaveLength(0);
-    await expect(listSpaces({ userId: "x", memberships: new Map() }, workspace.id)).rejects.toThrow(NotFoundError);
+    await expect(
+      listSpaces({ userId: "x", memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() }, workspace.id),
+    ).rejects.toThrow(NotFoundError);
   });
 
   it("only space admins can change settings or membership", async () => {

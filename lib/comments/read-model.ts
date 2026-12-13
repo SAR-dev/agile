@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/index";
 import { commentReactions, comments } from "@/db/schema/comments";
 import { users } from "@/db/schema/identity";
@@ -39,12 +39,16 @@ const FIELDS = {
 type ReactionMap = Map<string, Record<string, string[]>>;
 
 async function rowsForIssue(issueId: string) {
-  return db
+  // Latest 500 comments (tombstones included), returned oldest-first:
+  // thread rendering needs chronological order, payload stays bounded.
+  const rows = await db
     .select(FIELDS)
     .from(comments)
     .innerJoin(users, eq(comments.authorId, users.id))
     .where(eq(comments.issueId, issueId))
-    .orderBy(asc(comments.createdAt), asc(comments.id));
+    .orderBy(desc(comments.createdAt), desc(comments.id))
+    .limit(500);
+  return rows.reverse();
 }
 type Row = Awaited<ReturnType<typeof rowsForIssue>>[number];
 

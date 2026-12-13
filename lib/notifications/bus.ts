@@ -1,5 +1,4 @@
 import { and, asc, count, eq, inArray, isNull, type SQL } from "drizzle-orm";
-import PgBoss from "pg-boss";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { issueWatchers } from "@/db/schema/issues";
@@ -7,7 +6,8 @@ import { notifications } from "@/db/schema/notifications";
 import { notificationEmail } from "@/emails";
 import { resolveLocale } from "@/i18n/resolve";
 import { sendNotificationEmail, sendRawEmail } from "@/lib/email";
-import { env, sessionDatabaseUrl } from "@/lib/env";
+import { env } from "@/lib/env";
+import { sendJob } from "@/lib/jobs/boss";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
 import { notificationDetails, notificationMessage } from "./email-details";
@@ -29,8 +29,6 @@ export type NotifyInput = {
 type PendingRow = { id: string; userId: string; workspaceId: string; type: NotificationView["type"] };
 /** `notificationId` is set for a single notification; digest jobs batch many rows and omit it. */
 export type EmailJobData = { to: string; subject: string; text: string; html: string; notificationId?: string };
-
-let boss: PgBoss | null = null;
 
 /** Users watching at least this many issues get watcher activity batched into the grouped digest instead of per-comment emails (F8). */
 export const HEAVY_WATCHER_THRESHOLD = 10;
@@ -65,9 +63,7 @@ export async function enqueueEmail(data: EmailJobData): Promise<boolean> {
       }
       return sent;
     }
-    if (!boss) boss = new PgBoss(sessionDatabaseUrl);
-    await boss.start();
-    await boss.send("email.send", data);
+    await sendJob("email.send", data);
     return true;
   } catch (error) {
     logger.error({ err: error, notificationId: data.notificationId }, "could not queue notification email");

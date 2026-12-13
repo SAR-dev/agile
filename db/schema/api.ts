@@ -28,7 +28,7 @@ export const apiTokens = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("api_tokens_workspace_idx").on(t.workspaceId)],
+  (t) => [index("api_tokens_workspace_idx").on(t.workspaceId), index("api_tokens_revoked_last_used_idx").on(t.revokedAt, t.lastUsedAt)],
 );
 
 /** Outgoing webhooks (roadmap Phase 8): one endpoint + event list per subscription. */
@@ -73,7 +73,11 @@ export const webhookDeliveries = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("webhook_deliveries_subscription_idx").on(t.subscriptionId), index("webhook_deliveries_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    index("webhook_deliveries_subscription_idx").on(t.subscriptionId),
+    index("webhook_deliveries_workspace_idx").on(t.workspaceId),
+    index("webhook_deliveries_status_created_idx").on(t.status, t.createdAt),
+  ],
 );
 
 /**

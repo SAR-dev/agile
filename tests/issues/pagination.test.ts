@@ -49,7 +49,13 @@ async function setup() {
   const owner = await createUser({ name: "Owner" });
   const workspace = await createWorkspace({ ownerId: owner.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
   // Insert directly with explicit timestamps: the set_updated_at trigger
   // would overwrite them on UPDATE.
   await ensureDefaultStatuses(workspace.id);
@@ -137,7 +143,13 @@ describe("listIssuesPage (A2b)", () => {
       ValidationError,
     );
     const outsider = await createUser({ name: "Outsider" });
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listIssuesPage(outsiderCtx, s.workspace.id, "ENG", { sort: "updated" })).rejects.toThrow("Not found");
   });
 });
@@ -151,7 +163,13 @@ describe("pagination with identical microsecond timestamps", () => {
     const owner = await createUser({ name: "Owner" });
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-    const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+    const ctx: Ctx = {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await ensureDefaultStatuses(workspace.id);
     await ensureDefaultTypes(workspace.id);
     const status = await defaultStatus(workspace.id);

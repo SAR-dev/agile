@@ -27,6 +27,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return { owner, other, workspace, otherWorkspace, ownerCtx: ctxFor(owner.id, "owner"), ctxFor };
@@ -103,7 +105,13 @@ describe("dev links (G1)", () => {
     const outsider = await createUser();
     const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
     await upsertDevLink(prInput(s.workspace.id, issue.key));
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listDevLinks(outsiderCtx, s.workspace.id, issue.key)).rejects.toThrow();
     expect(await listDevLinks(s.ctxFor(s.other.id, "member"), s.workspace.id, issue.key)).toHaveLength(1);
   });

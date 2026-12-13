@@ -30,6 +30,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   const ownerCtx = ctxFor(owner.id, "owner");
@@ -59,7 +61,13 @@ describe("wiki watchers (C3/F9)", () => {
 
   it("rejects outsiders and members without space access", async () => {
     const s = await setup();
-    const outsiderCtx: Ctx = { userId: s.outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: s.outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(togglePageWatch(outsiderCtx, s.workspace.id, s.space.key, s.page.id)).rejects.toBeInstanceOf(NotFoundError);
     await expect(toggleSpaceWatch(outsiderCtx, s.workspace.id, s.space.key)).rejects.toBeInstanceOf(NotFoundError);
 

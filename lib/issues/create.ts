@@ -164,14 +164,15 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
     }
   }
   const detail = await getByKey(ctx, workspaceId, key);
-  await fireIssueCreated(workspaceId, detail);
+  const rulesChanged = await fireIssueCreated(workspaceId, detail);
   if (subtaskFailures > 0) {
     throw new ValidationError(`Created ${key}, but ${subtaskFailures} template subtask(s) could not be created`, {
       templateId: "subtasks_failed",
     });
   }
-  // Rules may have adjusted the issue (e.g. set a field); return the freshest read.
-  return getByKey(ctx, workspaceId, key);
+  // Rules may have adjusted the issue (e.g. set a field); only then is a
+  // second full read needed — otherwise the pre-fire detail is current.
+  return rulesChanged ? getByKey(ctx, workspaceId, key) : detail;
 }
 
 /**

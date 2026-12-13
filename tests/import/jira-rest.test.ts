@@ -65,7 +65,12 @@ describe("Jira REST reader and import", () => {
   it("imports sprints with state, dates and history rows", async () => {
     const owner = await createUser({ name: "Sprint Owner", email: "sprint-owner@example.test" });
     const workspace = await createWorkspace({ ownerId: owner.id, slug: "sprint-import" });
-    const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+    const ctx: Ctx = {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
     const result = await readJiraRest(client, "ENG", { includeSprints: true });
     expect(result.sprints).toHaveLength(2);
     expect(result.issues.filter((issue) => issue.sprintExternalId).length).toBe(25);
@@ -85,7 +90,12 @@ describe("Jira REST reader and import", () => {
   it("--update imports only new comments", async () => {
     const owner = await createUser({ name: "Update Owner", email: "update-owner@example.test" });
     const workspace = await createWorkspace({ ownerId: owner.id, slug: "update-import" });
-    const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+    const ctx: Ctx = {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
     const target = { id: workspace.id, slug: workspace.slug, name: workspace.name };
     const base = await readJiraRest(client, "ENG", { includeAttachments: false, includeLinks: false });
 
@@ -119,7 +129,12 @@ describe("Jira REST reader and import", () => {
   it("imports the REST data preserving rich text, comments, links and files", async () => {
     const owner = await createUser({ name: "Rest Owner", email: "rest-owner@example.test" });
     const workspace = await createWorkspace({ ownerId: owner.id, slug: "rest-import" });
-    const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+    const ctx: Ctx = {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
     const result = await readJiraRest(client, "ENG", { storyPointsField: "customfield_10016" });
     const outcome = await importJiraIssues(
       { ctx, workspace: { id: workspace.id, slug: workspace.slug, name: workspace.name }, update: false },

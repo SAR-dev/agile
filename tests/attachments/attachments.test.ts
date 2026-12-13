@@ -77,6 +77,8 @@ async function setup(): Promise<Setup> {
   const ctx = (user: { id: string }, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId: user.id,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
   });
   return {
     owner,
@@ -532,7 +534,7 @@ describe("listForWorkspace: storage settings", () => {
 
   it("refuses a caller with no membership", async () => {
     const s = await setup();
-    const stranger: Ctx = { userId: s.outsider.id, memberships: new Map() };
+    const stranger: Ctx = { userId: s.outsider.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() };
     await expect(listForWorkspace(stranger, s.workspaceId)).rejects.toThrow("Not found");
   });
 });

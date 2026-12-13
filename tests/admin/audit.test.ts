@@ -17,7 +17,10 @@ vi.mock("@/db/index", async () => {
 async function makeAdmin(): Promise<{ ctx: Ctx; userId: string }> {
   const user = await createUser({ name: "Audit Admin" });
   await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
-  return { ctx: { userId: user.id, memberships: new Map(), systemRole: "admin" }, userId: user.id };
+  return {
+    ctx: { userId: user.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set(), systemRole: "admin" },
+    userId: user.id,
+  };
 }
 
 beforeEach(async () => {
@@ -56,7 +59,13 @@ describe("listAudit", () => {
   it("rejects non-admins as not found", async () => {
     const admin = await makeAdmin();
     const member = await createUser();
-    const memberCtx: Ctx = { userId: member.id, memberships: new Map(), systemRole: "user" };
+    const memberCtx: Ctx = {
+      userId: member.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     await expect(listAudit(memberCtx)).rejects.toBeInstanceOf(NotFoundError);
     await expect(listAudit(admin.ctx)).resolves.toEqual([]);

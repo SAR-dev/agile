@@ -31,6 +31,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   const idBy = async (table: typeof ST | typeof IT, key: string) => {
@@ -129,7 +131,13 @@ describe("status transition rules (D2)", () => {
     await expect(setTransitions(s.memberCtx, s.workspace.id, bugType, [])).rejects.toBeInstanceOf(ForbiddenError);
 
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listTransitions(outsiderCtx, s.workspace.id)).rejects.toBeInstanceOf(NotFoundError);
     await expect(setTransitions(s.ownerCtx, s.workspace.id, crypto.randomUUID(), [])).rejects.toBeInstanceOf(NotFoundError);
 

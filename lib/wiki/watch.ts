@@ -105,7 +105,13 @@ export async function pageWatcherIds(workspaceId: string, space: SpaceRow, page:
   return candidates.filter((userId) => {
     const role = roleByUser.get(userId) as WorkspaceRole | undefined;
     if (!role) return false;
-    const shim: Ctx = { userId, memberships: new Map([[workspaceId, role]]), systemRole: "user" };
+    const shim: Ctx = {
+      userId,
+      memberships: new Map([[workspaceId, role]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     return (
       pageAccessOf(shim, workspaceId, {
         space,

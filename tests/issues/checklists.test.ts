@@ -36,6 +36,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {
@@ -150,7 +152,13 @@ describe("issue checklists (B11)", () => {
     const item = items[0];
     if (!item) throw new Error("setup failed");
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     await expect(addChecklistItem(outsiderCtx, s.workspace.id, s.issueKey, "Sneak")).rejects.toBeInstanceOf(NotFoundError);
     await expect(setChecklistItemDone(outsiderCtx, s.workspace.id, s.issueKey, item.id, true)).rejects.toBeInstanceOf(NotFoundError);

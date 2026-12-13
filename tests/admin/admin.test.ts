@@ -28,7 +28,7 @@ async function makeAdmin(): Promise<{ ctx: Ctx; email: string; userId: string }>
   const user = await createUser();
   await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
   return {
-    ctx: { userId: user.id, memberships: new Map(), systemRole: "admin" },
+    ctx: { userId: user.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set(), systemRole: "admin" },
     email: user.email,
     userId: user.id,
   };
@@ -120,7 +120,7 @@ describe("admin controls", () => {
       .where(and(eq(memberships.workspaceId, created.id), eq(memberships.userId, existing.id)));
     expect(membership?.role).toBe("owner");
 
-    const plainCtx: Ctx = { userId: existing.id, memberships: new Map() };
+    const plainCtx: Ctx = { userId: existing.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() };
     await expect(adminService.createWorkspace(plainCtx, { name: "Nope", ownerEmail: "x@example.test", ownerName: "X" })).rejects.toThrow(
       ForbiddenError,
     );
@@ -157,7 +157,13 @@ describe("admin controls", () => {
     const { ctx } = await makeAdmin();
     const owner = await createUser();
     const workspace = await createWorkspace({ ownerId: owner.id });
-    const memberCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+    const memberCtx: Ctx = {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     await adminService.setWorkspaceArchived(ctx, workspace.slug, true);
     expect((await workspaceService.listForUser(memberCtx)).some((row) => row.id === workspace.id)).toBe(false);

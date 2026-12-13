@@ -54,9 +54,13 @@ export async function listForComments(ctx: Ctx, workspaceId: string, commentIds:
   return grouped;
 }
 
-/** Every ready attachment in the workspace plus the total size — the storage settings screen. */
+/** Ready attachments in the workspace (newest 1000 rows) plus the exact total size — the storage settings screen. */
 export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{ files: WorkspaceFileView[]; totalBytes: number }> {
   assertCan(ctx, "workspace:view", { workspaceId });
+  const [totalRow] = await db
+    .select({ total: sql<number>`coalesce(sum(${A.sizeBytes}), 0)`.mapWith(Number) })
+    .from(A)
+    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)));
   const rows = await db
     .select({
       id: A.id,
@@ -78,7 +82,9 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     .leftJoin(P, eq(P.id, I.projectId))
     .leftJoin(WP, eq(WP.id, A.pageId))
     .leftJoin(WS, eq(WS.id, WP.spaceId))
-    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)));
+    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(sql`${A.createdAt} desc`)
+    .limit(1000);
 
   const files = rows.map((row) => ({
     id: row.id,
@@ -89,7 +95,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     uploader: { id: row.uploaderId, name: row.uploaderName },
     createdAt: row.createdAt.toISOString(),
   }));
-  return { files, totalBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0) };
+  return { files, totalBytes: totalRow?.total ?? 0 };
 }
 
 export async function listForIssue(ctx: Ctx, issueId: string): Promise<AttachmentView[]> {

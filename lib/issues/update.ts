@@ -247,23 +247,25 @@ export async function update(
       if (watcher.userId !== ctx.userId) recipients.push({ userId: watcher.userId, type: "status_changed" });
     }
   }
-  for (const recipient of recipients) {
-    await notifyUser({
-      userId: recipient.userId,
-      workspaceId,
-      actorId: ctx.userId,
-      type: recipient.type,
-      issueId: issue.id,
-      payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
-    });
-  }
+  await Promise.all(
+    recipients.map((recipient) =>
+      notifyUser({
+        userId: recipient.userId,
+        workspaceId,
+        actorId: ctx.userId,
+        type: recipient.type,
+        issueId: issue.id,
+        payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
+      }),
+    ),
+  );
   const detail = await getByKey(ctx, workspaceId, updatedKey);
   const statusChanged = !!targetStatus && targetStatus.id !== issue.statusId;
   const assigned = input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId && !!input.assigneeId;
   if (detail.updatedAt !== issue.updatedAt.toISOString()) {
-    await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned });
-    // Rules may have adjusted the issue further; return the freshest read.
-    return getByKey(ctx, workspaceId, updatedKey);
+    const rulesChanged = await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned });
+    // Rules may have adjusted the issue further; only then refetch.
+    return rulesChanged ? getByKey(ctx, workspaceId, updatedKey) : detail;
   }
   return detail;
 }

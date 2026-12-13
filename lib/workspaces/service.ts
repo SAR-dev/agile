@@ -133,7 +133,7 @@ async function assertNotLastOwner(workspaceId: string, userId: string, nextRole:
  */
 async function withOwnerLock<T>(workspaceId: string, work: (tx: Executor) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"workspace-owners:" + workspaceId}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-owners:${workspaceId}`}))`);
     return work(tx);
   });
 }

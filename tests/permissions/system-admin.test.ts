@@ -30,7 +30,11 @@ vi.mock("@/db/index", async () => {
 async function makeAdmin(): Promise<{ id: string; email: string; ctx: Ctx }> {
   const admin = await createUser();
   await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, admin.id));
-  return { id: admin.id, email: admin.email, ctx: { userId: admin.id, memberships: new Map(), systemRole: "admin" } };
+  return {
+    id: admin.id,
+    email: admin.email,
+    ctx: { userId: admin.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set(), systemRole: "admin" },
+  };
 }
 
 function cli(command: string, email: string): string {
@@ -70,8 +74,20 @@ describe("system admin", () => {
     const workspace = await createWorkspace({ ownerId: owner.id });
     const project = await createProject({ workspaceId: workspace.id, key: "ADM" });
     const { ctx: adminCtx } = await makeAdmin();
-    const memberCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
-    const outsiderCtx: Ctx = { userId: (await createUser()).id, memberships: new Map(), systemRole: "user" };
+    const memberCtx: Ctx = {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
+    const outsiderCtx: Ctx = {
+      userId: (await createUser()).id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     // The system role governs the installation only:
     // without a membership the admin is indistinguishable from an outsider.
@@ -104,7 +120,13 @@ describe("system admin", () => {
     const issue = await createIssue({ projectId: project.id, reporterId: owner.id, number: 1 });
     const admin = await makeAdmin();
     await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "member" });
-    const memberAdminCtx: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "member"]]), systemRole: "admin" };
+    const memberAdminCtx: Ctx = {
+      userId: admin.id,
+      memberships: new Map([[workspace.id, "member"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "admin",
+    };
 
     const listed = await workspaceService.listForUser(memberAdminCtx);
     expect(listed.map((row) => row.role)).toEqual(["member"]);
@@ -118,7 +140,13 @@ describe("system admin", () => {
     expect(() => assertCan(restrictedCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toThrow(NotFoundError);
 
     // A real owner membership still confers owner rights — in that workspace only.
-    const ownerAdminCtx: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "admin" };
+    const ownerAdminCtx: Ctx = {
+      userId: admin.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "admin",
+    };
     expect(can(ownerAdminCtx, "workspace:manage", { workspaceId: workspace.id })).toBe(true);
     expect(can(ownerAdminCtx, "issue:view", { workspaceId: workspace.id, projectId: project.id })).toBe(true);
   });
@@ -134,7 +162,13 @@ describe("system admin", () => {
     expect(pageAccessOf(admin.ctx, workspace.id, { space, memberAccess: null, inheritSpaceAccess: false, grantAccess: null })).toBe("none");
 
     // Member admin: only what the space/page grants say.
-    const memberAdmin: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "member"]]), systemRole: "admin" };
+    const memberAdmin: Ctx = {
+      userId: admin.id,
+      memberships: new Map([[workspace.id, "member"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "admin",
+    };
     expect(pageAccessOf(memberAdmin, workspace.id, { space, memberAccess: null, inheritSpaceAccess: true, grantAccess: null })).toBe(
       "none",
     );
@@ -178,7 +212,13 @@ describe("system admin", () => {
 
     // A token minted while the admin was an owner dies with the membership.
     await createMembership({ workspaceId: workspace.id, userId: admin.id, role: "owner" });
-    const ownerCtx: Ctx = { userId: admin.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "admin" };
+    const ownerCtx: Ctx = {
+      userId: admin.id,
+      memberships: new Map([[workspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "admin",
+    };
     const { plainToken } = await createToken(ownerCtx, workspace.id, { name: "ci", scopes: ["read"] });
     const bearer = new Request("http://localhost/api/v1/x", { headers: { authorization: `Bearer ${plainToken}` } });
     expect((await getApiCtx(bearer))?.memberships.get(workspace.id)).toBe("owner");

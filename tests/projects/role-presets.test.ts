@@ -27,10 +27,14 @@ async function setup() {
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG", leadId: lead.id });
   const ctxFor = (userId: string, role: "owner" | "member", extra?: Partial<Ctx>): Ctx => ({
-    userId,
-    memberships: new Map([[workspace.id, role]]),
-    systemRole: "user",
-    ...extra,
+    userId: extra?.userId ?? userId,
+    memberships: extra?.memberships ?? new Map([[workspace.id, role]]),
+    systemRole: extra?.systemRole ?? "user",
+    projectRoles: extra?.projectRoles ?? new Map(),
+    restrictedProjects: extra?.restrictedProjects ?? new Set(),
+    ...(extra?.apiTokenId ? { apiTokenId: extra.apiTokenId } : {}),
+    ...(extra?.apiWorkspaceId ? { apiWorkspaceId: extra.apiWorkspaceId } : {}),
+    ...(extra?.apiScopes ? { apiScopes: extra.apiScopes } : {}),
   });
   const leadCtx = ctxFor(lead.id, "member", {
     projectRoles: new Map([[project.id, "lead"]]),

@@ -25,6 +25,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   const ownerCtx = ctxFor(owner.id, "owner");
@@ -56,7 +58,13 @@ describe("page reactions", () => {
     const s = await setup();
     const third = await createUser({ name: "Third" });
     await createMembership({ workspaceId: s.workspace.id, userId: third.id, role: "member" });
-    const thirdCtx: Ctx = { userId: third.id, memberships: new Map([[s.workspace.id, "member"]]), systemRole: "user" };
+    const thirdCtx: Ctx = {
+      userId: third.id,
+      memberships: new Map([[s.workspace.id, "member"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await setPagePermissions(s.ownerCtx, s.workspace.id, s.space.key, s.page.id, {
       inheritSpaceAccess: false,
       grants: [{ userId: s.memberId, access: "view" }],

@@ -25,6 +25,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {
@@ -85,7 +87,13 @@ describe("worklogs", () => {
     const third = await createUser();
     const { createMembership } = await import("../factories/workspaces");
     await createMembership({ workspaceId: s.workspace.id, userId: third.id, role: "member" });
-    const thirdCtx: Ctx = { userId: third.id, memberships: new Map([[s.workspace.id, "member"]]), systemRole: "user" };
+    const thirdCtx: Ctx = {
+      userId: third.id,
+      memberships: new Map([[s.workspace.id, "member"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     await expect(deleteWorklog(thirdCtx, s.workspace.id, s.issueKey, added.id)).rejects.toBeInstanceOf(ForbiddenError);
     await expect(deleteWorklog(s.ownerCtx, s.workspace.id, s.issueKey, added.id)).resolves.toEqual({ id: added.id });
@@ -95,7 +103,13 @@ describe("worklogs", () => {
     const s = await setup();
     const added = await addWorklog(s.memberCtx, { workspaceId: s.workspace.id, key: s.issueKey, minutes: 15, startedOn: DAY, comment: "" });
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     await expect(listWorklogs(outsiderCtx, s.workspace.id, s.issueKey)).rejects.toBeInstanceOf(NotFoundError);
     await expect(deleteWorklog(s.memberCtx, s.workspace.id, s.otherKey, added.id)).rejects.toBeInstanceOf(NotFoundError);

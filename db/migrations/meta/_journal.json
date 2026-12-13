@@ -428,6 +428,13 @@
       "when": 1797178554386,
       "tag": "0060_issue_rank_not_null",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797179032766,
+      "tag": "0061_perf_indexes",
+      "breakpoints": true
     }
   ]
 }

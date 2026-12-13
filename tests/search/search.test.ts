@@ -47,6 +47,8 @@ async function setup() {
   const ctx = (user: typeof owner, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId: user.id,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
   });
   return {
     owner,
@@ -59,7 +61,7 @@ async function setup() {
     ownerCtx: ctx(owner, "owner"),
     memberCtx: ctx(member, "member"),
     outsiderCtx: ctx(outsider, "owner", otherWorkspace.id),
-    strangerCtx: { userId: outsider.id, memberships: new Map() } as Ctx,
+    strangerCtx: { userId: outsider.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() } as Ctx,
   };
 }
 
@@ -294,14 +296,33 @@ describe("paletteSearchAction: five cases", () => {
     const { owner, project, workspace } = await setup();
     await login(owner);
     const issue = await createIssue({ projectId: project.id, title: "Searchable issue" });
-    const space = await createSpace({ userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) }, workspace.id, {
-      key: "DOC",
-      name: "Docs",
-    });
-    const page = await createPage({ userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) }, workspace.id, space.key, {
-      title: "Searchable page",
-      parentId: null,
-    });
+    const space = await createSpace(
+      {
+        userId: owner.id,
+        memberships: new Map([[workspace.id, "owner"] as const]),
+        projectRoles: new Map(),
+        restrictedProjects: new Set(),
+      },
+      workspace.id,
+      {
+        key: "DOC",
+        name: "Docs",
+      },
+    );
+    const page = await createPage(
+      {
+        userId: owner.id,
+        memberships: new Map([[workspace.id, "owner"] as const]),
+        projectRoles: new Map(),
+        restrictedProjects: new Set(),
+      },
+      workspace.id,
+      space.key,
+      {
+        title: "Searchable page",
+        parentId: null,
+      },
+    );
 
     const result = await paletteSearchAction({ ws: "acme", q: "searchable" });
     expect(result.ok).toBe(true);

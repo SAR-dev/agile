@@ -148,7 +148,10 @@ export const issueEvents = pgTable(
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("issue_events_issue_id_idx").on(t.issueId, t.id.desc())],
+  (t) => [
+    index("issue_events_issue_id_idx").on(t.issueId, t.id.desc()),
+    index("issue_events_type_issue_created_idx").on(t.type, t.issueId, t.createdAt),
+  ],
 );
 
 /**
@@ -182,6 +185,7 @@ export const savedFilters = pgTable(
     uniqueIndex("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name).where(sql`${t.projectId} is not null`),
     uniqueIndex("saved_filters_user_workspace_name_uq").on(t.userId, t.workspaceId, t.name).where(sql`${t.projectId} is null`),
     index("saved_filters_user_project_idx").on(t.userId, t.projectId),
+    index("saved_filters_user_workspace_created_idx").on(t.userId, t.workspaceId, t.createdAt),
   ],
 );
 
@@ -203,7 +207,7 @@ export const worklogs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("worklogs_issue_idx").on(t.issueId), index("worklogs_user_idx").on(t.userId)],
+  (t) => [index("worklogs_issue_idx").on(t.issueId, t.startedOn, t.createdAt), index("worklogs_user_idx").on(t.userId)],
 );
 
 /**

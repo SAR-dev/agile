@@ -23,6 +23,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {
@@ -157,7 +159,13 @@ describe("project custom fields", () => {
     const field = await createField(s.ownerCtx, s.workspace.id, "ENG", { label: "Notes", kind: "text" });
     await expect(updateField(s.memberCtx, s.workspace.id, "ENG", field.id, { label: "X" })).rejects.toBeInstanceOf(ForbiddenError);
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listFields(outsiderCtx, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
   });
 });

@@ -14,11 +14,13 @@ export type Ctx = {
   /**
    * Per-project memberships loaded with the context (roadmap Phase 11):
    * the caller's own rows by project id, plus the set of restricted projects
-   * (projects with at least one row) in the caller's workspaces. Absent on
-   * hand-built contexts, which fall back to unrestricted workspace semantics.
+   * (projects with at least one row) in the caller's workspaces. Required:
+   * absence used to mean "unrestricted", which let hand-built contexts
+   * silently bypass restricted projects. Test shims pass empty collections
+   * for the legacy unrestricted semantics.
    */
-  projectRoles?: Map<string, ProjectRole>;
-  restrictedProjects?: ReadonlySet<string>;
+  projectRoles: Map<string, ProjectRole>;
+  restrictedProjects: ReadonlySet<string>;
   /** Always set by getCtx(); optional only for hand-built test contexts. */
   systemRole?: SystemRole;
   /**

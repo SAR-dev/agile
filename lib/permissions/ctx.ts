@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { cache } from "react";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { projectMembers, projects } from "@/db/schema/projects";
@@ -12,7 +13,7 @@ import type { Ctx, ProjectRole, WorkspaceRole } from "./can";
  * restoring one is a system-plane action). Shared by the web session path
  * and the CLI, which has no session.
  */
-export async function loadCtxForUser(userId: string): Promise<Ctx> {
+const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Promise<Ctx> => {
   const [account] = await db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, userId)).limit(1);
 
   // Archived workspaces must disappear from every query that goes through the
@@ -34,7 +35,7 @@ export async function loadCtxForUser(userId: string): Promise<Ctx> {
   // Per-project roles (Phase 11): the caller's own rows plus every restricted
   // project in their workspaces, so can() can resolve project access without
   // extra queries.
-  const workspaceIds = [...map.keys()];
+  const workspaceIds = workspaceId ? [workspaceId] : [...map.keys()];
   const projectRoles = new Map<string, ProjectRole>();
   const restrictedProjects = new Set<string>();
   if (workspaceIds.length > 0) {
@@ -42,19 +43,30 @@ export async function loadCtxForUser(userId: string): Promise<Ctx> {
       db
         .select({ projectId: projectMembers.projectId, role: projectMembers.role })
         .from(projectMembers)
-        .where(eq(projectMembers.userId, userId)),
+        .innerJoin(projects, eq(projects.id, projectMembers.projectId))
+        .where(and(eq(projectMembers.userId, userId), inArray(projects.workspaceId, workspaceIds))),
+      // One row per restricted project (not per member row).
       db
         .select({ projectId: projectMembers.projectId })
         .from(projectMembers)
         .innerJoin(projects, eq(projects.id, projectMembers.projectId))
-        .where(inArray(projects.workspaceId, workspaceIds)),
+        .where(inArray(projects.workspaceId, workspaceIds))
+        .groupBy(projectMembers.projectId),
     ]);
     for (const row of ownRows) projectRoles.set(row.projectId, row.role);
     for (const row of restrictedRows) restrictedProjects.add(row.projectId);
   }
 
   return { userId, memberships: map, systemRole: account?.systemRole ?? "user", projectRoles, restrictedProjects };
-}
+};
+
+/**
+ * Per-request memoized context load: layouts and pages in the same request
+ * share one load instead of re-querying memberships/project roles.
+ * `workspaceId` scopes the project-role loads (API tokens pass their sole
+ * workspace instead of loading every membership's projects).
+ */
+export const loadCtxForUser = cache(loadCtxForUserUncached);
 
 /** Loads the session and the user's memberships once per request. */
 export async function getCtx(): Promise<Ctx | null> {

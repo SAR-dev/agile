@@ -102,7 +102,12 @@ async function setup() {
   const owner = await createUser();
   const workspace = await createWorkspace({ ownerId: owner.id });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) };
+  const ctx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"] as const]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+  };
   const { token } = await createSession(owner.id);
   state.jar.set(SESSION_COOKIE, token);
   return { owner, workspace, project, ctx };

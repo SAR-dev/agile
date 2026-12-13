@@ -76,7 +76,12 @@ async function setup() {
   return { owner, member, outsider, actor, workspace, otherWorkspace, project, issue, otherIssue };
 }
 
-const ctxFor = (user: { id: string }, ws: string): Ctx => ({ userId: user.id, memberships: new Map([[ws, "member" as const]]) });
+const ctxFor = (user: { id: string }, ws: string): Ctx => ({
+  userId: user.id,
+  memberships: new Map([[ws, "member" as const]]),
+  projectRoles: new Map(),
+  restrictedProjects: new Set(),
+});
 type Setup = Awaited<ReturnType<typeof setup>>;
 async function login(user: { id: string }) {
   state.jar.set(SESSION_COOKIE, (await createSession(user.id)).token);

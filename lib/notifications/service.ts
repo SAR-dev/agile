@@ -131,9 +131,12 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
   return limit === undefined ? base : base.limit(limit);
 }
 
+/** Newest-first inbox window; older rows stay reachable via search/activity surfaces. */
+export const INBOX_LIMIT = 200;
+
 export async function listForWorkspace(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all"): Promise<NotificationView[]> {
   assertCan(ctx, "workspace:view", { workspaceId });
-  return (await query(ctx, workspaceId, tab)).map(toView);
+  return (await query(ctx, workspaceId, tab, INBOX_LIMIT)).map(toView);
 }
 
 export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number> {

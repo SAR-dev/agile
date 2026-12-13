@@ -30,7 +30,13 @@ async function setup(cycleEnabled = true) {
   if (cycleEnabled) {
     await db.update(P).set({ cycleEnabled: true, cycleWeeks: 2 }).where(eq(P.id, project.id));
   }
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
   return { owner, member, workspace, project, ownerCtx };
 }
 

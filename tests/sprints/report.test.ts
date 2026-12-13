@@ -30,7 +30,13 @@ async function setup() {
   const owner = await createUser({ name: "Ada Owner" });
   const workspace = await createWorkspace({ ownerId: owner.id, slug: "acme" });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
   const { token } = await createSession(owner.id);
   state.jar.set(SESSION_COOKIE, token);
   return { owner, workspace, project, ownerCtx };
@@ -111,7 +117,13 @@ describe("sprintReportData (A1 history-based report)", () => {
       startDate: dayOffset(-1),
       endDate: dayOffset(1),
     });
-    const strangerCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const strangerCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(sprintReportData(strangerCtx, s.workspace.id, s.project.key, sprint.id)).rejects.toThrow("Not found");
   });
 });

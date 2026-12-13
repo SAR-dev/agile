@@ -49,8 +49,13 @@ async function setup(): Promise<Setup> {
     workspace,
     project,
     otherProject,
-    ownerCtx: { userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) },
-    strangerCtx: { userId: outsider.id, memberships: new Map() },
+    ownerCtx: {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"] as const]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    },
+    strangerCtx: { userId: outsider.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() },
   };
 }
 
@@ -160,7 +165,12 @@ describe("starredProjectIds", () => {
     expect(await starredProjectIds(ownerCtx, workspace.id)).not.toContain(second.id);
 
     // Someone else's star never leaks into this caller's list.
-    const otherCtx: Ctx = { userId: (await createUser()).id, memberships: new Map([[workspace.id, "member"] as const]) };
+    const otherCtx: Ctx = {
+      userId: (await createUser()).id,
+      memberships: new Map([[workspace.id, "member"] as const]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
     expect(await starredProjectIds(otherCtx, workspace.id)).toEqual([]);
   });
 

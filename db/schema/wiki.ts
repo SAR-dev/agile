@@ -87,7 +87,7 @@ export const pages = pgTable(
     inheritSpaceAccess: boolean("inherit_space_access").notNull().default(true),
   },
   (t) => [
-    index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank),
+    index("pages_space_parent_rank_idx").on(t.spaceId, t.parentId, t.rank).where(sql`${t.deletedAt} is null`),
     index("pages_space_review_idx").on(t.spaceId, t.reviewDueOn).where(sql`${t.deletedAt} is null and ${t.archivedAt} is null`),
   ],
 );
@@ -152,7 +152,7 @@ export const pageReactions = pgTable(
     emoji: varchar("emoji", { length: 16 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique("page_reactions_page_user_emoji_uq").on(t.pageId, t.userId, t.emoji), index("page_reactions_page_idx").on(t.pageId)],
+  (t) => [unique("page_reactions_page_user_emoji_uq").on(t.pageId, t.userId, t.emoji)],
 );
 
 /** Daily page-view totals (no per-user tracking); summed for the page header count. */
@@ -226,7 +226,7 @@ export const pageComments = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("page_comments_page_created_idx").on(t.pageId, t.createdAt)],
+  (t) => [index("page_comments_page_created_idx").on(t.pageId, t.createdAt).where(sql`${t.deletedAt} is null`)],
 );
 
 export const pageIssueRefs = pgTable(

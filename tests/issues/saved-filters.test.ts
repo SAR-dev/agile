@@ -24,6 +24,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {
@@ -100,7 +102,13 @@ describe("saved filters", () => {
   it("rejects callers without workspace membership as not found", async () => {
     const s = await setup();
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listSavedFilters(outsiderCtx, s.workspace.id, s.project.id)).rejects.toBeInstanceOf(NotFoundError);
     await expect(
       saveSavedFilter(outsiderCtx, {

@@ -24,6 +24,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {
@@ -88,7 +90,13 @@ describe("project releases", () => {
     const release = await createRelease(s.ownerCtx, s.workspace.id, "ENG", { name: "v1.0" });
     await expect(updateRelease(s.memberCtx, s.workspace.id, "ENG", release.id, { name: "X" })).rejects.toBeInstanceOf(ForbiddenError);
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listReleases(outsiderCtx, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
   });
 });

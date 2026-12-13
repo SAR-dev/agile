@@ -158,7 +158,7 @@ export async function setProjectMember(
     // Serialize role changes per project: the last-lead check below reads
     // then writes, and without the lock two concurrent demotions of the
     // last two leads could both pass and leave zero leads.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"project-members:" + project.id}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`project-members:${project.id}`}))`);
     const rows = await tx
       .select({ userId: projectMembers.userId, role: projectMembers.role })
       .from(projectMembers)
