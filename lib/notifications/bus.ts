@@ -45,26 +45,33 @@ function allOf(...conditions: SQL[]): SQL {
   return and(...conditions) as SQL;
 }
 
-/** Shared by immediate notifications and the scheduled digest. */
-export async function enqueueEmail(data: EmailJobData): Promise<void> {
+/**
+ * Shared by immediate notifications and the scheduled digest. Returns true
+ * when the mail was sent (sweep mode) or queued (boss mode); false when
+ * sending/queueing failed, so callers that pre-claimed rows can release
+ * them back to pending for the next sweep instead of losing the mail.
+ */
+export async function enqueueEmail(data: EmailJobData): Promise<boolean> {
   try {
     if (env.JOB_DISPATCH === "sweep") {
       // Serverless mode: send directly from this process (digest rows are
       // already claimed by sendDailyDigests before they reach here).
-      await sendRawEmail(data.to, { subject: data.subject, text: data.text, html: data.html });
-      if (data.notificationId) {
+      const sent = await sendRawEmail(data.to, { subject: data.subject, text: data.text, html: data.html });
+      if (sent && data.notificationId) {
         await db
           .update(notifications)
           .set({ emailedAt: now(), emailPending: false })
           .where(and(eq(notifications.id, data.notificationId), isNull(notifications.emailedAt)));
       }
-      return;
+      return sent;
     }
     if (!boss) boss = new PgBoss(sessionDatabaseUrl);
     await boss.start();
     await boss.send("email.send", data);
+    return true;
   } catch (error) {
     logger.error({ err: error, notificationId: data.notificationId }, "could not queue notification email");
+    return false;
   }
 }
 
@@ -181,13 +188,19 @@ export async function queueNotificationEmails(): Promise<number> {
       const ready = await notificationDetails(
         allOf(inArray(notifications.id, ids), eq(notifications.workspaceId, rows[0]?.workspaceId ?? "")),
       );
-      const messages = ready.map(notificationMessage);
       // Digest users are handled by the scheduled digest job; catch-up only
-      // replays individual emails that a worker failed to deliver.
+      // replays individual emails that a worker failed to deliver. Only rows
+      // SMTP actually accepted are marked sent; failures stay pending and
+      // are retried by the next catch-up pass.
       const locale = resolveLocale({ userLocale: settings?.locale });
-      for (const message of messages) await sendNotificationEmail(recipient.email, { ...message, locale });
-      await db.update(notifications).set({ emailedAt: now(), emailPending: false }).where(inArray(notifications.id, ids));
-      handled += ids.length;
+      const sentIds: string[] = [];
+      for (const row of ready) {
+        if (await sendNotificationEmail(recipient.email, { ...notificationMessage(row), locale })) sentIds.push(row.id);
+      }
+      if (sentIds.length > 0) {
+        await db.update(notifications).set({ emailedAt: now(), emailPending: false }).where(inArray(notifications.id, sentIds));
+      }
+      handled += sentIds.length;
     } catch (error) {
       logger.error({ err: error, userId }, "notification email batch failed");
     }

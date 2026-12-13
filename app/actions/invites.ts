@@ -20,8 +20,10 @@ async function inviterName(userId: string): Promise<string> {
   return row?.name ?? "A teammate";
 }
 
-function sendInvite(to: string, token: string, workspaceName: string, inviter: string, locale: string | null): Promise<void> {
-  return sendInviteEmail(to, {
+async function sendInvite(to: string, token: string, workspaceName: string, inviter: string, locale: string | null): Promise<void> {
+  // Best-effort like other invite mail: failures are logged in lib/email.ts
+  // and the invite itself is already persisted.
+  await sendInviteEmail(to, {
     workspaceName,
     inviterName: inviter,
     inviteUrl: `${env.APP_URL}/invite/${token}`,

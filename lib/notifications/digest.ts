@@ -127,24 +127,24 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
       for (const row of details) {
         messages.set(row.id, { ...notificationMessage(row), workspaceSlug: row.workspaceSlug });
       }
-      const groups = new Map<string, DigestMessage[]>();
+      const groups = new Map<string, { message: DigestMessage; id: string }[]>();
       for (const row of claimed) {
         const message = messages.get(row.id);
         if (!message) continue;
         const group = groups.get(message.workspaceSlug) ?? [];
-        group.push(message);
+        group.push({ message, id: row.id });
         groups.set(message.workspaceSlug, group);
       }
 
       for (const [slug, group] of groups) {
-        const items = group.map((message) => ({
+        const items = group.map(({ message }) => ({
           actorName: message.actorName,
           type: message.type,
           target: message.issueKey ?? message.pageTitle ?? "update",
           href: message.href,
           groupKey: message.issueKey ?? message.pageTitle ?? message.type,
         }));
-        await enqueueEmail({
+        const queued = await enqueueEmail({
           to: email,
           ...digestEmail({
             items,
@@ -153,6 +153,23 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
             locale: resolveLocale({ userLocale: locale }),
           }),
         });
+        if (!queued) {
+          // Sending/queueing failed: release this group's claim so the rows
+          // stay pending for the next sweep instead of being lost.
+          await db
+            .update(notifications)
+            .set({ emailedAt: null, emailPending: true })
+            .where(
+              and(
+                inArray(
+                  notifications.id,
+                  group.map(({ id }) => id),
+                ),
+                eq(notifications.emailedAt, at),
+              ),
+            );
+          continue;
+        }
         result.sent += 1;
         result.notifications += group.length;
       }

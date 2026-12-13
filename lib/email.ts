@@ -18,35 +18,42 @@ function addressOf(recipient: Recipient): string {
   return typeof recipient === "string" ? recipient : recipient.email;
 }
 
-async function deliver(to: Recipient, message: { subject: string; text: string; html: string }, template: string): Promise<void> {
+/**
+ * Sends one message. Returns true when SMTP accepted it, false when it did
+ * not (the error is logged without secrets). Callers that track delivery
+ * state (sweep-mode dispatch, catch-up sweeps) must only mark mail as sent
+ * on true, so a failed send stays pending and is retried by the next sweep
+ * instead of being silently lost.
+ */
+async function deliver(to: Recipient, message: { subject: string; text: string; html: string }, template: string): Promise<boolean> {
   const address = addressOf(to);
   try {
     await transport.sendMail({ from: env.SMTP_FROM, to: address, subject: message.subject, text: message.text, html: message.html });
     logger.info({ email: address, template }, "email sent");
+    return true;
   } catch (error) {
-    // Email is best-effort until a production SMTP provider is configured.
-    // The error is logged without secrets; callers continue normally.
     logger.error({ err: error, email: address, template }, "email delivery failed");
+    return false;
   }
 }
 
-export async function sendLoginCodeEmail(to: Recipient, input: LoginCodeEmailInput): Promise<void> {
-  await deliver(to, loginCodeEmail(input), "login-code");
+export async function sendLoginCodeEmail(to: Recipient, input: LoginCodeEmailInput): Promise<boolean> {
+  return deliver(to, loginCodeEmail(input), "login-code");
 }
 
-export async function sendInviteEmail(to: Recipient, input: InviteEmailInput): Promise<void> {
-  await deliver(to, inviteEmail(input), "invite");
+export async function sendInviteEmail(to: Recipient, input: InviteEmailInput): Promise<boolean> {
+  return deliver(to, inviteEmail(input), "invite");
 }
 
-export async function sendNotificationEmail(to: Recipient, input: NotificationEmailInput): Promise<void> {
-  await deliver(to, notificationEmail(input), "notification");
+export async function sendNotificationEmail(to: Recipient, input: NotificationEmailInput): Promise<boolean> {
+  return deliver(to, notificationEmail(input), "notification");
 }
 
-export async function sendTestEmail(to: Recipient, locale: Locale = defaultLocale): Promise<void> {
-  await deliver(to, testEmail(locale), "test");
+export async function sendTestEmail(to: Recipient, locale: Locale = defaultLocale): Promise<boolean> {
+  return deliver(to, testEmail(locale), "test");
 }
 
 /** Sends a pre-rendered message (sweep-mode dispatch sends queued jobs directly, without pg-boss). */
-export async function sendRawEmail(to: Recipient, message: { subject: string; text: string; html: string }): Promise<void> {
-  await deliver(to, message, "raw");
+export async function sendRawEmail(to: Recipient, message: { subject: string; text: string; html: string }): Promise<boolean> {
+  return deliver(to, message, "raw");
 }
