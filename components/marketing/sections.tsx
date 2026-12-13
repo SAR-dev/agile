@@ -10,7 +10,6 @@ import {
   KeyRound,
   Languages,
   ListTodo,
-  Mail,
   MailCheck,
   Plug,
   Search,
@@ -21,10 +20,12 @@ import {
   Webhook,
   Workflow,
 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { CommandBlock } from "./command-block";
 import {
   AiChipGraphic,
   BoardGraphic,
@@ -40,6 +41,7 @@ import {
   WikiGraphic,
 } from "./feature-graphics";
 import { PlanPreview, PlatformPreview, StackPreview } from "./previews";
+import { RUN_LINES } from "./run-commands";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("mx-auto w-full max-w-[1120px] px-5", className)} {...props} />;
@@ -266,23 +268,29 @@ export function SelfHosting() {
   );
 }
 
-/** Last step before the footer: anyone without an invite can email to ask for one (mailto button). */
-export function RequestAccess() {
+/** Last step before the footer: the command to run the app on your own machine, and the docs page for customizing it. */
+export function RunLocally() {
   const t = useTranslations("landing");
   return (
-    <section id="request-access" aria-labelledby="request-access-title" className="scroll-mt-4 border-b border-border">
-      <Container className="flex flex-col gap-8 py-12 md:py-16">
-        <SectionHeading id="request-access-title" eyebrow={t("requestAccess.eyebrow")} title={t("requestAccess.title")}>
-          {t("requestAccess.description")}
+    <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border">
+      <Container className="flex flex-col gap-6 py-12 md:py-16">
+        <SectionHeading id="run-locally-title" eyebrow={t("runLocally.eyebrow")} title={t("runLocally.title")}>
+          {t("runLocally.description")}
         </SectionHeading>
+        <div className="max-w-[720px]">
+          <CommandBlock
+            lines={RUN_LINES}
+            label={t("runLocally.commandLabel")}
+            copyLabel={t("runLocally.copy")}
+            copiedLabel={t("runLocally.copied")}
+          />
+        </div>
+        <p className="max-w-[720px] text-sm text-muted-foreground">{t("runLocally.next")}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button asChild>
-            <a href={`mailto:${t("requestAccess.email")}?subject=${encodeURIComponent(t("requestAccess.subject"))}`}>
-              <Mail className="size-4" aria-hidden="true" />
-              {t("requestAccess.button")}
-            </a>
+            <Link href="/docs/docker">{t("runLocally.docsCta")}</Link>
           </Button>
-          <span className="text-sm text-muted-foreground">{t("requestAccess.email")}</span>
+          <span className="text-xs text-muted-foreground">{t("runLocally.requirements")}</span>
         </div>
       </Container>
     </section>

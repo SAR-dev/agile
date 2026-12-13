@@ -1486,7 +1486,7 @@
   "landing": {
     "metadata": {
       "title": "ワークスペース — 課題、スプリント、Wiki",
-      "description": "チーム向けの軽量なセルフホスト型JiraとWiki。招待制。"
+      "description": "チーム向けの軽量なセルフホスト型JiraとWiki。Dockerで自分のマシンですぐに動かせます。"
     },
     "appName": "ワークスペース",
     "nav": {
@@ -1496,14 +1496,15 @@
       "access": "アクセス",
       "plan": "計画",
       "platform": "プラットフォーム",
-      "showcase": "ショーケース"
+      "showcase": "ショーケース",
+      "runLocally": "ローカルで動かす"
     },
     "hero": {
       "badge": "セルフホスト · 招待制",
       "title": "課題、スプリント、Wikiをひとつの落ち着いたワークスペースに。",
       "description": "作業を計画し、書き留め、両方をひとつの場所に。自分たちで管理するサーバーの上で。",
       "secondaryCta": "中身を見る",
-      "inviteNote": "招待制です。ワークスペースのオーナーにアクセスを依頼してください。"
+      "inviteNote": "自分で動かし、ワークスペースを作って、チームを招待しましょう。"
     },
     "preview": {
       "pause": "アニメーションを停止",
@@ -1603,11 +1604,11 @@
     "access": {
       "eyebrow": "アクセス",
       "title": "意図的に、招待制。",
-      "description": "公開サインアップはありません。オーナーが招待します。",
+      "description": "公開サインアップはありません。最初のワークスペースは自分で作り、以降はオーナーが招待します。",
       "steps": {
         "invite": {
           "title": "招待を受け取る",
-          "body": "オーナーがメールで送ります。"
+          "body": "ワークスペースのオーナーがメールで招待を送ります。"
         },
         "accept": {
           "title": "招待を承認する",
@@ -1625,16 +1626,19 @@
         "submit": "サインイン"
       }
     },
-    "requestAccess": {
-      "eyebrow": "アクセス申請",
-      "title": "招待状がまだありませんか？申請してください。",
-      "description": "何に使いたいかをメールでお知らせください。空きがあれば招待をお送りします。",
-      "button": "メールでアクセスを申請",
-      "email": "kikuyarafi@gmail.com",
-      "subject": "ワークスペースのアクセス申請"
+    "runLocally": {
+      "eyebrow": "ローカルで動かす",
+      "title": "自分のマシンで動かしましょう。",
+      "description": "2行のコマンドでプロジェクトを取得し、Docker でアプリを起動します。データベース、ファイルストレージ、ローカルのメール受信箱も一緒に立ち上がります。",
+      "commandLabel": "ターミナル",
+      "copy": "コマンドをコピー",
+      "copied": "コピーしました",
+      "next": "起動したら http://localhost:4000/login を開き、you@example.test でサインインします。6桁のコードは http://localhost:11125 の Mailpit に届きます。",
+      "docsCta": "セットアップをカスタマイズ",
+      "requirements": "Docker（Compose v2）と Git が必要です。"
     },
     "footer": {
-      "note": "{appName} · アクセスは招待制です"
+      "note": "{appName} · セルフホスト型。自分のマシンで動かせます"
     },
     "plan": {
       "eyebrow": "計画",
@@ -3170,5 +3174,278 @@
     "merged": "重複としてマージしました",
     "snoozed": "スヌーズしました",
     "openIssues": "課題"
+  },
+  "dockerDocs": {
+    "metadata": {
+      "title": "Dockerで動かして、カスタマイズする",
+      "description": "Dockerスタックの構成と変更方法：サービス、ポート、イメージ、環境変数、データ、アップデート。"
+    },
+    "back": "ホームに戻る",
+    "toc": "このページの内容",
+    "hero": {
+      "eyebrow": "ドキュメント · Docker",
+      "title": "Dockerで動かして、自分たち仕様に。",
+      "intro": "ローカルでの試し方、ドメイン付きサーバーへのデプロイ、よく変更する設定をまとめています。さらに詳しい内容は GitHub のガイドをご覧ください。"
+    },
+    "sections": {
+      "stack": "スタックの構成",
+      "quickstart": "ローカルでクイックスタート",
+      "server": "ドメイン付きサーバー",
+      "images": "ポート、イメージ、トップページ",
+      "env": "環境変数",
+      "data": "データとデモデータ",
+      "updates": "マイグレーションとアップデート",
+      "trouble": "トラブルシューティング",
+      "more": "詳細ガイド"
+    },
+    "stack": {
+      "intro": "jira-wiki という名前のひとつの Compose プロジェクトが、次のサービスを動かします。このページのコマンドはすべてリポジトリのルートで実行します。",
+      "items": {
+        "app": {
+          "name": "app",
+          "job": "Next.js サーバー（node server.js）。",
+          "ports": "127.0.0.1:4000"
+        },
+        "worker": {
+          "name": "worker",
+          "job": "バックグラウンドジョブ（node worker.js）：メール、ダイジェスト、定期処理。",
+          "ports": "なし"
+        },
+        "caddy": {
+          "name": "caddy",
+          "job": "唯一の公開入口。HTTPS とセキュリティヘッダーを担当します。",
+          "ports": "80 と 443"
+        },
+        "postgres": {
+          "name": "postgres",
+          "job": "データベース（PostgreSQL 16）。",
+          "ports": "内部のみ（postgres:5432）"
+        },
+        "rustfs": {
+          "name": "rustfs",
+          "job": "添付ファイル用の S3 互換ストレージ。",
+          "ports": "内部のみ（rustfs:9000）"
+        },
+        "mailpit": {
+          "name": "mailpit",
+          "job": "送信メールを実際には送らず受け止めます。ローカル用プロファイルのみ。",
+          "ports": "11025（SMTP）と 11125（Web）。ループバックのみ"
+        }
+      },
+      "portsLabel": "ホスト側のポート",
+      "volumes": "データは名前付きボリュームに保存されるため、再起動しても残ります：pg_data、rustfs_data、caddy_data、caddy_config。"
+    },
+    "quickstart": {
+      "intro": "アプリを試す最短の方法です。Docker（Compose v2）と Git が必要で、ポート 80、443、4000、55432、9000、9001、11025、11125 が空いている必要があります。",
+      "runLabel": "ローカルスタックを起動",
+      "steps": {
+        "run": "スクリプトが手元のコードからイメージをビルドし、Mailpit を含むスタック全体を起動して、マイグレーションを適用し、you@example.test がオーナーのワークスペースを作成します。最初のビルドに時間がかかります。",
+        "open": "http://localhost:4000/login を開き、you@example.test を入力します。",
+        "code": "6桁のサインインコードは、http://localhost:11125 の Mailpit で確認します。"
+      },
+      "why": "dev-up.sh だけではだめな理由：コンテナは起動しますが、新しいデータベースにはテーブルもユーザーもなく、アプリは自分ではマイグレーションを実行しません。quickstart.sh がその2つを補います。オーナーのアドレスを変えるには QUICKSTART_EMAIL を設定してください。",
+      "manageTitle": "停止、再開、リセット",
+      "stopLabel": "データを残して停止",
+      "startLabel": "もう一度起動（コードを変えたら --build を追加）",
+      "resetLabel": "ローカルのデータベースと添付ファイルを削除",
+      "resetWarning": "最後のコマンドは、ローカルに保存されたすべてのデータを削除します。"
+    },
+    "server": {
+      "intro": "本番運用には、Docker と Compose v2 が使える Linux ホスト、そのホストを指す A レコードのドメイン、空いている 80 番と 443 番ポートが必要です。添付ファイルは files.example.com から配信するため、この名前の DNS レコードも必要です。",
+      "steps": {
+        "files": {
+          "title": "ファイルを取得する",
+          "body": "公開済みイメージを使う場合でも、Compose ファイルと運用スクリプトが入っているため、サーバー上にリポジトリが必要です。"
+        },
+        "secrets": {
+          "title": "2つのシークレットファイルを作る",
+          "body": "secrets/pg_password はデータベースのパスワードです。Postgres は、データベースのボリュームを最初に作るときだけこれを読み込みます。"
+        },
+        "env": {
+          "title": ".env.production を編集する",
+          "body": "少なくとも、下の環境変数の表で示した値を置き換えます。シークレットはそれぞれ openssl rand -hex 32 で生成してください。"
+        },
+        "image": {
+          "title": "イメージを選んで取得する",
+          "body": "シェルごとにコマンドの接頭辞を一度定義し、公開済みイメージを pull するか、手元のコードからビルドします。"
+        },
+        "migrate": {
+          "title": "データ系サービスを起動してマイグレーションする",
+          "body": "マイグレーションは単発の別コンテナで実行します。不具合のあるマイグレーションが、稼働中のサーバーを壊すことはありません。"
+        },
+        "workspace": {
+          "title": "最初のワークスペースを作る",
+          "body": "ワークスペースとそのオーナーを作成します。オーナーはメールで届くコードでサインインします。"
+        },
+        "start": {
+          "title": "アプリを起動して確認する",
+          "body": "2つの DNS 名がホストに解決され、80 番ポートに到達できれば、Caddy が証明書を自動で取得します。"
+        }
+      },
+      "warning": "本番ホストで docker compose down -v は絶対に実行しないでください。-v を付けると、データベースと添付ファイルのボリュームが削除されます。",
+      "admin": "必須ではありませんが、オーナーをシステム管理者にして二要素認証を設定することをおすすめします。手順は Docker の詳細ガイドにあります。"
+    },
+    "images": {
+      "ports": {
+        "title": "ポートを変更する",
+        "body": "ホスト側のポートは、docker/docker-compose.yml の各 ports 項目の左側です。アプリは 127.0.0.1:4000:4000 として公開されています。Postgres と RustFS をホストに公開するのは docker/dev-host-ports.yml（55432、9000、9001）だけで、ローカルのクイックスタートが使います。アプリを開くアドレスを変えた場合は、APP_URL も合わせてください。サインインや招待のリンクに使われます。"
+      },
+      "image": {
+        "title": "公開イメージかローカルビルドか",
+        "body": "app と worker のイメージは、.env.production の APP_IMAGE で選びます。既定の jira-wiki:dev は手元のコードからビルドされます。サーバーでは ghcr.io/sar-dev/agile:v0.0.3 のような公開タグを使い、変更されないリリースタグを固定してください。latest は使いません。"
+      },
+      "landing": {
+        "title": "ルート（/）のページ",
+        "body": "Docker イメージは既定で、ルートに最小限のサインインページをビルドします。ビルド時に LANDING_MODE=full を指定すると、代わりにマーケティング用のフルページが含まれます。"
+      }
+    },
+    "env": {
+      "intro": "どちらの場合も .env.example をひな形にします。ホストで pnpm dev を使うときは .env、Docker Compose では .env.production を使い、混ぜないでください。",
+      "trapTitle": "サーバーでは常に --env-file .env.production を付ける",
+      "trapBody": "Compose ファイルは env ファイルを任意扱いにしているため、ファイルがなくてもエラーになりません。するとコンテナは、コンテナ自身の localhost を指すコード上の既定値で動き、データベース接続が拒否されるという症状になります。",
+      "serverLabel": "サーバーでの値",
+      "rows": {
+        "database": {
+          "name": "DATABASE_URL",
+          "purpose": "アプリ、ワーカー、マイグレーション、CLI が使う Postgres への接続先。",
+          "server": "postgres://postgres:パスワード@postgres:5432/app。パスワードは secrets/pg_password と同じものにします。"
+        },
+        "url": {
+          "name": "APP_URL",
+          "purpose": "公開アドレス。サインインや招待のリンクに使われます。ホストとプロトコルを合わせてください。",
+          "server": "https://example.com"
+        },
+        "domain": {
+          "name": "DOMAIN",
+          "purpose": "Caddy が配信するドメイン。Compose が読み込む値で、.env.example にはありません。",
+          "server": "example.com。APP_URL と一致させます。"
+        },
+        "secrets": {
+          "name": "AUTH_SECRET, TOTP_ENC_KEY, AI_ENC_KEY",
+          "purpose": "セッション、保存済みの二要素認証シークレット、保存済みの AI キーに使います。",
+          "server": "新しいランダム値。あとから変えると、コード、二要素認証のシークレット、保存済みの AI キーが無効になります。"
+        },
+        "smtp": {
+          "name": "SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM",
+          "purpose": "サインインコードを含む送信メール。ローカルのクイックスタートでは Mailpit を指します。",
+          "server": "利用するメールサービス。SMTP_FROM は自分で管理するドメインにします。"
+        },
+        "storage": {
+          "name": "RUSTFS_ENDPOINT",
+          "purpose": "Compose 内で、サーバーがファイルストレージに接続する先。",
+          "server": "http://rustfs:9000"
+        },
+        "publicStorage": {
+          "name": "RUSTFS_PUBLIC_ENDPOINT",
+          "purpose": "ブラウザがアップロードやダウンロードに使うアドレス。",
+          "server": "https://files.example.com"
+        },
+        "keys": {
+          "name": "RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY",
+          "purpose": "ストレージの認証情報。rustfs サービスも同じ値を読みます。",
+          "server": "推測されにくい固有の値。"
+        },
+        "image": {
+          "name": "APP_IMAGE",
+          "purpose": "app と worker のイメージ。",
+          "server": "リリースタグ付きの ghcr.io/sar-dev/agile。"
+        }
+      },
+      "note": "サーバーでは NODE_ENV=production を設定し、TRUST_PROXY には触れないでください。Caddy が唯一の入口なので、Compose が app コンテナ用に設定します。"
+    },
+    "data": {
+      "volumes": {
+        "title": "データを残す",
+        "body": "Postgres、添付ファイル、Caddy の証明書は名前付きボリュームに保存されます。down では残り、down -v では削除されます。secrets/pg_password のパスワードはボリュームの作成時にだけ反映されるため、あとからファイルを変えてもパスワードは変わりません。"
+      },
+      "demo": {
+        "title": "デモデータ",
+        "body": "サンプルのデータで試すには、ローカルスタックを起動したまま、手元のチェックアウトで pnpm install、pnpm migrate、pnpm seed を実行します。1つのプロジェクトを持つデモワークスペース、Wiki スペース、3人のユーザー（owner@example.test、member@example.test、viewer@example.test）が作られます。再実行しても問題ありません。シードはアプリのイメージには含まれません。"
+      },
+      "production": {
+        "title": "本番では絶対にシードしない",
+        "body": "シードは、誰でも知っている example.test のユーザーを作ります。本番では、サーバー手順の CLI コマンドで最初のワークスペースを作成します。"
+      }
+    },
+    "updates": {
+      "migrate": "マイグレーションはアプリの起動時には実行されません。イメージを変えたら、新しいアプリを起動する前に node migrate.js を自分で実行してください。",
+      "updateLabel": "新しいリリースに更新する",
+      "updateNote": "まずバックアップを取り、新しいタグを pull したら、マイグレーションの前に .env.production の APP_IMAGE を更新します。worker も作り直されるよう、app と worker は必ず一緒に起動してください。",
+      "rollback": "ロールバックするには、APP_IMAGE を前のタグに戻し、app と worker をもう一度起動します。マイグレーションがデータを破壊的に変更した場合にだけ、バックアップから復元してください。"
+    },
+    "trouble": {
+      "intro": "よくある不具合と、たいていの場合の対処です。",
+      "items": {
+        "localhost": {
+          "symptom": "アプリがすぐに終了し、ログに localhost:55432 と出る。",
+          "fix": ".env.production がないか、DATABASE_URL がホスト開発用の値のままです。コンテナ内では末尾を @postgres:5432 にする必要があり、サーバーのコマンドにはすべて --env-file .env.production が必要です。"
+        },
+        "password": {
+          "symptom": "Postgres が unhealthy になり、password authentication failed と出る。",
+          "fix": "ボリュームの作成後に secrets/pg_password を変更しています。元の値に戻すか、データを消して最初からやり直す場合は down -v を実行してください。"
+        },
+        "image": {
+          "symptom": "イメージが見つからない、または pull access denied と出る。",
+          "fix": "APP_IMAGE が未設定か、pull またはビルドの手順を飛ばしています。grep '^APP_IMAGE=' .env.production で確認してください。"
+        },
+        "port": {
+          "symptom": "port is already allocated（80、443、4000）と出る。",
+          "fix": "別のスタックやサービスがそのポートを使っています。Compose のプロジェクト名は固定なので、Compose ファイルの name: を編集しない限り、2つのチェックアウトを並べて動かせません。もう一方を先に停止してください。"
+        },
+        "https": {
+          "symptom": "HTTPS エラーが出る、またはサイトに接続できない。",
+          "fix": "ドメインと files.example.com の DNS がホストを指し、証明書の確認用に 80 番ポートへ到達できる必要があります。DOMAIN は APP_URL と一致させてください。"
+        },
+        "attachments": {
+          "symptom": "添付ファイルが 403 で失敗する。",
+          "fix": "RUSTFS_PUBLIC_ENDPOINT が https://files.example.com になっていないか、その DNS レコードがありません。パスを削る設定を Caddyfile に加えないでください。S3 の署名が壊れます。"
+        },
+        "mail": {
+          "symptom": "サインインのメールが届かない。",
+          "fix": ".env.production の SMTP_* が間違っています。node cli.js test-email --to you@example.com でテスト送信してください。ローカルでは、代わりに Mailpit でコードを確認します。"
+        },
+        "worker": {
+          "symptom": "更新後にメールやバックグラウンドジョブが止まる。",
+          "fix": "worker が作り直されていません。APP_IMAGE を変えたら、必ず app と worker を一緒に起動してください。"
+        },
+        "stale": {
+          "symptom": "更新後も古いバージョンが表示される。",
+          "fix": "インストール型アプリは、次に開くまで前のバージョンを保持します。運用手順書のインストール型アプリの項を参照してください。"
+        }
+      }
+    },
+    "more": {
+      "intro": "これらのガイドはリポジトリの develop ブランチにあり、このページの元になっています。",
+      "links": {
+        "docker": {
+          "title": "Docker での実行",
+          "body": "ゼロから動かすまでの全手順と、日々の運用。"
+        },
+        "env": {
+          "title": "環境変数",
+          "body": "すべての変数、既定値、シークレットの区別。"
+        },
+        "runbook": {
+          "title": "運用手順書",
+          "body": "リリース、ロールバック、バックアップと復元、Jira・Confluence からの移行。"
+        }
+      },
+      "opensInGitHub": "GitHub で開きます"
+    },
+    "labels": {
+      "clone": "リポジトリを取得",
+      "createFiles": "env ファイルとデータベースのシークレットを作成",
+      "prefix": "コマンドの接頭辞を定義",
+      "pull": "公開済みイメージを取得",
+      "build": "または手元のコードからビルド",
+      "data": "データ系サービスを起動",
+      "migrate": "マイグレーションを適用",
+      "workspace": "ワークスペースとオーナーを作成",
+      "start": "アプリを起動",
+      "verify": "正常に動いているか確認",
+      "demo": "デモデータを読み込む",
+      "migrateOnly": "マイグレーションを適用（明示的に実行。アプリ起動時には実行されません）",
+      "trap": "サーバーのコマンドで共通して使う接頭辞"
+    }
   }
 }

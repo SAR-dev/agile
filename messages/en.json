@@ -1486,7 +1486,7 @@
   "landing": {
     "metadata": {
       "title": "Workspace — issues, sprints and a wiki",
-      "description": "A lightweight, self-hosted Jira and wiki for teams. Invitation only."
+      "description": "A lightweight, self-hosted Jira and wiki for teams. Run it on your own machine with Docker."
     },
     "appName": "Workspace",
     "nav": {
@@ -1496,14 +1496,15 @@
       "access": "Access",
       "plan": "Plan",
       "platform": "Platform",
-      "showcase": "Showcase"
+      "showcase": "Showcase",
+      "runLocally": "Run locally"
     },
     "hero": {
       "badge": "Self-hosted · Invitation only",
       "title": "Issues, sprints and a wiki in one calm workspace.",
       "description": "Plan the work, write it down, and keep both in one place — on a server you control.",
       "secondaryCta": "See what is inside",
-      "inviteNote": "Invitation only. Ask a workspace owner for access."
+      "inviteNote": "Run it yourself, create your workspace, then invite your team."
     },
     "preview": {
       "pause": "Pause animations",
@@ -1603,11 +1604,11 @@
     "access": {
       "eyebrow": "Access",
       "title": "Invitation only, on purpose.",
-      "description": "No public signup. An owner invites you.",
+      "description": "No public signup. You create the first workspace; owners invite everyone else.",
       "steps": {
         "invite": {
-          "title": "Get an invite",
-          "body": "An owner emails you."
+          "title": "Get invited",
+          "body": "A workspace owner sends you an email invite."
         },
         "accept": {
           "title": "Accept it",
@@ -1625,16 +1626,19 @@
         "submit": "Sign in"
       }
     },
-    "requestAccess": {
-      "eyebrow": "Request access",
-      "title": "No invite yet? Ask for one.",
-      "description": "Tell us what you want to use it for, and we will send an invite if there is room.",
-      "button": "Email to request access",
-      "email": "kikuyarafi@gmail.com",
-      "subject": "Workspace access request"
+    "runLocally": {
+      "eyebrow": "Run it locally",
+      "title": "Run it on your own machine.",
+      "description": "Two lines clone the project and start the app in Docker, with its database, file storage and a local mail catcher.",
+      "commandLabel": "Terminal",
+      "copy": "Copy command",
+      "copied": "Copied",
+      "next": "Then open http://localhost:4000/login, sign in as you@example.test and read the six-digit code in Mailpit at http://localhost:11125.",
+      "docsCta": "Customize your setup",
+      "requirements": "Needs Docker with Compose v2, and Git."
     },
     "footer": {
-      "note": "{appName} · Access is by invitation only"
+      "note": "{appName} · Self-hosted, runs on your own machine"
     },
     "plan": {
       "eyebrow": "Planning",
@@ -3170,5 +3174,278 @@
     "merged": "Merged as duplicate",
     "snoozed": "Snoozed",
     "openIssues": "Issues"
+  },
+  "dockerDocs": {
+    "metadata": {
+      "title": "Run and customize with Docker",
+      "description": "How the Docker stack fits together and how to change it: services, ports, images, environment, data and updates."
+    },
+    "back": "Back to home",
+    "toc": "On this page",
+    "hero": {
+      "eyebrow": "Docs · Docker",
+      "title": "Run it with Docker, then make it yours.",
+      "intro": "This page covers the local quick start, a server deployment with a domain, and the settings you are most likely to change. The full guides on GitHub go deeper."
+    },
+    "sections": {
+      "stack": "The stack",
+      "quickstart": "Local quick start",
+      "server": "Server with a domain",
+      "images": "Ports, images and the landing page",
+      "env": "Environment variables",
+      "data": "Data and demo data",
+      "updates": "Migrations and updates",
+      "trouble": "Troubleshooting",
+      "more": "Full guides"
+    },
+    "stack": {
+      "intro": "One Compose project, named jira-wiki, runs these services. Every command on this page runs from the repository root.",
+      "items": {
+        "app": {
+          "name": "app",
+          "job": "The Next.js server (node server.js).",
+          "ports": "127.0.0.1:4000"
+        },
+        "worker": {
+          "name": "worker",
+          "job": "Background jobs (node worker.js): email, digests and sweeps.",
+          "ports": "None"
+        },
+        "caddy": {
+          "name": "caddy",
+          "job": "The only public entry point: HTTPS and security headers.",
+          "ports": "80 and 443"
+        },
+        "postgres": {
+          "name": "postgres",
+          "job": "The database (PostgreSQL 16).",
+          "ports": "Internal only (postgres:5432)"
+        },
+        "rustfs": {
+          "name": "rustfs",
+          "job": "S3-compatible storage for attachments.",
+          "ports": "Internal only (rustfs:9000)"
+        },
+        "mailpit": {
+          "name": "mailpit",
+          "job": "Catches outgoing email instead of sending it. Local profile only.",
+          "ports": "11025 (SMTP) and 11125 (web), on loopback"
+        }
+      },
+      "portsLabel": "Host ports",
+      "volumes": "Data lives in named volumes, so it survives a restart: pg_data, rustfs_data, caddy_data and caddy_config."
+    },
+    "quickstart": {
+      "intro": "The fastest way to try the app. You need Docker with Compose v2 and Git, and ports 80, 443, 4000, 55432, 9000, 9001, 11025 and 11125 free.",
+      "runLabel": "Start the local stack",
+      "steps": {
+        "run": "The script builds the image from your checkout, starts the whole stack with Mailpit, applies the migrations and creates a workspace owned by you@example.test. The first build is the slow part.",
+        "open": "Open http://localhost:4000/login and enter you@example.test.",
+        "code": "Read the six-digit sign-in code in Mailpit at http://localhost:11125."
+      },
+      "why": "Why not only dev-up.sh? It starts the containers, but a new database has no tables and no users, and the app never migrates itself. quickstart.sh adds those two steps. Set QUICKSTART_EMAIL to use a different owner address.",
+      "manageTitle": "Stop, restart and reset",
+      "stopLabel": "Stop, keeping your data",
+      "startLabel": "Start again (add --build after code changes)",
+      "resetLabel": "Delete the local database and attachments",
+      "resetWarning": "The last command deletes everything stored locally."
+    },
+    "server": {
+      "intro": "For a real deployment you need a Linux host with Docker and Compose v2, a domain whose A record points at it, and ports 80 and 443 free. Attachments are served from files.example.com, so that name needs a DNS record too.",
+      "steps": {
+        "files": {
+          "title": "Get the files",
+          "body": "You need the repository on the server even when you use the published image, because it holds the Compose files and the operator scripts."
+        },
+        "secrets": {
+          "title": "Create the two secret files",
+          "body": "secrets/pg_password is the database password. Postgres reads it only when the database volume is first created."
+        },
+        "env": {
+          "title": "Fill in .env.production",
+          "body": "Replace at least the values marked in the environment section below. Generate each secret with openssl rand -hex 32."
+        },
+        "image": {
+          "title": "Choose and fetch the image",
+          "body": "Define the command prefix once per shell, then pull the published image or build from your checkout."
+        },
+        "migrate": {
+          "title": "Start the data services and migrate",
+          "body": "Migrations run in a separate one-off container, so a bad migration cannot break a running server."
+        },
+        "workspace": {
+          "title": "Create the first workspace",
+          "body": "This creates the workspace and its owner, who signs in with an emailed code."
+        },
+        "start": {
+          "title": "Start the app and check it",
+          "body": "Caddy gets certificates automatically once both DNS names resolve to the host and port 80 is reachable."
+        }
+      },
+      "warning": "Never run docker compose down -v on a production host. The -v flag deletes the database and attachment volumes.",
+      "admin": "Optional but recommended: make the owner a system admin and set up two-factor sign-in. The steps are in the full Docker guide."
+    },
+    "images": {
+      "ports": {
+        "title": "Changing ports",
+        "body": "Host ports are the left side of each ports entry in docker/docker-compose.yml; the app is published as 127.0.0.1:4000:4000. Postgres and RustFS are published to your machine only by docker/dev-host-ports.yml (55432, 9000 and 9001), which the local quick start uses. If you change the address you open the app on, set APP_URL to match: it is used in sign-in and invite links."
+      },
+      "image": {
+        "title": "Published image or local build",
+        "body": "APP_IMAGE in .env.production selects the image for app and worker. The default, jira-wiki:dev, is built from your checkout. On a server, use a published tag such as ghcr.io/sar-dev/agile:v0.0.3: pin an immutable release tag, never latest."
+      },
+      "landing": {
+        "title": "The page at /",
+        "body": "Docker images build a minimal sign-in page at the root by default. Set LANDING_MODE=full at build time to ship the full marketing page instead."
+      }
+    },
+    "env": {
+      "intro": "Start from .env.example in both cases. Use .env when you run the app on your host with pnpm dev, and .env.production for Docker Compose. Do not mix them.",
+      "trapTitle": "Always pass --env-file .env.production on a server",
+      "trapBody": "The Compose file marks the env file as optional, so a missing file fails silently. The containers then fall back to code defaults that point at localhost inside the container, which shows up as database connection refused.",
+      "serverLabel": "On a server",
+      "rows": {
+        "database": {
+          "name": "DATABASE_URL",
+          "purpose": "The Postgres connection used by the app, worker, migrations and CLI.",
+          "server": "postgres://postgres:PASSWORD@postgres:5432/app, with the same password as secrets/pg_password."
+        },
+        "url": {
+          "name": "APP_URL",
+          "purpose": "The public address, used in sign-in and invite links. It must match the host and protocol.",
+          "server": "https://example.com"
+        },
+        "domain": {
+          "name": "DOMAIN",
+          "purpose": "The domain Caddy serves. It is read by Compose and is not in .env.example.",
+          "server": "example.com, matching APP_URL."
+        },
+        "secrets": {
+          "name": "AUTH_SECRET, TOTP_ENC_KEY, AI_ENC_KEY",
+          "purpose": "Sessions, stored two-factor secrets and saved AI keys.",
+          "server": "Fresh random values. Rotating them later invalidates codes, two-factor secrets and saved AI keys."
+        },
+        "smtp": {
+          "name": "SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM",
+          "purpose": "Outgoing email, including sign-in codes. The local quick start points these at Mailpit.",
+          "server": "Your mail provider, with SMTP_FROM on a domain you control."
+        },
+        "storage": {
+          "name": "RUSTFS_ENDPOINT",
+          "purpose": "Where the server reaches file storage inside Compose.",
+          "server": "http://rustfs:9000"
+        },
+        "publicStorage": {
+          "name": "RUSTFS_PUBLIC_ENDPOINT",
+          "purpose": "The address browsers use for uploads and downloads.",
+          "server": "https://files.example.com"
+        },
+        "keys": {
+          "name": "RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY",
+          "purpose": "Storage credentials. The rustfs service reads the same values.",
+          "server": "Strong, unique credentials."
+        },
+        "image": {
+          "name": "APP_IMAGE",
+          "purpose": "The image for app and worker.",
+          "server": "ghcr.io/sar-dev/agile with a release tag."
+        }
+      },
+      "note": "On a server, set NODE_ENV=production and leave TRUST_PROXY alone: Compose sets it for the app container because Caddy is the only way in."
+    },
+    "data": {
+      "volumes": {
+        "title": "Persisting data",
+        "body": "Postgres, attachments and Caddy certificates live in named volumes. down keeps them and down -v deletes them. The database password in secrets/pg_password is only applied when the volume is created, so changing the file later does not change the password."
+      },
+      "demo": {
+        "title": "Demo data",
+        "body": "To explore with sample content, run pnpm install, pnpm migrate and pnpm seed from a checkout on your own machine, while the local stack is up. It creates a demo workspace with one project, a wiki space and three users (owner@example.test, member@example.test and viewer@example.test), and it is safe to run again. The seed is not shipped in the app image."
+      },
+      "production": {
+        "title": "Never seed production",
+        "body": "The seed creates known example.test users. A production install gets its first workspace from the CLI command in the server steps."
+      }
+    },
+    "updates": {
+      "migrate": "Migrations never run when the app starts. After any image change, run node migrate.js yourself before starting the new app.",
+      "updateLabel": "Update to a new release",
+      "updateNote": "Back up first, pull the new tag, then set APP_IMAGE in .env.production before you migrate. Always start app and worker together so the worker is recreated too.",
+      "rollback": "To roll back, set APP_IMAGE to the previous tag and start app and worker again. Restore a backup only if a migration changed data destructively."
+    },
+    "trouble": {
+      "intro": "The failures people hit most often, and the usual fix.",
+      "items": {
+        "localhost": {
+          "symptom": "The app exits right away and the logs mention localhost:55432.",
+          "fix": ".env.production is missing, or DATABASE_URL still has the host-development value. Inside containers it must end in @postgres:5432, and every server command needs --env-file .env.production."
+        },
+        "password": {
+          "symptom": "Postgres is unhealthy with password authentication failed.",
+          "fix": "secrets/pg_password changed after the volume was created. Restore the original value, or start from scratch with down -v, which deletes the data."
+        },
+        "image": {
+          "symptom": "Image not found, or pull access denied.",
+          "fix": "APP_IMAGE is unset or the pull or build step was skipped. Check it with grep '^APP_IMAGE=' .env.production."
+        },
+        "port": {
+          "symptom": "Port is already allocated (80, 443 or 4000).",
+          "fix": "Another stack or service owns the port. The Compose project name is fixed, so two checkouts cannot run side by side unless you edit name: in the Compose file. Stop the other stack first."
+        },
+        "https": {
+          "symptom": "HTTPS errors, or the site is unreachable.",
+          "fix": "DNS for the domain and for files.example.com must point at the host, and port 80 must be reachable for the certificate challenge. DOMAIN must match APP_URL."
+        },
+        "attachments": {
+          "symptom": "Attachments fail with 403.",
+          "fix": "RUSTFS_PUBLIC_ENDPOINT is not https://files.example.com, or its DNS record is missing. Do not edit the Caddyfile to strip the path: that breaks S3 signatures."
+        },
+        "mail": {
+          "symptom": "Sign-in emails never arrive.",
+          "fix": "SMTP_* in .env.production is wrong. Send a test with node cli.js test-email --to you@example.com. Locally, read the code in Mailpit instead."
+        },
+        "worker": {
+          "symptom": "Mail and background jobs stop after an update.",
+          "fix": "The worker was not recreated. After changing APP_IMAGE, always start app and worker together."
+        },
+        "stale": {
+          "symptom": "People still see the old version after an update.",
+          "fix": "The installable app keeps the previous version until the next visit. See the installable app section of the runbook."
+        }
+      }
+    },
+    "more": {
+      "intro": "These guides live in the repository, on the develop branch. They are the source for this page.",
+      "links": {
+        "docker": {
+          "title": "Running with Docker",
+          "body": "Every step from zero to a running app, plus day-two operations."
+        },
+        "env": {
+          "title": "Environment variables",
+          "body": "Every variable, its default and which are secret."
+        },
+        "runbook": {
+          "title": "Runbook",
+          "body": "Releases, rollback, backups and restore, and migrating from Jira and Confluence."
+        }
+      },
+      "opensInGitHub": "Opens on GitHub"
+    },
+    "labels": {
+      "clone": "Clone the repository",
+      "createFiles": "Create the env file and the database secret",
+      "prefix": "Define the command prefix",
+      "pull": "Pull the published image",
+      "build": "Or build from your checkout",
+      "data": "Start the data services",
+      "migrate": "Apply migrations",
+      "workspace": "Create the workspace and its owner",
+      "start": "Start the app",
+      "verify": "Check it is healthy",
+      "demo": "Load the demo data",
+      "migrateOnly": "Apply migrations (explicit, never on app start)",
+      "trap": "The prefix every server command uses"
+    }
   }
 }

@@ -18,11 +18,12 @@ The sections follow the order you would normally review the app: language, publi
 
 ## Public marketing page (`/`)
 
-| Done | Surface                                       | Notes                                                                    |
-| ---- | --------------------------------------------- | ------------------------------------------------------------------------ |
-| [ ]  | Hero and board sketch                         | Signed-out visitor sees the overview; decorative sketch is `aria-hidden` |
-| [ ]  | Feature/shortcut/self-hosting/access sections | Anchors scroll within the page; no signup CTA anywhere                   |
-| [ ]  | Sign-in CTA                                   | Only `Sign in` (`/login`); signed-in visitors are redirected to `/w`     |
+| Done | Surface                                       | Notes                                                                                                 |
+| ---- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [ ]  | Hero and board sketch                         | Signed-out visitor sees the overview; decorative sketch is `aria-hidden`                              |
+| [ ]  | Feature/shortcut/self-hosting/access sections | Anchors scroll within the page; no signup CTA anywhere                                                |
+| [ ]  | Sign-in CTA                                   | Only `Sign in` (`/login`); signed-in visitors are redirected to `/w`                                  |
+| [ ]  | Run it locally                                | Copy button has a name and a visible copied state; link opens `/docs/docker` signed out; no `mailto:` |
 
 ## Board, list and shell
 
