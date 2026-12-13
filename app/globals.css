@@ -313,6 +313,78 @@
   animation: overlay-slide-out 120ms ease-in;
 }
 
+/* Marketing feature graphics (components/marketing/feature-graphics.tsx): slow loops on
+   transform only, decorative and aria-hidden. They are the one place motion runs longer
+   than 120ms; the reduced-motion block below collapses them to a single instant frame. */
+@keyframes feature-drag {
+  0%,
+  18% {
+    transform: none;
+  }
+  38%,
+  62% {
+    transform: translate(calc(100% + 0.5rem), calc(100% + 0.5rem)) rotate(2deg);
+  }
+  82%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes feature-swap-down {
+  0%,
+  25% {
+    transform: none;
+  }
+  45%,
+  70% {
+    transform: translateY(calc(100% + 0.375rem));
+  }
+  90%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes feature-swap-up {
+  0%,
+  25% {
+    transform: none;
+  }
+  45%,
+  70% {
+    transform: translateY(calc(-100% - 0.375rem));
+  }
+  90%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes feature-fill {
+  0%,
+  15% {
+    transform: scaleX(0.55);
+  }
+  55%,
+  80% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0.55);
+  }
+}
+
+@utility feature-drag {
+  animation: feature-drag 9s ease-in-out infinite;
+}
+@utility feature-swap-down {
+  animation: feature-swap-down 8s ease-in-out infinite;
+}
+@utility feature-swap-up {
+  animation: feature-swap-up 8s ease-in-out infinite;
+}
+@utility feature-fill {
+  animation: feature-fill 8s ease-in-out infinite;
+}
+
 /* Shared prose for wiki content: the page editor and the published view render
    through this one class so what you edit is exactly what readers see. Issue
    descriptions use it too (via EditorShell), keeping every TipTap surface alike.

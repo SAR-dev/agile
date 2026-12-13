@@ -5,7 +5,7 @@ import { BrandLink } from "@/components/shell/site-navbar";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./previews";
-import { Access, Container, Features, Keyboard, Plan, Platform, RequestAccess, SelfHosting } from "./sections";
+import { Access, Container, Features, Glance, Keyboard, Plan, Platform, RequestAccess, SelfHosting } from "./sections";
 
 function SiteHeader() {
   const t = useTranslations("landing");
@@ -114,10 +114,11 @@ export function LandingPage() {
       <SiteHeader />
       <main>
         <Hero />
+        <Glance />
         <Features />
+        <Keyboard />
         <Plan />
         <Platform />
-        <Keyboard />
         <SelfHosting />
         <Access />
         <RequestAccess />

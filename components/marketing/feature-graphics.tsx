@@ -1,100 +1,351 @@
+import {
+  Bell,
+  BookOpen,
+  ChevronRight,
+  Clock,
+  Eye,
+  FileText,
+  GripVertical,
+  Link as LinkIcon,
+  MessageSquare,
+  Monitor,
+  Paperclip,
+  Plus,
+  Search,
+  Smartphone,
+  Sparkles,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { UserAvatar } from "@/components/ui/avatar";
+import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
+import { Kbd } from "@/components/ui/kbd";
+import { Lozenge } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+
 /**
- * Decorative mini-graphics for the featured cards in the Features section.
- * Pure token-class blocks (status bars, skeleton lines): the surrounding copy
- * carries the meaning, so each graphic is `aria-hidden`.
+ * Decorative graphics for the Features section (bento cards and chips).
+ * They are small sketches of the real product built from Warm Paper tokens and
+ * existing components. The copy around them carries the meaning, so every graphic
+ * is `aria-hidden`. Motion is CSS only (see the `feature-*` utilities in
+ * `app/globals.css`) and the reduced-motion block there turns it all off.
  */
 
-/** Mini kanban columns with status bars and card blocks. */
+const FRAME = "relative overflow-hidden rounded-lg border border-border bg-muted p-3 md:min-h-48";
+const CHIP_FRAME = "flex h-14 items-center justify-center gap-2 rounded-md bg-muted px-3";
+
+type MiniCardData = { number: number; title: string; type: IssueType; assignee: string };
+
+function MiniCard({ card, className }: { card: MiniCardData; className?: string }) {
+  return (
+    <div className={cn("flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5", className)}>
+      <p className="line-clamp-1 text-xs font-medium">{card.title}</p>
+      <div className="flex items-center gap-1.5">
+        <TypeDot type={card.type} />
+        <IssueKey projectKey="DEMO" number={card.number} />
+        <span className="ml-auto">
+          <UserAvatar name={card.assignee} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** A dashed outline with the same size as `card`: the empty slot a dragged card leaves or lands in. */
+function Slot({ card }: { card: MiniCardData }) {
+  return <MiniCard card={card} className="border-dashed bg-transparent [&>*]:invisible" />;
+}
+
+const MOVING_CARD: MiniCardData = { number: 15, title: "Export the sprint report", type: "story", assignee: "Sam Lee" };
+
+const BOARD_COLUMNS: { status: "todo" | "in_progress" | "done"; bar: string; cards: MiniCardData[] }[] = [
+  {
+    status: "todo",
+    bar: "border-status-todo-bar",
+    cards: [{ number: 12, title: "Review invite email wording", type: "task", assignee: "Aiko Tanaka" }],
+  },
+  {
+    status: "in_progress",
+    bar: "border-status-progress-bar",
+    cards: [{ number: 8, title: "Drag and drop on the backlog", type: "story", assignee: "Priya Nair" }],
+  },
+  {
+    status: "done",
+    bar: "border-status-done-bar",
+    cards: [{ number: 4, title: "Connect the SMTP server", type: "task", assignee: "Sam Lee" }],
+  },
+];
+
+/** Three board columns; one card lifts out of To do and drops into In progress, on a slow loop. */
 export function BoardGraphic() {
-  const columns = [
-    { bar: "bg-status-todo-bar", cards: ["w-full", "w-4/5", "w-2/3"] },
-    { bar: "bg-status-progress-bar", cards: ["w-3/4", "w-full"] },
-    { bar: "bg-status-done-bar", cards: ["w-2/3", "w-3/4", "w-1/2"] },
-  ];
+  const te = useTranslations("enums");
   return (
-    <div aria-hidden="true" className="flex h-28 gap-2 rounded-lg border border-border bg-muted p-3">
-      {columns.map((col) => (
-        <div key={col.bar} className="flex flex-1 flex-col gap-2 rounded-md border border-border bg-card p-2">
-          <span className={`h-1.5 w-8 rounded-full ${col.bar}`} />
-          {col.cards.map((card) => (
-            <span key={card} className={`h-4 rounded bg-secondary ${card}`} />
-          ))}
-        </div>
-      ))}
+    <div aria-hidden="true" className={FRAME}>
+      <div className="grid h-full grid-cols-2 gap-2 sm:grid-cols-3">
+        {BOARD_COLUMNS.map((col) => (
+          <div
+            key={col.status}
+            className={cn("min-w-0 flex-col gap-2 border-t-[3px] pt-1.5", col.status === "done" ? "hidden sm:flex" : "flex", col.bar)}
+          >
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <span className="font-semibold">{te(`issueStatus.${col.status}`)}</span>
+            </div>
+            {col.status === "todo" ? (
+              <div className="relative">
+                <Slot card={MOVING_CARD} />
+                <MiniCard card={MOVING_CARD} className="feature-drag absolute inset-0 z-10 border-primary/40 shadow-sm" />
+              </div>
+            ) : null}
+            {col.cards.map((card) => (
+              <MiniCard key={card.number} card={card} />
+            ))}
+            {col.status === "in_progress" ? <Slot card={MOVING_CARD} /> : null}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-/** Backlog rows over a sprint progress bar. */
+const SPRINT_ROWS: { title: string; points: number; type: IssueType }[] = [
+  { title: "Drag and drop on the backlog", points: 5, type: "story" },
+  { title: "Retry failed attachment uploads", points: 2, type: "bug" },
+  { title: "Six-box code input", points: 3, type: "story" },
+];
+
+/** Sprint progress bar over backlog rows; the first two rows swap places as if reordered by drag. */
 export function SprintGraphic() {
-  const rows = [
-    { dot: "bg-status-progress-bar", line: "w-3/4", chip: "w-10" },
-    { dot: "bg-status-todo-bar", line: "w-1/2", chip: "w-8" },
-    { dot: "bg-status-done-bar", line: "w-2/3", chip: "w-12" },
-  ];
+  const t = useTranslations("landing");
   return (
-    <div aria-hidden="true" className="flex h-28 flex-col gap-2.5 rounded-lg border border-border bg-muted p-3">
-      {rows.map((row) => (
-        <div key={row.line} className="flex items-center gap-2">
-          <span className={`size-2 shrink-0 rounded-full ${row.dot}`} />
-          <span className={`h-2 rounded-full bg-border ${row.line}`} />
-          <span className={`ml-auto h-4 shrink-0 rounded-full border border-border bg-card ${row.chip}`} />
+    <div aria-hidden="true" className={cn(FRAME, "flex flex-col gap-3")}>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold">{t("preview.sprintName", { number: 4 })}</span>
+          <span className="text-muted-foreground">{t("plan.points", { done: 16, total: 24 })}</span>
         </div>
-      ))}
-      <div className="mt-auto flex flex-col gap-1.5">
         <div className="h-2 overflow-hidden rounded-full bg-border">
-          <div className="h-full w-2/3 rounded-full bg-primary" />
+          <div className="feature-fill h-full w-2/3 origin-left rounded-full bg-primary" />
         </div>
-        <div className="flex gap-2">
-          <span className="h-1.5 w-1/4 rounded-full bg-secondary" />
-          <span className="h-1.5 w-1/3 rounded-full bg-secondary" />
-        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {SPRINT_ROWS.map((row, index) => (
+          <div
+            key={row.title}
+            className={cn(
+              "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
+              index === 0 && "feature-swap-down z-10",
+              index === 1 && "feature-swap-up",
+            )}
+          >
+            <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
+            <TypeDot type={row.type} />
+            <span className="min-w-0 flex-1 truncate text-xs">{row.title}</span>
+            <Lozenge>{row.points}</Lozenge>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-/** Page tree beside a document sketch. */
+const WIKI_TREE: { title: string; depth: number; active?: boolean }[] = [
+  { title: "Handbook", depth: 0 },
+  { title: "Onboarding", depth: 1 },
+  { title: "Setup guide", depth: 2, active: true },
+  { title: "Releases", depth: 1 },
+];
+
+const WIKI_DEPTH = ["ml-0", "ml-3", "ml-6"] as const;
+const WIKI_VERSIONS = "v3 → v4";
+
+/** Page tree beside a page with an added and a removed line, a version tag and a comment. */
 export function WikiGraphic() {
-  const tree = ["w-full", "ml-3 w-4/5", "ml-6 w-3/5", "ml-3 w-2/3"];
-  const lines = ["w-full", "w-5/6", "w-2/3", "w-3/4"];
   return (
-    <div aria-hidden="true" className="flex h-28 gap-3 rounded-lg border border-border bg-muted p-3">
-      <div className="flex w-1/3 flex-col gap-2 pt-1">
-        {tree.map((line) => (
-          <span key={line} className={`h-2 rounded-full bg-border ${line}`} />
+    <div aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
+      <div className="flex w-[45%] shrink-0 flex-col gap-1 pt-0.5 sm:w-2/5">
+        {WIKI_TREE.map((page) => (
+          <div
+            key={page.title}
+            className={cn(
+              "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs",
+              WIKI_DEPTH[page.depth],
+              page.active ? "bg-primary-subtle font-semibold text-primary-strong" : "text-muted-foreground",
+            )}
+          >
+            <FileText className="size-3.5 shrink-0" />
+            <span className="truncate">{page.title}</span>
+          </div>
         ))}
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 rounded-md border border-border bg-card p-2.5">
-        <span className="h-2.5 w-1/2 rounded-full bg-primary-subtle" />
-        {lines.map((line) => (
-          <span key={line} className={`h-2 rounded-full bg-secondary ${line}`} />
-        ))}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-md border border-border bg-card p-3">
+        <div className="flex items-center gap-2">
+          <span className="h-2.5 w-1/3 rounded-full bg-foreground/80" />
+          <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
+            <Clock className="size-3.5" />
+            <Lozenge>{WIKI_VERSIONS}</Lozenge>
+          </span>
+        </div>
+        <span className="h-2 w-full rounded-full bg-secondary" />
+        <span className="h-2 w-5/6 rounded-full bg-secondary" />
+        <div className="flex items-center gap-2 rounded bg-danger-subtle px-1.5 py-1">
+          <span className="h-2 w-3/5 rounded-full bg-danger-strong/40" />
+        </div>
+        <div className="flex items-center gap-2 rounded bg-status-done-bg px-1.5 py-1">
+          <span className="h-2 w-4/5 animate-pulse rounded-full bg-status-done-bar" />
+          <MessageSquare className="ml-auto size-3.5 shrink-0 text-status-done-fg" />
+        </div>
+        <span className="h-2 w-2/3 rounded-full bg-secondary" />
       </div>
     </div>
   );
 }
 
-/** Search query bar over result rows. */
+const SEARCH_QUERY = "upload";
+const SEARCH_SHORTCUT = "⌘K";
+
+/** Command-palette sketch: a query being typed, one issue result and one wiki result. */
 export function SearchGraphic() {
-  const rows = [
-    { square: "bg-primary-subtle", line: "w-4/5" },
-    { square: "border border-border bg-card", line: "w-3/5" },
-    { square: "border border-border bg-card", line: "w-2/3" },
-  ];
   return (
-    <div aria-hidden="true" className="flex h-28 flex-col gap-2 rounded-lg border border-border bg-muted p-3">
-      <div className="flex h-7 items-center gap-2 rounded-md border border-border bg-card px-2.5">
-        <span className="size-2.5 shrink-0 rounded-full bg-primary" />
-        <span className="h-2 w-1/2 rounded-full bg-secondary" />
-        <span className="ml-auto h-3.5 w-8 shrink-0 rounded bg-primary-subtle" />
+    <div aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
+      <div className="flex h-8 items-center gap-2 rounded-md border border-primary/40 bg-card px-2.5">
+        <Search className="size-3.5 shrink-0 text-primary" />
+        <span className="font-mono text-xs">{SEARCH_QUERY}</span>
+        <span className="h-3.5 w-px animate-pulse bg-foreground" />
+        <Kbd className="ml-auto">{SEARCH_SHORTCUT}</Kbd>
       </div>
-      {rows.map((row) => (
-        <div key={row.line} className="flex items-center gap-2">
-          <span className={`size-4 shrink-0 rounded ${row.square}`} />
-          <span className={`h-2 rounded-full bg-border ${row.line}`} />
-        </div>
+      <div className="flex items-center gap-2 rounded-md bg-primary-subtle px-2.5 py-2">
+        <TypeDot type="bug" />
+        <IssueKey projectKey="DEMO" number={9} />
+        <span className="h-2 min-w-0 flex-1 rounded-full bg-primary/20" />
+      </div>
+      <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
+        <BookOpen className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="h-2 w-2/3 rounded-full bg-border" />
+      </div>
+      <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
+        <TypeDot type="story" />
+        <IssueKey projectKey="DEMO" number={11} />
+        <span className="h-2 w-1/2 rounded-full bg-border" />
+      </div>
+    </div>
+  );
+}
+
+const ISSUE_DETAIL_ICONS = [
+  { key: "attachment", icon: Paperclip },
+  { key: "comment", icon: MessageSquare },
+  { key: "link", icon: LinkIcon },
+  { key: "watcher", icon: Eye },
+] as const;
+
+/** Issue details: attachment, comment, link and watcher icons. */
+export function IssuesChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }) => (
+        <span key={key} className="flex size-7 items-center justify-center rounded-md border border-border bg-card">
+          <Icon className="size-3.5 text-muted-foreground" />
+        </span>
       ))}
+    </div>
+  );
+}
+
+/** A bell with an unread badge next to two message lines. */
+export function NotificationsChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <span className="relative flex size-8 items-center justify-center rounded-md border border-border bg-card">
+        <Bell className="size-4 text-muted-foreground" />
+        <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" />
+      </span>
+      <span className="flex w-1/2 flex-col gap-1.5">
+        <span className="h-1.5 w-full rounded-full bg-border" />
+        <span className="h-1.5 w-2/3 rounded-full bg-border" />
+      </span>
+    </div>
+  );
+}
+
+/** A custom status chain: To do, In progress, Done and a dashed slot to add one more. */
+export function ConfigureChipGraphic() {
+  return (
+    <div aria-hidden="true" className={cn(CHIP_FRAME, "gap-1")}>
+      {["bg-status-todo-bar", "bg-status-progress-bar", "bg-status-done-bar"].map((bar) => (
+        <span key={bar} className="flex items-center gap-1">
+          <span className={cn("h-2 w-4 rounded-full sm:w-6", bar)} />
+          <ChevronRight className="size-3 text-muted-foreground" />
+        </span>
+      ))}
+      <span className="flex size-5 items-center justify-center rounded-full border border-dashed border-border-strong">
+        <Plus className="size-3 text-muted-foreground" />
+      </span>
+    </div>
+  );
+}
+
+/** Velocity bars. */
+export function ReportsChipGraphic() {
+  return (
+    <div aria-hidden="true" className={cn(CHIP_FRAME, "items-end pt-2 pb-2")}>
+      {[38, 52, 44, 66, 58, 80].map((height) => (
+        <span key={height} className="w-4 rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+      ))}
+    </div>
+  );
+}
+
+const API_REQUEST = "GET /api/v1";
+const API_STATUS = "200";
+
+/** An API call and its status. */
+export function PlatformChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">{API_REQUEST}</span>
+      <Lozenge tone="done">{API_STATUS}</Lozenge>
+    </div>
+  );
+}
+
+/** A sparkle and a draft being written. */
+export function AiChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <Sparkles className="size-4 shrink-0 text-primary" />
+      <span className="flex w-1/2 flex-col gap-1.5">
+        <span className="h-1.5 w-full rounded-full bg-border" />
+        <span className="h-1.5 w-3/4 animate-pulse rounded-full bg-primary/30" />
+      </span>
+    </div>
+  );
+}
+
+const LANGUAGE_OPTIONS = ["EN", "日本語"] as const;
+
+/** A two-option language switch. */
+export function LanguagesChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <span className="flex gap-0.5 rounded-full border border-border bg-card p-0.5 text-[11px] font-medium">
+        {LANGUAGE_OPTIONS.map((label, index) => (
+          <span
+            key={label}
+            className={cn("rounded-full px-2.5 py-0.5", index === 0 ? "bg-primary-subtle text-primary-strong" : "text-muted-foreground")}
+          >
+            {label}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** A desktop and a phone. */
+export function InstallChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <Monitor className="size-6 text-muted-foreground" strokeWidth={1.5} />
+      <Smartphone className="size-5 text-primary" strokeWidth={1.5} />
     </div>
   );
 }

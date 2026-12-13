@@ -1511,56 +1511,56 @@
       "blocked": "ブロック中"
     },
     "features": {
-      "title": "小さなチームに必要なものが、ひとつの場所に。",
-      "description": "課題とWikiは、検索もメンバーも権限も共有します。",
+      "title": "計画も、ドキュメントも、ひとつの場所で。",
+      "description": "検索もメンバーも権限も、共通です。",
       "items": {
         "board": {
-          "title": "邪魔をしないボード",
-          "body": "独自のステータス間でカードをドラッグ。絞り込みも、その場での課題追加も。"
+          "title": "動かして整理するボード",
+          "body": "カードをドラッグしてステータスを移動。"
         },
         "backlog": {
           "title": "バックログとスプリント",
-          "body": "ドラッグで並べ替え、スプリントを開始・完了し、未完了の作業は次へ。"
+          "body": "ドラッグで並べ替えて、スプリントを開始。"
         },
         "wiki": {
-          "title": "作業の隣にあるWiki",
-          "body": "階層ページ、差分と復元ができる版履歴、インラインコメント。"
+          "title": "作業の隣のWiki",
+          "body": "階層ページ、版履歴、差分。"
         },
         "issues": {
-          "title": "大事な情報がそろう課題",
-          "body": "リッチな説明、添付ファイル、スレッドコメント、リンク、ウォッチャー。"
+          "title": "充実の課題",
+          "body": "添付、コメント、リンク、ウォッチャー。"
         },
         "search": {
-          "title": "両方を探せる検索",
-          "body": "課題とページをまたぐ全文検索。JQLライクな絞り込みにも対応。"
+          "title": "ひとつで探せる検索",
+          "body": "課題とページをまとめて検索。"
         },
         "notifications": {
-          "title": "行動につながる通知",
-          "body": "メンション、割り当て、返信、ステータス変更をアプリとメールで。"
+          "title": "通知",
+          "body": "メンション、割り当て、返信をアプリとメールで。"
         },
         "configure": {
           "title": "チームに合うワークフロー",
-          "body": "カスタムステータス、課題種別、プロジェクトごとのフィールド。コード変更は不要。"
+          "body": "ステータス、種別、フィールドを自由に設定。コード不要。"
         },
         "reports": {
-          "title": "ロードマップ、レポート、ダッシュボード",
-          "body": "リリースのタイムライン、ベロシティ、累積フロー、個人ダッシュボード。"
+          "title": "ロードマップとレポート",
+          "body": "リリース、ベロシティ、個人ダッシュボード。"
         },
         "platform": {
-          "title": "権限を尊重するAPI",
-          "body": "スコープ付きトークン、署名付きWebhook、ノーコード自動化。"
+          "title": "APIとWebhook",
+          "body": "スコープ付きトークン、署名付きWebhook、自動化。"
         },
         "ai": {
-          "title": "AI支援は、好きなサーバーで",
-          "body": "OpenAI互換のサーバーを接続して、下書きや要約を作成。"
+          "title": "好きなAIサーバーで",
+          "body": "OpenAI互換のサーバーを接続。"
         },
         "languages": {
           "title": "英語と日本語",
-          "body": "画面もメールも日付も、あなたの言語で。"
+          "body": "画面、メール、日付を両言語で。"
         },
         "installable": {
-          "title": "アプリのように使える",
-          "body": "パソコンやスマートフォンにインストール。あえてオンライン専用。"
+          "title": "アプリとして追加",
+          "body": "パソコンやスマートフォンに。あえてオンライン専用。"
         }
       }
     },
@@ -1578,12 +1578,12 @@
     "selfHosting": {
       "eyebrow": "セルフホスト",
       "title": "データはあなたのサーバーに。",
-      "description": "PostgreSQL、S3互換ストレージ、自前のメールサーバー。必要なのはこれだけです。",
+      "description": "PostgreSQL、S3互換ストレージ、自前のメールサーバー。",
       "items": {
-        "docker": "Docker Composeのひとつのスタックで完結。",
-        "search": "検索もPostgreSQL。追加のサービスは不要。",
-        "backups": "毎晩のデータベースダンプとファイル同期、復元手順つき。",
-        "edge": "公開する入口はひとつ。TLSとセキュリティヘッダーはCaddyが担当。"
+        "docker": "Docker Composeひとつで完結",
+        "search": "検索もPostgreSQLで完結",
+        "backups": "毎晩のバックアップと復元手順",
+        "edge": "入口はひとつ。TLSはCaddyが担当"
       },
       "diagram": {
         "browser": "ブラウザ",
@@ -1597,19 +1597,19 @@
     "access": {
       "eyebrow": "アクセス",
       "title": "意図的に、招待制。",
-      "description": "公開サインアップはありません。オーナーに招待された人だけが参加します。",
+      "description": "公開サインアップはありません。オーナーが招待します。",
       "steps": {
         "invite": {
           "title": "招待を受け取る",
-          "body": "オーナーがメールで招待を送ります。"
+          "body": "オーナーがメールで送ります。"
         },
         "accept": {
           "title": "招待を承認する",
-          "body": "メールアドレスを確認して、名前を入力。"
+          "body": "確認して、名前を入力。"
         },
         "signIn": {
           "title": "サインインする",
-          "body": "メールで届く6桁のコードを入力します。"
+          "body": "メールのコードを入力。"
         }
       },
       "securityNote": "メールのコード、任意の二要素認証、セッション管理、システム管理者向けの画面。",
@@ -1651,17 +1651,23 @@
       "title": "周辺ツールと連携できます。",
       "description": "画面でできることは、スクリプトやサービスからも。",
       "items": {
-        "api": "REST API v1。OpenAPIドキュメントはルートから自動生成。",
-        "tokens": "ワークスペース単位のトークン。読み取り専用または読み書き、即時取り消し可能。",
-        "webhooks": "署名付きWebhook。リトライと配信ログつき。",
-        "automations": "ノーコードルール: フィールド設定、割り当て、コメント、Webhook呼び出し。",
-        "integrations": "GitHub、GitLab、Gitea、Forgejoの開発リンク。Slack、Discord、Teamsへの通知。"
+        "api": "REST API v1(OpenAPI対応)",
+        "tokens": "スコープ付きで即時取り消せるトークン",
+        "webhooks": "署名付きWebhookと配信ログ",
+        "automations": "ノーコードの自動化ルール",
+        "integrations": "GitHub、GitLab、Slack、Discord、Teams"
       },
       "codeRequest": "curl -H \"Authorization: Bearer agt_…\" \"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/issues?open=1\"",
       "codeResponse": "\"key\": \"ENG-42\", \"status\": \"in_progress\", \"priority\": \"high\"",
       "ruleWhen": "課題が作成されたとき",
       "ruleCondition": "type = bug",
       "ruleThen": "優先度を「高」に設定"
+    },
+    "glance": {
+      "docker": "Dockerひとつで構築",
+      "languages": "英語と日本語",
+      "invite": "招待制",
+      "api": "REST API"
     }
   },
   "workspaces": {

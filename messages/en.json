@@ -1511,56 +1511,56 @@
       "blocked": "Blocked"
     },
     "features": {
-      "title": "Everything a small team needs, in one place.",
-      "description": "Issues and wiki share one search, one team and one permission model.",
+      "title": "Plan, write and ship in one place.",
+      "description": "One search, one team, one set of permissions.",
       "items": {
         "board": {
-          "title": "A board that stays out of the way",
-          "body": "Drag cards between your own statuses, filter the view, and add issues inline."
+          "title": "Boards that move",
+          "body": "Drag cards between your own statuses."
         },
         "backlog": {
           "title": "Backlog and sprints",
-          "body": "Reorder by dragging, start and complete sprints, and carry unfinished work forward."
+          "body": "Reorder by dragging, then start the sprint."
         },
         "wiki": {
           "title": "A wiki next to the work",
-          "body": "Nested pages, version history with diff and restore, and inline comments."
+          "body": "Nested pages, version history and diffs."
         },
         "issues": {
-          "title": "Issues with the details that matter",
-          "body": "Rich descriptions, attachments, threaded comments, links and watchers."
+          "title": "Rich issues",
+          "body": "Attachments, comments, links and watchers."
         },
         "search": {
-          "title": "Search that finds both",
-          "body": "One full-text search across issues and pages, with JQL-lite filters."
+          "title": "One search for both",
+          "body": "Issues and pages, found together."
         },
         "notifications": {
-          "title": "Notifications you can act on",
-          "body": "Mentions, assignments, replies and status changes, in-app and by email."
+          "title": "Notifications",
+          "body": "Mentions, assignments and replies, in-app and by email."
         },
         "configure": {
-          "title": "Workflows that fit your team",
-          "body": "Custom statuses, issue types and per-project fields. No code changes."
+          "title": "Your own workflow",
+          "body": "Custom statuses, types and fields. No code."
         },
         "reports": {
-          "title": "Roadmaps, reports and a dashboard",
-          "body": "Release timelines, velocity, cumulative flow and a personal dashboard."
+          "title": "Roadmaps and reports",
+          "body": "Releases, velocity and a personal dashboard."
         },
         "platform": {
-          "title": "An API that respects permissions",
-          "body": "Scoped tokens, signed webhooks and no-code automations."
+          "title": "API and webhooks",
+          "body": "Scoped tokens, signed webhooks and automations."
         },
         "ai": {
-          "title": "AI help, your choice of server",
-          "body": "Bring your own OpenAI-compatible server to draft and summarise."
+          "title": "Bring your own AI",
+          "body": "Connect any OpenAI-compatible server."
         },
         "languages": {
           "title": "English and Japanese",
-          "body": "The whole interface, emails and dates, in your language."
+          "body": "Interface, emails and dates in both."
         },
         "installable": {
-          "title": "Works like an app",
-          "body": "Install it on a computer or phone. Online only, by design."
+          "title": "Install as an app",
+          "body": "On a computer or phone. Online only, by design."
         }
       }
     },
@@ -1578,12 +1578,12 @@
     "selfHosting": {
       "eyebrow": "Self-hosting",
       "title": "Your data stays on your server.",
-      "description": "PostgreSQL, S3-compatible storage and your own mail server. That is the whole stack.",
+      "description": "PostgreSQL, S3-compatible storage and your own mail server.",
       "items": {
-        "docker": "One Docker Compose stack runs it all.",
-        "search": "Search runs in PostgreSQL, with no extra service.",
-        "backups": "Nightly database dumps and file sync, plus a documented restore.",
-        "edge": "One public entry point. Caddy handles TLS and security headers."
+        "docker": "One Docker Compose stack",
+        "search": "Search runs in PostgreSQL",
+        "backups": "Nightly backups, documented restore",
+        "edge": "One entry point, TLS by Caddy"
       },
       "diagram": {
         "browser": "Browser",
@@ -1597,19 +1597,19 @@
     "access": {
       "eyebrow": "Access",
       "title": "Invitation only, on purpose.",
-      "description": "No public signup. A workspace owner invites you, and that is it.",
+      "description": "No public signup. An owner invites you.",
       "steps": {
         "invite": {
           "title": "Get an invite",
-          "body": "An owner sends one to your email."
+          "body": "An owner emails you."
         },
         "accept": {
           "title": "Accept it",
-          "body": "Confirm your email and choose a name."
+          "body": "Confirm and pick a name."
         },
         "signIn": {
           "title": "Sign in",
-          "body": "Enter the six-digit code we email you."
+          "body": "Enter the emailed code."
         }
       },
       "securityNote": "Email codes, optional 2FA, session control and a system admin area.",
@@ -1651,17 +1651,23 @@
       "title": "Connect the tools around it.",
       "description": "What the interface can do, your scripts and services can do too.",
       "items": {
-        "api": "REST API v1, with an OpenAPI document generated from the routes.",
-        "tokens": "Workspace-scoped tokens with read or read-write scopes, revocable instantly.",
-        "webhooks": "Signed webhooks with retries and a visible delivery log.",
-        "automations": "No-code rules: set fields, assign, comment or call a webhook.",
-        "integrations": "GitHub, GitLab, Gitea and Forgejo dev links; Slack, Discord and Teams notifications."
+        "api": "REST API v1 with OpenAPI",
+        "tokens": "Scoped, revocable tokens",
+        "webhooks": "Signed webhooks with delivery log",
+        "automations": "No-code automation rules",
+        "integrations": "GitHub, GitLab, Slack, Discord, Teams"
       },
       "codeRequest": "curl -H \"Authorization: Bearer agt_…\" \"https://agile.example.com/api/v1/workspaces/acme/projects/ENG/issues?open=1\"",
       "codeResponse": "\"key\": \"ENG-42\", \"status\": \"in_progress\", \"priority\": \"high\"",
       "ruleWhen": "When an issue is created",
       "ruleCondition": "type = bug",
       "ruleThen": "Set priority to High"
+    },
+    "glance": {
+      "docker": "One Docker stack",
+      "languages": "English and Japanese",
+      "invite": "Invitation only",
+      "api": "REST API"
     }
   },
   "workspaces": {
