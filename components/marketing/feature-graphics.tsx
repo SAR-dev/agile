@@ -43,6 +43,8 @@ type SampleKey =
   | "setupGuide"
   | "releases"
   | "uploadLimits"
+  | "darkLinks"
+  | "searchRank"
   | "searchQuery";
 
 const FRAME = "relative overflow-hidden rounded-lg border border-border bg-muted p-3 md:min-h-48";
@@ -203,6 +205,44 @@ export function BurndownGraphic() {
           />
         </svg>
       </div>
+    </div>
+  );
+}
+
+const TRIAGE_ROWS = [
+  { titleKey: "retryUploads", type: "bug" },
+  { titleKey: "darkLinks", type: "bug" },
+  { titleKey: "searchRank", type: "story" },
+] as const;
+
+/** Incoming issues wait in a queue; a person accepts the first one. */
+export function TriageGraphic() {
+  const t = useTranslations("landing");
+  const { ref, step } = useStory(2, 800);
+  return (
+    <div ref={ref} aria-hidden="true" className={cn(FRAME, "flex flex-col gap-1.5")}>
+      {TRIAGE_ROWS.map(({ titleKey, type }, index) => (
+        <div
+          key={titleKey}
+          className={cn(
+            "flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2 transition-colors duration-500",
+            index === 0 && step === 2 && "border-status-done-bar bg-status-done-bg",
+          )}
+        >
+          <TypeDot type={type} />
+          <span className="min-w-0 flex-1 truncate text-xs">{t(`sample.${titleKey}`)}</span>
+          {index === 0 ? (
+            <span
+              className={cn(
+                "shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium transition-colors",
+                step === 1 && "border-primary bg-primary text-primary-foreground",
+              )}
+            >
+              {t(step === 2 ? "triage.accepted" : "triage.accept")}
+            </span>
+          ) : null}
+        </div>
+      ))}
     </div>
   );
 }

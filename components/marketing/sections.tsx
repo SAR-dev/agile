@@ -4,6 +4,7 @@ import {
   Container as ContainerIcon,
   DatabaseBackup,
   Gauge,
+  Inbox,
   KanbanSquare,
   KeyRound,
   Languages,
@@ -33,6 +34,7 @@ import {
   ReportsChipGraphic,
   SearchGraphic,
   SprintGraphic,
+  TriageGraphic,
 } from "./feature-graphics";
 import { PlanPreview, PlatformPreview, StackPreview } from "./previews";
 import { RUN_LINES } from "./run-commands";
@@ -65,14 +67,15 @@ export function SectionHeading({
 
 type IconComponent = React.ComponentType<{ className?: string }>;
 
-type FeatureKey = "board" | "backlog" | "burndown" | "search" | "issues" | "notifications" | "reports" | "configure";
+type FeatureKey = "board" | "backlog" | "burndown" | "triage" | "search" | "issues" | "notifications" | "reports" | "configure";
 
 /** Bento cards: a large sketch of the real product above a short title and one line. Widths are columns of a 6-column grid. */
 const FEATURED_FEATURES: { icon: IconComponent; key: FeatureKey; graphic: React.ComponentType; className: string }[] = [
   { icon: KanbanSquare, key: "board", graphic: BoardGraphic, className: "md:col-span-2 lg:col-span-4" },
   { icon: Search, key: "search", graphic: SearchGraphic, className: "lg:col-span-2" },
   { icon: ListTodo, key: "backlog", graphic: SprintGraphic, className: "lg:col-span-2" },
-  { icon: TrendingDown, key: "burndown", graphic: BurndownGraphic, className: "md:col-span-2 lg:col-span-4" },
+  { icon: TrendingDown, key: "burndown", graphic: BurndownGraphic, className: "lg:col-span-2" },
+  { icon: Inbox, key: "triage", graphic: TriageGraphic, className: "lg:col-span-2" },
 ];
 
 /** Chips: a tiny graphic and a short title. The one-line description stays available to assistive tech. */
