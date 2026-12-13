@@ -169,7 +169,7 @@ jobs:
           test -x "$RUNNER_TEMP/deploy-extract/scripts/backup.sh"
           # The standalone server binds to $HOSTNAME; with host networking that is
           # the runner's hostname, not loopback, so pin it for the curl checks.
-          docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 -e HOSTNAME=127.0.0.1 -e AUTH_SECRET=ci-only-auth-secret-0123456789abcdef -e TOTP_ENC_KEY=ci-only-totp-encryption-key-0123456789 -e AI_ENC_KEY=ci-only-ai-encryption-key-0123456789abcdef -e JOB_SECRET=ci-only-job-secret-0123456789abcdef "$IMAGE"
+          docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 -e HOSTNAME=127.0.0.1 -e AUTH_SECRET=ci-only-auth-secret-0123456789abcdef -e TOTP_ENC_KEY=ci-only-totp-encryption-key-0123456789 -e AI_ENC_KEY=ci-only-ai-encryption-key-0123456789abcdef -e JOB_SECRET=ci-only-job-secret-0123456789abcdef -e RUSTFS_ACCESS_KEY=ci-rustfs-access-key -e RUSTFS_SECRET_KEY=ci-rustfs-secret-key-0123456789 "$IMAGE"
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:4000/api/health; then echo; break; fi
             if [ "$i" = 30 ]; then echo "App did not become healthy" >&2; exit 1; fi
@@ -303,6 +303,10 @@ jobs:
       AUTH_SECRET: "ci-only-auth-secret-0123456789abcdef"
       TOTP_ENC_KEY: "ci-only-totp-encryption-key-0123456789"
       JOB_SECRET: "ci-only-job-secret-0123456789abcdef"
+      # E2E drives the mock AI server on this same production build.
+      ALLOW_MOCK_API: "1"
+      RUSTFS_ACCESS_KEY: "ci-rustfs-access-key"
+      RUSTFS_SECRET_KEY: "ci-rustfs-secret-key-0123456789"
       PORT: "4000"
       E2E_LOAD: "1"
     steps:
@@ -359,9 +363,6 @@ jobs:
         run: pnpm build
 
       - name: Start app and worker
-        env:
-          # E2E drives the mock AI server on this same production build.
-          ALLOW_MOCK_API: "1"
         run: |
           nohup pnpm start > /tmp/agile-app.log 2>&1 &
           nohup pnpm worker > /tmp/agile-worker.log 2>&1 &
@@ -440,6 +441,10 @@ jobs:
       AUTH_SECRET: "ci-only-auth-secret-0123456789abcdef"
       TOTP_ENC_KEY: "ci-only-totp-encryption-key-0123456789"
       JOB_SECRET: "ci-only-job-secret-0123456789abcdef"
+      # E2E drives the mock AI server on this same production build.
+      ALLOW_MOCK_API: "1"
+      RUSTFS_ACCESS_KEY: "ci-rustfs-access-key"
+      RUSTFS_SECRET_KEY: "ci-rustfs-secret-key-0123456789"
       PORT: "4000"
       E2E_FIREFOX: "1"
     steps:

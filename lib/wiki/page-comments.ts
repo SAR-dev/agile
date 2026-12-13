@@ -3,15 +3,16 @@ import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { users } from "@/db/schema/identity";
 import { mentions } from "@/db/schema/notifications";
-import { pageComments } from "@/db/schema/wiki";
+import { pageComments, pagePermissions, spaceMembers } from "@/db/schema/wiki";
+import { memberships } from "@/db/schema/workspaces";
 import { diffMentions, parseMentions } from "@/lib/comments/mentions";
 import { one } from "@/lib/db/one";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
-import type { Ctx } from "@/lib/permissions/can";
+import type { Ctx, SpaceAccess, WorkspaceRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import type { PageCommentInput } from "./schemas";
-import { loadSpace, pageWithSpace, spaceByKey } from "./shared";
+import { loadSpace, pageAccessOf, pageWithSpace, spaceByKey } from "./shared";
 import type { PageCommentView } from "./types";
 import { pageWatcherIds } from "./watch";
 
@@ -109,6 +110,59 @@ export async function listPageComments(ctx: Ctx, workspaceId: string, spaceKey: 
   return roots;
 }
 
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Subset of mentioned users who can actually view this page. Mentions must
+ * never notify (or email excerpts to) users without page access, mirroring
+ * the project-visibility filter on issue comments.
+ */
+async function viewableMentions(
+  workspaceId: string,
+  space: { id: string; defaultAccess: SpaceAccess },
+  page: { id: string; inheritSpaceAccess: boolean },
+  mentioned: string[],
+  executor: Executor = db,
+): Promise<string[]> {
+  if (mentioned.length === 0) return mentioned;
+  const [memberRows, spaceRows, grantRows] = await Promise.all([
+    executor
+      .select({ userId: memberships.userId, role: memberships.role })
+      .from(memberships)
+      .where(and(eq(memberships.workspaceId, workspaceId), inArray(memberships.userId, mentioned))),
+    executor
+      .select({ userId: spaceMembers.userId, access: spaceMembers.access })
+      .from(spaceMembers)
+      .where(and(eq(spaceMembers.spaceId, space.id), inArray(spaceMembers.userId, mentioned))),
+    executor
+      .select({ userId: pagePermissions.userId, access: pagePermissions.access })
+      .from(pagePermissions)
+      .where(and(eq(pagePermissions.pageId, page.id), inArray(pagePermissions.userId, mentioned))),
+  ]);
+  const roleByUser = new Map(memberRows.map((row) => [row.userId, row.role]));
+  const spaceAccessByUser = new Map(spaceRows.map((row) => [row.userId, row.access]));
+  const grantByUser = new Map(grantRows.map((row) => [row.userId, row.access]));
+  return mentioned.filter((userId) => {
+    const role = roleByUser.get(userId) as WorkspaceRole | undefined;
+    if (!role) return false;
+    const shim: Ctx = {
+      userId,
+      memberships: new Map([[workspaceId, role]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
+    return (
+      pageAccessOf(shim, workspaceId, {
+        space,
+        memberAccess: spaceAccessByUser.get(userId) ?? null,
+        inheritSpaceAccess: page.inheritSpaceAccess,
+        grantAccess: grantByUser.get(userId) ?? null,
+      }) !== "none"
+    );
+  });
+}
+
 export async function addPageComment(
   ctx: Ctx,
   workspaceId: string,
@@ -117,7 +171,13 @@ export async function addPageComment(
   input: PageCommentInput,
 ): Promise<PageCommentView> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
-  const mentioned = (await parseMentions(input.bodyText, workspaceId)).filter((id) => id !== ctx.userId);
+  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey);
+  const mentioned = await viewableMentions(
+    workspaceId,
+    space,
+    page,
+    (await parseMentions(input.bodyText, workspaceId)).filter((id) => id !== ctx.userId),
+  );
   const written = await db.transaction(async (tx) => {
     let parentAuthor: string | null = null;
     if (input.parentCommentId) {
@@ -179,14 +239,10 @@ export async function addPageComment(
     notices.push({ userId: written.parentAuthor, type: "replied" });
   }
   if (page.createdBy !== ctx.userId && !notified.has(page.createdBy)) notices.push({ userId: page.createdBy, type: "page_commented" });
-  // Watchers (C3/F9) join the same deduped fan-out.
-  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
-  if (space) {
-    for (const userId of await pageWatcherIds(workspaceId, space, page)) {
-      if (notified.has(userId)) continue;
-      notified.add(userId);
-      notices.push({ userId, type: "page_commented" });
-    }
+  for (const userId of await pageWatcherIds(workspaceId, space, page)) {
+    if (notified.has(userId)) continue;
+    notified.add(userId);
+    notices.push({ userId, type: "page_commented" });
   }
   await Promise.all(
     notices.map((notice) =>
@@ -215,6 +271,7 @@ export async function updatePageComment(
   input: { bodyText: string; bodyJson: Record<string, unknown> | null },
 ): Promise<PageCommentView> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
+  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey);
   const current = await pageCommentInPage(page.id, commentId);
   if (current.authorId !== ctx.userId) throw new ForbiddenError("Only the author can edit this comment");
   const mentioned = (await parseMentions(input.bodyText, workspaceId)).filter((id) => id !== ctx.userId);
@@ -223,17 +280,21 @@ export async function updatePageComment(
     const previous = (await tx.select({ userId: mentions.userId }).from(mentions).where(scope)).map((row) => row.userId);
     const diff = diffMentions(previous, mentioned);
     if (diff.removed.length > 0) await tx.delete(mentions).where(and(scope, inArray(mentions.userId, diff.removed)));
+    let visibleAdded: string[] = [];
     if (diff.added.length > 0) {
-      await tx
-        .insert(mentions)
-        .values(diff.added.map((userId) => ({ sourceType: "page_comment" as const, sourceId: commentId, userId })))
-        .onConflictDoNothing();
+      visibleAdded = await viewableMentions(workspaceId, space, page, diff.added, tx);
+      if (visibleAdded.length > 0) {
+        await tx
+          .insert(mentions)
+          .values(visibleAdded.map((userId) => ({ sourceType: "page_comment" as const, sourceId: commentId, userId })))
+          .onConflictDoNothing();
+      }
     }
     await tx
       .update(pageComments)
       .set({ bodyText: input.bodyText, bodyJson: input.bodyJson ?? { type: "doc" }, editedAt: now() })
       .where(eq(pageComments.id, commentId));
-    return diff.added;
+    return visibleAdded;
   });
   await Promise.all(
     added.map((userId) =>

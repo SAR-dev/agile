@@ -57,6 +57,12 @@ services:
   worker:
     image: ${APP_IMAGE:-jira-wiki:dev}
     command: ["node", "worker.js"]
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/worker-heartbeat -mmin -2 2>/dev/null | grep -q ."]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     env_file:
       - path: ../.env.production
         required: false
@@ -92,8 +98,8 @@ services:
     image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     command: server /data
     environment:
-      RUSTFS_ROOT_USER: ${RUSTFS_ACCESS_KEY:-dev}
-      RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY:-dev-secret-change-me}
+      RUSTFS_ROOT_USER: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY must be set in .env.production (see docs/env.md)}
+      RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY must be set in .env.production (see docs/env.md)}
     volumes:
       - rustfs_data:/data
     healthcheck:

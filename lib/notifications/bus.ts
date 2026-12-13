@@ -63,7 +63,7 @@ export async function enqueueEmail(data: EmailJobData): Promise<boolean> {
       }
       return sent;
     }
-    await sendJob("email.send", data);
+    await sendJob("email.send", data, { retryLimit: 5, retryDelay: 60, retryBackoff: true, expireInSeconds: 120 });
     return true;
   } catch (error) {
     logger.error({ err: error, notificationId: data.notificationId }, "could not queue notification email");

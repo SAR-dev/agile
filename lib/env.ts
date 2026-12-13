@@ -114,6 +114,9 @@ if (parsed.data.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-p
     ["AUTH_SECRET", parsed.data.AUTH_SECRET === DEV_AUTH_SECRET],
     ["TOTP_ENC_KEY", parsed.data.TOTP_ENC_KEY === DEV_TOTP_ENC_KEY],
     ["AI_ENC_KEY", parsed.data.AI_ENC_KEY === DEV_AI_ENC_KEY],
+    ["JOB_SECRET", parsed.data.JOB_SECRET === DEV_JOB_SECRET],
+    ["RUSTFS_ACCESS_KEY", parsed.data.RUSTFS_ACCESS_KEY === "dev"],
+    ["RUSTFS_SECRET_KEY", parsed.data.RUSTFS_SECRET_KEY === "dev-secret-change-me"],
   ]
     .filter(([, isDefault]) => isDefault)
     .map(([name]) => name);

@@ -3,6 +3,7 @@
 require("dotenv").config();
 
 const crypto = require("node:crypto");
+const fs = require("node:fs");
 const dns = require("node:dns/promises");
 const net = require("node:net");
 const nodemailer = require("nodemailer");
@@ -122,6 +123,14 @@ function totpEncKey() {
     );
   }
   return key || DEV_TOTP_ENC_KEY;
+}
+
+/** Storage credentials must not be the published dev defaults in production. */
+function assertStorageSecret() {
+  const key = process.env.RUSTFS_SECRET_KEY;
+  if (isProduction() && (!key || key === "dev-secret-change-me")) {
+    throw new Error("RUSTFS_SECRET_KEY must be set to a real secret in production (see docs/env.md)");
+  }
 }
 
 /** POSTs each job to an internal /api/jobs/* route in the app process. */
@@ -391,6 +400,7 @@ function chatBody(target, event, data) {
 // </chat-format>
 
 async function handleWebhookDeliver(jobs) {
+  let pendingFailure = null;
   for (const job of jobs) {
     const deliveryId = job.data && typeof job.data === "object" ? job.data.deliveryId : null;
     if (typeof deliveryId !== "string" || !/^[0-9a-f-]{36}$/i.test(deliveryId)) {
@@ -413,7 +423,10 @@ async function handleWebhookDeliver(jobs) {
         statusCode,
         String(message).slice(0, 500),
       ]);
-      if (status === "pending") throw new Error(message);
+      // Do not throw here: one bad delivery must not abort the rest of the
+      // batch. The first still-pending failure is rethrown after the loop
+      // so pg-boss retries the batch (settled rows are skipped on retry).
+      if (status === "pending" && !pendingFailure) pendingFailure = new Error(message);
     };
     let target;
     try {
@@ -432,9 +445,12 @@ async function handleWebhookDeliver(jobs) {
           createdAt: new Date(row.created_at).toISOString(),
           data: row.payload,
         });
-    const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
     let response;
     try {
+      // Decryption inside the try: an undecryptable secret (e.g. after key
+      // rotation) must settle through fail() like any other delivery
+      // failure, not strand the row pending forever.
+      const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
       response = await postWebhookPinned(target, body, {
         "x-agile-event": row.event,
         "x-agile-delivery": deliveryId,
@@ -454,6 +470,16 @@ async function handleWebhookDeliver(jobs) {
       await fail(`HTTP ${response.status}`, response.status);
     }
   }
+  if (pendingFailure) throw pendingFailure;
+}
+
+/**
+ * Replay pending notification emails whose original email.send job died
+ * (SMTP outage longer than the queue retries). Without this hourly pass
+ * those rows would stay email_pending forever in boss deployments.
+ */
+async function handleEmailCatchup(jobs) {
+  await postJobRoute("/api/jobs/email-catchup", "email.catchup", "notification email catch-up done", jobs);
 }
 
 /** Due-date automations run in the app (lib/automations/due-scan.ts) via its internal route. */
@@ -497,6 +523,7 @@ async function main() {
   // job at runtime (jobSecret/totpEncKey throw with guidance; see above).
   jobSecret();
   totpEncKey();
+  assertStorageSecret();
   boss.on("error", (error) => logger.error({ err: error }, "queue error"));
   await boss.start();
   // schedule() requires the queues to exist; create them explicitly so the
@@ -507,11 +534,13 @@ async function main() {
   await boss.createQueue("cleanup.attachments");
   await boss.createQueue("notification.digest");
   await boss.createQueue("webhook.deliver");
+  await boss.createQueue("email.catchup");
   await boss.createQueue("automation.due_scan");
   await boss.createQueue("automation.schedule");
   await boss.createQueue("sprint.cycles");
   await ensureBucket();
   await boss.work("email.send", handleEmail);
+  await boss.work("email.catchup", handleEmailCatchup);
   await boss.work("cleanup.expired", handleCleanup);
   await boss.work("cleanup.attachments", handleOrphanAttachments);
   await boss.work("notification.digest", handleDigest);
@@ -522,6 +551,12 @@ async function main() {
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
   await boss.schedule("notification.digest", "0 * * * *", {}, { tz: "UTC" });
+  await boss.schedule("email.catchup", "0 * * * *", {}, { tz: "UTC" });
+  // Heartbeat for the Compose healthcheck: touched every 30s once ready;
+  // a wedged worker stops touching it and the healthcheck goes red.
+  const heartbeat = () => fs.writeFileSync("/tmp/worker-heartbeat", String(Date.now()));
+  heartbeat();
+  setInterval(heartbeat, 30_000);
   await boss.schedule("automation.due_scan", "30 7 * * *", {}, { tz: "UTC" });
   await boss.schedule("automation.schedule", "5 * * * *", {}, { tz: "UTC" });
   await boss.schedule("sprint.cycles", "15 5 * * *", {}, { tz: "UTC" });
@@ -534,6 +569,7 @@ module.exports = {
   handleCleanup,
   handleOrphanAttachments,
   handleWebhookDeliver,
+  handleEmailCatchup,
   handleAutomationDue,
   handleAutomationSchedule,
   handleSprintCycles,
@@ -544,11 +580,20 @@ module.exports = {
   jobSecret,
   totpEncKey,
   postJobRoute,
+  assertStorageSecret,
 };
 
 if (require.main === module) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.error({ err: error }, "worker startup failed");
-    process.exitCode = 1;
+    // Hard-exit instead of lingering half-started: pools/sockets can hold
+    // the event loop open, which would leave a zombie "running" worker.
+    try {
+      await boss.stop({ graceful: true, timeout: 5000 });
+    } catch {}
+    try {
+      await pool.end();
+    } catch {}
+    process.exit(1);
   });
 }
