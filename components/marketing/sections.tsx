@@ -143,7 +143,9 @@ export function Glance() {
         <ul className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
           {GLANCE.map(({ icon: Icon, key }, i) => (
             <li key={key} style={{ animationDelay: `${i * 90}ms` }} className="reveal-rise flex items-center gap-2 text-sm font-medium">
-              <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="feature-bob inline-flex shrink-0" style={{ animationDelay: `${i * 350}ms` }}>
+                <Icon className="size-4 text-primary" aria-hidden="true" />
+              </span>
               {t(`glance.${key}`)}
             </li>
           ))}

@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { CSSProperties } from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, type IssueType, TypeDot } from "@/components/ui/issue-meta";
 import { Kbd } from "@/components/ui/kbd";
@@ -48,10 +49,10 @@ const CHIP_FRAME = "flex h-14 items-center justify-center gap-2 rounded-md bg-mu
 
 type MiniCardData = { number: number; titleKey: SampleKey; type: IssueType; assignee: string };
 
-function MiniCard({ card, className }: { card: MiniCardData; className?: string }) {
+function MiniCard({ card, className, style }: { card: MiniCardData; className?: string; style?: CSSProperties }) {
   const t = useTranslations("landing");
   return (
-    <div className={cn("flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5", className)}>
+    <div style={style} className={cn("flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5", className)}>
       <p className="line-clamp-1 text-xs font-medium">{t(`sample.${card.titleKey}`)}</p>
       <div className="flex items-center gap-1.5">
         <TypeDot type={card.type} />
@@ -106,7 +107,11 @@ export function BoardGraphic() {
             {col.status === "todo" ? (
               <div className="relative">
                 <Slot card={MOVING_CARD} />
-                <MiniCard card={MOVING_CARD} className="feature-drag absolute inset-0 z-10 border-primary/40 shadow-sm" />
+                <MiniCard
+                  card={MOVING_CARD}
+                  style={{ animationDuration: "11s" }}
+                  className="feature-drag absolute inset-0 z-10 border-primary/40 shadow-sm"
+                />
               </div>
             ) : null}
             {col.cards.map((card) => (
@@ -126,7 +131,7 @@ const SPRINT_ROWS: { titleKey: SampleKey; points: number; type: IssueType }[] = 
   { titleKey: "codeInput" as const, points: 3, type: "story" },
 ];
 
-/** Sprint progress bar over backlog rows; the first two rows swap places as if reordered by drag. */
+/** Sprint progress bar over backlog rows; the three rows continuously rotate as if reordered by drag. */
 export function SprintGraphic() {
   const t = useTranslations("landing");
   return (
@@ -146,8 +151,9 @@ export function SprintGraphic() {
             key={t(`sample.${row.titleKey}`)}
             className={cn(
               "relative flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5",
-              index === 0 && "feature-swap-down z-10",
-              index === 1 && "feature-swap-up",
+              index === 0 && "feature-cycle-a z-10",
+              index === 1 && "feature-cycle-b",
+              index === 2 && "feature-cycle-c z-10",
             )}
           >
             <GripVertical className="size-3.5 shrink-0 text-muted-foreground" />
@@ -171,19 +177,20 @@ const WIKI_TREE: { titleKey: SampleKey; depth: number; active?: boolean }[] = [
 const WIKI_DEPTH = ["ml-0", "ml-3", "ml-6"] as const;
 const WIKI_VERSIONS = "v3 → v4";
 
-/** Page tree beside a page with an added and a removed line, a version tag and a comment. */
+/** Page tree (active-page highlight cycles down it) beside a scrolling page with an added and a removed line, a version tag and a comment. */
 export function WikiGraphic() {
   const t = useTranslations("landing");
   return (
     <div aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
-      <div className="flex w-[45%] shrink-0 flex-col gap-1 pt-0.5 sm:w-2/5">
+      <div className="relative flex w-[45%] shrink-0 flex-col gap-1 pt-0.5 sm:w-2/5">
+        <span className="feature-tree-cycle pointer-events-none absolute inset-x-0 top-0.5 h-6 rounded-md bg-primary-subtle" />
         {WIKI_TREE.map((page) => (
           <div
             key={t(`sample.${page.titleKey}`)}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs",
+              "relative z-10 flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs",
               WIKI_DEPTH[page.depth],
-              page.active ? "bg-primary-subtle font-semibold text-primary-strong" : "text-muted-foreground",
+              page.active ? "font-semibold text-primary-strong" : "text-muted-foreground",
             )}
           >
             <FileText className="size-3.5 shrink-0" />
@@ -196,19 +203,29 @@ export function WikiGraphic() {
           <span className="h-2.5 w-1/3 rounded-full bg-foreground/80" />
           <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
             <Clock className="size-3.5" />
-            <Lozenge>{WIKI_VERSIONS}</Lozenge>
+            <span className="feature-pop-loop inline-flex">
+              <Lozenge>{WIKI_VERSIONS}</Lozenge>
+            </span>
           </span>
         </div>
-        <span className="h-2 w-full rounded-full bg-secondary" />
-        <span className="h-2 w-5/6 rounded-full bg-secondary" />
-        <div className="flex items-center gap-2 rounded bg-danger-subtle px-1.5 py-1">
-          <span className="h-2 w-3/5 rounded-full bg-danger-strong/40" />
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <div className="feature-scroll-y flex flex-col">
+            {[0, 1].map((copy) => (
+              <div key={copy} className="flex flex-col gap-2 pb-2">
+                <span className="h-2 w-full rounded-full bg-secondary" />
+                <span className="h-2 w-5/6 rounded-full bg-secondary" />
+                <div className="flex items-center gap-2 rounded bg-danger-subtle px-1.5 py-1">
+                  <span className="h-2 w-3/5 rounded-full bg-danger-strong/40" />
+                </div>
+                <div className="flex items-center gap-2 rounded bg-status-done-bg px-1.5 py-1">
+                  <span className="h-2 w-4/5 animate-pulse rounded-full bg-status-done-bar" />
+                  <MessageSquare className="ml-auto size-3.5 shrink-0 text-status-done-fg" />
+                </div>
+                <span className="h-2 w-2/3 rounded-full bg-secondary" />
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex items-center gap-2 rounded bg-status-done-bg px-1.5 py-1">
-          <span className="h-2 w-4/5 animate-pulse rounded-full bg-status-done-bar" />
-          <MessageSquare className="ml-auto size-3.5 shrink-0 text-status-done-fg" />
-        </div>
-        <span className="h-2 w-2/3 rounded-full bg-secondary" />
       </div>
     </div>
   );
@@ -216,30 +233,35 @@ export function WikiGraphic() {
 
 const SEARCH_SHORTCUT = "⌘K";
 
-/** Command-palette sketch: a query being typed, one issue result and one wiki result. */
+/** Command-palette sketch: a query typing itself, a scan bar moving down the results. */
 export function SearchGraphic() {
   const t = useTranslations("landing");
   return (
     <div aria-hidden="true" className={cn(FRAME, "flex flex-col gap-2")}>
       <div className="flex h-8 items-center gap-2 rounded-md border border-primary/40 bg-card px-2.5">
         <Search className="size-3.5 shrink-0 text-primary" />
-        <span className="font-mono text-xs">{t("sample.searchQuery")}</span>
-        <span className="h-3.5 w-px animate-pulse bg-foreground" />
+        <span className="min-w-0 flex-1 overflow-hidden">
+          <span className="feature-type block overflow-hidden font-mono text-xs whitespace-nowrap">{t("sample.searchQuery")}</span>
+        </span>
+        <span className="feature-caret h-3.5 w-px shrink-0 bg-foreground" />
         <Kbd className="ml-auto">{SEARCH_SHORTCUT}</Kbd>
       </div>
-      <div className="flex items-center gap-2 rounded-md bg-primary-subtle px-2.5 py-2">
-        <TypeDot type="bug" />
-        <IssueKey projectKey="DEMO" number={9} />
-        <span className="h-2 min-w-0 flex-1 rounded-full bg-primary/20" />
-      </div>
-      <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
-        <BookOpen className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="h-2 w-2/3 rounded-full bg-border" />
-      </div>
-      <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
-        <TypeDot type="story" />
-        <IssueKey projectKey="DEMO" number={11} />
-        <span className="h-2 w-1/2 rounded-full bg-border" />
+      <div className="relative flex flex-col gap-2">
+        <span className="feature-scan-y pointer-events-none absolute top-0 left-0 h-8 w-1 rounded-full bg-primary" />
+        <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
+          <TypeDot type="bug" />
+          <IssueKey projectKey="DEMO" number={9} />
+          <span className="h-2 min-w-0 flex-1 rounded-full bg-primary/20" />
+        </div>
+        <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
+          <BookOpen className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="h-2 w-2/3 rounded-full bg-border" />
+        </div>
+        <div className="flex items-center gap-2 rounded-md px-2.5 py-2">
+          <TypeDot type="story" />
+          <IssueKey projectKey="DEMO" number={11} />
+          <span className="h-2 w-1/2 rounded-full bg-border" />
+        </div>
       </div>
     </div>
   );
@@ -252,12 +274,16 @@ const ISSUE_DETAIL_ICONS = [
   { key: "watcher", icon: Eye },
 ] as const;
 
-/** Issue details: attachment, comment, link and watcher icons. */
+/** Issue details: attachment, comment, link and watcher icons pop in sequence. */
 export function IssuesChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }) => (
-        <span key={key} className="flex size-7 items-center justify-center rounded-md border border-border bg-card">
+      {ISSUE_DETAIL_ICONS.map(({ key, icon: Icon }, index) => (
+        <span
+          key={key}
+          style={{ animationDelay: `${index * 450}ms` }}
+          className="feature-pop-loop flex size-7 items-center justify-center rounded-md border border-border bg-card"
+        >
           <Icon className="size-3.5 text-muted-foreground" />
         </span>
       ))}
@@ -265,45 +291,52 @@ export function IssuesChipGraphic() {
   );
 }
 
-/** A bell with an unread badge next to two message lines. */
+/** A swinging bell with a pulsing unread badge next to two message lines. */
 export function NotificationsChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <span className="relative flex size-8 items-center justify-center rounded-md border border-border bg-card">
+      <span className="feature-bell relative flex size-8 items-center justify-center rounded-md border border-border bg-card">
         <Bell className="size-4 text-muted-foreground" />
-        <span className="absolute top-1 right-1 size-2 rounded-full bg-destructive" />
+        <span className="feature-pop-loop absolute top-1 right-1 size-2 rounded-full bg-destructive" />
       </span>
       <span className="flex w-1/2 flex-col gap-1.5">
-        <span className="h-1.5 w-full rounded-full bg-border" />
-        <span className="h-1.5 w-2/3 rounded-full bg-border" />
+        <span className="feature-fill-soft h-1.5 w-full rounded-full bg-border" />
+        <span className="feature-fill-soft h-1.5 w-2/3 rounded-full bg-border" style={{ animationDelay: "900ms" }} />
       </span>
     </div>
   );
 }
 
-/** A custom status chain: To do, In progress, Done and a dashed slot to add one more. */
+/** A custom status chain whose pills light up in sequence, then a dashed add slot. */
 export function ConfigureChipGraphic() {
   return (
     <div aria-hidden="true" className={cn(CHIP_FRAME, "gap-1")}>
-      {["bg-status-todo-bar", "bg-status-progress-bar", "bg-status-done-bar"].map((bar) => (
+      {["bg-status-todo-bar", "bg-status-progress-bar", "bg-status-done-bar"].map((bar, index) => (
         <span key={bar} className="flex items-center gap-1">
-          <span className={cn("h-2 w-4 rounded-full sm:w-6", bar)} />
+          <span className={cn("feature-pop-loop h-2 w-4 rounded-full sm:w-6", bar)} style={{ animationDelay: `${index * 500}ms` }} />
           <ChevronRight className="size-3 text-muted-foreground" />
         </span>
       ))}
-      <span className="flex size-5 items-center justify-center rounded-full border border-dashed border-border-strong">
+      <span
+        className="feature-pop-loop flex size-5 items-center justify-center rounded-full border border-dashed border-border-strong"
+        style={{ animationDelay: "1500ms" }}
+      >
         <Plus className="size-3 text-muted-foreground" />
       </span>
     </div>
   );
 }
 
-/** Velocity bars. */
+/** Velocity bars breathing in sequence, like a live chart. */
 export function ReportsChipGraphic() {
   return (
     <div aria-hidden="true" className={cn(CHIP_FRAME, "items-end pt-2 pb-2")}>
-      {[38, 52, 44, 66, 58, 80].map((height) => (
-        <span key={height} className="w-4 rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+      {[38, 52, 44, 66, 58, 80].map((height, index) => (
+        <span
+          key={height}
+          className="feature-grow-y w-4 rounded-t-sm bg-primary"
+          style={{ height: `${height}%`, animationDelay: `${index * 300}ms` }}
+        />
       ))}
     </div>
   );
@@ -312,24 +345,29 @@ export function ReportsChipGraphic() {
 const API_REQUEST = "GET /api/v1";
 const API_STATUS = "200";
 
-/** An API call and its status. */
+/** An API call with a blinking caret and a status that pops as responses land. */
 export function PlatformChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">{API_REQUEST}</span>
-      <Lozenge tone="done">{API_STATUS}</Lozenge>
+      <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+        {API_REQUEST}
+        <span className="feature-caret ml-1 inline-block h-3 w-px bg-foreground align-middle" />
+      </span>
+      <span className="feature-pop-loop inline-flex">
+        <Lozenge tone="done">{API_STATUS}</Lozenge>
+      </span>
     </div>
   );
 }
 
-/** A sparkle and a draft being written. */
+/** A pulsing sparkle while draft lines fill in one by one. */
 export function AiChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <Sparkles className="size-4 shrink-0 text-primary" />
+      <Sparkles className="feature-pop-loop size-4 shrink-0 text-primary" />
       <span className="flex w-1/2 flex-col gap-1.5">
-        <span className="h-1.5 w-full rounded-full bg-border" />
-        <span className="h-1.5 w-3/4 animate-pulse rounded-full bg-primary/30" />
+        <span className="feature-fill origin-left h-1.5 w-full rounded-full bg-border" />
+        <span className="feature-fill origin-left h-1.5 w-3/4 rounded-full bg-primary/30" style={{ animationDelay: "900ms" }} />
       </span>
     </div>
   );
@@ -337,16 +375,14 @@ export function AiChipGraphic() {
 
 const LANGUAGE_OPTIONS = ["EN", "日本語"] as const;
 
-/** A two-option language switch. */
+/** A two-option language switch whose highlight slides between the options. */
 export function LanguagesChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
-      <span className="flex gap-0.5 rounded-full border border-border bg-card p-0.5 text-[11px] font-medium">
-        {LANGUAGE_OPTIONS.map((label, index) => (
-          <span
-            key={label}
-            className={cn("rounded-full px-2.5 py-0.5", index === 0 ? "bg-primary-subtle text-primary-strong" : "text-muted-foreground")}
-          >
+      <span className="relative flex rounded-full border border-border bg-card p-0.5 text-[11px] font-medium">
+        <span className="feature-slide-x absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary-subtle" />
+        {LANGUAGE_OPTIONS.map((label) => (
+          <span key={label} className="relative z-10 flex-1 px-2.5 py-0.5 text-center whitespace-nowrap text-muted-foreground">
             {label}
           </span>
         ))}
@@ -355,12 +391,14 @@ export function LanguagesChipGraphic() {
   );
 }
 
-/** A desktop and a phone. */
+/** A desktop and a bobbing phone. */
 export function InstallChipGraphic() {
   return (
     <div aria-hidden="true" className={CHIP_FRAME}>
       <Monitor className="size-6 text-muted-foreground" strokeWidth={1.5} />
-      <Smartphone className="size-5 text-primary" strokeWidth={1.5} />
+      <span className="feature-bob inline-flex">
+        <Smartphone className="size-5 text-primary" strokeWidth={1.5} />
+      </span>
     </div>
   );
 }
