@@ -96,8 +96,8 @@ _Shipped on the `roadmap` branch and merged to `main`; release tag recorded once
   300/min per token. Routes under `/api/v1/workspaces/{ws}/…`: projects, issues CRUD + status
   transitions, sprints (create/start/complete), search (full-text + JQL-lite), wiki spaces/pages
   read, and token admin. `/api/v1/openapi.json` is generated from the route Zod schemas; usage
-  documented in `docs/runbook.md`. Note: API-token auth is new attack surface — flag for manual
-  security review before production tokens are issued.
+  documented in `docs/runbook.md`. API-token auth received its pre-production security review on
+  2026-12-13; the outcome and accepted residual risks are recorded in `docs/decisions.md`.
 - **Phase 8 — Webhooks and automations.** `webhook_subscriptions` + `webhook_deliveries`
   (migrations 0031–0032): owners manage endpoints/events at `/w/[ws]/settings/webhooks`; one
   post-commit emit helper (`lib/webhooks/emit.ts`) records deliveries for issue
