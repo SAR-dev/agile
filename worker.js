@@ -228,6 +228,7 @@ async function handleOrphanAttachments() {
     for (const row of [...pending.rows, ...deleted.rows]) {
       try {
         await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: row.storage_key }));
+        await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: `${row.storage_key}.thumb.webp` })).catch(() => {});
         await client.query("DELETE FROM attachments WHERE id = $1", [row.id]);
         objects += 1;
         rows += 1;

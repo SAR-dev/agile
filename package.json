@@ -63,6 +63,7 @@
     "react-hook-form": "7.93.0",
     "recharts": "3.11.3",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "zod": "4.6.7"
@@ -90,7 +91,8 @@
   "packageManager": "pnpm@10.28.0",
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild"
+      "esbuild",
+      "sharp"
     ]
   },
   "engines": {

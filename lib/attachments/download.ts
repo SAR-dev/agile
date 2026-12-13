@@ -7,7 +7,8 @@ import { projects as P } from "@/db/schema/projects";
 import { pageVersions as PV, pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
-import { deleteObject, presignGet } from "@/lib/storage/s3";
+import { deleteObject, headObject, presignGet } from "@/lib/storage/s3";
+import { thumbKeyFor } from "./thumbnail";
 import { isInlineSafe } from "./filename";
 import { findOwned, issueWorkspace, pageResource } from "./shared";
 
@@ -18,7 +19,7 @@ async function commentIssueId(commentId: string): Promise<string | null> {
 
 const DOWNLOAD_TTL = 300;
 
-export async function downloadUrl(ctx: Ctx, attachmentId: string): Promise<string> {
+export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?: boolean } = {}): Promise<string> {
   const row = await findOwned(ctx, attachmentId);
   if (row.status !== "ready") throw new ValidationError("This file is not ready");
   // Parent ACL wins over workspace membership: restricted projects (Phase 11)
@@ -38,6 +39,13 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string): Promise<strin
     }
   }
   const inline = isInlineSafe(row.mimeType);
+  // Thumbnail variant when requested and generated; falls back to the original.
+  if (opts.thumb) {
+    const thumbKey = thumbKeyFor(row.storageKey);
+    if ((await headObject(thumbKey).catch(() => null)) !== null) {
+      return presignGet(thumbKey, { filename: row.filename, inline: true, expiresInSeconds: DOWNLOAD_TTL });
+    }
+  }
   return presignGet(row.storageKey, { filename: row.filename, inline, expiresInSeconds: DOWNLOAD_TTL });
 }
 
@@ -66,7 +74,9 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
   if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
 
   await db.update(A).set({ deletedAt: new Date() }).where(eq(A.id, row.id));
-  // Remove the object best-effort; the orphan job reconciles any stragglers.
+  // Remove the object (and its thumbnail variant) best-effort; the orphan
+  // job reconciles any stragglers.
   await deleteObject(row.storageKey).catch(() => undefined);
+  await deleteObject(thumbKeyFor(row.storageKey)).catch(() => undefined);
   return { id: row.id };
 }

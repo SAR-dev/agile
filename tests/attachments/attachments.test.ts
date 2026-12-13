@@ -675,3 +675,36 @@ describe("quota re-check on confirm", () => {
     expect(rows).toHaveLength(0);
   });
 });
+
+describe("image thumbnails", () => {
+  it("generates a downsized webp variant and serves it for ?thumb=1", async () => {
+    const s = await setup();
+    const sharp = (await import("sharp")).default;
+    const bigPng = await sharp({
+      create: { width: 800, height: 400, channels: 3, background: { r: 200, g: 40, b: 40 } },
+    })
+      .png()
+      .toBuffer();
+    const uploaded = await uploadReadyBytes(s.owner, s.issueId, "shot.png", bigPng, "image/png");
+
+    await login(s.owner);
+    const thumbResponse = await downloadGet(new Request(`http://localhost/api/attachments/${uploaded.id}/download?thumb=1`), {
+      params: Promise.resolve({ id: uploaded.id }),
+    });
+    expect(thumbResponse.status).toBe(302);
+    const thumbUrl = thumbResponse.headers.get("location") ?? "";
+    expect(thumbUrl).toContain(".thumb.webp");
+    const fetched = await fetch(thumbUrl);
+    expect(fetched.status).toBe(200);
+    const thumbBytes = Buffer.from(await fetched.arrayBuffer());
+    const meta = await sharp(thumbBytes).metadata();
+    expect(meta.format).toBe("webp");
+    expect(meta.width).toBe(640);
+
+    // The plain download still serves the original.
+    const original = await downloadGet(new Request(`http://localhost/api/attachments/${uploaded.id}/download`), {
+      params: Promise.resolve({ id: uploaded.id }),
+    });
+    expect(original.headers.get("location") ?? "").not.toContain(".thumb.webp");
+  });
+});

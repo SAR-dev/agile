@@ -163,6 +163,7 @@ export function toView(row: {
     mimeType: row.mimeType,
     kind: row.mimeType.startsWith("image/") ? "image" : "file",
     downloadUrl: `/api/attachments/${row.id}/download`,
+    ...(row.mimeType.startsWith("image/") ? { previewUrl: `/api/attachments/${row.id}/download?thumb=1` } : {}),
     uploadedBy: { id: row.uploaderId, name: row.uploaderName ?? "" },
     createdAt: row.createdAt.toISOString(),
   };

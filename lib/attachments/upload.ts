@@ -7,7 +7,9 @@ import { users as U } from "@/db/schema/identity";
 import { issueEvents as IE } from "@/db/schema/issues";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
-import { deleteObject, fetchPrefix, headObject, presignPut } from "@/lib/storage/s3";
+import { logger } from "@/lib/logger";
+import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
+import { isThumbnailableMime, makeThumbnail, thumbKeyFor } from "./thumbnail";
 import { extension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
 import { assertQuotaFits, findOwned, resolveUploadTarget, toView, validateUpload } from "./shared";
@@ -85,6 +87,16 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   }
 
   const resolvedMime = sniffed?.mime ?? EXTENSION_MIME[extension(row.filename)] ?? row.mimeType;
+  // Best-effort thumbnail variant for list rendering; failures fall back
+  // to the original at download time, so they never block the upload.
+  if (isThumbnailableMime(resolvedMime)) {
+    try {
+      const thumb = await makeThumbnail(await fetchObject(row.storageKey));
+      await putObject(thumbKeyFor(row.storageKey), thumb, "image/webp");
+    } catch (error) {
+      logger.warn({ err: error, attachmentId: row.id }, "thumbnail generation failed; serving original");
+    }
+  }
   // Re-check the quota against the REAL size under the same advisory lock
   // the request path reserves with: the row currently counts at its
   // declared size, so exclude that and fit the actual bytes instead.

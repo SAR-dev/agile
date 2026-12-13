@@ -4,6 +4,7 @@ import { webhookReceipts } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { loginCodes, rateLimits, sessions } from "@/db/schema/identity";
 import { logger } from "@/lib/logger";
+import { thumbKeyFor } from "@/lib/attachments/thumbnail";
 import { deleteObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
 
@@ -63,6 +64,7 @@ export async function runOrphanAttachmentCleanup(
   for (const row of [...stalePending, ...softDeleted]) {
     try {
       await removeObject(row.storageKey);
+      await removeObject(thumbKeyFor(row.storageKey)).catch(() => undefined);
       await db.delete(attachments).where(eq(attachments.id, row.id));
       objects += 1;
       rows += 1;
