@@ -20,7 +20,7 @@ export default async function AdminHealthPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("health")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title={t("systemHealth")}
           meta={health.lastAdminAction ? t("lastAdminAction", { label: auditActionLabel(health.lastAdminAction) }) : t("noAdminActions")}
@@ -93,7 +93,7 @@ export default async function AdminHealthPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
     </>
   );
 }

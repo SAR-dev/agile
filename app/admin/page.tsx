@@ -45,7 +45,7 @@ export default async function AdminPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("overview")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("systemAdmin")} meta={t("promoteNote")} />
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -98,7 +98,7 @@ export default async function AdminPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
     </>
   );
 }

@@ -42,6 +42,14 @@ function ShortcutsDialog({ className, hideTrigger = false }: { className?: strin
         { label: ts("goToNotifications"), keys: ["G", "N"] },
       ],
     },
+    {
+      title: t("shortcuts.groups.dragging"),
+      shortcuts: [
+        { label: t("shortcuts.items.pickUpCard"), keys: ["Space"] },
+        { label: t("shortcuts.items.moveCard"), keys: ["↑", "↓", "←", "→"] },
+        { label: t("shortcuts.items.cancelDrag"), keys: ["Esc"] },
+      ],
+    },
   ];
 
   React.useEffect(() => {

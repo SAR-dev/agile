@@ -37,7 +37,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("users")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title={nav("users")}
           meta={needle ? t("accountsMatch", { visible: visible.length, total: rows.length }) : t("accounts", { count: rows.length })}
@@ -55,7 +55,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             workspaces: workspaceCounts.get(row.id) ?? 0,
           }))}
         />
-      </main>
+      </div>
     </>
   );
 }

@@ -269,7 +269,7 @@ export function SearchClient({
   const hasResults = (tab !== "pages" && hasIssues) || (tab !== "issues" && hasPages);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader title={t("title")} meta={q ? t("resultsFor", { query: q }) : t("subtitle")} />
 
       <form onSubmit={submit} className="flex max-w-xl items-center gap-2">
@@ -396,6 +396,6 @@ export function SearchClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }

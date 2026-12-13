@@ -18,6 +18,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction, updateIssueAction } from "@/app/actions/issues";
 import { BacklogRow } from "@/components/board/backlog-row";
+import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
 import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
@@ -120,6 +121,7 @@ export function BacklogContent({
   const ti = useTranslations("issues");
   const tn = useTranslations("nav");
   const tb = useTranslations("boardPage");
+  const td = useTranslations("board");
   const te = useTranslations("enums");
   const [items, setItems] = useState<IssueView[]>(issues);
   const [epic, setEpic] = useState(initialEpic ?? "");
@@ -388,7 +390,14 @@ export function BacklogContent({
   };
 
   return (
-    <DndContext id="backlog-dnd" sensors={sensors} collisionDetection={closestCorners} onDragEnd={endDrag} onDragCancel={() => undefined}>
+    <DndContext
+      id="backlog-dnd"
+      sensors={sensors}
+      collisionDetection={closestCorners}
+      accessibility={{ announcements: dragAnnouncements(td as (key: string, values: Record<string, string>) => string) }}
+      onDragEnd={endDrag}
+      onDragCancel={() => undefined}
+    >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Input

@@ -21,8 +21,9 @@ const SAMPLE: VelocityChartPoint[] = [
 /** Completed points per finished sprint. Colors come from CSS variables so the chart follows the tokens. */
 function VelocityChart({ data = SAMPLE, className }: VelocityChartProps) {
   const t = useTranslations("sprints");
+  const summary = `${t("velocityTitle")}: ${data.map((point) => `${point.name}: ${t("velocityPoints", { points: point.points, issues: point.issues })}`).join("; ")}`;
   return (
-    <div data-slot="velocity-chart" className={cn("w-full", className)}>
+    <div data-slot="velocity-chart" role="img" aria-label={summary} className={cn("w-full", className)}>
       <ResponsiveContainer width="100%" height={180}>
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />

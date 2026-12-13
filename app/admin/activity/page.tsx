@@ -41,7 +41,7 @@ export default async function AdminActivityPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("activity")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("activity")} meta={t("activityHint")} />
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -389,7 +389,7 @@ export default async function AdminActivityPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
     </>
   );
 }

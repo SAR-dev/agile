@@ -191,7 +191,11 @@ export function WebhooksClient({
             <div className="flex flex-wrap gap-3">
               {WEBHOOK_EVENTS.map((event) => (
                 <Label key={event} className="flex items-center gap-1.5 font-mono text-xs font-normal">
-                  <Checkbox checked={selected.includes(event)} onCheckedChange={(checked) => toggleEvent(event, checked === true)} />
+                  <Checkbox
+                    aria-label={event}
+                    checked={selected.includes(event)}
+                    onCheckedChange={(checked) => toggleEvent(event, checked === true)}
+                  />
                   {event}
                 </Label>
               ))}

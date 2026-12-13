@@ -125,11 +125,21 @@ export function TokensClient({ slug, initial, canManage }: { slug: string; initi
               <Input id="new-token-name" value={name} onChange={(event) => setName(event.target.value)} className="w-52" />
             </div>
             <Label htmlFor="new-token-read" className="flex h-8 items-center gap-1.5 text-xs font-normal">
-              <Checkbox id="new-token-read" checked={read} onCheckedChange={(checked) => setRead(checked === true)} />
+              <Checkbox
+                id="new-token-read"
+                aria-label={t("scopeRead")}
+                checked={read}
+                onCheckedChange={(checked) => setRead(checked === true)}
+              />
               {t("scopeRead")}
             </Label>
             <Label htmlFor="new-token-write" className="flex h-8 items-center gap-1.5 text-xs font-normal">
-              <Checkbox id="new-token-write" checked={write} onCheckedChange={(checked) => setWrite(checked === true)} />
+              <Checkbox
+                id="new-token-write"
+                aria-label={t("scopeWrite")}
+                checked={write}
+                onCheckedChange={(checked) => setWrite(checked === true)}
+              />
               {t("scopeWrite")}
             </Label>
             <Button type="submit" size="sm" disabled={busy || !name.trim() || (!read && !write)}>

@@ -22,7 +22,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("auditLog")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("auditLog")} meta={t("auditHint")} />
 
         <form method="get" className="flex flex-wrap items-center gap-2">
@@ -91,7 +91,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
             </Table>
           </div>
         )}
-      </main>
+      </div>
     </>
   );
 }

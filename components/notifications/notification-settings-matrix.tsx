@@ -53,11 +53,12 @@ function NotificationSettingsMatrix({ rows = [], onChange, className }: Notifica
               const checkboxId = `${uid}-${row.type}-${channel.key}`;
               return (
                 <TableCell key={channel.key} className="text-center">
-                  <label htmlFor={checkboxId} className="sr-only">
+                  <label id={`${checkboxId}-label`} htmlFor={checkboxId} className="sr-only">
                     {row.label} {channel.label}
                   </label>
                   <Checkbox
                     id={checkboxId}
+                    aria-labelledby={`${checkboxId}-label`}
                     checked={row[channel.key]}
                     onCheckedChange={(value) => onChange?.(row.type, channel.key, value === true)}
                   />

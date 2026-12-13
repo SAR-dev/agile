@@ -30,8 +30,12 @@ const SERIES = [
 /** Issues per status category over time, stacked. Colors come from CSS variables so the chart follows the tokens. */
 function CumulativeFlowChart({ data = SAMPLE, className }: CumulativeFlowChartProps) {
   const t = useTranslations("sprints");
+  const last = data.at(-1);
+  const summary = last
+    ? `${last.day}: ${t("flowTodo")} ${last.todo} · ${t("flowDoing")} ${last.doing} · ${t("flowDone")} ${last.done}`
+    : t("flowTodo");
   return (
-    <div data-slot="cumulative-flow-chart" className={cn("w-full", className)}>
+    <div data-slot="cumulative-flow-chart" role="img" aria-label={summary} className={cn("w-full", className)}>
       <ResponsiveContainer width="100%" height={200}>
         <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }} stackOffset="none">
           <CartesianGrid stroke="var(--border)" vertical={false} />

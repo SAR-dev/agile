@@ -265,14 +265,23 @@ export function AppShell({
   mobileNav?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("nav");
   return (
     <div className="flex min-h-screen bg-background">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
+      >
+        {t("skipToContent")}
+      </a>
       {rail}
       <div className="hidden md:flex">{sidebar}</div>
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}
         {mobileNav}
-        <main className="min-w-0 flex-1">{children}</main>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+          {children}
+        </main>
       </div>
     </div>
   );

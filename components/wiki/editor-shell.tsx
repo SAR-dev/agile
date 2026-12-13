@@ -1,7 +1,6 @@
 "use client";
 
 import { type Editor, EditorContent, useEditorState } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
 import {
   Bold,
   Code2,
@@ -24,6 +23,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import type { EditorJson } from "@/lib/issues/description";
@@ -240,21 +240,11 @@ export function EditorShell({
         className="wiki-prose px-4 py-3"
       />
       <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{te("footerHint")}</div>
-      <BubbleMenu editor={editor} className="z-50 flex gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md">
-        <ToolButton label={te("boldSelection")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
-          <Bold className="size-4" />
-        </ToolButton>
-        <ToolButton
-          label={te("italicSelection")}
-          active={editor.isActive("italic")}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-        >
-          <Italic className="size-4" />
-        </ToolButton>
-        <ToolButton label={te("linkSelection")} onClick={() => setShowLink(true)}>
-          <Link2 className="size-4" />
-        </ToolButton>
-      </BubbleMenu>
+      <EditorBubbleMenu
+        editor={editor}
+        labels={{ bold: te("boldSelection"), italic: te("italicSelection"), link: te("linkSelection") }}
+        onLink={() => setShowLink(true)}
+      />
     </div>
   );
 }

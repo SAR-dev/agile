@@ -18,7 +18,7 @@ export default async function AdminAnnouncementsPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("announcements")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("announcements")} meta={t("announcementsMeta")} />
         <AdminAnnouncementsClient
           announcements={rows.map((row) => ({
@@ -29,7 +29,7 @@ export default async function AdminAnnouncementsPage() {
             endsAt: row.endsAt ? formatDateTime(row.endsAt.toISOString(), locale) : null,
           }))}
         />
-      </main>
+      </div>
     </>
   );
 }

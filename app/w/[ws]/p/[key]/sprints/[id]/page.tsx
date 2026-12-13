@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { BurndownChart } from "@/components/board/burndown-chart";
+import { BurndownChart } from "@/components/board/lazy-charts";
 import { type ScopeChange, ScopeChangeList } from "@/components/board/scope-change-list";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";

@@ -49,7 +49,10 @@ function BacklogRow({
   className,
 }: BacklogRowProps) {
   const t = useTranslations("board");
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    data: { title: `${projectKey}-${number}` },
+  });
 
   return (
     <div
@@ -67,7 +70,7 @@ function BacklogRow({
         type="button"
         aria-label={t("dragNamed", { label: `${projectKey}-${number}` })}
         data-slot="backlog-row-handle"
-        className="touch-none rounded-md p-0.5 text-muted-foreground hover:bg-accent"
+        className="inline-flex min-h-6 min-w-6 touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
         {...attributes}
         {...listeners}
       >

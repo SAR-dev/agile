@@ -68,6 +68,7 @@
     "settings": "設定",
     "workspaces": "ワークスペース",
     "yourWorkspaces": "あなたのワークスペース",
+    "skipToContent": "コンテンツへスキップ",
     "systemAdmin": "システム管理者",
     "project": "プロジェクト",
     "account": "アカウント",
@@ -460,12 +461,16 @@
       "description": "テキスト入力欄以外で <kbd>?</kbd> を押すと、この一覧の表示・非表示を切り替えられます。",
       "groups": {
         "general": "全般",
-        "navigation": "ナビゲーション"
+        "navigation": "ナビゲーション",
+        "dragging": "カードのドラッグ"
       },
       "items": {
         "showShortcuts": "キーボードショートカットを表示",
         "editPage": "ページまたは説明を編集",
-        "closeDialog": "ダイアログまたはパレットを閉じる"
+        "closeDialog": "ダイアログまたはパレットを閉じる",
+        "pickUpCard": "カードを持ち上げる／下ろす",
+        "moveCard": "持ち上げたカードを移動",
+        "cancelDrag": "ドラッグをキャンセル"
       }
     }
   },
@@ -905,6 +910,12 @@
     "startSprintNamed": "{name} を開始",
     "createSprint": "スプリントを作成",
     "dragNamed": "{label} をドラッグ",
+    "dragStart": "{label}を持ち上げました",
+    "dragOver": "{label} は {overLabel} の上にあります",
+    "dragEnd": "{label} を {overLabel} にドロップしました",
+    "dragEndOutside": "{label} をリストの外にドロップしました",
+    "dragCancel": "ドラッグをキャンセルしました。{label} は元の場所に戻りました",
+    "burndownSummary": "{day} のバーンダウン: 理想の {ideal} に対して残り {actual}",
     "selectNamed": "{label} を選択",
     "sprintDialogDescription": "このスプリントの名前、期間、ゴールを入力してください。",
     "name": "名前",

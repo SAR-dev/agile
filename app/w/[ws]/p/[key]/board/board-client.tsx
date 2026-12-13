@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction, updateIssueAction } from "@/app/actions/issues";
 import { BoardColumn } from "@/components/board/board-column";
+import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
@@ -108,6 +109,7 @@ export function BoardContent({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("boardPage");
+  const td = useTranslations("board");
   const _te = useTranslations("enums");
   const ti = useTranslations("issues");
   const ts = useTranslations("shell");
@@ -376,6 +378,7 @@ export function BoardContent({
       autoScroll={false}
       sensors={sensors}
       collisionDetection={collisionDetection}
+      accessibility={{ announcements: dragAnnouncements(td as (key: string, values: Record<string, string>) => string) }}
       onDragStart={({ active }) => setActiveId(String(active.id))}
       onDragCancel={() => setActiveId(null)}
       onDragEnd={endDrag}

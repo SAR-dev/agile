@@ -372,7 +372,7 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
   const showPrioritySections = (tab === "all" || tab === "unread") && highRows.length > 0 && normalRows.length > 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
         title={t("title")}
         meta={t("meta", { count: remaining })}
@@ -422,6 +422,6 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
       ) : (
         <div className="divide-y divide-border rounded-lg border border-border bg-card">{renderRows(visible)}</div>
       )}
-    </main>
+    </div>
   );
 }

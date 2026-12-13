@@ -183,6 +183,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
           <Switch
             id="ai-enabled"
+            aria-label={t("enabled")}
             checked={view.enabled}
             disabled={!canManage || !configured || pending}
             onCheckedChange={(value) => void toggle(value)}

@@ -35,7 +35,7 @@ export default async function AdminWorkspacesPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("workspaces")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("workspaces")} meta={t("workspacesTotal", { count: rows.length })} />
         <AdminWorkspacesClient
           workspaces={rows.map((workspace) => ({
@@ -52,7 +52,7 @@ export default async function AdminWorkspacesPage() {
             storageBytes: Number(storage.find((item) => item.id === workspace.id)?.n ?? 0),
           }))}
         />
-      </main>
+      </div>
     </>
   );
 }

@@ -1,12 +1,19 @@
 "use client";
 
 import { CircleDot, FileText, FolderKanban, Zap } from "lucide-react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { paletteSearchAction } from "@/app/actions/search";
-import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+
+// Lazy: the 492-line dialog (with pickers + editor) should not ride in
+// the shell chunk of every workspace page; it is fetched on first open.
+const CreateIssueDialog = dynamic(() => import("@/components/issues/create-issue-dialog").then((module) => module.CreateIssueDialog), {
+  ssr: false,
+});
+
 import { ShortcutsDialog } from "@/components/system/shortcuts-dialog";
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { isTypingTarget } from "@/lib/client/is-typing-target";

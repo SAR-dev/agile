@@ -1,7 +1,7 @@
 "use client";
 
 import { type Editor, EditorContent } from "@tiptap/react";
-import { BubbleMenu, FloatingMenu } from "@tiptap/react/menus";
+import { FloatingMenu } from "@tiptap/react/menus";
 import { Bold, CircleDot, Info, Italic, Link2, ListTodo, Minus, Plus, SquareCode, Table2, Underline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ReadingColumn } from "@/components/wiki/reading-column";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
+import { EditorBubbleMenu } from "./bubble-menu";
 import type { IssueChipData } from "./issue-node";
 import { createSlashSuggestion } from "./slash-menu";
 import { ToolButton } from "./tool-button";
@@ -167,24 +168,11 @@ export function PageEditor({
         </div>
       </div>
 
-      <BubbleMenu editor={editor} className="z-50 flex gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md">
-        <ToolButton label={te("bold")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
-          <Bold className="size-4" />
-        </ToolButton>
-        <ToolButton label={te("italic")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
-          <Italic className="size-4" />
-        </ToolButton>
-        <ToolButton
-          label={te("underline")}
-          active={editor.isActive("underline")}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-        >
-          <Underline className="size-4" />
-        </ToolButton>
-        <ToolButton label={te("addLink")} active={editor.isActive("link")} onClick={() => setLinkOpen(true)}>
-          <Link2 className="size-4" />
-        </ToolButton>
-      </BubbleMenu>
+      <EditorBubbleMenu
+        editor={editor}
+        labels={{ bold: te("bold"), italic: te("italic"), underline: te("underline"), link: te("addLink") }}
+        onLink={() => setLinkOpen(true)}
+      />
 
       <FloatingMenu
         editor={editor}
