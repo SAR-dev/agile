@@ -1546,7 +1546,7 @@
       "runLocally": "ローカルで動かす"
     },
     "hero": {
-      "badge": "セルフホスト · 招待制",
+      "badge": "セルフホスト",
       "title": "課題、スプリント、Wikiをひとつの落ち着いたワークスペースに。",
       "description": "作業を計画し、書き留め、両方をひとつの場所に。自分たちで管理するサーバーの上で。",
       "secondaryCta": "中身を見る",
@@ -1649,7 +1649,7 @@
     },
     "access": {
       "eyebrow": "アクセス",
-      "title": "意図的に、招待制。",
+      "title": "サインインはシンプル。",
       "description": "公開サインアップはありません。最初のワークスペースは自分で作り、以降はオーナーが招待します。",
       "steps": {
         "invite": {
@@ -1718,10 +1718,18 @@
       "ruleThen": "優先度を「高」に設定"
     },
     "glance": {
-      "docker": "Dockerひとつで構築",
-      "languages": "英語と日本語",
-      "invite": "招待制",
-      "api": "REST API"
+      "docker": {
+        "title": "Dockerひとつで構築",
+        "body": "アプリ、DB、ファイルをまとめて。"
+      },
+      "languages": {
+        "title": "英語と日本語",
+        "body": "一人ひとりが言語を選べます。"
+      },
+      "ai": {
+        "title": "好きなAIサーバーで",
+        "body": "自分のAIサーバーで下書き。確認して使えます。"
+      }
     },
     "sample": {
       "reviewInvite": "招待メールの文面を確認",

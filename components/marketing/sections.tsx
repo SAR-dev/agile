@@ -10,7 +10,6 @@ import {
   KeyRound,
   Languages,
   ListTodo,
-  MailCheck,
   Plug,
   Search,
   ShieldCheck,
@@ -105,11 +104,10 @@ const FEATURE_CHIPS: { icon: IconComponent; key: FeatureKey; graphic: React.Comp
   { icon: Download, key: "installable", graphic: InstallChipGraphic },
 ];
 
-const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "invite" | "api" }[] = [
+const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "ai" }[] = [
   { icon: ContainerIcon, key: "docker" },
   { icon: Languages, key: "languages" },
-  { icon: MailCheck, key: "invite" },
-  { icon: Braces, key: "api" },
+  { icon: Sparkles, key: "ai" },
 ];
 
 const PLATFORM_ICONS: Record<(typeof PLATFORM_KEYS)[number], IconComponent> = {
@@ -131,17 +129,22 @@ const SELF_HOSTING_KEYS = ["docker", "search", "backups", "edge"] as const;
 
 const PLATFORM_KEYS = ["api", "tokens", "webhooks", "automations", "integrations"] as const;
 
-/** Four facts under the hero, so the value is clear before anyone scrolls. */
+/** Three facts under the hero, so the value is clear before anyone scrolls. */
 export function Glance() {
   const t = useTranslations("landing");
   return (
     <section className="border-b border-border bg-muted">
-      <Container className="py-4">
-        <ul className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+      <Container className="py-6">
+        <ul className="grid gap-4 md:grid-cols-3 md:gap-0 md:divide-x md:divide-border">
           {GLANCE.map(({ icon: Icon, key }) => (
-            <li key={key} className="flex items-center gap-2 text-sm font-medium">
-              <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-              {t(`glance.${key}`)}
+            <li key={key} className="flex items-center gap-3 md:px-6 md:first:pl-0 md:last:pr-0">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary-strong">
+                <Icon className="size-5" aria-hidden="true" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-base font-semibold">{t(`glance.${key}.title`)}</span>
+                <span className="text-sm text-muted-foreground">{t(`glance.${key}.body`)}</span>
+              </span>
             </li>
           ))}
         </ul>

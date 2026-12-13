@@ -1546,7 +1546,7 @@
       "runLocally": "Run locally"
     },
     "hero": {
-      "badge": "Self-hosted · Invitation only",
+      "badge": "Self-hosted",
       "title": "Issues, sprints and a wiki in one calm workspace.",
       "description": "Plan the work, write it down, and keep both in one place — on a server you control.",
       "secondaryCta": "See what is inside",
@@ -1649,7 +1649,7 @@
     },
     "access": {
       "eyebrow": "Access",
-      "title": "Invitation only, on purpose.",
+      "title": "Signing in is simple.",
       "description": "No public signup. You create the first workspace; owners invite everyone else.",
       "steps": {
         "invite": {
@@ -1718,10 +1718,18 @@
       "ruleThen": "Set priority to High"
     },
     "glance": {
-      "docker": "One Docker stack",
-      "languages": "English and Japanese",
-      "invite": "Invitation only",
-      "api": "REST API"
+      "docker": {
+        "title": "One Docker stack",
+        "body": "App, database and files together."
+      },
+      "languages": {
+        "title": "English and Japanese",
+        "body": "Each person picks their own."
+      },
+      "ai": {
+        "title": "Bring your own AI",
+        "body": "Drafts you review, from your own AI server."
+      }
     },
     "sample": {
       "reviewInvite": "Review invite email wording",
