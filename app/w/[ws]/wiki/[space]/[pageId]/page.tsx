@@ -9,6 +9,7 @@ import { getCtx } from "@/lib/permissions/ctx";
 import { listPageComments } from "@/lib/wiki/page-comments";
 import { listTree } from "@/lib/wiki/pages";
 import { getPage } from "@/lib/wiki/read-model";
+import { renderWikiHtml } from "@/lib/wiki/render-html";
 import { getSpace } from "@/lib/wiki/spaces";
 import type { PageCommentView, PageNode } from "@/lib/wiki/types";
 import { pageWatchState } from "@/lib/wiki/watch";
@@ -55,7 +56,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         pageId={page.id}
         breadcrumb={breadcrumb}
         title={page.title}
-        contentJson={page.contentJson}
+        initialHtml={renderWikiHtml(page.contentJson)}
         version={page.versionNumber ?? 0}
         editor={page.editor?.name ?? tc("unknown")}
         updated={formatDate(page.updatedAt, locale)}

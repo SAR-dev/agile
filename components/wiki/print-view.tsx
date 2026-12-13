@@ -4,8 +4,8 @@ import * as React from "react";
 import { useWikiPageContent } from "@/components/wiki/use-wiki-page-content";
 
 /** Standalone printable rendering of a published page; triggers the print dialog once rendered. */
-export function PrintView({ title, byline, contentJson }: { title: string; byline: string; contentJson: Record<string, unknown> | null }) {
-  const { html } = useWikiPageContent(contentJson);
+export function PrintView({ title, byline, initialHtml }: { title: string; byline: string; initialHtml?: string }) {
+  const { html } = useWikiPageContent(undefined, initialHtml);
   React.useEffect(() => {
     if (!html) return;
     const timer = window.setTimeout(() => window.print(), 300);

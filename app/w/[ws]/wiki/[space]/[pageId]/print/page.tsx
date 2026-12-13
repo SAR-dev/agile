@@ -4,6 +4,7 @@ import { PrintView } from "@/components/wiki/print-view";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { getPage } from "@/lib/wiki/read-model";
+import { renderWikiHtml } from "@/lib/wiki/render-html";
 import * as workspaceService from "@/lib/workspaces/service";
 
 export const instant = false;
@@ -17,5 +18,5 @@ export default async function WikiPagePrint({ params }: { params: Promise<{ ws: 
   const [tc, locale] = await Promise.all([getTranslations("common"), getLocale()]);
   const byline = `${page.editor?.name ?? tc("unknown")} · ${formatDate(page.updatedAt, locale)}`;
 
-  return <PrintView title={page.title} byline={byline} contentJson={page.contentJson} />;
+  return <PrintView title={page.title} byline={byline} initialHtml={renderWikiHtml(page.contentJson)} />;
 }

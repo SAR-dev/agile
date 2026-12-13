@@ -170,7 +170,7 @@ export async function updateStatus(
   // Advisory lock serializes category edits per workspace so the
   // last-active-status check and its write cannot interleave.
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"workspace-statuses:" + workspaceId}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-statuses:${workspaceId}`}))`);
     const row = await scopedStatus(workspaceId, statusId, tx);
     if (input.category && input.category !== row.category) await assertNotLastInCategory(workspaceId, row, tx);
     const [updated] = await tx
@@ -191,7 +191,7 @@ export async function updateStatus(
 export async function archiveStatus(ctx: Ctx, workspaceId: string, statusId: string): Promise<StatusView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"workspace-statuses:" + workspaceId}))`);
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-statuses:${workspaceId}`}))`);
     const row = await scopedStatus(workspaceId, statusId, tx);
     if (row.archivedAt) return toView(row);
     await assertNotLastInCategory(workspaceId, row, tx);
