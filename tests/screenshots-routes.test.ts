@@ -24,6 +24,7 @@ const EXCLUDED = new Map<string, string>([
   ["/admin", "needs a system-admin session"],
   ["/admin/users", "needs a system-admin session"],
   ["/admin/workspaces", "needs a system-admin session"],
+  ["/admin/activity", "needs a system-admin session"],
   ["/admin/health", "needs a system-admin session"],
   ["/admin/announcements", "needs a system-admin session"],
   ["/admin/audit", "needs a system-admin session"],
