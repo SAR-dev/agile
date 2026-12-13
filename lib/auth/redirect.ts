@@ -1,3 +1,6 @@
+import { NextResponse } from "next/server";
+import { env } from "@/lib/env";
+
 /**
  * Only same-origin absolute paths are accepted, so `next` cannot become an
  * open redirect. Rejects control/whitespace characters and backslashes
@@ -15,6 +18,11 @@ export function safeNext(value: string | string[] | undefined): string | null {
     return null;
   }
   return value;
+}
+
+/** Absolute redirect response for a same-app path (OIDC flows). */
+export function oidcRedirect(path: string): NextResponse {
+  return NextResponse.redirect(new URL(path, env.APP_URL));
 }
 
 /** Sign-in URL that returns the visitor to `target` afterwards. */

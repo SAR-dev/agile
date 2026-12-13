@@ -14,13 +14,12 @@ import { type RowTone, RowToneLegend, rowToneClass } from "@/components/ui/row-t
 import { ScheduleInput } from "@/components/ui/schedule-input";
 import { SecretReveal } from "@/components/ui/secret-reveal";
 import { SnoozeMenu } from "@/components/ui/snooze-menu";
-import { HeadingAnchor } from "@/components/wiki/heading-anchor";
-import type { ScheduleValue } from "@/lib/wave0";
+import type { ScheduleValue } from "@/lib/schedule";
 import { Section } from "./section";
 
-/** Wave 0 kit demos, part 1: secrets/logs/counts, watchers/labels, options/schedule/capacity, headings/tones, results/snooze. */
-export default function Wave0Showcase() {
-  const t = useTranslations("wave0");
+/** Shared UI kit demos, part 1: secrets/logs/counts, watchers/labels, options/schedule/capacity, tones, results/snooze. */
+export default function SharedUiShowcase() {
+  const t = useTranslations("sharedUi");
   const [labelColor, setLabelColor] = React.useState<LabelColor>("teal");
   const [schedule, setSchedule] = React.useState<ScheduleValue>(() => ({
     cadence: "weekly",
@@ -135,12 +134,6 @@ export default function Wave0Showcase() {
 
       <Section title={t("showcase.headingRowTone")}>
         <div className="flex max-w-xl flex-col gap-4">
-          <HeadingAnchor id="showcase-heading" level={2}>
-            {t("samples.heading")}
-          </HeadingAnchor>
-          <HeadingAnchor id="showcase-heading-3" level={3}>
-            {t("samples.longEventTitle")}
-          </HeadingAnchor>
           <RowToneLegend />
           <ul className="flex flex-col overflow-hidden rounded-lg border border-border">
             {tones.map((tone) => (

@@ -10,8 +10,8 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx, can, type ProjectRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { applyPresetRows } from "./presets";
-import { ROLE_PRESETS } from "./role-presets";
+import { applyPresetRows, notifyPresetChanges } from "./presets";
+import { ROLE_PRESETS, type RolePreset } from "./role-presets";
 import { applyProjectTemplate } from "./templates";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -396,6 +396,27 @@ export async function toggleStar(
 }
 
 /** Ids of the caller's starred projects in this workspace (home page, sidebar). */
+/** Raw starred project/space rows for the sidebar nav (caller filters by access). */
+export async function starredNavRows(userId: string, workspaceId: string) {
+  const [starredProjects, starredSpaces] = await Promise.all([
+    db
+      .select({ id: projects.id, key: projects.key, name: projects.name })
+      .from(stars)
+      .innerJoin(projects, eq(stars.targetId, projects.id))
+      .where(
+        and(eq(stars.userId, userId), eq(stars.targetType, "project"), eq(projects.workspaceId, workspaceId), isNull(projects.archivedAt)),
+      )
+      .orderBy(projects.name),
+    db
+      .select({ id: spaces.id, key: spaces.key, name: spaces.name })
+      .from(stars)
+      .innerJoin(spaces, eq(stars.targetId, spaces.id))
+      .where(and(eq(stars.userId, userId), eq(stars.targetType, "space"), eq(spaces.workspaceId, workspaceId), isNull(spaces.archivedAt)))
+      .orderBy(spaces.name),
+  ]);
+  return { projects: starredProjects, spaces: starredSpaces };
+}
+
 export async function starredProjectIds(ctx: Ctx, workspaceId: string): Promise<string[]> {
   const rows = await db
     .select({ id: projects.id })
@@ -403,4 +424,21 @@ export async function starredProjectIds(ctx: Ctx, workspaceId: string): Promise<
     .innerJoin(stars, and(eq(stars.targetId, projects.id), eq(stars.targetType, "project")))
     .where(and(eq(projects.workspaceId, workspaceId), eq(stars.userId, ctx.userId), isNull(projects.archivedAt)));
   return rows.map((row) => row.id);
+}
+
+/** Applies a preset to an existing project (leads/owners, via project:members). */
+export async function applyRolePreset(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  preset: RolePreset,
+): Promise<{ preset: RolePreset; changedCount: number }> {
+  if (!(ROLE_PRESETS as readonly string[]).includes(preset)) {
+    throw new ValidationError("Unknown role preset", { preset: "invalid" });
+  }
+  const project = await getScoped(ctx, workspaceId, projectKey);
+  assertCan(ctx, "project:members", { workspaceId, projectId: project.id });
+  const { changed } = await db.transaction(async (tx) => applyPresetRows(tx, workspaceId, project, preset, ctx.userId));
+  await notifyPresetChanges(workspaceId, project.key, ctx.userId, changed);
+  return { preset, changedCount: changed.length };
 }

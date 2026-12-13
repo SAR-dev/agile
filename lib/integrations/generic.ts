@@ -4,6 +4,7 @@ import { automationRules } from "@/db/schema/api";
 import { type AutomationActionOutcome, executeRuleActions, recordAutomationRun } from "@/lib/automations/engine";
 import { type Condition, type EvaluableIssue, matchesConditions } from "@/lib/automations/evaluate";
 import type { AutomationAction } from "@/lib/automations/service";
+import { isRecord } from "@/lib/guards";
 import { getByKey } from "@/lib/issues/read-model";
 import { logger } from "@/lib/logger";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
@@ -20,10 +21,6 @@ export type GenericPayload = {
   issueKey: string | null;
   fields: Record<string, unknown>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Flattens top-level scalar payload fields; nested objects are dropped (documented v1 scope). */
 export function parseGenericPayload(payload: unknown): GenericPayload | null {

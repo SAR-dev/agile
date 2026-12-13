@@ -7,7 +7,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { decideAccessRequest, listAccessRequests, requestProjectAccess } from "@/lib/projects/access-requests";
 import { setProjectMember } from "@/lib/projects/members";
-import { applyRolePreset } from "@/lib/projects/presets";
+import { applyRolePreset } from "@/lib/projects/service";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 

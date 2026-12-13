@@ -41,7 +41,7 @@ const TONE_CLASS: Record<EventLogTone, string> = {
 
 /** History rows (Wave 0): status lozenge, time, expandable detail, retry. */
 function EventLog({ items = [], loading, error, onRetry, onRetryAll, disabled, className }: EventLogProps) {
-  const t = useTranslations("wave0.eventLog");
+  const t = useTranslations("sharedUi.eventLog");
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(new Set());
 
   const toggle = (id: string) =>

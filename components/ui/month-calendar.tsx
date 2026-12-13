@@ -5,8 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { IssueKey } from "@/components/ui/issue-meta";
+import { monthGrid, toISODate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
-import { monthGrid, toISODate } from "@/lib/wave0";
 
 export type MonthCalendarEntry = {
   id: string;
@@ -46,7 +46,7 @@ function MonthCalendar({
   disabled,
   className,
 }: MonthCalendarProps) {
-  const t = useTranslations("wave0.calendar");
+  const t = useTranslations("sharedUi.calendar");
   const tc = useTranslations("common");
   const locale = useLocale();
   const rootRef = React.useRef<HTMLDivElement>(null);

@@ -65,7 +65,7 @@ export function ProjectMembersClient({
   accessRequests?: AccessRequestView[];
 }) {
   const t = useTranslations("projectSettings");
-  const tw = useTranslations("wave0.members");
+  const tw = useTranslations("sharedUi.members");
   const router = useRouter();
   const [rows, setRows] = React.useState(new Map(initial.map((row) => [row.userId, row.role])));
   const [busy, setBusy] = React.useState(false);

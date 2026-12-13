@@ -1,5 +1,3 @@
-"use client";
-
 import type { SessionInfo } from "@/components/auth/sessions-table";
 import { Separator } from "@/components/ui/separator";
 import { SessionsPanel } from "./sessions-panel";

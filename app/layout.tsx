@@ -47,7 +47,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {children}
           <Toaster />
           <ActionErrorGuard />
-          <ServiceWorkerRegister />
+          <ServiceWorkerRegister enabled={process.env.NODE_ENV === "production"} />
         </NextIntlClientProvider>
       </body>
     </html>

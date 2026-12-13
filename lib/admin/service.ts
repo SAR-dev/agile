@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
+import { adminAudit } from "@/db/schema/admin";
 import { announcements } from "@/db/schema/announcements";
 import { apiTokens } from "@/db/schema/api";
+import { attachments } from "@/db/schema/attachments";
 import { recoveryCodes, sessions, userSettings, users } from "@/db/schema/identity";
+import { issues } from "@/db/schema/issues";
+import { projects } from "@/db/schema/projects";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { revokeAllExcept } from "@/lib/auth/session";
@@ -194,4 +198,92 @@ export async function createWorkspace(
 
   await logAdminAction(ctx, "workspace:create", "workspace", created.workspace.id, { slug: created.workspace.slug, email });
   return { ...created.workspace, ownerEmail: email, setupToken, locale: existing?.locale ?? null };
+}
+
+/** Overview counters + recent audit rows for the admin home page. */
+export async function getAdminOverview(ctx: Ctx) {
+  requireAdmin(ctx);
+  const [[userTotals], [adminTotals], [deactivatedTotals], [workspaceTotals], [archivedTotals], audit] = await Promise.all([
+    db.select({ n: count() }).from(users),
+    db.select({ n: count() }).from(users).where(eq(users.systemRole, "admin")),
+    db.select({ n: count() }).from(users).where(isNotNull(users.deactivatedAt)),
+    db.select({ n: count() }).from(workspaces),
+    db.select({ n: count() }).from(workspaces).where(isNotNull(workspaces.archivedAt)),
+    db
+      .select({
+        id: adminAudit.id,
+        action: adminAudit.action,
+        targetType: adminAudit.targetType,
+        detail: adminAudit.detail,
+        createdAt: adminAudit.createdAt,
+        actorName: users.name,
+      })
+      .from(adminAudit)
+      .leftJoin(users, eq(adminAudit.actorId, users.id))
+      .orderBy(desc(adminAudit.createdAt))
+      .limit(20),
+  ]);
+  return {
+    userTotal: userTotals?.n ?? 0,
+    adminTotal: adminTotals?.n ?? 0,
+    deactivatedTotal: deactivatedTotals?.n ?? 0,
+    workspaceTotal: workspaceTotals?.n ?? 0,
+    archivedTotal: archivedTotals?.n ?? 0,
+    audit,
+  };
+}
+
+/** All users plus per-user workspace counts, for the admin users page. */
+export async function listAdminUsers(ctx: Ctx) {
+  requireAdmin(ctx);
+  const [rows, membershipCounts] = await Promise.all([
+    db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        systemRole: users.systemRole,
+        deactivatedAt: users.deactivatedAt,
+        totpEnabled: users.totpEnabled,
+      })
+      .from(users)
+      .orderBy(users.name),
+    db.select({ userId: memberships.userId, n: count() }).from(memberships).groupBy(memberships.userId),
+  ]);
+  return { users: rows, workspaceCounts: new Map(membershipCounts.map((item) => [item.userId, item.n])) };
+}
+
+/** Latest announcements for the admin announcements page. */
+export async function listAdminAnnouncements(ctx: Ctx) {
+  requireAdmin(ctx);
+  return db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(50);
+}
+
+/** All workspaces plus per-workspace member/project/issue counts and storage bytes. */
+export async function listAdminWorkspaces(ctx: Ctx) {
+  requireAdmin(ctx);
+  const [rows, memberCounts, projectCounts, issueCounts, storage] = await Promise.all([
+    db.select().from(workspaces).orderBy(workspaces.name),
+    db.select({ id: memberships.workspaceId, n: count() }).from(memberships).groupBy(memberships.workspaceId),
+    db.select({ id: projects.workspaceId, n: count() }).from(projects).groupBy(projects.workspaceId),
+    db
+      .select({ id: projects.workspaceId, n: count() })
+      .from(issues)
+      .innerJoin(projects, eq(issues.projectId, projects.id))
+      .where(isNull(issues.deletedAt))
+      .groupBy(projects.workspaceId),
+    db
+      .select({ id: attachments.workspaceId, n: sql<number>`coalesce(sum(${attachments.sizeBytes}), 0)` })
+      .from(attachments)
+      .where(and(eq(attachments.status, "ready"), isNull(attachments.deletedAt)))
+      .groupBy(attachments.workspaceId),
+  ]);
+  const toMap = (rowsIn: { id: string; n: number }[]) => new Map(rowsIn.map((item) => [item.id, item.n]));
+  return {
+    workspaces: rows,
+    memberCounts: toMap(memberCounts),
+    projectCounts: toMap(projectCounts),
+    issueCounts: toMap(issueCounts),
+    storageBytes: toMap(storage),
+  };
 }

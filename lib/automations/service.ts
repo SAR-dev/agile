@@ -5,8 +5,8 @@ import { issueTemplates as T } from "@/db/schema/projects";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { projectByKey } from "@/lib/issues/lookup";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import type { ScheduleValue } from "@/lib/schedule";
 import { now } from "@/lib/time";
-import type { ScheduleValue } from "@/lib/wave0";
 import type { Condition } from "./evaluate";
 import { firstRunOnOrAfter, parseSchedule, SCHEDULE_CONDITION_FIELD, scheduleFromConditions } from "./schedule";
 

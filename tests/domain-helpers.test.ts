@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  capacityState,
-  checklistProgress,
-  computeNextRuns,
-  diffIssueSets,
-  monthGrid,
-  parseQueryTokens,
-  toISODate,
-  unmappedMappings,
-} from "@/lib/wave0";
+import { capacityState, checklistProgress } from "@/lib/capacity";
+import { diffIssueSets, unmappedMappings } from "@/lib/issue-diff";
+import { computeNextRuns, monthGrid, toISODate } from "@/lib/schedule";
 
 describe("computeNextRuns", () => {
   it("returns daily runs starting at the start date", () => {
@@ -78,17 +71,6 @@ describe("diffIssueSets", () => {
 describe("unmappedMappings", () => {
   it("flags missing and blank targets only", () => {
     expect(unmappedMappings([{ id: "a", target: "X" }, { id: "b" }, { id: "c", target: "  " }])).toEqual(["b", "c"]);
-  });
-});
-
-describe("parseQueryTokens", () => {
-  it("parses key:value tokens, quoted values and bare words", () => {
-    expect(parseQueryTokens('status:"In Progress" assignee:Ana login')).toEqual([
-      { raw: 'status:"In Progress"', key: "status", value: "In Progress" },
-      { raw: "assignee:Ana", key: "assignee", value: "Ana" },
-      { raw: "login", key: null, value: "login" },
-    ]);
-    expect(parseQueryTokens("")).toEqual([]);
   });
 });
 

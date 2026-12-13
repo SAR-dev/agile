@@ -1,6 +1,6 @@
-import { and, count, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
-import { userSettings } from "@/db/schema/identity";
+import { userSettings, users } from "@/db/schema/identity";
 import { invites } from "@/db/schema/workspaces";
 import { isLocale, type Locale } from "@/i18n/config";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
@@ -141,4 +141,24 @@ export async function revokeInvite(ctx: Ctx, id: string): Promise<{ id: string; 
     .returning();
   if (!updated) throw new NotFoundError("Invite not found");
   return { id: updated.id, revokedAt };
+}
+
+/** Settled invites (accepted or revoked) with inviter names, for the settings history table. */
+export async function listInviteHistory(ctx: Ctx, workspaceId: string) {
+  assertCan(ctx, "workspace:manage", { workspaceId });
+  return db
+    .select({
+      id: invites.id,
+      email: invites.email,
+      role: invites.role,
+      acceptedAt: invites.acceptedAt,
+      revokedAt: invites.revokedAt,
+      expiresAt: invites.expiresAt,
+      createdAt: invites.createdAt,
+      invitedBy: users.name,
+    })
+    .from(invites)
+    .innerJoin(users, eq(invites.invitedBy, users.id))
+    .where(and(eq(invites.workspaceId, workspaceId), or(isNotNull(invites.acceptedAt), isNotNull(invites.revokedAt))))
+    .orderBy(desc(invites.createdAt));
 }

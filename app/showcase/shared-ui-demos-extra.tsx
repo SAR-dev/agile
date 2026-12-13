@@ -20,9 +20,9 @@ import { Outline } from "@/components/wiki/outline";
 import { TemplatePicker } from "@/components/wiki/template-picker";
 import { Section } from "./section";
 
-/** Wave 0 demos for the in-place extensions to existing components. */
-export default function Wave0ExtensionsShowcase() {
-  const t = useTranslations("wave0");
+/** Shared UI demos for the in-place extensions to existing components. */
+export default function SharedUiExtensionsShowcase() {
+  const t = useTranslations("sharedUi");
   const te = useTranslations("enums");
   const [watchingPage, setWatchingPage] = React.useState(true);
   const [templateId, setTemplateId] = React.useState("t2");

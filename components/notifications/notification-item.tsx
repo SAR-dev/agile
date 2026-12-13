@@ -61,7 +61,7 @@ function NotificationItem({
   className,
 }: NotificationItemProps) {
   const t = useTranslations("notifications");
-  const ta = useTranslations("wave0.notificationAction");
+  const ta = useTranslations("sharedUi.notificationAction");
   const hasActions = Boolean(onSnooze || onArchive || onDone);
   return (
     <article

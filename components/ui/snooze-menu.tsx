@@ -21,7 +21,7 @@ type SnoozeMenuProps = {
 
 /** Snooze presets plus a custom date/time (Wave 0). Keyboard-friendly popover of real buttons. */
 function SnoozeMenu({ onSnooze, disabled, triggerLabel, iconOnly, className }: SnoozeMenuProps) {
-  const t = useTranslations("wave0.snooze");
+  const t = useTranslations("sharedUi.snooze");
   const [open, setOpen] = React.useState(false);
   const [custom, setCustom] = React.useState("");
 

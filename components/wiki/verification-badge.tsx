@@ -25,7 +25,7 @@ type VerificationBadgeProps = {
 
 /** Verified / review-due / stale badge with owner and date (Wave 0). Icon + text, never colour alone. */
 function VerificationBadge({ state, owner, dateLabel, className }: VerificationBadgeProps) {
-  const t = useTranslations("wave0.verification");
+  const t = useTranslations("sharedUi.verification");
   const meta = META[state];
   const Icon = meta.icon;
   const detail = [owner ? `${t("owner")}: ${owner}` : null, dateLabel ? t("checkedY", { date: dateLabel }) : null]

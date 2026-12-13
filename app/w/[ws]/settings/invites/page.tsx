@@ -1,15 +1,11 @@
-import { and, eq, isNotNull, or } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { ReadOnlyNotice } from "@/components/system/info-box";
-import { db } from "@/db/index";
-import { users } from "@/db/schema/identity";
-import { invites } from "@/db/schema/workspaces";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
-import { listInvites } from "@/lib/workspaces/invites";
+import { listInviteHistory, listInvites } from "@/lib/workspaces/invites";
 import * as workspaceService from "@/lib/workspaces/service";
 import { InvitesClient } from "./invites-client";
 
@@ -26,22 +22,7 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
   const [t, nav, locale] = await Promise.all([getTranslations("workspace"), getTranslations("nav"), getLocale()]);
 
   const pending = isOwner ? await listInvites(ctx, ws) : [];
-  const history = isOwner
-    ? await db
-        .select({
-          id: invites.id,
-          email: invites.email,
-          role: invites.role,
-          acceptedAt: invites.acceptedAt,
-          revokedAt: invites.revokedAt,
-          expiresAt: invites.expiresAt,
-          createdAt: invites.createdAt,
-          invitedBy: users.name,
-        })
-        .from(invites)
-        .innerJoin(users, eq(invites.invitedBy, users.id))
-        .where(and(eq(invites.workspaceId, workspace.id), or(isNotNull(invites.acceptedAt), isNotNull(invites.revokedAt))))
-    : [];
+  const history = isOwner ? await listInviteHistory(ctx, workspace.id) : [];
 
   const pendingRows = pending.map((invite) => ({
     id: invite.id,

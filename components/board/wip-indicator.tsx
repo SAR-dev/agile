@@ -11,7 +11,7 @@ type WipIndicatorProps = {
 
 /** Column-header count vs. its WIP limit, with an over-limit state (Wave 0). */
 function WipIndicator({ count, limit, className }: WipIndicatorProps) {
-  const t = useTranslations("wave0.wip");
+  const t = useTranslations("sharedUi.wip");
   const hasLimit = limit != null && limit > 0;
   const over = hasLimit && count > limit;
   const aria = hasLimit ? (over ? t("overLimitAria", { count, limit }) : t("withinLimitAria", { count, limit })) : String(count);
@@ -28,10 +28,6 @@ function WipIndicator({ count, limit, className }: WipIndicatorProps) {
       <span aria-hidden="true">{hasLimit ? t("label", { count, limit }) : count}</span>
     </Lozenge>
   );
-}
-
-export function wipIsOver(count: number, limit?: number | null): boolean {
-  return limit != null && limit > 0 && count > limit;
 }
 
 export type { WipIndicatorProps };

@@ -1,14 +1,12 @@
-import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
-import { db } from "@/db/index";
-import { users } from "@/db/schema/identity";
 import { oidcConfig } from "@/lib/auth/oidc";
 import { getSession, getVerifiedSession, listSessions } from "@/lib/auth/session";
+import { findUserById } from "@/lib/auth/user";
 import { formatDateTime } from "@/lib/format/date";
 import { describeDevice } from "@/lib/user-agent";
 import { SecurityClient } from "./security-client";
@@ -42,10 +40,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const [dbSessions, userRows] = await Promise.all([
-    listSessions(session.userId),
-    db.select({ totpEnabled: users.totpEnabled, oidcSubject: users.oidcSubject }).from(users).where(eq(users.id, session.userId)).limit(1),
-  ]);
+  const [dbSessions, user] = await Promise.all([listSessions(session.userId), findUserById(session.userId)]);
   const oidc = oidcConfig();
   let oidcProviderHost: string | null = null;
   if (oidc) {
@@ -86,9 +81,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
         <SecurityClient
           sessions={rows}
           currentSessionId={session.id}
-          totpEnabled={userRows[0]?.totpEnabled ?? false}
+          totpEnabled={user?.totpEnabled ?? false}
           oidcConfigured={oidc !== null}
-          oidcLinked={Boolean(userRows[0]?.oidcSubject)}
+          oidcLinked={Boolean(user?.oidcSubject)}
           oidcProviderHost={oidcProviderHost}
         />
       </div>

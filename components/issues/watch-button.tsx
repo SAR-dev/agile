@@ -24,7 +24,7 @@ type WatchButtonProps = {
 /** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. No aria-label: the name comes from the visible label, count and expiry, so they can never drift apart. */
 function WatchButton({ watching = false, count = 0, target = "issue", expiryLabel, onToggle, className }: WatchButtonProps) {
   const t = useTranslations("issues");
-  const tw = useTranslations("wave0.watch");
+  const tw = useTranslations("sharedUi.watch");
   const Icon = watching ? EyeOff : Eye;
   const label = watching
     ? target === "page"

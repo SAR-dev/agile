@@ -29,7 +29,6 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
 
@@ -43,9 +42,9 @@ const IssuesShowcase = dynamic(() => import("./issues-demos"), { ssr: false, loa
 const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
 const SettingsShowcase = dynamic(() => import("./settings-demos"), { ssr: false, loading: demoLoading });
 const SystemShowcase = dynamic(() => import("./system-demos"), { ssr: false, loading: demoLoading });
-const Wave0Showcase = dynamic(() => import("./wave0-demos"), { ssr: false, loading: demoLoading });
-const Wave0Showcase2 = dynamic(() => import("./wave0-demos-2"), { ssr: false, loading: demoLoading });
-const Wave0ExtensionsShowcase = dynamic(() => import("./wave0-demos-extra"), { ssr: false, loading: demoLoading });
+const SharedUiShowcase = dynamic(() => import("./shared-ui-demos"), { ssr: false, loading: demoLoading });
+const SharedUiShowcase2 = dynamic(() => import("./shared-ui-demos-2"), { ssr: false, loading: demoLoading });
+const SharedUiExtensionsShowcase = dynamic(() => import("./shared-ui-demos-extra"), { ssr: false, loading: demoLoading });
 const WikiShowcase = dynamic(() => import("./wiki-demos"), { ssr: false, loading: demoLoading });
 
 const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
@@ -54,7 +53,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("showcase");
   const te = useTranslations("enums");
   return (
-    <TooltipProvider>
+    <>
       <SiteNavbar languageSwitcher={!signedIn} />
       <ShowcaseLayout>
         <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
@@ -244,12 +243,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
               </PopoverTrigger>
               <PopoverContent>{t("popoverContent")}</PopoverContent>
             </Popover>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost">{t("tooltip")}</Button>
-              </TooltipTrigger>
-              <TooltipContent>{t("copyKey")}</TooltipContent>
-            </Tooltip>
+            <Button variant="ghost">{t("tooltip")}</Button>
             <Button
               variant="secondary"
               onClick={() => toast.success(t("issueCreated"), { action: { label: t("undo"), onClick: () => undefined } })}
@@ -275,13 +269,13 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           <WikiShowcase />
         </Suspense>
         <NotificationsHomeShowcase />
-        <Wave0Showcase />
-        <Wave0Showcase2 />
-        <Wave0ExtensionsShowcase />
+        <SharedUiShowcase />
+        <SharedUiShowcase2 />
+        <SharedUiExtensionsShowcase />
         <SettingsShowcase />
         <SystemShowcase />
         <AuthShowcase />
       </ShowcaseLayout>
-    </TooltipProvider>
+    </>
   );
 }

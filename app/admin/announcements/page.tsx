@@ -1,9 +1,7 @@
-import { desc } from "drizzle-orm";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { db } from "@/db/index";
-import { announcements } from "@/db/schema/announcements";
+import { listAdminAnnouncements } from "@/lib/admin/service";
 import { formatDateTime } from "@/lib/format/date";
 import { requireAdminPage } from "../_guard";
 import { AdminAnnouncementsClient } from "./admin-announcements-client";
@@ -11,9 +9,9 @@ import { AdminAnnouncementsClient } from "./admin-announcements-client";
 export const instant = false;
 
 export default async function AdminAnnouncementsPage() {
-  await requireAdminPage();
+  const ctx = await requireAdminPage();
   const [t, nav, locale] = await Promise.all([getTranslations("admin"), getTranslations("nav"), getLocale()]);
-  const rows = await db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(50);
+  const rows = await listAdminAnnouncements(ctx);
 
   return (
     <>

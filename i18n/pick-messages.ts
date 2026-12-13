@@ -25,7 +25,7 @@ import type { Locale } from "./config";
 const catalogs: Record<Locale, Record<string, unknown>> = { en, ja };
 
 /** Namespaces used by root-layout chrome and public-page shell pieces. */
-export const BASE_NAMESPACES = ["common", "errors", "system", "wave0", "enums", "landing", "auth", "nav", "languages", "weekdays"];
+export const BASE_NAMESPACES = ["common", "errors", "system", "sharedUi", "enums", "landing", "auth", "nav", "languages", "weekdays"];
 
 /** Namespaces only the marketing page, docs page and showcase use. */
 const PUBLIC_ONLY_NAMESPACES = ["showcase", "dockerDocs", "keyboard", "platform", "preview", "sample", "selfHosting", "security"];

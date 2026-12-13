@@ -9,18 +9,11 @@ import { getDraft } from "@/lib/wiki/drafts";
 import { listTree } from "@/lib/wiki/pages";
 import { getPage } from "@/lib/wiki/read-model";
 import { getSpace } from "@/lib/wiki/spaces";
+import { wikiTemplateIcon } from "@/lib/wiki/template-icon";
 import { listTemplates } from "@/lib/wiki/templates";
 import type { PageNode, TemplateView } from "@/lib/wiki/types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { PageEditorClient } from "./page-editor-client";
-
-function templateIcon(name: string): "page" | "meeting" | "decision" | "roadmap" {
-  const lower = name.toLowerCase();
-  if (lower.includes("meeting") || lower.includes("retro")) return "meeting";
-  if (lower.includes("decision")) return "decision";
-  if (lower.includes("roadmap") || lower.includes("plan")) return "roadmap";
-  return "page";
-}
 
 export const instant = false;
 
@@ -82,7 +75,7 @@ export default async function WikiPageEditor({
           id: template.id,
           name: template.name,
           description: template.description,
-          icon: templateIcon(template.name),
+          icon: wikiTemplateIcon(template.name),
           contentJson: template.contentJson,
         }))}
         pages={tree.map((node) => ({ id: node.id, title: node.title, parentId: node.parentId ?? undefined, archived: node.archived }))}

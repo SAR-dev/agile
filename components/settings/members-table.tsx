@@ -49,7 +49,7 @@ export function MembersTable({
   onBulkAdd?: () => void;
 }) {
   const t = useTranslations("workspace");
-  const tw = useTranslations("wave0.members");
+  const tw = useTranslations("sharedUi.members");
   const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly Member[]>(members);
   const roles: MemberRole[] = ["owner", "member"];

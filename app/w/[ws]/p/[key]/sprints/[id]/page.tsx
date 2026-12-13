@@ -73,7 +73,7 @@ export default async function SprintReportPage({ params }: Props) {
   // History-based figures (A1): scope, completions and carryover all come from
   // sprint_issue_history, so issues that completed and later moved still count.
   const report = await sprintReportData(ctx, workspace.id, project.key, sprint.id);
-  const [t, tp, locale] = await Promise.all([getTranslations("sprints"), getTranslations("wave0.partial"), getLocale()]);
+  const [t, tp, locale] = await Promise.all([getTranslations("sprints"), getTranslations("sharedUi.partial"), getLocale()]);
 
   const entryById = new Map<string, SprintScopeEntry>();
   for (const entry of [...report.completedEntries, ...report.remainingEntries, ...report.removedEntries])

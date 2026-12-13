@@ -17,7 +17,7 @@ type OutlineProps = {
 
 export function Outline({ items, activeId, onSelect, variant = "default", className }: OutlineProps) {
   const t = useTranslations("wiki");
-  const tw = useTranslations("wave0.outline");
+  const tw = useTranslations("sharedUi.outline");
   const isSidebar = variant === "sidebar";
   if (items.length === 0) {
     return (

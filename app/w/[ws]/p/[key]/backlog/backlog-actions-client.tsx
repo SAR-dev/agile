@@ -1,5 +1,3 @@
-"use client";
-
 import { SprintActions } from "@/components/board/sprint-actions";
 
 type SprintOption = { id: string; name: string; state: "planned" | "active" | "completed" };

@@ -1,6 +1,6 @@
 import { Construction } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
+import { StatusShell } from "./status-shell";
 
 type MaintenancePageProps = {
   title?: string;
@@ -14,24 +14,23 @@ function MaintenancePage({ title, description, window, className }: MaintenanceP
   const t = useTranslations("system");
   const maintenanceWindow = window ?? t("maintenanceWindowDefault");
   return (
-    <div
-      data-slot="maintenance-page"
-      className={cn(
-        "flex min-h-80 flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-border-strong bg-card px-6 py-10 text-center",
-        className,
-      )}
-    >
-      <div className="flex size-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <Construction className="size-4" aria-hidden="true" />
-      </div>
-      <div className="flex flex-col gap-1">
+    <StatusShell
+      slot="maintenance-page"
+      icon={Construction}
+      eyebrow={
         <span className="mx-auto rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
           {t("maintenanceBadge")}
         </span>
-        <h1 className="text-2xl font-semibold">{title ?? t("maintenanceTitle")}</h1>
-        <p className="text-sm text-muted-foreground">{description ?? t("maintenanceDescription")}</p>
-        <p className="text-xs text-muted-foreground">{t("maintenanceWindow", { window: maintenanceWindow })}</p>
-      </div>
+      }
+      title={title ?? t("maintenanceTitle")}
+      description={
+        <>
+          <p className="text-sm text-muted-foreground">{description ?? t("maintenanceDescription")}</p>
+          <p className="text-xs text-muted-foreground">{t("maintenanceWindow", { window: maintenanceWindow })}</p>
+        </>
+      }
+      className={className}
+    >
       <p role="status" className="text-xs text-muted-foreground">
         {t("maintenanceStatus")}
       </p>
@@ -39,7 +38,7 @@ function MaintenancePage({ title, description, window, className }: MaintenanceP
       <a href="/" className="text-xs text-primary underline-offset-4 hover:underline">
         {t("tryAgain")}
       </a>
-    </div>
+    </StatusShell>
   );
 }
 

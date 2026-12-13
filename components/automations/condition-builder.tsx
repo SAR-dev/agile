@@ -50,7 +50,7 @@ export function ConditionBuilder({
   disabled,
   className,
 }: ConditionBuilderProps) {
-  const t = useTranslations("wave0.condition");
+  const t = useTranslations("sharedUi.condition");
   let counter = 0;
   const nextId = (prefix: string) => `${prefix}-${Date.now()}-${counter++}`;
 

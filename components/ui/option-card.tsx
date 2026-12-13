@@ -17,7 +17,7 @@ type OptionCardProps = {
 
 /** One selectable preset/recipe card in an OptionCardGrid (Wave 0). */
 function OptionCard({ title, description, icon: Icon, selected, onUse, useLabel, disabled, className }: OptionCardProps) {
-  const t = useTranslations("wave0.optionCard");
+  const t = useTranslations("sharedUi.optionCard");
   return (
     <div
       data-slot="option-card"

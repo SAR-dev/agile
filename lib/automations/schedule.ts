@@ -3,11 +3,12 @@ import { db } from "@/db/index";
 import { automationRules, automationRuns } from "@/db/schema/api";
 import { projects as P, issueTemplates as T } from "@/db/schema/projects";
 import { ValidationError } from "@/lib/errors";
+import { isRecord } from "@/lib/guards";
 import { createIssueFromTemplate } from "@/lib/issues/create";
 import { logger } from "@/lib/logger";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
+import { computeNextRuns, type ScheduleValue } from "@/lib/schedule";
 import { now } from "@/lib/time";
-import { computeNextRuns, type ScheduleValue } from "@/lib/wave0";
 import type { Condition } from "./evaluate";
 
 /**
@@ -23,10 +24,6 @@ export const SCHEDULE_CONDITION_FIELD = "schedule";
 export const SCHEDULE_CATCHUP_CAP = 10;
 
 const CADENCES = ["daily", "weekly", "monthly"] as const;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Validates/normalizes an untrusted schedule payload into a `ScheduleValue`. */
 export function parseSchedule(raw: unknown): ScheduleValue {

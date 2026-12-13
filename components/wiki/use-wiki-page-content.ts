@@ -40,7 +40,7 @@ function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: 
  * share one content node, so they live in one hook to preserve ordering.
  */
 export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: string; status: string }> | undefined, initialHtml?: string) {
-  const copyLinkLabel = useTranslations("wave0.headingAnchor")("copyLink");
+  const copyLinkLabel = useTranslations("sharedUi.headingAnchor")("copyLink");
   const copyFailedLabel = useTranslations("common")("copyFailed");
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);

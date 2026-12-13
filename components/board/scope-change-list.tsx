@@ -41,9 +41,9 @@ const SAMPLE: ScopeChange[] = [
 /** Sprint scope changes: an explicit + / - marker, never color alone. Wave 0: real-data empty/loading/error and partial-history states. */
 function ScopeChangeList({ changes, partialHistory, loading, error, className }: ScopeChangeListProps) {
   const t = useTranslations("board");
-  const tp = useTranslations("wave0.partial");
+  const tp = useTranslations("sharedUi.partial");
   const tc = useTranslations("common");
-  const td = useTranslations("wave0.setDiff");
+  const td = useTranslations("sharedUi.setDiff");
   const rows = changes ?? SAMPLE;
   if (loading) {
     return (

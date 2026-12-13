@@ -1,23 +1,20 @@
 "use server";
 
-import { eq } from "drizzle-orm";
-import { db } from "@/db/index";
-import { users } from "@/db/schema/identity";
-import { workspaces } from "@/db/schema/workspaces";
 import { resolveLocale } from "@/i18n/resolve";
 import type { ActionResult } from "@/lib/action-result";
+import { findUserById } from "@/lib/auth/user";
 import { sendInviteEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { assertCan } from "@/lib/permissions/can";
 import { getInviteScoped, invite, resendInvite, revokeInvite } from "@/lib/workspaces/invites";
 import { inviteIdSchema, inviteMembersSchema } from "@/lib/workspaces/schemas";
-import { getBySlugScoped } from "@/lib/workspaces/service";
+import { getByIdScoped, getBySlugScoped } from "@/lib/workspaces/service";
 import type { SentInvite } from "@/lib/workspaces/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 async function inviterName(userId: string): Promise<string> {
-  const [row] = await db.select({ name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
-  return row?.name ?? "A teammate";
+  const user = await findUserById(userId);
+  return user?.name ?? "A teammate";
 }
 
 async function sendInvite(to: string, token: string, workspaceName: string, inviter: string, locale: string | null): Promise<void> {
@@ -54,7 +51,7 @@ export async function resendInviteAction(input: unknown): Promise<ActionResult<S
     const invite = await getInviteScoped(ctx, data.id);
     assertCan(ctx, "member:invite", { workspaceId: invite.workspaceId });
     const resent = await resendInvite(ctx, data.id);
-    const [workspace] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, invite.workspaceId)).limit(1);
+    const workspace = await getByIdScoped(ctx, invite.workspaceId).catch(() => null);
     const inviter = await inviterName(ctx.userId);
     await sendInvite(resent.email, resent.token, workspace?.name ?? "your workspace", inviter, resent.locale);
     refreshWorkspacePages();

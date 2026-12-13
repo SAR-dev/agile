@@ -2931,7 +2931,7 @@
     "needIssueContext": "Attachments need an issue context",
     "uploadFailed": "Upload failed"
   },
-  "wave0": {
+  "sharedUi": {
     "secret": {
       "title": "Secret created",
       "description": "Copy this secret now and store it somewhere safe.",

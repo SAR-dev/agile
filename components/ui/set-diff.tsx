@@ -51,9 +51,9 @@ function DiffGroup({
   );
 }
 
-/** Added / removed / changed issue list between two snapshots (Wave 0). Pairs with `diffIssueSets` in lib/wave0. */
+/** Added / removed / changed issue list between two snapshots (Wave 0). Pairs with `diffIssueSets` in lib/sharedUi. */
 function SetDiff({ added = [], removed = [], changed = [], className }: SetDiffProps) {
-  const t = useTranslations("wave0.setDiff");
+  const t = useTranslations("sharedUi.setDiff");
   const hasChanges = added.length + removed.length + changed.length > 0;
   if (!hasChanges) {
     return (

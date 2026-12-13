@@ -7,6 +7,7 @@ export type AuthUser = {
   id: string;
   email: string;
   name: string;
+  oidcSubject: string | null;
   totpEnabled: boolean;
   totpSecretEnc: string | null;
   totpLastUsedStep: number | null;
@@ -18,6 +19,7 @@ const columns = {
   id: users.id,
   email: users.email,
   name: users.name,
+  oidcSubject: users.oidcSubject,
   totpEnabled: users.totpEnabled,
   totpSecretEnc: users.totpSecretEnc,
   totpLastUsedStep: users.totpLastUsedStep,

@@ -35,7 +35,7 @@ function EpicRow({
   className,
 }: EpicRowProps) {
   const t = useTranslations("board");
-  const tp = useTranslations("wave0.partial");
+  const tp = useTranslations("sharedUi.partial");
   const [expanded, setExpanded] = useState(defaultExpanded ?? false);
   const total = points ?? 0;
   const done = Math.min(completedPoints ?? 0, total);

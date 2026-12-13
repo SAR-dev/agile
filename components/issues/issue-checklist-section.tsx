@@ -32,7 +32,7 @@ export function IssueChecklistSection({
   canEdit: boolean;
 }) {
   const t = useTranslations("issues");
-  const tw = useTranslations("wave0.checklist");
+  const tw = useTranslations("sharedUi.checklist");
   const refresh = useIssueRefresh();
   const [items, setItems] = React.useState<ChecklistItemView[]>(initialItems);
   const [busy, setBusy] = React.useState(false);

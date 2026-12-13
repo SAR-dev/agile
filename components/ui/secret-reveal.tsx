@@ -21,7 +21,7 @@ type SecretRevealProps = {
 
 /** One-time secret display (Wave 0): masked by default, copy, warn-once warning, rotate. */
 function SecretReveal({ value, title, description, label, onRotate, rotateDisabled, disabled, className }: SecretRevealProps) {
-  const t = useTranslations("wave0.secret");
+  const t = useTranslations("sharedUi.secret");
   const [revealed, setRevealed] = React.useState(false);
   return (
     <div data-slot="secret-reveal" className={cn("flex flex-col gap-3 rounded-lg border border-border bg-card p-4", className)}>
