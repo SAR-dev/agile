@@ -30,6 +30,7 @@ const inviteToken = "screenshot-invite-token";
 /** Every app route (see docs/user-guide.md), plus the component showcase. */
 export const ROUTES: readonly string[] = [
   "/",
+  "/docs/docker",
   "/showcase",
   "/login",
   `/login/code?email=${encodeURIComponent(email)}`,
