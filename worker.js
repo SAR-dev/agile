@@ -198,9 +198,10 @@ async function handleCleanup() {
     const limits = await client.query("DELETE FROM rate_limits WHERE window_start < now() - interval '2 hours'");
     // Inbound delivery receipts (G2/G9) only need to outlive a provider's retry window.
     const receipts = await client.query("DELETE FROM webhook_receipts WHERE received_at < now() - interval '30 days'");
+    const views = await client.query("DELETE FROM page_daily_views WHERE day < current_date - 400");
     await client.query("COMMIT");
     logger.info(
-      { codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount, receipts: receipts.rowCount },
+      { codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount, receipts: receipts.rowCount, views: views.rowCount },
       "expired rows removed",
     );
   } catch (error) {

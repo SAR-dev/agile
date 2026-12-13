@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -46,7 +47,12 @@ export const projects = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique("projects_workspace_key_uq").on(t.workspaceId, t.key), index("projects_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    unique("projects_workspace_key_uq").on(t.workspaceId, t.key),
+    index("projects_workspace_idx").on(t.workspaceId),
+    check("projects_cycle_weeks_range", sql`${t.cycleWeeks} between 1 and 12`),
+    check("projects_next_issue_number_positive", sql`${t.nextIssueNumber} >= 1`),
+  ],
 );
 
 export const labels = pgTable(

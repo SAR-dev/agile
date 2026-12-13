@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -64,7 +65,7 @@ export const pages = pgTable(
     spaceId: uuid("space_id")
       .notNull()
       .references(() => spaces.id, { onDelete: "cascade" }),
-    parentId: uuid("parent_id").references((): AnyPgColumn => pages.id, { onDelete: "restrict" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => pages.id, { onDelete: "no action" }),
     title: text("title").notNull(),
     rank: rankText("rank"),
     // The FK to page_versions is deferrable and added in a custom migration.
@@ -165,7 +166,7 @@ export const pageDailyViews = pgTable(
     day: date("day").notNull(),
     views: integer("views").notNull().default(0),
   },
-  (t) => [unique("page_daily_views_page_day_uq").on(t.pageId, t.day)],
+  (t) => [unique("page_daily_views_page_day_uq").on(t.pageId, t.day), check("page_daily_views_nonneg", sql`${t.views} >= 0`)],
 );
 
 export const pageVersions = pgTable(

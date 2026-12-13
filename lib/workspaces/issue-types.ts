@@ -136,8 +136,10 @@ export async function createType(
   return toView(row);
 }
 
-async function scopedType(workspaceId: string, typeId: string): Promise<TypeRow> {
-  const [row] = await db
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function scopedType(workspaceId: string, typeId: string, executor: Executor = db): Promise<TypeRow> {
+  const [row] = await executor
     .select()
     .from(issueTypes)
     .where(and(eq(issueTypes.id, typeId), eq(issueTypes.workspaceId, workspaceId)))
@@ -153,19 +155,61 @@ export async function updateType(
   input: { name?: string; color?: string; parentRule?: ParentRule },
 ): Promise<IssueTypeView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const row = await scopedType(workspaceId, typeId);
-  const [updated] = await db
-    .update(issueTypes)
-    .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.color !== undefined ? { color: input.color } : {}),
-      ...(input.parentRule !== undefined ? { parentRule: input.parentRule } : {}),
-      updatedAt: now(),
-    })
-    .where(eq(issueTypes.id, row.id))
-    .returning();
-  if (!updated) throw new NotFoundError("Issue type not found");
-  return toView(updated);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"workspace-issue-types:" + workspaceId}))`);
+    const row = await scopedType(workspaceId, typeId, tx);
+    // A parentRule change must not strand existing issues: validate the
+    // current parent relationships against the new rule under the lock.
+    if (input.parentRule && input.parentRule !== row.parentRule) {
+      const rule = input.parentRule;
+      const countOf = async (where: ReturnType<typeof and>) => {
+        const [found] = await tx.select({ value: sql<number>`count(*)::int` }).from(issues).where(where);
+        return found?.value ?? 0;
+      };
+      const parentTypeJoin = (targetRule: ParentRule) =>
+        countOf(
+          and(
+            eq(issues.typeId, row.id),
+            isNull(issues.deletedAt),
+            sql`exists (select 1 from "issues" parent join "issue_types" ptype on ptype.id = parent.type_id where parent.id = ${issues.parentId} and ptype.parent_rule <> ${targetRule})`,
+          ),
+        );
+      if (rule === "none") {
+        if (await countOf(and(eq(issues.typeId, row.id), sql`${issues.parentId} is not null`, isNull(issues.deletedAt)))) {
+          throw new ValidationError("Issues of this type still have parents; reparent them first", { parentRule: "violates_existing" });
+        }
+      } else if (rule === "subtask") {
+        if (await countOf(and(eq(issues.typeId, row.id), isNull(issues.parentId), isNull(issues.deletedAt)))) {
+          throw new ValidationError("Issues of this type without a parent exist; assign parents first", {
+            parentRule: "violates_existing",
+          });
+        }
+        if (await parentTypeJoin("epic_child")) {
+          throw new ValidationError("Some parents are not epic-child types; reparent those issues first", {
+            parentRule: "violates_existing",
+          });
+        }
+      } else if (rule === "epic_child") {
+        if (await parentTypeJoin("none")) {
+          throw new ValidationError("Some parents are not root types; reparent those issues first", {
+            parentRule: "violates_existing",
+          });
+        }
+      }
+    }
+    const [updated] = await tx
+      .update(issueTypes)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.color !== undefined ? { color: input.color } : {}),
+        ...(input.parentRule !== undefined ? { parentRule: input.parentRule } : {}),
+        updatedAt: now(),
+      })
+      .where(eq(issueTypes.id, row.id))
+      .returning();
+    if (!updated) throw new NotFoundError("Issue type not found");
+    return toView(updated);
+  });
 }
 
 export async function archiveType(ctx: Ctx, workspaceId: string, typeId: string): Promise<IssueTypeView> {

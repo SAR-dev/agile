@@ -1,30 +1,134 @@
 {
   "comment": "Hand-written SQL objects that Drizzle schema/snapshots cannot fully describe. The partial uniques and indexes listed under indexes_declared_in_schema were hand-written first (0002/0021) and are now also declared in db/schema/*.ts (migration 0059); the rest (extensions, generated search_vector columns, GIN/trigram indexes, trigger functions) intentionally stay SQL-only. scripts/check-migrations.mjs verifies every entry still exists in its migration file and that the journal matches the files on disk. See docs/audit-2026-12-13.md P1 #5.",
-  "extensions": [{ "name": "citext", "file": "0000_extensions.sql" }, { "name": "pg_trgm", "file": "0000_extensions.sql" }],
+  "extensions": [
+    {
+      "name": "citext",
+      "file": "0000_extensions.sql"
+    },
+    {
+      "name": "pg_trgm",
+      "file": "0000_extensions.sql"
+    }
+  ],
   "generated_columns": [
-    { "name": "\"search_vector\" tsvector GENERATED ALWAYS AS", "table": "issues", "file": "0002_search.sql" },
-    { "name": "\"search_vector\" tsvector GENERATED ALWAYS AS", "table": "pages", "file": "0002_search.sql" }
+    {
+      "name": "\"search_vector\" tsvector GENERATED ALWAYS AS",
+      "table": "issues",
+      "file": "0002_search.sql"
+    },
+    {
+      "name": "\"search_vector\" tsvector GENERATED ALWAYS AS",
+      "table": "pages",
+      "file": "0002_search.sql"
+    }
   ],
   "gin_indexes_sql_only": [
-    { "name": "issues_search_idx", "file": "0002_search.sql" },
-    { "name": "pages_search_idx", "file": "0002_search.sql" },
-    { "name": "issues_title_trgm_idx", "file": "0002_search.sql" },
-    { "name": "pages_title_trgm_idx", "file": "0002_search.sql" },
-    { "name": "issues_description_trgm_idx", "file": "0011_japanese_search.sql" },
-    { "name": "pages_content_trgm_idx", "file": "0011_japanese_search.sql" }
+    {
+      "name": "issues_search_idx",
+      "file": "0002_search.sql"
+    },
+    {
+      "name": "pages_search_idx",
+      "file": "0002_search.sql"
+    },
+    {
+      "name": "issues_title_trgm_idx",
+      "file": "0002_search.sql"
+    },
+    {
+      "name": "pages_title_trgm_idx",
+      "file": "0002_search.sql"
+    },
+    {
+      "name": "issues_description_trgm_idx",
+      "file": "0011_japanese_search.sql"
+    },
+    {
+      "name": "pages_content_trgm_idx",
+      "file": "0011_japanese_search.sql"
+    }
   ],
   "indexes_declared_in_schema": [
-    { "name": "sessions_active_user_idx", "file": "0002_search.sql", "schema": "db/schema/identity.ts" },
-    { "name": "sprint_issue_history_open_idx", "file": "0002_search.sql", "schema": "db/schema/sprints.ts" },
-    { "name": "invites_one_active_per_email_idx", "file": "0002_search.sql", "schema": "db/schema/workspaces.ts" },
-    { "name": "users_oidc_subject_uq", "file": "0021_oidc_subject_unique.sql", "schema": "db/schema/identity.ts" },
-    { "name": "sprints_one_active_per_project_idx", "file": "0002_search.sql", "schema": "db/schema/sprints.ts" }
+    {
+      "name": "sessions_active_user_idx",
+      "file": "0002_search.sql",
+      "schema": "db/schema/identity.ts"
+    },
+    {
+      "name": "sprint_issue_history_open_idx",
+      "file": "0002_search.sql",
+      "schema": "db/schema/sprints.ts"
+    },
+    {
+      "name": "invites_one_active_per_email_idx",
+      "file": "0002_search.sql",
+      "schema": "db/schema/workspaces.ts"
+    },
+    {
+      "name": "users_oidc_subject_uq",
+      "file": "0021_oidc_subject_unique.sql",
+      "schema": "db/schema/identity.ts"
+    },
+    {
+      "name": "sprints_one_active_per_project_idx",
+      "file": "0002_search.sql",
+      "schema": "db/schema/sprints.ts"
+    }
   ],
   "trigger_functions": [
-    { "name": "set_updated_at", "file": "0003_constraints.sql" },
-    { "name": "issues_validate_parent", "file": "0003_constraints.sql" },
-    { "name": "issues_set_resolved_at", "file": "0003_constraints.sql" },
-    { "name": "pages_validate_parent", "file": "0003_constraints.sql" },
-    { "name": "comments_validate_reply", "file": "0003_constraints.sql" }
+    {
+      "name": "set_updated_at",
+      "file": "0003_constraints.sql"
+    },
+    {
+      "name": "issues_validate_parent",
+      "file": "0003_constraints.sql"
+    },
+    {
+      "name": "issues_set_resolved_at",
+      "file": "0003_constraints.sql"
+    },
+    {
+      "name": "pages_validate_parent",
+      "file": "0003_constraints.sql"
+    },
+    {
+      "name": "comments_validate_reply",
+      "file": "0003_constraints.sql"
+    },
+    {
+      "name": "spaces_set_updated_at",
+      "file": "0062_p3_constraints.sql"
+    },
+    {
+      "name": "statuses_set_updated_at",
+      "file": "0062_p3_constraints.sql"
+    },
+    {
+      "name": "project_templates_set_updated_at",
+      "file": "0062_p3_constraints.sql"
+    },
+    {
+      "name": "issue_templates_set_updated_at",
+      "file": "0062_p3_constraints.sql"
+    },
+    {
+      "name": "integration_endpoints_set_updated_at",
+      "file": "0062_p3_constraints.sql"
+    },
+    {
+      "name": "issue_dev_links_set_updated_at",
+      "file": "0062_p3_constraints.sql"
+    },
+    {
+      "name": "issue_checklist_items_set_updated_at",
+      "file": "0062_p3_constraints.sql"
+    }
+  ],
+  "expression_indexes": [
+    {
+      "name": "issue_links_symmetric_pair_uq",
+      "file": "0062_p3_constraints.sql"
+    }
   ]
 }

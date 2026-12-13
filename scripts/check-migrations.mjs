@@ -46,7 +46,7 @@ for (let i = 1; i < journal.entries.length; i++) {
 }
 
 const manifest = JSON.parse(await readFile(path.join(root, "db", "handwritten-migrations.json"), "utf8"));
-const groups = ["extensions", "generated_columns", "gin_indexes_sql_only", "indexes_declared_in_schema", "trigger_functions"];
+const groups = Object.keys(manifest).filter((key) => Array.isArray(manifest[key]));
 const fileCache = new Map();
 async function migrationText(file) {
   if (!fileCache.has(file)) {

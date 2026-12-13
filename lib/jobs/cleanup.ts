@@ -3,8 +3,9 @@ import { db } from "@/db/index";
 import { webhookReceipts } from "@/db/schema/api";
 import { attachments } from "@/db/schema/attachments";
 import { loginCodes, rateLimits, sessions } from "@/db/schema/identity";
-import { logger } from "@/lib/logger";
+import { pageDailyViews } from "@/db/schema/wiki";
 import { thumbKeyFor } from "@/lib/attachments/thumbnail";
+import { logger } from "@/lib/logger";
 import { deleteObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
 
@@ -32,7 +33,19 @@ export async function runCleanup(at: Date = now()): Promise<{ codes: number; ses
     .delete(webhookReceipts)
     .where(lt(webhookReceipts.receivedAt, new Date(at.getTime() - 30 * DAY_MS)))
     .returning({ id: webhookReceipts.id });
-  const result = { codes: codes.length, sessions: expiredSessions.length, limits: limits.length, receipts: receipts.length };
+  // Page-view history is retention-bound (400 days): the header total is a
+  // rolling approximation, and the table stops growing forever.
+  const views = await db
+    .delete(pageDailyViews)
+    .where(lt(pageDailyViews.day, new Date(at.getTime() - 400 * DAY_MS).toISOString().slice(0, 10)))
+    .returning({ pageId: pageDailyViews.pageId });
+  const result = {
+    codes: codes.length,
+    sessions: expiredSessions.length,
+    limits: limits.length,
+    receipts: receipts.length,
+    views: views.length,
+  };
   logger.info(result, "expired rows removed");
   return result;
 }

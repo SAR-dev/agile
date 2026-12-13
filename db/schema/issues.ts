@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -36,7 +37,7 @@ export const issues = pgTable(
     typeId: uuid("type_id")
       .notNull()
       .references(() => issueTypes.id, { onDelete: "restrict" }),
-    parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "restrict" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "no action" }),
     title: varchar("title", { length: 255 }).notNull(),
     descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
     descriptionText: text("description_text"),
@@ -68,6 +69,8 @@ export const issues = pgTable(
   },
   (t) => [
     unique("issues_project_number_uq").on(t.projectId, t.number),
+    check("issues_number_positive", sql`${t.number} >= 1`),
+    check("issues_estimate_nonneg", sql`${t.estimate} is null or ${t.estimate} >= 0`),
     index("issues_project_sprint_rank_idx").on(t.projectId, t.sprintId, t.rank),
     index("issues_project_status_idx").on(t.projectId, t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),

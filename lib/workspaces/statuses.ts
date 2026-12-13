@@ -184,6 +184,17 @@ export async function updateStatus(
       .where(eq(statuses.id, row.id))
       .returning();
     if (!updated) throw new NotFoundError("Status not found");
+    // Category flips must re-evaluate resolved_at for this status's issues
+    // (the trigger only fires on status_id changes, so todo->done would
+    // otherwise never stamp them).
+    if (input.category && input.category !== row.category) {
+      await tx
+        .update(issues)
+        .set({
+          resolvedAt: sql`case when ${input.category} = 'done' then coalesce(${issues.resolvedAt}, now()) else null end`,
+        })
+        .where(eq(issues.statusId, row.id));
+    }
     return toView(updated);
   });
 }

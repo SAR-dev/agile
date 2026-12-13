@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
 import { parentRule, statusCategory, workspaceRole } from "./enums";
 import { users } from "./identity";
@@ -147,5 +147,6 @@ export const statusTransitions = pgTable(
   (t) => [
     unique("status_transitions_edge_uq").on(t.typeId, t.fromStatusId, t.toStatusId),
     index("status_transitions_type_from_idx").on(t.typeId, t.fromStatusId),
+    check("status_transitions_required_fields_array", sql`jsonb_typeof(${t.requiredFields}) = 'array'`),
   ],
 );
