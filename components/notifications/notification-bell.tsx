@@ -43,6 +43,7 @@ export function NotificationBell({ data, live }: { data: NotificationBellData; l
   const t = useTranslations("shell");
   const ta = useTranslations("sharedUi.notificationAction");
   const te = useTranslations("enums");
+  const tc = useTranslations("common");
   const locale = useLocale();
 
   async function markRead(id: string) {
@@ -125,7 +126,7 @@ export function NotificationBell({ data, live }: { data: NotificationBellData; l
                 <UserAvatar id={item.actor.id} name={item.actor.name} className="mt-0.5 size-6" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">
-                    <span className="font-medium">{item.actor.name}</span> {te(notificationVerbKey(item.type))}{" "}
+                    <span className="font-medium">{item.actor.name || tc("someone")}</span> {te(notificationVerbKey(item.type))}{" "}
                     {item.issueKey || item.pageTitle}
                   </span>
                   {item.excerpt ? <span className="block truncate text-xs text-muted-foreground">{item.excerpt}</span> : null}

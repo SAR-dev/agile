@@ -58,13 +58,13 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
         title={page.title}
         initialHtml={renderWikiHtml(page.contentJson)}
         version={page.versionNumber ?? 0}
-        editor={page.editor?.name ?? tc("unknown")}
+        editor={page.editor?.name || tc("unknown")}
         updated={formatDate(page.updatedAt, locale)}
         archived={page.archived}
         canEdit={page.canEdit}
         canManage={space.access === "admin"}
         ownerId={page.owner?.id ?? null}
-        ownerName={page.owner?.name ?? null}
+        ownerName={page.owner?.name || null}
         verificationState={page.verificationState}
         verifiedDateLabel={page.verifiedAt ? formatDate(page.verifiedAt, locale) : null}
         canClearVerification={page.owner?.id === ctx.userId || space.access === "admin"}

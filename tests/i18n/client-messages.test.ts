@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -14,8 +14,13 @@ import {
 /**
  * Guards the per-segment message slicing in i18n/pick-messages.ts: every
  * top-level namespace a client component references must be included in
- * the slice its segment ships. Scans "use client" files for
- * useTranslations("ns…") scopes and for root-scoped t("ns.…") calls.
+ * the slice its segment ships. Scans client entry files ("use client")
+ * plus their transitive imports (client components without the directive
+ * still ship in the client bundle when an entry imports them) for
+ * useTranslations("ns…") scopes, root-scoped t("ns.…") calls, and
+ * t.rich/t.raw literals. Root translators called with a variable key
+ * cannot be resolved statically; those files must ship in a segment
+ * whose slice includes the `enums` namespace (the usual dynamic source).
  */
 const root = process.cwd();
 
@@ -23,17 +28,23 @@ function topLevel(ns: string): string {
   return ns.split(".")[0] ?? ns;
 }
 
-function referencedNamespaces(source: string): Set<string> {
+function referencedNamespaces(source: string): { namespaces: Set<string>; dynamicRoot: boolean } {
   const found = new Set<string>();
   for (const match of source.matchAll(/useTranslations\(\s*["'`]([\w.]+)["'`]/g)) {
     if (match[1]) found.add(topLevel(match[1]));
   }
-  if (/useTranslations\(\s*\)/.test(source)) {
-    for (const match of source.matchAll(/\bt\(\s*["'`]([\w]+)(?:\.|\$|["'`])/g)) {
-      if (match[1]) found.add(match[1]);
+  let dynamicRoot = false;
+  for (const match of source.matchAll(/const (\w+) = useTranslations\(\s*\)/g)) {
+    const variable = match[1] ?? "";
+    // Root-scoped calls carry the namespace as the key's first segment:
+    // t("ns.key"), t.rich("ns.key", …), t.raw("ns.key"). Scoped translators
+    // are already covered by their useTranslations("ns…") literal above.
+    for (const literal of source.matchAll(new RegExp(`\\b${variable}(?:\\.(?:rich|raw))?\\(\\s*["'\`]([\\w]+)(?:\\.|\\$|["'\`])`, "g"))) {
+      if (literal[1]) found.add(literal[1]);
     }
+    if (new RegExp(`\\b${variable}(?:\\.(?:rich|raw))?\\(\\s*[A-Za-z_$]`).test(source)) dynamicRoot = true;
   }
-  return found;
+  return { namespaces: found, dynamicRoot };
 }
 
 async function clientFilesUnder(dir: string): Promise<string[]> {
@@ -48,16 +59,61 @@ async function clientFilesUnder(dir: string): Promise<string[]> {
   return files;
 }
 
+async function resolveImport(fromFile: string, spec: string): Promise<string | null> {
+  let base: string | null = null;
+  if (spec.startsWith("@/")) base = path.join(root, spec.slice(2));
+  else if (spec.startsWith(".")) base = path.resolve(path.dirname(path.join(root, fromFile)), spec);
+  else return null;
+  for (const candidate of [base, `${base}.tsx`, `${base}.ts`, path.join(base, "index.tsx"), path.join(base, "index.ts")]) {
+    try {
+      if ((await stat(candidate)).isFile()) return path.relative(root, candidate);
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
+/** Client entries plus everything they transitively import (the client bundle graph). */
+async function clientClosure(entries: string[]): Promise<string[]> {
+  const seen = new Set<string>();
+  const queue = [...entries];
+  while (queue.length > 0) {
+    const file = queue.pop() ?? "";
+    if (seen.has(file) || !file) continue;
+    seen.add(file);
+    // Email templates render server-side only; they never ship to the client.
+    if (file.startsWith("emails/")) continue;
+    let text: string;
+    try {
+      text = await readFile(path.join(root, file), "utf8");
+    } catch {
+      continue;
+    }
+    const specs = new Set<string>();
+    for (const match of text.matchAll(/(?:from\s+|import\s*\(\s*)["']([^"']+)["']/g)) {
+      if (match[1]) specs.add(match[1]);
+    }
+    for (const spec of specs) {
+      const resolved = await resolveImport(file, spec);
+      if (resolved && !seen.has(resolved)) queue.push(resolved);
+    }
+  }
+  return [...seen];
+}
+
 async function missingNamespaces(dirs: string[], allowed: readonly string[]): Promise<string[]> {
   const allowedSet = new Set(allowed);
+  const entries: string[] = [];
+  for (const dir of dirs) entries.push(...(await clientFilesUnder(dir)));
   const missing: string[] = [];
-  for (const dir of dirs) {
-    for (const file of await clientFilesUnder(dir)) {
-      const text = await readFile(path.join(root, file), "utf8");
-      for (const ns of referencedNamespaces(text)) {
-        if (!allowedSet.has(ns)) missing.push(`${file} -> ${ns}`);
-      }
+  for (const file of await clientClosure(entries)) {
+    const text = await readFile(path.join(root, file), "utf8");
+    const { namespaces, dynamicRoot } = referencedNamespaces(text);
+    for (const ns of namespaces) {
+      if (!allowedSet.has(ns)) missing.push(`${file} -> ${ns}`);
     }
+    if (dynamicRoot && !allowedSet.has("enums")) missing.push(`${file} -> dynamic-keys(enums)`);
   }
   return missing;
 }
@@ -83,8 +139,15 @@ describe("client message slices cover the components that ships them", () => {
     expect(missing).toEqual([]);
   });
 
-  it("auth segment", async () => {
-    const missing = await missingNamespaces(["app/login", "app/auth", "app/invite", "components/auth"], AUTH_NAMESPACES);
+  it("login segment (AUTH_NAMESPACES: BASE + account)", async () => {
+    const missing = await missingNamespaces(["app/login", "components/auth"], AUTH_NAMESPACES);
+    expect(missing).toEqual([]);
+  });
+
+  it("invite and auth-callback segments ship BASE only", async () => {
+    // app/invite and app/auth have no layout provider of their own, so
+    // their client components render with the root layout's BASE slice.
+    const missing = await missingNamespaces(["app/invite", "app/auth"], BASE_NAMESPACES);
     expect(missing).toEqual([]);
   });
 
@@ -99,15 +162,19 @@ describe("client message slices cover the components that ships them", () => {
     const missing = await missingNamespaces(["app/docs"], DOCKER_DOCS_NAMESPACES);
     expect(missing).toEqual([]);
     const dockerDocs = await readFile(path.join(root, "components/marketing/docker-docs.tsx"), "utf8");
-    for (const ns of referencedNamespaces(dockerDocs)) {
+    for (const ns of referencedNamespaces(dockerDocs).namespaces) {
       expect(DOCKER_DOCS_NAMESPACES).toContain(ns);
     }
   });
 
   it("workspace picker and root chrome", async () => {
-    const pickerText = await readFile(path.join(root, "app/w/page.tsx"), "utf8");
-    for (const ns of referencedNamespaces(pickerText)) {
-      expect(PICKER_NAMESPACES).toContain(ns);
+    // The picker UI lives in workspace-list.tsx (client), not the server page.
+    const pickerFiles = await clientClosure(["app/w/workspace-list.tsx"]);
+    for (const file of pickerFiles) {
+      const text = await readFile(path.join(root, file), "utf8");
+      for (const ns of referencedNamespaces(text).namespaces) {
+        expect(PICKER_NAMESPACES, file).toContain(ns);
+      }
     }
     const missing = await missingNamespaces(["components/system", "components/shell"], BASE_NAMESPACES);
     // Shell components additionally render inside the app segments, whose

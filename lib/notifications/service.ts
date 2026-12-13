@@ -44,7 +44,7 @@ function toView(row: Row): NotificationView {
   const issueKey = row.issueId && row.projectKey && row.issueNumber !== null ? formatIssueKey(row.projectKey, row.issueNumber) : null;
   return {
     id: row.id,
-    actor: { id: row.actorId ?? "", name: row.actorName ?? "Someone" },
+    actor: { id: row.actorId ?? "", name: row.actorName ?? "" },
     type: row.type,
     issueKey,
     issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),

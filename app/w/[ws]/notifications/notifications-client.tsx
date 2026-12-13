@@ -94,6 +94,7 @@ function RowActionBar({
   onToggleArchive: (item: Item) => void;
 }) {
   const t = useTranslations("notifications");
+  const tc = useTranslations("common");
   return (
     <div className="absolute right-2 bottom-2 z-10 flex items-center gap-1">
       {!archived ? <SnoozeMenu iconOnly onSnooze={(choice) => onSnooze(item, choice)} /> : null}
@@ -111,7 +112,7 @@ function RowActionBar({
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label={t("markReadAria", { name: item.actor.name })}
+          aria-label={t("markReadAria", { name: item.actor.name || tc("someone") })}
           onClick={() => onMarkRead(item.id)}
         >
           <Check className="size-4" aria-hidden="true" />
@@ -137,6 +138,7 @@ function PageRow({
   onToggleArchive: (item: Item) => void;
 }) {
   const t = useTranslations("notifications");
+  const tc = useTranslations("common");
   const te = useTranslations("enums");
   const verb = VERB_KEYS[item.type];
   const action = verb ? te(verb) : t("unknownVerb");
@@ -151,7 +153,7 @@ function PageRow({
       <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-sm">
-          <span className="font-medium">{item.actor.name}</span> {action} <Lozenge>{label}</Lozenge>
+          <span className="font-medium">{item.actor.name || tc("someone")}</span> {action} <Lozenge>{label}</Lozenge>
         </p>
         {item.excerpt ? <p className="mt-1 truncate text-xs text-muted-foreground">{item.excerpt}</p> : null}
         <p className="mt-1 text-xs text-muted-foreground">{item.time}</p>
@@ -196,6 +198,7 @@ function IssueRow({
   onToggleArchive: (item: Item) => void;
 }) {
   const t = useTranslations("notifications");
+  const _tc = useTranslations("common");
   const te = useTranslations("enums");
   if (!item.parsed)
     return (
@@ -246,6 +249,7 @@ function IssueRow({
 export function NotificationsClient({ items, workspaceId }: { items: Item[]; workspaceId: string }) {
   const router = useRouter();
   const t = useTranslations("notifications");
+  const _tc = useTranslations("common");
   const [tab, setTab] = useState<Tab>("all");
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set(items.filter((item) => item.read).map((item) => item.id)));
   const [snoozeOverrides, setSnoozeOverrides] = useState<Map<string, string | null>>(() => new Map());

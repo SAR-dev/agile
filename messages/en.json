@@ -56,7 +56,9 @@
       "previous": "Previous page",
       "next": "Next page"
     },
-    "back": "Back"
+    "back": "Back",
+    "someone": "Someone",
+    "update": "update"
   },
   "nav": {
     "home": "Home",
@@ -258,7 +260,9 @@
     "calendarFeedDesc": "Subscribe your calendar app to your assigned issues' due dates and sprint boundaries. Treat the link like a password: anyone with it can read your feed.",
     "createFeedToken": "Create feed link",
     "rotateFeedToken": "Rotate feed link",
-    "feedTokenActive": "A feed link is active. Rotating it immediately invalidates the old link."
+    "feedTokenActive": "A feed link is active. Rotating it immediately invalidates the old link.",
+    "deviceLabel": "{browser} on {os}",
+    "deviceUnknown": "Unknown device"
   },
   "enums": {
     "notificationType": {
@@ -513,7 +517,13 @@
       "invalidFormat": "Invalid format",
       "invalidValue": "Invalid value"
     },
-    "unexpected": "Something went wrong. Please try again."
+    "unexpected": "Something went wrong. Please try again.",
+    "presetNeedsLead": "A restricted project needs at least one lead",
+    "triageNotInTriage": "Issue is not in triage",
+    "triagePriorityRequired": "A priority is required before accepting from triage",
+    "triageChooseDuplicate": "Choose the issue this duplicates",
+    "triageDuplicateSelf": "An issue cannot be a duplicate of itself",
+    "triageSnoozeRange": "Snooze until must be in the future and within 30 days"
   },
   "workspace": {
     "workspaceIcon": "Workspace icon",

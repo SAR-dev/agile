@@ -34,14 +34,14 @@ export async function listTriageQueue(
 
 async function triageIssue(ctx: Ctx, workspaceId: string, key: string) {
   const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
-  if (!issue.inTriage) throw new ValidationError("Issue is not in triage", { key: "not_in_triage" });
+  if (!issue.inTriage) throw new ValidationError({ key: "triageNotInTriage" }, { key: "not_in_triage" });
   return { issue, project };
 }
 
 export async function acceptTriage(ctx: Ctx, workspaceId: string, key: string) {
   const { issue, project } = await triageIssue(ctx, workspaceId, key);
   if (project.triageRequirePriority && issue.priority === "medium") {
-    throw new ValidationError("A priority is required before accepting from triage", { priority: "required" });
+    throw new ValidationError({ key: "triagePriorityRequired" }, { priority: "required" });
   }
   await db.transaction(async (tx) => {
     await tx.update(I).set({ inTriage: false, triagedAt: now(), triageSnoozedUntil: null }).where(eq(I.id, issue.id));
@@ -69,10 +69,10 @@ export async function mergeTriageDuplicate(
 ): Promise<{ sourceKey: string; targetKey: string }> {
   const { issue, project } = await triageIssue(ctx, workspaceId, key);
   const parsed = parseIssueKey(targetKey.trim().toUpperCase());
-  if (!parsed) throw new ValidationError("Choose the issue this duplicates", { targetKey: "invalid" });
+  if (!parsed) throw new ValidationError({ key: "triageChooseDuplicate" }, { targetKey: "invalid" });
   const target = formatIssueKey(parsed.projectKey, parsed.number);
   const source = formatIssueKey(project.key, issue.number);
-  if (target === source) throw new ValidationError("An issue cannot be a duplicate of itself", { targetKey: "invalid" });
+  if (target === source) throw new ValidationError({ key: "triageDuplicateSelf" }, { targetKey: "invalid" });
   await linkIssue(ctx, workspaceId, source, target, "duplicates");
   await db.transaction(async (tx) => {
     await tx.update(I).set({ deletedAt: now(), inTriage: false }).where(eq(I.id, issue.id));
@@ -88,7 +88,7 @@ export async function snoozeTriage(ctx: Ctx, workspaceId: string, key: string, u
     const parsed = new Date(until);
     const stamp = now().getTime();
     if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= stamp || parsed.getTime() > stamp + 30 * 86_400_000) {
-      throw new ValidationError("Snooze until must be in the future and within 30 days", { until: "invalid" });
+      throw new ValidationError({ key: "triageSnoozeRange" }, { until: "invalid" });
     }
     snoozedUntil = parsed;
   }

@@ -17,5 +17,7 @@
   "components/marketing",
   "components/system",
   "components/ui",
-  "components/uploads"
+  "components/uploads",
+  "components/projects",
+  "components/automations"
 ]

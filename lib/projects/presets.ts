@@ -33,7 +33,7 @@ export async function applyPresetRows(
   // Restricted presets need a listed lead. Zero rows means "open", so an owner
   // applying core-team to a lead-less project must not silently open it up.
   if (preset !== "open" && ![...desired.values()].includes("lead")) {
-    throw new ValidationError("A restricted project needs at least one lead", { preset: "last_lead" });
+    throw new ValidationError({ key: "presetNeedsLead" }, { preset: "last_lead" });
   }
   const currentById = new Map(currentRows.map((row) => [row.userId, row.role]));
   const changed: { userId: string; fromRole: ProjectRole | null; toRole: ProjectRole | null }[] = [];

@@ -205,7 +205,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
   const [row] = await notificationDetails(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
   if (!row) return;
   const message = notificationEmail({
-    ...notificationMessage(row),
+    ...notificationMessage(row, settings?.locale),
     locale: resolveLocale({ userLocale: settings?.locale }),
   });
   await enqueueEmail({ to: recipient.email, ...message, notificationId: created.id });
@@ -306,7 +306,7 @@ export async function queueNotificationEmails(): Promise<number> {
           .where(and(eq(notifications.id, row.id), eq(notifications.emailPending, true), isNull(notifications.emailedAt)))
           .returning({ id: notifications.id });
         if (!claimed) continue;
-        if (await sendNotificationEmail(recipient.email, { ...notificationMessage(row), locale })) {
+        if (await sendNotificationEmail(recipient.email, { ...notificationMessage(row, locale), locale })) {
           sentCount += 1;
         } else {
           await db

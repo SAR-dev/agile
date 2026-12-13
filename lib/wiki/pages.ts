@@ -60,7 +60,7 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       rank: row.rank,
       versionNumber: row.versionNumber,
       excerpt: row.excerpt,
-      editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "Unknown" } : null,
+      editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "" } : null,
       updatedAt: row.updatedAt.toISOString(),
       archived: row.archived,
       verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),

@@ -38,7 +38,7 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
     archived: node.archived,
     verificationState: node.verificationState,
     excerpt: node.excerpt ?? "",
-    author: node.editor?.name ?? tc("unknown"),
+    author: node.editor?.name || tc("unknown"),
     authorId: node.editor?.id ?? "",
     updated: formatDate(node.updatedAt, locale),
     updatedAt: node.updatedAt,

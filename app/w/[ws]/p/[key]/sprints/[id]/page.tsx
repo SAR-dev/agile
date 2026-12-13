@@ -105,7 +105,7 @@ export default async function SprintReportPage({ params }: Props) {
       },
     ];
   });
-  const burndown = await sprintBurndown(ctx, workspace.id, project.key, sprint.id);
+  const burndown = await sprintBurndown(ctx, workspace.id, project.key, sprint.id, locale);
 
   return (
     <>

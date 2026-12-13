@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, todayISO } from "@/lib/format/date";
 import type { WorklogView } from "@/lib/issues/worklogs";
 
 function formatMinutes(minutes: number): string {
@@ -25,11 +25,12 @@ function formatMinutes(minutes: number): string {
 /** Time logged on the issue: entries, total, log-time dialog, per-entry delete. */
 export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspaceId: string; issueKey: string; worklogs: WorklogView[] }) {
   const t = useTranslations("issues");
+  const tc = useTranslations("common");
   const locale = useLocale();
   const refresh = useIssueRefresh();
   const [open, setOpen] = React.useState(false);
   const [minutes, setMinutes] = React.useState("");
-  const [startedOn, setStartedOn] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [startedOn, setStartedOn] = React.useState(() => todayISO());
   const [comment, setComment] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const total = worklogs.reduce((sum, entry) => sum + entry.minutes, 0);
@@ -83,7 +84,7 @@ export function WorklogsSection({ workspaceId, issueKey, worklogs }: { workspace
             <li key={entry.id} className="flex items-center gap-2.5 border-b border-border px-3 py-2 last:border-b-0">
               <UserAvatar id={entry.userId} name={entry.userName} className="size-6 shrink-0" />
               <div className="min-w-0 flex-1">
-                <span className="text-sm font-medium">{entry.userName}</span>{" "}
+                <span className="text-sm font-medium">{entry.userName || tc("unknown")}</span>{" "}
                 <span className="text-xs text-muted-foreground">{formatDate(entry.startedOn, locale)}</span>
                 {entry.comment ? <span className="block truncate text-xs text-muted-foreground">{entry.comment}</span> : null}
               </div>

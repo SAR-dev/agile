@@ -61,6 +61,7 @@ function NotificationItem({
   className,
 }: NotificationItemProps) {
   const t = useTranslations("notifications");
+  const tc = useTranslations("common");
   const ta = useTranslations("sharedUi.notificationAction");
   const hasActions = Boolean(onSnooze || onArchive || onDone);
   return (
@@ -76,7 +77,7 @@ function NotificationItem({
       <UserAvatar name={actor.name} id={actor.id} src={actor.src} className="mt-0.5 size-6" />
       <div className="min-w-0 flex-1">
         <p className="text-sm">
-          <span className="font-medium">{actor.name}</span> {action}{" "}
+          <span className="font-medium">{actor.name || tc("someone")}</span> {action}{" "}
           <Lozenge>
             <IssueKey projectKey={projectKey} number={number} className="text-inherit" />
           </Lozenge>{" "}
@@ -122,7 +123,7 @@ function NotificationItem({
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={t("markReadAria", { name: actor.name })}
+            aria-label={t("markReadAria", { name: actor.name || tc("someone") })}
             onClick={() => onMarkRead(id)}
           >
             <Check className="size-4" aria-hidden="true" />

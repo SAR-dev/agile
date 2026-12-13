@@ -16,7 +16,7 @@ export default async function WikiPagePrint({ params }: { params: Promise<{ ws: 
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
   const page = await getPage(ctx, workspace.id, spaceParam, pageId).catch(() => notFound());
   const [tc, locale] = await Promise.all([getTranslations("common"), getLocale()]);
-  const byline = `${page.editor?.name ?? tc("unknown")} · ${formatDate(page.updatedAt, locale)}`;
+  const byline = `${page.editor?.name || tc("unknown")} · ${formatDate(page.updatedAt, locale)}`;
 
   return <PrintView title={page.title} byline={byline} initialHtml={renderWikiHtml(page.contentJson)} />;
 }

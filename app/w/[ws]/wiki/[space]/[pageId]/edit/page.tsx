@@ -66,7 +66,7 @@ export default async function WikiPageEditor({
         publishedContentJson={page.contentJson}
         baseVersionId={baseVersionId}
         version={page.versionNumber ?? 0}
-        editor={page.editor?.name ?? tc("unknown")}
+        editor={page.editor?.name || tc("unknown")}
         updated={formatDate(page.updatedAt, locale)}
         hasDraft={Boolean(draft)}
         aiEnabled={aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id })}

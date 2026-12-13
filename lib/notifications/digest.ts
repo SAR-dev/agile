@@ -4,6 +4,7 @@ import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { digestEmail } from "@/emails";
+import { pickMessages } from "@/i18n/pick-messages";
 import { resolveLocale } from "@/i18n/resolve";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
@@ -129,8 +130,10 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
       const details = allDetails.filter((row) => viewable.has(row.id));
       const messages = new Map<string, DigestMessage>();
       for (const row of details) {
-        messages.set(row.id, { ...notificationMessage(row), workspaceSlug: row.workspaceSlug });
+        messages.set(row.id, { ...notificationMessage(row, locale), workspaceSlug: row.workspaceSlug });
       }
+      const updateText =
+        (pickMessages(resolveLocale({ userLocale: locale }), ["common"]).common as { update?: string } | undefined)?.update ?? "update";
       const groups = new Map<string, { message: DigestMessage; id: string }[]>();
       for (const row of claimed) {
         const message = messages.get(row.id);
@@ -144,7 +147,7 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
         const items = group.map(({ message }) => ({
           actorName: message.actorName,
           type: message.type,
-          target: message.issueKey ?? message.pageTitle ?? "update",
+          target: message.issueKey ?? message.pageTitle ?? updateText,
           href: message.href,
           groupKey: message.issueKey ?? message.pageTitle ?? message.type,
         }));

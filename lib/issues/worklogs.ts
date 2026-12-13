@@ -82,7 +82,7 @@ export async function addWorklog(ctx: Ctx, input: AddWorklogInput): Promise<Work
     return created;
   });
   const [named] = await db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId)).limit(1);
-  return toView(ctx, input.workspaceId, { ...row, userName: named?.name ?? "Unknown" });
+  return toView(ctx, input.workspaceId, { ...row, userName: named?.name ?? "" });
 }
 
 /** Soft-deletes one entry. Only its author or a workspace owner may delete it. */

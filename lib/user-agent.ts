@@ -1,6 +1,8 @@
-/** Short, human label for a User-Agent header, for example "Chrome on macOS". Never returns the raw string. */
-export function describeDevice(userAgent: string | null | undefined): string {
-  if (!userAgent) return "Unknown device";
+export type ParsedUserAgent = { browser: string | null; os: string | null };
+
+/** Browser/OS split of a User-Agent header, for localized device labels ("Chrome on macOS" / "macOSのChrome"). */
+export function parseUserAgent(userAgent: string | null | undefined): ParsedUserAgent {
+  if (!userAgent) return { browser: null, os: null };
   const ua = userAgent;
 
   // Order matters: Edge and Opera also say Chrome, and Chrome also says Safari.
@@ -30,6 +32,12 @@ export function describeDevice(userAgent: string | null | undefined): string {
               ? "Linux"
               : null;
 
+  return { browser, os };
+}
+
+/** Short, human label for a User-Agent header, for example "Chrome on macOS". Never returns the raw string. */
+export function describeDevice(userAgent: string | null | undefined): string {
+  const { browser, os } = parseUserAgent(userAgent);
   if (browser && os) return `${browser} on ${os}`;
   return browser ?? os ?? "Unknown device";
 }
