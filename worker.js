@@ -87,6 +87,61 @@ const transport = nodemailer.createTransport({
 const boss = new PgBoss(databaseUrl);
 
 /**
+ * Shared secret derivation for the internal /api/jobs/* calls and webhook
+ * decryption. Mirrors lib/env.ts + lib/jobs/authorize.ts and
+ * lib/crypto/secret-box.ts: the standalone image copies only this plain
+ * CommonJS entrypoint, so the rules are restated here (keep in sync; the
+ * tests in tests/worker/security-sync.test.ts pin the behaviour).
+ * Production refuses published development defaults instead of silently
+ * falling back to them; development keeps the local defaults.
+ */
+const DEV_TOTP_ENC_KEY = "dev-only-totp-encryption-key-change-me-000000";
+const DEV_JOB_SECRET = "dev-only-job-secret-change-me";
+
+function isProduction() {
+  return process.env.NODE_ENV === "production";
+}
+
+/** Bearer token for /api/jobs/*: JOB_SECRET, falling back to CRON_SECRET. */
+function jobSecret() {
+  const secret = process.env.JOB_SECRET || process.env.CRON_SECRET;
+  if (secret) return secret;
+  if (isProduction()) {
+    throw new Error("JOB_SECRET (or CRON_SECRET) is not set; refusing to call /api/jobs/* without it (see docs/env.md)");
+  }
+  return DEV_JOB_SECRET;
+}
+
+/** Key material for webhook-secret decryption (same derivation as secret-box). */
+function totpEncKey() {
+  const key = process.env.TOTP_ENC_KEY;
+  if (key && key !== DEV_TOTP_ENC_KEY) return key;
+  if (isProduction()) {
+    throw new Error(
+      "TOTP_ENC_KEY is unset or still the development default; refusing to decrypt webhook secrets with it (see docs/env.md)",
+    );
+  }
+  return key || DEV_TOTP_ENC_KEY;
+}
+
+/** POSTs each job to an internal /api/jobs/* route in the app process. */
+async function postJobRoute(route, label, doneMessage, jobs) {
+  const secret = jobSecret();
+  for (const job of jobs) {
+    const response = await fetch(`${APP_URL}${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
+      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`${label}: ${response.status} ${detail}`);
+    }
+    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, doneMessage);
+  }
+}
+
+/**
  * Notification emails are enqueued as `email.send` jobs by
  * `lib/notifications/bus.ts`: the bus renders the message and includes the
  * notification id, and `handleEmail` below delivers it with the shared SMTP
@@ -151,11 +206,13 @@ async function handleCleanup() {
 async function handleOrphanAttachments() {
   const client = await pool.connect();
   try {
+    // Bounded per run, mirroring lib/jobs/cleanup.ts (500/500): the hourly
+    // schedule retries whatever remains instead of one unbounded pass.
     const pending = await client.query(
-      "SELECT id, storage_key FROM attachments WHERE status = 'pending' AND deleted_at IS NULL AND created_at < now() - interval '1 hour'",
+      "SELECT id, storage_key FROM attachments WHERE status = 'pending' AND deleted_at IS NULL AND created_at < now() - interval '1 hour' LIMIT 500",
     );
     const deleted = await client.query(
-      "SELECT id, storage_key FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at < now() - interval '1 day'",
+      "SELECT id, storage_key FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at < now() - interval '1 day' LIMIT 500",
     );
     let objects = 0;
     let rows = 0;
@@ -182,20 +239,7 @@ async function handleOrphanAttachments() {
  * a retry cannot send the same digest twice.
  */
 async function handleDigest(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/digest`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`notification.digest: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "daily digest sent");
-  }
+  await postJobRoute("/api/jobs/digest", "notification.digest", "daily digest sent", jobs);
 }
 
 /**
@@ -208,10 +252,7 @@ async function handleDigest(jobs) {
 const WEBHOOK_MAX_ATTEMPTS = 5;
 
 function decryptWebhookSecret(stored) {
-  const key = crypto
-    .createHash("sha256")
-    .update(process.env.TOTP_ENC_KEY || "")
-    .digest();
+  const key = crypto.createHash("sha256").update(totpEncKey()).digest();
   const [iv, tag, ciphertext] = stored.split(".");
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
@@ -417,56 +458,17 @@ async function handleWebhookDeliver(jobs) {
 
 /** Due-date automations run in the app (lib/automations/due-scan.ts) via its internal route. */
 async function handleAutomationDue(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/automation-due`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`automation.due_scan: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "due-date automation scan done");
-  }
+  await postJobRoute("/api/jobs/automation-due", "automation.due_scan", "due-date automation scan done", jobs);
 }
 
 /** Recurring-issue schedules run in the app (lib/automations/schedule.ts) via its internal route. */
 async function handleAutomationSchedule(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/automation-schedule`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`automation.schedule: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "schedule automation scan done");
-  }
+  await postJobRoute("/api/jobs/automation-schedule", "automation.schedule", "schedule automation scan done", jobs);
 }
 
 /** Cycle automation runs in the app (lib/sprints/cycle.ts) via its internal route. */
 async function handleSprintCycles(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/sprint-cycles`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`sprint.cycles: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "sprint cycle automation done");
-  }
+  await postJobRoute("/api/jobs/sprint-cycles", "sprint.cycles", "sprint cycle automation done", jobs);
 }
 
 let stopping = false;
@@ -491,6 +493,10 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
 async function main() {
+  // Fail fast in production on missing/job secrets instead of failing every
+  // job at runtime (jobSecret/totpEncKey throw with guidance; see above).
+  jobSecret();
+  totpEncKey();
   boss.on("error", (error) => logger.error({ err: error }, "queue error"));
   await boss.start();
   // schedule() requires the queues to exist; create them explicitly so the
@@ -531,6 +537,13 @@ module.exports = {
   handleAutomationDue,
   handleAutomationSchedule,
   handleSprintCycles,
+  // Exported for tests/worker/security-sync.test.ts, which pins this copy of
+  // the security rules against the TypeScript implementations in lib/.
+  classifyIp,
+  decryptWebhookSecret,
+  jobSecret,
+  totpEncKey,
+  postJobRoute,
 };
 
 if (require.main === module) {

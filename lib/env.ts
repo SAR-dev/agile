@@ -4,8 +4,14 @@ import { z } from "zod";
  * All environment access lives here. Development defaults point at the local
  * Compose services; production must provide real secrets explicitly.
  */
-/** Development default; saving an AI key in production with this value is refused. */
+/** Development defaults. In production the app refuses to start with any of
+ * these values (see the guard below); saving data encrypted with a
+ * published default would not be secret at all. */
 export const DEV_AI_ENC_KEY = "dev-only-ai-encryption-key-change-me-000000";
+export const DEV_AUTH_SECRET = "dev-only-auth-secret-change-me";
+export const DEV_TOTP_ENC_KEY = "dev-only-totp-encryption-key-change-me-000000";
+/** Development fallback for the job bearer; mirrors worker.js. Unset in production. */
+export const DEV_JOB_SECRET = "dev-only-job-secret-change-me";
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -14,15 +20,19 @@ const schema = z.object({
   // transaction-mode pooler: Postgres LISTEN and pg-boss advisory locks.
   // Neon/Supabase integrations expose this alongside the pooled DATABASE_URL.
   DATABASE_URL_UNPOOLED: z.string().url().optional(),
-  // Shared secret Vercel Cron sends to /api/jobs/* (Authorization: Bearer …).
+  // Shared secret the standalone worker sends to /api/jobs/* (Authorization:
+  // Bearer …). Dedicated to job authorization only — never the AUTH_SECRET
+  // HMAC key. CRON_SECRET (Vercel Cron / legacy deploys) is accepted as a
+  // fallback when JOB_SECRET is unset.
+  JOB_SECRET: z.string().min(16).optional(),
   CRON_SECRET: z.string().min(16).optional(),
   // How outbound email/webhook jobs are dispatched: "boss" queues pg-boss
   // jobs for the standalone worker (self-host default); "sweep" leaves rows
   // pending for the /api/jobs/* cron sweeps (serverless/free deployments).
   JOB_DISPATCH: z.enum(["boss", "sweep"]).default("boss"),
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
-  AUTH_SECRET: z.string().min(16).default("dev-only-auth-secret-change-me"),
-  TOTP_ENC_KEY: z.string().min(32).default("dev-only-totp-encryption-key-change-me-000000"),
+  AUTH_SECRET: z.string().min(16).default(DEV_AUTH_SECRET),
+  TOTP_ENC_KEY: z.string().min(32).default(DEV_TOTP_ENC_KEY),
   AI_ENC_KEY: z.string().min(32).default(DEV_AI_ENC_KEY),
   // Let a workspace reach an Ollama/LM Studio box on its own network. Metadata
   // and link-local addresses stay blocked either way (lib/ai/url-policy.ts).
@@ -75,6 +85,38 @@ if (!parsed.success) {
 }
 
 export const env: Env = parsed.data;
+
+/**
+ * The secret /api/jobs/* accepts: JOB_SECRET, falling back to CRON_SECRET.
+ * Outside production an unset pair falls back to the published development
+ * value so the local worker and app agree with zero configuration (the
+ * worker mirrors this in worker.js); in production it stays undefined and
+ * every job request is rejected until a real secret is configured.
+ */
+export const jobSecret: string | undefined =
+  parsed.data.JOB_SECRET ?? parsed.data.CRON_SECRET ?? (parsed.data.NODE_ENV === "production" ? undefined : DEV_JOB_SECRET);
+
+// Fail fast in production: a published development default must never
+// encrypt TOTP secrets, AI keys or HMAC login codes on a real deployment.
+// Skipped during `next build` (NEXT_PHASE=phase-production-build) because
+// image builds run without runtime secrets; `next start` has no such phase,
+// so a production server with a default still refuses to boot. Development
+// and test keep the convenient local defaults.
+if (parsed.data.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
+  const defaults = [
+    ["AUTH_SECRET", parsed.data.AUTH_SECRET === DEV_AUTH_SECRET],
+    ["TOTP_ENC_KEY", parsed.data.TOTP_ENC_KEY === DEV_TOTP_ENC_KEY],
+    ["AI_ENC_KEY", parsed.data.AI_ENC_KEY === DEV_AI_ENC_KEY],
+  ]
+    .filter(([, isDefault]) => isDefault)
+    .map(([name]) => name);
+  if (defaults.length > 0) {
+    throw new Error(
+      `Refusing to start in production with development-default secrets: ${defaults.join(", ")}. ` +
+        "Set real random values in the environment (see docs/env.md).",
+    );
+  }
+}
 
 /**
  * Direct (session-mode) database URL for LISTEN/pg-boss/migrations. Falls

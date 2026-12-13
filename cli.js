@@ -13,8 +13,24 @@ const logger = pino({
   redact: { paths: ["email", "token", "code", "password", "secret", "inviteUrl"], remove: true },
 });
 
-const authSecret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-const totpEncKey = process.env.TOTP_ENC_KEY || "dev-only-totp-encryption-key-change-me-000000";
+const DEV_AUTH_SECRET = "dev-only-auth-secret-change-me";
+const DEV_TOTP_ENC_KEY = "dev-only-totp-encryption-key-change-me-000000";
+
+// Mirrors lib/env.ts: in production the published development defaults are
+// refused at the point of use instead of silently encrypting/hashing with a
+// known key. Checked lazily so `cli.js help` still works without secrets.
+function requireSecret(value, devDefault, name) {
+  if (process.env.NODE_ENV === "production" && (!value || value === devDefault)) {
+    throw new Error(`${name} must be set to a real secret in production (see docs/env.md)`);
+  }
+  return value || devDefault;
+}
+function authSecret() {
+  return requireSecret(process.env.AUTH_SECRET, DEV_AUTH_SECRET, "AUTH_SECRET");
+}
+function totpEncKey() {
+  return requireSecret(process.env.TOTP_ENC_KEY, DEV_TOTP_ENC_KEY, "TOTP_ENC_KEY");
+}
 const databaseUrl = process.env.DATABASE_URL || "postgres://postgres:dev@localhost:55432/app";
 const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
 const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
@@ -204,7 +220,7 @@ async function setSystemAdmin(args, role) {
 }
 
 function encryptSecret(plain) {
-  const key = crypto.createHash("sha256").update(totpEncKey).digest();
+  const key = crypto.createHash("sha256").update(totpEncKey()).digest();
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
@@ -218,7 +234,7 @@ function randomRecoveryCode() {
   return code;
 }
 function recoveryHash(userId, code) {
-  return crypto.createHmac("sha256", authSecret).update(`recovery:${userId}:${code}`).digest("hex");
+  return crypto.createHmac("sha256", authSecret()).update(`recovery:${userId}:${code}`).digest("hex");
 }
 
 async function setupAdmin2fa(args) {

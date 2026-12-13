@@ -58,6 +58,14 @@ jobs:
       - name: Type check
         run: pnpm tsc --noEmit
 
+      - name: Check migration manifest and journal
+        run: node scripts/check-migrations.mjs
+
+      - name: Check Drizzle schema matches snapshots
+        run: |
+          pnpm drizzle-kit generate
+          test -z "$(git status --porcelain db/migrations)" || { echo "drizzle-kit generate produced changes; commit the generated migration:"; git status --porcelain db/migrations; exit 1; }
+
   unit:
     name: Unit and integration tests
     runs-on: ubuntu-latest
@@ -157,7 +165,7 @@ jobs:
           test -x "$RUNNER_TEMP/deploy-extract/scripts/backup.sh"
           # The standalone server binds to $HOSTNAME; with host networking that is
           # the runner's hostname, not loopback, so pin it for the curl checks.
-          docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 -e HOSTNAME=127.0.0.1 "$IMAGE"
+          docker run -d --name app --network host -e DATABASE_URL -e APP_URL=http://localhost:4000 -e HOSTNAME=127.0.0.1 -e AUTH_SECRET=ci-only-auth-secret-0123456789abcdef -e TOTP_ENC_KEY=ci-only-totp-encryption-key-0123456789 -e AI_ENC_KEY=ci-only-ai-encryption-key-0123456789abcdef -e JOB_SECRET=ci-only-job-secret-0123456789abcdef "$IMAGE"
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:4000/api/health; then echo; break; fi
             if [ "$i" = 30 ]; then echo "App did not become healthy" >&2; exit 1; fi
@@ -286,6 +294,11 @@ jobs:
       MAILPIT_URL: http://127.0.0.1:11125
       AI_ALLOW_PRIVATE_NETWORK: "1"
       AI_ENC_KEY: "ci-only-ai-encryption-key-0123456789abcdef"
+      # Production refuses to start with development-default secrets, so the
+      # CI app/worker get throwaway values (never used outside this job).
+      AUTH_SECRET: "ci-only-auth-secret-0123456789abcdef"
+      TOTP_ENC_KEY: "ci-only-totp-encryption-key-0123456789"
+      JOB_SECRET: "ci-only-job-secret-0123456789abcdef"
       PORT: "4000"
       E2E_LOAD: "1"
     steps:
@@ -379,12 +392,84 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  # The deployment Compose file, Caddyfile and the operator backup/restore
+  # scripts are what a self-host actually runs, so execute them here instead
+  # of only checking the files exist. Boots the real Postgres service from
+  # the base Compose file, migrates it, then proves backup.sh -> restore.sh
+  # round-trips a marker row into a scratch database.
+  compose:
+    name: Compose and backup round-trip
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Mirrors scripts/dev-up.sh: the same generated .env.production and
+      # secrets file an operator's first boot creates.
+      - name: Prepare Compose env files
+        run: |
+          mkdir -p secrets
+          printf 'ci-dev-password\n' > secrets/pg_password
+          sed \
+            -e 's|@localhost:55432/|@postgres:5432/|g' \
+            -e 's|^SMTP_HOST=localhost|SMTP_HOST=mailpit|' \
+            -e 's|^SMTP_PORT=11025|SMTP_PORT=1025|' \
+            -e 's|^RUSTFS_ENDPOINT=http://localhost:9000|RUSTFS_ENDPOINT=http://rustfs:9000|' \
+            .env.example > .env.production
+          printf '\nAPP_IMAGE=jira-wiki:ci\n' >> .env.production
+
+      - name: Validate deployment Compose file
+        run: docker compose --env-file .env.production -f docker/docker-compose.yml config -q
+
+      - name: Validate Caddyfile
+        run: docker run --rm -v "$PWD/docker/Caddyfile:/etc/caddy/Caddyfile:ro" -e DOMAIN=ci.example.test caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Boot Postgres from the deployment Compose file
+        run: docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/dev-host-ports.yml up -d --wait postgres
+
+      - name: Apply migrations and insert a marker row
+        run: |
+          DATABASE_URL=postgres://postgres:ci-dev-password@localhost:55432/app node migrate.js
+          docker compose --env-file .env.production -f docker/docker-compose.yml exec -T postgres \
+            psql -U postgres -d app -c "INSERT INTO users (id, email, name) VALUES (gen_random_uuid(), 'backup-marker@example.test', 'Backup Marker')"
+
+      - name: Back up and restore with the operator scripts
+        run: |
+          bash scripts/backup.sh
+          DUMP="$(ls -t backups/app-*.dump | head -n 1)"
+          echo "Restoring $DUMP"
+          bash scripts/restore.sh "$DUMP"
+          SCRATCH="$(docker compose --env-file .env.production -f docker/docker-compose.yml exec -T postgres psql -U postgres -d postgres -tAc "SELECT datname FROM pg_database WHERE datname LIKE 'app_restore%' ORDER BY datname DESC LIMIT 1" | tr -d '[:space:]')"
+          test -n "$SCRATCH"
+          MARKER="$(docker compose --env-file .env.production -f docker/docker-compose.yml exec -T postgres psql -U postgres -d "$SCRATCH" -tAc "SELECT count(*) FROM users WHERE email = 'backup-marker@example.test'" | tr -d '[:space:]')"
+          test "$MARKER" = "1"
+          echo "Backup round-trip verified in $SCRATCH"
+
+      - name: Tear down
+        if: always()
+        run: docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/dev-host-ports.yml down -v --remove-orphans || true
+
   # The one check branch protection needs: it fails unless every job above
   # succeeded, and the release publish job depends on it.
   ci-ok:
     name: CI passed
     if: always()
-    needs: [static, unit, docker, screenshots, e2e]
+    needs: [static, unit, docker, screenshots, e2e, compose]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

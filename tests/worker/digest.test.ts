@@ -12,7 +12,7 @@ const { handleDigest } = require("../../worker.js") as {
 
 beforeEach(() => {
   vi.stubEnv("APP_URL", "http://localhost:4000/");
-  vi.stubEnv("AUTH_SECRET", "worker-test-secret");
+  vi.stubEnv("JOB_SECRET", "worker-test-secret");
 });
 
 afterEach(() => {
