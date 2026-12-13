@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+
 /** Hand-highlighted API sample. Code is the same in every language, so it lives here rather than in messages. */
 
 const C = ({ children }: { children: string }) => <span className="font-semibold text-primary-strong">{children}</span>;
@@ -16,17 +18,17 @@ const RESPONSE = [
   ["priority", "high"],
 ] as const;
 
-export function CodeBlock() {
+export function CodeBlock({ step }: { step: number }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card font-mono text-xs leading-relaxed">
-      <pre className="whitespace-pre-wrap break-all p-4">
+      <pre className={cn("whitespace-pre-wrap break-all p-4 transition-colors", step === 1 && "bg-primary-subtle")}>
         <C>{CMD_CURL}</C> <F>{CMD_FLAG}</F> <S>{CMD_AUTH}</S> {"\\\n  "}
         <S>{CMD_URL}</S>
       </pre>
       <pre className="whitespace-pre-wrap break-all border-t border-border bg-muted p-4">
         {"{\n"}
         {RESPONSE.map(([key, value], i) => (
-          <span key={key}>
+          <span key={key} className={cn("transition-opacity duration-300", step < i + 2 && "opacity-30")}>
             {"  "}
             <K>{`"${key}"`}</K>: <S>{`"${value}"`}</S>
             {i < RESPONSE.length - 1 ? ",\n" : "\n"}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { useLoop } from "./motion";
+import { useStory } from "./motion";
 import { Container, SectionHeading } from "./sections";
 
 const STEPS = ["invite", "accept", "signIn"] as const;
@@ -18,7 +18,7 @@ const LAST = CODE.length + SECOND_CODE.length + 1;
 export function Access() {
   const t = useTranslations("landing");
   const ta = useTranslations("auth");
-  const { ref, step } = useLoop(LAST, 350, 6);
+  const { ref, step } = useStory(LAST, 350);
   const current = step === 0 ? 0 : step <= CODE.length ? 1 : 2;
   const signedIn = step === LAST;
 

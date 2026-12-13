@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Access } from "./access";
 import { BoardPreview } from "./hero-board";
+import { Keyboard } from "./keyboard";
 import { PauseButton } from "./motion";
-import { Container, Features, Glance, Keyboard, Plan, Platform, RequestAccess, SelfHosting } from "./sections";
+import { Container, Features, Glance, Plan, Platform, RequestAccess, SelfHosting } from "./sections";
 
 function SiteHeader() {
   const t = useTranslations("landing");

@@ -1510,7 +1510,10 @@
       "play": "アニメーションを再生",
       "sprintName": "スプリント{number}",
       "sprintMeta": "バックログを完了 · 残り5日",
-      "blocked": "ブロック中"
+      "blocked": "ブロック中",
+      "testing": "テスト中",
+      "ready": "リリース待ち",
+      "boardLabel": "スプリントボード(ドラッグか横スクロール)"
     },
     "features": {
       "title": "計画も、ドキュメントも、ひとつの場所で。",
@@ -1575,7 +1578,8 @@
         "goToBoard": "ボードへ移動",
         "goToIssues": "課題へ移動",
         "goToWiki": "Wikiへ移動"
-      }
+      },
+      "hint": "ショートカットを押すか、タップしてください。"
     },
     "selfHosting": {
       "eyebrow": "セルフホスト",
@@ -1680,7 +1684,20 @@
       "onboarding": "オンボーディング",
       "setupGuide": "セットアップ手順",
       "releases": "リリース",
-      "searchQuery": "アップロード"
+      "searchQuery": "アップロード",
+      "planSprint": "次のスプリントを計画",
+      "auditFilters": "監査ログの絞り込み",
+      "darkLinks": "Wikiのリンク切れを修正",
+      "mentionEmail": "メンション時にメール通知",
+      "burndown": "バーンダウンのツールチップ",
+      "sessionList": "有効なセッションを表示",
+      "webhookRetry": "Webhookの再配信",
+      "jaCopy": "日本語の文言を確認",
+      "searchRank": "検索結果の並び順",
+      "inviteExpiry": "古い招待を失効",
+      "backupDocs": "バックアップ復元を文書化",
+      "healthPage": "ヘルスページを追加",
+      "uploadLimits": "アップロード容量の上限"
     }
   },
   "workspaces": {

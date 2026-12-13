@@ -1,13 +1,12 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
-/** One page-wide pause switch: looping motion needs a way to stop it (WCAG 2.2.2). */
+/** One page-wide pause switch: moving graphics need a way to stop it (WCAG 2.2.2). */
 let paused = false;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
@@ -23,74 +22,149 @@ const usePaused = () =>
     () => false,
   );
 
-/** Loops run only while on screen, not paused, and without a reduced-motion preference. */
-function useActive(ref: React.RefObject<Element | null>) {
-  const inView = useInView(ref);
+/*
+ * The stage: one story plays at a time, the one nearest the middle of the screen. It then rests on its finished
+ * state until it leaves the screen (or is hovered), and the next visible story takes its turn.
+ */
+type Actor = { start: () => void; reset: () => void; done: boolean };
+const actors = new Map<Element, Actor>();
+let active: Element | null = null;
+let frame = 0;
+
+const notify = () => {
+  for (const listener of listeners) listener();
+};
+
+/** Share of the element (or of the viewport, if the element is taller) that is on screen. */
+function seen(el: Element) {
+  const { top, bottom, height } = el.getBoundingClientRect();
+  return (Math.min(bottom, window.innerHeight) - Math.max(top, 0)) / (Math.min(height, window.innerHeight) || 1);
+}
+
+const offCentre = (el: Element) => {
+  const { top, height } = el.getBoundingClientRect();
+  return Math.abs(top + height / 2 - window.innerHeight / 2);
+};
+
+function cue() {
+  for (const [el, actor] of actors) {
+    if ((actor.done || el === active) && seen(el) <= (el === active ? 0.25 : 0)) {
+      actor.done = false;
+      actor.reset();
+      if (el === active) active = null;
+    }
+  }
+  if (!active) {
+    const next = [...actors].filter(([el, actor]) => !actor.done && seen(el) >= 0.6).sort(([a], [b]) => offCentre(a) - offCentre(b))[0];
+    if (next) {
+      active = next[0];
+      next[1].start();
+    }
+  }
+  notify();
+}
+
+const schedule = () => {
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(cue);
+};
+
+function join(el: Element, actor: Actor) {
+  actors.set(el, actor);
+  actor.reset();
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  schedule();
+  return () => {
+    actors.delete(el);
+    if (active === el) active = null;
+    if (!actors.size) {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    }
+  };
+}
+
+function replay(el: Element) {
+  const actor = actors.get(el);
+  if (!actor?.done) return;
+  if (active) actors.get(active)?.reset();
+  active = el;
+  actor.done = false;
+  actor.start();
+  notify();
+}
+
+/** How long a finished story holds the stage before the next one starts. */
+const REST_MS = 700;
+
+/**
+ * Plays steps 0..last once when it is this graphic's turn. Renders the finished state on the server and
+ * under reduced motion. `run` changes on every play, for keys that must not animate backwards.
+ */
+export function useStory(last: number, ms: number) {
+  const ref = React.useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const isPaused = usePaused();
-  return inView && !reduced && !isPaused;
-}
+  const [state, setState] = React.useState({ step: last, run: 0, playing: false });
+  const { step, run, playing } = state;
 
-/** Steps 0..last forever, resting `hold` extra beats on the finished state. `cycle` counts restarts. */
-export function useLoop(last: number, ms: number, hold = 2) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const active = useActive(ref);
-  const [tick, setTick] = React.useState(0);
   React.useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setTick(last);
-  }, [last]);
+    const el = ref.current;
+    if (!el) return;
+    if (reduced) {
+      setState((s) => ({ ...s, step: last, playing: false }));
+      return;
+    }
+    const leave = join(el, {
+      done: false,
+      start: () => setState((s) => ({ step: 0, run: s.run + 1, playing: true })),
+      reset: () => setState((s) => ({ ...s, step: 0, playing: false })),
+    });
+    const hover = (event: Event) => {
+      if ((event as PointerEvent).pointerType === "mouse") replay(el);
+    };
+    el.addEventListener("pointerenter", hover);
+    return () => {
+      el.removeEventListener("pointerenter", hover);
+      leave();
+    };
+  }, [last, reduced]);
+
   React.useEffect(() => {
-    if (!active) return;
-    const id = setInterval(() => setTick((n) => n + 1), ms);
-    return () => clearInterval(id);
-  }, [active, ms]);
-  const length = last + 1 + hold;
-  return { ref, tick, step: Math.min(tick % length, last), cycle: Math.floor(tick / length) };
-}
+    if (!playing || isPaused) return;
+    const id = setTimeout(
+      () => {
+        if (step < last) {
+          setState((s) => ({ ...s, step: s.step + 1 }));
+          return;
+        }
+        setState((s) => ({ ...s, playing: false }));
+        const el = ref.current;
+        const actor = el && actors.get(el);
+        if (!actor || el !== active) return;
+        actor.done = true;
+        active = null;
+        cue();
+      },
+      step < last ? ms : REST_MS,
+    );
+    return () => clearTimeout(id);
+  }, [playing, isPaused, step, last, ms]);
 
-const BEAT = 4;
-const KINDS = {
-  pop: { keys: { scale: [1, 1.2, 1] }, duration: 0.6 },
-  swing: { keys: { rotate: [0, 14, -10, 6, 0] }, duration: 0.8 },
-  bob: { keys: { y: [0, -3, 0] }, duration: BEAT },
-  grow: { keys: { scaleY: [1, 0.55, 1] }, duration: BEAT },
-  fill: { keys: { scaleX: [1, 0.55, 1] }, duration: BEAT },
-};
-const REST = { scale: 1, scaleX: 1, scaleY: 1, rotate: 0, y: 0 };
-
-/** A small ambient loop. Every kind repeats on the same four-second beat, so the page stays in step. */
-export function Loop({
-  kind,
-  delay = 0,
-  className,
-  style,
-  children,
-}: {
-  kind: keyof typeof KINDS;
-  delay?: number;
-  className?: string;
-  style?: React.CSSProperties;
-  children?: React.ReactNode;
-}) {
-  const ref = React.useRef<HTMLSpanElement>(null);
-  const active = useActive(ref);
-  const { keys, duration } = KINDS[kind];
-  return (
-    <motion.span
-      ref={ref}
-      className={cn("inline-block", className)}
-      style={{ ...style, originX: kind === "fill" ? 0 : 0.5, originY: kind === "grow" ? 1 : kind === "swing" ? 0 : 0.5 }}
-      animate={active ? keys : REST}
-      transition={active ? { duration, delay, repeat: Number.POSITIVE_INFINITY, repeatDelay: BEAT - duration } : { duration: 0.2 }}
-    >
-      {children}
-    </motion.span>
-  );
+  return { ref, step, run };
 }
 
 export function PauseButton() {
   const t = useTranslations("landing");
   const isPaused = usePaused();
+  const playing = React.useSyncExternalStore(
+    subscribe,
+    () => active !== null,
+    () => false,
+  );
+  // Only offered when there is something to stop or resume, so it never covers the still hero.
+  if (!playing && !isPaused) return null;
   const Icon = isPaused ? Play : Pause;
   return (
     <Button
@@ -99,7 +173,7 @@ export function PauseButton() {
       className="fixed right-3 bottom-3 z-50 motion-reduce:hidden"
       onClick={() => {
         paused = !paused;
-        for (const listener of listeners) listener();
+        notify();
       }}
     >
       <Icon className="size-4" aria-hidden="true" />
