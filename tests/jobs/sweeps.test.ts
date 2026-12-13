@@ -64,7 +64,8 @@ describe("runOrphanAttachmentCleanup", () => {
       removed.push(key);
     });
     expect(result).toEqual({ objects: 2, rows: 2 });
-    expect(removed.sort()).toEqual(["gone-key", "stale-key"]);
+    // Thumbnail variants are removed alongside their originals.
+    expect(removed.sort()).toEqual(["gone-key", "gone-key.thumb.webp", "stale-key", "stale-key.thumb.webp"]);
     const remaining = await db.select({ storageKey: attachments.storageKey }).from(attachments);
     expect(remaining.map((row) => row.storageKey)).toEqual(["fresh-key"]);
   });
