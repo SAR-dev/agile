@@ -1629,13 +1629,13 @@
     "runLocally": {
       "eyebrow": "Run it locally",
       "title": "Run it on your own machine.",
-      "description": "Two lines clone the project and start the app in Docker, with its database, file storage and a local mail catcher.",
+      "description": "Four lines pull the published image, unpack the deployment files it carries, and start the app in Docker with its database, file storage and a local mail catcher. No clone, no account.",
       "commandLabel": "Terminal",
       "copy": "Copy command",
       "copied": "Copied",
       "next": "Then open http://localhost:4000/login, sign in as you@example.test and read the six-digit code in Mailpit at http://localhost:11125.",
       "docsCta": "Customize your setup",
-      "requirements": "Needs Docker with Compose v2, and Git."
+      "requirements": "Needs Docker with Compose v2. Nothing else."
     },
     "footer": {
       "note": "{appName} · Self-hosted, runs on your own machine"
@@ -3199,7 +3199,7 @@
       "more": "Full guides"
     },
     "stack": {
-      "intro": "One Compose project, named jira-wiki, runs these services. Every command on this page runs from the repository root.",
+      "intro": "One Compose project, named jira-wiki, runs these services. Every command on this page runs from the deployment folder — the folder you extracted the bundle into, or a clone when developing.",
       "items": {
         "app": {
           "name": "app",
@@ -3236,17 +3236,17 @@
       "volumes": "Data lives in named volumes, so it survives a restart: pg_data, rustfs_data, caddy_data and caddy_config."
     },
     "quickstart": {
-      "intro": "The fastest way to try the app. You need Docker with Compose v2 and Git, and ports 80, 443, 4000, 55432, 9000, 9001, 11025 and 11125 free.",
+      "intro": "The fastest way to try the app. You need Docker with Compose v2, and ports 80, 443, 4000, 55432, 9000, 9001, 11025 and 11125 free.",
       "runLabel": "Start the local stack",
       "steps": {
-        "run": "The script builds the image from your checkout, starts the whole stack with Mailpit, applies the migrations and creates a workspace owned by you@example.test. The first build is the slow part.",
+        "run": "The script starts the whole stack with Mailpit from the published image, applies the migrations and creates a workspace owned by you@example.test. The first image pull is the slow part.",
         "open": "Open http://localhost:4000/login and enter you@example.test.",
         "code": "Read the six-digit sign-in code in Mailpit at http://localhost:11125."
       },
       "why": "Why not only dev-up.sh? It starts the containers, but a new database has no tables and no users, and the app never migrates itself. quickstart.sh adds those two steps. Set QUICKSTART_EMAIL to use a different owner address.",
       "manageTitle": "Stop, restart and reset",
       "stopLabel": "Stop, keeping your data",
-      "startLabel": "Start again (add --build after code changes)",
+      "startLabel": "Start again",
       "resetLabel": "Delete the local database and attachments",
       "resetWarning": "The last command deletes everything stored locally."
     },
@@ -3255,7 +3255,7 @@
       "steps": {
         "files": {
           "title": "Get the files",
-          "body": "You need the repository on the server even when you use the published image, because it holds the Compose files and the operator scripts."
+          "body": "Pull the published image and extract the deployment bundle it carries: the Compose files, Caddyfile, env template and operator scripts. No source checkout is needed on the server."
         },
         "secrets": {
           "title": "Create the two secret files",
@@ -3267,7 +3267,7 @@
         },
         "image": {
           "title": "Choose and fetch the image",
-          "body": "Define the command prefix once per shell, then pull the published image or build from your checkout."
+          "body": "Define the command prefix once per shell, then pull the image."
         },
         "migrate": {
           "title": "Start the data services and migrate",
@@ -3292,7 +3292,7 @@
       },
       "image": {
         "title": "Published image or local build",
-        "body": "APP_IMAGE in .env.production selects the image for app and worker. The default, jira-wiki:dev, is built from your checkout. On a server, use a published tag such as ghcr.io/sar-dev/agile:v0.0.3: pin an immutable release tag, never latest."
+        "body": "APP_IMAGE in .env.production selects the image for app and worker. The default, jira-wiki:dev, is built from your checkout. On a server, use a published tag such as ghcr.io/sar-dev/agile:v0.0.3: pin an immutable release tag, never latest. The published image also carries the deployment files under /deploy, so a server never needs a checkout."
       },
       "landing": {
         "title": "The page at /",
@@ -3415,7 +3415,7 @@
       }
     },
     "more": {
-      "intro": "These guides live in the repository, on the develop branch. They are the source for this page.",
+      "intro": "Everything in the full guides, condensed on this page — no need to leave it.",
       "links": {
         "docker": {
           "title": "Running with Docker",
@@ -3429,15 +3429,13 @@
           "title": "Runbook",
           "body": "Releases, rollback, backups and restore, and migrating from Jira and Confluence."
         }
-      },
-      "opensInGitHub": "Opens on GitHub"
+      }
     },
     "labels": {
-      "clone": "Clone the repository",
+      "extract": "Extract the deployment files from the image",
       "createFiles": "Create the env file and the database secret",
       "prefix": "Define the command prefix",
       "pull": "Pull the published image",
-      "build": "Or build from your checkout",
       "data": "Start the data services",
       "migrate": "Apply migrations",
       "workspace": "Create the workspace and its owner",

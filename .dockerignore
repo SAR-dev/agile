@@ -10,4 +10,6 @@ graphify-out
 screenshots
 .env
 .env.*
+# ...but the template ships in the image's /deploy bundle (see docker/Dockerfile).
+!.env.example
 *.log

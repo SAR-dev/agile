@@ -125,7 +125,7 @@ Mentions, assignments and comments create notifications, fan out to the signed-i
 ## Frontend
 
 - The shell is rendered by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` and `app/admin/layout.tsx`; pages start with `<ShellBreadcrumb>` and own their `p-5` wrapper.
-- The public marketing page (`app/page.tsx`) is deliberately outside the dense app UI; its CTAs are Sign in, Showcase and a "Run it locally" section (a copyable `scripts/quickstart.sh` command plus a link to the public docs page `/docs/docker`, `components/marketing/docker-docs.tsx`; the page is not guarded by `proxy.ts`). Docker images build a minimal variant instead (`components/marketing/minimal-landing.tsx` via `docker/landing/page.minimal.tsx`, `LANDING_MODE=minimal` by default in `docker/Dockerfile`).
+- The public marketing page (`app/page.tsx`) is deliberately outside the dense app UI; its CTAs are Sign in, Showcase and a "Run it locally" section (a copyable pull-and-extract command ending in `scripts/quickstart.sh` from the extracted bundle, plus a link to the public docs page `/docs/docker`, `components/marketing/docker-docs.tsx`; the page is not guarded by `proxy.ts`). Docker images build a minimal variant instead (`components/marketing/minimal-landing.tsx` via `docker/landing/page.minimal.tsx`, `LANDING_MODE=minimal` by default in `docker/Dockerfile`).
 - `components/system/announcement-banner.tsx` fetches `/api/announcements/active` on mount and renders the newest active announcement for signed-in users as a non-dismissable `role="status"` strip. Kinds are `info`, `warning` and `maintenance`; `startsAt`/`endsAt` control scheduling.
 - Client state (editor drafts, staged files, upload queues) stays local; saved filters are server-side per user and project (`saved_filters`). Server state is refreshed with `router.refresh()`.
 - Visual rules, tokens and density live in `.claude/skills/design-system/SKILL.md`.
@@ -163,7 +163,7 @@ App runtime config is parsed once in `lib/env.ts`; CLI, worker and scripts read 
 
 ## Deployment and operations
 
-See `runbook.md` for setup, releases, rollback, nightly Postgres/RustFS backups, monthly restore tests and admin bootstrap. The image is built from `docker/Dockerfile` and published to `ghcr.io/<owner>/<repo>` by `scripts/release.sh` on a GitHub release. Migrations are applied as a one-off command, never on app start.
+See `runbook.md` for setup, releases, rollback, nightly Postgres/RustFS backups, monthly restore tests and admin bootstrap. The image is built from `docker/Dockerfile` and published to `ghcr.io/<owner>/<repo>` by `scripts/release.sh` on a GitHub release; it also carries the deployment bundle at `/deploy` (build-free base Compose file, `Caddyfile`, `.env.example`, operator scripts), so installs never need a source checkout and the repository can be private while the image stays public. Migrations are applied as a one-off command, never on app start.
 
 ## Admin operations
 

@@ -1,14 +1,12 @@
 name: jira-wiki
 
+# Base stack: uses the image named by APP_IMAGE (published tag on a server,
+# jira-wiki:dev for a local build). Deliberately has no build section, so this
+# file also works extracted from the image's /deploy bundle without a source
+# checkout. Local source builds layer docker/docker-compose.build.yml on top.
 services:
   app:
     image: ${APP_IMAGE:-jira-wiki:dev}
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args:
-        # minimal (default): sign-in entry page at /; full: marketing page.
-        LANDING_MODE: ${LANDING_MODE:-minimal}
     ports:
       - "127.0.0.1:4000:4000"
     env_file:
@@ -56,11 +54,6 @@ services:
 
   worker:
     image: ${APP_IMAGE:-jira-wiki:dev}
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args:
-        LANDING_MODE: ${LANDING_MODE:-minimal}
     command: ["node", "worker.js"]
     env_file:
       - path: ../.env.production

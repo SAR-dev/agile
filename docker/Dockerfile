@@ -44,6 +44,14 @@ COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
 # import.js is a build artifact (gitignored), so it comes from the builder.
 COPY --from=builder --chown=nextjs:nodejs /app/import.js ./import.js
 COPY --chown=nextjs:nodejs db/migrations ./db/migrations
+# Deployment bundle: the Compose/Caddy/env files and operator scripts an
+# install needs, shipped inside the image so a server can run from the
+# published image alone, without a checkout of this repository. Extract with:
+#   docker run --rm --user root -v "$PWD:/out" <image> cp -rp /deploy/. /out/
+COPY --chown=nextjs:nodejs docker/docker-compose.yml docker/Caddyfile docker/dev-host-ports.yml /deploy/docker/
+COPY --chown=nextjs:nodejs .env.example /deploy/.env.example
+COPY --chown=nextjs:nodejs scripts/dev-up.sh scripts/quickstart.sh scripts/backup.sh scripts/backup-rustfs.sh scripts/restore.sh /deploy/scripts/
+COPY --chown=nextjs:nodejs docker/deploy-readme.md /deploy/README.md
 
 USER nextjs
 EXPOSE 4000

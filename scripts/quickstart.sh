@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# From a fresh clone to a local app you can sign in to. Needs only Docker (Compose v2).
+# From a fresh clone (or an extracted /deploy bundle) to a local app you can sign in to.
+# Needs only Docker (Compose v2): the image is built from a checkout by default,
+# or pulled when APP_IMAGE names a published image (see scripts/dev-up.sh).
 #
 # scripts/dev-up.sh builds and starts the stack, but a new database is empty: there
 # are no tables (the app never migrates itself) and nobody to sign in as. This wrapper
@@ -14,7 +16,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 OWNER_EMAIL="${QUICKSTART_EMAIL:-you@example.test}"
-COMPOSE=(docker compose -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev)
+# --env-file so APP_IMAGE (written into .env.production by dev-up.sh) also
+# resolves when re-running without APP_IMAGE exported in the shell.
+COMPOSE=(docker compose --env-file .env.production -f docker/docker-compose.yml -f docker/dev-host-ports.yml --profile dev)
 
 bash scripts/dev-up.sh
 
