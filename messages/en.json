@@ -1539,14 +1539,14 @@
       "label": "Page sections",
       "features": "Features",
       "selfHosting": "Self-hosting",
-      "access": "Access",
-      "plan": "Plan",
-      "platform": "Platform",
       "showcase": "Showcase",
-      "runLocally": "Run locally"
+      "runLocally": "Run locally",
+      "wiki": "Wiki",
+      "ai": "AI",
+      "security": "Security"
     },
     "hero": {
-      "badge": "Self-hosted · Invitation only",
+      "badge": "Self-hosted",
       "title": "Issues, sprints and a wiki in one calm workspace.",
       "description": "Plan the work, write it down, and keep both in one place — on a server you control.",
       "secondaryCta": "See what is inside",
@@ -1563,8 +1563,8 @@
       "boardLabel": "Sprint board, drag or scroll sideways"
     },
     "features": {
-      "title": "Plan, write and ship in one place.",
-      "description": "One search, one team, one set of permissions.",
+      "title": "Plan and ship the work.",
+      "description": "Issues, boards and sprints, with the numbers to steer them.",
       "items": {
         "board": {
           "title": "Boards that move",
@@ -1573,10 +1573,6 @@
         "backlog": {
           "title": "Backlog and sprints",
           "body": "Reorder by dragging, then start the sprint."
-        },
-        "wiki": {
-          "title": "A wiki next to the work",
-          "body": "Nested pages, version history and diffs."
         },
         "issues": {
           "title": "Rich issues",
@@ -1598,23 +1594,12 @@
           "title": "Roadmaps and reports",
           "body": "Releases, velocity and a personal dashboard."
         },
-        "platform": {
-          "title": "API and webhooks",
-          "body": "Scoped tokens, signed webhooks and automations."
-        },
-        "ai": {
-          "title": "Bring your own AI",
-          "body": "Connect any OpenAI-compatible server."
-        },
-        "languages": {
-          "title": "English and Japanese",
-          "body": "Interface, emails and dates in both."
-        },
-        "installable": {
-          "title": "Install as an app",
-          "body": "On a computer or phone. Online only, by design."
+        "burndown": {
+          "title": "Sprint burndown",
+          "body": "Progress and scope changes, with CSV export."
         }
-      }
+      },
+      "andMore": "Also included: a triage queue, baselines, time tracking and saved views."
     },
     "keyboard": {
       "title": "Built for the keyboard",
@@ -1645,31 +1630,6 @@
         "database": "PostgreSQL",
         "storage": "S3 files",
         "worker": "Worker"
-      }
-    },
-    "access": {
-      "eyebrow": "Access",
-      "title": "Invitation only, on purpose.",
-      "description": "No public signup. You create the first workspace; owners invite everyone else.",
-      "steps": {
-        "invite": {
-          "title": "Get invited",
-          "body": "A workspace owner sends you an email invite."
-        },
-        "accept": {
-          "title": "Accept it",
-          "body": "Confirm and pick a name."
-        },
-        "signIn": {
-          "title": "Sign in",
-          "body": "Enter the emailed code."
-        }
-      },
-      "securityNote": "Email codes, optional 2FA, session control and a system admin area.",
-      "preview": {
-        "email": "Code sent to you@example.com",
-        "twoFactor": "Optional two-factor step",
-        "submit": "Sign in"
       }
     },
     "runLocally": {
@@ -1718,10 +1678,18 @@
       "ruleThen": "Set priority to High"
     },
     "glance": {
-      "docker": "One Docker stack",
-      "languages": "English and Japanese",
-      "invite": "Invitation only",
-      "api": "REST API"
+      "docker": {
+        "title": "One Docker stack",
+        "body": "App, database and files together."
+      },
+      "languages": {
+        "title": "English and Japanese",
+        "body": "Each person picks their own."
+      },
+      "ai": {
+        "title": "Bring your own AI",
+        "body": "Drafts you review, from your own AI server."
+      }
     },
     "sample": {
       "reviewInvite": "Review invite email wording",
@@ -1748,6 +1716,60 @@
       "backupDocs": "Document backup restore",
       "healthPage": "Add a health page",
       "uploadLimits": "Upload size limits"
+    },
+    "wiki": {
+      "eyebrow": "Wiki",
+      "title": "Docs that know what the work is doing.",
+      "description": "Write specs and runbooks next to the issues they describe.",
+      "points": {
+        "chips": "Issue chips in a page show the current title and status.",
+        "history": "Drafts, published versions, diffs and restore.",
+        "review": "Page owners and review dates help catch stale content."
+      }
+    },
+    "ai": {
+      "eyebrow": "AI",
+      "title": "Bring your own AI.",
+      "description": "Optional drafting help, on a server you choose.",
+      "points": {
+        "server": "Any OpenAI-compatible server, connected per workspace. No built-in provider.",
+        "review": "You preview every draft before inserting it.",
+        "summary": "Draft issue descriptions and summarize wiki pages."
+      },
+      "demo": {
+        "description": "Description",
+        "draft": "Draft with AI",
+        "insert": "Insert"
+      }
+    },
+    "security": {
+      "eyebrow": "Security",
+      "title": "Control who sees what.",
+      "description": "Open to the whole workspace by default, restricted where you need it.",
+      "points": {
+        "roles": "Per-project roles and per-page permissions.",
+        "signIn": "No public signup. Invited people sign in with emailed codes.",
+        "sso": "Optional single sign-on (OIDC) and two-factor authentication.",
+        "audit": "An audit log of privileged admin actions."
+      },
+      "demo": {
+        "restricted": "Restricted",
+        "lead": "Lead",
+        "member": "Member",
+        "viewer": "Viewer"
+      }
+    },
+    "migrate": {
+      "eyebrow": "Migration",
+      "title": "Moving from Jira and Confluence?",
+      "description": "A one-off, command-line import that runs on your server.",
+      "points": {
+        "fresh": "Start with a fresh, empty workspace.",
+        "dryRun": "Dry-run first: it plans the import and writes nothing.",
+        "import": "Then import. Running it again skips what already exists."
+      },
+      "commandLabel": "Plan the import",
+      "copy": "Copy import commands"
     }
   },
   "workspaces": {

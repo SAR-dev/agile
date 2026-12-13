@@ -131,15 +131,15 @@ export function Keyboard() {
   }, [inView]);
 
   return (
-    <section ref={ref} aria-labelledby="keyboard-title" className="border-b border-border bg-muted">
-      <div className="mx-auto grid w-full max-w-[1120px] gap-6 px-5 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-14">
+    <section ref={ref} aria-labelledby="keyboard-title" className="border-b border-border">
+      <div className="mx-auto grid w-full max-w-[1120px] gap-6 px-5 py-8 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:items-center md:gap-12">
         <div className="flex flex-col gap-2">
           <h2 id="keyboard-title" className="flex items-center gap-2 text-xl font-semibold">
             <Command className="size-4 text-rail-foreground" aria-hidden="true" />
             {t("keyboard.title")}
           </h2>
           <p className="text-base text-muted-foreground">{t("keyboard.description")}</p>
-          <ul className="mt-3 grid gap-1 sm:grid-cols-2">
+          <ul className="mt-2 flex flex-wrap gap-1">
             {SHORTCUTS.map(({ keys, key }) => (
               <li key={key}>
                 <button
@@ -151,7 +151,7 @@ export function Keyboard() {
                     setResult(key);
                   }}
                   className={cn(
-                    "flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-card focus-visible:ring-2 focus-visible:ring-ring/40",
+                    "flex min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-card focus-visible:ring-2 focus-visible:ring-ring/40",
                     result === key && "bg-card",
                   )}
                 >
@@ -175,7 +175,7 @@ export function Keyboard() {
             ))}
           </ul>
         </div>
-        <div className="flex h-44 flex-col justify-center rounded-xl border border-border bg-card p-4">
+        <div className="flex h-36 flex-col justify-center rounded-xl border border-border bg-card p-4">
           <p aria-live="polite" className={cn("text-sm font-medium", !result && "text-center text-muted-foreground")}>
             {result ? t(`keyboard.shortcuts.${result}`) : t("keyboard.hint")}
           </p>
@@ -183,7 +183,7 @@ export function Keyboard() {
             <motion.div
               key={result}
               aria-hidden="true"
-              className="mt-3 h-24"
+              className="mt-2 h-20"
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
             >

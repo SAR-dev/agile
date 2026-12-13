@@ -5,8 +5,8 @@ import { BrandLink } from "@/components/shell/site-navbar";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
-import { Access } from "./access";
 import { BoardPreview } from "./hero-board";
+import { Ai, Migrate, Security, Wiki } from "./highlights";
 import { Keyboard } from "./keyboard";
 import { PauseButton } from "./motion";
 import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
@@ -18,21 +18,21 @@ function SiteHeader() {
     <header className="border-b border-border bg-background">
       <Container className="flex h-14 items-center justify-between gap-4">
         <BrandLink />
-        <nav aria-label={t("nav.label")} className="hidden items-center gap-1 md:flex">
+        <nav aria-label={t("nav.label")} className="hidden items-center gap-1 lg:flex">
           <Button asChild variant="ghost" size="sm">
             <Link href="#features">{t("nav.features")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
-            <Link href="#plan">{t("nav.plan")}</Link>
+            <Link href="#wiki">{t("nav.wiki")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
-            <Link href="#platform">{t("nav.platform")}</Link>
+            <Link href="#ai">{t("nav.ai")}</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="#security">{t("nav.security")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="#self-hosting">{t("nav.selfHosting")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="#access">{t("nav.access")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="#run-locally">{t("nav.runLocally")}</Link>
@@ -126,11 +126,14 @@ export function LandingPage() {
         <Hero />
         <Glance />
         <Features />
-        <Keyboard />
         <Plan />
-        <Platform />
+        <Keyboard />
+        <Wiki />
+        <Ai />
+        <Security />
+        <Migrate />
         <SelfHosting />
-        <Access />
+        <Platform />
         <RunLocally />
       </main>
       <SiteFooter />

@@ -208,6 +208,7 @@ starts its own Postgres, RustFS, Mailpit, app and worker for that job.
 ## Documentation
 
 - `docs/user-guide.md` — how to use the app as a member, owner or system admin, including installing it on a device (written for non-developers)
+- `docs/features.md` — what the app does today, by area (capabilities in the codebase, including what is explicitly not included)
 - `docs/glossary.md` — plain-language definitions of the terms used across the docs
 - `docs/runbook.md` — deployment, releases, installable-app checks, backup, restore, rollback and admin bootstrap
 - `docs/docker.md` — running with Docker, step by step: local dev stack, server setup, sample data, and what to do after the first launch

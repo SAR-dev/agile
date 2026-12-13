@@ -4,19 +4,14 @@ import {
   Bell,
   BookOpen,
   ChevronRight,
-  Clock,
   Eye,
-  FileText,
   GripVertical,
   Link as LinkIcon,
   MessageSquare,
-  Monitor,
   MousePointer2,
   Paperclip,
   Plus,
   Search,
-  Smartphone,
-  Sparkles,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
@@ -184,60 +179,29 @@ export function SprintGraphic() {
   );
 }
 
-const WIKI_TREE: { titleKey: SampleKey; depth: number; active?: boolean }[] = [
-  { titleKey: "handbook" as const, depth: 0 },
-  { titleKey: "onboarding" as const, depth: 1 },
-  { titleKey: "setupGuide" as const, depth: 2, active: true },
-  { titleKey: "releases" as const, depth: 1 },
-];
-
-const WIKI_DEPTH = ["ml-0", "ml-3", "ml-6"] as const;
-const WIKI_VERSIONS = "v3 → v4";
-const WIKI_OLD_VERSION = "v3";
-
-const DIFF_LINE = "flex h-5 items-center gap-2 rounded px-1.5 transition-colors duration-500";
-
-/** Page tree beside a page whose changed lines are highlighted where they sit: removed, added, new version. */
-export function WikiGraphic() {
-  const t = useTranslations("landing");
-  const { ref, step } = useStory(3, 800);
+/** Sprint burndown: the remaining work draws itself against the ideal line. */
+export function BurndownGraphic() {
+  const { ref, step } = useStory(4, 400);
   return (
-    <div ref={ref} aria-hidden="true" className={cn(FRAME, "flex gap-3")}>
-      <div className="relative flex w-[45%] shrink-0 flex-col gap-1 pt-0.5 sm:w-2/5">
-        {WIKI_TREE.map((page) => (
-          <div
-            key={page.titleKey}
-            className={cn(
-              "relative z-10 flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs",
-              WIKI_DEPTH[page.depth],
-              page.active ? "bg-primary-subtle font-semibold text-primary-strong" : "text-muted-foreground",
-            )}
-          >
-            <FileText className="size-3.5 shrink-0" />
-            <span className="truncate">{t(`sample.${page.titleKey}`)}</span>
-          </div>
-        ))}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-md border border-border bg-card p-3">
-        <div className="flex items-center gap-2">
-          <span className="h-2.5 w-1/3 rounded-full bg-foreground/80" />
-          <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
-            <Clock className="size-3.5" />
-            <Lozenge tone={step > 2 ? "done" : "neutral"}>{step > 2 ? WIKI_VERSIONS : WIKI_OLD_VERSION}</Lozenge>
-          </span>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="mx-1.5 h-2 rounded-full bg-secondary" />
-          <span className="mx-1.5 h-2 w-4/5 rounded-full bg-secondary" />
-          <div className={cn(DIFF_LINE, step > 0 && "bg-danger-subtle")}>
-            <span className={cn("block h-2 w-3/5 rounded-full", step > 0 ? "bg-danger-strong/40" : "bg-secondary")} />
-          </div>
-          <div className={cn(DIFF_LINE, step > 1 && "bg-status-done-bg")}>
-            <span className={cn("h-2 w-4/5 rounded-full", step > 1 ? "bg-status-done-bar" : "bg-secondary")} />
-            <MessageSquare className={cn("ml-auto size-3.5 shrink-0 text-status-done-fg", step < 3 && "opacity-0")} />
-          </div>
-          <span className="mx-1.5 h-2 w-2/3 rounded-full bg-secondary" />
-        </div>
+    <div ref={ref} aria-hidden="true" className={FRAME}>
+      <div className="relative h-full min-h-32">
+        <svg aria-hidden="true" viewBox="0 0 200 100" preserveAspectRatio="none" className="absolute inset-0 size-full fill-none">
+          <path d="M0 8 L200 92" className="stroke-muted-foreground/50" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 200 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full fill-none transition-[clip-path] duration-500"
+          style={{ clipPath: `inset(0 ${100 - step * 25}% 0 0)` }}
+        >
+          <path
+            d="M0 8 H40 V26 H75 V20 H110 V52 H150 V66 H200 V88"
+            className="stroke-primary"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
       </div>
     </div>
   );
@@ -361,56 +325,6 @@ export function ReportsChipGraphic() {
   );
 }
 
-const API_REQUEST = "GET /api/v1";
-const API_STATUS = "200";
+const _API_REQUEST = "GET /api/v1";
 
-/** An API call and its status. */
-export function PlatformChipGraphic() {
-  return (
-    <div aria-hidden="true" className={CHIP_FRAME}>
-      <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">{API_REQUEST}</span>
-      <Lozenge tone="done">{API_STATUS}</Lozenge>
-    </div>
-  );
-}
-
-/** A sparkle beside draft lines. */
-export function AiChipGraphic() {
-  return (
-    <div aria-hidden="true" className={CHIP_FRAME}>
-      <Sparkles className="size-4 shrink-0 text-primary" />
-      <span className="flex w-1/2 flex-col gap-1.5">
-        <span className="h-1.5 w-full rounded-full bg-border" />
-        <span className="h-1.5 w-3/4 rounded-full bg-primary/30" />
-      </span>
-    </div>
-  );
-}
-
-const LANGUAGE_OPTIONS = ["EN", "日本語"] as const;
-
-/** A two-option language switch whose first option is highlighted. */
-export function LanguagesChipGraphic() {
-  return (
-    <div aria-hidden="true" className={CHIP_FRAME}>
-      <span className="relative flex rounded-full border border-border bg-card p-0.5 text-[11px] font-medium">
-        <span className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary-subtle" />
-        {LANGUAGE_OPTIONS.map((label) => (
-          <span key={label} className="relative z-10 flex-1 px-2.5 py-0.5 text-center whitespace-nowrap text-muted-foreground">
-            {label}
-          </span>
-        ))}
-      </span>
-    </div>
-  );
-}
-
-/** A desktop and a phone. */
-export function InstallChipGraphic() {
-  return (
-    <div aria-hidden="true" className={CHIP_FRAME}>
-      <Monitor className="size-6 text-muted-foreground" strokeWidth={1.5} />
-      <Smartphone className="size-5 text-primary" strokeWidth={1.5} />
-    </div>
-  );
-}
+const _LANGUAGE_OPTIONS = ["EN", "日本語"] as const;
