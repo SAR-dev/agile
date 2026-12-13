@@ -1,4 +1,5 @@
-import { bigint, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext } from "./citext";
 import { parentRule, statusCategory, workspaceRole } from "./enums";
 import { users } from "./identity";
@@ -57,7 +58,14 @@ export const invites = pgTable(
     locale: text("locale"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("invites_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    index("invites_workspace_idx").on(t.workspaceId),
+    // One active invite per email per workspace (hand-written in 0002_search.sql;
+    // declared here so drizzle-kit snapshots see it — see db/handwritten-migrations.json).
+    uniqueIndex("invites_one_active_per_email_idx")
+      .on(t.workspaceId, t.email)
+      .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
+  ],
 );
 
 /**

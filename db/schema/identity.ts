@@ -1,23 +1,46 @@
-import { bigint, boolean, index, inet, integer, pgTable, primaryKey, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  index,
+  inet,
+  integer,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { citext } from "./citext";
 import { digestFrequency, notificationType, systemRole } from "./enums";
 
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: citext("email").notNull().unique(),
-  name: text("name").notNull(),
-  avatarKey: text("avatar_key"),
-  systemRole: systemRole("system_role").notNull().default("user"),
-  totpSecretEnc: text("totp_secret_enc"),
-  totpEnabled: boolean("totp_enabled").notNull().default(false),
-  totpLastUsedStep: bigint("totp_last_used_step", { mode: "number" }),
-  /** OIDC subject for the instance's single SSO provider; null when not linked. */
-  oidcSubject: text("oidc_subject"),
-  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
-  deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: citext("email").notNull().unique(),
+    name: text("name").notNull(),
+    avatarKey: text("avatar_key"),
+    systemRole: systemRole("system_role").notNull().default("user"),
+    totpSecretEnc: text("totp_secret_enc"),
+    totpEnabled: boolean("totp_enabled").notNull().default(false),
+    totpLastUsedStep: bigint("totp_last_used_step", { mode: "number" }),
+    /** OIDC subject for the instance's single SSO provider; null when not linked. */
+    oidcSubject: text("oidc_subject"),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+    deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // One linked OIDC subject per user — hand-written in
+    // 0021_oidc_subject_unique.sql, declared here so snapshots see it
+    // (see db/handwritten-migrations.json).
+    uniqueIndex("users_oidc_subject_uq").on(t.oidcSubject).where(sql`${t.oidcSubject} is not null`),
+  ],
+);
 
 export const userSettings = pgTable("user_settings", {
   userId: uuid("user_id")
@@ -92,7 +115,12 @@ export const sessions = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("sessions_expires_idx").on(t.expiresAt)],
+  (t) => [
+    index("sessions_expires_idx").on(t.expiresAt),
+    // Active sessions per user — hand-written in 0002_search.sql, declared
+    // here so snapshots see it (see db/handwritten-migrations.json).
+    index("sessions_active_user_idx").on(t.userId).where(sql`${t.revokedAt} is null`),
+  ],
 );
 
 export const rateLimits = pgTable("rate_limits", {

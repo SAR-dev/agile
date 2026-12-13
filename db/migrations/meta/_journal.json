@@ -407,6 +407,20 @@
       "when": 1797057876392,
       "tag": "0057_integration_endpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797172619301,
+      "tag": "0058_unrestrict_lead_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797172730623,
+      "tag": "0059_declare_handwritten_indexes",
+      "breakpoints": true
     }
   ]
 }
