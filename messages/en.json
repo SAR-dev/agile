@@ -1506,6 +1506,7 @@
       "inviteNote": "Invitation only. Ask a workspace owner for access."
     },
     "preview": {
+      "replay": "Replay",
       "sprintName": "Sprint {number}",
       "sprintMeta": "Ship the backlog · 5 days left",
       "blocked": "Blocked"
