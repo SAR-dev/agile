@@ -72,9 +72,18 @@ describe("auth route handlers", () => {
   it("returns the same 200 response for known and unknown emails", async () => {
     const { user } = await createActiveUser();
     const known = await loginCode(request("/api/auth/login-code", { email: user.email }));
-    const unknown = await loginCode(request("/api/auth/login-code", { email: randomEmail("nobody") }));
+    const unknownEmail = randomEmail("nobody");
+    const unknown = await loginCode(request("/api/auth/login-code", { email: unknownEmail }));
     expect(known.status).toBe(200);
     expect(await known.json()).toEqual(await unknown.json());
+
+    // A second request inside the 60s cooldown must not distinguish them
+    // either (no 429 oracle for registered addresses).
+    const knownAgain = await loginCode(request("/api/auth/login-code", { email: user.email }));
+    const unknownAgain = await loginCode(request("/api/auth/login-code", { email: unknownEmail }));
+    expect(knownAgain.status).toBe(200);
+    expect(unknownAgain.status).toBe(200);
+    expect(await knownAgain.json()).toEqual(await unknownAgain.json());
   });
 
   it("rejects cross-origin state changes", async () => {

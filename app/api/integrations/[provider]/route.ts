@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookReceipts } from "@/db/schema/api";
+import { clientIp } from "@/lib/auth/http";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { upsertDevLink } from "@/lib/devlinks/service";
 import { RateLimitError } from "@/lib/errors";
@@ -100,17 +101,32 @@ export async function POST(request: Request, { params }: RouteContext) {
     return Response.json({ error: "Payload too large" }, { status: 413 });
   }
 
+  // Rate-limit by IP before any secret is decrypted: verification costs one
+  // AES decrypt + HMAC per enabled endpoint, so unauthenticated floods must
+  // be throttled before that work (the per-endpoint limit below still
+  // applies to matched generic deliveries).
+  try {
+    await checkRateLimit(`webhook-ip:${provider}:${clientIp(request)}`, 300, 60_000);
+  } catch (error) {
+    if (error instanceof RateLimitError) return Response.json({ error: "Rate limited" }, { status: 429 });
+    throw error;
+  }
+
   const candidates = await enabledEndpointsForProvider(provider);
-  const endpoint = candidates.find((candidate) => {
+  const matches = candidates.filter((candidate) => {
     try {
       return signatureMatches(provider, decryptedEndpointSecret(candidate), request.headers, rawBody);
     } catch {
       return false;
     }
   });
-  if (!endpoint) {
+  // Zero matches: bad signature. More than one: endpoints sharing a secret
+  // make the tenant ambiguous — refuse rather than deliver to whichever
+  // workspace happens to sort first.
+  if (matches.length !== 1) {
     return Response.json({ error: "Invalid signature" }, { status: 401 });
   }
+  const endpoint = matches[0] as Endpoint;
 
   const payload = parsePayload(request.headers.get("content-type"), rawBody);
   if (payload === undefined) {

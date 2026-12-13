@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmUploadAction, deleteAttachmentAction, linkCommentAttachmentsAction, requestUploadAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
@@ -5,7 +6,8 @@ import { GET as downloadGet } from "@/app/api/attachments/[id]/download/route";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
-import { issueEvents } from "@/db/schema/issues";
+import { issueEvents, issues } from "@/db/schema/issues";
+import { projectMembers } from "@/db/schema/projects";
 import { listForComments, listForPage, listForWorkspace, listForIssue as listIssueAttachments } from "@/lib/attachments/list";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { listForIssue } from "@/lib/comments/read-model";
@@ -615,5 +617,23 @@ describe("comment attachments (P0-3)", () => {
       attachmentIds: [pending.data.attachmentId],
     });
     expect(linked.ok).toBe(false);
+  });
+});
+
+describe("restricted project uploads", () => {
+  it("rejects upload requests from members not listed on the project", async () => {
+    const s = await setup();
+    const [issue] = await db.select({ projectId: issues.projectId }).from(issues).where(eq(issues.id, s.issueId));
+    if (!issue) throw new Error("missing issue");
+    // Restrict the project to the owner only.
+    await db.insert(projectMembers).values({ projectId: issue.projectId, userId: s.owner.id, role: "lead" });
+
+    await login(s.member);
+    const denied = await requestUploadAction({ issueId: s.issueId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(denied.ok).toBe(false);
+
+    await login(s.owner);
+    const allowed = await requestUploadAction({ issueId: s.issueId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(allowed.ok).toBe(true);
   });
 });

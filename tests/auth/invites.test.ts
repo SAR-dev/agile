@@ -80,6 +80,21 @@ describe("invite acceptance", () => {
     expect(await db.select().from(memberships).where(eq(memberships.workspaceId, other.id))).toHaveLength(1);
   });
 
+  it("creates a pending (mfa) session for an existing 2FA user, never a verified one", async () => {
+    const { user } = await createActiveUser();
+    await db.update(users).set({ totpEnabled: true }).where(eq(users.id, user.id));
+    const [other] = await db.insert(workspaces).values({ slug: "other-ws-2fa", name: "Other", createdBy: user.id }).returning();
+    if (!other) throw new Error("missing workspace");
+    const token = newToken();
+    await insertInvite(other.id, user.id, token, { email: user.email });
+
+    const result = await acceptInvite(token, "Ignored Name");
+    expect(result.mfaPending).toBe(true);
+    const [session] = await db.select().from(sessions).where(eq(sessions.userId, user.id));
+    expect(session?.mfaPending).toBe(true);
+    expect(session?.tokenHash).toBe(sha256Hex(result.sessionToken));
+  });
+
   it("rejects expired, revoked and reused invites", async () => {
     const { user, workspace } = await createActiveUser();
     const expired = newToken();

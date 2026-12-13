@@ -5,7 +5,8 @@ import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
 import { statuses as ST } from "@/db/schema/workspaces";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { assertCan, type Ctx, effectiveProjectRole } from "@/lib/permissions/can";
 import { daysUntil } from "@/lib/time";
 import type { ActiveSprintCard, ActiveSprintView, SprintStats } from "./types";
 
@@ -21,6 +22,8 @@ export async function getActiveSprint(ctx: Ctx, workspaceId: string, projectKey:
     .where(and(eq(P.key, projectKey), eq(P.workspaceId, workspaceId)))
     .limit(1);
   if (!project) return null;
+  // Restricted projects: unlisted members get the same 404 as a missing sprint.
+  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
   const [sprint] = await db
     .select()
     .from(S)
@@ -68,21 +71,31 @@ export async function listActiveForWorkspace(ctx: Ctx, workspaceId: string): Pro
     .where(and(eq(P.workspaceId, workspaceId), eq(S.state, "active")))
     .groupBy(S.id)
     .orderBy(asc(S.startDate));
-  return rows.map((row) => ({
-    projectId: row.projectId,
-    id: row.id,
-    name: row.name,
-    startDate: row.startDate,
-    endDate: row.endDate,
-    daysLeft: daysUntil(row.endDate),
-    pointsCommitted: row.committed,
-    pointsCompleted: row.completed,
-  }));
+  // Restricted projects the caller is not listed on contribute no card.
+  return rows
+    .filter((row) => effectiveProjectRole(ctx, { workspaceId, projectId: row.projectId }) !== null)
+    .map((row) => ({
+      projectId: row.projectId,
+      id: row.id,
+      name: row.name,
+      startDate: row.startDate,
+      endDate: row.endDate,
+      daysLeft: daysUntil(row.endDate),
+      pointsCommitted: row.committed,
+      pointsCompleted: row.completed,
+    }));
 }
 
 /** Every sprint in a project with issue and point totals — the sprint list page. */
 export async function listForProject(ctx: Ctx, workspaceId: string, projectKey: string): Promise<SprintStats[]> {
   assertCan(ctx, "issue:view", { workspaceId });
+  const [project] = await db
+    .select({ id: P.id })
+    .from(P)
+    .where(and(eq(P.key, projectKey), eq(P.workspaceId, workspaceId)))
+    .limit(1);
+  if (!project) return [];
+  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
   const rows = await db
     .select({
       id: S.id,
@@ -153,5 +166,12 @@ export async function getSprintScoped(
     .innerJoin(P, eq(P.id, S.projectId))
     .where(and(eq(P.workspaceId, workspaceId), eq(P.key, projectKey), eq(S.id, sprintId)))
     .limit(1);
-  return row?.sprint ?? null;
+  if (!row) return null;
+  try {
+    assertCan(ctx, "issue:view", { workspaceId, projectId: row.sprint.projectId });
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ForbiddenError) return null;
+    throw error;
+  }
+  return row.sprint;
 }

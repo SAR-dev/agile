@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { db } from "@/db/index";
 import { loginCodes, users } from "@/db/schema/identity";
 import { defaultLocale, type Locale } from "@/i18n/config";
@@ -22,15 +23,22 @@ function normalize(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Always resolves to void: unknown emails get no row and no email, but the same response. */
+/**
+ * Always resolves to void and never throws for the cooldown: unknown
+ * emails, deactivated accounts and addresses inside the 60s resend
+ * cooldown all get the identical response (a code row exists only for
+ * known users, so surfacing the cooldown would enumerate accounts).
+ * The mail itself is dispatched after the response where the runtime
+ * supports it, so known addresses do not answer measurably slower.
+ */
 export async function requestLoginCode(email: string, ip: string, locale: Locale = defaultLocale): Promise<void> {
   const address = normalize(email);
   await checkRateLimit(`login:email:${address}`, 5, HOUR_MS);
   await checkRateLimit(`login:ip:${ip}`, 20, HOUR_MS);
-  await assertResendCooldown(address);
 
   const user = await findLoginUserByEmail(address);
   if (!user) return;
+  if (await inResendCooldown(address)) return;
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const magicToken = newToken();
@@ -47,18 +55,30 @@ export async function requestLoginCode(email: string, ip: string, locale: Locale
       ip,
     });
   });
-  await sendLoginCode(address, code, magicToken, locale);
+  const deliver = () => sendLoginCode(address, code, magicToken, locale);
+  try {
+    // Route-handler context: respond first, mail after (equalizes timing
+    // with the unknown-email path). Direct service calls in tests have no
+    // request context and fall back to awaiting the send.
+    after(deliver);
+  } catch {
+    await deliver();
+  }
 }
 
-/** A new code invalidates older ones, but no more than one per minute. */
-export async function assertResendCooldown(email: string): Promise<void> {
+async function inResendCooldown(email: string): Promise<boolean> {
   const [latest] = await db
     .select({ createdAt: loginCodes.createdAt })
     .from(loginCodes)
     .where(eq(loginCodes.email, normalize(email)))
     .orderBy(desc(loginCodes.createdAt))
     .limit(1);
-  if (latest && now().getTime() - latest.createdAt.getTime() < RESEND_COOLDOWN_MS) throw new RateLimitError();
+  return Boolean(latest) && now().getTime() - (latest?.createdAt.getTime() ?? 0) < RESEND_COOLDOWN_MS;
+}
+
+/** A new code invalidates older ones, but no more than one per minute. */
+export async function assertResendCooldown(email: string): Promise<void> {
+  if (await inResendCooldown(email)) throw new RateLimitError();
 }
 
 export async function verifyLoginCode(email: string, code: string, ip: string): Promise<LoginResult> {

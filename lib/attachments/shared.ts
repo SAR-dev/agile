@@ -113,7 +113,7 @@ export async function resolveUploadTarget(ctx: Ctx, input: { issueId?: string; p
   if (!input.issueId) throw new NotFoundError("Not found");
   const issue = await issueWorkspace(input.issueId);
   if (!issue) throw new NotFoundError("Not found");
-  assertCan(ctx, "attachment:upload", { workspaceId: issue.workspaceId });
+  assertCan(ctx, "attachment:upload", { workspaceId: issue.workspaceId, projectId: issue.projectId });
   return { kind: "issue", workspaceId: issue.workspaceId, issueId: input.issueId };
 }
 

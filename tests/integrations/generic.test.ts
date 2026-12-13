@@ -111,3 +111,25 @@ describe("generic webhook trigger (G9)", () => {
     expect(limited.status).toBe(429);
   });
 });
+
+describe("ambiguous webhook secrets", () => {
+  it("refuses delivery when two enabled endpoints share a secret", async () => {
+    const s = await setup();
+    const otherOwner = await createUser({ name: "Other Owner" });
+    const otherWorkspace = await createWorkspace({ ownerId: otherOwner.id });
+    const otherCtx: Ctx = { userId: otherOwner.id, memberships: new Map([[otherWorkspace.id, "owner"]]), systemRole: "user" };
+    const other = await createIntegrationEndpoint(otherCtx, otherWorkspace.id, { provider: "generic", name: "Copy" });
+    // Force the collision the receiver must not resolve arbitrarily.
+    const { encryptSecret } = await import("@/lib/auth/crypto");
+    const { integrationEndpoints } = await import("@/db/schema/api");
+    await db
+      .update(integrationEndpoints)
+      .set({ secret: encryptSecret(s.endpoint.secret) })
+      .where(eq(integrationEndpoints.id, other.id));
+
+    const res = await POST(genericRequest(s.endpoint.secret, "g9-ambiguous", { source: "monitor" }), {
+      params: Promise.resolve({ provider: "generic" }),
+    });
+    expect(res.status).toBe(401);
+  });
+});

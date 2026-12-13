@@ -115,12 +115,17 @@ export async function deleteIntegrationEndpoint(ctx: Ctx, workspaceId: string, e
   return { id: row.id };
 }
 
-/** Enabled endpoints of one provider (receiver-side; no ctx — the signature is the credential). */
+/**
+ * Enabled endpoints of one provider (receiver-side; no ctx — the signature
+ * is the credential). Ordered by id so verification is deterministic when
+ * several endpoints exist (the receiver rejects ambiguous matches).
+ */
 export async function enabledEndpointsForProvider(provider: IntegrationProvider) {
   return db
     .select()
     .from(IE)
-    .where(and(eq(IE.provider, provider), eq(IE.enabled, true)));
+    .where(and(eq(IE.provider, provider), eq(IE.enabled, true)))
+    .orderBy(asc(IE.id));
 }
 
 export function decryptedEndpointSecret(row: EndpointRow): string {
