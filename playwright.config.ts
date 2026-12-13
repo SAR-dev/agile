@@ -1,11 +1,11 @@
 import { defineConfig } from "playwright/test";
 
 // lib modules carry `import "server-only"` guards, whose package resolves
-// to a throwing entry unless the react-server condition is active. Test
-// workers are forked after this config loads and inherit the environment,
-// so e2e helpers can import lib/auth/* under Playwright's loader exactly
-// as they do under Next/vitest.
-process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, "--conditions=react-server"].filter(Boolean).join(" ");
+// to a throwing entry unless the react-server condition is active. The
+// `e2e` npm script sets --conditions=react-server (workers inherit the
+// flag), so e2e helpers can import lib/auth/* under Playwright's loader
+// exactly as they do under Next/vitest. Prefer `pnpm e2e` over invoking
+// the playwright binary directly.
 
 /**
  * End-to-end tests run against the running local dev stack

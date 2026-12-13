@@ -481,7 +481,7 @@ jobs:
           cat /tmp/agile-app.log /tmp/agile-worker.log
           exit 1
       - name: Run Playwright specs (Firefox)
-        run: pnpm exec playwright test --project=firefox
+        run: pnpm e2e --project=firefox
       - name: Server logs
         if: failure()
         run: cat /tmp/agile-app.log /tmp/agile-worker.log
