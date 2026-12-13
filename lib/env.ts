@@ -1,3 +1,5 @@
+import "server-only";
+
 import { z } from "zod";
 
 /**
@@ -30,6 +32,11 @@ const schema = z.object({
   // jobs for the standalone worker (self-host default); "sweep" leaves rows
   // pending for the /api/jobs/* cron sweeps (serverless/free deployments).
   JOB_DISPATCH: z.enum(["boss", "sweep"]).default("boss"),
+  // Read-only mock fixture API (/api/mock/*) in production (demos/tests only).
+  ALLOW_MOCK_API: z
+    .string()
+    .default("0")
+    .transform((value) => value === "1" || value.toLowerCase() === "true"),
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
   AUTH_SECRET: z.string().min(16).default(DEV_AUTH_SECRET),
   TOTP_ENC_KEY: z.string().min(32).default(DEV_TOTP_ENC_KEY),

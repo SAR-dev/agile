@@ -18,6 +18,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rustfs:
+        condition: service_healthy
     # The server binds to $HOSTNAME (the container IP in Docker), so probe the
     # container interface, not loopback.
     healthcheck:
@@ -36,7 +38,7 @@ services:
   # The only service with public ports. HTTPS and the security headers in
   # docker/Caddyfile are not deployed unless this service is started.
   caddy:
-    image: caddy:2
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     environment:
       # Caddyfile uses {$DOMAIN:localhost}; set DOMAIN in .env.production.
       DOMAIN: ${DOMAIN:-localhost}
@@ -61,11 +63,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rustfs:
+        condition: service_healthy
     restart: unless-stopped
     logging: *logging
 
   postgres:
-    image: postgres:16
+    image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-app}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -85,18 +89,24 @@ services:
   rustfs:
     # S3-compatible object store. minio/minio is not pullable from our network;
     # RustFS (https://rustfs.com) is the drop-in replacement we pin to.
-    image: rustfs/rustfs:1.0.7
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     command: server /data
     environment:
       RUSTFS_ROOT_USER: ${RUSTFS_ACCESS_KEY:-dev}
       RUSTFS_ROOT_PASSWORD: ${RUSTFS_SECRET_KEY:-dev-secret-change-me}
     volumes:
       - rustfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/minio/health/live >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
     logging: *logging
 
   mailpit:
-    image: axllent/mailpit
+    image: axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     profiles: [dev]
     ports:
       - "127.0.0.1:11025:1025"

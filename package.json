@@ -61,6 +61,7 @@
     "react-dom": "19.3.1",
     "react-hook-form": "7.93.0",
     "recharts": "3.11.3",
+    "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "zod": "4.6.7"
@@ -68,13 +69,16 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.8",
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^4.1.12",
     "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
+    "jsdom": "^31.3.0",
     "playwright": "1.65.2",
     "tailwindcss": "4.3.3",
     "tsx": "4.20.6",
@@ -86,5 +90,8 @@
     "onlyBuiltDependencies": [
       "esbuild"
     ]
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

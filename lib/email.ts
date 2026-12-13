@@ -1,3 +1,5 @@
+import "server-only";
+
 import nodemailer from "nodemailer";
 import type { InviteEmailInput, LoginCodeEmailInput, NotificationEmailInput } from "@/emails";
 import { inviteEmail, loginCodeEmail, notificationEmail, testEmail } from "@/emails";

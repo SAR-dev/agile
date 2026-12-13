@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-FROM node:22-alpine AS base
+# Pinned by digest (Dependabot proposes bumps): the tag alone would drift.
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS base
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -7,6 +8,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
+
+# Production-only modules for the runner: prune devDependencies (typescript,
+# vitest, playwright, ...) so the shipped image does not carry the toolchain.
+FROM deps AS prod-deps
+RUN pnpm prune --prod
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
@@ -38,8 +44,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
-# Standalone tracing omits modules used only by the plain-JS CLI/migrate/worker entrypoints.
-COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
+# Standalone tracing omits modules used only by the plain-JS CLI/migrate/worker
+# entrypoints, so the runner also gets the pruned production install.
+COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
 # import.js is a build artifact (gitignored), so it comes from the builder.
 COPY --from=builder --chown=nextjs:nodejs /app/import.js ./import.js

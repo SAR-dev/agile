@@ -10,6 +10,10 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  # Weekly: the firefox e2e job below (second-engine coverage without
+  # doubling every commit's runtime).
+  schedule:
+    - cron: "30 4 * * 1"
 
 # Least privilege by default; the publish job asks for more.
 permissions:
@@ -116,7 +120,7 @@ jobs:
         run: PGPASSWORD=dev psql -h localhost -p 55432 -U postgres -d app -c 'CREATE DATABASE app_test'
 
       - name: Unit and integration tests
-        run: pnpm test
+        run: pnpm vitest run --coverage
 
   docker:
     name: Docker image
@@ -391,6 +395,96 @@ jobs:
             /tmp/agile-worker.log
           retention-days: 7
           if-no-files-found: warn
+
+  # Full e2e suite on Firefox, weekly (schedule) or on demand. Not part of
+  # the "CI passed" gate: second-engine tolerance is signal, not a merge blocker.
+  e2e-firefox:
+    name: Playwright e2e (Firefox, weekly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: app
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+      rustfs:
+        image: rustfs/rustfs:1.0.7
+        env:
+          RUSTFS_ROOT_USER: dev
+          RUSTFS_ROOT_PASSWORD: dev-secret-change-me
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "wget -qO- http://localhost:9000/minio/health/live" --health-interval 10s --health-timeout 5s --health-retries 5
+      mailpit:
+        image: axllent/mailpit
+        ports:
+          - 11125:8025
+          - 11025:1025
+    env:
+      DATABASE_URL: postgres://postgres:dev@localhost:55432/app
+      APP_URL: http://localhost:4000
+      RUSTFS_ENDPOINT: http://localhost:9000
+      RUSTFS_PUBLIC_ENDPOINT: http://localhost:9000
+      SMTP_HOST: localhost
+      SMTP_PORT: "11025"
+      MAILPIT_URL: http://127.0.0.1:11125
+      AI_ALLOW_PRIVATE_NETWORK: "1"
+      AI_ENC_KEY: "ci-only-ai-encryption-key-0123456789abcdef"
+      AUTH_SECRET: "ci-only-auth-secret-0123456789abcdef"
+      TOTP_ENC_KEY: "ci-only-totp-encryption-key-0123456789"
+      JOB_SECRET: "ci-only-job-secret-0123456789abcdef"
+      PORT: "4000"
+      E2E_FIREFOX: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Firefox
+        run: pnpm exec playwright install --with-deps firefox
+      - name: Apply migrations
+        run: pnpm migrate
+      - name: Seed demo workspace
+        run: pnpm seed
+      - name: Ensure attachment bucket
+        run: pnpm storage:ensure
+      - name: Production build
+        run: pnpm build
+      - name: Start app and worker
+        run: |
+          nohup pnpm start > /tmp/agile-app.log 2>&1 &
+          nohup pnpm worker > /tmp/agile-worker.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:4000/api/health > /dev/null; then
+              echo "App is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "App did not become healthy"
+          cat /tmp/agile-app.log /tmp/agile-worker.log
+          exit 1
+      - name: Run Playwright specs (Firefox)
+        run: pnpm exec playwright test --project=firefox
+      - name: Server logs
+        if: failure()
+        run: cat /tmp/agile-app.log /tmp/agile-worker.log
 
   # The deployment Compose file, Caddyfile and the operator backup/restore
   # scripts are what a self-host actually runs, so execute them here instead
