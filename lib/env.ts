@@ -43,6 +43,12 @@ const schema = z.object({
   AI_ENC_KEY: z.string().min(32).default(DEV_AI_ENC_KEY),
   // Let a workspace reach an Ollama/LM Studio box on its own network. Metadata
   // and link-local addresses stay blocked either way (lib/ai/url-policy.ts).
+  // Separate from AI_ALLOW_PRIVATE_NETWORK: link embeds are fetched for any
+  // signed-in user who pastes a URL, so private fetches stay opt-in here.
+  LINK_EMBED_ALLOW_PRIVATE_NETWORK: z
+    .string()
+    .default("0")
+    .transform((value) => value === "1" || value.toLowerCase() === "true"),
   AI_ALLOW_PRIVATE_NETWORK: z
     .string()
     .default("0")

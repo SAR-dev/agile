@@ -37,10 +37,14 @@ const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
 const smtpPort = Number(process.env.SMTP_PORT || 11025);
 const pool = new Pool({ connectionString: databaseUrl, max: 1 });
 
+const LOCAL_SMTP_HOSTS = new Set(["localhost", "127.0.0.1", "mailpit", "host.docker.internal"]);
+const smtpHost = process.env.SMTP_HOST || "localhost";
+
 const transport = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "localhost",
+  host: smtpHost,
   port: smtpPort,
   secure: smtpPort === 465,
+  requireTLS: smtpPort !== 465 && !LOCAL_SMTP_HOSTS.has(smtpHost.toLowerCase()),
   auth: process.env.SMTP_USER && process.env.SMTP_PASS ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
 });
 

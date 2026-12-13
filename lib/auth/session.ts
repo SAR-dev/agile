@@ -165,6 +165,17 @@ export async function clearMfaPending(sessionId: string, userId?: string): Promi
     .where(and(...conditions));
 }
 
+/**
+ * Completes MFA for a pending session and rotates its token: clearing the
+ * flag alone would leave a copied pre-MFA cookie fully authenticated once
+ * the victim finishes 2FA. Returns the rotated session token for the cookie.
+ */
+export async function completeMfa(sessionId: string, userId: string): Promise<string> {
+  await clearMfaPending(sessionId, userId);
+  const { token } = await rotateSession(sessionId);
+  return token;
+}
+
 export async function rotateSession(oldId: string): Promise<{ token: string; session: Session }> {
   return db.transaction(async (tx) => {
     const [old] = await tx.select().from(sessions).where(eq(sessions.id, oldId)).for("update").limit(1);

@@ -5,7 +5,7 @@ import { POST as verifyTotpRoute } from "@/app/api/auth/2fa/verify/route";
 import { POST as acceptInviteRoute } from "@/app/api/auth/invite/route";
 import { POST as loginCode } from "@/app/api/auth/login-code/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
-import { GET as magic } from "@/app/api/auth/magic/route";
+import { GET as magic, POST as magicExchange } from "@/app/api/auth/magic/route";
 import { POST as recoveryCode } from "@/app/api/auth/recovery-code/route";
 import { POST as verifyCode } from "@/app/api/auth/verify-code/route";
 import { db } from "@/db/index";
@@ -188,19 +188,26 @@ describe("auth route handlers", () => {
     expect(await db.select().from(users).where(eq(users.email, attackerEmail))).toHaveLength(0);
   });
 
-  it("follows a magic link once and redirects failures without leaking details", async () => {
+  it("exchanges a magic link once via POST; GET only redirects to the confirmation page", async () => {
     const { user } = await createActiveUser();
     await loginCode(request("/api/auth/login-code", { email: user.email }));
     const linkInput = state.emails.at(-1)?.[1] as { magicLink?: string };
-    const token = new URL(linkInput.magicLink ?? env.APP_URL).searchParams.get("token") ?? "";
-    const response = await magic(
-      new Request(`${env.APP_URL}/api/auth/magic?token=${encodeURIComponent(token)}`, {
-        headers: { origin: env.APP_URL },
-      }),
-    );
-    expect(response.status).toBeGreaterThanOrEqual(300);
-    expect(response.status).toBeLessThan(400);
+    const linkUrl = new URL(linkInput.magicLink ?? env.APP_URL);
+    const token = linkUrl.pathname.split("/").filter(Boolean).at(-1) ?? "";
+
+    // GET (scanners/prefetchers/bookmarks) must not consume the token.
+    const landing = await magic(new Request(`${env.APP_URL}/api/auth/magic?token=${encodeURIComponent(token)}`));
+    expect(landing.status).toBe(307);
+    expect(landing.headers.get("location")).toContain(`/auth/magic/${token}`);
+    expect(state.jar.has("__Host-session")).toBe(false);
+
+    const exchange = (value: string) => magicExchange(request("/api/auth/magic", { token: value }));
+    const response = await exchange(token);
+    expect(response.status).toBe(200);
     expect(state.jar.get("__Host-session")).toBeTruthy();
     expect(await db.select().from(sessions).where(eq(sessions.userId, user.id))).toHaveLength(1);
+
+    // Single use: replaying the exchange fails.
+    expect((await exchange(token)).status).toBe(401);
   });
 });

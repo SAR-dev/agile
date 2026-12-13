@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { authError, jsonFail, jsonOk, originGuard, parseBody, sessionFor } from "@/lib/auth/http";
+import { setSessionCookie } from "@/lib/auth/session";
 import { verifyTotp } from "@/lib/auth/totp";
 
 const schema = z.object({ code: z.string().regex(/^\d{6}$/) });
@@ -16,7 +17,8 @@ export async function POST(request: Request) {
   if (!body.ok) return jsonFail("validation", "That code wasn't valid. Try again.");
 
   try {
-    await verifyTotp(session.userId, body.data.code, session.id);
+    const token = await verifyTotp(session.userId, body.data.code, session.id);
+    await setSessionCookie(token);
     return jsonOk({ ok: true });
   } catch (error) {
     return authError(error);

@@ -8,7 +8,7 @@ import { pageDailyViews, pageDrafts, pageIssueRefs, pagePermissions, pages, page
 import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx, can, type Resource } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can, isOwnerIn, type Resource } from "@/lib/permissions/can";
 import { issueRefsFromJson } from "./content";
 import { pageReactionCounts } from "./reactions";
 import { pageAccessOf, resolvePageAccess, spaceResource } from "./shared";
@@ -84,13 +84,16 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
   while (cursor.parentId && ancestors.length < 50) {
     const parent = await one(
       db
-        .select({ id: pages.id, title: pages.title, parentId: pages.parentId })
+        .select({ id: pages.id, title: pages.title, parentId: pages.parentId, inheritSpaceAccess: pages.inheritSpaceAccess })
         .from(pages)
         .where(and(eq(pages.id, cursor.parentId), isNull(pages.deletedAt)))
         .limit(1),
     );
     if (!parent) break;
-    ancestors.unshift({ id: parent.id, title: parent.title });
+    // Restricted ancestors the caller cannot open contribute no crumb
+    // (the walk still continues past them to higher ancestors).
+    const access = await resolvePageAccess(ctx, workspaceId, { defaultAccess: row.spaceDefaultAccess }, row.memberAccess, parent);
+    if (access !== "none") ancestors.unshift({ id: parent.id, title: parent.title });
     cursor = parent;
   }
 
@@ -118,6 +121,12 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
         and(
           eq(projects.workspaceId, workspaceId),
           isNull(issues.deletedAt),
+          // Restricted projects stay invisible to unlisted members.
+          ...(isOwnerIn(ctx, workspaceId)
+            ? []
+            : [
+                sql`not exists (select 1 from "project_members" r where r.project_id = ${issues.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${issues.projectId} and pm.user_id = ${ctx.userId})`,
+              ]),
           or(...refs.slice(0, 50).map((ref) => and(eq(projects.key, ref.projectKey), eq(issues.number, ref.number)))),
         ),
       );

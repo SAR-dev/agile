@@ -1,7 +1,19 @@
-/** Only same-origin absolute paths are accepted, so `next` cannot become an open redirect. */
+/**
+ * Only same-origin absolute paths are accepted, so `next` cannot become an
+ * open redirect. Rejects control/whitespace characters and backslashes
+ * (browsers normalize `/\t/evil.com` to an external origin), then verifies
+ * resolution against a dummy origin leaves the origin unchanged.
+ */
 export function safeNext(value: string | string[] | undefined): string | null {
   if (typeof value !== "string") return null;
   if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control chars are exactly what this rejects
+  if (/[\u0000-\u0020\u007f]/.test(value)) return null;
+  try {
+    if (new URL(value, "http://dummy.invalid").origin !== "http://dummy.invalid") return null;
+  } catch {
+    return null;
+  }
   return value;
 }
 

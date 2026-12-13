@@ -9,10 +9,14 @@ import { logger } from "@/lib/logger";
 
 type Recipient = string | { email: string };
 
+/** Hosts that are always plain local SMTP (dev catchers); anything else requires STARTTLS when not on 465. */
+const LOCAL_SMTP_HOSTS = new Set(["localhost", "127.0.0.1", "mailpit", "host.docker.internal"]);
+
 const transport = nodemailer.createTransport({
   host: env.SMTP_HOST,
   port: env.SMTP_PORT,
   secure: env.SMTP_PORT === 465,
+  requireTLS: env.SMTP_PORT !== 465 && !LOCAL_SMTP_HOSTS.has(env.SMTP_HOST.toLowerCase()),
   auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
 });
 

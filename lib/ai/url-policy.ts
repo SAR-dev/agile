@@ -33,6 +33,25 @@ function parseIPv4(address: string): [number, number, number, number] | null {
  * the deployment flag. Link-local/metadata, unspecified and multicast are always
  * blocked (metadata endpoints must stay unreachable even with the flag on).
  */
+/** Extracts the embedded IPv4 from `::ffff:a.b.c.d` hex form and NAT64 `64:ff9b::/96`, or null. */
+function embeddedIpv4(address: string): string | null {
+  // Expand :: compression to eight 16-bit groups; bail on anything unusual.
+  const hasCompression = address.includes("::");
+  const halves = address.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":").filter(Boolean) : [];
+  const tail = halves[1] ? halves[1].split(":").filter(Boolean) : [];
+  const missing = 8 - (head.length + tail.length);
+  if (hasCompression && missing < 0) return null;
+  const groups = [...head, ...Array(Math.max(missing, 0)).fill("0"), ...tail];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  const nums = groups.map((g) => parseInt(g, 16));
+  const isMapped = nums.slice(0, 5).every((n) => n === 0) && nums[5] === 0xffff;
+  const isNat64 = nums[0] === 0x64 && nums[1] === 0xff9b && nums.slice(2, 6).every((n) => n === 0);
+  if (!isMapped && !isNat64) return null;
+  return `${nums[6] >> 8}.${nums[6] & 0xff}.${nums[7] >> 8}.${nums[7] & 0xff}`;
+}
+
 export function classifyAddress(address: string): AddressClass {
   const version = isIP(address);
   if (version === 4) {
@@ -53,6 +72,11 @@ export function classifyAddress(address: string): AddressClass {
     if (lower === "::1") return "private";
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
     if (mapped?.[1]) return classifyAddress(mapped[1]);
+    // Hex-mapped (`::ffff:7f00:1`) and NAT64 (`64:ff9b::a9fe:a9fe`) forms
+    // embed an IPv4 in the low 32 bits; classify that address instead of
+    // treating the literal as public.
+    const embedded = embeddedIpv4(lower);
+    if (embedded) return classifyAddress(embedded);
     if (lower === "fd00:ec2::254") return "blocked"; // AWS IMDSv6
     if (/^fe[89ab]/.test(lower)) return "blocked"; // fe80::/10 link-local
     if (/^f[cd]/.test(lower)) return "private"; // unique local

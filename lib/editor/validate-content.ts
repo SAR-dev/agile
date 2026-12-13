@@ -80,6 +80,14 @@ const ATTACHMENT_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
 /** Links may be absolute http(s), a mailto/tel, or a same-site path or anchor. */
 const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/|#)/i;
 
+/** Rejects control chars, backslashes and protocol-relative forms that browsers would normalize off-site. */
+function isSafeHref(value: string): boolean {
+  const trimmed = value.trim();
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control chars are exactly what this rejects
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed) || trimmed.startsWith("//")) return false;
+  return SAFE_HREF.test(trimmed);
+}
+
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -152,7 +160,7 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     if (typeof value === "number" || typeof value === "boolean") continue;
     if (typeof value === "string") {
       if (value.length > MAX_ATTR_STRING) return `${label} attribute "${key}" is too long`;
-      if (key === "href" && !SAFE_HREF.test(value)) return `${label} contains an unsafe link`;
+      if (key === "href" && !isSafeHref(value)) return `${label} contains an unsafe link`;
       continue;
     }
     return `${label} attribute "${key}" has an unsupported value`;

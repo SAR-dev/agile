@@ -24,7 +24,8 @@ function contentSecurityPolicy(): string {
   const sources = fileOrigin && fileOrigin !== env.APP_URL ? ` ${fileOrigin}` : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${sources}`,
     "font-src 'self' data:",
@@ -54,6 +55,11 @@ export function proxy(request: NextRequest) {
 
   const response = NextResponse.next();
   response.headers.set("Content-Security-Policy", CSP);
+  response.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
   return response;
 }
 

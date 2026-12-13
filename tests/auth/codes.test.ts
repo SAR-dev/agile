@@ -27,7 +27,9 @@ function sentMagicToken(): string {
   const input = sent.calls.at(-1)?.[1];
   if (typeof input === "string") return input;
   const link = (input as { magicLink: string }).magicLink;
-  return new URL(link).searchParams.get("token") ?? "";
+  const url = new URL(link);
+  // Magic links now land on /auth/magic/<token> (POST exchange), not ?token=.
+  return url.searchParams.get("token") ?? url.pathname.split("/").filter(Boolean).at(-1) ?? "";
 }
 
 describe("login codes", () => {

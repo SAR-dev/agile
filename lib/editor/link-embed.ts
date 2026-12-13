@@ -170,7 +170,7 @@ export function parseLinkEmbedHtml(html: string, finalUrl: string): LinkEmbedDat
 
 /** Fetches Open Graph metadata for a URL, following at most 3 validated redirects. */
 export async function fetchLinkEmbed(rawUrl: string, options: FetchLinkEmbedOptions = {}): Promise<LinkEmbedData> {
-  const allowPrivateNetwork = options.allowPrivateNetwork ?? env.AI_ALLOW_PRIVATE_NETWORK;
+  const allowPrivateNetwork = options.allowPrivateNetwork ?? env.LINK_EMBED_ALLOW_PRIVATE_NETWORK;
   const resolve = options.resolve ?? defaultResolve;
   let current = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {

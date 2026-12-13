@@ -1,15 +1,19 @@
 import { and, asc, count, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
-import { issueWatchers } from "@/db/schema/issues";
+import { issues as issuesTable, issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
+import { pagePermissions, pages as pagesTable, spaceMembers, spaces } from "@/db/schema/wiki";
 import { notificationEmail } from "@/emails";
 import { resolveLocale } from "@/i18n/resolve";
 import { sendNotificationEmail, sendRawEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { sendJob } from "@/lib/jobs/boss";
 import { logger } from "@/lib/logger";
+import { type Ctx, effectiveProjectRole } from "@/lib/permissions/can";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { now } from "@/lib/time";
+import { pageAccessOf } from "@/lib/wiki/shared";
 import { notificationDetails, notificationMessage } from "./email-details";
 import { publishNotification } from "./realtime";
 import type { NotificationView } from "./types";
@@ -72,16 +76,86 @@ export async function enqueueEmail(data: EmailJobData): Promise<boolean> {
 }
 
 /**
+ * Send-time access re-check for queued mail: a recipient removed from the
+ * workspace, unlisted from a restricted project, or stripped of page
+ * access after the notification was queued must not receive its title or
+ * excerpt. Returns the subset of rows the user can still open. Results
+ * are cached per (issue/page) within one sweep run.
+ */
+export async function filterViewableByUser(
+  userId: string,
+  rows: readonly { id: string; workspaceId: string; issueId: string | null; pageId: string | null }[],
+): Promise<Set<string>> {
+  const ctx: Ctx = await loadCtxForUser(userId);
+  if (ctx.memberships.size === 0) return new Set();
+  const viewable = new Set<string>();
+  const issueCache = new Map<string, boolean>();
+  const pageCache = new Map<string, boolean>();
+  for (const row of rows) {
+    if (row.issueId) {
+      if (!issueCache.has(row.issueId)) {
+        const [issue] = await db
+          .select({ projectId: issuesTable.projectId })
+          .from(issuesTable)
+          .where(eq(issuesTable.id, row.issueId))
+          .limit(1);
+        issueCache.set(
+          row.issueId,
+          issue ? effectiveProjectRole(ctx, { workspaceId: row.workspaceId, projectId: issue.projectId }) !== null : false,
+        );
+      }
+      if (issueCache.get(row.issueId)) viewable.add(row.id);
+    } else if (row.pageId) {
+      if (!pageCache.has(row.pageId)) {
+        const [found] = await db
+          .select({
+            defaultAccess: spaces.defaultAccess,
+            memberAccess: spaceMembers.access,
+            inheritSpaceAccess: pagesTable.inheritSpaceAccess,
+            grantAccess: pagePermissions.access,
+          })
+          .from(pagesTable)
+          .innerJoin(spaces, eq(spaces.id, pagesTable.spaceId))
+          .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, userId)))
+          .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pagesTable.id), eq(pagePermissions.userId, userId)))
+          .where(eq(pagesTable.id, row.pageId))
+          .limit(1);
+        pageCache.set(
+          row.pageId,
+          found
+            ? pageAccessOf(ctx, row.workspaceId, {
+                space: { defaultAccess: found.defaultAccess },
+                memberAccess: found.memberAccess,
+                inheritSpaceAccess: found.inheritSpaceAccess,
+                grantAccess: found.grantAccess,
+              }) !== "none"
+            : false,
+        );
+      }
+      if (pageCache.get(row.pageId)) viewable.add(row.id);
+    } else {
+      viewable.add(row.id);
+    }
+  }
+  return viewable;
+}
+
+/**
  * Creates one in-app notification and, when the recipient's email preference
  * allows it and they are not on a digest, queues a ready-to-send email job.
  * The caller is responsible for checking access before calling this.
  */
 export async function notifyUser(input: NotifyInput): Promise<void> {
-  const [recipient] = await db.select({ email: users.email }).from(users).where(eq(users.id, input.userId)).limit(1);
+  const [recipient] = await db
+    .select({ email: users.email, deactivatedAt: users.deactivatedAt })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
   if (!recipient) {
     logger.warn({ userId: input.userId }, "notification recipient not found");
     return;
   }
+  if (recipient.deactivatedAt) return;
   const [pref] = await db
     .select({ inApp: notificationPrefs.inApp, email: notificationPrefs.email })
     .from(notificationPrefs)
@@ -161,8 +235,24 @@ export async function queueNotificationEmails(): Promise<number> {
     const userId = rows[0]?.userId ?? "";
     if (!userId) continue;
     try {
-      const [recipient] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+      const [recipient] = await db
+        .select({ email: users.email, deactivatedAt: users.deactivatedAt })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
       if (!recipient) continue;
+      if (recipient.deactivatedAt) {
+        await db
+          .update(notifications)
+          .set({ emailPending: false })
+          .where(
+            inArray(
+              notifications.id,
+              rows.map((row) => row.id),
+            ),
+          );
+        continue;
+      }
       const [settings] = await db
         .select({ digest: userSettings.emailDigest, locale: userSettings.locale })
         .from(userSettings)
@@ -181,9 +271,25 @@ export async function queueNotificationEmails(): Promise<number> {
 
       const ids = rows.filter((row) => !disabledTypes.has(row.type)).map((row) => row.id);
       if (ids.length === 0) continue;
-      const ready = await notificationDetails(
+      const details = await notificationDetails(
         allOf(inArray(notifications.id, ids), eq(notifications.workspaceId, rows[0]?.workspaceId ?? "")),
       );
+      // Re-check access at send time: membership/project/page rights may
+      // have been revoked while the row sat pending.
+      const viewable = await filterViewableByUser(userId, details);
+      const ready = details.filter((row) => viewable.has(row.id));
+      const dropped = details.filter((row) => !viewable.has(row.id));
+      if (dropped.length > 0) {
+        await db
+          .update(notifications)
+          .set({ emailPending: false })
+          .where(
+            inArray(
+              notifications.id,
+              dropped.map((row) => row.id),
+            ),
+          );
+      }
       // Digest users are handled by the scheduled digest job; catch-up only
       // replays individual emails that a worker failed to deliver. Only rows
       // SMTP actually accepted are marked sent; failures stay pending and

@@ -57,6 +57,10 @@ const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
 /** Protocol-relative `//host` matches the `/` branch above but leaves the site — reject it explicitly. */
 function isSafeUrl(value: string): boolean {
   const trimmed = value.trim();
+  // Browsers normalize backslashes/control chars in special-scheme URLs,
+  // so `/\evil.example` or `/\t/evil.example` would leave the site.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control chars are exactly what this rejects
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) return false;
   return !trimmed.startsWith("//") && SAFE_URL.test(trimmed);
 }
 

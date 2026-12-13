@@ -7,7 +7,7 @@ import { digestEmail } from "@/emails";
 import { resolveLocale } from "@/i18n/resolve";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
-import { enqueueEmail, HEAVY_WATCHER_THRESHOLD } from "./bus";
+import { enqueueEmail, filterViewableByUser, HEAVY_WATCHER_THRESHOLD } from "./bus";
 import { notificationDetails, notificationMessage } from "./email-details";
 
 const MAX_ITEMS = 50;
@@ -117,12 +117,16 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
         .returning({ id: notifications.id });
       if (claimed.length === 0) continue;
 
-      const details = await notificationDetails(
+      const allDetails = await notificationDetails(
         inArray(
           notifications.id,
           claimed.map((row) => row.id),
         ),
       );
+      // Access may have been revoked while rows sat pending: excluded rows
+      // stay claimed (never emailed) instead of leaking titles/excerpts.
+      const viewable = await filterViewableByUser(userId, allDetails);
+      const details = allDetails.filter((row) => viewable.has(row.id));
       const messages = new Map<string, DigestMessage>();
       for (const row of details) {
         messages.set(row.id, { ...notificationMessage(row), workspaceSlug: row.workspaceSlug });

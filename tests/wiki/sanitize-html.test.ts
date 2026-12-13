@@ -40,6 +40,14 @@ describe("sanitizeHtml", () => {
     expect(out).not.toContain("evil.example");
   });
 
+  it("rejects backslash and control-char URL forms browsers normalize off-site", () => {
+    for (const href of ["/\\evil.example/phish", "/\t/evil.example", "/\n/evil.example"]) {
+      const out = sanitizeHtml(`<a href="${href}">click</a>`);
+      expect(out).not.toContain("href=");
+      expect(out).toContain("click");
+    }
+  });
+
   it("keeps https links, adds rel and target=_blank", () => {
     const out = sanitizeHtml(`<a href="https://example.com/page" title="t" onclick="x()">go</a>`);
     expect(out).toContain('href="https://example.com/page"');

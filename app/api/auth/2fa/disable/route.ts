@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!body.ok) return jsonFail("validation", "That code wasn't valid. Try again.");
 
   try {
-    await disableTotp(session.userId, body.data.code);
+    await disableTotp(session.userId, body.data.code, session.id);
     const { token } = await rotateSession(session.id);
     await setSessionCookie(token);
     return jsonOk({ ok: true });

@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
  * (email, code, magicToken) contract and the input-object implementation.
  */
 export async function sendLoginCode(address: string, code: string, magicToken: string, locale: Locale = defaultLocale): Promise<void> {
-  const magicLink = `${env.APP_URL}/api/auth/magic?token=${encodeURIComponent(magicToken)}`;
+  const magicLink = `${env.APP_URL}/auth/magic/${encodeURIComponent(magicToken)}`;
   const send = email.sendLoginCodeEmail;
   if (send.length >= 3) {
     const threeArgs = send as unknown as (to: string, value: string, token: string) => Promise<void>;

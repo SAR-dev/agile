@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { oidcConfig } from "@/lib/auth/oidc";
-import { getSession, listSessions } from "@/lib/auth/session";
+import { getSession, getVerifiedSession, listSessions } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/format/date";
 import { describeDevice } from "@/lib/user-agent";
 import { SecurityClient } from "./security-client";
@@ -15,7 +16,9 @@ import { SecurityClient } from "./security-client";
 export const instant = false;
 
 export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const session = await getSession();
+  const pending = await getSession();
+  if (pending?.mfaPending) redirect("/login/2fa");
+  const session = await getVerifiedSession();
   const { error } = await searchParams;
   const [t, nav, auth, locale] = await Promise.all([
     getTranslations("account"),

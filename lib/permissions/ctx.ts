@@ -14,7 +14,24 @@ import type { Ctx, ProjectRole, WorkspaceRole } from "./can";
  * and the CLI, which has no session.
  */
 const loadCtxForUserUncached = async (userId: string, workspaceId?: string): Promise<Ctx> => {
-  const [account] = await db.select({ systemRole: users.systemRole }).from(users).where(eq(users.id, userId)).limit(1);
+  const [account] = await db
+    .select({ systemRole: users.systemRole, deactivatedAt: users.deactivatedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  // Deactivated accounts keep no workspace access through any context
+  // builder (automation actors, feeds, integrations): sessions and API
+  // tokens are revoked at deactivation time, so this closes the rest.
+  if (account?.deactivatedAt) {
+    return {
+      userId,
+      memberships: new Map(),
+      systemRole: account.systemRole ?? "user",
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
+  }
 
   // Archived workspaces must disappear from every query that goes through the
   // context, not just from page/list helpers: server actions and download

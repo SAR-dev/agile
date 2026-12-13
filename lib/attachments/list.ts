@@ -7,7 +7,7 @@ import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can, effectiveProjectRole } from "@/lib/permissions/can";
 import { fileKind } from "./filename";
 import { issueWorkspace, pageResource, toView } from "./shared";
 import type { AttachmentView, WorkspaceFileView } from "./types";
@@ -72,6 +72,8 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
       uploaderName: U.name,
       issueNumber: I.number,
       projectKey: P.key,
+      projectId: I.projectId,
+      attachmentPageId: A.pageId,
       spaceKey: WS.key,
     })
     .from(A)
@@ -86,7 +88,25 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     .orderBy(sql`${A.createdAt} desc`)
     .limit(1000);
 
-  const files = rows.map((row) => ({
+  // Parent access wins over workspace membership: restricted projects
+  // and pages contribute no rows for unlisted members (totals above stay
+  // workspace-wide for quota reporting by owners).
+  const pageViewCache = new Map<string, boolean>();
+  const visibleRows = [];
+  for (const row of rows) {
+    if (row.attachmentPageId) {
+      if (!pageViewCache.has(row.attachmentPageId)) {
+        const resource = await pageResource(ctx, row.attachmentPageId).catch(() => null);
+        pageViewCache.set(row.attachmentPageId, Boolean(resource && can(ctx, "page:view", resource)));
+      }
+      if (pageViewCache.get(row.attachmentPageId)) visibleRows.push(row);
+    } else if (row.projectId) {
+      if (effectiveProjectRole(ctx, { workspaceId, projectId: row.projectId }) !== null) visibleRows.push(row);
+    } else {
+      visibleRows.push(row);
+    }
+  }
+  const files = visibleRows.map((row) => ({
     id: row.id,
     name: row.filename,
     sizeBytes: row.sizeBytes,

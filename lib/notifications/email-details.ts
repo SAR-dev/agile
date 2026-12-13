@@ -12,6 +12,7 @@ import { type NotificationView, notificationHref, payloadString } from "./types"
 
 export type DetailRow = {
   id: string;
+  workspaceId: string;
   type: NotificationView["type"];
   workspaceSlug: string;
   actorName: string | null;
@@ -31,6 +32,7 @@ export function notificationDetails(condition: SQL): Promise<DetailRow[]> {
   return db
     .select({
       id: notifications.id,
+      workspaceId: notifications.workspaceId,
       type: notifications.type,
       workspaceSlug: workspaces.slug,
       actorName: users.name,

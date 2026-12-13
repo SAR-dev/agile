@@ -99,5 +99,10 @@ describe("validateAiBaseUrl matrix (Appendix A)", () => {
     expect(classifyAddress("fe80::1")).toBe("blocked");
     expect(classifyAddress("93.184.216.34")).toBe("public");
     expect(classifyAddress("::ffff:127.0.0.1")).toBe("private");
+    // Hex-mapped and NAT64 embeddings classify by the embedded IPv4.
+    expect(classifyAddress("::ffff:7f00:1")).toBe("private");
+    expect(classifyAddress("::ffff:a9fe:a9fe")).toBe("blocked");
+    expect(classifyAddress("64:ff9b::7f00:1")).toBe("private");
+    expect(classifyAddress("64:ff9b::808:808")).toBe("public");
   });
 });

@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (!body.ok) return jsonFail("validation", "That code wasn't valid. Try again.");
 
   try {
-    return jsonOk({ recoveryCodes: await confirmTotp(session.userId, body.data.code) });
+    return jsonOk({ recoveryCodes: await confirmTotp(session.userId, body.data.code, session.id) });
   } catch (error) {
     return authError(error);
   }

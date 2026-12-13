@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { announcements } from "@/db/schema/announcements";
@@ -5,6 +6,7 @@ import { apiTokens } from "@/db/schema/api";
 import { recoveryCodes, sessions, userSettings, users } from "@/db/schema/identity";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
+import { revokeAllExcept } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -66,6 +68,13 @@ export async function resetUserTotp(ctx: Ctx, userId: string) {
       .where(eq(users.id, userId));
     await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
   });
+  // A reset must evict the possibly-compromised account everywhere:
+  // every session and every API token dies with the old second factor.
+  await revokeAllExcept(userId, randomUUID());
+  await db
+    .update(apiTokens)
+    .set({ revokedAt: now() })
+    .where(and(eq(apiTokens.createdBy, userId), isNull(apiTokens.revokedAt)));
   await logAdminAction(ctx, "user:totp-reset", "user", userId, { email: user.email });
   return { userId };
 }
