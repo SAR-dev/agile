@@ -1,0 +1,196 @@
+"use client";
+
+import { Check, Lock, Sparkles } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type * as React from "react";
+import { UserAvatar } from "@/components/ui/avatar";
+import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
+import { Lozenge } from "@/components/ui/lozenge";
+import { cn } from "@/lib/utils";
+import { CommandBlock } from "./command-block";
+import { useStory } from "./motion";
+
+const PANEL = "flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4";
+const BAR = "h-2 rounded-full bg-border";
+
+/** Heading and facts on one side, one sketch of the product on the other. */
+function Split({
+  id,
+  muted,
+  points,
+  children,
+}: {
+  id: "wiki" | "ai" | "security" | "migrate";
+  muted?: boolean;
+  points: readonly string[];
+  children: React.ReactNode;
+}) {
+  const t = useTranslations("landing");
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className={cn("scroll-mt-4 border-b border-border", muted && "bg-muted")}>
+      <div className="mx-auto grid w-full max-w-[1120px] gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-[11px] font-semibold tracking-wide text-primary-strong uppercase">{t(`${id}.eyebrow`)}</p>
+          <h2 id={`${id}-title`} className="text-xl font-semibold md:text-[28px] md:leading-tight">
+            {t(`${id}.title`)}
+          </h2>
+          <p className="text-base text-muted-foreground">{t(`${id}.description`)}</p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {points.map((point) => (
+              <li key={point} className="flex items-start gap-2 text-sm">
+                <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                {point}
+              </li>
+            ))}
+          </ul>
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** A card changes status on the board, then the chip inside the wiki page follows. */
+export function Wiki() {
+  const t = useTranslations("landing");
+  const te = useTranslations("enums");
+  const { ref, step } = useStory(3, 800);
+  const status = (moved: boolean) => (
+    <Lozenge tone={moved ? "progress" : "neutral"}>{te(`issueStatus.${moved ? "in_progress" : "todo"}`)}</Lozenge>
+  );
+  const issue = (
+    <>
+      <TypeDot type="story" />
+      <IssueKey projectKey="DEMO" number={8} />
+      <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
+    </>
+  );
+  return (
+    <Split id="wiki" muted points={[t("wiki.points.chips"), t("wiki.points.history"), t("wiki.points.review")]}>
+      <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-3">
+        <div className={cn(PANEL, "flex-row items-center gap-2 py-3", step === 1 && "border-primary")}>
+          {issue}
+          <span className="ml-auto">{status(step > 0)}</span>
+        </div>
+        <div className={PANEL}>
+          <span className={cn(BAR, "h-3 w-2/5 bg-foreground/70")} />
+          <span className={BAR} />
+          <span className={cn(BAR, "w-4/5")} />
+          <span
+            className={cn(
+              "flex w-fit max-w-full items-center gap-2 rounded-md border border-border px-2 py-1 transition-colors duration-500",
+              step >= 2 && "border-primary bg-primary-subtle",
+            )}
+          >
+            {issue}
+            {status(step >= 2)}
+          </span>
+          <span className={cn(BAR, "w-3/4")} />
+          <span className={cn(BAR, "w-1/2")} />
+        </div>
+      </div>
+    </Split>
+  );
+}
+
+const DRAFT_WIDTHS = ["w-full", "w-5/6", "w-2/3"];
+
+/** Ask for a draft, review it, insert it. Nothing reaches the description before the last step. */
+export function Ai() {
+  const t = useTranslations("landing");
+  const { ref, step } = useStory(6, 500);
+  const inserted = step >= 6;
+  const button = "flex h-7 w-fit items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors";
+  return (
+    <Split id="ai" points={[t("ai.points.server"), t("ai.points.review"), t("ai.points.summary")]}>
+      <div ref={ref} aria-hidden="true" className={PANEL}>
+        <span className="text-xs font-semibold">{t("ai.demo.description")}</span>
+        <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+          {DRAFT_WIDTHS.map((width) => (
+            <span key={width} className={cn(BAR, "transition-colors duration-500", width, inserted && "bg-foreground/50")} />
+          ))}
+        </div>
+        <span className={cn(button, "border-border", step === 1 && "border-primary bg-primary-subtle text-primary-strong")}>
+          <Sparkles className="size-3.5" />
+          {t("ai.demo.draft")}
+        </span>
+        <div
+          className={cn(
+            "flex flex-col gap-2 rounded-md border border-dashed border-primary/50 p-3 transition-opacity duration-300",
+            (step < 2 || inserted) && "opacity-30",
+          )}
+        >
+          {DRAFT_WIDTHS.map((width, i) => (
+            <span key={width} className={cn(BAR, "bg-primary/40 transition-opacity", width, step < i + 2 && "opacity-0")} />
+          ))}
+          <span className={cn(button, "self-end border-primary", step >= 5 && "bg-primary text-primary-foreground")}>
+            {t("ai.demo.insert")}
+          </span>
+        </div>
+      </div>
+    </Split>
+  );
+}
+
+const MEMBERS = [
+  { name: "Aiko Tanaka", role: "lead" },
+  { name: "Sam Lee", role: "member" },
+  { name: "Priya Nair", role: "viewer" },
+] as const;
+
+/** A project is restricted, then each listed person gets a role. */
+export function Security() {
+  const t = useTranslations("landing");
+  const { ref, step } = useStory(4, 600);
+  return (
+    <Split
+      id="security"
+      muted
+      points={[t("security.points.roles"), t("security.points.signIn"), t("security.points.sso"), t("security.points.audit")]}
+    >
+      <div ref={ref} aria-hidden="true" className={PANEL}>
+        <div className="flex items-center gap-2">
+          <IssueKey projectKey="ENG" number={1} />
+          <span
+            className={cn(
+              "ml-auto flex items-center gap-1.5 text-xs font-medium transition-colors",
+              step > 0 ? "text-primary-strong" : "text-muted-foreground",
+            )}
+          >
+            <Lock className="size-3.5" />
+            {t("security.demo.restricted")}
+          </span>
+        </div>
+        {MEMBERS.map(({ name, role }, i) => (
+          <div key={name} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
+            <UserAvatar name={name} />
+            <span className="min-w-0 truncate text-xs">{name}</span>
+            <span className={cn("ml-auto transition-opacity duration-300", step < i + 2 && "opacity-20")}>
+              <Lozenge tone={role === "lead" ? "progress" : "neutral"}>{t(`security.demo.${role}`)}</Lozenge>
+            </span>
+          </div>
+        ))}
+      </div>
+    </Split>
+  );
+}
+
+/** Dry runs from the runbook: they plan the import and write nothing. */
+const IMPORT_LINES = [
+  "node cli.js import --source jira --input <dir|csv> --workspace <slug> --dry-run",
+  "node cli.js import --source confluence --input <dir> --workspace <slug> --dry-run",
+];
+
+export function Migrate() {
+  const t = useTranslations("landing");
+  return (
+    <Split id="migrate" points={[t("migrate.points.fresh"), t("migrate.points.dryRun"), t("migrate.points.import")]}>
+      <CommandBlock
+        lines={IMPORT_LINES}
+        label={t("migrate.commandLabel")}
+        copyLabel={t("migrate.copy")}
+        copiedLabel={t("runLocally.copied")}
+      />
+    </Split>
+  );
+}

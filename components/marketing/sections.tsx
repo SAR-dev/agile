@@ -1,10 +1,8 @@
 import {
   Bell,
-  BookOpen,
   Braces,
   Container as ContainerIcon,
   DatabaseBackup,
-  Download,
   Gauge,
   KanbanSquare,
   KeyRound,
@@ -16,6 +14,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Timer,
+  TrendingDown,
   Webhook,
   Workflow,
 } from "lucide-react";
@@ -26,18 +25,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import {
-  AiChipGraphic,
   BoardGraphic,
+  BurndownGraphic,
   ConfigureChipGraphic,
-  InstallChipGraphic,
   IssuesChipGraphic,
-  LanguagesChipGraphic,
   NotificationsChipGraphic,
-  PlatformChipGraphic,
   ReportsChipGraphic,
   SearchGraphic,
   SprintGraphic,
-  WikiGraphic,
 } from "./feature-graphics";
 import { PlanPreview, PlatformPreview, StackPreview } from "./previews";
 import { RUN_LINES } from "./run-commands";
@@ -70,26 +65,14 @@ export function SectionHeading({
 
 type IconComponent = React.ComponentType<{ className?: string }>;
 
-type FeatureKey =
-  | "board"
-  | "backlog"
-  | "wiki"
-  | "issues"
-  | "search"
-  | "notifications"
-  | "reports"
-  | "configure"
-  | "platform"
-  | "ai"
-  | "languages"
-  | "installable";
+type FeatureKey = "board" | "backlog" | "burndown" | "search" | "issues" | "notifications" | "reports" | "configure";
 
 /** Bento cards: a large sketch of the real product above a short title and one line. Widths are columns of a 6-column grid. */
 const FEATURED_FEATURES: { icon: IconComponent; key: FeatureKey; graphic: React.ComponentType; className: string }[] = [
   { icon: KanbanSquare, key: "board", graphic: BoardGraphic, className: "md:col-span-2 lg:col-span-4" },
   { icon: Search, key: "search", graphic: SearchGraphic, className: "lg:col-span-2" },
   { icon: ListTodo, key: "backlog", graphic: SprintGraphic, className: "lg:col-span-2" },
-  { icon: BookOpen, key: "wiki", graphic: WikiGraphic, className: "md:col-span-2 lg:col-span-4" },
+  { icon: TrendingDown, key: "burndown", graphic: BurndownGraphic, className: "md:col-span-2 lg:col-span-4" },
 ];
 
 /** Chips: a tiny graphic and a short title. The one-line description stays available to assistive tech. */
@@ -98,10 +81,6 @@ const FEATURE_CHIPS: { icon: IconComponent; key: FeatureKey; graphic: React.Comp
   { icon: Bell, key: "notifications", graphic: NotificationsChipGraphic },
   { icon: SlidersHorizontal, key: "configure", graphic: ConfigureChipGraphic },
   { icon: Gauge, key: "reports", graphic: ReportsChipGraphic },
-  { icon: Braces, key: "platform", graphic: PlatformChipGraphic },
-  { icon: Sparkles, key: "ai", graphic: AiChipGraphic },
-  { icon: Languages, key: "languages", graphic: LanguagesChipGraphic },
-  { icon: Download, key: "installable", graphic: InstallChipGraphic },
 ];
 
 const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "ai" }[] = [
@@ -192,6 +171,7 @@ export function Features() {
             </li>
           ))}
         </ul>
+        <p className="text-sm text-muted-foreground">{t("features.andMore")}</p>
       </Container>
     </section>
   );
@@ -201,7 +181,7 @@ export function Features() {
 export function Plan() {
   const t = useTranslations("landing");
   return (
-    <section id="plan" aria-labelledby="plan-title" className="scroll-mt-4 border-b border-border">
+    <section id="plan" aria-labelledby="plan-title" className="scroll-mt-4 border-b border-border bg-muted">
       <Container className="flex flex-col gap-8 py-12 md:py-16">
         <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <SectionHeading id="plan-title" eyebrow={t("plan.eyebrow")} title={t("plan.title")}>
@@ -217,7 +197,7 @@ export function Plan() {
 export function Platform() {
   const t = useTranslations("landing");
   return (
-    <section id="platform" aria-labelledby="platform-title" className="scroll-mt-4 border-b border-border bg-muted">
+    <section id="platform" aria-labelledby="platform-title" className="scroll-mt-4 border-b border-border">
       <Container className="grid gap-8 py-12 md:grid-cols-2 md:gap-12 md:py-16">
         <div className="flex flex-col gap-6">
           <SectionHeading id="platform-title" eyebrow={t("platform.eyebrow")} title={t("platform.title")}>
@@ -244,7 +224,7 @@ export function Platform() {
 export function SelfHosting() {
   const t = useTranslations("landing");
   return (
-    <section id="self-hosting" aria-labelledby="self-hosting-title" className="scroll-mt-4 border-b border-border">
+    <section id="self-hosting" aria-labelledby="self-hosting-title" className="scroll-mt-4 border-b border-border bg-muted">
       <Container className="grid gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
         <div className="flex flex-col gap-6">
           <SectionHeading id="self-hosting-title" eyebrow={t("nav.selfHosting")} title={t("selfHosting.title")}>
@@ -275,7 +255,7 @@ export function SelfHosting() {
 export function RunLocally() {
   const t = useTranslations("landing");
   return (
-    <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border">
+    <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border bg-muted">
       <Container className="flex flex-col gap-6 py-12 md:py-16">
         <SectionHeading id="run-locally-title" eyebrow={t("runLocally.eyebrow")} title={t("runLocally.title")}>
           {t("runLocally.description")}
