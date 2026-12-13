@@ -1,5 +1,8 @@
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
 import type * as React from "react";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
+import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -24,9 +27,12 @@ export default async function AccountLayout({ children }: { children: React.Reac
     ? { slug: first.slug, name: first.name, initials: first.name.slice(0, 2).toUpperCase() }
     : { slug: "", name: "Account", initials: user?.name.slice(0, 2).toUpperCase() ?? "··" };
 
+  const locale = await getLocale();
   return (
-    <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? "Guest" }} signedIn={Boolean(ctx)}>
-      {children}
-    </WorkspaceShell>
+    <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
+      <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? "Guest" }} signedIn={Boolean(ctx)}>
+        {children}
+      </WorkspaceShell>
+    </NextIntlClientProvider>
   );
 }

@@ -32,9 +32,11 @@ const ACTIVITY_KEYS: Record<string, string> = {
 
 function Widget({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-4">
+    // min-w-0: a grid item's default min-width is its content size, so one
+    // long unbroken title would push the card past the viewport on mobile.
+    <section className="min-w-0 rounded-lg border border-border bg-card p-4">
       <h2 className="text-base font-semibold">{title}</h2>
-      <div className="mt-3">{children}</div>
+      <div className="mt-3 min-w-0">{children}</div>
     </section>
   );
 }

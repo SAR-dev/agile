@@ -1,7 +1,9 @@
 import { notFound, redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import type * as React from "react";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
+import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -24,18 +26,21 @@ export default async function WorkspaceLayout({ params, children }: { params: Pr
     getTranslations("enums"),
   ]);
 
+  const locale = await getLocale();
   return (
-    <WorkspaceShell
-      key={workspace.id}
-      workspace={{
-        slug: workspace.slug,
-        name: workspace.name,
-        initials: workspace.name.slice(0, 2).toUpperCase(),
-        role: workspace.role,
-      }}
-      user={{ id: ctx.userId, name: user?.name ?? te("workspaceRole.member") }}
-    >
-      {children}
-    </WorkspaceShell>
+    <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
+      <WorkspaceShell
+        key={workspace.id}
+        workspace={{
+          slug: workspace.slug,
+          name: workspace.name,
+          initials: workspace.name.slice(0, 2).toUpperCase(),
+          role: workspace.role,
+        }}
+        user={{ id: ctx.userId, name: user?.name ?? te("workspaceRole.member") }}
+      >
+        {children}
+      </WorkspaceShell>
+    </NextIntlClientProvider>
   );
 }

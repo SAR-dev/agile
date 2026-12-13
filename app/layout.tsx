@@ -11,6 +11,7 @@ import { ActionErrorGuard } from "@/components/system/action-error-guard";
 import { AnnouncementBanner } from "@/components/system/announcement-banner";
 import { ServiceWorkerRegister } from "@/components/system/service-worker-register";
 import { Toaster } from "@/components/ui/sonner";
+import { BASE_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import "./globals.css";
 
 /** The locale comes from the request (session, cookie, Accept-Language), so the layout is request-specific. */
@@ -39,7 +40,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale} className="h-full">
       <body className="min-h-full">
-        <NextIntlClientProvider>
+        {/* Base slice only: segment layouts and public pages add their own
+            namespaces via nested providers (see i18n/pick-messages.ts). */}
+        <NextIntlClientProvider locale={locale} messages={pickMessages(locale, BASE_NAMESPACES)}>
           <AnnouncementBanner />
           {children}
           <Toaster />

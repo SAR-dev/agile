@@ -15,10 +15,10 @@ export function BrandLink({ className }: { className?: string }) {
     <Link
       href="/"
       aria-label={t("appName")}
-      className={cn("flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
+      className={cn("flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
     >
       <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" priority />
-      <span className="whitespace-nowrap text-base font-semibold">{t("appName")}</span>
+      <span className="truncate text-base font-semibold">{t("appName")}</span>
     </Link>
   );
 }
@@ -39,7 +39,9 @@ export function SiteNavbar({ signedIn = false, languageSwitcher = false }: { sig
         <BrandLink />
         <nav aria-label={t("nav.label")} className="flex items-center gap-1">
           {languageSwitcher ? <LanguageSwitcher /> : null}
-          <Button asChild variant="ghost" size="sm" className={languageSwitcher ? "hidden sm:inline-flex" : undefined}>
+          {/* Hidden below sm: the CTA ("Your workspaces" in ja is long) must
+              never be pushed off-screen by secondary links on ~390px. */}
+          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link href="/showcase">{t("nav.showcase")}</Link>
           </Button>
           {signedIn ? <SignOutButton /> : null}

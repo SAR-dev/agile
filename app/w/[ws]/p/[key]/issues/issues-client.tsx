@@ -360,7 +360,7 @@ export function IssuesContent({
   const presentTones = tonesPresent(sorted, todayISO);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={() => setCreateOpen(true)}>
           {ti("createIssue")}
         </Button>
