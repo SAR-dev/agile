@@ -3,6 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,7 +26,9 @@ type BacklogRowProps = {
   assignee?: { id: string; name: string; avatarUrl?: string | null } | null;
   selected?: boolean;
   onSelectChange?: (selected: boolean) => void;
-  onOpen?: () => void;
+  onOpen?: (opener: HTMLElement) => void;
+  /** Full issue page URL; renders the title as a real link (modifier clicks open a new tab). */
+  href?: string;
   className?: string;
 };
 
@@ -46,6 +49,7 @@ function BacklogRow({
   selected,
   onSelectChange,
   onOpen,
+  href,
   className,
 }: BacklogRowProps) {
   const t = useTranslations("board");
@@ -83,9 +87,27 @@ function BacklogRow({
       />
       <TypeDot type={type} color={typeColor} label={typeName} />
       <IssueKey projectKey={projectKey} number={number} />
-      <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary">
-        {title}
-      </button>
+      {href ? (
+        <Link
+          href={href}
+          className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary"
+          onClick={(event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onOpen?.(event.currentTarget);
+          }}
+        >
+          {title}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={(event) => onOpen?.(event.currentTarget)}
+          className="min-w-0 flex-1 truncate text-left text-sm hover:text-primary"
+        >
+          {title}
+        </button>
+      )}
       <StatusLozenge category={category} label={statusName} />
       <PriorityIcon priority={priority} />
       {points != null ? <span className="text-xs text-muted-foreground">{points}</span> : null}

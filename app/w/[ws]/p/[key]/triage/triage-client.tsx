@@ -64,25 +64,37 @@ export function TriageClient({
   const router = useRouter();
   const t = useTranslations("triage");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [current, setCurrent] = React.useState(0);
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [declining, setDeclining] = React.useState<TriageItem | null>(null);
   const [merging, setMerging] = React.useState<TriageItem | null>(null);
   const [mergeQuery, setMergeQuery] = React.useState("");
   const [mergeResults, setMergeResults] = React.useState<LinkableIssue[]>([]);
+  const [mergeError, setMergeError] = React.useState<string | null>(null);
   const searchTimer = React.useRef<number | undefined>(undefined);
 
   React.useEffect(() => {
     setCurrent((index) => Math.min(index, Math.max(0, items.length - 1)));
   }, [items.length]);
 
-  const run = async (key: string, action: () => Promise<{ ok: boolean }>, doneMessage: string) => {
+  // One action at a time: busyKey disables every row's buttons, and the
+  // finally block guarantees the queue never wedges on a thrown error.
+  // Callers toast server errors themselves; `onSuccess` is the only place
+  // dialogs close, so a failure keeps the user's context and input.
+  const run = async (key: string, action: () => Promise<{ ok: boolean }>, doneMessage: string, onSuccess?: () => void) => {
     setBusyKey(key);
-    const result = await action();
-    setBusyKey(null);
-    if (!result.ok) return;
-    toast.success(doneMessage);
-    router.refresh();
+    try {
+      const result = await action();
+      if (!result.ok) return;
+      onSuccess?.();
+      toast.success(doneMessage);
+      router.refresh();
+    } catch {
+      toast.error(te("unexpected"));
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const accept = (item: TriageItem) =>
@@ -97,7 +109,6 @@ export function TriageClient({
     );
 
   const decline = (item: TriageItem) => {
-    setDeclining(null);
     void run(
       item.key,
       async () => {
@@ -106,6 +117,7 @@ export function TriageClient({
         return result;
       },
       t("declined"),
+      () => setDeclining(null),
     );
   };
 
@@ -126,7 +138,6 @@ export function TriageClient({
   const mergeInto = (target: LinkableIssue) => {
     if (!merging) return;
     const source = merging;
-    setMerging(null);
     void run(
       source.key,
       async () => {
@@ -139,16 +150,35 @@ export function TriageClient({
         return result;
       },
       t("merged"),
+      () => setMerging(null),
     );
+  };
+
+  const openMerge = (item: TriageItem) => {
+    setMerging(item);
+    setMergeQuery("");
+    setMergeResults([]);
+    setMergeError(null);
   };
 
   const onMergeQuery = (value: string) => {
     setMergeQuery(value);
+    setMergeError(null);
     window.clearTimeout(searchTimer.current);
     searchTimer.current = window.setTimeout(() => {
       void (async () => {
-        const result = await searchLinkableIssuesAction({ workspaceId, query: value.trim() });
-        setMergeResults(result.ok ? result.data : []);
+        try {
+          const result = await searchLinkableIssuesAction({ workspaceId, query: value.trim() });
+          if (result.ok) {
+            setMergeResults(result.data);
+          } else {
+            setMergeResults([]);
+            setMergeError(result.error.message);
+          }
+        } catch {
+          setMergeResults([]);
+          setMergeError(te("unexpected"));
+        }
       })();
     }, 250);
   };
@@ -174,9 +204,7 @@ export function TriageClient({
         setDeclining(item);
       } else if (event.key === "3") {
         event.preventDefault();
-        setMerging(item);
-        setMergeQuery("");
-        setMergeResults([]);
+        openMerge(item);
       } else if (event.key === "h" || event.key === "H") {
         event.preventDefault();
         document.querySelector<HTMLElement>(`[data-triage-snooze="${CSS.escape(item.key)}"] button`)?.click();
@@ -216,16 +244,16 @@ export function TriageClient({
             </span>
             {canEdit ? (
               <div className="flex items-center gap-1.5">
-                <Button type="button" size="sm" disabled={busyKey === item.key} onClick={() => void accept(item)}>
+                <Button type="button" size="sm" disabled={busyKey !== null} onClick={() => void accept(item)}>
                   {t("accept")}
                 </Button>
-                <Button type="button" variant="secondary" size="sm" disabled={busyKey === item.key} onClick={() => setMerging(item)}>
+                <Button type="button" variant="secondary" size="sm" disabled={busyKey !== null} onClick={() => openMerge(item)}>
                   {t("merge")}
                 </Button>
                 <span data-triage-snooze={item.key}>
-                  <SnoozeMenu iconOnly disabled={busyKey === item.key} onSnooze={(choice) => snooze(item, choice)} />
+                  <SnoozeMenu iconOnly disabled={busyKey !== null} onSnooze={(choice) => snooze(item, choice)} />
                 </span>
-                <Button type="button" variant="ghost" size="sm" disabled={busyKey === item.key} onClick={() => setDeclining(item)}>
+                <Button type="button" variant="ghost" size="sm" disabled={busyKey !== null} onClick={() => setDeclining(item)}>
                   {t("decline")}
                 </Button>
               </div>
@@ -234,14 +262,14 @@ export function TriageClient({
         ))}
       </div>
 
-      <AlertDialog open={declining !== null} onOpenChange={(open) => !open && setDeclining(null)}>
+      <AlertDialog open={declining !== null} onOpenChange={(open) => !open && busyKey === null && setDeclining(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("declineTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("declineBody", { key: declining?.key ?? "" })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={busyKey !== null}>{tc("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={!declining || busyKey !== null}
@@ -253,7 +281,7 @@ export function TriageClient({
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={merging !== null} onOpenChange={(open) => !open && setMerging(null)}>
+      <Dialog open={merging !== null} onOpenChange={(open) => !open && busyKey === null && setMerging(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
@@ -267,6 +295,11 @@ export function TriageClient({
             autoFocus
             onChange={(event) => onMergeQuery(event.target.value)}
           />
+          {mergeError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {mergeError}
+            </p>
+          ) : null}
           <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
             {mergeResults
               .filter((candidate) => formatIssueKey(candidate.projectKey, candidate.number) !== merging?.key)

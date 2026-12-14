@@ -3,12 +3,13 @@
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import { createReleaseAction, updateReleaseAction } from "@/app/actions/projects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ActionResult } from "@/lib/action-result";
+import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import type { ReleaseState, ReleaseView } from "@/lib/projects/releases";
 
 const STATES: ReleaseState[] = ["planned", "active", "released", "archived"];
@@ -31,48 +32,36 @@ export function ReleasesClient({
   const [name, setName] = React.useState("");
   const [startDate, setStartDate] = React.useState("");
   const [releaseDate, setReleaseDate] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
+  const { pending: busy, run: runAction } = useActionFeedback();
 
   React.useEffect(() => setRows(initial), [initial]);
 
   const replace = (updated: ReleaseView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
 
-  const run = async (work: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string) => {
-    setBusy(true);
-    const result = await work();
-    setBusy(false);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? "");
-      return false;
-    }
-    toast.success(message);
-    return true;
-  };
+  // Boolean adapter over the shared feedback runner: `pending` drives
+  // `busy`, returned and thrown failures toast, success toasts `message`.
+  const run = async <T,>(work: () => Promise<ActionResult<T>>, message: string): Promise<boolean> =>
+    (await runAction(work, { success: message })).ok;
 
   const create = async () => {
     const trimmed = name.trim();
     if (!trimmed || busy) return;
-    setBusy(true);
-    try {
-      const result = await createReleaseAction({
-        workspaceId,
-        projectKey,
-        name: trimmed,
-        ...(startDate ? { startDate } : {}),
-        ...(releaseDate ? { releaseDate } : {}),
-      });
-      if (!result.ok) {
-        toast.error(result.error.message);
-        return;
-      }
-      setRows((prev) => [...prev, result.data]);
-      setName("");
-      setStartDate("");
-      setReleaseDate("");
-      toast.success(t("releaseCreated"));
-    } finally {
-      setBusy(false);
-    }
+    const result = await runAction(
+      () =>
+        createReleaseAction({
+          workspaceId,
+          projectKey,
+          name: trimmed,
+          ...(startDate ? { startDate } : {}),
+          ...(releaseDate ? { releaseDate } : {}),
+        }),
+      { success: t("releaseCreated") },
+    );
+    if (!result.ok) return;
+    setRows((prev) => [...prev, result.data]);
+    setName("");
+    setStartDate("");
+    setReleaseDate("");
   };
 
   const saveField = async (

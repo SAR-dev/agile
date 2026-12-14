@@ -1,5 +1,7 @@
 import { CalendarDays } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
+import type * as React from "react";
 import { ChecklistProgressChip } from "@/components/issues/checklist";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IssueKey, type Priority, PriorityIcon, TypeDot } from "@/components/ui/issue-meta";
@@ -25,9 +27,22 @@ type IssueCardProps = {
   dueLabel?: string;
   /** Wave 0 extension: row tone highlight (D8). */
   toneClassName?: string;
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLElement>) => void;
+  /** When set the card renders as a real link (plain click still calls onClick via preventDefault; modifier/middle clicks keep native new-tab behaviour). */
+  href?: string;
   className?: string;
 };
+
+/** Plain primary click intercepted to open the sheet; anything else (⌘/Ctrl/Shift/Alt/middle) is left to the browser. */
+export function isPlainPrimaryClick(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
 
 /** Board card (~68px): title (max 2 lines), then type dot, key, epic, priority, points, assignee. */
 function IssueCard({
@@ -47,22 +62,18 @@ function IssueCard({
   dueLabel,
   toneClassName,
   onClick,
+  href,
   className,
 }: IssueCardProps) {
   const t = useTranslations("issues");
-  return (
-    <button
-      type="button"
-      data-slot="issue-card"
-      data-selected={selected || undefined}
-      className={cn(
-        "flex min-h-[68px] w-full flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-border-strong data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-ring/20",
-        onClick && "cursor-pointer",
-        toneClassName,
-        className,
-      )}
-      onClick={onClick}
-    >
+  const cardClassName = cn(
+    "flex min-h-[68px] w-full flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-border-strong data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-ring/20",
+    onClick && "cursor-pointer",
+    toneClassName,
+    className,
+  );
+  const content = (
+    <>
       <span className="line-clamp-2 text-sm">{title}</span>
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -92,6 +103,30 @@ function IssueCard({
           {assignee ? <UserAvatar id={assignee.id} name={assignee.name} src={assignee.avatarUrl} className="size-[22px]" /> : null}
         </div>
       </div>
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        data-slot="issue-card"
+        data-selected={selected || undefined}
+        className={cardClassName}
+        onClick={(event) => {
+          if (!isPlainPrimaryClick(event)) return;
+          event.preventDefault();
+          onClick?.(event);
+        }}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <button type="button" data-slot="issue-card" data-selected={selected || undefined} className={cardClassName} onClick={onClick}>
+      {content}
     </button>
   );
 }

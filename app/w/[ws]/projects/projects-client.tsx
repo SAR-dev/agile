@@ -4,12 +4,22 @@ import { Plus, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createProjectAction, createProjectTemplateAction, deleteProjectTemplateAction, toggleStarAction } from "@/app/actions/projects";
 import { IconPresetGrid } from "@/components/projects/icon-preset-grid";
 import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
 import { PROJECT_ICONS_CHANGED, type ProjectIconPreset } from "@/lib/projects/icons";
 import type { ProjectTemplateView } from "@/lib/projects/templates";
 import { cn } from "@/lib/utils";
@@ -64,6 +75,7 @@ export function ProjectsClient({
   const nav = useTranslations("nav");
   const tps = useTranslations("projectSettings");
   const te = useTranslations("enums");
+  const terr = useTranslations("errors");
   const [showArchived, setShowArchived] = useState(false);
   const [starred, setStarred] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((row) => [row.id, row.starred])));
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -76,19 +88,33 @@ export function ProjectsClient({
   const [templateName, setTemplateName] = useState("");
   const [templateSource, setTemplateSource] = useState(rows.find((row) => !row.archived)?.key ?? "");
   const [creating, setCreating] = useState(false);
+  const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
+  const [starBusyId, setStarBusyId] = useState<string | null>(null);
+  const starBusyRef = useRef(false);
+  const [deletingTemplate, setDeletingTemplate] = useState<ProjectTemplateView | null>(null);
   const [templatePending, setTemplatePending] = useState(false);
 
   const visible = rows.filter((row) => showArchived || !row.archived);
 
   async function toggleStar(row: ProjectRow) {
+    if (starBusyRef.current) return;
+    starBusyRef.current = true;
+    setStarBusyId(row.id);
     const next = !starred[row.id];
-    const result = await toggleStarAction({ workspaceId, targetType: "project", targetId: row.id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await toggleStarAction({ workspaceId, targetType: "project", targetId: row.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setStarred((current) => ({ ...current, [row.id]: next }));
+      toast.success(next ? t("starredToast", { name: row.name }) : t("unstarredToast", { name: row.name }));
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      starBusyRef.current = false;
+      setStarBusyId(null);
     }
-    setStarred((current) => ({ ...current, [row.id]: next }));
-    toast.success(next ? t("starredToast", { name: row.name }) : t("unstarredToast", { name: row.name }));
   }
 
   async function createProject(event: FormEvent<HTMLFormElement>) {
@@ -97,6 +123,7 @@ export function ProjectsClient({
     const projectName = name.trim();
     const projectKey = key.trim().toUpperCase();
     setCreating(true);
+    setCreateErrors({});
     try {
       const result = await createProjectAction({
         workspaceId,
@@ -108,6 +135,10 @@ export function ProjectsClient({
         iconPreset,
       });
       if (!result.ok) {
+        if (result.error.fields) {
+          setCreateErrors(result.error.fields);
+          focusFirstInvalidField(result.error.fields, { name: "project-name", key: "project-key" });
+        }
         toast.error(result.error.message);
         return;
       }
@@ -120,6 +151,8 @@ export function ProjectsClient({
       window.dispatchEvent(new Event(PROJECT_ICONS_CHANGED));
       setDialogOpen(false);
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setCreating(false);
     }
@@ -137,6 +170,8 @@ export function ProjectsClient({
       setTemplateName("");
       toast.success(t("templateCreated"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setTemplatePending(false);
     }
@@ -151,8 +186,11 @@ export function ProjectsClient({
         toast.error(result.error.message);
         return;
       }
+      setDeletingTemplate(null);
       toast.success(t("templateDeleted"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setTemplatePending(false);
     }
@@ -191,11 +229,36 @@ export function ProjectsClient({
                     <fieldset disabled={creating} className="m-0 grid min-w-0 gap-3 border-0 p-0">
                       <div className="grid gap-1">
                         <Label htmlFor="project-name">{t("name")}</Label>
-                        <Input id="project-name" value={name} onChange={(event) => setName(event.target.value)} required />
+                        <Input
+                          id="project-name"
+                          value={name}
+                          onChange={(event) => setName(event.target.value)}
+                          required
+                          aria-invalid={createErrors.name ? true : undefined}
+                          aria-describedby={createErrors.name ? "project-name-error" : undefined}
+                        />
+                        {createErrors.name ? (
+                          <p id="project-name-error" role="alert" className="text-xs text-destructive">
+                            {createErrors.name}
+                          </p>
+                        ) : null}
                       </div>
                       <div className="grid gap-1">
                         <Label htmlFor="project-key">{t("key")}</Label>
-                        <Input id="project-key" value={key} onChange={(event) => setKey(event.target.value)} maxLength={10} required />
+                        <Input
+                          id="project-key"
+                          value={key}
+                          onChange={(event) => setKey(event.target.value)}
+                          maxLength={10}
+                          required
+                          aria-invalid={createErrors.key ? true : undefined}
+                          aria-describedby={createErrors.key ? "project-key-error" : undefined}
+                        />
+                        {createErrors.key ? (
+                          <p id="project-key-error" role="alert" className="text-xs text-destructive">
+                            {createErrors.key}
+                          </p>
+                        ) : null}
                       </div>
                       {templates.length > 0 ? (
                         <div className="grid gap-1">
@@ -290,8 +353,10 @@ export function ProjectsClient({
                       <Button
                         variant="ghost"
                         size="icon-sm"
+                        disabled={starBusyId !== null}
+                        aria-busy={starBusyId === row.id || undefined}
                         aria-label={starred[row.id] ? t("unstar", { name: row.name }) : t("star", { name: row.name })}
-                        onClick={() => toggleStar(row)}
+                        onClick={() => void toggleStar(row)}
                       >
                         <Star className={cn("size-4", starred[row.id] && "fill-current text-primary")} aria-hidden="true" />
                       </Button>
@@ -366,7 +431,8 @@ export function ProjectsClient({
                     size="sm"
                     variant="ghost"
                     className="ml-auto text-destructive"
-                    onClick={() => void removeTemplate(template)}
+                    disabled={templatePending}
+                    onClick={() => setDeletingTemplate(template)}
                   >
                     {t("deleteTemplate")}
                   </Button>
@@ -417,6 +483,33 @@ export function ProjectsClient({
           </div>
         ) : null}
       </section>
+
+      <AlertDialog
+        open={deletingTemplate !== null}
+        onOpenChange={(open) => {
+          if (!open && !templatePending) setDeletingTemplate(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteTemplateTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteTemplateBody", { name: deletingTemplate?.name ?? "" })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={templatePending}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={templatePending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingTemplate) void removeTemplate(deletingTemplate);
+              }}
+            >
+              {t("deleteTemplate")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -99,11 +99,17 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
   const link = async () => {
     if (!selected || linking) return;
     setLinking(true);
-    const result = await onLink?.(selected, relation);
-    setLinking(false);
-    if (result === false) return;
-    changeOpen(false);
-    setSelectedId(null);
+    try {
+      const result = await onLink?.(selected, relation);
+      if (result === false) return;
+      changeOpen(false);
+      setSelectedId(null);
+    } catch {
+      // The onLink implementation toasts the failure; the dialog stays open
+      // with the selection intact so the user can retry.
+    } finally {
+      setLinking(false);
+    }
   };
 
   return (

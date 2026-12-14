@@ -80,6 +80,9 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
       toast.success(success);
       router.refresh();
       return { ok: true };
+    } catch {
+      toast.error(terr("unexpected"));
+      return { ok: false };
     } finally {
       setBusy(false);
     }

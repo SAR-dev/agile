@@ -29,6 +29,7 @@ type SprintActionsProps = {
 export function SprintActions({ workspaceId, projectKey, sprints, incompleteCount = 0 }: SprintActionsProps) {
   const router = useRouter();
   const t = useTranslations("board");
+  const terr = useTranslations("errors");
   const [busy, setBusy] = React.useState(false);
   const active = sprints.find((sprint) => sprint.state === "active") ?? null;
   const planned = sprints.filter((sprint) => sprint.state === "planned");
@@ -36,14 +37,19 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
   const refresh = () => router.refresh();
 
   const create = async (data: SprintFormData) => {
-    const result = await createSprintAction({ workspaceId, projectKey, ...data });
-    if (!result.ok) {
-      if (!result.error.fields) toast.error(result.error.message);
-      return { ok: false, fields: result.error.fields };
+    try {
+      const result = await createSprintAction({ workspaceId, projectKey, ...data });
+      if (!result.ok) {
+        if (!result.error.fields) toast.error(result.error.message);
+        return { ok: false, fields: result.error.fields };
+      }
+      toast.success(t("sprintPlanned", { name: result.data.name }));
+      refresh();
+      return { ok: true };
+    } catch {
+      toast.error(terr("unexpected"));
+      return { ok: false, fields: undefined };
     }
-    toast.success(t("sprintPlanned", { name: result.data.name }));
-    refresh();
-    return { ok: true };
   };
 
   const start = async () => {
@@ -55,6 +61,8 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
       if (!result.ok) return toast.error(result.error.message);
       toast.success(t("sprintStarted", { name: target.name }));
       refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setBusy(false);
     }
@@ -62,15 +70,20 @@ export function SprintActions({ workspaceId, projectKey, sprints, incompleteCoun
 
   const complete = async (choice: CompleteSprintChoice): Promise<boolean> => {
     if (!active) return false;
-    const result = await completeSprintAction({ workspaceId, projectKey, sprintId: active.id, ...choice });
-    if (!result.ok) {
-      toast.error(result.error.message);
+    try {
+      const result = await completeSprintAction({ workspaceId, projectKey, sprintId: active.id, ...choice });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return false;
+      }
+      const { completed, moved } = result.data;
+      toast.success(t("sprintCompleted", { name: active.name, completed, moved }));
+      refresh();
+      return true;
+    } catch {
+      toast.error(terr("unexpected"));
       return false;
     }
-    const { completed, moved } = result.data;
-    toast.success(t("sprintCompleted", { name: active.name, completed, moved }));
-    refresh();
-    return true;
   };
 
   return (

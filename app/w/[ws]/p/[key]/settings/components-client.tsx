@@ -3,7 +3,6 @@
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import { createComponentAction, deleteComponentAction, updateComponentAction } from "@/app/actions/projects";
 import {
   AlertDialog,
@@ -19,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ActionResult } from "@/lib/action-result";
+import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import type { ComponentView } from "@/lib/projects/components";
 
 const NO_LEAD = "__none__";
@@ -43,46 +44,34 @@ export function ComponentsClient({
   const [rows, setRows] = React.useState(initial);
   const [name, setName] = React.useState("");
   const [leadId, setLeadId] = React.useState(NO_LEAD);
-  const [busy, setBusy] = React.useState(false);
+  const { pending: busy, run: runAction } = useActionFeedback();
 
   React.useEffect(() => setRows(initial), [initial]);
 
   const replace = (updated: ComponentView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
 
-  const run = async (work: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string) => {
-    setBusy(true);
-    const result = await work();
-    setBusy(false);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? "");
-      return false;
-    }
-    toast.success(message);
-    return true;
-  };
+  // Boolean adapter over the shared feedback runner: `pending` drives
+  // `busy`, returned and thrown failures toast, success toasts `message`.
+  const run = async <T,>(work: () => Promise<ActionResult<T>>, message: string): Promise<boolean> =>
+    (await runAction(work, { success: message })).ok;
 
   const create = async () => {
     const trimmed = name.trim();
     if (!trimmed || busy) return;
-    setBusy(true);
-    try {
-      const result = await createComponentAction({
-        workspaceId,
-        projectKey,
-        name: trimmed,
-        leadId: leadId === NO_LEAD ? null : leadId,
-      });
-      if (!result.ok) {
-        toast.error(result.error.message);
-        return;
-      }
-      setRows((prev) => [...prev, result.data]);
-      setName("");
-      setLeadId(NO_LEAD);
-      toast.success(t("componentCreated"));
-    } finally {
-      setBusy(false);
-    }
+    const result = await runAction(
+      () =>
+        createComponentAction({
+          workspaceId,
+          projectKey,
+          name: trimmed,
+          leadId: leadId === NO_LEAD ? null : leadId,
+        }),
+      { success: t("componentCreated") },
+    );
+    if (!result.ok) return;
+    setRows((prev) => [...prev, result.data]);
+    setName("");
+    setLeadId(NO_LEAD);
   };
 
   const saveField = async (row: ComponentView, patch: { name?: string; leadId?: string | null }): Promise<boolean> => {

@@ -25,6 +25,7 @@ import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
+import { useSelectedIssue } from "@/components/issues/use-selected-issue";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,7 +47,6 @@ import { ResultCount } from "@/components/ui/result-count";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle-group";
 import { boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
 
@@ -92,7 +92,8 @@ type Props = {
   issues: IssueView[];
   /** Server totals per section id ("backlog" or sprint id) for honest counts (A2a). */
   sectionTotals?: Record<string, number>;
-  selectedDetail: IssueDetail | null;
+  workspaceSlug: string;
+  initialSelectedKey: string | null;
   initialEpic: string | null;
   initialFilters: BacklogFilters;
   people: { id: string; name: string }[];
@@ -119,7 +120,8 @@ export function BacklogContent({
   sprints,
   issues,
   sectionTotals,
-  selectedDetail,
+  workspaceSlug,
+  initialSelectedKey,
   initialEpic,
   initialFilters,
   people,
@@ -129,6 +131,7 @@ export function BacklogContent({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("backlog");
+  const terr = useTranslations("errors");
   const ti = useTranslations("issues");
   const tn = useTranslations("nav");
   const tb = useTranslations("boardPage");
@@ -173,12 +176,16 @@ export function BacklogContent({
       }
       toast.success(td("sprintStarted", { name: sprint.name }));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setStartingSprintId(null);
     }
   };
 
-  const urlFor = (nextFilters: BacklogFilters, nextEpic: string, key: string | null) => {
+  const { selected: selectedKey, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
+
+  const urlFor = (nextFilters: BacklogFilters, nextEpic: string) => {
     const params = new URLSearchParams(
       boardViewParams({
         scope: "all",
@@ -192,18 +199,16 @@ export function BacklogContent({
         groupBy: "none",
       }),
     );
-    if (key) params.set("selected", key);
+    if (selectedKey) params.set("selected", selectedKey);
     const search = params.toString();
     return search ? `${pathname}?${search}` : pathname;
   };
-  const buildUrl = (key: string | null) => urlFor(filters, epic, key);
-
-  const commitFilters = (next: BacklogFilters, nextEpic: string = epic, debounce = false, key: string | null = null) => {
+  const commitFilters = (next: BacklogFilters, nextEpic: string = epic, debounce = false) => {
     setFilters(next);
     setEpic(nextEpic);
     setActiveViewId(undefined);
     window.clearTimeout(urlTimer.current);
-    urlTimer.current = window.setTimeout(() => router.replace(urlFor(next, nextEpic, key), { scroll: false }), debounce ? 300 : 0);
+    urlTimer.current = window.setTimeout(() => router.replace(urlFor(next, nextEpic), { scroll: false }), debounce ? 300 : 0);
   };
   const onFiltersChange = (patch: Partial<BacklogFilters>) => {
     const onlyQuery = Object.keys(patch).length === 1 && "q" in patch;
@@ -265,6 +270,8 @@ export function BacklogContent({
       setSaveViewName("");
       toast.success(tb("viewSaved"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setSavingView(false);
     }
@@ -283,12 +290,13 @@ export function BacklogContent({
       if (activeViewId === id) setActiveViewId(undefined);
       toast.success(tb("viewDeleted"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setDeletingViewId(null);
     }
   };
-  const openIssue = (issue: IssueView) => router.replace(buildUrl(formatIssueKey(issue.projectKey, issue.number)), { scroll: false });
-  const closeIssue = () => router.replace(buildUrl(null), { scroll: false });
+  const openIssue = (issue: IssueView, opener?: HTMLElement | null) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener);
 
   const persistSprint = async (issue: IssueView, sprintId: string | null, previous: IssueView[], rank?: string | null) => {
     if (movingRef.current) return;
@@ -412,7 +420,8 @@ export function BacklogContent({
           assignee={issue.assignee}
           selected={selectedIds.includes(issue.id)}
           onSelectChange={(checked) => setSelectedIds((prev) => (checked ? [...prev, issue.id] : prev.filter((id) => id !== issue.id)))}
-          onOpen={() => openIssue(issue)}
+          href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+          onOpen={(opener) => openIssue(issue, opener)}
         />
       ))}
     </SortableContext>
@@ -617,16 +626,14 @@ export function BacklogContent({
           </div>
         </div>
       </div>
-      {selectedDetail ? (
-        <IssueSheet
-          workspaceId={workspaceId}
-          issueKey={formatIssueKey(selectedDetail.projectKey, selectedDetail.number)}
-          open
-          onOpenChange={(next) => {
-            if (!next) closeIssue();
-          }}
-        />
-      ) : null}
+      <IssueSheet
+        workspaceId={workspaceId}
+        issueKey={selectedKey}
+        open={selectedKey !== null}
+        onOpenChange={(next) => {
+          if (!next) closeIssue();
+        }}
+      />
       <Dialog
         open={saveViewOpen}
         onOpenChange={(open) => {

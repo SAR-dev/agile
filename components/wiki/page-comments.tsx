@@ -63,6 +63,9 @@ export function WikiPageCommentThread({
       toast.success(message);
       router.refresh();
       return true;
+    } catch {
+      toast.error(terr("unexpected"));
+      return false;
     } finally {
       setBusy(false);
     }

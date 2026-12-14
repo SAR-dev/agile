@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
 import { formatBytes } from "@/lib/format/bytes";
 import { UPLOAD_CONTEXTS, type UploadContext } from "@/lib/images/context";
 import type { ContextImagePolicy, ImageProcessingSettings } from "@/lib/images/policy";
@@ -51,9 +52,15 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
   const [testPreviewUrl, setTestPreviewUrl] = React.useState<string | null>(null);
   const [testResult, setTestResult] = React.useState<TestResult | null>(null);
   const [testPending, setTestPending] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
 
   const patch = (context: UploadContext, partial: Partial<ContextImagePolicy>) => {
     setContexts((prev) => ({ ...prev, [context]: { ...prev[context], ...partial } }));
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      for (const field of Object.keys(partial)) delete next[`contexts.${context}.${field}`];
+      return next;
+    });
   };
 
   const copyFrom = (target: UploadContext, source: string) => {
@@ -79,12 +86,12 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
       const response = await fetch("/api/admin/image-test", { method: "POST", body: form });
       const body = (await response.json()) as { ok: boolean; data?: TestResult; error?: { message: string } };
       if (!body.ok || !body.data) {
-        toast.error(body.error?.message ?? "The test image could not be processed");
+        toast.error(body.error?.message ?? t("imageTestFailed"));
         return;
       }
       setTestResult(body.data);
     } catch {
-      toast.error("The test image could not be processed");
+      toast.error(t("imageTestFailed"));
     } finally {
       setTestPending(false);
     }
@@ -104,20 +111,31 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
     field: "quality" | "maxLongEdge" | "thumbnailWidth" | "thumbnailQuality",
     label: string,
     disabled = false,
-  ) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`img-${context}-${field}`} className="text-xs font-medium">
-        {label}
-      </Label>
-      <Input
-        id={`img-${context}-${field}`}
-        type="number"
-        disabled={disabled || pending}
-        value={contexts[context][field] ?? 0}
-        onChange={(event) => patch(context, { [field]: numberValue(event.target.value) })}
-      />
-    </div>
-  );
+  ) => {
+    const error = fieldErrors[`contexts.${context}.${field}`];
+    const inputId = `img-${context}-${field}`;
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={inputId} className="text-xs font-medium">
+          {label}
+        </Label>
+        <Input
+          id={inputId}
+          type="number"
+          disabled={disabled || pending}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          value={contexts[context][field] ?? 0}
+          onChange={(event) => patch(context, { [field]: numberValue(event.target.value) })}
+        />
+        {error ? (
+          <p id={`${inputId}-error`} role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
 
   const checkField = (
     context: UploadContext,
@@ -144,7 +162,22 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
-          run(() => adminSetImageSettingsAction({ contexts }), t("imageSettingsSaved"));
+          setFieldErrors({});
+          run(
+            () => adminSetImageSettingsAction({ contexts }),
+            t("imageSettingsSaved"),
+            undefined,
+            (error) => {
+              if (!error.fields) return;
+              setFieldErrors(error.fields);
+              const ids: Record<string, string> = {};
+              for (const field of Object.keys(error.fields)) {
+                const parts = field.split(".");
+                if (parts.length === 3 && parts[0] === "contexts") ids[field] = `img-${parts[1]}-${parts[2]}`;
+              }
+              setTimeout(() => focusFirstInvalidField(error.fields ?? {}, ids), 0);
+            },
+          );
         }}
       >
         {UPLOAD_CONTEXTS.map((context) => {
@@ -318,7 +351,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
             <Label htmlFor="img-test-context" className="text-xs font-medium">
               {t("testContext")}
             </Label>
-            <Select value={testContext} onValueChange={(value) => setTestContext(value as UploadContext)}>
+            <Select value={testContext} disabled={testPending} onValueChange={(value) => setTestContext(value as UploadContext)}>
               <SelectTrigger id="img-test-context" className="w-56">
                 <SelectValue />
               </SelectTrigger>
@@ -338,6 +371,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
             <Input
               id="img-test-file"
               type="file"
+              disabled={testPending}
               accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
               onChange={(event) => onTestFile(event.target.files?.[0] ?? null)}
             />

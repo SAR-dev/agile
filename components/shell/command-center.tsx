@@ -41,30 +41,46 @@ export function CommandCenter({ ws }: Props) {
   const pathname = usePathname();
   const t = useTranslations("shell");
   const tc = useTranslations("common");
+  const terr = useTranslations("errors");
   const base = `/w/${ws}`;
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [data, setData] = React.useState<PaletteData | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const navigatingRef = React.useRef(false);
+  const dataRef = React.useRef<PaletteData | null>(null);
   const requestSeq = React.useRef(0);
 
+  // Resolves to null on success or the failure message to show the user.
   const load = React.useCallback(
-    async (q: string): Promise<boolean> => {
+    async (q: string): Promise<string | null> => {
       // Slug-less shells (admin/account) have no workspace to search or create in.
-      if (!ws) return false;
+      if (!ws) return terr("unexpected");
       const seq = ++requestSeq.current;
       setLoadError(null);
-      const result = await paletteSearchAction({ ws, q });
-      if (seq !== requestSeq.current) return false; // a newer query superseded this one
-      if (!result.ok) {
-        setLoadError(result.error.message);
-        return false;
+      setLoading(true);
+      try {
+        const result = await paletteSearchAction({ ws, q });
+        if (seq !== requestSeq.current) return null; // a newer query superseded this one
+        if (!result.ok) {
+          setLoadError(result.error.message);
+          return result.error.message;
+        }
+        dataRef.current = result.data;
+        setData(result.data);
+        return null;
+      } catch {
+        if (seq !== requestSeq.current) return null;
+        const message = terr("unexpected");
+        setLoadError(message);
+        return message;
+      } finally {
+        if (seq === requestSeq.current) setLoading(false);
       }
-      setData(result.data);
-      return true;
     },
-    [ws],
+    [ws, terr],
   );
 
   // Debounced search while the palette is open; clear the query when it closes.
@@ -80,8 +96,15 @@ export function CommandCenter({ ws }: Props) {
   // The create dialog needs workspaceId/projects/people before it can render.
   React.useEffect(() => {
     if (createOpen && data === null) {
-      void load("").then((loaded) => {
-        if (!loaded) setCreateOpen(false);
+      void load("").then((error) => {
+        if (error) {
+          setCreateOpen(false);
+          toast.error(error);
+        } else if (dataRef.current === null) {
+          // Superseded by a newer load that also produced no data: never
+          // leave the invisible, data-less dialog open.
+          setCreateOpen(false);
+        }
       });
     }
   }, [createOpen, data, load]);
@@ -104,24 +127,32 @@ export function CommandCenter({ ws }: Props) {
 
   const goProject = React.useCallback(
     async (suffix: string) => {
-      const current = projectFromPath();
-      if (current) {
-        router.push(`${base}/p/${current}/${suffix}`);
-        return;
-      }
-      let key = data?.firstProjectKey ?? null;
-      if (!key) {
-        const result = await paletteSearchAction({ ws, q: "" });
-        if (!result.ok) {
-          toast.error(result.error.message);
+      if (navigatingRef.current) return;
+      navigatingRef.current = true;
+      try {
+        const current = projectFromPath();
+        if (current) {
+          router.push(`${base}/p/${current}/${suffix}`);
           return;
         }
-        key = result.data.firstProjectKey;
+        let key = data?.firstProjectKey ?? null;
+        if (!key) {
+          const result = await paletteSearchAction({ ws, q: "" });
+          if (!result.ok) {
+            toast.error(result.error.message);
+            return;
+          }
+          key = result.data.firstProjectKey;
+        }
+        if (key) router.push(`${base}/p/${key}/${suffix}`);
+        else router.push(`${base}/projects`);
+      } catch {
+        toast.error(terr("unexpected"));
+      } finally {
+        navigatingRef.current = false;
       }
-      if (key) router.push(`${base}/p/${key}/${suffix}`);
-      else router.push(`${base}/projects`);
     },
-    [base, data, projectFromPath, router, ws],
+    [base, data, projectFromPath, router, ws, terr],
   );
 
   // `E`: open the wiki page editor, or focus the issue description editor.
@@ -345,7 +376,7 @@ export function CommandCenter({ ws }: Props) {
               <p role="alert" className="text-sm text-destructive">
                 {loadError}
               </p>
-              <Button type="button" variant="secondary" size="sm" onClick={() => void load(query.trim())}>
+              <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={() => void load(query.trim())}>
                 {tc("retry")}
               </Button>
             </div>
@@ -353,6 +384,16 @@ export function CommandCenter({ ws }: Props) {
             <p className="py-6 text-center text-sm text-muted-foreground">{t("searching")}</p>
           ) : (
             <>
+              {loadError !== null ? (
+                <div className="flex items-center justify-between gap-2 px-2 py-2" aria-busy={loading || undefined}>
+                  <p role="alert" className="text-sm text-destructive">
+                    {loadError}
+                  </p>
+                  <Button type="button" variant="secondary" size="sm" disabled={loading} onClick={() => void load(query.trim())}>
+                    {tc("retry")}
+                  </Button>
+                </div>
+              ) : null}
               {data.issues.length > 0 ? (
                 <CommandGroup heading={t("issues")}>
                   {data.issues.map((issue) => (

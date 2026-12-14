@@ -34,6 +34,7 @@ export function NotificationSettingsClient({
   hasFeedToken: boolean;
 }) {
   const t = useTranslations("account");
+  const terr = useTranslations("errors");
   const [rows, setRows] = React.useState(initialRows);
   const [digest, setDigest] = React.useState<Digest>(initialDigest);
   const [hasFeedToken, setHasFeedToken] = React.useState(initialHasFeedToken);
@@ -63,6 +64,9 @@ export function NotificationSettingsClient({
         return;
       }
       setSaved(true);
+    } catch {
+      setRows((current) => current.map((row) => (row.type === type ? { ...row, [channel]: previous } : row)));
+      toast.error(terr("unexpected"));
     } finally {
       setPendingCells((current) => {
         const next = new Set(current);
@@ -86,6 +90,9 @@ export function NotificationSettingsClient({
         return;
       }
       setSaved(true);
+    } catch {
+      setDigest(previous);
+      toast.error(terr("unexpected"));
     } finally {
       setDigestPending(false);
     }
@@ -94,14 +101,19 @@ export function NotificationSettingsClient({
   async function rotateFeed() {
     if (rotatingFeed) return;
     setRotatingFeed(true);
-    const result = await rotateFeedTokenAction();
-    setRotatingFeed(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await rotateFeedTokenAction();
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setHasFeedToken(true);
+      setFeedUrl(`${window.location.origin}/api/feed/${result.data.token}.ics`);
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setRotatingFeed(false);
     }
-    setHasFeedToken(true);
-    setFeedUrl(`${window.location.origin}/api/feed/${result.data.token}.ics`);
   }
 
   return (

@@ -9,6 +9,7 @@ import {
   KeyboardSensor,
   PointerSensor,
   pointerWithin,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -23,6 +24,7 @@ import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
+import { useSelectedIssue } from "@/components/issues/use-selected-issue";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,7 +46,6 @@ import { ResultCount } from "@/components/ui/result-count";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { matchesClientFilters } from "@/lib/issues/filter-model";
 import { type BoardViewState, boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { formatIssueKey } from "@/lib/utils";
 import { BoardOverlays } from "./board-overlays-client";
@@ -77,6 +78,7 @@ export type IssueView = {
 
 type Props = {
   workspaceId: string;
+  workspaceSlug: string;
   projectId: string;
   projectKey: string;
   issues: IssueView[];
@@ -86,8 +88,7 @@ type Props = {
   currentUserId: string;
   /** Server-side total matching the loaded window (A2a honest counts). */
   totalIssues?: number;
-  selectedKey: string | null;
-  selectedDetail: IssueDetail | null;
+  initialSelectedKey: string | null;
   hasActiveSprint: boolean;
   initialFilters: BoardFilters;
   savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
@@ -102,6 +103,7 @@ const collisionDetection: CollisionDetection = (args) => {
 /** Client shell for the board: filters, dnd-kit columns, quick create and the issue panel. */
 export function BoardContent({
   workspaceId,
+  workspaceSlug,
   projectId,
   projectKey,
   issues,
@@ -110,8 +112,7 @@ export function BoardContent({
   labels,
   currentUserId,
   totalIssues,
-  selectedKey,
-  selectedDetail,
+  initialSelectedKey,
   hasActiveSprint,
   initialFilters,
   savedViews,
@@ -119,6 +120,7 @@ export function BoardContent({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("boardPage");
+  const terr = useTranslations("errors");
   const td = useTranslations("board");
   const _te = useTranslations("enums");
   const ti = useTranslations("issues");
@@ -130,14 +132,17 @@ export function BoardContent({
   const [saveViewName, setSaveViewName] = useState("");
   const [savingView, setSavingView] = useState(false);
   const urlTimer = useRef<number | undefined>(undefined);
-  const [selected, setSelected] = useState<string | null>(selectedKey);
+  const { selected, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
   const [createStatus, setCreateStatus] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   useEffect(() => setItems(issues), [issues]);
-  useEffect(() => setSelected(selectedKey), [selectedKey]);
   useEffect(() => setFilters(initialFilters), [initialFilters]);
   useEffect(() => () => window.clearTimeout(urlTimer.current), []);
 
@@ -178,8 +183,6 @@ export function BoardContent({
     const search = params.toString();
     return search ? `${pathname}?${search}` : pathname;
   };
-  const buildUrl = (key: string | null) => urlFor(filters, key);
-
   /** Persist filters to the URL (debounced for text typing); server re-renders scope+filters. */
   const commitFilters = (next: BoardFilters, debounce = false) => {
     setFilters(next);
@@ -235,6 +238,8 @@ export function BoardContent({
       setSaveViewName("");
       toast.success(t("viewSaved"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setSavingView(false);
     }
@@ -253,20 +258,12 @@ export function BoardContent({
       if (activeViewId === id) setActiveViewId(undefined);
       toast.success(t("viewDeleted"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setDeletingViewId(null);
     }
   };
-  const openIssue = (issue: IssueView) => {
-    const key = formatIssueKey(issue.projectKey, issue.number);
-    setSelected(key);
-    router.replace(buildUrl(key), { scroll: false });
-  };
-  const closeIssue = () => {
-    setSelected(null);
-    router.replace(buildUrl(null), { scroll: false });
-  };
-
   const persistMove = async (issue: IssueView, status: string, rank: string | null, previous: IssueView[]) => {
     if (movingRef.current) return;
     movingRef.current = true;
@@ -392,7 +389,8 @@ export function BoardContent({
                       blocked={issue.blocked}
                       checklist={{ done: issue.checklistDone, total: issue.checklistTotal }}
                       selected={selected === formatIssueKey(issue.projectKey, issue.number)}
-                      onSelect={() => openIssue(issue)}
+                      href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+                      onSelect={(opener) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener)}
                     />
                   ))}
             </div>
@@ -498,7 +496,7 @@ export function BoardContent({
         projectKey={projectKey}
         createStatus={createStatus}
         onCloseCreate={() => setCreateStatus(null)}
-        selectedKey={selectedDetail ? formatIssueKey(selectedDetail.projectKey, selectedDetail.number) : null}
+        selectedKey={selected}
         onCloseIssue={closeIssue}
       />
       <Dialog

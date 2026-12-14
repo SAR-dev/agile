@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { runCustomActionAction } from "@/app/actions/automations";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
@@ -90,6 +90,7 @@ export function IssueView({
   const { comments, members, viewerId, canModerate } = discussion;
   const t = useTranslations("issues");
   const te = useTranslations("enums");
+  const terr = useTranslations("errors");
   const locale = useLocale();
   const refresh = useIssueRefresh();
   const [watching, setWatching] = useState(issue.watching);
@@ -104,22 +105,35 @@ export function IssueView({
     toast.success(message);
     refresh();
   };
-  const runCustomAction = (ruleId: string) => {
+  const customActionBusyRef = useRef(false);
+  const runCustomAction = async (ruleId: string) => {
+    if (customActionBusyRef.current) return;
+    customActionBusyRef.current = true;
     const action = customActions.find((candidate) => candidate.id === ruleId);
-    void runCustomActionAction({ workspaceId, key, ruleId }).then((result) => {
+    try {
+      const result = await runCustomActionAction({ workspaceId, key, ruleId });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
       toast.success(t("customActionDone", { name: action?.name ?? ruleId }));
       refresh();
-    });
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      customActionBusyRef.current = false;
+    }
   };
   const [watchBusy, setWatchBusy] = useState(false);
   const saveTitle = async (title: string): Promise<boolean> => {
-    const result = await updateIssueAction({ workspaceId, key, title });
-    done(result, t("titleUpdated"));
-    return result.ok;
+    try {
+      const result = await updateIssueAction({ workspaceId, key, title });
+      done(result, t("titleUpdated"));
+      return result.ok;
+    } catch {
+      toast.error(terr("unexpected"));
+      return false;
+    }
   };
   const toggleWatch = () => {
     if (watchBusy) return;
@@ -135,6 +149,10 @@ export function IssueView({
         }
         toast.success(next ? t("watchingIssue") : t("stoppedWatching"));
         refresh();
+      })
+      .catch(() => {
+        setWatching(!next);
+        toast.error(terr("unexpected"));
       })
       .finally(() => setWatchBusy(false));
   };
