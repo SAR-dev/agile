@@ -4,6 +4,16 @@ import { RotateCw, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -28,8 +38,10 @@ export function PendingInvitesTable({
   onRevoke,
 }: {
   invites?: readonly PendingInvite[];
-  onResend?: (id: string) => void | Promise<void>;
-  onRevoke?: (id: string) => void | Promise<void>;
+  /** Return false when the resend failed (the error is already reported). */
+  onResend?: (id: string) => unknown;
+  /** Return false when the revoke failed; the row then stays. */
+  onRevoke?: (id: string) => unknown;
 }) {
   const t = useTranslations("workspace");
   const e = useTranslations("enums");
@@ -37,11 +49,14 @@ export function PendingInvitesTable({
   const [resentId, setResentId] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
+  const [revokingInvite, setRevokingInvite] = React.useState<PendingInvite | null>(null);
+
   const resend = async (id: string) => {
     if (busyId) return;
     setBusyId(id);
     try {
-      await onResend?.(id);
+      const outcome = await onResend?.(id);
+      if (outcome === false) return;
       setResentId(id);
       toast.success(t("invitationResent"));
     } finally {
@@ -53,7 +68,9 @@ export function PendingInvitesTable({
     if (busyId) return;
     setBusyId(id);
     try {
-      await onRevoke?.(id);
+      const outcome = await onRevoke?.(id);
+      if (outcome === false) return;
+      setRevokingInvite(null);
       setRows((current) => current.filter((row) => row.id !== id));
       if (resentId === id) setResentId(null);
       toast.success(t("invitationRevoked"));
@@ -104,7 +121,7 @@ export function PendingInvitesTable({
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     aria-label={t("revokeInvitationFor", { email: invite.email })}
                     disabled={busyId === invite.id}
-                    onClick={() => void revoke(invite.id)}
+                    onClick={() => setRevokingInvite(invite)}
                   >
                     <X className="size-4" />
                   </Button>
@@ -114,6 +131,35 @@ export function PendingInvitesTable({
           ))}
         </TableBody>
       </Table>
+
+      <AlertDialog
+        open={revokingInvite !== null}
+        onOpenChange={(open) => {
+          if (!open && busyId) return;
+          if (!open) setRevokingInvite(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("revokeInviteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("revokeInviteBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyId !== null}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busyId !== null}
+              aria-busy={busyId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (revokingInvite) void revoke(revokingInvite.id);
+              }}
+            >
+              {t("revokeInvitationFor", { email: revokingInvite?.email ?? "" })}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

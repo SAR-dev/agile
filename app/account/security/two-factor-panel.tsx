@@ -35,6 +35,8 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
   const [error, setError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
   const [newCodes, setNewCodes] = React.useState<string[] | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [otpAttempt, setOtpAttempt] = React.useState(0);
 
   const reset = () => {
     setCode("");
@@ -43,46 +45,61 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
   };
 
   const startSetup = async () => {
+    if (busy) return;
     reset();
-    const result = await postJson<Setup>("/api/auth/2fa/setup", {});
-    if (!result.ok) {
-      setError(result.error.message);
-      return;
+    setBusy(true);
+    try {
+      const result = await postJson<Setup>("/api/auth/2fa/setup", {});
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      setSetup(result.data);
+      setWizard("scan");
+    } finally {
+      setBusy(false);
     }
-    setSetup(result.data);
-    setWizard("scan");
   };
 
   const confirmCode = async (value: string) => {
+    if (busy) return;
     reset();
-    if (mode === "regenerate") {
-      const result = await postJson<{ recoveryCodes: string[] }>("/api/auth/2fa/regenerate", { code: value });
+    setBusy(true);
+    try {
+      if (mode === "regenerate") {
+        const result = await postJson<{ recoveryCodes: string[] }>("/api/auth/2fa/regenerate", { code: value });
+        if (!result.ok) {
+          setError(result.error.message);
+          setOtpAttempt((current) => current + 1);
+          return;
+        }
+        setNewCodes(result.data.recoveryCodes);
+        setMode(null);
+        return;
+      }
+      if (mode === "disable") {
+        const result = await postJson<{ ok: true }>("/api/auth/2fa/disable", { code: value });
+        if (!result.ok) {
+          setError(result.error.message);
+          setOtpAttempt((current) => current + 1);
+          return;
+        }
+        setEnabled(false);
+        setMode(null);
+        setSetup(null);
+        return;
+      }
+      const result = await postJson<{ recoveryCodes: string[] }>("/api/auth/2fa/confirm", { code: value });
       if (!result.ok) {
         setError(result.error.message);
+        setOtpAttempt((current) => current + 1);
         return;
       }
       setNewCodes(result.data.recoveryCodes);
-      setMode(null);
-      return;
+      setWizard("save");
+    } finally {
+      setBusy(false);
     }
-    if (mode === "disable") {
-      const result = await postJson<{ ok: true }>("/api/auth/2fa/disable", { code: value });
-      if (!result.ok) {
-        setError(result.error.message);
-        return;
-      }
-      setEnabled(false);
-      setMode(null);
-      setSetup(null);
-      return;
-    }
-    const result = await postJson<{ recoveryCodes: string[] }>("/api/auth/2fa/confirm", { code: value });
-    if (!result.ok) {
-      setError(result.error.message);
-      return;
-    }
-    setNewCodes(result.data.recoveryCodes);
-    setWizard("save");
   };
 
   const advanceWizard = async () => {
@@ -105,6 +122,11 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
         <Lozenge tone={enabled ? "done" : "neutral"}>{enabled ? t("enabled") : t("off")}</Lozenge>
       </div>
       <p className="text-sm text-muted-foreground">{t("twoFactorDescription")}</p>
+      {!wizard && !mode && error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
 
       {wizard ? (
         <div className="flex max-w-lg flex-col gap-4 rounded-lg border border-border bg-muted p-4">
@@ -118,6 +140,9 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
             <div className="flex flex-col gap-2">
               <p className="text-sm">{t("confirmHint")}</p>
               <OtpInput
+                key={otpAttempt}
+                autoFocus
+                disabled={busy}
                 aria-label={t("confirmationCode")}
                 aria-describedby="two-factor-setup-error"
                 invalid={Boolean(error)}
@@ -149,12 +174,12 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
             <Button
               type="button"
               variant="secondary"
-              disabled={wizard === "scan"}
+              disabled={busy || wizard === "scan"}
               onClick={() => setWizard(wizard === "save" ? "confirm" : "scan")}
             >
               {t("back")}
             </Button>
-            <Button type="button" disabled={wizard === "save" && !saved} onClick={advanceWizard}>
+            <Button type="button" disabled={busy || (wizard === "save" && !saved)} aria-busy={busy || undefined} onClick={advanceWizard}>
               {wizard === "save" ? t("done") : t("continue")}
             </Button>
           </div>
@@ -166,6 +191,7 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
               <Button
                 type="button"
                 variant="secondary"
+                disabled={busy}
                 onClick={() => {
                   reset();
                   setMode("regenerate");
@@ -177,6 +203,7 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
               <Button
                 type="button"
                 variant="destructive"
+                disabled={busy}
                 onClick={() => {
                   reset();
                   setMode("disable");
@@ -187,7 +214,7 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
               </Button>
             </>
           ) : (
-            <Button type="button" onClick={startSetup}>
+            <Button type="button" disabled={busy} aria-busy={busy || undefined} onClick={startSetup}>
               <ShieldCheck className="size-4" aria-hidden="true" />
               {t("enableTwoFactor")}
             </Button>
@@ -199,6 +226,9 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
         <div className="flex max-w-lg flex-col gap-2 rounded-lg border border-border bg-muted p-4">
           <p className="text-sm font-medium">{mode === "disable" ? t("freshCodeDisable") : t("freshCodeRegenerate")}</p>
           <OtpInput
+            key={otpAttempt}
+            autoFocus
+            disabled={busy}
             aria-label={t("currentCode")}
             aria-describedby="security-code-error"
             invalid={Boolean(error)}
@@ -218,6 +248,7 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
             <Button
               type="button"
               variant="secondary"
+              disabled={busy}
               onClick={() => {
                 setMode(null);
                 reset();
@@ -225,7 +256,13 @@ function TwoFactorPanel({ initialEnabled }: { initialEnabled: boolean }) {
             >
               {t("cancel")}
             </Button>
-            <Button type="button" variant={mode === "disable" ? "destructive" : "default"} onClick={() => confirmCode(code)}>
+            <Button
+              type="button"
+              variant={mode === "disable" ? "destructive" : "default"}
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={() => void confirmCode(code)}
+            >
               {t("confirm")}
             </Button>
           </div>

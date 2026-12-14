@@ -5,6 +5,17 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { unlinkOidcAction } from "@/app/actions/preferences";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
 /** SSO link state for the instance's single OIDC provider (hidden when SSO is off). */
@@ -15,6 +26,7 @@ function SsoPanel({ configured, linked, providerHost }: { configured: boolean; l
   if (!configured) return null;
 
   const disconnect = async () => {
+    if (busy) return;
     setBusy(true);
     const result = await unlinkOidcAction();
     setBusy(false);
@@ -36,9 +48,25 @@ function SsoPanel({ configured, linked, providerHost }: { configured: boolean; l
         {linked ? (
           <>
             <span className="text-sm">{t("ssoLinked")}</span>
-            <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void disconnect()}>
-              {t("ssoDisconnect")}
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="secondary" size="sm" disabled={busy} aria-busy={busy || undefined}>
+                  {t("ssoDisconnect")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t("ssoDisconnectTitle")}</AlertDialogTitle>
+                  <AlertDialogDescription>{t("ssoDisconnectBody")}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction disabled={busy} onClick={() => void disconnect()}>
+                    {t("ssoDisconnect")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         ) : (
           <Button asChild size="sm">

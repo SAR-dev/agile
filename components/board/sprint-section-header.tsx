@@ -15,6 +15,8 @@ type SprintSectionHeaderProps = {
   points?: number;
   active?: boolean;
   onStartSprint?: () => void;
+  /** True while this section's start request is in flight. */
+  startDisabled?: boolean;
   className?: string;
 };
 
@@ -28,6 +30,7 @@ function SprintSectionHeader({
   points,
   active,
   onStartSprint,
+  startDisabled,
   className,
 }: SprintSectionHeaderProps) {
   const t = useTranslations("board");
@@ -48,11 +51,11 @@ function SprintSectionHeader({
       <div className="flex-1" />
       {active ? (
         <StatusLozenge category="doing" />
-      ) : (
-        <Button size="sm" onClick={onStartSprint}>
+      ) : onStartSprint ? (
+        <Button size="sm" disabled={startDisabled} aria-busy={startDisabled || undefined} onClick={onStartSprint}>
           <Play className="size-4" /> {t("startSprint")}
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }

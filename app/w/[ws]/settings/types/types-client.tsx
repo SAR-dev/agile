@@ -55,21 +55,26 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
 
   const create = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const result = await createTypeAction({ slug, name: trimmed, color, parentRule });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (!trimmed || busy) return;
+    setBusy(true);
+    try {
+      const result = await createTypeAction({ slug, name: trimmed, color, parentRule });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
+      setName("");
+      toast.success(t("typeCreated"));
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
-    setName("");
-    toast.success(t("typeCreated"));
   };
 
-  const saveField = (row: IssueTypeView, patch: { name?: string; color?: string; parentRule?: ParentRule }) => {
-    void run(() => updateTypeAction({ slug, typeId: row.id, ...patch }), t("typeSaved")).then((ok) => {
-      if (ok) replace({ ...row, ...patch });
-    });
+  const saveField = async (row: IssueTypeView, patch: { name?: string; color?: string; parentRule?: ParentRule }): Promise<boolean> => {
+    const ok = await run(() => updateTypeAction({ slug, typeId: row.id, ...patch }), t("typeSaved"));
+    if (ok) replace({ ...row, ...patch });
+    return ok;
   };
 
   const move = (index: number, direction: -1 | 1) => {
@@ -106,9 +111,13 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
         defaultValue={row.name}
         disabled={!canManage || busy || row.archived}
         className="h-8 w-44"
-        onBlur={(event) => {
-          const value = event.target.value.trim();
-          if (value && value !== row.name) saveField(row, { name: value });
+        onBlur={async (event) => {
+          const input = event.currentTarget;
+          const value = input.value.trim();
+          if (value && value !== row.name) {
+            const saved = await saveField(row, { name: value });
+            if (!saved) input.value = row.name;
+          }
         }}
       />
       <Select value={row.color} disabled={!canManage || busy || row.archived} onValueChange={(value) => saveField(row, { color: value })}>

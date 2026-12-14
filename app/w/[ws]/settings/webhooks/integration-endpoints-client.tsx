@@ -10,6 +10,16 @@ import {
   rotateIntegrationEndpointAction,
   setIntegrationEndpointEnabledAction,
 } from "@/app/actions/integrations";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -38,7 +48,7 @@ export function IntegrationEndpointsClient({ slug, initial }: { slug: string; in
     typeof window === "undefined" ? `/api/integrations/${p}` : `${window.location.origin}/api/integrations/${p}`;
 
   const create = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || busy) return;
     setBusy(true);
     const result = await createIntegrationEndpointAction({ slug, provider, name: name.trim() });
     setBusy(false);
@@ -52,34 +62,57 @@ export function IntegrationEndpointsClient({ slug, initial }: { slug: string; in
     toast.success(t("endpointCreated"));
   };
 
+  const [rotatingRow, setRotatingRow] = React.useState<IntegrationEndpointView | null>(null);
+  const [deletingRow, setDeletingRow] = React.useState<IntegrationEndpointView | null>(null);
+
   const rotate = async (row: IntegrationEndpointView) => {
-    const result = await rotateIntegrationEndpointAction({ slug, id: row.id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await rotateIntegrationEndpointAction({ slug, id: row.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRotatingRow(null);
+      setRows((prev) => prev.map((entry) => (entry.id === row.id ? result.data : entry)));
+      setRevealed(result.data);
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => prev.map((entry) => (entry.id === row.id ? result.data : entry)));
-    setRevealed(result.data);
   };
 
   const toggle = async (row: IntegrationEndpointView, enabled: boolean) => {
-    const result = await setIntegrationEndpointEnabledAction({ slug, id: row.id, enabled });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await setIntegrationEndpointEnabledAction({ slug, id: row.id, enabled });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRows((prev) => prev.map((entry) => (entry.id === row.id ? result.data : entry)));
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => prev.map((entry) => (entry.id === row.id ? result.data : entry)));
   };
 
   const remove = async (row: IntegrationEndpointView) => {
-    const result = await deleteIntegrationEndpointAction({ slug, id: row.id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await deleteIntegrationEndpointAction({ slug, id: row.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeletingRow(null);
+      setRows((prev) => prev.filter((entry) => entry.id !== row.id));
+      if (revealed?.id === row.id) setRevealed(null);
+      toast.success(t("endpointDeleted"));
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => prev.filter((entry) => entry.id !== row.id));
-    if (revealed?.id === row.id) setRevealed(null);
-    toast.success(t("endpointDeleted"));
   };
 
   return (
@@ -113,14 +146,22 @@ export function IntegrationEndpointsClient({ slug, initial }: { slug: string; in
                 <Checkbox
                   aria-label={t("endpointEnabled")}
                   checked={row.enabled}
+                  disabled={busy}
                   onCheckedChange={(checked) => void toggle(row, checked === true)}
                 />
                 {t("endpointEnabled")}
               </Label>
-              <Button type="button" variant="ghost" size="sm" onClick={() => void rotate(row)}>
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setRotatingRow(row)}>
                 <RefreshCw className="size-4" /> {t("rotateEndpoint")}
               </Button>
-              <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => void remove(row)}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                className="text-destructive"
+                onClick={() => setDeletingRow(row)}
+              >
                 {t("deleteEndpoint")}
               </Button>
             </span>
@@ -160,6 +201,63 @@ export function IntegrationEndpointsClient({ slug, initial }: { slug: string; in
           </Button>
         </fieldset>
       </form>
+
+      <AlertDialog
+        open={rotatingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          if (!open) setRotatingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("rotateEndpointTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("rotateEndpointBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (rotatingRow) void rotate(rotatingRow);
+              }}
+            >
+              {t("rotateEndpoint")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deletingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          if (!open) setDeletingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteEndpointTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteEndpointBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingRow) void remove(deletingRow);
+              }}
+            >
+              {t("deleteEndpoint")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

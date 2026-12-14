@@ -3,6 +3,17 @@
 import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
@@ -15,13 +26,28 @@ type SecretRevealProps = {
   label?: string;
   onRotate?: () => void;
   rotateDisabled?: boolean;
+  /** When set, rotating first asks for confirmation with this title/body (the old value stops working). */
+  rotateConfirmTitle?: string;
+  rotateConfirmBody?: string;
   disabled?: boolean;
   className?: string;
 };
 
 /** One-time secret display (Wave 0): masked by default, copy, warn-once warning, rotate. */
-function SecretReveal({ value, title, description, label, onRotate, rotateDisabled, disabled, className }: SecretRevealProps) {
+function SecretReveal({
+  value,
+  title,
+  description,
+  label,
+  onRotate,
+  rotateDisabled,
+  rotateConfirmTitle,
+  rotateConfirmBody,
+  disabled,
+  className,
+}: SecretRevealProps) {
   const t = useTranslations("sharedUi.secret");
+  const tc = useTranslations("common");
   const [revealed, setRevealed] = React.useState(false);
   return (
     <div data-slot="secret-reveal" className={cn("flex flex-col gap-3 rounded-lg border border-border bg-card p-4", className)}>
@@ -54,10 +80,33 @@ function SecretReveal({ value, title, description, label, onRotate, rotateDisabl
       </p>
       {onRotate ? (
         <div className="flex justify-end">
-          <Button type="button" variant="secondary" size="sm" disabled={disabled || rotateDisabled} onClick={onRotate}>
-            <RefreshCw className="size-4" />
-            {t("rotate")}
-          </Button>
+          {rotateConfirmTitle && rotateConfirmBody ? (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="secondary" size="sm" disabled={disabled || rotateDisabled}>
+                  <RefreshCw className="size-4" />
+                  {t("rotate")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{rotateConfirmTitle}</AlertDialogTitle>
+                  <AlertDialogDescription>{rotateConfirmBody}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction disabled={rotateDisabled} onClick={onRotate}>
+                    {t("rotate")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          ) : (
+            <Button type="button" variant="secondary" size="sm" disabled={disabled || rotateDisabled} onClick={onRotate}>
+              <RefreshCw className="size-4" />
+              {t("rotate")}
+            </Button>
+          )}
         </div>
       ) : null}
     </div>

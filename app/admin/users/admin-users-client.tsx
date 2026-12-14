@@ -34,7 +34,7 @@ type Row = {
   workspaces: number;
 };
 
-type Confirm = { kind: "sessions" | "totp"; user: Row } | null;
+type Confirm = { kind: "sessions" | "totp" | "deactivate"; user: Row } | null;
 
 export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]; query: string; currentUserId: string }) {
   const router = useRouter();
@@ -55,6 +55,12 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
       run(
         () => adminRevokeSessionsAction({ userId: user.id }),
         t("signedOutEverywhere", { name: user.name }),
+        () => setConfirm(null),
+      );
+    else if (kind === "deactivate")
+      run(
+        () => adminSetUserActiveAction({ userId: user.id, active: false }),
+        t("deactivatedAndSignedOut", { name: user.name }),
         () => setConfirm(null),
       );
     else
@@ -167,10 +173,12 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                           disabled={pending || (isSelf && !user.deactivated)}
                           title={isSelf && !user.deactivated ? t("cannotDeactivateSelf") : undefined}
                           onClick={() =>
-                            run(
-                              () => adminSetUserActiveAction({ userId: user.id, active: user.deactivated }),
-                              user.deactivated ? t("reactivated", { name: user.name }) : t("deactivatedAndSignedOut", { name: user.name }),
-                            )
+                            user.deactivated
+                              ? run(
+                                  () => adminSetUserActiveAction({ userId: user.id, active: true }),
+                                  t("reactivated", { name: user.name }),
+                                )
+                              : setConfirm({ kind: "deactivate", user })
                           }
                         >
                           {user.deactivated ? t("reactivateUser") : t("deactivateUser")}
@@ -202,29 +210,42 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
         </div>
       )}
 
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+      <AlertDialog
+        open={confirm !== null}
+        onOpenChange={(open) => {
+          if (!open && pending) return;
+          if (!open) setConfirm(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {confirm?.kind === "totp"
                 ? t("resetTwoFactorTitle", { name: confirm.user.name })
-                : t("revokeSessionsTitle", { name: confirm?.user.name ?? "" })}
+                : confirm?.kind === "deactivate"
+                  ? t("deactivateUserTitle", { name: confirm.user.name })
+                  : t("revokeSessionsTitle", { name: confirm?.user.name ?? "" })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm?.kind === "totp" ? t("resetTwoFactorDescription") : t("revokeSessionsDescription")}
+              {confirm?.kind === "totp"
+                ? t("resetTwoFactorDescription")
+                : confirm?.kind === "deactivate"
+                  ? t("deactivateUserBody")
+                  : t("revokeSessionsDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={pending}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={pending}
+              aria-busy={pending || undefined}
               onClick={(event) => {
                 event.preventDefault();
                 runConfirmed();
               }}
             >
-              {confirm?.kind === "totp" ? t("reset2fa") : t("revokeSessions")}
+              {confirm?.kind === "totp" ? t("reset2fa") : confirm?.kind === "deactivate" ? t("deactivateUser") : t("revokeSessions")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

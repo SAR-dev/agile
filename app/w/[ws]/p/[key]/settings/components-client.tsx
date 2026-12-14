@@ -5,6 +5,16 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createComponentAction, deleteComponentAction, updateComponentAction } from "@/app/actions/projects";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,36 +63,45 @@ export function ComponentsClient({
 
   const create = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const result = await createComponentAction({
-      workspaceId,
-      projectKey,
-      name: trimmed,
-      leadId: leadId === NO_LEAD ? null : leadId,
-    });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
-    }
-    setRows((prev) => [...prev, result.data]);
-    setName("");
-    setLeadId(NO_LEAD);
-    toast.success(t("componentCreated"));
-  };
-
-  const saveField = (row: ComponentView, patch: { name?: string; leadId?: string | null }) => {
-    void run(() => updateComponentAction({ workspaceId, projectKey, componentId: row.id, ...patch }), t("componentSaved")).then((ok) => {
-      if (ok) {
-        const lead = patch.leadId !== undefined ? (people.find((person) => person.id === patch.leadId)?.name ?? null) : row.leadName;
-        replace({ ...row, ...patch, leadName: lead });
+    if (!trimmed || busy) return;
+    setBusy(true);
+    try {
+      const result = await createComponentAction({
+        workspaceId,
+        projectKey,
+        name: trimmed,
+        leadId: leadId === NO_LEAD ? null : leadId,
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
       }
-    });
+      setRows((prev) => [...prev, result.data]);
+      setName("");
+      setLeadId(NO_LEAD);
+      toast.success(t("componentCreated"));
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const remove = (row: ComponentView) => {
-    void run(() => deleteComponentAction({ workspaceId, projectKey, componentId: row.id }), t("componentDeleted")).then((ok) => {
-      if (ok) setRows((prev) => prev.filter((item) => item.id !== row.id));
-    });
+  const saveField = async (row: ComponentView, patch: { name?: string; leadId?: string | null }): Promise<boolean> => {
+    const ok = await run(() => updateComponentAction({ workspaceId, projectKey, componentId: row.id, ...patch }), t("componentSaved"));
+    if (ok) {
+      const lead = patch.leadId !== undefined ? (people.find((person) => person.id === patch.leadId)?.name ?? null) : row.leadName;
+      replace({ ...row, ...patch, leadName: lead });
+    }
+    return ok;
+  };
+
+  const [deletingRow, setDeletingRow] = React.useState<ComponentView | null>(null);
+
+  const remove = async (row: ComponentView) => {
+    const ok = await run(() => deleteComponentAction({ workspaceId, projectKey, componentId: row.id }), t("componentDeleted"));
+    if (ok) {
+      setDeletingRow(null);
+      setRows((prev) => prev.filter((item) => item.id !== row.id));
+    }
   };
 
   const leadSelect = (value: string, onChange: (value: string) => void, disabled: boolean, id?: string) => (
@@ -113,9 +132,13 @@ export function ComponentsClient({
               defaultValue={row.name}
               disabled={!canManage || busy}
               className="h-8 w-44"
-              onBlur={(event) => {
-                const value = event.target.value.trim();
-                if (value && value !== row.name) saveField(row, { name: value });
+              onBlur={async (event) => {
+                const input = event.currentTarget;
+                const value = input.value.trim();
+                if (value && value !== row.name) {
+                  const saved = await saveField(row, { name: value });
+                  if (!saved) input.value = row.name;
+                }
               }}
             />
             {leadSelect(row.leadId ?? NO_LEAD, (value) => saveField(row, { leadId: value === NO_LEAD ? null : value }), !canManage || busy)}
@@ -125,7 +148,7 @@ export function ComponentsClient({
                 variant="ghost"
                 size="sm"
                 disabled={busy}
-                onClick={() => remove(row)}
+                onClick={() => setDeletingRow(row)}
                 className="ml-auto text-destructive"
               >
                 {t("deleteComponent")}
@@ -156,6 +179,35 @@ export function ComponentsClient({
           </fieldset>
         </form>
       ) : null}
+
+      <AlertDialog
+        open={deletingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          if (!open) setDeletingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteComponentTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteComponentBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingRow) void remove(deletingRow);
+              }}
+            >
+              {t("deleteComponent")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

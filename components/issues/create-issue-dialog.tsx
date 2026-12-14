@@ -297,6 +297,13 @@ function CreateIssueDialog({
       setBusy(false);
       setErrors(result.error.fields ?? {});
       setFormError(result.error.message);
+      // Focus the first invalid field once it re-renders enabled (summary
+      // ref covers title errors; aria-invalid covers the rest).
+      setTimeout(() => {
+        const invalid = document.querySelector('[data-slot="create-issue-dialog"] [aria-invalid="true"]');
+        if (invalid instanceof HTMLElement) invalid.focus();
+        else summaryRef.current?.focus();
+      }, 0);
       return;
     }
     const createdKey = formatIssueKey(result.data.projectKey, result.data.number);

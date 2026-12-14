@@ -3,27 +3,29 @@
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ActionResult } from "@/lib/action-result";
+import { useActionFeedback } from "@/lib/client/use-action-feedback";
 
 type Role = "owner" | "member";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Invite people by one or more comma-separated email addresses. Prototype only: no request is made. */
+/** Invite people by one or more comma-separated email addresses. The parent owns the request; the dialog closes only on success. */
 export function InviteDialog({
   onInvite,
   triggerLabel = "Invite people",
 }: {
-  onInvite?: (emails: string[], role: Role) => void;
+  onInvite?: (emails: string[], role: Role) => unknown;
   triggerLabel?: string;
 }) {
   const t = useTranslations("workspace");
   const e = useTranslations("enums");
+  const { pending, run } = useActionFeedback();
   const [open, setOpen] = React.useState(false);
   const [emails, setEmails] = React.useState("");
   const [role, setRole] = React.useState<Role>("member");
@@ -34,7 +36,7 @@ export function InviteDialog({
     .map((value) => value.trim())
     .filter(Boolean);
 
-  const send = () => {
+  const send = async () => {
     if (parsed.length === 0) {
       setError(t("enterAtLeastOneEmail"));
       return;
@@ -45,14 +47,31 @@ export function InviteDialog({
       return;
     }
     setError("");
-    onInvite?.(parsed, role);
-    toast.success(t("invitationSentTo", { count: parsed.length }));
-    setEmails("");
-    setOpen(false);
+    await run(
+      async (): Promise<ActionResult<unknown>> => {
+        const outcome = await onInvite?.(parsed, role);
+        if (outcome && typeof outcome === "object" && "ok" in outcome) return outcome as ActionResult<unknown>;
+        if (outcome === false) return { ok: false, error: { code: "validation", message: t("invitationFailed") } };
+        return { ok: true, data: null };
+      },
+      {
+        success: t("invitationSentTo", { count: parsed.length }),
+        onSuccess: () => {
+          setEmails("");
+          setOpen(false);
+        },
+      },
+    );
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && pending) return;
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button type="button">
           <UserPlus className="size-4" />
@@ -70,6 +89,7 @@ export function InviteDialog({
             <Input
               id="invite-emails"
               type="text"
+              disabled={pending}
               value={emails}
               onChange={(event) => {
                 setEmails(event.target.value);
@@ -88,7 +108,7 @@ export function InviteDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="invite-role">{t("role")}</Label>
-            <Select value={role} onValueChange={(value) => setRole(value === "owner" ? "owner" : "member")}>
+            <Select value={role} disabled={pending} onValueChange={(value) => setRole(value === "owner" ? "owner" : "member")}>
               <SelectTrigger id="invite-role" aria-label={t("inviteRole")}>
                 <SelectValue />
               </SelectTrigger>
@@ -100,10 +120,10 @@ export function InviteDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+          <Button type="button" variant="secondary" disabled={pending} onClick={() => setOpen(false)}>
             {t("cancel")}
           </Button>
-          <Button type="button" onClick={send}>
+          <Button type="button" onClick={() => void send()} disabled={pending} aria-busy={pending || undefined}>
             {t("sendInvitations")}
           </Button>
         </DialogFooter>

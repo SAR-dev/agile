@@ -2,6 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import type { StatusCategory } from "@/components/ui/lozenge";
 import { cn, formatIssueKey } from "@/lib/utils";
@@ -38,7 +39,7 @@ type LinkedIssuesProps = {
   groups: LinkGroup[];
   onAdd?: () => void;
   onOpen?: (issue: LinkedIssue) => void;
-  onRemove?: (issue: LinkedIssue, relation: IssueRelation) => void;
+  onRemove?: (issue: LinkedIssue, relation: IssueRelation) => void | Promise<void>;
   className?: string;
 };
 
@@ -46,6 +47,17 @@ type LinkedIssuesProps = {
 function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssuesProps) {
   const t = useTranslations("issues");
   const te = useTranslations("enums");
+  const [removingId, setRemovingId] = React.useState<string | null>(null);
+
+  const remove = async (issue: LinkedIssue, relation: IssueRelation) => {
+    if (removingId) return;
+    setRemovingId(issue.id);
+    try {
+      await onRemove?.(issue, relation);
+    } finally {
+      setRemovingId(null);
+    }
+  };
   // An empty section should say nothing and offer one action, not fill the page.
   if (groups.length === 0) {
     return (
@@ -85,9 +97,11 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
                 {onRemove ? (
                   <button
                     type="button"
+                    disabled={removingId === issue.id}
+                    aria-busy={removingId === issue.id || undefined}
                     aria-label={t("removeLinkTo", { key: formatIssueKey(issue.projectKey, issue.number) })}
-                    onClick={() => onRemove(issue, group.relation)}
-                    className="flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30"
+                    onClick={() => void remove(issue, group.relation)}
+                    className="flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
                   >
                     <X className="size-3.5" />
                   </button>

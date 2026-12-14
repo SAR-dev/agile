@@ -82,9 +82,17 @@ export function useWikiEditor({
           const text = event.clipboardData?.getData("text/plain")?.trim() ?? "";
           if (!/^https?:\/\/\S+$/i.test(text)) return false;
           event.preventDefault();
-          void fetchEmbed(text).then((embed) => {
-            if (embed) current.chain().focus().deleteRange({ from, to }).insertContent({ type: "linkEmbed", attrs: embed }).run();
-          });
+          const insertText = () => current.chain().focus().deleteRange({ from, to }).insertContent(text).run();
+          void fetchEmbed(text)
+            .then((embed) => {
+              if (embed) {
+                current.chain().focus().deleteRange({ from, to }).insertContent({ type: "linkEmbed", attrs: embed }).run();
+              } else {
+                // Documented fallback: paste the raw URL as text.
+                insertText();
+              }
+            })
+            .catch(() => insertText());
           return true;
         },
         handleDrop: (_view, event) => takeImages(event.dataTransfer?.files, event),

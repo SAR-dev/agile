@@ -82,7 +82,7 @@ export function DeleteConfirm({
           <Dialog.AlertDialogDescription>{t("deleteCommentBody")}</Dialog.AlertDialogDescription>
         </Dialog.AlertDialogHeader>
         <Dialog.AlertDialogFooter>
-          <Dialog.AlertDialogCancel>{t("cancel")}</Dialog.AlertDialogCancel>
+          <Dialog.AlertDialogCancel disabled={busy}>{t("cancel")}</Dialog.AlertDialogCancel>
           <Dialog.AlertDialogAction disabled={busy} onClick={onConfirm} className={DESTRUCTIVE}>
             {t("delete")}
           </Dialog.AlertDialogAction>
@@ -94,14 +94,18 @@ export function DeleteConfirm({
 export function ReactionChip({
   reaction,
   onReact,
+  disabled,
 }: {
   reaction: { emoji: string; count: number; reacted?: boolean };
   onReact: (emoji: string) => void;
+  disabled?: boolean;
 }) {
   const t = useTranslations("issues");
   return (
     <button
       type="button"
+      disabled={disabled}
+      aria-busy={disabled || undefined}
       aria-label={t("reactAria", { emoji: reaction.emoji, count: reaction.count })}
       aria-pressed={reaction.reacted}
       onClick={() => onReact(reaction.emoji)}

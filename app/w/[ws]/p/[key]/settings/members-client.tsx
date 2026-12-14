@@ -106,14 +106,22 @@ export function ProjectMembersClient({
     people,
     primaryLeadId ?? null,
   );
+  const [decidingId, setDecidingId] = React.useState<string | null>(null);
+
   const decideRequest = async (request: AccessRequestView, approve: boolean) => {
-    const result = await decideAccessRequestAction({ workspaceId, key: projectKey, requestId: request.id, approve });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (decidingId) return;
+    setDecidingId(request.id);
+    try {
+      const result = await decideAccessRequestAction({ workspaceId, key: projectKey, requestId: request.id, approve });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(approve ? t("accessApproved") : t("accessDeclined"));
+      router.refresh();
+    } finally {
+      setDecidingId(null);
     }
-    toast.success(approve ? t("accessApproved") : t("accessDeclined"));
-    router.refresh();
   };
 
   const applyPreset = async () => {
@@ -363,7 +371,14 @@ export function ProjectMembersClient({
                 </span>
                 {request.status === "pending" ? (
                   <>
-                    <Button type="button" size="sm" variant="secondary" onClick={() => void decideRequest(request, true)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={decidingId === request.id}
+                      aria-busy={decidingId === request.id || undefined}
+                      onClick={() => void decideRequest(request, true)}
+                    >
                       {t("accessApprove")}
                     </Button>
                     <Button
@@ -371,6 +386,8 @@ export function ProjectMembersClient({
                       size="sm"
                       variant="ghost"
                       className="text-destructive"
+                      disabled={decidingId === request.id}
+                      aria-busy={decidingId === request.id || undefined}
                       onClick={() => void decideRequest(request, false)}
                     >
                       {t("accessDeny")}

@@ -23,6 +23,16 @@ import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { SortableBoardCard } from "@/components/board/sortable-board-card";
 import { SwimlaneHeader } from "@/components/board/swimlane-header";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -202,34 +212,50 @@ export function BoardContent({
     setActiveViewId(id);
   };
 
+  const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
+  const [deleteViewTarget, setDeleteViewTarget] = useState<{ id: string; name: string } | null>(null);
+  const movingRef = useRef(false);
+
   const saveCurrentView = async () => {
+    if (savingView) return;
     setSavingView(true);
-    const result = await saveSavedFilterAction({
-      workspaceId,
-      projectId,
-      name: saveViewName.trim(),
-      shared: false,
-      query: { version: 2, params: boardViewParams(toViewState(filters)) },
-    });
-    setSavingView(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await saveSavedFilterAction({
+        workspaceId,
+        projectId,
+        name: saveViewName.trim(),
+        shared: false,
+        query: { version: 2, params: boardViewParams(toViewState(filters)) },
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setSaveViewOpen(false);
+      setSaveViewName("");
+      toast.success(t("viewSaved"));
+      router.refresh();
+    } finally {
+      setSavingView(false);
     }
-    setSaveViewOpen(false);
-    setSaveViewName("");
-    toast.success(t("viewSaved"));
-    router.refresh();
   };
 
   const deleteView = async (id: string) => {
-    const result = await deleteSavedFilterAction({ workspaceId, id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (deletingViewId) return;
+    setDeletingViewId(id);
+    try {
+      const result = await deleteSavedFilterAction({ workspaceId, id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeleteViewTarget(null);
+      if (activeViewId === id) setActiveViewId(undefined);
+      toast.success(t("viewDeleted"));
+      router.refresh();
+    } finally {
+      setDeletingViewId(null);
     }
-    if (activeViewId === id) setActiveViewId(undefined);
-    router.refresh();
   };
   const openIssue = (issue: IssueView) => {
     const key = formatIssueKey(issue.projectKey, issue.number);
@@ -242,18 +268,27 @@ export function BoardContent({
   };
 
   const persistMove = async (issue: IssueView, status: string, rank: string | null, previous: IssueView[]) => {
-    const key = formatIssueKey(projectKey, issue.number);
-    const result = await updateIssueAction({ workspaceId, key, status, ...(rank ? { rank } : {}) });
-    if (!result.ok) {
-      setItems(previous);
-      toast.error(result.error.message);
-      return;
+    if (movingRef.current) return;
+    movingRef.current = true;
+    try {
+      const key = formatIssueKey(projectKey, issue.number);
+      const result = await updateIssueAction({ workspaceId, key, status, ...(rank ? { rank } : {}) });
+      if (!result.ok) {
+        setItems(previous);
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("movedTo", { key, status: statusName(status) }));
+    } finally {
+      movingRef.current = false;
     }
-    toast.success(t("movedTo", { key, status: statusName(status) }));
   };
 
   const endDrag = ({ active, over }: DragEndEvent) => {
     setActiveId(null);
+    // One move write at a time: a second drag landing mid-flight would be
+    // reverted by the first write's stale rollback snapshot.
+    if (movingRef.current) return;
     if (!over || String(over.id) === String(active.id)) return;
     const dragged = items.find((issue) => issue.id === String(active.id));
     if (!dragged) return;
@@ -406,9 +441,10 @@ export function BoardContent({
           <SavedViewMenu
             views={savedViews}
             activeId={activeViewId}
+            disabled={deletingViewId !== null}
             onSelect={applySavedView}
             onSaveCurrent={() => setSaveViewOpen(true)}
-            onDelete={(id) => void deleteView(id)}
+            onDelete={(id) => setDeleteViewTarget({ id, name: savedViews.find((view) => view.id === id)?.name ?? "" })}
           />
         </div>
         <BoardToolbar
@@ -465,7 +501,13 @@ export function BoardContent({
         selectedKey={selectedDetail ? formatIssueKey(selectedDetail.projectKey, selectedDetail.number) : null}
         onCloseIssue={closeIssue}
       />
-      <Dialog open={saveViewOpen} onOpenChange={setSaveViewOpen}>
+      <Dialog
+        open={saveViewOpen}
+        onOpenChange={(open) => {
+          if (!open && savingView) return;
+          setSaveViewOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("saveViewTitle")}</DialogTitle>
@@ -473,15 +515,55 @@ export function BoardContent({
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="board-view-name">{t("viewName")}</Label>
-            <Input id="board-view-name" value={saveViewName} maxLength={80} onChange={(event) => setSaveViewName(event.target.value)} />
+            <Input
+              id="board-view-name"
+              value={saveViewName}
+              maxLength={80}
+              disabled={savingView}
+              onChange={(event) => setSaveViewName(event.target.value)}
+            />
           </div>
           <DialogFooter>
-            <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
+            <Button
+              type="button"
+              disabled={savingView || !saveViewName.trim()}
+              aria-busy={savingView || undefined}
+              onClick={() => void saveCurrentView()}
+            >
               {t("saveViewTitle")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={deleteViewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && deletingViewId) return;
+          if (!open) setDeleteViewTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteViewTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteViewBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingViewId !== null}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deletingViewId !== null}
+              aria-busy={deletingViewId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deleteViewTarget) void deleteView(deleteViewTarget.id);
+              }}
+            >
+              {t("deleteViewTitle")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DndContext>
   );
 }

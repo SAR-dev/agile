@@ -6,6 +6,16 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteBaselineAction } from "@/app/actions/issues";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SetDiff, type SetDiffEntry } from "@/components/ui/set-diff";
@@ -44,17 +54,23 @@ export function BaselinesClient({
   const router = useRouter();
   const pathname = usePathname();
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [deletingRow, setDeletingRow] = React.useState<Row | null>(null);
 
   const remove = async (row: Row) => {
+    if (busyId) return;
     setBusyId(row.id);
-    const result = await deleteBaselineAction({ workspaceId, projectKey, id: row.id });
-    setBusyId(null);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await deleteBaselineAction({ workspaceId, projectKey, id: row.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeletingRow(null);
+      toast.success(t("baselineDeleted", { name: row.name }));
+      router.refresh();
+    } finally {
+      setBusyId(null);
     }
-    toast.success(t("baselineDeleted", { name: row.name }));
-    router.refresh();
   };
 
   const toEntry = (entry: BaselineDiff["added"][number]): SetDiffEntry => ({
@@ -103,8 +119,9 @@ export function BaselinesClient({
                   size="sm"
                   variant="ghost"
                   className="shrink-0 text-destructive"
-                  disabled={busyId === row.id}
-                  onClick={() => void remove(row)}
+                  disabled={busyId !== null}
+                  aria-busy={busyId === row.id || undefined}
+                  onClick={() => setDeletingRow(row)}
                 >
                   {t("deleteBaseline")}
                 </Button>
@@ -113,6 +130,35 @@ export function BaselinesClient({
           ))}
         </div>
       )}
+
+      <AlertDialog
+        open={deletingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busyId) return;
+          if (!open) setDeletingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteBaselineTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteBaselineBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyId !== null}>{ti("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busyId !== null}
+              aria-busy={busyId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingRow) void remove(deletingRow);
+              }}
+            >
+              {t("deleteBaseline")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {diff ? (
         <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4" aria-label={t("baselineDiffTitle")}>

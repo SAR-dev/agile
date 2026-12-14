@@ -5,6 +5,17 @@ import * as React from "react";
 import { toast } from "sonner";
 import { rotateFeedTokenAction, updateDigestAction, updateNotificationPreferenceAction } from "@/app/actions/preferences";
 import { type NotificationSettingRow, NotificationSettingsMatrix } from "@/components/notifications/notification-settings-matrix";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { SecretReveal } from "@/components/ui/secret-reveal";
@@ -29,6 +40,8 @@ export function NotificationSettingsClient({
   const [feedUrl, setFeedUrl] = React.useState<string | null>(null);
   const [rotatingFeed, setRotatingFeed] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
+  const [pendingCells, setPendingCells] = React.useState<ReadonlySet<string>>(new Set());
+  const [digestPending, setDigestPending] = React.useState(false);
 
   React.useEffect(() => {
     if (!saved) return;
@@ -37,33 +50,49 @@ export function NotificationSettingsClient({
   }, [saved]);
 
   async function changePreference(type: string, channel: Channel, enabled: boolean) {
+    const key = `${type}:${channel}`;
+    if (pendingCells.has(key)) return;
     const previous = rows.find((row) => row.type === type)?.[channel] ?? false;
+    setPendingCells((current) => new Set(current).add(key));
     setRows((current) => current.map((row) => (row.type === type ? { ...row, [channel]: enabled } : row)));
-
-    const result = await updateNotificationPreferenceAction({ type, channel, enabled });
-    if (!result.ok) {
-      setRows((current) => current.map((row) => (row.type === type ? { ...row, [channel]: previous } : row)));
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await updateNotificationPreferenceAction({ type, channel, enabled });
+      if (!result.ok) {
+        setRows((current) => current.map((row) => (row.type === type ? { ...row, [channel]: previous } : row)));
+        toast.error(result.error.message);
+        return;
+      }
+      setSaved(true);
+    } finally {
+      setPendingCells((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
     }
-    setSaved(true);
   }
 
   async function changeDigest(value: string) {
+    if (digestPending) return;
     const next: Digest = value === "daily" ? "daily" : "off";
     const previous = digest;
     setDigest(next);
-
-    const result = await updateDigestAction({ digest: next });
-    if (!result.ok) {
-      setDigest(previous);
-      toast.error(result.error.message);
-      return;
+    setDigestPending(true);
+    try {
+      const result = await updateDigestAction({ digest: next });
+      if (!result.ok) {
+        setDigest(previous);
+        toast.error(result.error.message);
+        return;
+      }
+      setSaved(true);
+    } finally {
+      setDigestPending(false);
     }
-    setSaved(true);
   }
 
   async function rotateFeed() {
+    if (rotatingFeed) return;
     setRotatingFeed(true);
     const result = await rotateFeedTokenAction();
     setRotatingFeed(false);
@@ -85,12 +114,16 @@ export function NotificationSettingsClient({
           </span>
         </div>
         <p className="text-sm text-muted-foreground">{t("autoSave")}</p>
-        <NotificationSettingsMatrix rows={rows} onChange={(type, channel, enabled) => void changePreference(type, channel, enabled)} />
+        <NotificationSettingsMatrix
+          rows={rows}
+          pendingKeys={pendingCells}
+          onChange={(type, channel, enabled) => void changePreference(type, channel, enabled)}
+        />
       </section>
 
       <section className="flex max-w-xs flex-col gap-1.5">
         <Label htmlFor="email-digest">{t("emailDigest")}</Label>
-        <Select value={digest} onValueChange={(value) => void changeDigest(value)}>
+        <Select value={digest} disabled={digestPending} onValueChange={(value) => void changeDigest(value)}>
           <SelectTrigger id="email-digest">
             <SelectValue />
           </SelectTrigger>
@@ -106,13 +139,36 @@ export function NotificationSettingsClient({
         <h2 className="text-lg font-semibold">{t("calendarFeed")}</h2>
         <p className="text-sm text-muted-foreground">{t("calendarFeedDesc")}</p>
         {feedUrl ? (
-          <SecretReveal value={feedUrl} title={t("calendarFeed")} onRotate={() => void rotateFeed()} rotateDisabled={rotatingFeed} />
+          <SecretReveal
+            value={feedUrl}
+            title={t("calendarFeed")}
+            onRotate={() => void rotateFeed()}
+            rotateDisabled={rotatingFeed}
+            rotateConfirmTitle={t("rotateFeedTitle")}
+            rotateConfirmBody={t("rotateFeedBody")}
+          />
         ) : hasFeedToken ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-muted-foreground">{t("feedTokenActive")}</p>
-            <Button type="button" variant="secondary" size="sm" disabled={rotatingFeed} onClick={() => void rotateFeed()}>
-              {t("rotateFeedToken")}
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="secondary" size="sm" disabled={rotatingFeed} aria-busy={rotatingFeed || undefined}>
+                  {t("rotateFeedToken")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t("rotateFeedTitle")}</AlertDialogTitle>
+                  <AlertDialogDescription>{t("rotateFeedBody")}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction disabled={rotatingFeed} onClick={() => void rotateFeed()}>
+                    {t("rotateFeedToken")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         ) : (
           <div>

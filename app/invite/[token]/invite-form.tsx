@@ -12,25 +12,40 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
   const router = useRouter();
   const t = useTranslations("auth");
   const [name, setName] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
+  const [nameError, setNameError] = React.useState<string | null>(null);
+  const [formError, setFormError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
+  const nameRef = React.useRef<HTMLInputElement>(null);
+
+  const focusName = () => setTimeout(() => nameRef.current?.focus(), 0);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pending) return;
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
-      setError(t("nameError"));
+      setNameError(t("nameError"));
+      setFormError(null);
+      focusName();
       return;
     }
     setPending(true);
     const result = await postJson<{ workspaceId: string; mfaPending: boolean }>("/api/auth/invite", { token, name: trimmed });
     if (!result.ok) {
       setPending(false);
-      setError(result.error.message);
+      const fieldError = result.error.fields?.name;
+      if (fieldError) {
+        setNameError(fieldError);
+        setFormError(null);
+        focusName();
+      } else {
+        setNameError(null);
+        setFormError(result.error.message);
+      }
       return;
     }
-    setError(null);
+    setNameError(null);
+    setFormError(null);
     // 2FA-enabled accounts land on the second-factor step with their
     // pending session; everyone else continues into the workspace.
     router.push(result.data.mfaPending ? "/login/2fa" : homeHref);
@@ -38,6 +53,11 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
 
   return (
     <form className="flex flex-col gap-3" onSubmit={submit}>
+      {formError ? (
+        <p role="alert" className="text-xs text-destructive">
+          {formError}
+        </p>
+      ) : null}
       <div className="grid gap-1.5">
         <Label htmlFor="invite-email">{t("email")}</Label>
         <Input id="invite-email" value={email} readOnly aria-describedby="invite-email-note" />
@@ -49,25 +69,26 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
         <Label htmlFor="invite-name">{t("yourName")}</Label>
         <Input
           id="invite-name"
+          ref={nameRef}
           value={name}
           disabled={pending}
           onChange={(event) => {
             setName(event.target.value);
-            setError(null);
+            setNameError(null);
           }}
           placeholder={t("fullName")}
           maxLength={80}
           required
           autoComplete="name"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "invite-name-error" : undefined}
+          aria-invalid={nameError ? true : undefined}
+          aria-describedby={nameError ? "invite-name-error" : undefined}
         />
-        <p id="invite-name-error" role={error ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
-          {error ?? ""}
+        <p id="invite-name-error" role={nameError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+          {nameError ?? ""}
         </p>
       </div>
       <Button type="submit" className="w-full" disabled={pending}>
-        {t("joinWorkspace")}
+        {pending ? t("sending") : t("joinWorkspace")}
       </Button>
       <p className="text-center text-xs text-muted-foreground">
         {t.rich("alreadyHaveAccount", {

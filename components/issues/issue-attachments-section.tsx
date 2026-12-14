@@ -69,14 +69,20 @@ export function IssueAttachmentsSection({
   };
   const removeAttachment = async () => {
     const target = deleteTarget;
-    setDeleteTarget(null);
-    if (!target) return;
+    if (!target || deleting) return;
     setDeleting(true);
-    const result = await deleteAttachmentAction({ attachmentId: target.id });
-    setDeleting(false);
-    if (!result.ok) return toast.error(result.error.message);
-    toast.success(t("attachmentDeleted"));
-    refresh();
+    try {
+      const result = await deleteAttachmentAction({ attachmentId: target.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeleteTarget(null);
+      toast.success(t("attachmentDeleted"));
+      refresh();
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -93,7 +99,7 @@ export function IssueAttachmentsSection({
               attachments={attachmentList.filter((attachment) => attachment.kind === "image")}
               onOpen={openPreview}
               onDelete={(item) => setDeleteTarget(item)}
-              canDelete={canDeleteAttachment}
+              canDelete={(attachment) => canDeleteAttachment(attachment) && !deleting}
             />
           ) : null}
           <div
@@ -110,7 +116,7 @@ export function IssueAttachmentsSection({
                   attachment={attachment}
                   onOpen={openPreview}
                   onDownload={(item) => item.downloadUrl && window.open(item.downloadUrl, "_blank", "noopener")}
-                  canDelete={canDeleteAttachment(attachment)}
+                  canDelete={canDeleteAttachment(attachment) && !deleting}
                   onDelete={(item) => setDeleteTarget(item)}
                 />
               ))}
@@ -126,7 +132,13 @@ export function IssueAttachmentsSection({
           onOpenChange={(open) => !open && setLightboxIndex(null)}
         />
       ) : null}
-      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && deleting) return;
+          if (!open) setDeleteTarget(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteAttachmentTitle")}</AlertDialogTitle>
@@ -137,10 +149,14 @@ export function IssueAttachmentsSection({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleting}
-              onClick={() => void removeAttachment()}
+              aria-busy={deleting || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void removeAttachment();
+              }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {t("delete")}

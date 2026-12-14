@@ -1,5 +1,16 @@
 import { Monitor, Smartphone } from "lucide-react";
 import { useTranslations } from "next-intl";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,16 +54,32 @@ function SessionRow({ session, onRevoke, pending }: { session: SessionInfo; onRe
       <TableCell className="hidden text-muted-foreground sm:table-cell">{session.lastActive}</TableCell>
       <TableCell className="text-right">
         {session.current ? null : (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={pending}
-            aria-label={t("revokeSessionOn", { device: session.device })}
-            onClick={() => onRevoke?.(session.id)}
-          >
-            {t("revoke")}
-          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={pending}
+                aria-busy={pending || undefined}
+                aria-label={t("revokeSessionOn", { device: session.device })}
+              >
+                {t("revoke")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("revokeSessionTitle")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("revokeSessionBody")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                <AlertDialogAction disabled={pending} onClick={() => onRevoke?.(session.id)}>
+                  {t("revoke")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </TableCell>
     </TableRow>

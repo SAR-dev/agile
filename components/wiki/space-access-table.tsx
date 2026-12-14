@@ -3,6 +3,17 @@
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,8 +27,11 @@ export type SpaceMember = { id: string; name: string; email?: string; role: Acce
 
 type SpaceAccessTableProps = {
   members: SpaceMember[];
-  onChange?: (id: string, role: AccessRole) => void;
-  onRemove?: (id: string) => void;
+  /** Return false when the save failed so the optimistic role rolls back. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: callers may be sync (void) or async (Promise<boolean>)
+  onChange?: (id: string, role: AccessRole) => void | Promise<boolean>;
+  // biome-ignore lint/suspicious/noConfusingVoidType: callers may be sync (void) or async (Promise<boolean>)
+  onRemove?: (id: string) => void | Promise<boolean>;
   onInvite?: () => void;
   className?: string;
   /** Small label above the table. Pass null when the page already has a heading for this section. */
@@ -30,16 +44,46 @@ function isRole(value: string): value is AccessRole {
 
 export function SpaceAccessTable({ members, onChange, onRemove, onInvite, className, title }: SpaceAccessTableProps) {
   const t = useTranslations("wiki");
+  const tc = useTranslations("common");
   const [roles, setRoles] = React.useState<Record<string, AccessRole>>(() => {
     const initial: Record<string, AccessRole> = {};
     for (const member of members) initial[member.id] = member.role;
     return initial;
   });
+  const [pendingId, setPendingId] = React.useState<string | null>(null);
 
-  const updateRole = (id: string, value: string) => {
-    if (!isRole(value)) return;
+  // Resync from server props after a refresh (e.g. a failed save reverts).
+  React.useEffect(() => {
+    setRoles(() => {
+      const next: Record<string, AccessRole> = {};
+      for (const member of members) next[member.id] = member.role;
+      return next;
+    });
+  }, [members]);
+
+  const updateRole = async (id: string, value: string) => {
+    if (!isRole(value) || pendingId) return;
+    const previous = roles[id];
     setRoles((current) => ({ ...current, [id]: value }));
-    onChange?.(id, value);
+    setPendingId(id);
+    try {
+      const ok = (await onChange?.(id, value)) ?? true;
+      if (!ok) {
+        setRoles((current) => (previous ? { ...current, [id]: previous } : current));
+      }
+    } finally {
+      setPendingId(null);
+    }
+  };
+
+  const removeMember = async (id: string) => {
+    if (pendingId) return;
+    setPendingId(id);
+    try {
+      await onRemove?.(id);
+    } finally {
+      setPendingId(null);
+    }
   };
 
   return (
@@ -77,7 +121,11 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
                 </span>
               </TableCell>
               <TableCell>
-                <Select value={roles[member.id] ?? member.role} onValueChange={(value) => updateRole(member.id, value)}>
+                <Select
+                  value={roles[member.id] ?? member.role}
+                  disabled={pendingId === member.id}
+                  onValueChange={(value) => void updateRole(member.id, value)}
+                >
                   <SelectTrigger aria-label={t("accessFor", { name: member.name })} className="h-7 w-28">
                     <SelectValue />
                   </SelectTrigger>
@@ -89,15 +137,39 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
                 </Select>
               </TableCell>
               <TableCell>
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={t("removeFromSpace", { name: member.name })}
-                  onClick={() => onRemove?.(member.id)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      disabled={pendingId === member.id}
+                      aria-busy={pendingId === member.id || undefined}
+                      aria-label={t("removeFromSpace", { name: member.name })}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t("removeMemberTitle", { name: member.name })}</AlertDialogTitle>
+                      <AlertDialogDescription>{t("removeMemberBody")}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel disabled={pendingId === member.id}>{tc("cancel")}</AlertDialogCancel>
+                      <AlertDialogAction
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        disabled={pendingId === member.id}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          void removeMember(member.id);
+                        }}
+                      >
+                        {t("removeFromSpace", { name: member.name })}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </TableCell>
             </TableRow>
           ))}

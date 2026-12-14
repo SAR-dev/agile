@@ -64,6 +64,7 @@ export function HistoryClient({
   const t = useTranslations("wikiPage");
   const tw = useTranslations("wiki");
   const terr = useTranslations("errors");
+  const tc = useTranslations("common");
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
   const [selectedId, setSelectedId] = React.useState(() => {
     const linked = initialVersionId ? versions.find((version) => version.id === initialVersionId) : undefined;
@@ -73,6 +74,8 @@ export function HistoryClient({
   const [restoreNumber, setRestoreNumber] = React.useState<number | null>(null);
   const [restoring, setRestoring] = React.useState(false);
   const [selectedText, setSelectedText] = React.useState<string | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = React.useState(0);
   const request = React.useRef(0);
 
   const current = versions.find((version) => version.current) ?? versions[0];
@@ -80,23 +83,25 @@ export function HistoryClient({
   const pending = versions.find((version) => version.versionNumber === restoreNumber);
   const currentText = React.useMemo(() => jsonToPlainText(currentContentJson), [currentContentJson]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is an intentional re-run trigger for the Retry button
   React.useEffect(() => {
     if (!selected) return;
     const token = ++request.current;
     setSelectedText(null);
+    setLoadError(null);
     void (async () => {
       const result = await getVersionAction({ workspaceId, spaceKey, pageId, versionNumber: selected.versionNumber });
       if (token !== request.current) return;
       if (!result.ok) {
-        toast.error(result.error?.message ?? t("loadVersionFailed"));
+        setLoadError(result.error?.message ?? t("loadVersionFailed"));
         return;
       }
       setSelectedText(jsonToPlainText(result.data.contentJson));
     })();
-  }, [selected, workspaceId, spaceKey, pageId, t]);
+  }, [selected, workspaceId, spaceKey, pageId, t, retryNonce]);
 
   const restore = async () => {
-    if (restoreNumber === null) return;
+    if (restoreNumber === null || restoring) return;
     setRestoring(true);
     const result = await restoreVersionAction({ workspaceId, spaceKey, pageId, versionNumber: restoreNumber });
     setRestoring(false);
@@ -146,8 +151,17 @@ export function HistoryClient({
               after={currentText}
               title={t("compareTitle", { before: selected.label, after: current.label })}
             />
+          ) : loadError !== null ? (
+            <div className="flex items-center gap-3 text-sm">
+              <span role="alert" className="text-destructive">
+                {loadError}
+              </span>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setRetryNonce((n) => n + 1)}>
+                {tc("retry")}
+              </Button>
+            </div>
           ) : (
-            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="flex items-center gap-2 text-sm text-muted-foreground" aria-busy="true">
               <Spinner /> {t("loadingVersion")}
             </span>
           )}
@@ -159,6 +173,7 @@ export function HistoryClient({
       <AlertDialog
         open={restoreNumber !== null}
         onOpenChange={(open) => {
+          if (!open && restoring) return;
           if (!open) setRestoreNumber(null);
         }}
       >
@@ -168,8 +183,15 @@ export function HistoryClient({
             <AlertDialogDescription>{t("restoreDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction disabled={restoring} onClick={() => void restore()}>
+            <AlertDialogCancel disabled={restoring}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={restoring}
+              aria-busy={restoring || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void restore();
+              }}
+            >
               {restoring ? t("restoring") : t("restore")}
             </AlertDialogAction>
           </AlertDialogFooter>

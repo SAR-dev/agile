@@ -12,6 +12,16 @@ import {
   retryDeliveryAction,
   rotateSubscriptionSecretAction,
 } from "@/app/actions/webhooks";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -70,16 +80,24 @@ export function WebhooksClient({
     toast.success(t("webhookCreated"));
   };
 
+  const [rotatingRow, setRotatingRow] = React.useState<SubscriptionView | null>(null);
+  const [deletingRow, setDeletingRow] = React.useState<SubscriptionView | null>(null);
+
   const rotate = async (subscriptionId: string) => {
+    if (busy) return;
     setBusy(true);
-    const result = await rotateSubscriptionSecretAction({ slug, id: subscriptionId });
-    setBusy(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await rotateSubscriptionSecretAction({ slug, id: subscriptionId });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRotatingRow(null);
+      setRows((prev) => prev.map((row) => (row.id === result.data.subscription.id ? result.data.subscription : row)));
+      setSecretReveal({ subscriptionId: result.data.subscription.id, secret: result.data.secret });
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => prev.map((row) => (row.id === result.data.subscription.id ? result.data.subscription : row)));
-    setSecretReveal({ subscriptionId: result.data.subscription.id, secret: result.data.secret });
   };
 
   const ping = async (row: SubscriptionView) => {
@@ -94,27 +112,37 @@ export function WebhooksClient({
     router.refresh();
   };
 
-  const retry = (deliveryId: string) => {
-    void retryDeliveryAction({ slug, id: deliveryId }).then((result) => {
+  const retry = async (deliveryId: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await retryDeliveryAction({ slug, id: deliveryId });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
+      toast.success(t("retrySent"));
       router.refresh();
-    });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const remove = (row: SubscriptionView) => {
+  const remove = async (row: SubscriptionView) => {
+    if (busy) return;
     setBusy(true);
-    void deleteSubscriptionAction({ slug, id: row.id }).then((result) => {
-      setBusy(false);
+    try {
+      const result = await deleteSubscriptionAction({ slug, id: row.id });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
+      setDeletingRow(null);
       setRows((prev) => prev.filter((item) => item.id !== row.id));
       toast.success(t("webhookDeleted"));
-    });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -133,10 +161,17 @@ export function WebhooksClient({
                   <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void ping(row)}>
                     {t("testPingWebhook")}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void rotate(row.id)}>
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setRotatingRow(row)}>
                     {t("rotateWebhookSecret")}
                   </Button>
-                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => remove(row)} className="text-destructive">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setDeletingRow(row)}
+                    className="text-destructive"
+                  >
                     {t("deleteWebhook")}
                   </Button>
                 </>
@@ -229,9 +264,67 @@ export function WebhooksClient({
               }),
             )}
             onRetry={retry}
+            disabled={busy}
           />
         )}
       </section>
+
+      <AlertDialog
+        open={rotatingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          if (!open) setRotatingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("rotateWebhookTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("rotateWebhookBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (rotatingRow) void rotate(rotatingRow.id);
+              }}
+            >
+              {t("rotateWebhookSecret")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deletingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          if (!open) setDeletingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteWebhookTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteWebhookBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingRow) void remove(deletingRow);
+              }}
+            >
+              {t("deleteWebhook")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={secretReveal !== null} onOpenChange={(open) => !open && setSecretReveal(null)}>
         <DialogContent className="sm:max-w-md">

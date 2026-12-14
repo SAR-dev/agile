@@ -68,36 +68,45 @@ export function ProjectFieldsClient({
     return true;
   };
 
+  const [optionsError, setOptionsError] = React.useState<string | null>(null);
+
   const create = async () => {
     const trimmed = label.trim();
-    if (!trimmed) return;
+    if (!trimmed || busy) return;
     if (kind === "select" && parseOptions(options).length === 0) {
-      toast.error(t("fieldOptionsRequired"));
+      setOptionsError(t("fieldOptionsRequired"));
+      setTimeout(() => document.getElementById("new-field-options")?.focus(), 0);
       return;
     }
-    const result = await createFieldAction({
-      workspaceId,
-      projectKey,
-      label: trimmed,
-      kind,
-      required,
-      ...(kind === "select" ? { options: parseOptions(options) } : {}),
-    });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    setBusy(true);
+    try {
+      const result = await createFieldAction({
+        workspaceId,
+        projectKey,
+        label: trimmed,
+        kind,
+        required,
+        ...(kind === "select" ? { options: parseOptions(options) } : {}),
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
+      setLabel("");
+      setOptions("");
+      setOptionsError(null);
+      setRequired(false);
+      toast.success(t("fieldCreated"));
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
-    setLabel("");
-    setOptions("");
-    setRequired(false);
-    toast.success(t("fieldCreated"));
   };
 
-  const saveField = (row: ProjectFieldView, patch: { label?: string; required?: boolean; options?: string[] }) => {
-    void run(() => updateFieldAction({ workspaceId, projectKey, fieldId: row.id, ...patch }), t("fieldSaved")).then((ok) => {
-      if (ok) replace({ ...row, ...patch });
-    });
+  const saveField = async (row: ProjectFieldView, patch: { label?: string; required?: boolean; options?: string[] }): Promise<boolean> => {
+    const ok = await run(() => updateFieldAction({ workspaceId, projectKey, fieldId: row.id, ...patch }), t("fieldSaved"));
+    if (ok) replace({ ...row, ...patch });
+    return ok;
   };
 
   const move = (index: number, direction: -1 | 1) => {
@@ -135,9 +144,13 @@ export function ProjectFieldsClient({
         defaultValue={row.label}
         disabled={!canManage || busy || row.archived}
         className="h-8 w-44"
-        onBlur={(event) => {
-          const value = event.target.value.trim();
-          if (value && value !== row.label) saveField(row, { label: value });
+        onBlur={async (event) => {
+          const input = event.currentTarget;
+          const value = input.value.trim();
+          if (value && value !== row.label) {
+            const saved = await saveField(row, { label: value });
+            if (!saved) input.value = row.label;
+          }
         }}
       />
       <span className="w-24 text-xs text-muted-foreground">{kindLabel(row.kind)}</span>
@@ -157,9 +170,13 @@ export function ProjectFieldsClient({
           disabled={!canManage || busy || row.archived}
           className="h-8 w-56"
           placeholder={t("fieldOptionsPlaceholder")}
-          onBlur={(event) => {
-            const next = parseOptions(event.target.value);
-            if (JSON.stringify(next) !== JSON.stringify(row.options ?? [])) saveField(row, { options: next });
+          onBlur={async (event) => {
+            const input = event.currentTarget;
+            const next = parseOptions(input.value);
+            if (JSON.stringify(next) !== JSON.stringify(row.options ?? [])) {
+              const saved = await saveField(row, { options: next });
+              if (!saved) input.value = (row.options ?? []).join(", ");
+            }
           }}
         />
       ) : null}
@@ -236,10 +253,18 @@ export function ProjectFieldsClient({
                 <Input
                   id="new-field-options"
                   value={options}
-                  onChange={(event) => setOptions(event.target.value)}
+                  aria-invalid={optionsError ? true : undefined}
+                  aria-describedby={optionsError ? "new-field-options-error" : undefined}
+                  onChange={(event) => {
+                    setOptions(event.target.value);
+                    setOptionsError(null);
+                  }}
                   className="w-56"
                   placeholder={t("fieldOptionsPlaceholder")}
                 />
+                <p id="new-field-options-error" role={optionsError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                  {optionsError ?? ""}
+                </p>
               </div>
             ) : null}
             <Label htmlFor="new-field-required" className="flex h-8 items-center gap-1.5 text-xs font-normal">

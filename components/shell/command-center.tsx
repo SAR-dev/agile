@@ -16,6 +16,7 @@ const CreateIssueDialog = dynamic(() => import("@/components/issues/create-issue
 });
 
 import { ShortcutsDialog } from "@/components/system/shortcuts-dialog";
+import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { isInDialog, isTypingTarget } from "@/lib/client/is-typing-target";
 import type { PaletteData } from "@/lib/search/service";
@@ -39,25 +40,29 @@ export function CommandCenter({ ws }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("shell");
+  const tc = useTranslations("common");
   const base = `/w/${ws}`;
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [data, setData] = React.useState<PaletteData | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const requestSeq = React.useRef(0);
 
   const load = React.useCallback(
-    async (q: string) => {
+    async (q: string): Promise<boolean> => {
       // Slug-less shells (admin/account) have no workspace to search or create in.
-      if (!ws) return;
+      if (!ws) return false;
       const seq = ++requestSeq.current;
+      setLoadError(null);
       const result = await paletteSearchAction({ ws, q });
-      if (seq !== requestSeq.current) return; // a newer query superseded this one
+      if (seq !== requestSeq.current) return false; // a newer query superseded this one
       if (!result.ok) {
-        toast.error(result.error.message);
-        return;
+        setLoadError(result.error.message);
+        return false;
       }
       setData(result.data);
+      return true;
     },
     [ws],
   );
@@ -74,7 +79,11 @@ export function CommandCenter({ ws }: Props) {
 
   // The create dialog needs workspaceId/projects/people before it can render.
   React.useEffect(() => {
-    if (createOpen && data === null) void load("");
+    if (createOpen && data === null) {
+      void load("").then((loaded) => {
+        if (!loaded) setCreateOpen(false);
+      });
+    }
   }, [createOpen, data, load]);
 
   // Top-bar search and + Create buttons open us through shared events.
@@ -103,7 +112,11 @@ export function CommandCenter({ ws }: Props) {
       let key = data?.firstProjectKey ?? null;
       if (!key) {
         const result = await paletteSearchAction({ ws, q: "" });
-        key = result.ok ? result.data.firstProjectKey : null;
+        if (!result.ok) {
+          toast.error(result.error.message);
+          return;
+        }
+        key = result.data.firstProjectKey;
       }
       if (key) router.push(`${base}/p/${key}/${suffix}`);
       else router.push(`${base}/projects`);
@@ -327,7 +340,16 @@ export function CommandCenter({ ws }: Props) {
       <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} commandProps={{ shouldFilter: false }}>
         <CommandInput aria-label={t("searchOrJump")} placeholder={t("searchOrJump")} value={query} onValueChange={setQuery} />
         <CommandList>
-          {data === null ? (
+          {data === null && loadError !== null ? (
+            <div className="flex flex-col items-center gap-2 py-6">
+              <p role="alert" className="text-sm text-destructive">
+                {loadError}
+              </p>
+              <Button type="button" variant="secondary" size="sm" onClick={() => void load(query.trim())}>
+                {tc("retry")}
+              </Button>
+            </div>
+          ) : data === null ? (
             <p className="py-6 text-center text-sm text-muted-foreground">{t("searching")}</p>
           ) : (
             <>

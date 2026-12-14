@@ -17,6 +17,7 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
   const [invalid, setInvalid] = React.useState(false);
   const [locked, setLocked] = React.useState(false);
   const [pending, setPending] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
 
   const complete = async (value: string) => {
     if (locked || pending) return;
@@ -25,7 +26,10 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
     if (!result.ok) {
       setPending(false);
       setInvalid(true);
-      setLocked(result.error.code === "rate_limited");
+      const rateLimited = result.error.code === "rate_limited";
+      setLocked(rateLimited);
+      // Remounting re-runs the OTP auto-focus (boxes drop focus while disabled).
+      if (!rateLimited) setAttempt((current) => current + 1);
       return;
     }
     setInvalid(false);
@@ -36,12 +40,17 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
   const resend = async () => {
     const result = await postJson<{ message: string }>("/api/auth/resend", { email });
     toast[result.ok ? "success" : "error"](result.ok ? result.data.message : t("resendFailed"));
+    // Returning false tells ResendButton to skip the 60s cooldown, so a
+    // failed send can be retried immediately.
+    return result.ok ? undefined : false;
   };
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         <OtpInput
+          key={attempt}
+          autoFocus
           aria-label={t("signInCodeFor", { email })}
           aria-describedby="login-code-error"
           invalid={invalid}

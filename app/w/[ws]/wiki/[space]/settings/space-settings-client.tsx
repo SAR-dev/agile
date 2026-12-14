@@ -32,6 +32,19 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type AccessRole, SpaceAccessTable, type SpaceMember } from "@/components/wiki/space-access-table";
+import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
+
+const FIELD_IDS: Record<string, string> = {
+  name: "settings-name",
+  icon: "settings-icon",
+  description: "settings-description",
+  defaultAccess: "settings-access",
+};
+
+const TEMPLATE_FIELD_IDS: Record<string, string> = {
+  name: "template-name",
+  description: "template-description",
+};
 
 type SpaceSettingsClientProps = {
   workspaceSlug: string;
@@ -74,8 +87,12 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
   const [deletingTemplate, setDeletingTemplate] = React.useState<{ id: string; name: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = React.useState(false);
 
+  const [generalErrors, setGeneralErrors] = React.useState<Record<string, string>>({});
+  const [templateErrors, setTemplateErrors] = React.useState<Record<string, string>>({});
+
   const saveGeneral = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     setSaving(true);
     const result = await updateSpaceAction({
       workspaceId,
@@ -87,31 +104,41 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     });
     setSaving(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
+      const fields = result.error?.fields ?? {};
+      setGeneralErrors(fields);
+      if (Object.keys(fields).length === 0) {
+        toast.error(result.error?.message ?? terr("internal"));
+      } else {
+        setTimeout(() => focusFirstInvalidField(fields, FIELD_IDS), 0);
+      }
       return;
     }
+    setGeneralErrors({});
     toast.success(t("settingsSaved"));
     router.refresh();
   };
 
-  const setMemberRole = async (id: string, role: AccessRole) => {
+  const setMemberRole = async (id: string, role: AccessRole): Promise<boolean> => {
     const result = await setSpaceMemberAction({ workspaceId, spaceKey, userId: id, access: role });
     if (!result.ok) {
       toast.error(result.error?.message ?? terr("internal"));
-      return;
+      router.refresh();
+      return false;
     }
     toast.success(t("accessUpdated"));
     router.refresh();
+    return true;
   };
 
-  const removeMember = async (id: string) => {
+  const removeMember = async (id: string): Promise<boolean> => {
     const result = await removeSpaceMemberAction({ workspaceId, spaceKey, userId: id });
     if (!result.ok) {
       toast.error(result.error?.message ?? terr("internal"));
-      return;
+      return false;
     }
     toast.success(t("memberRemoved"));
     router.refresh();
+    return true;
   };
 
   const restorePage = async (pageId: string, title: string) => {
@@ -153,6 +180,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
 
   const createTemplate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (creatingTemplate) return;
     setCreatingTemplate(true);
     const result = await createTemplateAction({
       workspaceId,
@@ -162,9 +190,16 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     });
     setCreatingTemplate(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
+      const fields = result.error?.fields ?? {};
+      setTemplateErrors(fields);
+      if (Object.keys(fields).length === 0) {
+        toast.error(result.error?.message ?? terr("internal"));
+      } else {
+        setTimeout(() => focusFirstInvalidField(fields, TEMPLATE_FIELD_IDS), 0);
+      }
       return;
     }
+    setTemplateErrors({});
     setTemplateList((prev) => [
       ...prev,
       { id: result.data.id, name: result.data.name, description: result.data.description, isBuiltin: result.data.isBuiltin },
@@ -206,7 +241,20 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveGeneral(event)}>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-name">{t("name")}</Label>
-            <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} disabled={!canManage || saving} />
+            <Input
+              id="settings-name"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setGeneralErrors((prev) => ({ ...prev, name: "" }));
+              }}
+              disabled={!canManage || saving}
+              aria-invalid={generalErrors.name ? true : undefined}
+              aria-describedby={generalErrors.name ? "settings-name-error" : undefined}
+            />
+            <p id="settings-name-error" role={generalErrors.name ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+              {generalErrors.name ?? ""}
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-key">{t("key")}</Label>
@@ -217,19 +265,34 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
             <Input
               id="settings-icon"
               value={icon}
-              onChange={(event) => setIcon(event.target.value)}
+              onChange={(event) => {
+                setIcon(event.target.value);
+                setGeneralErrors((prev) => ({ ...prev, icon: "" }));
+              }}
               disabled={!canManage || saving}
+              aria-invalid={generalErrors.icon ? true : undefined}
+              aria-describedby={generalErrors.icon ? "settings-icon-error" : undefined}
               maxLength={4}
             />
+            <p id="settings-icon-error" role={generalErrors.icon ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+              {generalErrors.icon ?? ""}
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-access">{t("defaultAccess")}</Label>
             <Select
               value={access}
-              onValueChange={(value) => setAccess(value === "none" || value === "view" || value === "edit" ? value : "view")}
+              onValueChange={(value) => {
+                setAccess(value === "none" || value === "view" || value === "edit" ? value : "view");
+                setGeneralErrors((prev) => ({ ...prev, defaultAccess: "" }));
+              }}
               disabled={!canManage || saving}
             >
-              <SelectTrigger id="settings-access">
+              <SelectTrigger
+                id="settings-access"
+                aria-invalid={generalErrors.defaultAccess ? true : undefined}
+                aria-describedby={generalErrors.defaultAccess ? "settings-access-error" : undefined}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -238,15 +301,34 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
                 <SelectItem value="edit">{tw("spaceRoleEdit")}</SelectItem>
               </SelectContent>
             </Select>
+            <p
+              id="settings-access-error"
+              role={generalErrors.defaultAccess ? "alert" : undefined}
+              className="min-h-4 text-xs text-destructive"
+            >
+              {generalErrors.defaultAccess ?? ""}
+            </p>
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="settings-description">{t("description")}</Label>
             <Textarea
               id="settings-description"
               value={description}
-              onChange={(event) => setDescription(event.target.value)}
+              onChange={(event) => {
+                setDescription(event.target.value);
+                setGeneralErrors((prev) => ({ ...prev, description: "" }));
+              }}
               disabled={!canManage || saving}
+              aria-invalid={generalErrors.description ? true : undefined}
+              aria-describedby={generalErrors.description ? "settings-description-error" : undefined}
             />
+            <p
+              id="settings-description-error"
+              role={generalErrors.description ? "alert" : undefined}
+              className="min-h-4 text-xs text-destructive"
+            >
+              {generalErrors.description ?? ""}
+            </p>
           </div>
           <div className="flex justify-end sm:col-span-2">
             <Button type="submit" disabled={!canManage || saving}>
@@ -302,16 +384,36 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
             maxLength={120}
             required
             disabled={creatingTemplate}
-            onChange={(event) => setTemplateName(event.target.value)}
+            aria-invalid={templateErrors.name ? true : undefined}
+            aria-describedby={templateErrors.name ? "template-name-error" : undefined}
+            onChange={(event) => {
+              setTemplateName(event.target.value);
+              setTemplateErrors((prev) => ({ ...prev, name: "" }));
+            }}
           />
+          <p id="template-name-error" role={templateErrors.name ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+            {templateErrors.name ?? ""}
+          </p>
           <Label htmlFor="template-description">{t("description")}</Label>
           <Input
             id="template-description"
             value={templateDescription}
             maxLength={500}
             disabled={creatingTemplate}
-            onChange={(event) => setTemplateDescription(event.target.value)}
+            aria-invalid={templateErrors.description ? true : undefined}
+            aria-describedby={templateErrors.description ? "template-description-error" : undefined}
+            onChange={(event) => {
+              setTemplateDescription(event.target.value);
+              setTemplateErrors((prev) => ({ ...prev, description: "" }));
+            }}
           />
+          <p
+            id="template-description-error"
+            role={templateErrors.description ? "alert" : undefined}
+            className="min-h-4 text-xs text-destructive"
+          >
+            {templateErrors.description ?? ""}
+          </p>
           <div className="flex justify-end">
             <Button type="submit" size="sm" disabled={!canManage || creatingTemplate || !templateName.trim()}>
               {creatingTemplate ? t("creating") : t("createTemplate")}
