@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { BrandLogo } from "@/components/system/branding";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { lozengeVariants } from "@/components/ui/lozenge";
@@ -24,7 +24,7 @@ export async function MinimalLanding() {
             aria-label={t("appName")}
             className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
-            <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" priority />
+            <BrandLogo priority />
             <span className="whitespace-nowrap text-base font-semibold">{t("appName")}</span>
           </Link>
           <div className="flex items-center gap-2">
@@ -62,7 +62,7 @@ export async function MinimalLanding() {
       <footer>
         <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center gap-3 px-5 py-6 text-xs text-muted-foreground">
           <span className="flex items-center gap-2">
-            <Image src="/logo.svg" alt="" aria-hidden="true" width={16} height={16} className="size-4" />
+            <BrandLogo size={16} />
             {t("footer.note", { appName: t("appName") })}
           </span>
         </div>

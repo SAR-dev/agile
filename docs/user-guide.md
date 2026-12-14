@@ -388,3 +388,7 @@ turn installing off.
   again. New versions are picked up the next time it starts.
 - **A page or space is missing.** Access is filtered by workspace membership
   and space access; ask an owner if you need access.
+
+## Project icons
+
+A workspace owner or project lead can set an icon under **Project settings → Icon**: pick a built-in icon, or upload a PNG, JPG or WebP image of up to 256 KB. **Remove icon** returns the project to its initials tile. A built-in icon can also be chosen when creating a project.

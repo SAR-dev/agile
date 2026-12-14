@@ -1,3 +1,4 @@
+import { applyAppName, getBranding } from "@/lib/branding";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
 import type { Locale } from "./config";
@@ -55,5 +56,5 @@ export function pickMessages(locale: string, namespaces: readonly string[]): Rec
   for (const ns of namespaces) {
     if (ns in catalog) picked[ns] = catalog[ns];
   }
-  return picked;
+  return applyAppName(picked, getBranding().appName);
 }

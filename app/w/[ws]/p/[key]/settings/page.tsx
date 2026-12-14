@@ -17,6 +17,7 @@ import { listTypes } from "@/lib/workspaces/issue-types";
 import * as workspaceService from "@/lib/workspaces/service";
 import { ComponentsClient } from "./components-client";
 import { ProjectFieldsClient } from "./fields-client";
+import { ProjectIconSection } from "./icon-section-client";
 import { IssueTemplatesClient } from "./issue-templates-client";
 import { ProjectMembersClient } from "./members-client";
 import { ProjectSettingsContent } from "./project-settings-client";
@@ -73,6 +74,11 @@ export default async function ProjectSettingsPage({ params }: Props) {
           people={members.map((member) => ({ id: member.id, name: member.name, email: member.email }))}
           canArchive={canManageProject}
           workspaceId={workspace.id}
+        />
+        <ProjectIconSection
+          workspaceId={workspace.id}
+          project={{ projectId: project.id, projectKey: project.key, iconKey: project.iconKey }}
+          canManage={canManageProject}
         />
         <ProjectMembersClient
           workspaceId={workspace.id}

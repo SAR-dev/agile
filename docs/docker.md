@@ -9,7 +9,7 @@ There are two different setups. Do not mix their env files:
 | **A. Local dev stack** | Trying the app, developing, e2e tests | Part A     |
 | **B. Server**          | A real deployment with a domain       | Part B     |
 
-**In this guide:** the stack and its services, Part A (local dev stack), Part B (server deployment), what to do after the first launch, day-2 operations, and troubleshooting.
+**In this guide:** the stack and its services, Part A (local dev stack), Part B (server deployment), what to do after the first launch, branding, day-2 operations, and troubleshooting.
 
 ## The stack
 
@@ -24,7 +24,7 @@ There are two different setups. Do not mix their env files:
 | `rustfs`   | `rustfs/rustfs:1.0.7`        | S3-compatible attachment storage                           | — (internal `rustfs:9000`)                 |
 | `mailpit`  | `axllent/mailpit` (dev only) | Catches outgoing email instead of sending it               | `11025` (SMTP), `11125` (web UI), loopback |
 
-Data lives in named volumes (`pg_data`, `rustfs_data`, `caddy_data`, `caddy_config`) so it survives `docker compose down`. The app/worker image is selected by `APP_IMAGE` in `.env.production`; the default `jira-wiki:dev` is built from this repo. The base `docker/docker-compose.yml` has no `build:` section, so it runs from a published image alone; local source builds layer `docker/docker-compose.build.yml` on top. The published image also carries the deployment bundle (this Compose file, `Caddyfile`, `.env.example`, operator scripts) under `/deploy`, so a server never needs a checkout of this repo (Part B, B1).
+Data lives in named volumes (`pg_data`, `rustfs_data`, `caddy_data`, `caddy_config`) so it survives `docker compose down`. The `app` service also bind-mounts `./branding` (next to `.env.production`) read-only at `/app/public/branding`; it holds your logo file if you use [branding](#branding-make-it-your-own) and is otherwise unused. The app/worker image is selected by `APP_IMAGE` in `.env.production`; the default `jira-wiki:dev` is built from this repo. The base `docker/docker-compose.yml` has no `build:` section, so it runs from a published image alone; local source builds layer `docker/docker-compose.build.yml` on top. The published image also carries the deployment bundle (this Compose file, `Caddyfile`, `.env.example`, operator scripts) under `/deploy`, so a server never needs a checkout of this repo (Part B, B1).
 
 **Three rules that prevent most confusion:**
 
@@ -147,6 +147,8 @@ Edit the file and replace at least these values (full list in [`env.md`](env.md)
 | `RUSTFS_PUBLIC_ENDPOINT`                                            | `https://files.example.com` (browser-facing, for upload URLs)                                  |
 | `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`                           | Strong credentials (the `rustfs` service reads the same values)                                |
 
+The `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL` and `APP_PRIMARY_COLOR` lines are optional and can stay empty for now; [Branding](#branding-make-it-your-own) below shows how to use them.
+
 Set `NODE_ENV=production` and leave the `TRUST_PROXY` line alone: Compose forces `TRUST_PROXY=1` on the app container because Caddy is the only ingress and overwrites `X-Forwarded-For`.
 
 ### B4. Define the command prefix, then pull (or build) the image
@@ -228,8 +230,41 @@ The stack being up is not the finish line — nobody can use an empty install un
 3. You land in the empty workspace created in B6. Create the first project from the home/projects empty state (**Create your first project**) — a name plus a short key such as `DEMO`.
 4. Invite your team: **Settings → Members** (owners only) sends an email invite. Each person opens the link, confirms their email, chooses a name and accepts; nobody needs a CLI step. People who already have an account sign in first, then open the invite link.
 5. Smoke-test the moving parts: create an issue (top-bar **+ Create** or `C`), comment on it, attach a file (this exercises RustFS and the `files.<domain>` presigned URLs), and publish a wiki page.
-6. Optional but recommended owner setup: **Account → Profile** for language (English/日本語), **Account → Security** to enable 2FA on the owner account, and **Settings → AI** only if you will use the AI features (you bring your own AI server; see `runbook.md`).
-7. Protect the keys before inviting real users: back up `.env.production` and `secrets/pg_password` somewhere safe and offline — losing `TOTP_ENC_KEY` locks out stored 2FA secrets, losing `AI_ENC_KEY` makes saved AI keys unreadable, and a changed Postgres password no longer matches the volume. Take the first backup now (`scripts/backup.sh` + `scripts/backup-rustfs.sh`, copy both off the host) and schedule it as in the Day-2 table below.
+6. Optional: make it look like your product with your own name, logo and colour — see [Branding](#branding-make-it-your-own). Project icons need no setup: an owner or project lead picks one in **Project settings → Icon**.
+7. Optional but recommended owner setup: **Account → Profile** for language (English/日本語), **Account → Security** to enable 2FA on the owner account, and **Settings → AI** only if you will use the AI features (you bring your own AI server; see `runbook.md`).
+8. Protect the keys before inviting real users: back up `.env.production` and `secrets/pg_password` somewhere safe and offline — losing `TOTP_ENC_KEY` locks out stored 2FA secrets, losing `AI_ENC_KEY` makes saved AI keys unreadable, and a changed Postgres password no longer matches the volume. Take the first backup now (`scripts/backup.sh` + `scripts/backup-rustfs.sh`, copy both off the host) and schedule it as in the Day-2 table below.
+
+## Branding: make it your own
+
+Your deployment can carry your product's name, logo, colour and tagline instead of ours. The settings are read at runtime from `.env.production` by the published image, so there is no rebuild and no fork, and the same four variables work for the local stack and a server. Everyone who signs in sees the result on the landing page, the sign-in screens, browser tabs and the installed app. Unset variables keep the shipped defaults, so an existing deployment looks the same until you set one.
+
+| Variable            | What it changes                                                          | Rules                                                       | Default when unset |
+| ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------ |
+| `APP_NAME`          | Navbar, sign-in cards, tab title and installed-app name, in every locale | 1–40 characters, no control characters                      | `Agile`            |
+| `APP_TAGLINE`       | Tab title suffix and installed-app description                           | Up to 120 characters                                        | Shipped strings    |
+| `APP_LOGO_URL`      | Logo shown at 24 px in the navbar and sign-in cards                      | A path on this site, or a URL on the `APP_URL`/files origin | `/logo.svg`        |
+| `APP_PRIMARY_COLOR` | Buttons, links, focus rings and the browser theme colour                 | `#rrggbb` only; dark enough for white button text           | `#0f766e`          |
+
+**Steps** (run from the deployment folder, with the `$COMPOSE` prefix from B4):
+
+1. In `.env.production`, set for example `APP_NAME=Acme Work`, and optionally `APP_TAGLINE` and `APP_PRIMARY_COLOR=#2563eb`.
+2. Put your logo at `./branding/logo.svg`, beside `.env.production`, and set `APP_LOGO_URL=/branding/logo.svg`. PNG and SVG both work; keep the artwork legible at 24 px. Create the folder yourself first (`mkdir -p branding`): if it is missing, Docker creates it owned by root.
+3. Recreate the app service: `$COMPOSE up -d app`. Postgres and the worker are untouched.
+4. Hard-refresh once. The browser, or the installed app's service worker, may still show the old name and logo.
+
+```bash
+mkdir -p branding && cp /path/to/your-logo.svg branding/logo.svg
+$COMPOSE up -d app
+```
+
+Good to know:
+
+- **Logos are checked.** A logo must be a path on this site (such as `/branding/logo.svg`) or a full URL on the `APP_URL` or `files.` origin. Anything else is ignored and the default logo is shown. On a host without a bind mount (for example Vercel, see [`vercel.md`](vercel.md)), host the image on one of those origins and point `APP_LOGO_URL` at it.
+- **The name is one proper noun.** It is not translated, so English and Japanese users see the same name.
+- **Email sender** is separate: set the display name in `SMTP_FROM`, for example `Acme Work <no-reply@acme.example>`.
+- **Not branded:** the favicon and the installed-app icon files keep their defaults, and there is no per-workspace branding, because the landing page and workspace picker belong to the whole instance.
+- **Which landing page?** Docker images ship the minimal sign-in page at `/` by default; it shows your name, logo and colour. Build with `LANDING_MODE=full` to ship the full marketing page, which also has a "Make it yours" section about this feature.
+- **Project icons** are the members' side of the same idea: a workspace owner or project lead picks a built-in icon or uploads a PNG, JPG or WebP of up to 256 KB in **Project settings → Icon**. They are stored in RustFS with your other attachments, so they are included in `scripts/backup-rustfs.sh`.
 
 ## Day-2 operations
 
@@ -245,26 +280,28 @@ All commands use the same `$COMPOSE` prefix from Part B (Part A uses its own fro
 | Rollback            | Set `APP_IMAGE` back, `$COMPOSE up -d app worker` (DB restore only if a migration was destructive — see `runbook.md`)             |
 | Backup              | `scripts/backup.sh` (Postgres) and `scripts/backup-rustfs.sh` (attachments); copy both off-host — see `runbook.md`                |
 | Send a test email   | `$COMPOSE run --rm app node cli.js test-email --to you@example.com`                                                               |
+| Change branding     | Edit the `APP_NAME` / `APP_TAGLINE` / `APP_LOGO_URL` / `APP_PRIMARY_COLOR` lines, then `$COMPOSE up -d app` (no migration)        |
 
 Never run `docker compose down -v` on a production host: `-v` deletes the database and attachment volumes.
 
 ## Troubleshooting
 
-| Symptom                                                             | Likely cause and fix                                                                                                                                                                                                           |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| App exits immediately; logs mention connecting to `localhost:55432` | `.env.production` missing or `DATABASE_URL` still has the host-dev value. Containers must use `@postgres:5432` (B3), and every command needs `--env-file .env.production` (rule 2).                                            |
-| `postgres` unhealthy, password authentication failed                | `secrets/pg_password` changed after the volume was created. Postgres only reads it on first init: restore the original value, or (data loss) `down -v` and recreate.                                                           |
-| `image "…" not found` / pull access denied                          | `APP_IMAGE` unset or the pull/build step (B4) was skipped. Check with `grep '^APP_IMAGE=' .env.production`.                                                                                                                    |
-| `port is already allocated` (80/443/4000)                           | Another stack or service owns the port. The Compose project name `jira-wiki` is fixed in the compose file, so two deployment folders cannot run side by side on one host without editing `name:` — stop the other stack first. |
-| HTTPS certificate errors / site unreachable                         | DNS for `<domain>` **and** `files.<domain>` must point at the host, and port 80 must be reachable for Caddy's ACME challenge. `DOMAIN` in `.env.production` must match `APP_URL`.                                              |
-| Attachments fail with 403                                           | `RUSTFS_PUBLIC_ENDPOINT` is not `https://files.<domain>`, or the `files.` DNS record is missing. Do not “fix” the Caddyfile with `handle_path` — path stripping breaks S3 signatures.                                          |
-| Login emails never arrive                                           | Wrong `SMTP_*` in `.env.production`. Send a test with `cli.js test-email` (table above); in dev, read the code in Mailpit at `http://localhost:11125` instead.                                                                 |
-| Workers/mail stop after an update                                   | The `worker` service was not recreated: always `up -d app worker` together after updating `APP_IMAGE`.                                                                                                                         |
-| Users still see the old app after an update                         | The installable app's service worker caches the previous version until the next visit; see “Installable app (PWA)” in `runbook.md`.                                                                                            |
+| Symptom                                                             | Likely cause and fix                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App exits immediately; logs mention connecting to `localhost:55432` | `.env.production` missing or `DATABASE_URL` still has the host-dev value. Containers must use `@postgres:5432` (B3), and every command needs `--env-file .env.production` (rule 2).                                                                                                               |
+| `postgres` unhealthy, password authentication failed                | `secrets/pg_password` changed after the volume was created. Postgres only reads it on first init: restore the original value, or (data loss) `down -v` and recreate.                                                                                                                              |
+| `image "…" not found` / pull access denied                          | `APP_IMAGE` unset or the pull/build step (B4) was skipped. Check with `grep '^APP_IMAGE=' .env.production`.                                                                                                                                                                                       |
+| `port is already allocated` (80/443/4000)                           | Another stack or service owns the port. The Compose project name `jira-wiki` is fixed in the compose file, so two deployment folders cannot run side by side on one host without editing `name:` — stop the other stack first.                                                                    |
+| HTTPS certificate errors / site unreachable                         | DNS for `<domain>` **and** `files.<domain>` must point at the host, and port 80 must be reachable for Caddy's ACME challenge. `DOMAIN` in `.env.production` must match `APP_URL`.                                                                                                                 |
+| Attachments fail with 403                                           | `RUSTFS_PUBLIC_ENDPOINT` is not `https://files.<domain>`, or the `files.` DNS record is missing. Do not “fix” the Caddyfile with `handle_path` — path stripping breaks S3 signatures.                                                                                                             |
+| Login emails never arrive                                           | Wrong `SMTP_*` in `.env.production`. Send a test with `cli.js test-email` (table above); in dev, read the code in Mailpit at `http://localhost:11125` instead.                                                                                                                                    |
+| Workers/mail stop after an update                                   | The `worker` service was not recreated: always `up -d app worker` together after updating `APP_IMAGE`.                                                                                                                                                                                            |
+| Users still see the old app after an update                         | The installable app's service worker caches the previous version until the next visit; see “Installable app (PWA)” in `runbook.md`.                                                                                                                                                               |
+| Logo missing, or name/colour unchanged                              | Recreate the app (`$COMPOSE up -d app`) and hard-refresh. For the logo, check the file is in `./branding` beside `.env.production`, `APP_LOGO_URL` starts with `/branding/` (or is a URL on the `APP_URL`/files origin), and the colour is `#rrggbb`. See [Branding](#branding-make-it-your-own). |
 
 ## See also
 
-- [`env.md`](env.md) — every variable, its default, and which are secret
+- [`env.md`](env.md) — every variable, its default, and which are secret (including the branding variables)
 - [`runbook.md`](runbook.md) — releases, rollback policy, backup/restore detail, PWA checks, Jira/Confluence migration
 - [`glossary.md`](glossary.md) — unfamiliar terms (TLS, reverse proxy, secrets)
 - `README.md` — host-side development, demo data, screenshots and e2e tests

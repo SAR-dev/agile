@@ -57,6 +57,7 @@ Adding a token: define the CSS variable in `:root`, expose it in `@theme inline`
 ## Components (`components/ui`, shadcn-style, hand-maintained)
 
 button (variants `default`, `secondary`, `subtle`, `ghost`, `destructive`, `link`; sizes `default`, `sm`, `lg`, `icon`, `icon-sm`), input and textarea, label, select, checkbox, separator, avatar (`UserAvatar` picks a soft tint from the user id), tooltip, popover, dialog, sheet (right panel at 60% for the issue panel), dropdown-menu, tabs (underline), table (dense), command (palette), sonner (toasts), skeleton, lozenge (`Lozenge`, `StatusLozenge`), issue-meta (`PriorityIcon`, `TypeDot`, `IssueKey`), empty-state.
+Brand and project marks: `BrandLogo` (`components/system/branding.tsx`, never hard-code `/logo.svg`) and `ProjectIcon` (`components/projects/project-icon.tsx`).
 Auth primitives: `otp-input` (`OtpInput`), `resend-button` (`ResendButton`), `stepper` (`Stepper`), `copy-button` (`CopyButton`).
 Feature pieces: `components/issues/issue-card.tsx` (board card); `components/auth/` (`AuthLayout`, `AuthCard`, `TwoFactorStepper`, `QrCodeBox`, `RecoveryCodes`, `SessionsTable`/`SessionRow`, `AvatarUploader`). Shell: `components/shell/app-shell.tsx` (`Rail`, `Sidebar`, `Topbar`, `AppShell`), `components/shell/workspace-shell.tsx` (`WorkspaceShell`, `ShellBreadcrumb`), `components/shell/nav-progress.tsx` (`NavProgress`). System: `components/system/info-box.tsx` (`InfoBox`, `ReadOnlyNotice`) for the muted read-only and scope notice.
 

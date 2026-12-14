@@ -1,12 +1,13 @@
 "use client";
 
-import { CircleDot, FileText, FolderKanban, Zap } from "lucide-react";
+import { CircleDot, FileText, Zap } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { paletteSearchAction } from "@/app/actions/search";
+import { ProjectIcon } from "@/components/projects/project-icon";
 
 // Lazy: the 492-line dialog (with pickers + editor) should not ride in
 // the shell chunk of every workspace page; it is fetched on first open.
@@ -381,7 +382,7 @@ export function CommandCenter({ ws }: Props) {
                           router.push(`${base}/p/${project.key}/board`);
                         }}
                       >
-                        <FolderKanban className="text-muted-foreground" aria-hidden="true" />
+                        <ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} />
                         <span className="min-w-0 flex-1 truncate">
                           [{project.key}] {project.name}
                         </span>

@@ -36,6 +36,7 @@ export default async function ProjectsPage({ params }: { params: Promise<{ ws: s
       id: project.id,
       key: project.key,
       name: project.name,
+      iconKey: project.iconKey,
       archived: Boolean(project.archivedAt),
       starred: starredIds.includes(project.id),
       lead: { id: project.leadId ?? "", name: members.find((member) => member.id === project.leadId)?.name ?? ti("unassigned") },

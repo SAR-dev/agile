@@ -1,0 +1,117 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { fileTypeFromBuffer } from "file-type";
+import { db } from "@/db/index";
+import { projects } from "@/db/schema/projects";
+import { NotFoundError, ValidationError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut } from "@/lib/storage/s3";
+import { now } from "@/lib/time";
+import { MAX_PROJECT_ICON_BYTES, PROJECT_ICON_TYPES, type ProjectIconMime, type ProjectIconPreset } from "./icons";
+import { getScoped } from "./service";
+
+const UPLOAD_TTL = 600;
+const OBJECT_NAME = /^[0-9a-f-]{36}\.(png|jpg|webp)$/;
+
+async function editableProject(ctx: Ctx, workspaceId: string, key: string) {
+  const project = await getScoped(ctx, workspaceId, key);
+  assertCan(ctx, "project:update", { workspaceId, projectId: project.id });
+  return project;
+}
+
+const prefixFor = (workspaceId: string, projectId: string) => `icons/${workspaceId}/${projectId}/`;
+
+async function discard(storageKey: string): Promise<void> {
+  await deleteObject(storageKey).catch((error: unknown) => logger.warn({ err: error }, "could not delete a project icon object"));
+}
+
+/** Points the project at a new icon, then removes the replaced upload (if any). */
+async function swapIcon(workspaceId: string, projectId: string, iconKey: string | null): Promise<void> {
+  const previous = await db.transaction(async (tx) => {
+    const scope = and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId));
+    const [row] = await tx.select({ iconKey: projects.iconKey }).from(projects).where(scope).for("update");
+    if (!row) throw new NotFoundError("Project not found");
+    await tx.update(projects).set({ iconKey, updatedAt: now() }).where(scope);
+    return row.iconKey;
+  });
+  if (previous?.startsWith("icons/") && previous !== iconKey) await discard(previous);
+}
+
+/** Choose a preset, or pass null to remove the icon. */
+export async function setProjectIcon(ctx: Ctx, workspaceId: string, key: string, preset: ProjectIconPreset | null) {
+  const project = await editableProject(ctx, workspaceId, key);
+  const iconKey = preset ? `preset:${preset}` : null;
+  await swapIcon(workspaceId, project.id, iconKey);
+  return { iconKey };
+}
+
+export async function requestIconUpload(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  input: { mimeType: ProjectIconMime; sizeBytes: number },
+) {
+  const project = await editableProject(ctx, workspaceId, key);
+  const extension = PROJECT_ICON_TYPES[input.mimeType];
+  if (!extension) throw new ValidationError({ key: "projectIconType" });
+  if (input.sizeBytes < 1 || input.sizeBytes > MAX_PROJECT_ICON_BYTES) throw new ValidationError({ key: "projectIconSize" });
+  const storageKey = `${prefixFor(workspaceId, project.id)}${randomUUID()}.${extension}`;
+  const uploadUrl = await presignPut(storageKey, input.mimeType, input.sizeBytes, UPLOAD_TTL);
+  return { storageKey, uploadUrl, contentType: input.mimeType };
+}
+
+/**
+ * Re-checks what was really stored (never the client's claim) before the
+ * database changes. A rejected file is deleted and the current icon stays.
+ */
+export async function confirmIconUpload(ctx: Ctx, workspaceId: string, key: string, storageKey: string) {
+  const project = await editableProject(ctx, workspaceId, key);
+  const prefix = prefixFor(workspaceId, project.id);
+  if (!storageKey.startsWith(prefix) || !OBJECT_NAME.test(storageKey.slice(prefix.length))) {
+    throw new NotFoundError("Not found");
+  }
+  // A repeated confirm must never reach the delete paths below.
+  if (project.iconKey === storageKey) return { iconKey: storageKey };
+
+  const head = await headObject(storageKey);
+  if (!head) throw new ValidationError({ key: "projectIconMissing" });
+  if (head.contentLength > MAX_PROJECT_ICON_BYTES) {
+    await discard(storageKey);
+    throw new ValidationError({ key: "projectIconSize" });
+  }
+  const sniffed = head.contentLength > 0 ? await fileTypeFromBuffer(await fetchPrefix(storageKey)) : undefined;
+  const extension = sniffed ? PROJECT_ICON_TYPES[sniffed.mime as ProjectIconMime] : undefined;
+  if (!extension || head.contentType !== sniffed?.mime || !storageKey.endsWith(`.${extension}`)) {
+    await discard(storageKey);
+    throw new ValidationError({ key: "projectIconType" });
+  }
+  await swapIcon(workspaceId, project.id, storageKey);
+  return { iconKey: storageKey };
+}
+
+/**
+ * The bytes of an uploaded icon for a signed-in viewer. Not found when the
+ * project is invisible to the caller or has no uploaded image. The body is
+ * only fetched when the caller's cached copy is stale.
+ */
+export async function readProjectIcon(ctx: Ctx, projectId: string, ifNoneMatch: string | null = null) {
+  const [project] = await db
+    .select({ workspaceId: projects.workspaceId, iconKey: projects.iconKey })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  if (!project) throw new NotFoundError("Not found");
+  assertCan(ctx, "project:view", { workspaceId: project.workspaceId, projectId });
+  const storageKey = project.iconKey;
+  if (!storageKey?.startsWith("icons/")) throw new NotFoundError("Not found");
+
+  const file = storageKey.slice(storageKey.lastIndexOf("/") + 1);
+  const etag = `"${file}"`;
+  // The type comes from the validated extension, not from storage metadata.
+  const extension = file.slice(file.lastIndexOf(".") + 1);
+  const contentType = Object.entries(PROJECT_ICON_TYPES).find(([, ext]) => ext === extension)?.[0] ?? "application/octet-stream";
+  return { etag, contentType, body: ifNoneMatch === etag ? null : await fetchObject(storageKey) };
+}

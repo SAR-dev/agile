@@ -9,6 +9,7 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import { useStory } from "./motion";
+import { BRAND_ENV_LINES } from "./run-commands";
 
 const PANEL = "flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4";
 const BAR = "h-2 rounded-full bg-border";
@@ -20,7 +21,7 @@ function Split({
   points,
   children,
 }: {
-  id: "wiki" | "ai" | "security" | "migrate";
+  id: "wiki" | "ai" | "security" | "brand" | "migrate";
   muted?: boolean;
   points: readonly string[];
   children: React.ReactNode;
@@ -170,6 +171,69 @@ export function Security() {
             </span>
           </div>
         ))}
+      </div>
+    </Split>
+  );
+}
+
+/** A sample of what an operator can set, never the operator's own values: the colour is fixed on purpose. */
+const SAMPLE_COLOR = "#2563eb";
+const SWATCHES = ["#0f766e", SAMPLE_COLOR, "#be123c"] as const;
+
+/** A header sketch gains a name, a logo and a colour, then the settings that did it. */
+export function Brand() {
+  const t = useTranslations("landing");
+  const { ref, step } = useStory(3, 700);
+  const coloured = step >= 3;
+  return (
+    <Split id="brand" points={[t("brand.points.identity"), t("brand.points.colour"), t("brand.points.noRebuild"), t("brand.points.icons")]}>
+      <div className="flex min-w-0 flex-col gap-3">
+        <div ref={ref} aria-hidden="true" className={PANEL}>
+          <div className="flex items-center gap-2">
+            <span
+              style={coloured ? { backgroundColor: SAMPLE_COLOR } : undefined}
+              className={cn(
+                "flex size-6 shrink-0 items-center justify-center rounded-md bg-border text-xs font-semibold text-primary-foreground transition-colors duration-500",
+                step >= 2 && "bg-primary",
+              )}
+            >
+              {step >= 2 ? t("brand.demo.name").charAt(0) : null}
+            </span>
+            {step >= 1 ? <span className="text-base font-semibold">{t("brand.demo.name")}</span> : <span className={cn(BAR, "h-3 w-24")} />}
+            <span
+              style={coloured ? { backgroundColor: SAMPLE_COLOR } : undefined}
+              className={cn(
+                "ml-auto flex h-7 items-center rounded-md bg-border px-3 text-xs font-medium text-transparent transition-colors duration-500",
+                coloured && "text-primary-foreground",
+              )}
+            >
+              {t("brand.demo.signIn")}
+            </span>
+          </div>
+          <span className={cn("text-xs text-muted-foreground transition-opacity duration-300", step < 2 && "opacity-0")}>
+            {t("brand.demo.tagline")}
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold">{t("brand.demo.swatch")}</span>
+            {SWATCHES.map((color) => (
+              <span
+                key={color}
+                style={{ backgroundColor: color }}
+                className={cn(
+                  "size-5 rounded-full ring-offset-2 ring-offset-card transition-shadow",
+                  coloured && color === SAMPLE_COLOR && "ring-2 ring-foreground",
+                )}
+              />
+            ))}
+          </div>
+        </div>
+        <CommandBlock
+          lines={BRAND_ENV_LINES}
+          prompt={false}
+          label={t("brand.commandLabel")}
+          copyLabel={t("brand.copy")}
+          copiedLabel={t("runLocally.copied")}
+        />
       </div>
     </Split>
   );

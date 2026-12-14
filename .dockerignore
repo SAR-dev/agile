@@ -18,3 +18,5 @@ backups/
 coverage/
 test-results/
 import.js
+branding/
+public/branding/

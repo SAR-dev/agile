@@ -10,6 +10,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx, can, type ProjectRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import type { ProjectIconPreset } from "./icons";
 import { applyPresetRows, notifyPresetChanges } from "./presets";
 import { ROLE_PRESETS, type RolePreset } from "./role-presets";
 import { applyProjectTemplate } from "./templates";
@@ -42,6 +43,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string) {
       key: projects.key,
       name: projects.name,
       description: projects.description,
+      iconKey: projects.iconKey,
       leadId: projects.leadId,
       cycleEnabled: projects.cycleEnabled,
       cycleWeeks: projects.cycleWeeks,
@@ -171,6 +173,7 @@ export async function create(
     leadId?: string | null;
     templateId?: string | null;
     rolePreset?: string | null;
+    iconPreset?: ProjectIconPreset | null;
   },
 ) {
   assertCan(ctx, "project:create", { workspaceId });
@@ -185,6 +188,7 @@ export async function create(
         name: input.name,
         description: input.description ?? null,
         leadId: input.leadId ?? null,
+        iconKey: input.iconPreset ? `preset:${input.iconPreset}` : null,
       })
       .onConflictDoNothing({ target: [projects.workspaceId, projects.key] })
       .returning();
@@ -400,7 +404,7 @@ export async function toggleStar(
 export async function starredNavRows(userId: string, workspaceId: string) {
   const [starredProjects, starredSpaces] = await Promise.all([
     db
-      .select({ id: projects.id, key: projects.key, name: projects.name })
+      .select({ id: projects.id, key: projects.key, name: projects.name, iconKey: projects.iconKey })
       .from(stars)
       .innerJoin(projects, eq(stars.targetId, projects.id))
       .where(

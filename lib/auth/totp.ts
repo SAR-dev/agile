@@ -7,6 +7,7 @@ import { decryptSecret, encryptSecret, randomRecoveryCode, recoveryHash, safeEqu
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { completeMfa, revokeAllExcept } from "@/lib/auth/session";
 import { findUserById } from "@/lib/auth/user";
+import { env } from "@/lib/env";
 import { ValidationError } from "@/lib/errors";
 import { now } from "@/lib/time";
 
@@ -69,7 +70,7 @@ export async function setupTotp(userId: string, currentCode?: string): Promise<{
     .update(users)
     .set({ totpSecretEnc: encryptSecret(secret) })
     .where(eq(users.id, userId));
-  return { secret, otpauthUri: authenticator.keyuri(user.email, "Agile", secret) };
+  return { secret, otpauthUri: authenticator.keyuri(user.email, env.APP_NAME ?? "Agile", secret) };
 }
 
 /** Confirmation enables 2FA and returns the one-time recovery codes. */

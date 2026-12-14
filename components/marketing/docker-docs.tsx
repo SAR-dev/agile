@@ -6,6 +6,8 @@ import { SiteNavbar } from "@/components/shell/site-navbar";
 import { Section } from "@/components/system/section";
 import { CommandBlock } from "./command-block";
 import {
+  BRAND_APPLY,
+  BRAND_ENV_LINES,
   LOCAL_RESET,
   LOCAL_START,
   LOCAL_STOP,
@@ -17,10 +19,10 @@ import {
 } from "./run-commands";
 import { Container } from "./sections";
 
-const SECTIONS = ["stack", "quickstart", "server", "images", "env", "data", "updates", "trouble", "more"] as const;
+const SECTIONS = ["stack", "quickstart", "server", "images", "env", "branding", "data", "updates", "trouble", "more"] as const;
 const SERVICES = ["app", "worker", "caddy", "postgres", "rustfs", "mailpit"] as const;
-const ENV_ROWS = ["database", "url", "domain", "secrets", "smtp", "storage", "publicStorage", "keys", "image"] as const;
-const TROUBLE = ["localhost", "password", "image", "port", "https", "attachments", "mail", "worker", "stale"] as const;
+const ENV_ROWS = ["database", "url", "domain", "secrets", "smtp", "storage", "publicStorage", "keys", "image", "branding"] as const;
+const TROUBLE = ["localhost", "password", "image", "port", "https", "attachments", "mail", "worker", "stale", "branding"] as const;
 /** Cards jump to the matching section of this page (the source repo may be private; this page is not). */
 const GUIDES = [
   { id: "docker", href: "#server" },
@@ -197,6 +199,23 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
                 ))}
               </DefList>
               <Para>{t("env.note")}</Para>
+            </Section>
+
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="branding"
+              title={t("sections.branding")}
+            >
+              <Para>{t("branding.intro")}</Para>
+              <ol className="flex max-w-[640px] list-decimal flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
+                <li>{t("branding.steps.env")}</li>
+                <li>{t("branding.steps.logo")}</li>
+                <li>{t("branding.steps.apply")}</li>
+              </ol>
+              <CommandBlock lines={BRAND_ENV_LINES} prompt={false} label={t("branding.envLabel")} />
+              <CommandBlock lines={BRAND_APPLY} label={t("branding.folderLabel")} />
+              <Para>{t("branding.note")}</Para>
             </Section>
 
             <Section

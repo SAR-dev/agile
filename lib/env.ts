@@ -15,6 +15,10 @@ export const DEV_TOTP_ENC_KEY = "dev-only-totp-encryption-key-change-me-000000";
 /** Development fallback for the job bearer; mirrors worker.js. Unset in production. */
 export const DEV_JOB_SECRET = "dev-only-job-secret-change-me";
 
+/** An empty value (`APP_NAME=` in an env file) means "not set". */
+const optionalText = <T extends z.ZodType>(inner: T) =>
+  z.preprocess((value) => (typeof value === "string" && value.trim() === "" ? undefined : value), inner.optional());
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app"),
@@ -54,6 +58,31 @@ const schema = z.object({
     .default("0")
     .transform((value) => value === "1" || value.toLowerCase() === "true"),
   APP_URL: z.string().url().default("http://localhost:4000"),
+  // Instance branding (docs/docker.md, Branding). All optional: unset keeps the shipped defaults.
+  APP_NAME: optionalText(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^\P{Cc}+$/u),
+  ),
+  APP_TAGLINE: optionalText(
+    z
+      .string()
+      .trim()
+      .max(120)
+      .regex(/^\P{Cc}*$/u),
+  ),
+  // Checked against the origin allowlist in lib/branding.ts; anything else is ignored there.
+  APP_LOGO_URL: optionalText(z.string().trim()),
+  // Strict hex only: the value is written into a <style> element.
+  APP_PRIMARY_COLOR: optionalText(
+    z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/),
+  ),
   // Only enable when the app is exclusively behind Caddy, which overwrites
   // X-Forwarded-For. Otherwise the app ignores the client-controllable header.
   TRUST_PROXY: z

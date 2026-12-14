@@ -38,3 +38,26 @@ APP_IMAGE=ghcr.io/sar-dev/agile:latest bash scripts/quickstart.sh
 
 This starts the same stack with a local mail catcher, applies the migrations
 and creates a first workspace.
+
+## Branding (optional)
+
+Make the install carry your name, logo and colour. These are runtime settings,
+so there is no rebuild:
+
+```bash
+# in .env.production
+APP_NAME=Acme Work
+APP_TAGLINE=Planning for the Acme team      # optional
+APP_PRIMARY_COLOR=#2563eb                   # optional, #rrggbb
+APP_LOGO_URL=/branding/logo.svg             # optional
+
+mkdir -p branding && cp /path/to/your-logo.svg branding/logo.svg
+$COMPOSE up -d app                          # then hard-refresh the browser once
+```
+
+`./branding/` sits beside `.env.production`; Compose mounts it read-only into the
+app at `/app/public/branding`. Create it yourself first, or Docker creates it
+owned by root. `APP_LOGO_URL` must be a path on this site or a URL on the
+`APP_URL` / files origin; anything else is ignored. The favicon and installed-app
+icon files are not branded. The full guide, including troubleshooting, is the
+"Branding" section at `/docs/docker`.

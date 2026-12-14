@@ -49,3 +49,7 @@ next-env.d.ts
 tests/import/fixtures/demo/medium/
 tests/import/fixtures/demo/large/
 import.js
+
+# Operator branding files, mounted at runtime
+/branding/
+/public/branding/

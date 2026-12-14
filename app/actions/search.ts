@@ -25,7 +25,7 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
     const active = projects.filter((project) => project.archivedAt === null);
     return {
       workspaceId: workspace.id,
-      projects: active.map((project) => ({ key: project.key, name: project.name })),
+      projects: active.map((project) => ({ id: project.id, key: project.key, name: project.name, iconKey: project.iconKey })),
       people: members.map((member) => ({ id: member.id, name: member.name })),
       firstProjectKey: active[0]?.key ?? null,
       issues: hits.issues.map((issue) => ({ id: issue.id, key: issue.key, title: issue.title, status: issue.status })),

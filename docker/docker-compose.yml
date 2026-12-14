@@ -15,6 +15,9 @@ services:
     environment:
       # Caddy is the only public entry point and overwrites X-Forwarded-For.
       TRUST_PROXY: "1"
+    volumes:
+      # Operator logo files (docs/docker.md, Branding): ./branding next to .env.production.
+      - ../branding:/app/public/branding:ro
     depends_on:
       postgres:
         condition: service_healthy
