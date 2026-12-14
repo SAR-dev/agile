@@ -17,7 +17,7 @@ export const testDb = drizzle(testPool);
 // The migration that seeds the global (workspace_id = null) built-in templates.
 const builtinTemplatesMigration = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../db/migrations/0004_builtin_templates.sql",
+  "../../db/migrations/0003_builtin_templates.sql",
 );
 
 let builtinTemplatesSql: Promise<string> | null = null;

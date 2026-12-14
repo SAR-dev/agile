@@ -55,6 +55,8 @@ The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bund
 
 **Upgrade**: run `scripts/backup.sh`, pull the new tag, set `APP_IMAGE`, `$COMPOSE run --rm app node migrate.js`, then `$COMPOSE up -d app worker`. **Rollback**: set `APP_IMAGE` back and `$COMPOSE up -d app worker` (see "Rollback" below). Never deploy `:latest` to production.
 
+> **Breaking change at v1.0.0 — squashed migration history.** Databases created before v1.0.0 carry the old 67-entry Drizzle journal and cannot apply the new four-file baseline in place (`migrate.js` fails on existing tables). To upgrade such a database: take the backup, create a fresh empty database, apply the new migrations (`$COMPOSE run --rm app node migrate.js` against the empty database — or, on Vercel, deploy against an emptied/new Neon database, since `vercel-build` migrates at build time), restore a data-only dump of the old database **excluding** the `drizzle.__drizzle_migrations` table, then start the app and re-check `/api/health`. Fresh installs need none of this.
+
 ## First setup
 
 Step-by-step launch (env file, image, migrations, first workspace, verify) is in [`docker.md`](docker.md) Part B. The same steps condensed, using the `$COMPOSE` prefix defined in the quick start above:
