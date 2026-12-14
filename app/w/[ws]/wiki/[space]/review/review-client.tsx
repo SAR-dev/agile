@@ -29,31 +29,44 @@ export function ReviewClient({
   stale?: StalePageItem[];
 }) {
   const t = useTranslations("wikiPage");
+  const terr = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
   const verify = async (item: ReviewQueueItem) => {
+    if (busyId) return;
     setBusyId(item.pageId);
-    const result = await verifyPageAction({ workspaceId, spaceKey, pageId: item.pageId });
-    setBusyId(null);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await verifyPageAction({ workspaceId, spaceKey, pageId: item.pageId });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("pageVerified"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBusyId(null);
     }
-    toast.success(t("pageVerified"));
-    router.refresh();
   };
 
   const remind = async (item: StalePageItem) => {
+    if (busyId) return;
     setBusyId(item.pageId);
-    const result = await nudgeStalePageAction({ workspaceId, spaceKey, pageId: item.pageId });
-    setBusyId(null);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await nudgeStalePageAction({ workspaceId, spaceKey, pageId: item.pageId });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(result.data.notified ? t("staleReminderSent", { name: item.owner?.name ?? "" }) : t("staleReminderDeduped"));
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBusyId(null);
     }
-    toast.success(result.data.notified ? t("staleReminderSent", { name: item.owner?.name ?? "" }) : t("staleReminderDeduped"));
   };
 
   if (items.length === 0 && stale.length === 0) return <EmptyState title={t("reviewQueueEmpty")} />;
@@ -72,7 +85,14 @@ export function ReviewClient({
                 ? t("queueDue", { date: formatDate(item.dueOn, locale) })
                 : t("queueUpdated", { date: formatDate(item.updatedAt, locale) })}
             </span>
-            <Button type="button" size="sm" variant="secondary" disabled={busyId === item.pageId} onClick={() => void verify(item)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busyId !== null}
+              aria-busy={busyId === item.pageId || undefined}
+              onClick={() => void verify(item)}
+            >
               {t("markVerified")}
             </Button>
           </div>
@@ -100,7 +120,8 @@ export function ReviewClient({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  disabled={busyId === item.pageId || !item.owner}
+                  disabled={busyId !== null || !item.owner}
+                  aria-busy={busyId === item.pageId || undefined}
                   onClick={() => void remind(item)}
                 >
                   <BellRing className="size-4" /> {t("remindOwner")}

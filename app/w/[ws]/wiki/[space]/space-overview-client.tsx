@@ -58,6 +58,7 @@ export function SpaceOverviewClient({
   const router = useRouter();
   const t = useTranslations("wikiSpace");
   const tw = useTranslations("wiki");
+  const terr = useTranslations("errors");
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
   const [createOpen, setCreateOpen] = React.useState(false);
   const [pageName, setPageName] = React.useState("");
@@ -82,23 +83,28 @@ export function SpaceOverviewClient({
       return;
     }
     setCreating(true);
-    const result = await createPageAction({ workspaceId, spaceKey, title, parentId: null });
-    if (!result.ok) {
-      setCreating(false);
-      const fieldError = result.error.fields?.title;
-      if (fieldError) {
-        setTitleError(fieldError);
-        setTimeout(() => pageNameRef.current?.focus(), 0);
-      } else {
-        toast.error(result.error.message);
+    try {
+      const result = await createPageAction({ workspaceId, spaceKey, title, parentId: null });
+      if (!result.ok) {
+        setCreating(false);
+        const fieldError = result.error.fields?.title;
+        if (fieldError) {
+          setTitleError(fieldError);
+          setTimeout(() => pageNameRef.current?.focus(), 0);
+        } else {
+          toast.error(result.error.message);
+        }
+        return;
       }
-      return;
+      setTitleError(null);
+      setCreateOpen(false);
+      setPageName("");
+      toast.success(t("pageCreated"));
+      router.push(`${base}/${result.data.id}/edit${templateId === "blank" ? "" : `?template=${templateId}`}`);
+    } catch {
+      setCreating(false);
+      toast.error(terr("unexpected"));
     }
-    setTitleError(null);
-    setCreateOpen(false);
-    setPageName("");
-    toast.success(t("pageCreated"));
-    router.push(`${base}/${result.data.id}/edit${templateId === "blank" ? "" : `?template=${templateId}`}`);
   };
 
   const card = (page: OverviewPage) => (
@@ -152,6 +158,10 @@ export function SpaceOverviewClient({
                       setWatching(result.data.watching);
                       setWatchCount(result.data.count);
                       toast.success(result.data.watching ? t("watchingSpace") : t("stoppedWatchingSpace"));
+                    })
+                    .catch(() => {
+                      setWatching(!next);
+                      toast.error(terr("unexpected"));
                     })
                     .finally(() => setWatchBusy(false));
                 }}

@@ -71,6 +71,10 @@ export function SpaceAccessTable({ members, onChange, onRemove, onInvite, classN
       if (!ok) {
         setRoles((current) => (previous ? { ...current, [id]: previous } : current));
       }
+    } catch {
+      // A thrown failure rolls back just like a returned one; the caller
+      // toasts the error.
+      setRoles((current) => (previous ? { ...current, [id]: previous } : current));
     } finally {
       setPendingId(null);
     }

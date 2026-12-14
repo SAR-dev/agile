@@ -94,135 +94,176 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
     event.preventDefault();
     if (saving) return;
     setSaving(true);
-    const result = await updateSpaceAction({
-      workspaceId,
-      spaceKey,
-      name: name.trim(),
-      description: description.trim() || null,
-      icon: icon.trim() || null,
-      defaultAccess: access,
-    });
-    setSaving(false);
-    if (!result.ok) {
-      const fields = result.error?.fields ?? {};
-      setGeneralErrors(fields);
-      if (Object.keys(fields).length === 0) {
-        toast.error(result.error?.message ?? terr("internal"));
-      } else {
-        setTimeout(() => focusFirstInvalidField(fields, FIELD_IDS), 0);
+    try {
+      const result = await updateSpaceAction({
+        workspaceId,
+        spaceKey,
+        name: name.trim(),
+        description: description.trim() || null,
+        icon: icon.trim() || null,
+        defaultAccess: access,
+      });
+      if (!result.ok) {
+        const fields = result.error?.fields ?? {};
+        setGeneralErrors(fields);
+        if (Object.keys(fields).length === 0) {
+          toast.error(result.error?.message ?? terr("internal"));
+        } else {
+          setTimeout(() => focusFirstInvalidField(fields, FIELD_IDS), 0);
+        }
+        return;
       }
-      return;
+      setGeneralErrors({});
+      toast.success(t("settingsSaved"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setSaving(false);
     }
-    setGeneralErrors({});
-    toast.success(t("settingsSaved"));
-    router.refresh();
   };
 
   const setMemberRole = async (id: string, role: AccessRole): Promise<boolean> => {
-    const result = await setSpaceMemberAction({ workspaceId, spaceKey, userId: id, access: role });
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
+    try {
+      const result = await setSpaceMemberAction({ workspaceId, spaceKey, userId: id, access: role });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        router.refresh();
+        return false;
+      }
+      toast.success(t("accessUpdated"));
+      router.refresh();
+      return true;
+    } catch {
+      toast.error(terr("unexpected"));
       router.refresh();
       return false;
     }
-    toast.success(t("accessUpdated"));
-    router.refresh();
-    return true;
   };
 
   const removeMember = async (id: string): Promise<boolean> => {
-    const result = await removeSpaceMemberAction({ workspaceId, spaceKey, userId: id });
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
+    try {
+      const result = await removeSpaceMemberAction({ workspaceId, spaceKey, userId: id });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return false;
+      }
+      toast.success(t("memberRemoved"));
+      router.refresh();
+      return true;
+    } catch {
+      toast.error(terr("unexpected"));
       return false;
     }
-    toast.success(t("memberRemoved"));
-    router.refresh();
-    return true;
   };
 
   const restorePage = async (pageId: string, title: string) => {
     setBusyPageId(pageId);
-    const result = await restorePageAction({ workspaceId, spaceKey, pageId });
-    setBusyPageId(null);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    try {
+      const result = await restorePageAction({ workspaceId, spaceKey, pageId });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      toast.success(t("restoredPage", { title }));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBusyPageId(null);
     }
-    toast.success(t("restoredPage", { title }));
-    router.refresh();
   };
 
   const archiveSpace = async () => {
     setArchiving(true);
-    const result = await archiveSpaceAction({ workspaceId, spaceKey });
-    if (!result.ok) {
+    try {
+      const result = await archiveSpaceAction({ workspaceId, spaceKey });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setArchiveOpen(false);
+      toast.success(t("spaceArchived"));
+      router.push(`/w/${workspaceSlug}/wiki`);
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
       setArchiving(false);
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
     }
-    setArchiveOpen(false);
-    toast.success(t("spaceArchived"));
-    router.push(`/w/${workspaceSlug}/wiki`);
   };
 
   const restoreSpace = async () => {
     setRestoring(true);
-    const result = await restoreSpaceAction({ workspaceId, spaceKey });
-    setRestoring(false);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    try {
+      const result = await restoreSpaceAction({ workspaceId, spaceKey });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      toast.success(t("spaceRestored"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setRestoring(false);
     }
-    toast.success(t("spaceRestored"));
-    router.refresh();
   };
 
   const createTemplate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (creatingTemplate) return;
     setCreatingTemplate(true);
-    const result = await createTemplateAction({
-      workspaceId,
-      name: templateName,
-      description: templateDescription || null,
-      contentJson: null,
-    });
-    setCreatingTemplate(false);
-    if (!result.ok) {
-      const fields = result.error?.fields ?? {};
-      setTemplateErrors(fields);
-      if (Object.keys(fields).length === 0) {
-        toast.error(result.error?.message ?? terr("internal"));
-      } else {
-        setTimeout(() => focusFirstInvalidField(fields, TEMPLATE_FIELD_IDS), 0);
+    try {
+      const result = await createTemplateAction({
+        workspaceId,
+        name: templateName,
+        description: templateDescription || null,
+        contentJson: null,
+      });
+      if (!result.ok) {
+        const fields = result.error?.fields ?? {};
+        setTemplateErrors(fields);
+        if (Object.keys(fields).length === 0) {
+          toast.error(result.error?.message ?? terr("internal"));
+        } else {
+          setTimeout(() => focusFirstInvalidField(fields, TEMPLATE_FIELD_IDS), 0);
+        }
+        return;
       }
-      return;
+      setTemplateErrors({});
+      setTemplateList((prev) => [
+        ...prev,
+        { id: result.data.id, name: result.data.name, description: result.data.description, isBuiltin: result.data.isBuiltin },
+      ]);
+      setTemplateName("");
+      setTemplateDescription("");
+      toast.success(t("templateCreated", { name: result.data.name }));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setCreatingTemplate(false);
     }
-    setTemplateErrors({});
-    setTemplateList((prev) => [
-      ...prev,
-      { id: result.data.id, name: result.data.name, description: result.data.description, isBuiltin: result.data.isBuiltin },
-    ]);
-    setTemplateName("");
-    setTemplateDescription("");
-    toast.success(t("templateCreated", { name: result.data.name }));
-    router.refresh();
   };
 
   const deleteTemplate = async () => {
     if (!deletingTemplate) return;
     setDeleteBusy(true);
-    const result = await deleteTemplateAction({ workspaceId, templateId: deletingTemplate.id });
-    setDeleteBusy(false);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    try {
+      const result = await deleteTemplateAction({ workspaceId, templateId: deletingTemplate.id });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setTemplateList((prev) => prev.filter((template) => template.id !== deletingTemplate.id));
+      setDeletingTemplate(null);
+      toast.success(t("templateDeleted"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setDeleteBusy(false);
     }
-    setTemplateList((prev) => prev.filter((template) => template.id !== deletingTemplate.id));
-    setDeletingTemplate(null);
-    toast.success(t("templateDeleted"));
-    router.refresh();
   };
 
   return (
@@ -343,8 +384,8 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         <SpaceAccessTable
           title={null}
           members={props.members}
-          onChange={canManage ? (id: string, role: AccessRole) => void setMemberRole(id, role) : undefined}
-          onRemove={canManage ? (id) => void removeMember(id) : undefined}
+          onChange={canManage ? (id: string, role: AccessRole) => setMemberRole(id, role) : undefined}
+          onRemove={canManage ? (id) => removeMember(id) : undefined}
           onInvite={canManage ? () => router.push(`/w/${workspaceSlug}/settings/members`) : undefined}
           className={canManage ? undefined : "pointer-events-none opacity-60"}
         />
@@ -482,18 +523,27 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         )}
       </section>
 
-      <AlertDialog open={deletingTemplate !== null} onOpenChange={(open) => !open && setDeletingTemplate(null)}>
+      <AlertDialog
+        open={deletingTemplate !== null}
+        onOpenChange={(open) => {
+          if (!open && deleteBusy) return;
+          if (!open) setDeletingTemplate(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteTemplateTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("deleteTemplateBody", { name: deletingTemplate?.name ?? "" })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteBusy}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={deleteBusy}
-              onClick={() => void deleteTemplate()}
+              onClick={(event) => {
+                event.preventDefault();
+                void deleteTemplate();
+              }}
             >
               {t("deleteTemplate")}
             </AlertDialogAction>
@@ -501,18 +551,27 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
+      <AlertDialog
+        open={archiveOpen}
+        onOpenChange={(open) => {
+          if (!open && archiving) return;
+          setArchiveOpen(open);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("archiveDialogTitle", { name: props.spaceName })}</AlertDialogTitle>
             <AlertDialogDescription>{t("archiveDialogBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={archiving}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={archiving}
-              onClick={() => void archiveSpace()}
+              onClick={(event) => {
+                event.preventDefault();
+                void archiveSpace();
+              }}
             >
               {archiving ? t("archiving") : t("archiveSpace")}
             </AlertDialogAction>
