@@ -77,18 +77,21 @@ export async function seed(): Promise<void> {
     await db.delete(comments).where(inArray(comments.issueId, leftoverIds));
     await db.delete(issues).where(inArray(issues.id, leftoverIds));
   }
+  // The admin is a system admin only (no workspace membership): system admins
+  // can sign in without one, and /admin/* is gated on system_role alone.
   await db
     .insert(users)
     .values([
       { id: ids.owner, email: "owner@example.test", name: "Demo Owner" },
       { id: ids.member, email: "member@example.test", name: "Demo Member" },
       { id: ids.viewer, email: "viewer@example.test", name: "Demo Viewer" },
+      { id: ids.admin, email: "admin@example.test", name: "Demo Admin", systemRole: "admin" },
     ])
     .onConflictDoNothing();
 
   await db
     .insert(userSettings)
-    .values([{ userId: ids.owner }, { userId: ids.member }, { userId: ids.viewer }])
+    .values([{ userId: ids.owner }, { userId: ids.member }, { userId: ids.viewer }, { userId: ids.admin }])
     .onConflictDoNothing();
 
   await db

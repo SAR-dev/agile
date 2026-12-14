@@ -72,12 +72,15 @@ A fresh stack starts with an empty database — no workspace, no users (and migr
 
 - workspace `demo` with project `DEMO` (an epic with a story and subtask, a sprint, labels, comments and notifications)
 - wiki space `DOCS` with a published “Welcome” page and a comment
-- three users: `owner@example.test` (workspace owner), `member@example.test` and `viewer@example.test` (ordinary members; “viewer” is only a name)
+- four users: `owner@example.test` (workspace owner), `member@example.test` and `viewer@example.test` (ordinary members; “viewer” is only a name), plus `admin@example.test` — a system admin with no workspace membership; it signs in like anyone else (email code) and lands on `/admin` after sign-in
 
 ```bash
 pnpm install   # once, on a fresh checkout
 pnpm migrate   # applies db/migrations to the Compose database
-pnpm seed      # inserts the demo data above
+pnpm seed      # inserts the demo data above, including the system admin
+```
+
+System admins can also be created or removed out-of-band with `pnpm cli promote-admin --email <email>` / `pnpm cli demote-admin --email <email>` (both idempotent).
 ```
 
 This works because Part A publishes Postgres on `localhost:55432`, which is also the default `DATABASE_URL` in `lib/env.ts` — no env editing needed. The seed is **idempotent**: re-running it leaves existing demo rows untouched, so it is safe to run again after pulling new code. (Resetting to a pristine demo needs `down -v` first, see A4.)
