@@ -11,11 +11,12 @@ import { Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import type { CommentNode } from "@/lib/comments/read-model";
+import { commentDataFrom } from "@/lib/comments/to-data";
+import type { CommentData } from "@/lib/comments/types";
 import { cn } from "@/lib/utils";
 import { CHIP, InlineError, ToolButton } from "./comment-primitives";
 import { type MentionMember, MentionPopover } from "./mention-popover";
-
-const MAX_FILES_PER_COMMENT = 10;
 
 type CommentComposerProps = {
   workspaceId?: string;
@@ -30,7 +31,8 @@ type CommentComposerProps = {
   onSubmit?: (body: string) => void;
   /** Demo mode (showcase only); real uploads use `issueId`. */
   onAttach?: (files: File[]) => void;
-  onSuccess?: () => void;
+  /** Called with the created comment ready to insert locally (live mode). */
+  onSuccess?: (node: CommentData) => void;
   onCancel?: () => void;
   placeholder?: string;
   className?: string;
@@ -66,6 +68,7 @@ function CommentComposer({
   // Set when the comment was created but linking its attachments failed:
   // a retry re-links instead of posting a duplicate comment.
   const createdIdRef = React.useRef<string | null>(null);
+  const createdNodeRef = React.useRef<CommentNode | null>(null);
   const submittedBodyRef = React.useRef("");
   const nextFileId = React.useRef(0);
   const [mentionOpen, setMentionOpen] = React.useState(false);
@@ -106,6 +109,7 @@ function CommentComposer({
     // the next submit, not a re-link of the edited body to the old one.
     if (createdIdRef.current && value.trim() !== submittedBodyRef.current) {
       createdIdRef.current = null;
+      createdNodeRef.current = null;
     }
     setText(value);
     const position = event.target.selectionStart;
@@ -134,14 +138,9 @@ function CommentComposer({
       nextFileId.current += 1;
       return { id: nextFileId.current, file };
     });
-    setFiles((current) => {
-      const next = [...current, ...added];
-      if (next.length > MAX_FILES_PER_COMMENT) {
-        toast.error(t("maxFilesPerComment", { max: MAX_FILES_PER_COMMENT }));
-        return current;
-      }
-      return next;
-    });
+    // No client-side count cap: the server enforces the configured
+    // per-comment limit when files link, and errors surface inline.
+    setFiles((current) => [...current, ...added]);
     setError(null);
   };
   const removeFile = (id: number) => setFiles((current) => current.filter((pending) => pending.id !== id));
@@ -150,6 +149,7 @@ function CommentComposer({
     setFiles([]);
     uploadedRef.current.clear();
     createdIdRef.current = null;
+    createdNodeRef.current = null;
     setError(null);
     setMentionOpen(false);
     onCancel?.();
@@ -212,8 +212,10 @@ function CommentComposer({
       }
       commentId = result.data.id;
       createdIdRef.current = commentId;
+      createdNodeRef.current = result.data;
       submittedBodyRef.current = body;
     }
+    let createdNode = createdNodeRef.current;
     if (attachmentIds.length > 0) {
       const linked = await linkCommentAttachmentsAction({ commentId, attachmentIds });
       if (!linked.ok) {
@@ -221,12 +223,14 @@ function CommentComposer({
         setError(linked.error.message);
         return;
       }
+      if (createdNode) createdNode = { ...createdNode, attachments: linked.data.attachments };
     }
     createdIdRef.current = null;
+    createdNodeRef.current = null;
     setText("");
     setFiles([]);
     uploadedRef.current.clear();
-    onSuccess?.();
+    if (createdNode) onSuccess?.(commentDataFrom(createdNode, ""));
     toast.success(parentId ? t("replyAdded") : t("commentAdded"));
   };
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {

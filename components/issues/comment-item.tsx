@@ -1,6 +1,6 @@
 "use client";
 
-import { CornerUpLeft, FileImage, FileText, Pencil, Trash2 } from "lucide-react";
+import { CornerUpLeft, FileImage, FileText, Link2, Pencil, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -36,6 +36,11 @@ type CommentItemProps = {
   onReact?: (emoji: string) => void;
   /** Emojis offered in the picker (the project's configured set); defaults to the shared set. */
   reactionEmojis?: readonly string[];
+  /** Root-only: reply thread is expanded beyond the latest-2 preview. */
+  repliesExpanded?: boolean;
+  repliesLoading?: boolean;
+  onToggleReplies?: (rootId: string) => void;
+  onReplyCreated?: (rootId: string, node: CommentData) => void;
   className?: string;
 };
 
@@ -98,9 +103,14 @@ function CommentItem({
   onDelete,
   onReact,
   reactionEmojis = DEFAULT_REACTION_EMOJIS,
+  repliesExpanded = false,
+  repliesLoading = false,
+  onToggleReplies,
+  onReplyCreated,
   className,
 }: CommentItemProps) {
   const t = useTranslations("issues");
+  const terr = useTranslations("errors");
   const locale = useLocale();
   const refresh = useIssueRefresh();
   const [body, setBody] = React.useState(comment.body);
@@ -170,6 +180,16 @@ function CommentItem({
       setBusy(false);
     }
   };
+  const copyLink = async () => {
+    try {
+      const url = `${window.location.origin}${window.location.pathname}?comment=${comment.id}#comment-${comment.id}`;
+      await navigator.clipboard.writeText(url);
+      toast.success(t("commentLinkCopied"));
+    } catch {
+      toast.error(terr("unexpected"));
+    }
+  };
+
   const react = async (emoji: string) => {
     if (!live || !workspaceId || !issueKey) return onReact?.(emoji);
     if (busy) return;
@@ -187,7 +207,14 @@ function CommentItem({
   };
 
   return (
-    <article data-slot="comment-item" className={cn("group relative flex gap-2 border-b border-border py-3 last:border-b-0", className)}>
+    <article
+      id={`comment-${comment.id}`}
+      data-slot="comment-item"
+      className={cn(
+        "group relative flex scroll-mt-20 gap-2 rounded-md border-b border-border py-3 last:border-b-0 target:ring-2 target:ring-ring/40",
+        className,
+      )}
+    >
       <UserAvatar id={comment.author.id} name={comment.author.name} src={comment.author.avatarUrl} />
       <div className="min-w-0 flex-1">
         <div className={cn("flex flex-wrap items-baseline gap-x-2", !isDeleted && "max-md:min-h-8 max-md:pr-32")}>
@@ -240,7 +267,10 @@ function CommentItem({
                     onReply?.(value);
                     setReplyOpen(false);
                   }}
-                  onSuccess={() => setReplyOpen(false)}
+                  onSuccess={(node) => {
+                    setReplyOpen(false);
+                    if (node) onReplyCreated?.(comment.id, node);
+                  }}
                   onCancel={() => setReplyOpen(false)}
                 />
               </div>
@@ -249,23 +279,47 @@ function CommentItem({
         )}
         {comment.replies?.length ? (
           <div className="mt-3 flex flex-col gap-2 border-l border-border pl-3">
-            {comment.replies.map((reply) => {
-              const gone = Boolean(reply.deleted || reply.deletedAt);
+            {(() => {
+              const loaded = comment.replies;
+              const total = comment.replyCount ?? loaded.length;
+              const visible = repliesExpanded ? loaded : loaded.slice(-2);
+              const hiddenCount = total - visible.length;
               return (
-                <div key={reply.id} data-slot="comment-reply" className="flex gap-2">
-                  <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-xs font-semibold">{reply.author.name}</span>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt, locale)}</span>
-                      {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">{t("editedMarker")}</span> : null}
-                    </div>
-                    <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? t("replyDeleted") : reply.body}</p>
-                    {reply.attachments?.length ? <CommentFiles files={reply.attachments} className="mt-1.5" /> : null}
-                  </div>
-                </div>
+                <>
+                  {hiddenCount > 0 || (repliesExpanded && loaded.length > 2) ? (
+                    <button
+                      type="button"
+                      disabled={repliesLoading}
+                      aria-busy={repliesLoading || undefined}
+                      aria-expanded={repliesExpanded}
+                      className="self-start text-xs text-primary underline-offset-2 hover:underline disabled:opacity-60"
+                      onClick={() => onToggleReplies?.(comment.id)}
+                    >
+                      {repliesExpanded ? t("showFewerReplies") : t("viewAllReplies", { count: total })}
+                    </button>
+                  ) : null}
+                  {visible.map((reply) => {
+                    const gone = Boolean(reply.deleted || reply.deletedAt);
+                    return (
+                      <div key={reply.id} id={`comment-${reply.id}`} data-slot="comment-reply" className="flex scroll-mt-20 gap-2">
+                        <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-2">
+                            <span className="text-xs font-semibold">{reply.author.name}</span>
+                            <span className="text-xs text-muted-foreground">{formatDateTime(reply.createdAt, locale)}</span>
+                            {reply.edited || reply.editedAt ? (
+                              <span className="text-xs text-muted-foreground">{t("editedMarker")}</span>
+                            ) : null}
+                          </div>
+                          <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? t("replyDeleted") : reply.body}</p>
+                          {reply.attachments?.length ? <CommentFiles files={reply.attachments} className="mt-1.5" /> : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
               );
-            })}
+            })()}
           </div>
         ) : null}
       </div>
@@ -274,6 +328,7 @@ function CommentItem({
           <ToolButton label={t("replyToComment")} icon={CornerUpLeft} onClick={() => setReplyOpen(!replyOpen)} />
           {canEdit ? <ToolButton label={t("editComment")} icon={Pencil} onClick={startEdit} /> : null}
           <ReactionEmojiPicker emojis={reactionEmojis} disabled={busy} onReact={(emoji) => void react(emoji)} />
+          <ToolButton label={t("copyCommentLink")} icon={Link2} onClick={() => void copyLink()} />
           {canDelete ? <ToolButton label={t("deleteComment")} icon={Trash2} onClick={() => setConfirmOpen(true)} danger /> : null}
         </div>
       ) : null}

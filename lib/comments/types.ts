@@ -18,4 +18,8 @@ export type CommentData = CommentReply & {
   /** Files linked to the comment; they are stored under the comment, not the issue. */
   attachments?: CommentAttachment[];
   replies?: CommentData[];
+  /** Total replies under a root (roots only; replies loaded may be a subset). */
+  replyCount?: number;
+  /** Cursor for fetching older replies beyond the loaded preview, if any. */
+  repliesNextCursor?: string | null;
 };

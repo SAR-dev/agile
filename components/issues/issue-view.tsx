@@ -52,7 +52,13 @@ type Props = {
   fields?: import("@/lib/projects/fields").ProjectFieldView[];
   releases?: import("@/lib/projects/releases").ReleaseView[];
   components?: import("@/lib/projects/components").ComponentView[];
-  discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
+  discussion: {
+    comments: CommentData[];
+    members: MentionMember[];
+    viewerId: string;
+    canModerate: boolean;
+    nextCursor?: string | null;
+  };
 };
 
 /**
@@ -89,7 +95,7 @@ export function IssueView({
   components,
   discussion,
 }: Props) {
-  const { comments, members, viewerId, canModerate } = discussion;
+  const { comments, members, viewerId, canModerate, nextCursor } = discussion;
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const terr = useTranslations("errors");
@@ -241,6 +247,7 @@ export function IssueView({
             viewerId={viewerId}
             canModerate={canModerate}
             reactionEmojis={reactionEmojis}
+            nextCursor={nextCursor}
             events={events}
           />
         </div>

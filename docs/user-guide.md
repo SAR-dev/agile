@@ -115,7 +115,10 @@ menu instead of search.
   preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and
   attached files. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
-  and add them as a watcher. Reactions are picked from a horizontal emoji
+  and add them as a watcher. The newest threads come first (20 at a time —
+  use **Show older comments** for the rest); long threads start collapsed to
+  their latest replies with a **View all replies**expander, and each comment
+  has a copyable permalink (link icon in its toolbar). Reactions are picked from a horizontal emoji
   row; which emojis a project offers is chosen by system admins under
   **Settings → Comment reaction emojis** (wiki page reactions use the shared
   default set).

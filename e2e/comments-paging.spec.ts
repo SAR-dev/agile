@@ -1,0 +1,87 @@
+import { Client } from "pg";
+import { expect, test } from "playwright/test";
+import { TEST_DATABASE_URL } from "./db-guard";
+import { signIn } from "./helpers";
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await signIn(context, baseURL ?? "http://localhost:4000");
+});
+
+/** Seed roots (and one threaded root) on DEMO-2 directly; returns cleanup SQL ids. */
+async function seedThreads(marker: string): Promise<{ issueId: string; cleanupIds: string[] }> {
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
+  await client.connect();
+  try {
+    const issue = await client.query<{ id: string }>(
+      "SELECT i.id FROM issues i JOIN projects p ON p.id = i.project_id WHERE p.key = 'DEMO' AND i.number = 2",
+    );
+    const author = await client.query<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.test'");
+    const issueId = issue.rows[0]?.id ?? "";
+    const authorId = author.rows[0]?.id ?? "";
+    const cleanupIds: string[] = [];
+    const base = Date.now();
+    let threadedId = "";
+    for (let i = 0; i < 25; i += 1) {
+      const inserted = await client.query<{ id: string }>(
+        "INSERT INTO comments (issue_id, author_id, body_text, body_json, created_at) VALUES ($1,$2,$3,'{}'::jsonb,$4) RETURNING id",
+        [issueId, authorId, `${marker} root ${i}`, new Date(base + i * 1000)],
+      );
+      if (inserted.rows[0]) {
+        cleanupIds.push(inserted.rows[0].id);
+        if (i === 24) threadedId = inserted.rows[0].id;
+      }
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const inserted = await client.query<{ id: string }>(
+        "INSERT INTO comments (issue_id, author_id, parent_comment_id, body_text, body_json, created_at) VALUES ($1,$2,$3,$4,'{}'::jsonb,$5) RETURNING id",
+        [issueId, authorId, threadedId, `${marker} reply ${i}`, new Date(base + (100 + i) * 1000)],
+      );
+      if (inserted.rows[0]) cleanupIds.push(inserted.rows[0].id);
+    }
+    return { issueId, cleanupIds };
+  } finally {
+    await client.end();
+  }
+}
+
+async function cleanupThreads(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const client = new Client({ connectionString: TEST_DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("DELETE FROM comments WHERE id = ANY($1::uuid[])", [ids]);
+  } finally {
+    await client.end();
+  }
+}
+
+test("older comments load on demand and long threads collapse replies", async ({ page }) => {
+  const marker = `paging-${Date.now()}`;
+  const { cleanupIds } = await seedThreads(marker);
+  try {
+    await page.goto("/w/demo/issues/DEMO-2");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText(`${marker} root 24`)).toBeVisible();
+    await expect(page.getByText(`${marker} root 0`)).toBeHidden();
+
+    // Replies start collapsed to the latest two.
+    await expect(page.getByText(`${marker} reply 3`)).toBeVisible();
+    await expect(page.getByText(`${marker} reply 0`)).toBeHidden();
+    await page.getByRole("button", { name: /View all 4 replies/ }).click();
+    await expect(page.getByText(`${marker} reply 0`)).toBeVisible();
+
+    await page.getByRole("button", { name: "Show older comments" }).click();
+    await expect(page.getByText(`${marker} root 0`)).toBeVisible();
+  } finally {
+    await cleanupThreads(cleanupIds);
+  }
+});
+
+test("a posted comment appears at the top without a reload", async ({ page }) => {
+  await page.goto("/w/demo/issues/DEMO-2");
+  await page.waitForLoadState("networkidle");
+  const body = `paging-posted-${Date.now()}`;
+  await page.getByPlaceholder("Leave a comment…").fill(body);
+  await page.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(page.getByText(body)).toBeVisible();
+});
