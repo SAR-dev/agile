@@ -15,14 +15,14 @@ There are two different setups. Do not mix their env files:
 
 `docker/docker-compose.yml` (project name `jira-wiki`) defines:
 
-| Service    | Image                        | Job                                                        | Host ports                                 |
-| ---------- | ---------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
-| `app`      | your app image               | Next.js server (`node server.js`)                          | `127.0.0.1:4000`                           |
-| `worker`   | your app image               | Background jobs (`node worker.js`): email, digests, sweeps | —                                          |
-| `caddy`    | `caddy:2`                    | Only public entry point; HTTPS + security headers          | `80`, `443`                                |
-| `postgres` | `postgres:16`                | Database                                                   | — (internal `postgres:5432`)               |
-| `rustfs`   | `rustfs/rustfs:1.0.7`        | S3-compatible attachment storage                           | — (internal `rustfs:9000`)                 |
-| `mailpit`  | `axllent/mailpit` (dev only) | Catches outgoing email instead of sending it               | `11025` (SMTP), `11125` (web UI), loopback |
+| Service    | Image                        | Job                                                        | Host ports                                                                                                                                           |
+| ---------- | ---------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app`      | your app image               | Next.js server (`node server.js`)                          | `127.0.0.1:4000`                                                                                                                                     |
+| `worker`   | your app image               | Background jobs (`node worker.js`): email, digests, sweeps | —                                                                                                                                                    |
+| `caddy`    | `caddy:2`                    | Only public entry point; HTTPS + security headers          | `80`, `443` (host ports overridable via `CADDY_HTTP_PORT` / `CADDY_HTTPS_PORT` in `.env.production`, e.g. on Windows/WSL2 where port 80 is excluded) |
+| `postgres` | `postgres:16`                | Database                                                   | — (internal `postgres:5432`)                                                                                                                         |
+| `rustfs`   | `rustfs/rustfs:1.0.7`        | S3-compatible attachment storage                           | — (internal `rustfs:9000`)                                                                                                                           |
+| `mailpit`  | `axllent/mailpit` (dev only) | Catches outgoing email instead of sending it               | `11025` (SMTP), `11125` (web UI), loopback                                                                                                           |
 
 Data lives in named volumes (`pg_data`, `rustfs_data`, `caddy_data`, `caddy_config`) so it survives `docker compose down`. The `app` service also bind-mounts `./branding` (next to `.env.production`) read-only at `/app/public/branding`; it holds your logo file if you use [branding](#branding-make-it-your-own) and is otherwise unused. The app/worker image is selected by `APP_IMAGE` in `.env.production`; the default `jira-wiki:dev` is built from this repo. The base `docker/docker-compose.yml` has no `build:` section, so it runs from a published image alone; local source builds layer `docker/docker-compose.build.yml` on top. The published image also carries the deployment bundle (this Compose file, `Caddyfile`, `.env.example`, operator scripts) under `/deploy`, so a server never needs a checkout of this repo (Part B, B1).
 
@@ -72,13 +72,17 @@ A fresh stack starts with an empty database — no workspace, no users (and migr
 
 - workspace `demo` with project `DEMO` (an epic with a story and subtask, a sprint, labels, comments and notifications)
 - wiki space `DOCS` with a published “Welcome” page and a comment
-- three users: `owner@example.test` (workspace owner), `member@example.test` and `viewer@example.test` (ordinary members; “viewer” is only a name)
+- four users: `owner@example.test` (workspace owner), `member@example.test` and `viewer@example.test` (ordinary members; “viewer” is only a name), plus `admin@example.test` — a system admin with no workspace membership; it signs in like anyone else (email code) and lands on `/admin` after sign-in
 
 ```bash
 pnpm install   # once, on a fresh checkout
 pnpm migrate   # applies db/migrations to the Compose database
-pnpm seed      # inserts the demo data above
+pnpm seed      # inserts the demo data above, including the system admin
 ```
+
+System admins can also be created or removed out-of-band with `pnpm cli promote-admin --email <email>` / `pnpm cli demote-admin --email <email>` (both idempotent).
+
+````
 
 This works because Part A publishes Postgres on `localhost:55432`, which is also the default `DATABASE_URL` in `lib/env.ts` — no env editing needed. The seed is **idempotent**: re-running it leaves existing demo rows untouched, so it is safe to run again after pulling new code. (Resetting to a pristine demo needs `down -v` first, see A4.)
 
@@ -93,7 +97,7 @@ COMPOSE="docker compose --env-file .env.production -f docker/docker-compose.yml 
 $COMPOSE down          # stop containers; data volumes are kept
 $COMPOSE up -d         # start again (in a checkout, add -f docker/docker-compose.build.yml --build to rebuild after code changes)
 $COMPOSE down -v       # WARNING: deletes the local database and attachments
-```
+````
 
 After `down -v`, delete `secrets/pg_password` and `.env.production` too if you want `dev-up.sh` to regenerate them, then re-run A1 (and A3 for demo data).
 
@@ -263,7 +267,6 @@ Good to know:
 - **The name is one proper noun.** It is not translated, so English and Japanese users see the same name.
 - **Email sender** is separate: set the display name in `SMTP_FROM`, for example `Acme Work <no-reply@acme.example>`.
 - **Not branded:** the favicon and the installed-app icon files keep their defaults, and there is no per-workspace branding, because the landing page and workspace picker belong to the whole instance.
-- **Which landing page?** Docker images ship the minimal sign-in page at `/` by default; it shows your name, logo and colour. Build with `LANDING_MODE=full` to ship the full marketing page, which also has a "Make it yours" section about this feature.
 - **Project icons** are the members' side of the same idea: a workspace owner or project lead picks a built-in icon or uploads a PNG, JPG or WebP of up to 256 KB in **Project settings → Icon**. They are stored in RustFS with your other attachments, so they are included in `scripts/backup-rustfs.sh`.
 
 ## Day-2 operations

@@ -3466,7 +3466,7 @@
       },
       "landing": {
         "title": "The page at /",
-        "body": "Docker images build a minimal sign-in page at the root by default. Set LANDING_MODE=full at build time to ship the full marketing page instead. Both pages use your branding settings."
+        "body": "The marketing page at / ships in every image build. It uses your branding settings: name, logo and colour appear in the header, and the brand name and description set the page title and meta description."
       }
     },
     "env": {

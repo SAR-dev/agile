@@ -195,8 +195,8 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   `G`-chord navigation.
 - **Warm Paper design system** — light-only dense UI (`/showcase` catalogue),
   token-based styling.
-- **Public pages** — marketing landing page at `/` (full in dev/hosted builds,
-  minimal sign-in entry in Docker images), `/docs/docker` deployment guide,
+- **Public pages** — marketing landing page at `/` (the same page in dev and
+  Docker builds), `/docs/docker` deployment guide,
   `/showcase`; signed-out visitors never see a signup path.
 - **Self-hosted deployment** — one Docker Compose stack (Caddy terminates
   TLS as the only public entry point; Postgres, RustFS object storage,
