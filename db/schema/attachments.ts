@@ -23,6 +23,10 @@ export const attachments = pgTable(
     filename: text("filename").notNull(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    /** Size as uploaded, before any server-side image processing; null for rows predating it. */
+    originalSizeBytes: bigint("original_size_bytes", { mode: "number" }),
+    /** Upload context (`lib/images/policy.ts`) chosen at request time; null for older rows. */
+    uploadContext: text("upload_context"),
     storageKey: text("storage_key").notNull().unique(),
     status: attachmentStatus("status").notNull().default("pending"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -36,5 +40,9 @@ export const attachments = pgTable(
     index("attachments_pending_created_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
     index("attachments_deleted_idx").on(t.deletedAt).where(sql`${t.deletedAt} is not null`),
     check("attachments_size_nonneg", sql`${t.sizeBytes} >= 0`),
+    check(
+      "attachments_upload_context_valid",
+      sql`${t.uploadContext} is null or ${t.uploadContext} in ('issue', 'comment', 'wiki', 'project_icon')`,
+    ),
   ],
 );

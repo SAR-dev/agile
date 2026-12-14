@@ -182,6 +182,9 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
 - **Audit log** — every privileged admin action (filterable), newest first.
 - **Announcements** — publish/activate/deactivate instance-wide banner
   messages (info/warning/maintenance, optional end time).
+- **Image processing** — per-context policies (issues, comments, wiki,
+  project icons) for server-side compression/resizing of uploads, off by
+  default, with a no-store test panel; changes are audit-logged.
 - **Two-plane model** — the system role alone grants no workspace access;
   tenant access always comes from real membership.
 

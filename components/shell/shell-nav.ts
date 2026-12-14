@@ -106,7 +106,7 @@ export function settingsNavFromPath(pathname: string): string {
   return "general";
 }
 
-export type AdminPage = "overview" | "users" | "workspaces" | "activity" | "health" | "audit" | "announcements";
+export type AdminPage = "overview" | "users" | "workspaces" | "activity" | "health" | "audit" | "announcements" | "settings";
 
 /** `/admin/users` → `users` (which admin nav item is active). */
 export function adminPageFromPath(pathname: string): AdminPage {
@@ -118,7 +118,8 @@ export function adminPageFromPath(pathname: string): AdminPage {
     page === "activity" ||
     page === "health" ||
     page === "audit" ||
-    page === "announcements"
+    page === "announcements" ||
+    page === "settings"
     ? page
     : "overview";
 }

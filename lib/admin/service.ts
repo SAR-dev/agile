@@ -8,10 +8,21 @@ import { attachments } from "@/db/schema/attachments";
 import { recoveryCodes, sessions, userSettings, users } from "@/db/schema/identity";
 import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
+import { instanceSettings } from "@/db/schema/settings";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { revokeAllExcept } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import {
+  contextImagePolicySchema,
+  IMAGE_PROCESSING_KEY,
+  type ImageProcessingSettings,
+  imageProcessingSettingsSchema,
+  invalidateImagePolicyCache,
+  getImageSettings as readImageSettings,
+  resolveContextPolicy,
+} from "@/lib/images/policy";
+import { processImage } from "@/lib/images/process";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { INVITE_TTL_DAYS } from "@/lib/workspaces/constants";
@@ -285,5 +296,70 @@ export async function listAdminWorkspaces(ctx: Ctx) {
     projectCounts: toMap(projectCounts),
     issueCounts: toMap(issueCounts),
     storageBytes: toMap(storage),
+  };
+}
+
+/** Stored per-context image processing policies (defaults when never set). */
+export async function getImageSettings(ctx: Ctx): Promise<ImageProcessingSettings> {
+  requireAdmin(ctx);
+  return readImageSettings();
+}
+
+/** Validate and persist image processing policies; cached copies refresh immediately. */
+export async function setImageSettings(ctx: Ctx, input: ImageProcessingSettings): Promise<ImageProcessingSettings> {
+  requireAdmin(ctx);
+  const settings = imageProcessingSettingsSchema.parse(input);
+  await db
+    .insert(instanceSettings)
+    .values({ key: IMAGE_PROCESSING_KEY, value: settings, updatedBy: ctx.userId })
+    .onConflictDoUpdate({
+      target: instanceSettings.key,
+      set: { value: settings, updatedBy: ctx.userId, updatedAt: now() },
+    });
+  invalidateImagePolicyCache();
+  await logAdminAction(ctx, "settings:image-processing", "instance_settings", null, {
+    contexts: Object.entries(settings.contexts).map(([context, policy]) => ({
+      context,
+      runAt: policy.runAt,
+      preset: policy.preset,
+    })),
+  });
+  return settings;
+}
+
+export type ImageProcessingTestResult = {
+  originalSizeBytes: number;
+  processedSizeBytes: number | null;
+  mimeType: string | null;
+  /** Data URL preview of the processed bytes; null when omitted (too large) or unchanged. */
+  previewDataUrl: string | null;
+};
+
+const MAX_TEST_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_TEST_PREVIEW_BYTES = 1_500_000;
+
+/**
+ * Runs one context policy against sample bytes for the admin test panel.
+ * Stores nothing; the processed result is returned for size/preview only.
+ */
+export async function testImageProcessing(
+  ctx: Ctx,
+  input: { contextPolicy: ImageProcessingSettings["contexts"][keyof ImageProcessingSettings["contexts"]]; mimeType: string; bytes: Buffer },
+): Promise<ImageProcessingTestResult> {
+  requireAdmin(ctx);
+  if (input.bytes.length === 0 || input.bytes.length > MAX_TEST_IMAGE_BYTES) {
+    throw new ValidationError("Test images must be between 1 byte and 10 MB");
+  }
+  const policy = resolveContextPolicy(contextImagePolicySchema.parse(input.contextPolicy));
+  const processed = await processImage(input.bytes, input.mimeType, policy);
+  if (!processed) {
+    return { originalSizeBytes: input.bytes.length, processedSizeBytes: null, mimeType: null, previewDataUrl: null };
+  }
+  return {
+    originalSizeBytes: input.bytes.length,
+    processedSizeBytes: processed.bytes.length,
+    mimeType: processed.mimeType,
+    previewDataUrl:
+      processed.bytes.length <= MAX_TEST_PREVIEW_BYTES ? `data:${processed.mimeType};base64,${processed.bytes.toString("base64")}` : null,
   };
 }

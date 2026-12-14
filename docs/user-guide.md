@@ -307,13 +307,13 @@ Project settings cover the project key/name, members and roles, custom
 fields, releases and components; project leads can administer their project,
 while workspace settings stay owner-only.
 
-A **system admin** runs the instance from seven `/admin` sections — Overview,
-Users, Workspaces, Activity, Health, Audit and Announcements — and can create new workspaces
+A **system admin** runs the instance from eight `/admin` sections — Overview,
+Users, Workspaces, Activity, Health, Audit, Announcements and Image processing — and can create new workspaces
 with an owner invite. Under "Your workspaces" they see only workspaces they
 actually belong to, with the same member or owner rights as anyone else
 there. There they can deactivate/reactivate users, revoke sessions, reset 2FA
 (which disables it so the user re-enrolls), archive/restore workspaces, set
-attachment quotas and publish banner messages. Announcements are `info`,
+attachment quotas, publish banner messages and set per-context image policies (whether uploaded images are compressed or resized on the server for issues, comments, wiki pages and project icons — off by default, so uploads are stored exactly as sent unless an admin turns a policy on). Announcements are `info`,
 `warning` or `maintenance`, can have an end time, appear only to signed-in
 users and cannot be dismissed.
 

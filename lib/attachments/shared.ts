@@ -22,6 +22,8 @@ export type AttachmentRow = {
   filename: string;
   mimeType: string;
   sizeBytes: number;
+  originalSizeBytes: number | null;
+  uploadContext: string | null;
   storageKey: string;
   status: "pending" | "ready";
   createdAt: Date;

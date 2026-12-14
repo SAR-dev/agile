@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { uploadContextSchema } from "@/lib/images/context";
 import { MAX_ATTACHMENT_BYTES } from "./limits";
 
 const fileFields = z.object({
@@ -11,9 +12,13 @@ const fileFields = z.object({
   mimeType: z.string().min(3).max(127),
 });
 
-/** The upload's parent is an issue or a wiki page — exactly one. */
+/** The upload's parent is an issue or a wiki page — exactly one. `context` selects the image policy and must fit the parent (checked server-side). */
 export const requestUploadSchema = fileFields
-  .extend({ issueId: z.string().uuid().optional(), pageId: z.string().uuid().optional() })
+  .extend({
+    issueId: z.string().uuid().optional(),
+    pageId: z.string().uuid().optional(),
+    context: uploadContextSchema.optional(),
+  })
   .refine((data) => Boolean(data.issueId) !== Boolean(data.pageId), {
     message: "Provide exactly one of issueId or pageId",
     path: ["issueId"],

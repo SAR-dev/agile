@@ -6,10 +6,13 @@ import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
 import { issueEvents as IE } from "@/db/schema/issues";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
+import { isUploadContext, type UploadContext } from "@/lib/images/context";
+import { DEFAULT_IMAGE_POLICY, getImagePolicy, resolveContextPolicy } from "@/lib/images/policy";
+import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
-import { extension, sanitizeName } from "./filename";
+import { extension, replaceExtension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
 import { assertQuotaFits, findOwned, resolveUploadTarget, toView, validateUpload } from "./shared";
 import { isThumbnailableMime, makeThumbnail, thumbKeyFor } from "./thumbnail";
@@ -23,11 +26,22 @@ const UPLOAD_TTL = 600;
  * browser PUT and re-checks the real size and content type. The file belongs
  * to either an issue or a wiki page.
  */
+/** The context must fit the parent: pages are wiki-only, issues are issue/comment. */
+function resolveContext(targetKind: "issue" | "page", context: UploadContext | undefined): UploadContext {
+  if (targetKind === "page") {
+    if (context && context !== "wiki") throw new ValidationError("Invalid upload context for a wiki page");
+    return "wiki";
+  }
+  if (context && context !== "issue" && context !== "comment") throw new ValidationError("Invalid upload context for an issue");
+  return context ?? "issue";
+}
+
 export async function requestUpload(
   ctx: Ctx,
-  input: { issueId?: string; pageId?: string; filename: string; sizeBytes: number; mimeType: string },
+  input: { issueId?: string; pageId?: string; context?: UploadContext; filename: string; sizeBytes: number; mimeType: string },
 ): Promise<RequestUploadResult> {
   const target = await resolveUploadTarget(ctx, input);
+  const uploadContext = resolveContext(target.kind, input.context);
   await validateUpload(input.filename, input.sizeBytes, target.workspaceId);
 
   const segment = target.kind === "page" ? `pages/${target.pageId}` : target.issueId;
@@ -47,6 +61,7 @@ export async function requestUpload(
         filename: input.filename,
         mimeType: input.mimeType,
         sizeBytes: input.sizeBytes,
+        uploadContext,
         storageKey,
         status: "pending",
       })
@@ -87,25 +102,75 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   }
 
   const resolvedMime = sniffed?.mime ?? EXTENSION_MIME[extension(row.filename)] ?? row.mimeType;
+  const originalSizeBytes = head.contentLength;
+
+  // Per-context server-side image processing (admin-configured; defaults
+  // off). Runs after sniffing and before the quota check, so quota is
+  // charged on the final stored size. Any failure keeps the original.
+  const context: UploadContext = isUploadContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "issue";
+  let policy = DEFAULT_IMAGE_POLICY;
+  try {
+    policy = await getImagePolicy(context);
+  } catch (error) {
+    logger.warn({ err: error, attachmentId: row.id, context }, "image policy load failed; storing original");
+    policy = resolveContextPolicy(DEFAULT_IMAGE_POLICY);
+  }
+
+  let finalMime = resolvedMime;
+  let finalSize = originalSizeBytes;
+  let finalFilename = row.filename;
+  let finalStorageKey = row.storageKey;
+  let sourceBytes: Buffer | null = null;
+  if (policy.runAt === "server" && resolvedMime.startsWith("image/")) {
+    try {
+      sourceBytes = await fetchObject(row.storageKey);
+      const processed = await processImage(sourceBytes, resolvedMime, policy);
+      if (processed) {
+        if (policy.replaceOriginal) {
+          await putObject(row.storageKey, processed.bytes, processed.mimeType);
+        } else {
+          // Keep the uploaded original object; the processed copy becomes
+          // the stored file under a derived key.
+          finalStorageKey = `${replaceExtension(row.storageKey, `img.${processed.extension}`)}`;
+          await putObject(finalStorageKey, processed.bytes, processed.mimeType);
+        }
+        finalMime = processed.mimeType;
+        finalSize = processed.bytes.length;
+        finalFilename = replaceExtension(row.filename, processed.extension);
+        sourceBytes = processed.bytes;
+      }
+    } catch (error) {
+      logger.warn({ err: error, attachmentId: row.id }, "image processing failed; storing original");
+      sourceBytes = null;
+      finalMime = resolvedMime;
+      finalSize = originalSizeBytes;
+      finalFilename = row.filename;
+      finalStorageKey = row.storageKey;
+    }
+  }
+
   // Best-effort thumbnail variant for list rendering; failures fall back
   // to the original at download time, so they never block the upload.
-  if (isThumbnailableMime(resolvedMime)) {
+  if (isThumbnailableMime(finalMime) && policy.thumbnailWidth > 0) {
     try {
-      const thumb = await makeThumbnail(await fetchObject(row.storageKey));
-      await putObject(thumbKeyFor(row.storageKey), thumb, "image/webp");
+      const thumb = await makeThumbnail(sourceBytes ?? (await fetchObject(finalStorageKey)), {
+        width: policy.thumbnailWidth,
+        quality: policy.thumbnailQuality,
+      });
+      await putObject(thumbKeyFor(finalStorageKey), thumb, "image/webp");
     } catch (error) {
       logger.warn({ err: error, attachmentId: row.id }, "thumbnail generation failed; serving original");
     }
   }
-  // Re-check the quota against the REAL size under the same advisory lock
+  // Re-check the quota against the FINAL size under the same advisory lock
   // the request path reserves with: the row currently counts at its
-  // declared size, so exclude that and fit the actual bytes instead.
+  // declared size, so exclude that and fit the stored bytes instead.
   // Declaring 1 byte and storing 25 MB must not slip past the quota.
   let overQuota = false;
   const updated = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${row.workspaceId}))`);
     try {
-      await assertQuotaFits(row.workspaceId, head.contentLength, row.sizeBytes, tx);
+      await assertQuotaFits(row.workspaceId, finalSize, row.sizeBytes, tx);
     } catch (error) {
       if (!(error instanceof ValidationError)) throw error;
       overQuota = true;
@@ -113,13 +178,22 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
     }
     const [fresh] = await tx
       .update(A)
-      .set({ status: "ready", sizeBytes: head.contentLength, mimeType: resolvedMime })
+      .set({
+        status: "ready",
+        sizeBytes: finalSize,
+        originalSizeBytes,
+        mimeType: finalMime,
+        filename: finalFilename,
+        storageKey: finalStorageKey,
+      })
       .where(and(eq(A.id, row.id), eq(A.status, "pending")))
       .returning();
     return fresh ?? null;
   });
   if (overQuota) {
-    await deleteObject(row.storageKey);
+    await deleteObject(row.storageKey).catch(() => undefined);
+    if (finalStorageKey !== row.storageKey) await deleteObject(finalStorageKey).catch(() => undefined);
+    await deleteObject(thumbKeyFor(finalStorageKey)).catch(() => undefined);
     await db.delete(A).where(eq(A.id, row.id));
     throw new ValidationError("The workspace storage quota is full");
   }
