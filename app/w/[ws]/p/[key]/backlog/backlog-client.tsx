@@ -176,6 +176,8 @@ export function BacklogContent({
       }
       toast.success(td("sprintStarted", { name: sprint.name }));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setStartingSprintId(null);
     }

@@ -50,6 +50,7 @@ export function BaselinesClient({
 }) {
   const t = useTranslations("issuesPage");
   const ti = useTranslations("issues");
+  const terr = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -68,6 +69,8 @@ export function BaselinesClient({
       setDeletingRow(null);
       toast.success(t("baselineDeleted", { name: row.name }));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setBusyId(null);
     }
