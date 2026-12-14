@@ -97,7 +97,7 @@ describe("auth route handlers", () => {
     await loginCode(request("/api/auth/login-code", { email: user.email }));
     const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: codeFromEmail() }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false });
+    expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false, data: { mfaRequired: false, homePath: "/w" } });
     expect(state.setCalls).toHaveLength(1);
     expect(state.setCalls[0]).toMatchObject({ name: "__Host-session", options: { httpOnly: true, sameSite: "lax", path: "/" } });
 
@@ -134,7 +134,7 @@ describe("auth route handlers", () => {
     await insertLoginCode(user.email, "424242");
     const response = await verifyCode(request("/api/auth/verify-code", { email: user.email, code: "424242" }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false });
+    expect(await response.json()).toMatchObject({ ok: true, mfaRequired: false, data: { mfaRequired: false, homePath: "/admin" } });
     expect(state.jar.get("__Host-session")).toBeTruthy();
     const rows = await db.select().from(sessions).where(eq(sessions.userId, user.id));
     expect(rows).toHaveLength(1);

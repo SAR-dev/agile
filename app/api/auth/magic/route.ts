@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyMagicToken } from "@/lib/auth/codes";
 import { clientIp, jsonFail, jsonOk, originGuard, parseBody } from "@/lib/auth/http";
+import { defaultHomePath } from "@/lib/auth/redirect";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
+import { findUserById } from "@/lib/auth/user";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -28,7 +30,8 @@ async function exchange(token: string, ip: string) {
   if (!result.ok) return null;
   const { token: sessionToken } = await createSession(result.userId, { ip, mfaPending: result.mfaPending });
   await setSessionCookie(sessionToken);
-  return result.mfaPending;
+  const user = await findUserById(result.userId);
+  return { mfaPending: result.mfaPending, homePath: defaultHomePath(user?.systemRole === "admin") };
 }
 
 /** Exchanges a magic token for a session. Origin-checked; the token is single-use. */
@@ -45,9 +48,9 @@ export async function POST(request: Request) {
     const invalid = new URL("/auth/magic/expired", env.APP_URL);
     if (typeof token !== "string" || !token) return NextResponse.redirect(invalid, 303);
     try {
-      const mfaPending = await exchange(token, clientIp(request));
-      if (mfaPending === null) return NextResponse.redirect(invalid, 303);
-      return NextResponse.redirect(new URL(mfaPending ? "/login/2fa" : "/w", env.APP_URL), 303);
+      const exchanged = await exchange(token, clientIp(request));
+      if (exchanged === null) return NextResponse.redirect(invalid, 303);
+      return NextResponse.redirect(new URL(exchanged.mfaPending ? "/login/2fa" : exchanged.homePath, env.APP_URL), 303);
     } catch (error) {
       logger.error({ err: error }, "magic link exchange failed");
       return NextResponse.redirect(new URL("/login", env.APP_URL), 303);
@@ -58,9 +61,9 @@ export async function POST(request: Request) {
   if (!body.ok) return jsonFail("validation", "That link is not valid.");
 
   try {
-    const mfaPending = await exchange(body.data.token, clientIp(request));
-    if (mfaPending === null) return jsonFail("unauthorized", "That link is not valid.", 401);
-    return jsonOk({ mfaPending });
+    const exchanged = await exchange(body.data.token, clientIp(request));
+    if (exchanged === null) return jsonFail("unauthorized", "That link is not valid.", 401);
+    return jsonOk(exchanged);
   } catch (error) {
     logger.error({ err: error }, "magic link exchange failed");
     return jsonFail("internal", "We could not sign you in. Please request a new code.");

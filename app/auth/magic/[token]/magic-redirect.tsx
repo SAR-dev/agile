@@ -14,9 +14,9 @@ export function MagicRedirect({ token }: { token: string }) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const result = await postJson<{ mfaPending: boolean }>("/api/auth/magic", { token });
+      const result = await postJson<{ mfaPending: boolean; homePath?: string }>("/api/auth/magic", { token });
       if (cancelled) return;
-      window.location.replace(result.ok ? (result.data.mfaPending ? "/login/2fa" : "/w") : "/auth/magic/expired");
+      window.location.replace(result.ok ? (result.data.mfaPending ? "/login/2fa" : (result.data.homePath ?? "/w")) : "/auth/magic/expired");
     })();
     return () => {
       cancelled = true;

@@ -21,7 +21,7 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
   const complete = async (value: string) => {
     if (locked || pending) return;
     setPending(true);
-    const result = await postJson<{ mfaRequired: boolean }>("/api/auth/verify-code", { email, code: value });
+    const result = await postJson<{ mfaRequired: boolean; homePath?: string }>("/api/auth/verify-code", { email, code: value });
     if (!result.ok) {
       setPending(false);
       setInvalid(true);
@@ -30,7 +30,7 @@ function CodeForm({ email, next }: { email: string; next?: string | null }) {
     }
     setInvalid(false);
     const target = next ? `?next=${encodeURIComponent(next)}` : "";
-    router.push(result.data.mfaRequired ? `/login/2fa${target}` : (next ?? "/w"));
+    router.push(result.data.mfaRequired ? `/login/2fa${target}` : (next ?? result.data.homePath ?? "/w"));
   };
 
   const resend = async () => {
