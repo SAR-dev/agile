@@ -5,7 +5,7 @@ import { type ActivityEvent, ActivityLog } from "@/components/issues/activity-lo
 import { CommentThread } from "@/components/issues/comment-thread";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { CommentData } from "@/lib/comments/types";
+import type { CommentData, CommentFocus } from "@/lib/comments/types";
 
 export function IssueDiscussionTabs({
   workspaceId,
@@ -17,6 +17,7 @@ export function IssueDiscussionTabs({
   canModerate,
   reactionEmojis,
   nextCursor,
+  focus,
   events,
 }: {
   workspaceId: string;
@@ -28,6 +29,7 @@ export function IssueDiscussionTabs({
   canModerate: boolean;
   reactionEmojis?: readonly string[];
   nextCursor?: string | null;
+  focus?: CommentFocus | null;
   events: ActivityEvent[];
 }) {
   const t = useTranslations("issues");
@@ -48,6 +50,7 @@ export function IssueDiscussionTabs({
           canModerate={canModerate}
           reactionEmojis={reactionEmojis}
           nextCursor={nextCursor}
+          focus={focus}
         />
       </TabsContent>
       <TabsContent value="activity" className="pt-3">

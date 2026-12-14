@@ -23,3 +23,6 @@ export type CommentData = CommentReply & {
   /** Cursor for fetching older replies beyond the loaded preview, if any. */
   repliesNextCursor?: string | null;
 };
+
+/** Resolved `?comment=` permalink: the root thread and the comment to reveal. */
+export type CommentFocus = { rootId: string; commentId: string };

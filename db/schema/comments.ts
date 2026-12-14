@@ -21,8 +21,13 @@ export const comments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("comments_issue_created_idx").on(t.issueId, t.createdAt).where(sql`${t.deletedAt} is null`),
-    index("comments_parent_idx").on(t.parentCommentId),
+    // Root pages are keyset-paged newest-first and include tombstones, so the
+    // index must NOT exclude soft-deleted rows (`comments_issue_created_idx`
+    // was partial on deleted_at and could never serve these reads).
+    index("comments_root_page_idx").on(t.issueId, t.createdAt.desc(), t.id.desc()).where(sql`${t.parentCommentId} is null`),
+    // Bounded latest-reply previews, reply pages and reply counts all walk
+    // one parent's replies in (created_at, id) DESC order.
+    index("comments_parent_page_idx").on(t.parentCommentId, t.createdAt.desc(), t.id.desc()),
   ],
 );
 

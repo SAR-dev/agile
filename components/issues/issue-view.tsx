@@ -58,6 +58,7 @@ type Props = {
     viewerId: string;
     canModerate: boolean;
     nextCursor?: string | null;
+    focus?: import("@/lib/comments/types").CommentFocus | null;
   };
 };
 
@@ -95,7 +96,7 @@ export function IssueView({
   components,
   discussion,
 }: Props) {
-  const { comments, members, viewerId, canModerate, nextCursor } = discussion;
+  const { comments, members, viewerId, canModerate, nextCursor, focus } = discussion;
   const t = useTranslations("issues");
   const te = useTranslations("enums");
   const terr = useTranslations("errors");
@@ -248,6 +249,7 @@ export function IssueView({
             canModerate={canModerate}
             reactionEmojis={reactionEmojis}
             nextCursor={nextCursor}
+            focus={focus}
             events={events}
           />
         </div>

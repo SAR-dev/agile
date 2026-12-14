@@ -1491,6 +1491,7 @@
     "reactToComment": "React to comment",
     "showOlderComments": "Show older comments",
     "viewAllReplies": "View all {count} replies",
+    "showOlderReplies": "Show older replies",
     "showFewerReplies": "Show fewer replies",
     "copyCommentLink": "Copy link to comment",
     "commentLinkCopied": "Link copied",

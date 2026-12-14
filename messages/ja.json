@@ -1491,6 +1491,7 @@
     "reactToComment": "コメントにリアクション",
     "showOlderComments": "以前のコメントを表示",
     "viewAllReplies": "{count}件の返信をすべて表示",
+    "showOlderReplies": "以前の返信を表示",
     "showFewerReplies": "返信を折りたたむ",
     "copyCommentLink": "コメントへのリンクをコピー",
     "commentLinkCopied": "リンクをコピーしました",

@@ -24,6 +24,48 @@ describe("mockApi", () => {
     expect(northwind && (await mockApi.issue(northwind.id, "ENG-42"))).toBeUndefined();
   });
 
+  it("pages comment roots newest-first and previews the latest two replies", async () => {
+    const acme = await mockApi.workspace("acme");
+    if (!acme) throw new Error("fixture workspace missing");
+    const page1 = await mockApi.comments(acme.id, "ENG-42");
+    expect(page1?.roots).toHaveLength(20);
+    expect(page1?.hasMore).toBe(true);
+    expect(page1?.nextCursor).toBeTruthy();
+    const threaded = page1?.roots.find((root) => root.id === "c-eng42-23");
+    expect(threaded?.replyCount).toBe(5);
+    expect(threaded?.replies.map((reply) => reply.id)).toEqual(["c-eng42-r3", "c-eng42-r4"]);
+    expect(threaded?.repliesNextCursor).toBeTruthy();
+
+    const page2 = await mockApi.comments(acme.id, "ENG-42", { cursor: page1?.nextCursor });
+    expect(page2?.roots).toHaveLength(4);
+    expect(page2?.hasMore).toBe(false);
+    expect(page2?.roots.some((root) => page1?.roots.some((known) => known.id === root.id))).toBe(false);
+    expect(await mockApi.comments(acme.id, "ENG-999")).toBeUndefined();
+    expect(await mockApi.comments("ws-missing", "ENG-42")).toBeUndefined();
+  });
+
+  it("pages older replies and resolves a comment permalink target", async () => {
+    const acme = await mockApi.workspace("acme");
+    if (!acme) throw new Error("fixture workspace missing");
+    const first = await mockApi.comments(acme.id, "ENG-42");
+    const threaded = first?.roots.find((root) => root.id === "c-eng42-23");
+    const older = await mockApi.commentReplies(acme.id, "ENG-42", "c-eng42-23", { cursor: threaded?.repliesNextCursor });
+    expect(older?.replies.map((reply) => reply.id)).toEqual(["c-eng42-r0", "c-eng42-r1", "c-eng42-r2"]);
+    expect(older?.hasMore).toBe(false);
+    expect(await mockApi.commentReplies(acme.id, "ENG-42", "unknown")).toBeUndefined();
+
+    const focused = await mockApi.comments(acme.id, "ENG-42", { commentId: "c-eng42-r0" });
+    expect(focused?.focus).toEqual({ rootId: "c-eng42-23", commentId: "c-eng42-r0" });
+    expect(focused?.roots.find((root) => root.id === "c-eng42-23")?.replies.map((reply) => reply.id)).toEqual([
+      "c-eng42-r0",
+      "c-eng42-r3",
+      "c-eng42-r4",
+    ]);
+    const outside = await mockApi.comments(acme.id, "ENG-42", { commentId: "c-eng42-0" });
+    expect(outside?.roots.at(-1)?.id).toBe("c-eng42-0");
+    expect(outside?.focus).toEqual({ rootId: "c-eng42-0", commentId: "c-eng42-0" });
+  });
+
   it("filters wiki pages by space and workspace", async () => {
     const acme = await mockApi.workspace("acme");
     expect(acme && (await mockApi.pages(acme.id, "AUTH")).every((page) => page.spaceKey === "AUTH")).toBe(true);

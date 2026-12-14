@@ -36,6 +36,13 @@
       "when": 1797261468932,
       "tag": "0004_project_reaction_emojis",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797268589313,
+      "tag": "0005_comment_paging_indexes",
+      "breakpoints": true
     }
   ]
 }
