@@ -532,7 +532,8 @@
     "reactionNotAvailable": "この絵文字はここではリアクションに使えません。",
     "reactionEmojisInvalid": "リアクションはリストから1〜12個選んでください。",
     "fileTooLarge": "ファイルは{limit} MB以下にしてください。",
-    "tooManyFiles": "この対象に添付できるファイルは最大{limit}個です。"
+    "tooManyFiles": "この対象に添付できるファイルは最大{limit}個です。",
+    "invalidCursor": "このページへのリンクは期限切れです。再読み込みしてください。"
   },
   "workspace": {
     "workspaceIcon": "ワークスペースのアイコン",
@@ -1488,6 +1489,11 @@
     "deleteWorklogTitle": "この作業時間を削除しますか？",
     "deleteWorklogBody": "記録した時間がこの課題から削除されます。",
     "reactToComment": "コメントにリアクション",
+    "showOlderComments": "以前のコメントを表示",
+    "viewAllReplies": "{count}件の返信をすべて表示",
+    "showFewerReplies": "返信を折りたたむ",
+    "copyCommentLink": "コメントへのリンクをコピー",
+    "commentLinkCopied": "リンクをコピーしました",
     "reactWithEmoji": "{emoji}でリアクション",
     "reactAria": "{emoji}でリアクション、{count}件",
     "editedMarker": "（編集済み）",

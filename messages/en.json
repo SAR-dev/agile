@@ -532,7 +532,8 @@
     "reactionNotAvailable": "This emoji is not available for reactions here.",
     "reactionEmojisInvalid": "Choose between 1 and 12 reactions from the list.",
     "fileTooLarge": "Files must be {limit} MB or smaller.",
-    "tooManyFiles": "This can have at most {limit} files."
+    "tooManyFiles": "This can have at most {limit} files.",
+    "invalidCursor": "This page link has expired. Reload to continue."
   },
   "workspace": {
     "workspaceIcon": "Workspace icon",
@@ -1488,6 +1489,11 @@
     "deleteWorklogTitle": "Delete this time entry?",
     "deleteWorklogBody": "The logged time will be removed from this issue.",
     "reactToComment": "React to comment",
+    "showOlderComments": "Show older comments",
+    "viewAllReplies": "View all {count} replies",
+    "showFewerReplies": "Show fewer replies",
+    "copyCommentLink": "Copy link to comment",
+    "commentLinkCopied": "Link copied",
     "reactWithEmoji": "React with {emoji}",
     "reactAria": "React {emoji}, {count, plural, one {#} other {#}}",
     "editedMarker": "(edited)",

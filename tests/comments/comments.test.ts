@@ -8,7 +8,7 @@ import { notifications } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
-import { listForIssue } from "@/lib/comments/read-model";
+import { listForIssue, listForIssuePage, listRepliesPage } from "@/lib/comments/read-model";
 import { createCommentSchema } from "@/lib/comments/schemas";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -226,6 +226,84 @@ describe("comment invariants", () => {
     await db.insert(commentReactions).values({ commentId: created.id, userId: memberCtx.userId, emoji: "🔥" });
     const off = await toggleReaction(memberCtx, workspace.id, key, created.id, "🔥");
     expect(off.reactions["🔥"]).toBeUndefined();
+  });
+});
+
+describe("comment pagination", () => {
+  async function insertComment(
+    issueId: string,
+    authorId: string,
+    body: string,
+    createdAt: Date,
+    parentCommentId: string | null = null,
+    deletedAt: Date | null = null,
+  ) {
+    const [row] = await db
+      .insert(comments)
+      .values({ issueId, authorId, parentCommentId, bodyText: body, bodyJson: { type: "doc", content: [] }, createdAt, deletedAt })
+      .returning();
+    return row;
+  }
+
+  it("pages roots newest-first with a stable cursor and no overlap", async () => {
+    const { workspace, key, issue, member } = await setup();
+    const base = Date.now();
+    const ids: string[] = [];
+    for (let i = 0; i < 25; i += 1) {
+      const row = await insertComment(issue.id, member.id, `root ${i}`, new Date(base + i * 1000));
+      ids.push(row.id);
+    }
+    const page1 = await listForIssuePage(memberCtxFor(member.id, workspace.id), workspace.id, key);
+    expect(page1.roots).toHaveLength(20);
+    expect(page1.hasMore).toBe(true);
+    expect(page1.nextCursor).toBeTruthy();
+    expect(page1.roots.map((root) => root.body)).toEqual(Array.from({ length: 20 }, (_, i) => `root ${24 - i}`));
+
+    const ctx = memberCtxFor(member.id, workspace.id);
+    const page2 = await listForIssuePage(ctx, workspace.id, key, { cursor: page1.nextCursor });
+    expect(page2.roots.map((root) => root.body)).toEqual(["root 4", "root 3", "root 2", "root 1", "root 0"]);
+    expect(page2.hasMore).toBe(false);
+    expect(page2.nextCursor).toBeNull();
+    const overlap = page2.roots.filter((root) => page1.roots.some((known) => known.id === root.id));
+    expect(overlap).toHaveLength(0);
+  });
+
+  function memberCtxFor(userId: string, wsId: string) {
+    return { userId, memberships: new Map([[wsId, "member" as const]]), projectRoles: new Map(), restrictedProjects: new Set() } as Ctx;
+  }
+
+  it("previews the latest two replies per root and pages older replies", async () => {
+    const { workspace, key, issue, member } = await setup();
+    const base = Date.now();
+    const root = await insertComment(issue.id, member.id, "thread", new Date(base));
+    for (let i = 0; i < 5; i += 1) {
+      await insertComment(issue.id, member.id, `reply ${i}`, new Date(base + (i + 1) * 1000), root.id);
+    }
+    const ctx = memberCtxFor(member.id, workspace.id);
+    const page = await listForIssuePage(ctx, workspace.id, key);
+    const node = page.roots.find((candidate) => candidate.id === root.id);
+    expect(node?.replyCount).toBe(5);
+    expect(node?.replies.map((reply) => reply.body)).toEqual(["reply 3", "reply 4"]);
+    expect(node?.repliesNextCursor).toBeTruthy();
+
+    const older = await listRepliesPage(ctx, workspace.id, key, root.id, { cursor: node?.repliesNextCursor });
+    expect(older.replies.map((reply) => reply.body)).toEqual(["reply 0", "reply 1", "reply 2"]);
+    expect(older.hasMore).toBe(false);
+    expect(older.nextCursor).toBeNull();
+  });
+
+  it("includes the deep-linked root outside the first page", async () => {
+    const { workspace, key, issue, member } = await setup();
+    const base = Date.now();
+    let oldestId = "";
+    for (let i = 0; i < 25; i += 1) {
+      const row = await insertComment(issue.id, member.id, `root ${i}`, new Date(base + i * 1000));
+      if (i === 0) oldestId = row.id;
+    }
+    const ctx = memberCtxFor(member.id, workspace.id);
+    const page = await listForIssuePage(ctx, workspace.id, key, { commentId: oldestId });
+    expect(page.roots[0]?.id).toBe(oldestId);
+    expect(page.roots).toHaveLength(21);
   });
 });
 

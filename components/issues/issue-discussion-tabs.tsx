@@ -16,6 +16,7 @@ export function IssueDiscussionTabs({
   viewerId,
   canModerate,
   reactionEmojis,
+  nextCursor,
   events,
 }: {
   workspaceId: string;
@@ -26,6 +27,7 @@ export function IssueDiscussionTabs({
   viewerId: string;
   canModerate: boolean;
   reactionEmojis?: readonly string[];
+  nextCursor?: string | null;
   events: ActivityEvent[];
 }) {
   const t = useTranslations("issues");
@@ -45,6 +47,7 @@ export function IssueDiscussionTabs({
           viewerId={viewerId}
           canModerate={canModerate}
           reactionEmojis={reactionEmojis}
+          nextCursor={nextCursor}
         />
       </TabsContent>
       <TabsContent value="activity" className="pt-3">

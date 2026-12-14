@@ -6,11 +6,17 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { resolveUploadLimits } from "@/lib/images/context";
 import { getUploadLimits } from "@/lib/images/policy";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { listForComments } from "./list";
 import { issueWorkspace } from "./shared";
+import type { AttachmentView } from "./types";
 
 /** Attach already-uploaded (pending/ready, issue-scoped) files to a comment. */
-export async function linkToComment(ctx: Ctx, commentId: string, attachmentIds: string[]): Promise<{ linked: number }> {
-  if (attachmentIds.length === 0) return { linked: 0 };
+export async function linkToComment(
+  ctx: Ctx,
+  commentId: string,
+  attachmentIds: string[],
+): Promise<{ linked: number; attachments: AttachmentView[] }> {
+  if (attachmentIds.length === 0) return { linked: 0, attachments: [] };
   const comment = await db
     .select({ issueId: C.issueId, authorId: C.authorId })
     .from(C)
@@ -50,5 +56,6 @@ export async function linkToComment(ctx: Ctx, commentId: string, attachmentIds: 
     )
     .returning({ id: A.id });
   if (rows.length !== attachmentIds.length) throw new ValidationError("Some of those files are not ready to attach");
-  return { linked: rows.length };
+  const grouped = await listForComments(ctx, issue.workspaceId, [commentId]);
+  return { linked: rows.length, attachments: grouped.get(commentId) ?? [] };
 }
