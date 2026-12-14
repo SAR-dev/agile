@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { AuthCard, AuthLayout } from "@/components/auth/auth-card";
 import { safeNext } from "@/lib/auth/redirect";
 import { getSession } from "@/lib/auth/session";
+import { findUserById } from "@/lib/auth/user";
 import * as workspaceService from "@/lib/workspaces/service";
 import { TwoFactorForm } from "./two-factor-form";
 
@@ -10,9 +11,12 @@ export const instant = false;
 export default async function TwoFactorPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   // The session exists but is still MFA-pending, so `getCtx()` is unavailable here.
   const session = await getSession();
-  const first = session ? await workspaceService.firstWorkspaceForUser(session.userId) : null;
+  const [first, user] = await Promise.all([
+    session ? workspaceService.firstWorkspaceForUser(session.userId) : Promise.resolve(null),
+    session ? findUserById(session.userId) : Promise.resolve(null),
+  ]);
   const { next } = await searchParams;
-  const homeHref = safeNext(next) ?? (first ? `/w/${first.slug}` : "/w");
+  const homeHref = safeNext(next) ?? (user?.systemRole === "admin" ? "/admin" : first ? `/w/${first.slug}` : "/w");
   const t = await getTranslations("auth");
 
   return (

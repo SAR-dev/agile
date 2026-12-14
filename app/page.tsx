@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { LandingPage } from "@/components/marketing/landing-page";
 import { MARKETING_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
+import { isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 
 /**
@@ -21,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   const ctx = await getCtx();
-  if (ctx) redirect("/w");
+  if (ctx) redirect(isSystemAdmin(ctx) ? "/admin" : "/w");
   const locale = await getLocale();
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, MARKETING_NAMESPACES)}>

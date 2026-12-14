@@ -25,6 +25,15 @@ export function oidcRedirect(path: string): NextResponse {
   return NextResponse.redirect(new URL(path, env.APP_URL));
 }
 
+/**
+ * Where a sign-in lands when no explicit `next` target wins: system admins
+ * operate `/admin`, everyone else picks a workspace at `/w` (which stays
+ * reachable from the shell for admins too).
+ */
+export function defaultHomePath(isSystemAdminUser: boolean): string {
+  return isSystemAdminUser ? "/admin" : "/w";
+}
+
 /** Sign-in URL that returns the visitor to `target` afterwards. */
 export function loginHref(target: string): string {
   return `/login?next=${encodeURIComponent(target)}`;

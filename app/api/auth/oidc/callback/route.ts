@@ -6,7 +6,7 @@ import { safeEqualHex, sha256Hex } from "@/lib/auth/crypto";
 import { clientIp, sessionFor, userAgent } from "@/lib/auth/http";
 import { completeOidcLogin, OidcError, oidcConfig } from "@/lib/auth/oidc";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
-import { oidcRedirect, safeNext } from "@/lib/auth/redirect";
+import { defaultHomePath, oidcRedirect, safeNext } from "@/lib/auth/redirect";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { RateLimitError } from "@/lib/errors";
 
@@ -86,5 +86,5 @@ export async function GET(request: Request) {
     mfaPending: user.totpEnabled,
   });
   await setSessionCookie(token);
-  return oidcRedirect(user.totpEnabled ? "/login/2fa" : (next ?? "/w"));
+  return oidcRedirect(user.totpEnabled ? "/login/2fa" : (next ?? defaultHomePath(user.systemRole === "admin")));
 }

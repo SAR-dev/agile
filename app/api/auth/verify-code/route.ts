@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { type LoginResult, verifyLoginCode } from "@/lib/auth/codes";
 import { clientIp, jsonFail, originGuard, parseBody, userAgent } from "@/lib/auth/http";
+import { defaultHomePath } from "@/lib/auth/redirect";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
+import { findUserById } from "@/lib/auth/user";
 import { RateLimitError, ValidationError } from "@/lib/errors";
 
 const schema = z.object({ email: z.email(), code: z.string().regex(/^\d{6}$/) });
@@ -27,5 +29,7 @@ export async function POST(request: Request) {
   const mfaRequired = result.mfaPending;
   const { token } = await createSession(result.userId, { ip: clientIp(request), userAgent: userAgent(request), mfaPending: mfaRequired });
   await setSessionCookie(token);
-  return Response.json({ ok: true, mfaRequired, data: { mfaRequired } });
+  const user = await findUserById(result.userId);
+  const homePath = defaultHomePath(user?.systemRole === "admin");
+  return Response.json({ ok: true, mfaRequired, data: { mfaRequired, homePath } });
 }

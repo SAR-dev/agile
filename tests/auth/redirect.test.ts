@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginHref, safeNext } from "@/lib/auth/redirect";
+import { defaultHomePath, loginHref, safeNext } from "@/lib/auth/redirect";
 
 describe("sign-in return path", () => {
   it("accepts same-origin absolute paths", () => {
@@ -12,6 +12,11 @@ describe("sign-in return path", () => {
     for (const value of ["https://evil.test", "//evil.test", "/\\evil.test", "w/demo", "", undefined, ["/w"]]) {
       expect(safeNext(value), String(value)).toBeNull();
     }
+  });
+
+  it("lands system admins on /admin and everyone else on the workspace picker", () => {
+    expect(defaultHomePath(true)).toBe("/admin");
+    expect(defaultHomePath(false)).toBe("/w");
   });
 
   it("rejects control-character and backslash forms browsers normalize off-site", () => {
