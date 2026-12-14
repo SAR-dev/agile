@@ -2211,6 +2211,8 @@
     "templateCreated": "プロジェクトテンプレートを保存しました",
     "templateDeleted": "プロジェクトテンプレートを削除しました",
     "deleteTemplate": "削除",
+    "deleteTemplateTitle": "このテンプレートを削除しますか？",
+    "deleteTemplateBody": "{name} テンプレートを削除します。プロジェクトをこのテンプレートから作成できなくなります。この操作は元に戻せません。",
     "accessRequestTitle": "{project}は制限されています",
     "accessRequestDescription": "このプロジェクトを開けるのはリストされた人だけです。下からプロジェクトリードにアクセスをリクエストしてください。",
     "accessRequestDialogHint": "プロジェクトリードに通知され、ここで承認できます。",

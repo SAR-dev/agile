@@ -3,13 +3,14 @@
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import { archiveFieldAction, createFieldAction, reorderFieldsAction, restoreFieldAction, updateFieldAction } from "@/app/actions/projects";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ActionResult } from "@/lib/action-result";
+import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import type { FieldKind, ProjectFieldView } from "@/lib/projects/fields";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,7 @@ export function ProjectFieldsClient({
   const [kind, setKind] = React.useState<FieldKind>("text");
   const [required, setRequired] = React.useState(false);
   const [options, setOptions] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
+  const { pending: busy, run: runAction } = useActionFeedback();
 
   React.useEffect(() => setRows(initial), [initial]);
 
@@ -56,17 +57,10 @@ export function ProjectFieldsClient({
 
   const replace = (updated: ProjectFieldView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
 
-  const run = async (work: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string) => {
-    setBusy(true);
-    const result = await work();
-    setBusy(false);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? "");
-      return false;
-    }
-    toast.success(message);
-    return true;
-  };
+  // Boolean adapter over the shared feedback runner: `pending` drives
+  // `busy`, returned and thrown failures toast, success toasts `message`.
+  const run = async <T,>(work: () => Promise<ActionResult<T>>, message: string): Promise<boolean> =>
+    (await runAction(work, { success: message })).ok;
 
   const [optionsError, setOptionsError] = React.useState<string | null>(null);
 
@@ -78,29 +72,24 @@ export function ProjectFieldsClient({
       setTimeout(() => document.getElementById("new-field-options")?.focus(), 0);
       return;
     }
-    setBusy(true);
-    try {
-      const result = await createFieldAction({
-        workspaceId,
-        projectKey,
-        label: trimmed,
-        kind,
-        required,
-        ...(kind === "select" ? { options: parseOptions(options) } : {}),
-      });
-      if (!result.ok) {
-        toast.error(result.error.message);
-        return;
-      }
-      setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
-      setLabel("");
-      setOptions("");
-      setOptionsError(null);
-      setRequired(false);
-      toast.success(t("fieldCreated"));
-    } finally {
-      setBusy(false);
-    }
+    const result = await runAction(
+      () =>
+        createFieldAction({
+          workspaceId,
+          projectKey,
+          label: trimmed,
+          kind,
+          required,
+          ...(kind === "select" ? { options: parseOptions(options) } : {}),
+        }),
+      { success: t("fieldCreated") },
+    );
+    if (!result.ok) return;
+    setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
+    setLabel("");
+    setOptions("");
+    setOptionsError(null);
+    setRequired(false);
   };
 
   const saveField = async (row: ProjectFieldView, patch: { label?: string; required?: boolean; options?: string[] }): Promise<boolean> => {

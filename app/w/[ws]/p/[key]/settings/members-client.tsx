@@ -65,6 +65,7 @@ export function ProjectMembersClient({
   accessRequests?: AccessRequestView[];
 }) {
   const t = useTranslations("projectSettings");
+  const terr = useTranslations("errors");
   const tw = useTranslations("sharedUi.members");
   const router = useRouter();
   const [rows, setRows] = React.useState(new Map(initial.map((row) => [row.userId, row.role])));
@@ -82,11 +83,11 @@ export function ProjectMembersClient({
 
   React.useEffect(() => setRows(new Map(initial.map((row) => [row.userId, row.role]))), [initial]);
 
-  const setRole = (userId: string, value: string) => {
+  const setRole = async (userId: string, value: string) => {
     const role = value === NONE ? null : (value as ProjectRole);
     setBusy(true);
-    void setProjectMemberAction({ workspaceId, projectKey, userId, role }).then((result) => {
-      setBusy(false);
+    try {
+      const result = await setProjectMemberAction({ workspaceId, projectKey, userId, role });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
@@ -98,7 +99,11 @@ export function ProjectMembersClient({
         return next;
       });
       toast.success(t("memberSaved"));
-    });
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const currentPreset = deriveRolePreset(
@@ -119,6 +124,8 @@ export function ProjectMembersClient({
       }
       toast.success(approve ? t("accessApproved") : t("accessDeclined"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setDecidingId(null);
     }
@@ -126,14 +133,19 @@ export function ProjectMembersClient({
 
   const applyPreset = async () => {
     setPresetBusy(true);
-    const result = await applyRolePresetAction({ workspaceId, key: projectKey, preset: presetDraft });
-    setPresetBusy(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await applyRolePresetAction({ workspaceId, key: projectKey, preset: presetDraft });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("rolePresetApplied", { count: result.data.changedCount }));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setPresetBusy(false);
     }
-    toast.success(t("rolePresetApplied", { count: result.data.changedCount }));
-    router.refresh();
   };
 
   const resultMessage = (code: string) =>
@@ -173,34 +185,44 @@ export function ProjectMembersClient({
   const runBulk = async (emails: string[], role: ProjectRole) => {
     setBulkBusy(true);
     setLastBatch({ kind: "bulk", emails, role });
-    const result = await bulkSetProjectMembersAction({
-      workspaceId,
-      projectKey,
-      entries: emails.map((email) => ({ email, role })),
-    });
-    setBulkBusy(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
-    }
-    for (const row of result.data) {
-      if (row.status === "success" && row.userId) {
-        setRows((prev) => new Map(prev).set(row.userId as string, role));
+    try {
+      const result = await bulkSetProjectMembersAction({
+        workspaceId,
+        projectKey,
+        entries: emails.map((email) => ({ email, role })),
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
       }
+      for (const row of result.data) {
+        if (row.status === "success" && row.userId) {
+          setRows((prev) => new Map(prev).set(row.userId as string, role));
+        }
+      }
+      applyResults(result.data);
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBulkBusy(false);
     }
-    applyResults(result.data);
   };
 
   const runCopy = async (from: string) => {
     setBulkBusy(true);
     setLastBatch({ kind: "copy", from });
-    const result = await copyProjectTeamAction({ workspaceId, projectKey, fromProjectKey: from });
-    setBulkBusy(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await copyProjectTeamAction({ workspaceId, projectKey, fromProjectKey: from });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      applyResults(result.data);
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setBulkBusy(false);
     }
-    applyResults(result.data);
   };
 
   const retryFailed = () => {
@@ -283,7 +305,7 @@ export function ProjectMembersClient({
               <Select
                 value={rows.get(person.id) ?? NONE}
                 disabled={!canManage || busy}
-                onValueChange={(value) => setRole(person.id, value)}
+                onValueChange={(value) => void setRole(person.id, value)}
               >
                 <SelectTrigger aria-label={`${t("membersTitle")}: ${person.name}`} className="w-44">
                   <SelectValue />

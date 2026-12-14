@@ -2211,6 +2211,8 @@
     "templateCreated": "Project template saved",
     "templateDeleted": "Project template deleted",
     "deleteTemplate": "Delete",
+    "deleteTemplateTitle": "Delete this template?",
+    "deleteTemplateBody": "Delete the {name} template? Projects can no longer be created from it. This cannot be undone.",
     "accessRequestTitle": "{project} is restricted",
     "accessRequestDescription": "Only people listed on this project can open it. Ask a project lead for access below.",
     "accessRequestDialogHint": "A project lead will be notified and can approve you here.",
