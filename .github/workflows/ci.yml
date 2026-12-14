@@ -142,6 +142,17 @@ jobs:
           - 55432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+      rustfs:
+        # The readiness probe requires reachable storage; credentials must
+        # match the RUSTFS_* values passed to the app in the smoke step.
+        image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+        env:
+          RUSTFS_ROOT_USER: ci-rustfs-access-key
+          RUSTFS_ROOT_PASSWORD: ci-rustfs-secret-key-0123456789
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "wget -qO- http://localhost:9000/minio/health/live" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       IMAGE: jira-wiki:ci
       DATABASE_URL: postgres://postgres:dev@localhost:55432/app
@@ -215,6 +226,16 @@ jobs:
           - 55432:5432
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+      rustfs:
+        # Readiness requires reachable storage (see the docker job).
+        image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+        env:
+          RUSTFS_ROOT_USER: dev
+          RUSTFS_ROOT_PASSWORD: dev-secret-change-me
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "wget -qO- http://localhost:9000/minio/health/live" --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       DATABASE_URL: postgres://postgres:dev@localhost:55432/app
       APP_URL: http://localhost:3100
