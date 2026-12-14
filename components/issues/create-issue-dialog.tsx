@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -15,13 +14,14 @@ import type { ActionResult } from "@/lib/action-result";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import { plainEditorJson as toPlainEditorJson } from "@/lib/editor/plain-json";
 import { cn, formatIssueKey } from "@/lib/utils";
-import { clearDraft, type NewIssueDraft, workspaceSlugFromPath } from "./create-issue-draft";
+import { clearDraft, type NewIssueDraft } from "./create-issue-draft";
 import { CreateIssueFields } from "./create-issue-fields";
 import { CreateIssueStagedFiles } from "./create-issue-staged-files";
 import { useIssueRefresh } from "./issue-refresh";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "./pickers/types";
 import { useCreateIssueForm } from "./use-create-issue-form";
 import { useCreateIssueOptions } from "./use-create-issue-options";
+import { useIssueCreatedToast } from "./use-issue-created-toast";
 
 type CreateIssueDialogProps = {
   trigger?: React.ReactNode;
@@ -46,6 +46,8 @@ type CreateIssueDialogProps = {
   defaultType?: string;
   /** "Add child" opens the dialog already parented to this issue. */
   defaultParentId?: string;
+  /** The inline composer's "More options" opens the dialog with the title already typed there. */
+  defaultTitle?: string;
   className?: string;
 };
 
@@ -68,6 +70,7 @@ function CreateIssueDialog({
   defaultSprintId,
   defaultType,
   defaultParentId,
+  defaultTitle,
   className,
 }: CreateIssueDialogProps) {
   const t = useTranslations("issues");
@@ -80,7 +83,7 @@ function CreateIssueDialog({
     low: te("priority.low"),
     lowest: te("priority.lowest"),
   };
-  const router = useRouter();
+  const showCreated = useIssueCreatedToast();
   const refresh = useIssueRefresh();
   const id = React.useId();
   const summaryRef = React.useRef<HTMLInputElement>(null);
@@ -89,7 +92,17 @@ function CreateIssueDialog({
   const [busy, setBusy] = React.useState(false);
   const [key, setKey] = React.useState(projectKey ?? "");
 
-  const form = useCreateIssueForm({ open, onOpenChange, workspaceId, key, defaultType, defaultSprintId, defaultParentId, defaultStatus });
+  const form = useCreateIssueForm({
+    open,
+    onOpenChange,
+    workspaceId,
+    key,
+    defaultType,
+    defaultSprintId,
+    defaultParentId,
+    defaultStatus,
+    defaultTitle,
+  });
   const {
     isOpen,
     changeOpen,
@@ -302,45 +315,6 @@ function CreateIssueDialog({
     setBusy(false);
     refresh();
     showCreated(createdKey);
-  };
-
-  const showCreated = (createdKey: string) => {
-    const slug = workspaceSlugFromPath();
-    const href = slug ? `${window.location.origin}/w/${slug}/issues/${createdKey}` : null;
-    toast.custom(
-      (toastId) => (
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-sm">
-          <span className="font-mono text-xs font-medium">{t("createdKey", { key: createdKey })}</span>
-          <span className="ml-auto flex gap-1.5">
-            {href ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  toast.dismiss(toastId);
-                  router.push(`/w/${slug}/issues/${createdKey}`);
-                }}
-              >
-                {t("open")}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                void navigator.clipboard?.writeText(href ?? createdKey);
-                toast.success(t("linkCopied"));
-              }}
-            >
-              {t("copyLink")}
-            </Button>
-          </span>
-        </div>
-      ),
-      { duration: 6000 },
-    );
   };
 
   const activeProject = options.projects.find((project) => project.key === key);
