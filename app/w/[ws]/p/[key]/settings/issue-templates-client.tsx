@@ -13,6 +13,16 @@ import {
 } from "@/app/actions/issues";
 import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import type { IssuePerson } from "@/components/issues/pickers/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -114,26 +124,43 @@ export function IssueTemplatesClient({
     toast.success(t("recurringCreated"));
   };
 
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [deletingTemplate, setDeletingTemplate] = React.useState<IssueTemplateView | null>(null);
+  const [deletingRule, setDeletingRule] = React.useState<RecurringRuleView | null>(null);
+
   const toggleRecurring = async (rule: RecurringRuleView) => {
-    const result = await recurringRuleAction({ workspaceId, ruleId: rule.id, enabled: !rule.enabled });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
-    }
-    if ("enabled" in result.data) {
-      const enabled = result.data.enabled;
-      setRecurringRows((prev) => prev.map((row) => (row.id === rule.id ? { ...row, enabled } : row)));
+    if (busyId) return;
+    setBusyId(rule.id);
+    try {
+      const result = await recurringRuleAction({ workspaceId, ruleId: rule.id, enabled: !rule.enabled });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      if ("enabled" in result.data) {
+        const enabled = result.data.enabled;
+        setRecurringRows((prev) => prev.map((row) => (row.id === rule.id ? { ...row, enabled } : row)));
+      }
+    } finally {
+      setBusyId(null);
     }
   };
 
   const removeRecurring = async (rule: RecurringRuleView) => {
-    const result = await recurringRuleAction({ workspaceId, ruleId: rule.id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (busyId) return;
+    setBusyId(rule.id);
+    try {
+      const result = await recurringRuleAction({ workspaceId, ruleId: rule.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeletingRule(null);
+      setRecurringRows((prev) => prev.filter((row) => row.id !== rule.id));
+      toast.success(t("recurringDeleted"));
+    } finally {
+      setBusyId(null);
     }
-    setRecurringRows((prev) => prev.filter((row) => row.id !== rule.id));
-    toast.success(t("recurringDeleted"));
   };
 
   React.useEffect(() => setRows(initial), [initial]);
@@ -199,23 +226,36 @@ export function IssueTemplatesClient({
   };
 
   const remove = async (row: IssueTemplateView) => {
-    const result = await deleteIssueTemplateAction({ workspaceId, projectKey, templateId: row.id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (busyId) return;
+    setBusyId(row.id);
+    try {
+      const result = await deleteIssueTemplateAction({ workspaceId, projectKey, templateId: row.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeletingTemplate(null);
+      setRows((prev) => prev.filter((item) => item.id !== row.id));
+      toast.success(t("issueTemplateDeleted"));
+    } finally {
+      setBusyId(null);
     }
-    setRows((prev) => prev.filter((item) => item.id !== row.id));
-    toast.success(t("issueTemplateDeleted"));
   };
 
   const makeDefault = async (row: IssueTemplateView) => {
-    const result = await setDefaultIssueTemplateAction({ workspaceId, projectKey, templateId: row.id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (busyId) return;
+    setBusyId(row.id);
+    try {
+      const result = await setDefaultIssueTemplateAction({ workspaceId, projectKey, templateId: row.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRows((prev) => prev.map((item) => (item.typeId === row.typeId ? { ...item, isDefault: item.id === row.id } : item)));
+      toast.success(t("issueTemplateSaved"));
+    } finally {
+      setBusyId(null);
     }
-    setRows((prev) => prev.map((item) => (item.typeId === row.typeId ? { ...item, isDefault: item.id === row.id } : item)));
-    toast.success(t("issueTemplateSaved"));
   };
 
   return (
@@ -251,15 +291,23 @@ export function IssueTemplatesClient({
                           : t("recurringPaused")}
                         {canManageRecurring ? (
                           <>
-                            <Button type="button" size="sm" variant="ghost" onClick={() => void toggleRecurring(rule)}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={busyId === rule.id}
+                              aria-busy={busyId === rule.id || undefined}
+                              onClick={() => void toggleRecurring(rule)}
+                            >
                               {rule.enabled ? t("pauseRecurring") : t("resumeRecurring")}
                             </Button>
                             <Button
                               type="button"
                               size="sm"
                               variant="ghost"
+                              disabled={busyId === rule.id}
                               className="text-destructive"
-                              onClick={() => void removeRecurring(rule)}
+                              onClick={() => setDeletingRule(rule)}
                             >
                               {t("deleteRecurring")}
                             </Button>
@@ -285,14 +333,28 @@ export function IssueTemplatesClient({
               {canManage ? (
                 <span className="ml-auto flex gap-1.5">
                   {!row.isDefault ? (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => void makeDefault(row)}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={busyId === row.id}
+                      aria-busy={busyId === row.id || undefined}
+                      onClick={() => void makeDefault(row)}
+                    >
                       {t("issueTemplateSetDefault")}
                     </Button>
                   ) : null}
                   <Button type="button" size="sm" variant="ghost" onClick={() => openEdit(row)}>
                     {t("editIssueTemplate")}
                   </Button>
-                  <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(row)}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busyId === row.id}
+                    className="text-destructive"
+                    onClick={() => setDeletingTemplate(row)}
+                  >
                     {t("deleteIssueTemplate")}
                   </Button>
                 </span>
@@ -390,14 +452,78 @@ export function IssueTemplatesClient({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={repeatFor !== null} onOpenChange={(next) => !next && setRepeatFor(null)}>
+      <AlertDialog
+        open={deletingTemplate !== null}
+        onOpenChange={(open) => {
+          if (!open && busyId) return;
+          if (!open) setDeletingTemplate(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteIssueTemplateTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteIssueTemplateBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyId !== null}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busyId !== null}
+              aria-busy={busyId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingTemplate) void remove(deletingTemplate);
+              }}
+            >
+              {t("deleteIssueTemplate")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deletingRule !== null}
+        onOpenChange={(open) => {
+          if (!open && busyId) return;
+          if (!open) setDeletingRule(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteRecurringTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteRecurringBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyId !== null}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busyId !== null}
+              aria-busy={busyId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingRule) void removeRecurring(deletingRule);
+              }}
+            >
+              {t("deleteRecurring")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={repeatFor !== null}
+        onOpenChange={(next) => {
+          if (!next && repeatBusy) return;
+          if (!next) setRepeatFor(null);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{repeatFor ? t("repeatTemplateFor", { name: repeatFor.name }) : t("repeatTemplate")}</DialogTitle>
           </DialogHeader>
           <ScheduleInput value={schedule} onChange={setSchedule} disabled={repeatBusy} />
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setRepeatFor(null)}>
+            <Button type="button" variant="secondary" disabled={repeatBusy} onClick={() => setRepeatFor(null)}>
               {t("cancel")}
             </Button>
             <Button type="button" disabled={repeatBusy} onClick={() => void submitRepeat()}>

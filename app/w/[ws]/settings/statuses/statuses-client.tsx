@@ -59,21 +59,26 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
 
   const create = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const result = await createStatusAction({ slug, name: trimmed, category, color });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (!trimmed || busy) return;
+    setBusy(true);
+    try {
+      const result = await createStatusAction({ slug, name: trimmed, category, color });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
+      setName("");
+      toast.success(t("statusCreated"));
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
-    setName("");
-    toast.success(t("statusCreated"));
   };
 
-  const saveField = (row: StatusView, patch: { name?: string; category?: StatusCategory; color?: StatusColor }) => {
-    void run(() => updateStatusAction({ slug, statusId: row.id, ...patch }), t("statusSaved")).then((ok) => {
-      if (ok) replace({ ...row, ...patch });
-    });
+  const saveField = async (row: StatusView, patch: { name?: string; category?: StatusCategory; color?: StatusColor }): Promise<boolean> => {
+    const ok = await run(() => updateStatusAction({ slug, statusId: row.id, ...patch }), t("statusSaved"));
+    if (ok) replace({ ...row, ...patch });
+    return ok;
   };
 
   const move = (index: number, direction: -1 | 1) => {
@@ -109,9 +114,13 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
         defaultValue={row.name}
         disabled={!canManage || busy || row.archived}
         className="h-8 w-44"
-        onBlur={(event) => {
-          const value = event.target.value.trim();
-          if (value && value !== row.name) saveField(row, { name: value });
+        onBlur={async (event) => {
+          const input = event.currentTarget;
+          const value = input.value.trim();
+          if (value && value !== row.name) {
+            const saved = await saveField(row, { name: value });
+            if (!saved) input.value = row.name;
+          }
         }}
       />
       <Select

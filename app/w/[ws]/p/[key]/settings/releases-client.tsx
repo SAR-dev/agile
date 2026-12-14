@@ -51,32 +51,37 @@ export function ReleasesClient({
 
   const create = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const result = await createReleaseAction({
-      workspaceId,
-      projectKey,
-      name: trimmed,
-      ...(startDate ? { startDate } : {}),
-      ...(releaseDate ? { releaseDate } : {}),
-    });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (!trimmed || busy) return;
+    setBusy(true);
+    try {
+      const result = await createReleaseAction({
+        workspaceId,
+        projectKey,
+        name: trimmed,
+        ...(startDate ? { startDate } : {}),
+        ...(releaseDate ? { releaseDate } : {}),
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setRows((prev) => [...prev, result.data]);
+      setName("");
+      setStartDate("");
+      setReleaseDate("");
+      toast.success(t("releaseCreated"));
+    } finally {
+      setBusy(false);
     }
-    setRows((prev) => [...prev, result.data]);
-    setName("");
-    setStartDate("");
-    setReleaseDate("");
-    toast.success(t("releaseCreated"));
   };
 
-  const saveField = (
+  const saveField = async (
     row: ReleaseView,
     patch: { name?: string; state?: ReleaseState; startDate?: string | null; releaseDate?: string | null },
-  ) => {
-    void run(() => updateReleaseAction({ workspaceId, projectKey, releaseId: row.id, ...patch }), t("releaseSaved")).then((ok) => {
-      if (ok) replace({ ...row, ...patch });
-    });
+  ): Promise<boolean> => {
+    const ok = await run(() => updateReleaseAction({ workspaceId, projectKey, releaseId: row.id, ...patch }), t("releaseSaved"));
+    if (ok) replace({ ...row, ...patch });
+    return ok;
   };
 
   const toggleArchive = (row: ReleaseView) => {
@@ -101,9 +106,13 @@ export function ReleasesClient({
               defaultValue={row.name}
               disabled={!canManage || busy}
               className="h-8 w-44"
-              onBlur={(event) => {
-                const value = event.target.value.trim();
-                if (value && value !== row.name) saveField(row, { name: value });
+              onBlur={async (event) => {
+                const input = event.currentTarget;
+                const value = input.value.trim();
+                if (value && value !== row.name) {
+                  const saved = await saveField(row, { name: value });
+                  if (!saved) input.value = row.name;
+                }
               }}
             />
             <Select
@@ -128,9 +137,13 @@ export function ReleasesClient({
               defaultValue={row.startDate ?? ""}
               disabled={!canManage || busy}
               className="h-8 w-40"
-              onBlur={(event) => {
-                const value = event.target.value || null;
-                if (value !== row.startDate) saveField(row, { startDate: value });
+              onBlur={async (event) => {
+                const input = event.currentTarget;
+                const value = input.value || null;
+                if (value !== row.startDate) {
+                  const saved = await saveField(row, { startDate: value });
+                  if (!saved) input.value = row.startDate ?? "";
+                }
               }}
             />
             <Input
@@ -139,9 +152,13 @@ export function ReleasesClient({
               defaultValue={row.releaseDate ?? ""}
               disabled={!canManage || busy}
               className="h-8 w-40"
-              onBlur={(event) => {
-                const value = event.target.value || null;
-                if (value !== row.releaseDate) saveField(row, { releaseDate: value });
+              onBlur={async (event) => {
+                const input = event.currentTarget;
+                const value = input.value || null;
+                if (value !== row.releaseDate) {
+                  const saved = await saveField(row, { releaseDate: value });
+                  if (!saved) input.value = row.releaseDate ?? "";
+                }
               }}
             />
             {canManage ? (

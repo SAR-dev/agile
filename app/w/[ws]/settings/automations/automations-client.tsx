@@ -7,6 +7,16 @@ import * as React from "react";
 import { toast } from "sonner";
 import { createRuleAction, deleteRuleAction, dryRunAction, updateRuleAction } from "@/app/actions/automations";
 import { type ActionRow, ConditionBuilder, type ConditionOperator, type ConditionRow } from "@/components/automations/condition-builder";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -199,18 +209,34 @@ export function AutomationsClient({
     setDryResult(result.data);
   };
 
-  const toggleEnabled = (row: RuleView, enabled: boolean) => {
-    void updateRuleAction({ slug, id: row.id, enabled }).then((result) => {
+  const [deletingRow, setDeletingRow] = React.useState<RuleView | null>(null);
+
+  const toggleEnabled = async (row: RuleView, enabled: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await updateRuleAction({ slug, id: row.id, enabled });
       if (result.ok) setRows((prev) => prev.map((item) => (item.id === row.id ? result.data : item)));
       else toast.error(result.error.message);
-    });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const remove = (row: RuleView) => {
-    void deleteRuleAction({ slug, id: row.id }).then((result) => {
-      if (result.ok) setRows((prev) => prev.filter((item) => item.id !== row.id));
-      else toast.error(result.error.message);
-    });
+  const remove = async (row: RuleView) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await deleteRuleAction({ slug, id: row.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeletingRow(null);
+      setRows((prev) => prev.filter((item) => item.id !== row.id));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const fieldOptions = [
@@ -289,7 +315,14 @@ export function AutomationsClient({
                   {t("ruleEnabled")}
                 </Label>
                 {canManage ? (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => remove(row)} className="text-destructive">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => setDeletingRow(row)}
+                    className="text-destructive"
+                  >
                     {t("deleteRule")}
                   </Button>
                 ) : null}
@@ -391,6 +424,35 @@ export function AutomationsClient({
           )}
         </section>
       ) : null}
+
+      <AlertDialog
+        open={deletingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          if (!open) setDeletingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deleteRuleTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("deleteRuleBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deletingRow) void remove(deletingRow);
+              }}
+            >
+              {t("deleteRule")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

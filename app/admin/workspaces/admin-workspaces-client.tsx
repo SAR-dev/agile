@@ -59,14 +59,27 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
   const [createPending, startCreate] = useTransition();
   const { run, pending } = useAdminAction();
 
+  const [createErrors, setCreateErrors] = useState<Record<string, string>>({});
+
   function submitCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (createPending) return;
     startCreate(async () => {
       const result = await adminCreateWorkspaceAction({ name: wsName, ownerEmail, ownerName });
       if (!result.ok) {
-        toast.error(result.error.message);
+        const fields = result.error.fields ?? {};
+        setCreateErrors(fields);
+        if (Object.keys(fields).length === 0) {
+          toast.error(result.error.message);
+        } else {
+          setTimeout(() => {
+            const firstId = fields.name ? "ws-name" : fields.ownerEmail ? "ws-owner-email" : "ws-owner-name";
+            document.getElementById(firstId)?.focus();
+          }, 0);
+        }
         return;
       }
+      setCreateErrors({});
       setCreated(result.data);
       setWsName("");
       setOwnerEmail("");
@@ -274,6 +287,7 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
       <Dialog
         open={createOpen}
         onOpenChange={(open) => {
+          if (!open && createPending) return;
           setCreateOpen(open);
           if (!open) setCreated(null);
         }}
@@ -309,7 +323,22 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                 <Label htmlFor="ws-name" className="text-xs font-medium">
                   {t("workspaceName")}
                 </Label>
-                <Input id="ws-name" value={wsName} onChange={(event) => setWsName(event.target.value)} maxLength={80} required />
+                <Input
+                  id="ws-name"
+                  value={wsName}
+                  disabled={createPending}
+                  aria-invalid={createErrors.name ? true : undefined}
+                  aria-describedby={createErrors.name ? "ws-name-error" : undefined}
+                  onChange={(event) => {
+                    setWsName(event.target.value);
+                    setCreateErrors((prev) => ({ ...prev, name: "" }));
+                  }}
+                  maxLength={80}
+                  required
+                />
+                <p id="ws-name-error" role={createErrors.name ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                  {createErrors.name ?? ""}
+                </p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="ws-owner-email" className="text-xs font-medium">
@@ -319,9 +348,22 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                   id="ws-owner-email"
                   type="email"
                   value={ownerEmail}
-                  onChange={(event) => setOwnerEmail(event.target.value)}
+                  disabled={createPending}
+                  aria-invalid={createErrors.ownerEmail ? true : undefined}
+                  aria-describedby={createErrors.ownerEmail ? "ws-owner-email-error" : undefined}
+                  onChange={(event) => {
+                    setOwnerEmail(event.target.value);
+                    setCreateErrors((prev) => ({ ...prev, ownerEmail: "" }));
+                  }}
                   required
                 />
+                <p
+                  id="ws-owner-email-error"
+                  role={createErrors.ownerEmail ? "alert" : undefined}
+                  className="min-h-4 text-xs text-destructive"
+                >
+                  {createErrors.ownerEmail ?? ""}
+                </p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="ws-owner-name" className="text-xs font-medium">
@@ -330,16 +372,29 @@ export function AdminWorkspacesClient({ workspaces }: { workspaces: Row[] }) {
                 <Input
                   id="ws-owner-name"
                   value={ownerName}
-                  onChange={(event) => setOwnerName(event.target.value)}
+                  disabled={createPending}
+                  aria-invalid={createErrors.ownerName ? true : undefined}
+                  aria-describedby={createErrors.ownerName ? "ws-owner-name-error" : undefined}
+                  onChange={(event) => {
+                    setOwnerName(event.target.value);
+                    setCreateErrors((prev) => ({ ...prev, ownerName: "" }));
+                  }}
                   maxLength={80}
                   required
                 />
+                <p
+                  id="ws-owner-name-error"
+                  role={createErrors.ownerName ? "alert" : undefined}
+                  className="min-h-4 text-xs text-destructive"
+                >
+                  {createErrors.ownerName ?? ""}
+                </p>
               </div>
               <DialogFooter>
-                <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
+                <Button type="button" variant="secondary" disabled={createPending} onClick={() => setCreateOpen(false)}>
                   {t("cancel")}
                 </Button>
-                <Button type="submit" disabled={createPending}>
+                <Button type="submit" disabled={createPending} aria-busy={createPending || undefined}>
                   {t("createWorkspaceSubmit")}
                 </Button>
               </DialogFooter>

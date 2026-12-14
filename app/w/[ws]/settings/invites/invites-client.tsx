@@ -46,38 +46,41 @@ export function InvitesClient({
   const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly PendingInvite[]>(pending);
 
+  // The dialog owns the success toast; this only mirrors rows on success
+  // and reports the error result back to it.
   const sendInvites = async (emails: string[], role: "owner" | "member") => {
     const result = await inviteMembersAction({ slug, emails, role });
+    if (result.ok) {
+      setRows((current) => [
+        ...result.data.map((invite) => ({
+          id: invite.id,
+          email: invite.email,
+          role: invite.role,
+          invitedAt: t("justNow"),
+        })),
+        ...current,
+      ]);
+    }
+    return result;
+  };
+
+  const resend = async (id: string): Promise<boolean> => {
+    const result = await resendInviteAction({ id });
     if (!result.ok) {
       toast.error(result.error.message);
-      return;
+      return false;
     }
-    setRows((current) => [
-      ...result.data.map((invite) => ({
-        id: invite.id,
-        email: invite.email,
-        role: invite.role,
-        invitedAt: t("justNow"),
-      })),
-      ...current,
-    ]);
-    toast.success(t("sentInvitations", { count: result.data.length }));
+    return true;
   };
 
-  const resend = async (id: string) => {
-    const result = await resendInviteAction({ id });
-    if (!result.ok) toast.error(result.error.message);
-    else toast.success(t("invitationResent"));
-  };
-
-  const revoke = async (id: string) => {
+  const revoke = async (id: string): Promise<boolean> => {
     const result = await revokeInviteAction({ id });
     if (!result.ok) {
       toast.error(result.error.message);
-      return;
+      return false;
     }
     setRows((current) => current.filter((row) => row.id !== id));
-    toast.success(t("invitationRevoked"));
+    return true;
   };
 
   return (

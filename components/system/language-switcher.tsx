@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useOptimistic, useTransition } from "react";
+import { toast } from "sonner";
 import { setLocaleCookieAction } from "@/app/actions/locale";
 import { locales } from "@/i18n/config";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,10 @@ export function LanguageSwitcher() {
     startTransition(async () => {
       setSelected(value);
       const result = await setLocaleCookieAction({ locale: value });
-      if (!result.ok) return;
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
       document.documentElement.lang = value;
       router.refresh();
     });

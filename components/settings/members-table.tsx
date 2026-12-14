@@ -3,6 +3,16 @@
 import { Trash2, TriangleAlert, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
@@ -39,8 +49,8 @@ export function MembersTable({
   onBulkAdd,
 }: {
   members?: readonly Member[];
-  onRoleChange?: (id: string, role: MemberRole) => void;
-  onRemove?: (id: string) => void;
+  onRoleChange?: (id: string, role: MemberRole) => unknown;
+  onRemove?: (id: string) => unknown;
   /** Rendered inside the card under the rows, e.g. `Pagination`. */
   footer?: React.ReactNode;
   /** Wave 0 extension: extra lead-role holders for a lead to review (E1). */
@@ -55,15 +65,31 @@ export function MembersTable({
   const roles: MemberRole[] = ["owner", "member"];
   const roleLabel = (role: MemberRole) => (role === "owner" ? e("workspaceRole.owner") : e("workspaceRole.member"));
 
-  const changeRole = (id: string, value: string) => {
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [removingMember, setRemovingMember] = React.useState<Member | null>(null);
+
+  const changeRole = async (id: string, value: string) => {
+    if (busyId) return;
     const role: MemberRole = value === "owner" ? "owner" : "member";
     setRows((current) => current.map((row) => (row.id === id ? { ...row, role } : row)));
-    onRoleChange?.(id, role);
+    setBusyId(id);
+    try {
+      await onRoleChange?.(id, role);
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const remove = (id: string) => {
-    setRows((current) => current.filter((row) => row.id !== id));
-    onRemove?.(id);
+  const remove = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      await onRemove?.(id);
+      setRows((current) => current.filter((row) => row.id !== id));
+      setRemovingMember(null);
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -121,7 +147,7 @@ export function MembersTable({
                 </span>
               </TableCell>
               <TableCell className="w-32">
-                <Select value={member.role} onValueChange={(value) => changeRole(member.id, value)}>
+                <Select value={member.role} disabled={busyId === member.id} onValueChange={(value) => void changeRole(member.id, value)}>
                   <SelectTrigger id={`member-role-${member.id}`} aria-label={t("roleFor", { name: member.name })} className="w-28">
                     <SelectValue />
                   </SelectTrigger>
@@ -139,8 +165,10 @@ export function MembersTable({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  disabled={busyId === member.id}
+                  aria-busy={busyId === member.id || undefined}
                   aria-label={t("removeMember", { name: member.name })}
-                  onClick={() => remove(member.id)}
+                  onClick={() => setRemovingMember(member)}
                 >
                   <Trash2 className="size-4" />
                 </Button>
@@ -150,6 +178,35 @@ export function MembersTable({
         </TableBody>
       </Table>
       {footer}
+
+      <AlertDialog
+        open={removingMember !== null}
+        onOpenChange={(open) => {
+          if (!open && busyId) return;
+          if (!open) setRemovingMember(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("removeMemberTitle", { name: removingMember?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("removeMemberBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyId !== null}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busyId !== null}
+              aria-busy={busyId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (removingMember) void remove(removingMember.id);
+              }}
+            >
+              {t("removeMember", { name: removingMember?.name ?? "" })}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

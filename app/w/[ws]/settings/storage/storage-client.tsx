@@ -39,6 +39,7 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
   const t = useTranslations("workspace");
   const [rows, setRows] = React.useState<readonly ManageFile[]>(files);
   const [confirmId, setConfirmId] = React.useState<string | null>(null);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
 
   const visible = React.useMemo(() => {
@@ -49,15 +50,21 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
   const paging = usePagination(visible, PAGE_SIZE);
 
   const remove = async (id: string) => {
+    if (deletingId) return;
     const file = rows.find((row) => row.id === id);
-    const result = await deleteAttachmentAction({ attachmentId: id });
-    setConfirmId(null);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    setDeletingId(id);
+    try {
+      const result = await deleteAttachmentAction({ attachmentId: id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setConfirmId(null);
+      setRows((current) => current.filter((row) => row.id !== id));
+      toast.success(t("fileDeleted", { name: file?.name ?? t("file") }));
+    } finally {
+      setDeletingId(null);
     }
-    setRows((current) => current.filter((row) => row.id !== id));
-    toast.success(t("fileDeleted", { name: file?.name ?? t("file") }));
   };
 
   return (
@@ -112,12 +119,19 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
                         <ExternalLink className="size-4" />
                       </Link>
                     </Button>
-                    <AlertDialog open={confirmId === file.id} onOpenChange={(open) => setConfirmId(open ? file.id : null)}>
+                    <AlertDialog
+                      open={confirmId === file.id}
+                      onOpenChange={(open) => {
+                        if (!open && deletingId === file.id) return;
+                        setConfirmId(open ? file.id : null);
+                      }}
+                    >
                       <AlertDialogTrigger asChild>
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
+                          disabled={deletingId === file.id}
                           aria-label={t("deleteFile", { name: file.name })}
                           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         >
@@ -130,10 +144,15 @@ export function StorageFilesTable({ files }: { files: readonly ManageFile[] }) {
                           <AlertDialogDescription>{t("deleteFileDescription", { parent: file.attachedTo })}</AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                          <AlertDialogCancel disabled={deletingId === file.id}>{t("cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                            onClick={() => remove(file.id)}
+                            disabled={deletingId === file.id}
+                            aria-busy={deletingId === file.id || undefined}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              void remove(file.id);
+                            }}
                           >
                             {t("delete")}
                           </AlertDialogAction>

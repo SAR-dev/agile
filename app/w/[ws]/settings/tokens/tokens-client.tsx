@@ -5,6 +5,16 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { createTokenAction, revokeTokenAction } from "@/app/actions/api";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -46,17 +56,23 @@ export function TokensClient({ slug, initial, canManage }: { slug: string; initi
     toast.success(t("tokenCreatedToast"));
   };
 
-  const revoke = (row: ApiTokenView) => {
+  const [revokingRow, setRevokingRow] = React.useState<ApiTokenView | null>(null);
+
+  const revoke = async (row: ApiTokenView) => {
+    if (busy) return;
     setBusy(true);
-    void revokeTokenAction({ slug, id: row.id }).then((result) => {
-      setBusy(false);
+    try {
+      const result = await revokeTokenAction({ slug, id: row.id });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
+      setRevokingRow(null);
       setRows((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
       toast.success(t("tokenRevoked"));
-    });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -102,7 +118,7 @@ export function TokensClient({ slug, initial, canManage }: { slug: string; initi
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  onClick={() => revoke(row)}
+                  onClick={() => setRevokingRow(row)}
                   className="ml-auto text-destructive"
                 >
                   {t("revokeToken")}
@@ -149,6 +165,35 @@ export function TokensClient({ slug, initial, canManage }: { slug: string; initi
           </form>
         ) : null}
       </section>
+
+      <AlertDialog
+        open={revokingRow !== null}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          if (!open) setRevokingRow(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("revokeTokenTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("revokeTokenBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (revokingRow) void revoke(revokingRow);
+              }}
+            >
+              {t("revokeToken")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
