@@ -1185,6 +1185,7 @@
     "imageTestTitle": "Test a policy",
     "imageTestHint": "Runs the selected context's current settings, including unsaved changes, against a sample image. Nothing is stored.",
     "imageTestRun": "Run test",
+    "imageTestFailed": "The test image could not be processed",
     "imageTestBefore": "Original",
     "imageTestAfter": "Processed",
     "imageTestUnchanged": "Unchanged — processing is off, the type is skipped, or nothing smaller came out",

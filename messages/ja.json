@@ -1185,6 +1185,7 @@
     "imageTestTitle": "ポリシーをテスト",
     "imageTestHint": "選択中のコンテキストの現在設定（未保存の変更を含む）でサンプル画像を処理します。保存されません。",
     "imageTestRun": "テストを実行",
+    "imageTestFailed": "テスト画像を処理できませんでした",
     "imageTestBefore": "元画像",
     "imageTestAfter": "処理後",
     "imageTestUnchanged": "変更なし — 処理がオフ、対象外の形式、または小さくなりませんでした",
