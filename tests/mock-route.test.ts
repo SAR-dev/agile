@@ -24,6 +24,11 @@ describe("GET /api/mock/[...path]", () => {
     expect(await data(["workspaces", "demo", "projects"])).toBeInstanceOf(Array);
     expect(await data(["workspaces", "demo", "issues"], "?project=DEMO")).toBeInstanceOf(Array);
     expect(await data(["workspaces", "demo", "issue", "ENG-42"])).toMatchObject({ number: 42 });
+    expect(await data(["workspaces", "demo", "issue", "ENG-42", "comments"])).toMatchObject({ hasMore: true, roots: expect.any(Array) });
+    expect(await data(["workspaces", "demo", "issue", "ENG-42", "comments", "c-eng42-23", "replies"])).toMatchObject({
+      replies: expect.any(Array),
+      hasMore: false,
+    });
     expect(await data(["workspaces", "demo", "spaces"])).toBeInstanceOf(Array);
     expect(await data(["workspaces", "demo", "pages", "DOCS"])).toBeInstanceOf(Array);
     expect(await data(["workspaces", "demo", "notifications"])).toBeInstanceOf(Array);
@@ -51,6 +56,14 @@ describe("GET /api/mock/[...path]", () => {
     expect(await data(["workspaces", "demo", "sessions"])).toBeInstanceOf(Array);
     expect(await data(["workspaces", "demo", "storage"])).toMatchObject({ usedBytes: expect.any(Number) });
     expect(await data(["invites", "invite-demo-token"])).toMatchObject({ token: "invite-demo-token" });
+  });
+
+  it("404s unknown comment workspaces, issues and roots, and falls back on a bad cursor", async () => {
+    expect((await get(["workspaces", "missing", "issue", "ENG-42", "comments"])).status).toBe(404);
+    expect((await get(["workspaces", "demo", "issue", "ENG-999", "comments"])).status).toBe(404);
+    expect((await get(["workspaces", "demo", "issue", "ENG-42", "comments", "unknown", "replies"])).status).toBe(404);
+    expect((await get(["workspaces", "demo", "issue", "ENG-42", "comments"], "?cursor=tampered")).body).toMatchObject({ ok: true });
+    expect(await data(["workspaces", "demo", "issue", "ENG-43", "comments"])).toMatchObject({ roots: [], hasMore: false });
   });
 
   it("applies the demo aliases to projects, issues and spaces", async () => {

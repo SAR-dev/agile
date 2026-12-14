@@ -98,7 +98,7 @@ test("E4/E5: comments support reply, edit, delete, reaction and mention notifica
   await expect(page.getByText(`${comment} edited`)).toBeVisible();
 
   await page.getByRole("button", { name: "React to comment" }).first().click();
-  await page.locator('[role="menuitem"]').first().click();
+  await page.getByRole("button", { name: "React with 👍" }).first().click();
   const chip = item.locator('button[aria-pressed="true"]');
   await expect(chip).toBeVisible();
   await expect(chip).toContainText("1");

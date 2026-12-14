@@ -8,7 +8,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 /** Seed roots (and one threaded root) on DEMO-2 directly; returns cleanup SQL ids. */
-async function seedThreads(marker: string): Promise<{ issueId: string; cleanupIds: string[] }> {
+async function seedThreads(marker: string): Promise<{ issueId: string; cleanupIds: string[]; threadedId: string; firstReplyId: string }> {
   const client = new Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
@@ -21,6 +21,7 @@ async function seedThreads(marker: string): Promise<{ issueId: string; cleanupId
     const cleanupIds: string[] = [];
     const base = Date.now();
     let threadedId = "";
+    let firstReplyId = "";
     for (let i = 0; i < 25; i += 1) {
       const inserted = await client.query<{ id: string }>(
         "INSERT INTO comments (issue_id, author_id, body_text, body_json, created_at) VALUES ($1,$2,$3,'{}'::jsonb,$4) RETURNING id",
@@ -36,9 +37,12 @@ async function seedThreads(marker: string): Promise<{ issueId: string; cleanupId
         "INSERT INTO comments (issue_id, author_id, parent_comment_id, body_text, body_json, created_at) VALUES ($1,$2,$3,$4,'{}'::jsonb,$5) RETURNING id",
         [issueId, authorId, threadedId, `${marker} reply ${i}`, new Date(base + (100 + i) * 1000)],
       );
-      if (inserted.rows[0]) cleanupIds.push(inserted.rows[0].id);
+      if (inserted.rows[0]) {
+        cleanupIds.push(inserted.rows[0].id);
+        if (i === 0) firstReplyId = inserted.rows[0].id;
+      }
     }
-    return { issueId, cleanupIds };
+    return { issueId, cleanupIds, threadedId, firstReplyId };
   } finally {
     await client.end();
   }
@@ -72,6 +76,20 @@ test("older comments load on demand and long threads collapse replies", async ({
 
     await page.getByRole("button", { name: "Show older comments" }).click();
     await expect(page.getByText(`${marker} root 0`)).toBeVisible();
+  } finally {
+    await cleanupThreads(cleanupIds);
+  }
+});
+
+test("a permalink reveals an older reply in a long thread", async ({ page }) => {
+  const marker = `deep-${Date.now()}`;
+  const { cleanupIds, firstReplyId } = await seedThreads(marker);
+  try {
+    await page.goto(`/w/demo/issues/DEMO-2?comment=${firstReplyId}#comment-${firstReplyId}`);
+    const target = page.locator(`#comment-${firstReplyId}`);
+    await expect(target).toBeVisible();
+    await expect(target).toHaveClass(/ring-2/);
+    await expect(page.getByText(`${marker} root 24`)).toBeVisible();
   } finally {
     await cleanupThreads(cleanupIds);
   }

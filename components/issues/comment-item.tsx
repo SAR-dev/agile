@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
-import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/input";
@@ -13,6 +12,7 @@ import { formatDateTime } from "@/lib/format/date";
 import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import { cn } from "@/lib/utils";
 import { CommentComposer } from "./comment-composer";
+import { useCommentMutation } from "./comment-mutation-context";
 import { DeleteConfirm, InlineError, ReactionChip, ReactionEmojiPicker, SmallButton, ToolButton } from "./comment-primitives";
 import type { MentionMember } from "./mention-popover";
 
@@ -40,7 +40,11 @@ type CommentItemProps = {
   repliesExpanded?: boolean;
   repliesLoading?: boolean;
   onToggleReplies?: (rootId: string) => void;
+  /** Root-only: fetch the next page of older replies. */
+  onLoadOlderReplies?: (rootId: string) => void;
   onReplyCreated?: (rootId: string, node: CommentData) => void;
+  /** Permalink target to highlight (root or reply). */
+  highlightCommentId?: string | null;
   className?: string;
 };
 
@@ -106,13 +110,15 @@ function CommentItem({
   repliesExpanded = false,
   repliesLoading = false,
   onToggleReplies,
+  onLoadOlderReplies,
   onReplyCreated,
+  highlightCommentId = null,
   className,
 }: CommentItemProps) {
   const t = useTranslations("issues");
   const terr = useTranslations("errors");
   const locale = useLocale();
-  const refresh = useIssueRefresh();
+  const mutation = useCommentMutation();
   const [body, setBody] = React.useState(comment.body);
   const [removed, setRemoved] = React.useState(false);
   const [edited, setEdited] = React.useState(false);
@@ -155,7 +161,7 @@ function CommentItem({
     setEdited(true);
     setEditOpen(false);
     toast.success(t("commentUpdated"));
-    refresh();
+    mutation?.applyNode(result.data);
   };
   const remove = async () => {
     if (busy) return;
@@ -174,15 +180,18 @@ function CommentItem({
       }
       setConfirmOpen(false);
       setRemoved(true);
+      mutation?.markDeleted(comment.id);
       toast.success(t("commentDeletedToast"));
-      refresh();
     } finally {
       setBusy(false);
     }
   };
   const copyLink = async () => {
     try {
-      const url = `${window.location.origin}${window.location.pathname}?comment=${comment.id}#comment-${comment.id}`;
+      // Canonical issue URL: the same toolbar renders inside the side sheet,
+      // where `location.pathname` is the board/backlog, not the issue page.
+      const slug = window.location.pathname.split("/")[2] ?? "";
+      const url = `${window.location.origin}/w/${slug}/issues/${issueKey ?? ""}?comment=${comment.id}#comment-${comment.id}`;
       await navigator.clipboard.writeText(url);
       toast.success(t("commentLinkCopied"));
     } catch {
@@ -200,7 +209,7 @@ function CommentItem({
         toast.error(result.error.message);
         return;
       }
-      refresh();
+      mutation?.applyNode(result.data);
     } finally {
       setBusy(false);
     }
@@ -212,6 +221,7 @@ function CommentItem({
       data-slot="comment-item"
       className={cn(
         "group relative flex scroll-mt-20 gap-2 rounded-md border-b border-border py-3 last:border-b-0 target:ring-2 target:ring-ring/40",
+        comment.id === highlightCommentId && "ring-2 ring-ring/40",
         className,
       )}
     >
@@ -284,24 +294,52 @@ function CommentItem({
               const total = comment.replyCount ?? loaded.length;
               const visible = repliesExpanded ? loaded : loaded.slice(-2);
               const hiddenCount = total - visible.length;
+              const hasOlder = Boolean(comment.repliesNextCursor);
+              const linkClass = "text-xs text-primary underline-offset-2 hover:underline disabled:opacity-60";
+              const showControls = (hiddenCount > 0 && !repliesExpanded) || (repliesExpanded && (hasOlder || loaded.length > 2));
               return (
                 <>
-                  {hiddenCount > 0 || (repliesExpanded && loaded.length > 2) ? (
-                    <button
-                      type="button"
-                      disabled={repliesLoading}
-                      aria-busy={repliesLoading || undefined}
-                      aria-expanded={repliesExpanded}
-                      className="self-start text-xs text-primary underline-offset-2 hover:underline disabled:opacity-60"
-                      onClick={() => onToggleReplies?.(comment.id)}
-                    >
-                      {repliesExpanded ? t("showFewerReplies") : t("viewAllReplies", { count: total })}
-                    </button>
+                  {showControls ? (
+                    <div className="flex items-center gap-3">
+                      {hiddenCount > 0 && !repliesExpanded ? (
+                        <button
+                          type="button"
+                          disabled={repliesLoading}
+                          aria-busy={repliesLoading || undefined}
+                          aria-expanded={false}
+                          className={linkClass}
+                          onClick={() => onToggleReplies?.(comment.id)}
+                        >
+                          {t("viewAllReplies", { count: total })}
+                        </button>
+                      ) : null}
+                      {repliesExpanded && hasOlder ? (
+                        <button
+                          type="button"
+                          disabled={repliesLoading}
+                          aria-busy={repliesLoading || undefined}
+                          className={linkClass}
+                          onClick={() => onLoadOlderReplies?.(comment.id)}
+                        >
+                          {t("showOlderReplies")}
+                        </button>
+                      ) : null}
+                      {repliesExpanded && loaded.length > 2 ? (
+                        <button type="button" aria-expanded className={linkClass} onClick={() => onToggleReplies?.(comment.id)}>
+                          {t("showFewerReplies")}
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null}
                   {visible.map((reply) => {
                     const gone = Boolean(reply.deleted || reply.deletedAt);
                     return (
-                      <div key={reply.id} id={`comment-${reply.id}`} data-slot="comment-reply" className="flex scroll-mt-20 gap-2">
+                      <div
+                        key={reply.id}
+                        id={`comment-${reply.id}`}
+                        data-slot="comment-reply"
+                        className={cn("flex scroll-mt-20 gap-2 rounded-md", reply.id === highlightCommentId && "ring-2 ring-ring/40")}
+                      >
                         <UserAvatar id={reply.author.id} name={reply.author.name} src={reply.author.avatarUrl} className="size-5" />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline gap-2">

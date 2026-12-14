@@ -68,6 +68,8 @@ export type IssueViewData = {
     canModerate: boolean;
     /** Cursor for loading older root threads, when more exist. */
     nextCursor: string | null;
+    /** Resolved `?comment=` permalink target to expand and scroll to. */
+    focus?: import("@/lib/comments/read-model").CommentFocus | null;
   };
   breadcrumb: string[];
 };
@@ -123,6 +125,7 @@ export async function getIssueViewData(
       roots: [],
       nextCursor: null,
       hasMore: false,
+      focus: null,
     }),
     soft("attachments", listAttachmentsForIssue(ctx, issue.id), []),
     soft("backlinks", issueBacklinks(ctx, workspace.id, issue.id), [] as PageBacklinkView[]),
@@ -179,6 +182,7 @@ export async function getIssueViewData(
     discussion: {
       comments: threadComments,
       nextCursor: comments.nextCursor,
+      focus: comments.focus,
       members: members.map(({ id, name, email }) => ({ id, name, email })),
       viewerId: ctx.userId,
       canModerate: workspace.role === "owner",

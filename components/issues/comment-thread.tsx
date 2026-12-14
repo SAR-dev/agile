@@ -7,11 +7,14 @@ import { listCommentsPageAction, listRepliesPageAction } from "@/app/actions/com
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { CommentData } from "@/lib/comments/types";
+import type { CommentNode } from "@/lib/comments/read-model";
+import { commentDataFrom } from "@/lib/comments/to-data";
+import type { CommentData, CommentFocus } from "@/lib/comments/types";
 import { cn } from "@/lib/utils";
 import { type ActivityEvent, ActivityLog } from "./activity-log";
 import { CommentComposer } from "./comment-composer";
 import { CommentItem } from "./comment-item";
+import { CommentMutationContext } from "./comment-mutation-context";
 import type { MentionMember } from "./mention-popover";
 
 type CommentThreadProps = {
@@ -25,8 +28,14 @@ type CommentThreadProps = {
   reactionEmojis?: readonly string[];
   /** Cursor for loading older root threads beyond the initial page. */
   nextCursor?: string | null;
+  /** Resolved `?comment=` permalink target to reveal on load. */
+  focus?: CommentFocus | null;
   className?: string;
 };
+
+function byCreatedAt(a: CommentData, b: CommentData): number {
+  return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+}
 
 /** Prefer the copy with more replies loaded (expanded threads survive refreshes). */
 function mergeRoot(local: CommentData, server: CommentData): CommentData {
@@ -35,14 +44,15 @@ function mergeRoot(local: CommentData, server: CommentData): CommentData {
     ...server,
     replies: local.replies,
     replyCount: Math.max(local.replyCount ?? 0, server.replyCount ?? 0),
-    repliesNextCursor: local.repliesNextCursor ?? server.repliesNextCursor,
+    // null means "fully loaded" and must win over the server's preview cursor.
+    repliesNextCursor: local.repliesNextCursor !== undefined ? local.repliesNextCursor : server.repliesNextCursor,
   };
 }
 
 /**
  * Composer plus the discussion list. Roots arrive newest-first in pages of
- * 20; older pages load on demand and survive server refreshes (page-1 data
- * merges over locally loaded pages instead of replacing them).
+ * 20; older pages and older replies load one page on demand (like Jira) and
+ * survive server refreshes (page-1 data merges over locally loaded pages).
  */
 export function CommentThread({
   comments,
@@ -54,6 +64,7 @@ export function CommentThread({
   canModerate = false,
   reactionEmojis,
   nextCursor: initialCursor = null,
+  focus = null,
   className,
 }: CommentThreadProps) {
   const t = useTranslations("issues");
@@ -64,6 +75,9 @@ export function CommentThread({
   const [expandedRoots, setExpandedRoots] = React.useState<ReadonlySet<string>>(new Set());
   const [loadingReplyRoots, setLoadingReplyRoots] = React.useState<ReadonlySet<string>>(new Set());
   const [prevComments, setPrevComments] = React.useState(comments);
+  const rootsRef = React.useRef(roots);
+  rootsRef.current = roots;
+  const scrolledFocusRef = React.useRef<CommentFocus | null>(null);
   if (comments !== prevComments) {
     setPrevComments(comments);
     setRoots((local) => {
@@ -76,7 +90,54 @@ export function CommentThread({
     });
   }
 
+  // A permalink's root is guaranteed to be in the server page; expand it so
+  // an older focused reply (injected alongside the latest-2 preview) is visible.
+  React.useEffect(() => {
+    if (focus) setExpandedRoots((current) => new Set(current).add(focus.rootId));
+  }, [focus]);
+  React.useEffect(() => {
+    if (!focus || scrolledFocusRef.current?.commentId === focus.commentId || !expandedRoots.has(focus.rootId)) return;
+    const element = document.getElementById(`comment-${focus.commentId}`);
+    if (!element) return;
+    element.scrollIntoView({ block: "center" });
+    scrolledFocusRef.current = focus;
+  }, [focus, expandedRoots]);
+
   const context = { workspaceId, issueKey, members, reactionEmojis };
+
+  /** Patch one comment's mutable fields after a write, keeping loaded pages intact. */
+  const patchComment = React.useCallback((id: string, patch: Partial<CommentData>) => {
+    const walk = (list: CommentData[]): CommentData[] => {
+      let changed = false;
+      const next = list.map((item) => {
+        if (item.id === id) {
+          changed = true;
+          return { ...item, ...patch };
+        }
+        if (item.replies) {
+          const replies = walk(item.replies);
+          if (replies !== item.replies) {
+            changed = true;
+            return { ...item, replies };
+          }
+        }
+        return item;
+      });
+      return changed ? next : list;
+    };
+    setRoots((current) => walk(current));
+  }, []);
+
+  const mutationApi = React.useMemo(
+    () => ({
+      applyNode: (node: CommentNode) => {
+        const data = commentDataFrom(node, viewerId ?? "");
+        patchComment(node.id, { body: data.body, editedAt: data.editedAt, deletedAt: data.deletedAt, reactions: data.reactions });
+      },
+      markDeleted: (id: string) => patchComment(id, { deletedAt: new Date().toISOString(), body: "", reactions: [] }),
+    }),
+    [patchComment, viewerId],
+  );
 
   const handleCreatedTop = (node: CommentData) => {
     setRoots((current) => (current.some((root) => root.id === node.id) ? current : [node, ...current]));
@@ -95,16 +156,28 @@ export function CommentThread({
     if (!cursor || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const result = await listCommentsPageAction({ workspaceId, key: issueKey, cursor });
-      if (!result.ok) {
-        toast.error(result.error.message);
-        return;
+      let next: string | null = cursor;
+      // A page of only already-known roots (concurrent inserts shifting the
+      // keyset window) must not leave the button looking stuck.
+      for (let attempt = 0; attempt < 5 && next; attempt += 1) {
+        const result = await listCommentsPageAction({ workspaceId, key: issueKey, cursor: next });
+        if (!result.ok) {
+          toast.error(result.error.message);
+          return;
+        }
+        const known = new Set(rootsRef.current.map((root) => root.id));
+        const fresh = result.data.roots.filter((root) => !known.has(root.id));
+        if (fresh.length > 0) {
+          rootsRef.current = [...rootsRef.current, ...fresh];
+          setRoots((current) => {
+            const seen = new Set(current.map((root) => root.id));
+            return [...current, ...fresh.filter((root) => !seen.has(root.id))];
+          });
+        }
+        next = result.data.nextCursor;
+        setCursor(next);
+        if (fresh.length > 0) break;
       }
-      setRoots((current) => {
-        const known = new Set(current.map((root) => root.id));
-        return [...current, ...result.data.roots.filter((root) => !known.has(root.id))];
-      });
-      setCursor(result.data.nextCursor);
     } catch {
       toast.error(terr("unexpected"));
     } finally {
@@ -112,31 +185,17 @@ export function CommentThread({
     }
   };
 
-  const toggleReplies = async (rootId: string) => {
-    if (expandedRoots.has(rootId)) {
-      setExpandedRoots((current) => {
-        const next = new Set(current);
-        next.delete(rootId);
-        return next;
-      });
-      return;
-    }
-    setExpandedRoots((current) => new Set(current).add(rootId));
+  /** One page of older replies per interaction; never a 25-request chain. */
+  const loadReplyPage = async (rootId: string) => {
+    if (loadingReplyRoots.has(rootId)) return;
     const root = roots.find((item) => item.id === rootId);
-    if (!root?.repliesNextCursor || loadingReplyRoots.has(rootId)) return;
+    if (!root?.repliesNextCursor) return;
     setLoadingReplyRoots((current) => new Set(current).add(rootId));
     try {
-      const older: CommentData[] = [];
-      let repliesCursor: string | null = root.repliesNextCursor;
-      // Bounded loop: each page is REPLIES_PAGE_SIZE (20) replies.
-      for (let i = 0; i < 25 && repliesCursor; i += 1) {
-        const result = await listRepliesPageAction({ workspaceId, key: issueKey, rootId, cursor: repliesCursor });
-        if (!result.ok) {
-          toast.error(result.error.message);
-          break;
-        }
-        older.unshift(...result.data.replies);
-        repliesCursor = result.data.nextCursor;
+      const result = await listRepliesPageAction({ workspaceId, key: issueKey, rootId, cursor: root.repliesNextCursor });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
       }
       setRoots((current) =>
         current.map((item) =>
@@ -144,10 +203,10 @@ export function CommentThread({
             ? {
                 ...item,
                 replies: [
-                  ...older.filter((reply) => !(item.replies ?? []).some((loaded) => loaded.id === reply.id)),
+                  ...result.data.replies.filter((reply) => !(item.replies ?? []).some((loaded) => loaded.id === reply.id)),
                   ...(item.replies ?? []),
-                ],
-                repliesNextCursor: repliesCursor,
+                ].sort(byCreatedAt),
+                repliesNextCursor: result.data.nextCursor,
               }
             : item,
         ),
@@ -163,28 +222,45 @@ export function CommentThread({
     }
   };
 
+  const toggleReplies = (rootId: string) => {
+    if (expandedRoots.has(rootId)) {
+      setExpandedRoots((current) => {
+        const next = new Set(current);
+        next.delete(rootId);
+        return next;
+      });
+      return;
+    }
+    setExpandedRoots((current) => new Set(current).add(rootId));
+    void loadReplyPage(rootId);
+  };
+
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
       <CommentComposer {...context} issueId={issueId} onSuccess={handleCreatedTop} />
       {roots.length === 0 ? <EmptyState title={t("noComments")} /> : null}
       {roots.length > 0 ? (
         <div className="flex flex-col rounded-lg border border-border bg-card px-3">
-          {roots.map((comment) => {
-            const mine = comment.author.id === viewerId;
-            return (
-              <CommentItem
-                key={comment.id}
-                comment={comment}
-                {...context}
-                canEdit={mine}
-                canDelete={mine || canModerate}
-                repliesExpanded={expandedRoots.has(comment.id)}
-                repliesLoading={loadingReplyRoots.has(comment.id)}
-                onToggleReplies={toggleReplies}
-                onReplyCreated={handleReplyCreated}
-              />
-            );
-          })}
+          <CommentMutationContext.Provider value={mutationApi}>
+            {roots.map((comment) => {
+              const mine = comment.author.id === viewerId;
+              return (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  {...context}
+                  canEdit={mine}
+                  canDelete={mine || canModerate}
+                  repliesExpanded={expandedRoots.has(comment.id)}
+                  repliesLoading={loadingReplyRoots.has(comment.id)}
+                  highlightCommentId={focus?.commentId ?? null}
+                  onToggleReplies={toggleReplies}
+                  onLoadOlderReplies={(rootId) => void loadReplyPage(rootId)}
+                  onReplyCreated={handleReplyCreated}
+                />
+              );
+            })}
+          </CommentMutationContext.Provider>
         </div>
       ) : null}
       {cursor ? (
@@ -215,6 +291,7 @@ type DiscussionTabsProps = {
     canModerate?: boolean;
     reactionEmojis?: readonly string[];
     nextCursor?: string | null;
+    focus?: CommentFocus | null;
   };
   events: ActivityEvent[];
 };

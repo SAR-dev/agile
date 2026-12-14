@@ -1,6 +1,13 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createCommentAction, deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
+import {
+  createCommentAction,
+  deleteCommentAction,
+  listCommentsPageAction,
+  listRepliesPageAction,
+  toggleReactionAction,
+  updateCommentAction,
+} from "@/app/actions/comments";
 import { db } from "@/db/index";
 import { commentReactions, comments } from "@/db/schema/comments";
 import { issueWatchers } from "@/db/schema/issues";
@@ -292,7 +299,7 @@ describe("comment pagination", () => {
     expect(older.nextCursor).toBeNull();
   });
 
-  it("includes the deep-linked root outside the first page", async () => {
+  it("includes the deep-linked root outside the first page in chronological position", async () => {
     const { workspace, key, issue, member } = await setup();
     const base = Date.now();
     let oldestId = "";
@@ -302,8 +309,104 @@ describe("comment pagination", () => {
     }
     const ctx = memberCtxFor(member.id, workspace.id);
     const page = await listForIssuePage(ctx, workspace.id, key, { commentId: oldestId });
-    expect(page.roots[0]?.id).toBe(oldestId);
     expect(page.roots).toHaveLength(21);
+    expect(page.roots.at(-1)?.id).toBe(oldestId);
+    expect(page.focus).toEqual({ rootId: oldestId, commentId: oldestId });
+    const stamps = page.roots.map((root) => root.createdAt);
+    expect([...stamps].sort((a, b) => b.localeCompare(a))).toEqual(stamps);
+  });
+
+  it("includes a deep-linked reply outside the preview without breaking older pages", async () => {
+    const { workspace, key, issue, member } = await setup();
+    const base = Date.now();
+    const root = await insertComment(issue.id, member.id, "thread", new Date(base));
+    const replies = [];
+    for (let i = 0; i < 25; i += 1) {
+      replies.push(await insertComment(issue.id, member.id, `reply ${i}`, new Date(base + (i + 1) * 1000), root.id));
+    }
+    const ctx = memberCtxFor(member.id, workspace.id);
+    const target = replies[0];
+    const page = await listForIssuePage(ctx, workspace.id, key, { commentId: target.id });
+    const node = page.roots.find((candidate) => candidate.id === root.id);
+    expect(page.focus).toEqual({ rootId: root.id, commentId: target.id });
+    expect(node?.replies.map((reply) => reply.body)).toEqual(["reply 0", "reply 23", "reply 24"]);
+
+    // The cursor still points at the preview boundary, so paging fills the gap.
+    const older = await listRepliesPage(ctx, workspace.id, key, root.id, { cursor: node?.repliesNextCursor });
+    expect(older.replies.map((reply) => reply.body)).toEqual(Array.from({ length: 20 }, (_, i) => `reply ${3 + i}`));
+    expect(older.hasMore).toBe(true);
+    const last = await listRepliesPage(ctx, workspace.id, key, root.id, { cursor: older.nextCursor });
+    expect(last.replies.map((reply) => reply.body)).toEqual(["reply 0", "reply 1", "reply 2"]);
+    expect(last.hasMore).toBe(false);
+  });
+
+  it("does not skip roots that share a microsecond timestamp", async () => {
+    const { workspace, key, issue, member } = await setup();
+    // JS Dates only carry milliseconds; seed the microseconds Postgres stores.
+    await db.execute(sql`insert into comments (issue_id, author_id, body_text, body_json, created_at)
+      select ${issue.id}, ${member.id}, 'tie ' || g, '{}'::jsonb, '2026-01-01 00:00:00.123456+00'::timestamptz
+      from generate_series(0, 24) g`);
+    const ctx = memberCtxFor(member.id, workspace.id);
+    const page1 = await listForIssuePage(ctx, workspace.id, key);
+    expect(page1.roots).toHaveLength(20);
+    expect(page1.hasMore).toBe(true);
+    const page2 = await listForIssuePage(ctx, workspace.id, key, { cursor: page1.nextCursor });
+    expect(page2.roots).toHaveLength(5);
+    const bodies = [...page1.roots, ...page2.roots].map((root) => root.body).sort();
+    expect(bodies).toEqual(Array.from({ length: 25 }, (_, i) => `tie ${i}`).sort());
+    expect(page2.hasMore).toBe(false);
+  });
+
+  it("rejects a tampered cursor as a validation error, not an internal error", async () => {
+    const { workspace, key, issue, member } = await setup();
+    await login(member);
+    const root = await insertComment(issue.id, member.id, "root", new Date());
+    const cursor = (id: string) => Buffer.from(JSON.stringify({ at: "2026-01-01T00:00:00.123456Z", id })).toString("base64url");
+    await expect(
+      listForIssuePage(memberCtxFor(member.id, workspace.id), workspace.id, key, { cursor: cursor("not-a-uuid") }),
+    ).rejects.toThrow(ValidationError);
+    const result = await listCommentsPageAction({ workspaceId: workspace.id, key, cursor: cursor("not-a-uuid") });
+    expect(result).toMatchObject({ ok: false, error: { code: "validation" } });
+    const badReplies = await listRepliesPageAction({ workspaceId: workspace.id, key, rootId: root.id, cursor: cursor("not-a-uuid") });
+    expect(badReplies).toMatchObject({ ok: false, error: { code: "validation" } });
+  });
+
+  it("keeps keyset indexes that match the tombstone-inclusive read paths", async () => {
+    const result = await db.execute<{ indexname: string; indexdef: string }>(
+      sql`select indexname, indexdef from pg_indexes where tablename = 'comments'`,
+    );
+    const defs = new Map(result.rows.map((row) => [row.indexname, row.indexdef]));
+    const roots = defs.get("comments_root_page_idx") ?? "";
+    expect(roots).toContain("created_at DESC");
+    expect(roots).toContain("WHERE (parent_comment_id IS NULL)");
+    // Tombstones stay visible, so a deleted_at partial index cannot serve the page.
+    expect(roots).not.toContain("deleted_at");
+    expect(defs.get("comments_parent_page_idx") ?? "").toContain("created_at DESC");
+    expect(defs.has("comments_issue_created_idx")).toBe(false);
+  });
+
+  it("authorizes both paging actions through the workspace scope", async () => {
+    const { workspace, key, member, outsider } = await setup();
+    const input = { workspaceId: workspace.id, key };
+    expect(await listCommentsPageAction(input)).toMatchObject({ ok: false, error: { code: "unauthorized" } });
+    expect(await listRepliesPageAction({ ...input, rootId: crypto.randomUUID() })).toMatchObject({
+      ok: false,
+      error: { code: "unauthorized" },
+    });
+    await login(outsider);
+    expect(await listCommentsPageAction(input)).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await listRepliesPageAction({ ...input, rootId: crypto.randomUUID() })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    await login(member);
+    const result = await listCommentsPageAction(input);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.roots).toEqual([]);
+    expect(await listRepliesPageAction({ ...input, rootId: crypto.randomUUID() })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
   });
 });
 
