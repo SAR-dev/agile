@@ -6,6 +6,17 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { addPageCommentAction, deletePageCommentAction, resolvePageCommentAction } from "@/app/actions/wiki-comments";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -40,16 +51,21 @@ export function WikiPageCommentThread({
   const own = comment.authorId === currentUserId;
   const modifiable = own || canManage;
 
-  const run = async (action: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string) => {
+  const run = async (action: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
-    const result = await action();
-    setBusy(false);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    try {
+      const result = await action();
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return false;
+      }
+      toast.success(message);
+      router.refresh();
+      return true;
+    } finally {
+      setBusy(false);
     }
-    toast.success(message);
-    router.refresh();
   };
 
   return (
@@ -89,18 +105,31 @@ export function WikiPageCommentThread({
             </Button>
           ) : null}
           {modifiable ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              className="px-1.5 text-xs text-muted-foreground"
-              onClick={() =>
-                run(() => deletePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id }), t("commentDeleted"))
-              }
-            >
-              <Trash2 className="size-3" /> {t("delete")}
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" disabled={busy} className="px-1.5 text-xs text-muted-foreground">
+                  <Trash2 className="size-3" /> {t("delete")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t("deleteCommentTitle")}</AlertDialogTitle>
+                  <AlertDialogDescription>{t("deleteCommentBody")}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(() => deletePageCommentAction({ workspaceId, spaceKey, pageId, commentId: comment.id }), t("commentDeleted"))
+                    }
+                  >
+                    {t("delete")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           ) : null}
         </div>
 
@@ -111,11 +140,12 @@ export function WikiPageCommentThread({
               event.preventDefault();
               const body = replyDraft.trim();
               if (!body) return;
-              setReplyDraft("");
               void run(
                 () => addPageCommentAction({ workspaceId, spaceKey, pageId, parentCommentId: comment.id, bodyText: body }),
                 t("replyAdded"),
-              );
+              ).then((saved) => {
+                if (saved) setReplyDraft("");
+              });
             }}
           >
             <Input

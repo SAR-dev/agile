@@ -38,11 +38,26 @@ export function PageAttachments({
   const ti = useTranslations("issues");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
+  const addButton = canEdit ? (
+    <Button
+      size="sm"
+      variant="secondary"
+      disabled={uploading}
+      aria-busy={uploading || undefined}
+      onClick={() => fileInputRef.current?.click()}
+    >
+      <Plus className="size-4" /> {uploading ? t("uploading") : t("addAttachment")}
+    </Button>
+  ) : null;
+
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-1.5 text-base font-semibold">
-        <Paperclip className="size-4" /> {ti("attachments")}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-base font-semibold">
+          <Paperclip className="size-4" /> {ti("attachments")}
+        </h2>
+        {attachments.length ? addButton : null}
+      </div>
       <input
         ref={fileInputRef}
         type="file"
@@ -72,16 +87,7 @@ export function PageAttachments({
           ))}
         </ul>
       ) : (
-        <EmptyState
-          title={ti("noAttachmentsYet")}
-          action={
-            canEdit ? (
-              <Button size="sm" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-                <Plus className="size-4" /> {uploading ? t("uploading") : t("addAttachment")}
-              </Button>
-            ) : undefined
-          }
-        />
+        <EmptyState title={ti("noAttachmentsYet")} action={addButton ?? undefined} />
       )}
     </section>
   );

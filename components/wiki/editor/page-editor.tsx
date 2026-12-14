@@ -17,6 +17,7 @@ import { type InsertCommand, InsertDropdown, WikiToolbar } from "./toolbar";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
 
 export type PageEditorProps = {
+  editable?: boolean;
   content?: UseWikiEditorOptions["content"];
   placeholder?: string;
   /** Title block (rendered above the body, inside the reading column). */
@@ -43,6 +44,7 @@ export type PageEditorProps = {
  * insertion through "+ Insert" or the `+` on empty lines.
  */
 export function PageEditor({
+  editable = true,
   content,
   placeholder,
   children,
@@ -120,6 +122,7 @@ export function PageEditor({
   commandsRef.current = insertCommands;
   const slashExtension = React.useMemo(() => createSlashSuggestion(() => commandsRef.current), []);
   const editor = useWikiEditor({
+    editable,
     content,
     placeholder,
     onChange,

@@ -65,24 +65,36 @@ export function SpaceOverviewClient({
   const [creating, setCreating] = React.useState(false);
   const [watching, setWatching] = React.useState(initialWatching);
   const [watchCount, setWatchCount] = React.useState(initialWatchCount);
+  const [watchBusy, setWatchBusy] = React.useState(false);
+  const [titleError, setTitleError] = React.useState<string | null>(null);
+  const pageNameRef = React.useRef<HTMLInputElement>(null);
 
   const visible = pages.filter((page) => !page.archived);
   const topLevel = visible.filter((page) => !page.parentId);
   const recent = [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
 
   const createPage = async () => {
+    if (creating) return;
     const title = pageName.trim();
     if (!title) {
-      toast.error(t("nameRequired"));
+      setTitleError(t("nameRequired"));
+      setTimeout(() => pageNameRef.current?.focus(), 0);
       return;
     }
     setCreating(true);
     const result = await createPageAction({ workspaceId, spaceKey, title, parentId: null });
     if (!result.ok) {
       setCreating(false);
-      toast.error(result.error.message);
+      const fieldError = result.error.fields?.title;
+      if (fieldError) {
+        setTitleError(fieldError);
+        setTimeout(() => pageNameRef.current?.focus(), 0);
+      } else {
+        toast.error(result.error.message);
+      }
       return;
     }
+    setTitleError(null);
     setCreateOpen(false);
     setPageName("");
     toast.success(t("pageCreated"));
@@ -124,19 +136,24 @@ export function SpaceOverviewClient({
                 target="space"
                 watching={watching}
                 count={watchCount}
+                disabled={watchBusy}
                 onToggle={() => {
+                  if (watchBusy) return;
                   const next = !watching;
+                  setWatchBusy(true);
                   setWatching(next);
-                  void toggleSpaceWatchAction({ workspaceId, spaceKey }).then((result) => {
-                    if (!result.ok) {
-                      setWatching(!next);
-                      toast.error(result.error.message);
-                      return;
-                    }
-                    setWatching(result.data.watching);
-                    setWatchCount(result.data.count);
-                    toast.success(result.data.watching ? t("watchingSpace") : t("stoppedWatchingSpace"));
-                  });
+                  void toggleSpaceWatchAction({ workspaceId, spaceKey })
+                    .then((result) => {
+                      if (!result.ok) {
+                        setWatching(!next);
+                        toast.error(result.error.message);
+                        return;
+                      }
+                      setWatching(result.data.watching);
+                      setWatchCount(result.data.count);
+                      toast.success(result.data.watching ? t("watchingSpace") : t("stoppedWatchingSpace"));
+                    })
+                    .finally(() => setWatchBusy(false));
                 }}
               />
               {canManage ? (
@@ -150,33 +167,50 @@ export function SpaceOverviewClient({
                 </>
               ) : null}
               {canEdit ? (
-                <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                <Dialog
+                  open={createOpen}
+                  onOpenChange={(open) => {
+                    if (!open && creating) return;
+                    setCreateOpen(open);
+                  }}
+                >
                   <DialogTrigger asChild>
                     <Button>{t("createPage")}</Button>
                   </DialogTrigger>
                   <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
-                    <DialogHeader>
-                      <DialogTitle>{t("createPageTitle")}</DialogTitle>
-                      <DialogDescription>{t("createPageDescription")}</DialogDescription>
-                    </DialogHeader>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="page-name">{t("name")}</Label>
-                      <Input
-                        id="page-name"
-                        placeholder={t("pageNamePlaceholder")}
-                        value={pageName}
-                        onChange={(event) => setPageName(event.target.value)}
-                      />
-                    </div>
-                    <TemplatePicker templates={templates} selectedId={templateId} onSelect={setTemplateId} />
-                    <DialogFooter>
-                      <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-                        {t("cancel")}
-                      </Button>
-                      <Button onClick={createPage} disabled={creating || !pageName.trim()}>
-                        {t("createPage")}
-                      </Button>
-                    </DialogFooter>
+                    <fieldset disabled={creating} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+                      <DialogHeader>
+                        <DialogTitle>{t("createPageTitle")}</DialogTitle>
+                        <DialogDescription>{t("createPageDescription")}</DialogDescription>
+                      </DialogHeader>
+                      <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="page-name">{t("name")}</Label>
+                        <Input
+                          id="page-name"
+                          ref={pageNameRef}
+                          placeholder={t("pageNamePlaceholder")}
+                          value={pageName}
+                          aria-invalid={titleError ? true : undefined}
+                          aria-describedby={titleError ? "page-name-error" : undefined}
+                          onChange={(event) => {
+                            setPageName(event.target.value);
+                            setTitleError(null);
+                          }}
+                        />
+                        <p id="page-name-error" role={titleError ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                          {titleError ?? ""}
+                        </p>
+                      </div>
+                      <TemplatePicker templates={templates} selectedId={templateId} onSelect={setTemplateId} />
+                      <DialogFooter>
+                        <Button variant="secondary" onClick={() => setCreateOpen(false)}>
+                          {t("cancel")}
+                        </Button>
+                        <Button onClick={createPage} aria-busy={creating || undefined}>
+                          {t("createPage")}
+                        </Button>
+                      </DialogFooter>
+                    </fieldset>
                   </DialogContent>
                 </Dialog>
               ) : null}

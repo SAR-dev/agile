@@ -99,6 +99,7 @@ export function SpaceTreeClient({ workspaceSlug, workspaceId, spaceKey, pages, c
     <PageTree
       nodes={nodes}
       activeId={activeId}
+      busy={adding || moving}
       className={className}
       onSelect={(id) => router.push(`${base}/${id}`)}
       onAddPage={canEdit ? addPage : undefined}

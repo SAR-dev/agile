@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
+import { Spinner } from "@/components/ui/spinner";
 import type { LinkableIssue } from "@/lib/issues/types";
 import type { IssueChipData } from "./issue-node";
 
@@ -23,20 +24,36 @@ export function IssuePicker({
   onPick: (chip: IssueChipData) => void;
 }) {
   const te = useTranslations("editor");
+  const tc = useTranslations("common");
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<LinkableIssue[]>([]);
   const [loading, setLoading] = React.useState(false);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = React.useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is an intentional re-run trigger for the Retry button
   React.useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setLoading(true);
+    setSearchError(null);
     const timer = window.setTimeout(
       () => {
         void searchLinkableIssuesAction({ workspaceId, query })
           .then((result) => {
             if (cancelled) return;
-            setResults(result.ok ? result.data : []);
+            if (result.ok) {
+              setResults(result.data);
+            } else {
+              setResults([]);
+              setSearchError(result.error.message);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setResults([]);
+              setSearchError(te("issueSearchFailed"));
+            }
           })
           .finally(() => {
             if (!cancelled) setLoading(false);
@@ -48,7 +65,7 @@ export function IssuePicker({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, query, workspaceId]);
+  }, [open, query, workspaceId, retryNonce, te]);
 
   const pick = (issue: LinkableIssue) => {
     onPick({ projectKey: issue.projectKey, number: issue.number, title: issue.title, status: issue.status });
@@ -69,7 +86,26 @@ export function IssuePicker({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+        <div className="flex max-h-72 flex-col gap-1 overflow-y-auto" aria-busy={loading || undefined}>
+          {loading ? (
+            <span className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+              <Spinner /> {te("issueSearchLoading")}
+            </span>
+          ) : null}
+          {searchError ? (
+            <div className="flex items-center justify-between gap-2 py-2">
+              <span role="alert" className="text-sm text-destructive">
+                {searchError}
+              </span>
+              <button
+                type="button"
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                onClick={() => setRetryNonce((n) => n + 1)}
+              >
+                {tc("retry")}
+              </button>
+            </div>
+          ) : null}
           {results.map((issue) => (
             <button
               key={issue.id}
@@ -83,7 +119,7 @@ export function IssuePicker({
               <StatusLozenge category={issue.category} label={issue.statusName} />
             </button>
           ))}
-          {!loading && results.length === 0 ? (
+          {!loading && !searchError && results.length === 0 ? (
             <p className="py-4 text-center text-sm text-muted-foreground">{te("issueNoResults")}</p>
           ) : null}
         </div>
