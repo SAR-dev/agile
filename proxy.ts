@@ -6,6 +6,8 @@ import { env } from "@/lib/env";
  * HTML sanitising. Next.js emits inline Flight scripts and React emits inline
  * style attributes, so `unsafe-inline` is required for scripts and styles;
  * a nonce would force dynamic rendering and break cacheComponents/PPR.
+ * `strict-dynamic` must not be added without nonces: browsers then ignore
+ * `'self'`/`'unsafe-inline'` and block every script, so pages never hydrate.
  *
  * Set at request time rather than in next.config.ts so the Docker image (built
  * before runtime env is loaded) still sees the configured files.<DOMAIN> host.
@@ -24,7 +26,7 @@ function contentSecurityPolicy(): string {
   const sources = fileOrigin && fileOrigin !== env.APP_URL ? ` ${fileOrigin}` : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
     "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${sources}`,
