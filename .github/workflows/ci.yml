@@ -175,7 +175,7 @@ jobs:
           usage="$(docker run --rm "$IMAGE" node cli.js help)"
           grep -q "Usage:" <<< "$usage"
           # The importer is a TypeScript bundle loaded by the plain-JS CLI.
-          docker run --rm "$IMAGE" node cli.js import --help | grep -q "node cli.js import"
+          docker run --rm -e AUTH_SECRET=ci-only-auth-secret-0123456789abcdef -e TOTP_ENC_KEY=ci-only-totp-encryption-key-0123456789 -e AI_ENC_KEY=ci-only-ai-encryption-key-0123456789abcdef -e RUSTFS_ACCESS_KEY=ci-rustfs-access-key -e RUSTFS_SECRET_KEY=ci-rustfs-secret-key-0123456789 "$IMAGE" node cli.js import --help | grep -q "node cli.js import"
           # The deployment bundle ships inside the image so installs need no
           # checkout: present, executable where needed, and extractable to a
           # bind-mounted directory exactly as docs/docker.md Part B does it.
@@ -305,8 +305,8 @@ jobs:
       rustfs:
         image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
         env:
-          RUSTFS_ROOT_USER: dev
-          RUSTFS_ROOT_PASSWORD: dev-secret-change-me
+          RUSTFS_ROOT_USER: ci-rustfs-access-key
+          RUSTFS_ROOT_PASSWORD: ci-rustfs-secret-key-0123456789
         ports:
           - 9000:9000
         options: >-
@@ -445,8 +445,8 @@ jobs:
       rustfs:
         image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
         env:
-          RUSTFS_ROOT_USER: dev
-          RUSTFS_ROOT_PASSWORD: dev-secret-change-me
+          RUSTFS_ROOT_USER: ci-rustfs-access-key
+          RUSTFS_ROOT_PASSWORD: ci-rustfs-secret-key-0123456789
         ports:
           - 9000:9000
         options: >-
