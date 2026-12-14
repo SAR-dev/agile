@@ -1,6 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
-import type * as React from "react";
+import * as React from "react";
+import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
@@ -16,7 +17,15 @@ export const instant = false;
  * (or the workspace picker when they have none) — signed-out visitors still reach
  * the security page's "sign in" state.
  */
-export default async function AccountLayout({ children }: { children: React.ReactNode }) {
+export default function AccountLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <React.Suspense fallback={<ShellSkeleton />}>
+      <AccountShellLoader>{children}</AccountShellLoader>
+    </React.Suspense>
+  );
+}
+
+async function AccountShellLoader({ children }: { children: React.ReactNode }) {
   const ctx = await getCtx();
   const [user, workspaces] = await Promise.all([
     ctx ? findUserById(ctx.userId) : Promise.resolve(null),

@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
-import type * as React from "react";
+import * as React from "react";
+import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
@@ -13,9 +14,19 @@ export const instant = false;
 
 /**
  * One shell for the whole workspace: the rail, sidebar and top bar are rendered here
- * and survive navigation, so only the page behind them changes.
+ * and survive navigation, so only the page behind them changes. The session and workspace
+ * lookups suspend, so the shell skeleton stands in until they resolve; without it a first
+ * load would show the parent `loading.tsx`, which has no rail, sidebar or top bar.
  */
-export default async function WorkspaceLayout({ params, children }: { params: Promise<{ ws: string }>; children: React.ReactNode }) {
+export default function WorkspaceLayout({ params, children }: { params: Promise<{ ws: string }>; children: React.ReactNode }) {
+  return (
+    <React.Suspense fallback={<ShellSkeleton />}>
+      <WorkspaceShellLoader params={params}>{children}</WorkspaceShellLoader>
+    </React.Suspense>
+  );
+}
+
+async function WorkspaceShellLoader({ params, children }: { params: Promise<{ ws: string }>; children: React.ReactNode }) {
   const { ws } = await params;
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
