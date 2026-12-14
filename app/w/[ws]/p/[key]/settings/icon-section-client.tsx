@@ -17,9 +17,9 @@ import {
   presetOf,
 } from "@/lib/projects/icons";
 
-type Props = { workspaceId: string; project: ProjectIconData; canManage: boolean };
+type Props = { workspaceId: string; project: ProjectIconData; canManage: boolean; maxBytes?: number };
 
-export function ProjectIconSection({ workspaceId, project, canManage }: Props) {
+export function ProjectIconSection({ workspaceId, project, canManage, maxBytes = MAX_PROJECT_ICON_BYTES }: Props) {
   const t = useTranslations("projectSettings");
   const [iconKey, setIconKey] = useState(project.iconKey);
   const [busy, setBusy] = useState(false);
@@ -47,8 +47,10 @@ export function ProjectIconSection({ workspaceId, project, canManage }: Props) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!Object.hasOwn(PROJECT_ICON_TYPES, file.type) || file.size > MAX_PROJECT_ICON_BYTES) {
-      toast.error(t("iconRules"));
+    if (!Object.hasOwn(PROJECT_ICON_TYPES, file.type) || file.size > maxBytes) {
+      const limit =
+        maxBytes >= 1024 * 1024 ? `${Math.round((maxBytes / (1024 * 1024)) * 100) / 100} MB` : `${Math.round(maxBytes / 1024)} KB`;
+      toast.error(t("iconRules", { limit }));
       return;
     }
     setBusy(true);

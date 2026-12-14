@@ -13,9 +13,9 @@ import { logger } from "@/lib/logger";
  */
 export const IMAGE_PROCESSING_KEY = "image_processing";
 
-export { UPLOAD_CONTEXTS, type UploadContext, uploadContextSchema } from "./context";
+export { resolveUploadLimits, UPLOAD_CONTEXTS, type UploadContext, type UploadLimits, uploadContextSchema } from "./context";
 
-import type { UploadContext } from "./context";
+import { resolveUploadLimits, type UploadContext, type UploadLimits } from "./context";
 
 export const imageRunAtSchema = z.enum(["off", "browser", "server", "background"]);
 export const imagePresetSchema = z.enum(["off", "light", "balanced", "aggressive", "custom"]);
@@ -46,6 +46,15 @@ export const contextImagePolicySchema = z.object({
   /** Thumbnail width in pixels; 0 disables thumbnail generation. */
   thumbnailWidth: z.number().int().min(0).max(4096).default(640),
   thumbnailQuality: z.number().int().min(1).max(100).default(75),
+  /** Per-context upload limit (all files): largest accepted file in bytes; absent = context default. */
+  maxFileSizeBytes: z
+    .number()
+    .int()
+    .min(1024)
+    .max(1024 * 1024 * 1024)
+    .optional(),
+  /** Per-context upload limit: max files per target (issue/comment/page); 0 = unlimited; absent = context default. */
+  maxFiles: z.number().int().min(0).max(999).optional(),
 });
 export type ContextImagePolicy = z.infer<typeof contextImagePolicySchema>;
 
@@ -148,4 +157,9 @@ export async function getImageSettings(): Promise<ImageProcessingSettings> {
 export async function getImagePolicy(context: UploadContext): Promise<ContextImagePolicy> {
   const settings = await getImageSettings();
   return resolveContextPolicy(settings.contexts[context]);
+}
+
+/** Effective upload limits for one context (stored values over defaults). */
+export async function getUploadLimits(context: UploadContext): Promise<UploadLimits> {
+  return resolveUploadLimits(context, await getImagePolicy(context));
 }

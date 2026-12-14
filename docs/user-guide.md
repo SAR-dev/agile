@@ -330,7 +330,7 @@ with an owner invite. Under "Your workspaces" they see only workspaces they
 actually belong to, with the same member or owner rights as anyone else
 there. There they can deactivate/reactivate users, revoke sessions, reset 2FA
 (which disables it so the user re-enrolls), archive/restore workspaces, set
-attachment quotas, publish banner messages and set per-context image policies (whether uploaded images are compressed or resized on the server for issues, comments, wiki pages and project icons — off by default, so uploads are stored exactly as sent unless an admin turns a policy on). Announcements are `info`,
+attachment quotas, publish banner messages and set per-context image policies (whether uploaded images are compressed or resized on the server for issues, comments, wiki pages and project icons — off by default, so uploads are stored exactly as sent unless an admin turns a policy on) and per-context upload limits (max file size and max files per issue, comment or wiki page; project icons have their own size limit). Announcements are `info`,
 `warning` or `maintenance`, can have an end time, appear only to signed-in
 users and cannot be dismissed.
 
@@ -408,4 +408,4 @@ turn installing off.
 
 ## Project icons
 
-A workspace owner or project lead can set an icon under **Project settings → Icon**: pick a built-in icon, or upload a PNG, JPG or WebP image of up to 256 KB. **Remove icon** returns the project to its initials tile. A built-in icon can also be chosen when creating a project.
+A workspace owner or project lead can set an icon under **Project settings → Icon**: pick a built-in icon, or upload a PNG, JPG or WebP image up to the size limit system admins set for project icons (256 KB by default). **Remove icon** returns the project to its initials tile. A built-in icon can also be chosen when creating a project.

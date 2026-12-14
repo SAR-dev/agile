@@ -16,7 +16,10 @@ import { importRefs } from "@/db/schema/import";
 import { issues as I } from "@/db/schema/issues";
 import { projects as PR } from "@/db/schema/projects";
 import { pages as P, pageComments as PC, pageIssueRefs as PIR, pageVersions as PV, spaces as SP } from "@/db/schema/wiki";
-import { BLOCKED_EXTENSIONS, EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
+import { BLOCKED_EXTENSIONS, EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
+import { formatMegabytes } from "@/lib/attachments/shared";
+import { resolveUploadLimits } from "@/lib/images/context";
+import { getUploadLimits } from "@/lib/images/policy";
 import { findImportRef } from "@/lib/import/refs";
 import type { ImportWarning } from "@/lib/import/types";
 import { rankBetween } from "@/lib/rank";
@@ -111,6 +114,8 @@ export async function importConfluence(
     return outcome;
   }
 
+  const wikiLimits = await getUploadLimits("wiki").catch(() => resolveUploadLimits("wiki", null));
+
   // Parents-first order is the caller's responsibility (index order / REST paging).
   for (const page of inputPages) {
     if (await refFor(context.workspace.id, `page:${page.externalId}`)) {
@@ -132,8 +137,12 @@ export async function importConfluence(
       // --- attachments (outside the transaction) ---------------------------------
       for (const file of page.attachments) {
         const bytes = file.bytes;
-        if (bytes.length > MAX_ATTACHMENT_BYTES) {
-          warn({ code: "attachment.too-large", message: `${file.filename} is over 25 MB`, item: page.externalId });
+        if (bytes.length > wikiLimits.maxFileSizeBytes) {
+          warn({
+            code: "attachment.too-large",
+            message: `${file.filename} exceeds the ${formatMegabytes(wikiLimits.maxFileSizeBytes)} MB wiki upload limit`,
+            item: page.externalId,
+          });
           continue;
         }
         if (BLOCKED_EXTENSIONS.has(extensionOf(file.filename))) {

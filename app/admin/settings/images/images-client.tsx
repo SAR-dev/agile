@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
 import { formatBytes } from "@/lib/format/bytes";
-import { UPLOAD_CONTEXTS, type UploadContext } from "@/lib/images/context";
+import { resolveUploadLimits, UPLOAD_CONTEXTS, type UploadContext } from "@/lib/images/context";
 import type { ContextImagePolicy, ImageProcessingSettings } from "@/lib/images/policy";
 import { useAdminAction } from "../../use-admin-action";
 
@@ -133,6 +133,72 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
             {error}
           </p>
         ) : null}
+      </div>
+    );
+  };
+
+  // Upload-limit fields: always active (they apply regardless of the image
+  // processing preset), stored on the same per-context policy.
+  const limitError = (context: UploadContext, field: string) => {
+    const error = fieldErrors[`contexts.${context}.${field}`];
+    const inputId = `img-${context}-${field}`;
+    return error ? (
+      <p id={`${inputId}-error`} role="alert" className="text-xs text-destructive">
+        {error}
+      </p>
+    ) : null;
+  };
+
+  const uploadSizeField = (context: UploadContext) => {
+    const policy = contexts[context];
+    const limits = resolveUploadLimits(context, policy);
+    const inputId = `img-${context}-maxFileSizeBytes`;
+    const error = fieldErrors[`contexts.${context}.maxFileSizeBytes`];
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={inputId} className="text-xs font-medium">
+          {t("maxFileSizeMb")}
+        </Label>
+        <Input
+          id={inputId}
+          type="number"
+          step="0.25"
+          min="0"
+          disabled={pending}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          value={Math.round((limits.maxFileSizeBytes / (1024 * 1024)) * 100) / 100}
+          onChange={(event) => {
+            const mb = Number.parseFloat(event.target.value);
+            patch(context, { maxFileSizeBytes: Number.isFinite(mb) ? Math.round(mb * 1024 * 1024) : 0 });
+          }}
+        />
+        {limitError(context, "maxFileSizeBytes")}
+      </div>
+    );
+  };
+
+  const uploadCountField = (context: UploadContext) => {
+    const policy = contexts[context];
+    const limits = resolveUploadLimits(context, policy);
+    const inputId = `img-${context}-maxFiles`;
+    const error = fieldErrors[`contexts.${context}.maxFiles`];
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={inputId} className="text-xs font-medium">
+          {t("maxFilesPerTarget")}
+        </Label>
+        <Input
+          id={inputId}
+          type="number"
+          min="0"
+          disabled={pending}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          value={limits.maxFiles}
+          onChange={(event) => patch(context, { maxFiles: numberValue(event.target.value) })}
+        />
+        {limitError(context, "maxFiles")}
       </div>
     );
   };
@@ -321,6 +387,11 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                 </div>
                 {numberField(context, "thumbnailWidth", t("thumbnailWidth"))}
                 {numberField(context, "thumbnailQuality", t("thumbnailQuality"))}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {uploadSizeField(context)}
+                {context !== "project_icon" ? uploadCountField(context) : null}
               </div>
 
               <div className="flex flex-wrap gap-x-6 gap-y-2">

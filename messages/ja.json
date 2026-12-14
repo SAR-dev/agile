@@ -530,7 +530,9 @@
     "projectIconSize": "アイコンは 256 KB 以下にしてください",
     "projectIconMissing": "画像を受信できませんでした。もう一度お試しください",
     "reactionNotAvailable": "この絵文字はここではリアクションに使えません。",
-    "reactionEmojisInvalid": "リアクションはリストから1〜12個選んでください。"
+    "reactionEmojisInvalid": "リアクションはリストから1〜12個選んでください。",
+    "fileTooLarge": "ファイルは{limit} MB以下にしてください。",
+    "tooManyFiles": "この対象に添付できるファイルは最大{limit}個です。"
   },
   "workspace": {
     "workspaceIcon": "ワークスペースのアイコン",
@@ -1177,6 +1179,8 @@
     "maxLongEdge": "長辺の最大値（ピクセル、0 = 制限なし）",
     "stripMetadata": "メタデータ（EXIF・GPS）を除去",
     "minSizeKb": "このサイズ未満のファイルはスキップ（KB、0 = 常に処理）",
+    "maxFileSizeMb": "最大ファイルサイズ (MB)",
+    "maxFilesPerTarget": "対象ごとの最大ファイル数",
     "keepIfSmaller": "元より小さくなる場合のみ結果を採用",
     "pngMode": "PNG スクリーンショット",
     "pngPreserve": "PNG 形式を保持（推奨）",
@@ -2151,7 +2155,7 @@
     "iconSaved": "プロジェクトアイコンを保存しました",
     "iconRemoved": "プロジェクトアイコンを削除しました",
     "iconUploadFailed": "画像をアップロードできませんでした",
-    "iconRules": "組み込みアイコンを選ぶか、256 KB までの PNG、JPG、WebP をアップロードしてください。",
+    "iconRules": "組み込みアイコンを選ぶか、{limit} までの PNG、JPG、WebP をアップロードしてください。",
     "iconNames": {
       "rocket": "ロケット",
       "star": "星",

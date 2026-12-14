@@ -2,7 +2,9 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
+import { instanceSettings } from "@/db/schema/settings";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { invalidateImagePolicyCache } from "@/lib/images/policy";
 import type { Ctx } from "@/lib/permissions/can";
 import { confirmIconUpload, readProjectIcon, requestIconUpload, setProjectIcon } from "@/lib/projects/icon-service";
 import { MAX_PROJECT_ICON_BYTES } from "@/lib/projects/icons";
@@ -115,6 +117,20 @@ describe("project icons", () => {
     const env = await setup();
     const foreign = `icons/${env.workspace.id}/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000.png`;
     await expect(confirmIconUpload(env.owner, env.workspace.id, "ENG", foreign)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("enforces the admin-configured project_icon size limit", async () => {
+    const env = await setup();
+    await db
+      .insert(instanceSettings)
+      .values({ key: "image_processing", value: { contexts: { project_icon: { maxFileSizeBytes: 1024 } } } })
+      .onConflictDoUpdate({ target: instanceSettings.key, set: { value: { contexts: { project_icon: { maxFileSizeBytes: 1024 } } } } });
+    invalidateImagePolicyCache();
+    await expect(requestIconUpload(env.owner, env.workspace.id, "ENG", { mimeType: "image/png", sizeBytes: 2048 })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    const accepted = await requestIconUpload(env.owner, env.workspace.id, "ENG", { mimeType: "image/png", sizeBytes: 512 });
+    expect(accepted.storageKey).toContain("icons/");
   });
 
   it("has no icon to serve for a preset", async () => {
