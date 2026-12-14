@@ -131,6 +131,7 @@ export function BacklogContent({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("backlog");
+  const terr = useTranslations("errors");
   const ti = useTranslations("issues");
   const tn = useTranslations("nav");
   const tb = useTranslations("boardPage");
@@ -267,6 +268,8 @@ export function BacklogContent({
       setSaveViewName("");
       toast.success(tb("viewSaved"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setSavingView(false);
     }
@@ -285,6 +288,8 @@ export function BacklogContent({
       if (activeViewId === id) setActiveViewId(undefined);
       toast.success(tb("viewDeleted"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setDeletingViewId(null);
     }

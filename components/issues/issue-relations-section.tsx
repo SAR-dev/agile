@@ -15,6 +15,7 @@ import { formatIssueKey } from "@/lib/utils";
 
 export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; workspaceId: string; issue: IssueDetail }) {
   const t = useTranslations("issues");
+  const terr = useTranslations("errors");
   const router = useRouter();
   const refresh = useIssueRefresh();
   const [childOpen, setChildOpen] = useState(false);
@@ -64,13 +65,17 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
         onAdd={() => setLinkOpen(true)}
         onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
         onRemove={async (target, relation) => {
-          const result = await removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation });
-          if (!result.ok) {
-            toast.error(result.error.message);
-            return;
+          try {
+            const result = await removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation });
+            if (!result.ok) {
+              toast.error(result.error.message);
+              return;
+            }
+            toast.success(t("linkRemoved"));
+            refresh();
+          } catch {
+            toast.error(terr("unexpected"));
           }
-          toast.success(t("linkRemoved"));
-          refresh();
         }}
       />
       <CreateIssueDialog
@@ -95,15 +100,20 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
             key,
             targetKey: formatIssueKey(target.projectKey, target.number),
             relation,
-          }).then((result) => {
-            if (!result.ok) {
-              toast.error(result.error.message);
-              return false;
-            }
-            toast.success(t("issuesLinked"));
-            refresh();
-            return true;
           })
+            .then((result) => {
+              if (!result.ok) {
+                toast.error(result.error.message);
+                return false;
+              }
+              toast.success(t("issuesLinked"));
+              refresh();
+              return true;
+            })
+            .catch(() => {
+              toast.error(terr("unexpected"));
+              return false;
+            })
         }
       />
     </>

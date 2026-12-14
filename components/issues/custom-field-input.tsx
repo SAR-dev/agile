@@ -19,6 +19,9 @@ export function CustomFieldInput({
   people,
   disabled,
   onChange,
+  id,
+  ariaInvalid,
+  ariaDescribedBy,
 }: {
   field: ProjectFieldView;
   value: unknown;
@@ -26,6 +29,9 @@ export function CustomFieldInput({
   disabled?: boolean;
   /** Return false when the save failed so the typed text is preserved for a retry. */
   onChange: (value: unknown) => unknown;
+  id?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
 }) {
   const [text, setText] = React.useState(() => (typeof value === "string" || typeof value === "number" ? String(value) : ""));
   const [failed, setFailed] = React.useState(false);
@@ -58,6 +64,9 @@ export function CustomFieldInput({
     case "text":
       return (
         <Input
+          id={id}
+          aria-invalid={ariaInvalid || undefined}
+          aria-describedby={ariaDescribedBy}
           aria-label={field.label}
           value={text}
           disabled={disabled}
@@ -68,6 +77,9 @@ export function CustomFieldInput({
     case "number":
       return (
         <Input
+          id={id}
+          aria-invalid={ariaInvalid || undefined}
+          aria-describedby={ariaDescribedBy}
           aria-label={field.label}
           type="number"
           inputMode="decimal"
@@ -80,6 +92,9 @@ export function CustomFieldInput({
     case "date":
       return (
         <Input
+          id={id}
+          aria-invalid={ariaInvalid || undefined}
+          aria-describedby={ariaDescribedBy}
           aria-label={field.label}
           type="date"
           value={typeof value === "string" ? value : ""}
@@ -90,6 +105,9 @@ export function CustomFieldInput({
     case "checkbox":
       return (
         <Checkbox
+          id={id}
+          aria-invalid={ariaInvalid || undefined}
+          aria-describedby={ariaDescribedBy}
           aria-label={field.label}
           checked={value === true}
           disabled={disabled}
@@ -99,6 +117,9 @@ export function CustomFieldInput({
     case "user":
       return (
         <AssigneePicker
+          id={id}
+          ariaInvalid={ariaInvalid}
+          ariaDescribedBy={ariaDescribedBy}
           users={people}
           value={typeof value === "string" ? value : ""}
           onValueChange={(next) => onChange(next || null)}
@@ -108,7 +129,13 @@ export function CustomFieldInput({
     case "select":
       return (
         <Select value={typeof value === "string" ? value : undefined} disabled={disabled} onValueChange={(next) => onChange(next || null)}>
-          <SelectTrigger aria-label={field.label} className="w-full">
+          <SelectTrigger
+            id={id}
+            aria-invalid={ariaInvalid || undefined}
+            aria-describedby={ariaDescribedBy}
+            aria-label={field.label}
+            className="w-full"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

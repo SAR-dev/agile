@@ -120,6 +120,7 @@ export function BoardContent({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("boardPage");
+  const terr = useTranslations("errors");
   const td = useTranslations("board");
   const _te = useTranslations("enums");
   const ti = useTranslations("issues");
@@ -237,6 +238,8 @@ export function BoardContent({
       setSaveViewName("");
       toast.success(t("viewSaved"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setSavingView(false);
     }
@@ -255,6 +258,8 @@ export function BoardContent({
       if (activeViewId === id) setActiveViewId(undefined);
       toast.success(t("viewDeleted"));
       router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
     } finally {
       setDeletingViewId(null);
     }

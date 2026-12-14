@@ -75,6 +75,7 @@ function CreateIssueDialog({
 }: CreateIssueDialogProps) {
   const t = useTranslations("issues");
   const te = useTranslations("enums");
+  const terr = useTranslations("errors");
   const validateFile = useValidateFile();
   const priorityLabels: Record<Priority, string> = {
     highest: te("priority.highest"),
@@ -270,58 +271,63 @@ function CreateIssueDialog({
     setBusy(true);
     setErrors({});
     setFormError("");
-    const result: ActionResult<{ id: string; projectKey: string; number: number }> = await createIssueAction({
-      workspaceId,
-      projectKey: key,
-      title: draft.title,
-      type,
-      priority,
-      status: status || defaultStatus,
-      dueDate: dueDate || null,
-      releaseId: releaseId || null,
-      componentId: componentId || null,
-      ...(watcherIds.length > 0 ? { watcherIds } : {}),
-      assigneeId: draft.assigneeId,
-      // Omit an unset sprint for children so the service can inherit the
-      // parent's sprint; sending null explicitly would clear it.
-      ...(draft.parentId && !draft.sprintId ? {} : { sprintId: draft.sprintId }),
-      parentId: draft.parentId,
-      labelIds,
-      description: draft.description,
-      descriptionJson: json ?? null,
-      ...(estimate === null ? {} : { estimate }),
-      ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
-      ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
-    });
-    if (!result.ok) {
+    try {
+      const result: ActionResult<{ id: string; projectKey: string; number: number }> = await createIssueAction({
+        workspaceId,
+        projectKey: key,
+        title: draft.title,
+        type,
+        priority,
+        status: status || defaultStatus,
+        dueDate: dueDate || null,
+        releaseId: releaseId || null,
+        componentId: componentId || null,
+        ...(watcherIds.length > 0 ? { watcherIds } : {}),
+        assigneeId: draft.assigneeId,
+        // Omit an unset sprint for children so the service can inherit the
+        // parent's sprint; sending null explicitly would clear it.
+        ...(draft.parentId && !draft.sprintId ? {} : { sprintId: draft.sprintId }),
+        parentId: draft.parentId,
+        labelIds,
+        description: draft.description,
+        descriptionJson: json ?? null,
+        ...(estimate === null ? {} : { estimate }),
+        ...(Object.keys(customFields).length > 0 ? { customFields } : {}),
+        ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
+      });
+      if (!result.ok) {
+        setErrors(result.error.fields ?? {});
+        setFormError(result.error.message);
+        // Focus the first invalid field once it re-renders enabled (summary
+        // ref covers title errors; aria-invalid covers the rest).
+        setTimeout(() => {
+          const invalid = document.querySelector('[data-slot="create-issue-dialog"] [aria-invalid="true"]');
+          if (invalid instanceof HTMLElement) invalid.focus();
+          else summaryRef.current?.focus();
+        }, 0);
+        return;
+      }
+      const createdKey = formatIssueKey(result.data.projectKey, result.data.number);
+      // Finish staged uploads before offering the link to the new issue: navigating
+      // away mid-upload would abort the pending files and leave the issue incomplete.
+      if (staged.length > 0)
+        await uploadStaged(
+          result.data.id,
+          staged.map((entry) => entry.file),
+        );
+      if (workspaceId && key) clearDraft(workspaceId, key);
+      createdRef.current = true;
+      onCreate?.(draft);
+      reset();
+      changeOpen(false);
+      refresh();
+      showCreated(createdKey);
+    } catch {
+      setFormError(terr("unexpected"));
+      summaryRef.current?.focus();
+    } finally {
       setBusy(false);
-      setErrors(result.error.fields ?? {});
-      setFormError(result.error.message);
-      // Focus the first invalid field once it re-renders enabled (summary
-      // ref covers title errors; aria-invalid covers the rest).
-      setTimeout(() => {
-        const invalid = document.querySelector('[data-slot="create-issue-dialog"] [aria-invalid="true"]');
-        if (invalid instanceof HTMLElement) invalid.focus();
-        else summaryRef.current?.focus();
-      }, 0);
-      return;
     }
-    const createdKey = formatIssueKey(result.data.projectKey, result.data.number);
-    // Finish staged uploads before offering the link to the new issue: navigating
-    // away mid-upload would abort the pending files and leave the issue incomplete.
-    if (staged.length > 0)
-      await uploadStaged(
-        result.data.id,
-        staged.map((entry) => entry.file),
-      );
-    if (workspaceId && key) clearDraft(workspaceId, key);
-    createdRef.current = true;
-    onCreate?.(draft);
-    reset();
-    changeOpen(false);
-    setBusy(false);
-    refresh();
-    showCreated(createdKey);
   };
 
   const activeProject = options.projects.find((project) => project.key === key);

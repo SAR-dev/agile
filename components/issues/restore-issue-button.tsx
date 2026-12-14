@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 /** Trash row action (A12a): restore a soft-deleted issue and refresh the list. */
 export function RestoreIssueButton({ workspaceId, issueKey }: { workspaceId: string; issueKey: string }) {
   const t = useTranslations("issues");
+  const terr = useTranslations("errors");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
@@ -18,15 +19,21 @@ export function RestoreIssueButton({ workspaceId, issueKey }: { workspaceId: str
       variant="secondary"
       size="sm"
       disabled={busy}
+      aria-busy={busy || undefined}
       onClick={async () => {
         setBusy(true);
-        const result = await restoreIssueAction({ workspaceId, key: issueKey });
-        setBusy(false);
-        if (!result.ok) {
-          toast.error(result.error.message);
-          return;
+        try {
+          const result = await restoreIssueAction({ workspaceId, key: issueKey });
+          if (!result.ok) {
+            toast.error(result.error.message);
+            return;
+          }
+          router.refresh();
+        } catch {
+          toast.error(terr("unexpected"));
+        } finally {
+          setBusy(false);
         }
-        router.refresh();
       }}
     >
       {t("restoreIssue")}
