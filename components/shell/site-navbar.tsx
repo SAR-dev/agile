@@ -27,9 +27,19 @@ export function BrandLink({ className }: { className?: string }) {
  * Public top navigation for every page outside the workspace shell (auth,
  * showcase, invite, system pages, workspace picker): brand home link on the
  * left, Showcase plus a context-aware auth link on the right. Signed-in
- * visitors get "Your workspaces" instead of "Sign in".
+ * visitors get "Your workspaces" instead of "Sign in". `brandOnly` renders the
+ * same bar with just the brand, for loading screens: the page that follows
+ * brings the links, and the bar does not change height.
  */
-export function SiteNavbar({ signedIn = false, languageSwitcher = false }: { signedIn?: boolean; languageSwitcher?: boolean }) {
+export function SiteNavbar({
+  signedIn = false,
+  languageSwitcher = false,
+  brandOnly = false,
+}: {
+  signedIn?: boolean;
+  languageSwitcher?: boolean;
+  brandOnly?: boolean;
+}) {
   const t = useTranslations("landing");
   const ta = useTranslations("auth");
   const tn = useTranslations("nav");
@@ -37,18 +47,20 @@ export function SiteNavbar({ signedIn = false, languageSwitcher = false }: { sig
     <header className="shrink-0 border-b border-border bg-background">
       <div className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between gap-4 px-5">
         <BrandLink />
-        <nav aria-label={t("nav.label")} className="flex items-center gap-1">
-          {languageSwitcher ? <LanguageSwitcher /> : null}
-          {/* Hidden below sm: the CTA ("Your workspaces" in ja is long) must
-              never be pushed off-screen by secondary links on ~390px. */}
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-            <Link href="/showcase">{t("nav.showcase")}</Link>
-          </Button>
-          {signedIn ? <SignOutButton /> : null}
-          <Button asChild size="sm">
-            {signedIn ? <Link href="/w">{tn("yourWorkspaces")}</Link> : <Link href="/login">{ta("signIn")}</Link>}
-          </Button>
-        </nav>
+        {brandOnly ? null : (
+          <nav aria-label={t("nav.label")} className="flex items-center gap-1">
+            {languageSwitcher ? <LanguageSwitcher /> : null}
+            {/* Hidden below sm: the CTA ("Your workspaces" in ja is long) must
+                never be pushed off-screen by secondary links on ~390px. */}
+            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <Link href="/showcase">{t("nav.showcase")}</Link>
+            </Button>
+            {signedIn ? <SignOutButton /> : null}
+            <Button asChild size="sm">
+              {signedIn ? <Link href="/w">{tn("yourWorkspaces")}</Link> : <Link href="/login">{ta("signIn")}</Link>}
+            </Button>
+          </nav>
+        )}
       </div>
     </header>
   );
