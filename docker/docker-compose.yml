@@ -46,8 +46,10 @@ services:
       # Caddyfile uses {$DOMAIN:localhost}; set DOMAIN in .env.production.
       DOMAIN: ${DOMAIN:-localhost}
     ports:
-      - "80:80"
-      - "443:443"
+      # Host ports are overridable for machines where 80/443 are unavailable
+      # (e.g. Windows/WSL2 excludes port 80): set CADDY_HTTP_PORT / CADDY_HTTPS_PORT.
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

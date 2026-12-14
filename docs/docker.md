@@ -19,7 +19,7 @@ There are two different setups. Do not mix their env files:
 | ---------- | ---------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
 | `app`      | your app image               | Next.js server (`node server.js`)                          | `127.0.0.1:4000`                           |
 | `worker`   | your app image               | Background jobs (`node worker.js`): email, digests, sweeps | —                                          |
-| `caddy`    | `caddy:2`                    | Only public entry point; HTTPS + security headers          | `80`, `443`                                |
+| `caddy`    | `caddy:2`                    | Only public entry point; HTTPS + security headers          | `80`, `443` (host ports overridable via `CADDY_HTTP_PORT` / `CADDY_HTTPS_PORT` in `.env.production`, e.g. on Windows/WSL2 where port 80 is excluded) |
 | `postgres` | `postgres:16`                | Database                                                   | — (internal `postgres:5432`)               |
 | `rustfs`   | `rustfs/rustfs:1.0.7`        | S3-compatible attachment storage                           | — (internal `rustfs:9000`)                 |
 | `mailpit`  | `axllent/mailpit` (dev only) | Catches outgoing email instead of sending it               | `11025` (SMTP), `11125` (web UI), loopback |
