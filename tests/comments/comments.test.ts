@@ -9,15 +9,19 @@ import {
   updateCommentAction,
 } from "@/app/actions/comments";
 import { db } from "@/db/index";
+import { attachments } from "@/db/schema/attachments";
 import { commentReactions, comments } from "@/db/schema/comments";
 import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { projects } from "@/db/schema/projects";
+import { instanceSettings } from "@/db/schema/settings";
+import { linkToComment } from "@/lib/attachments/link";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
 import { listForIssue, listForIssuePage, listRepliesPage } from "@/lib/comments/read-model";
 import { createCommentSchema } from "@/lib/comments/schemas";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { invalidateImagePolicyCache } from "@/lib/images/policy";
 import type { Ctx } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { mentionsFor, notificationsFor } from "../factories/comments";
@@ -462,5 +466,72 @@ describe("mentions and notifications", () => {
     expect((await mentionsFor(created.id)).map((row) => row.userId)).toEqual([bob.id]);
     expect((await notificationsFor(bob.id)).map((row) => row.type)).toEqual(["mentioned"]);
     expect(await notificationsFor(alice.id)).toHaveLength(1);
+  });
+});
+
+describe("comment files", () => {
+  const readyFile = (workspaceId: string, uploaderId: string, name: string, parent: { issueId: string } | { commentId: string }) => ({
+    workspaceId,
+    uploaderId,
+    filename: name,
+    mimeType: "image/png",
+    sizeBytes: 100,
+    storageKey: `${workspaceId}/test/${name}`,
+    status: "ready" as const,
+    ...parent,
+  });
+
+  it("drops a deleted comment's files from reads and soft-deletes them", async () => {
+    const { workspace, key, memberCtx, member } = await setup();
+    const created = await create(memberCtx, workspace.id, key, { body: "with a file" });
+    const [file] = await db
+      .insert(attachments)
+      .values(readyFile(workspace.id, member.id, "shot.png", { commentId: created.id }))
+      .returning();
+    const [before] = await listForIssue(memberCtx, workspace.id, key);
+    expect(before?.attachments?.map((row) => row.id)).toEqual([file?.id]);
+
+    await remove(memberCtx, workspace.id, key, created.id);
+
+    const [after] = await listForIssue(memberCtx, workspace.id, key);
+    expect(after).toMatchObject({ id: created.id, body: "" });
+    expect(after?.attachments).toEqual([]);
+    const [row] = await db
+      .select()
+      .from(attachments)
+      .where(eq(attachments.id, file?.id ?? ""));
+    expect(row?.deletedAt).not.toBeNull();
+  });
+
+  it("never lets concurrent links exceed the per-comment file limit", async () => {
+    const { workspace, issue, key, memberCtx, member } = await setup();
+    const limits = { comment: { maxFiles: 1 } };
+    await db
+      .insert(instanceSettings)
+      .values({ key: "image_processing", value: { contexts: limits } })
+      .onConflictDoUpdate({ target: instanceSettings.key, set: { value: { contexts: limits } } });
+    invalidateImagePolicyCache();
+    try {
+      const comment = await create(memberCtx, workspace.id, key, { body: "two files, room for one" });
+      const files = await db
+        .insert(attachments)
+        .values([
+          readyFile(workspace.id, member.id, "a.png", { issueId: issue.id }),
+          readyFile(workspace.id, member.id, "b.png", { issueId: issue.id }),
+        ])
+        .returning();
+      const [first, second] = files;
+      const results = await Promise.allSettled([
+        linkToComment(memberCtx, comment.id, [first?.id ?? ""]),
+        linkToComment(memberCtx, comment.id, [second?.id ?? ""]),
+      ]);
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const rejected = results.find((result) => result.status === "rejected");
+      expect(rejected && "reason" in rejected ? rejected.reason : null).toBeInstanceOf(ValidationError);
+      const linked = await db.select().from(attachments).where(eq(attachments.commentId, comment.id));
+      expect(linked).toHaveLength(1);
+    } finally {
+      invalidateImagePolicyCache();
+    }
   });
 });

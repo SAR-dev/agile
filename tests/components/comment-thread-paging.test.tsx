@@ -22,10 +22,15 @@ vi.mock("@/app/actions/comments", () => ({
   toggleReactionAction: vi.fn(),
 }));
 vi.mock("@/components/issues/comment-composer", () => ({
-  CommentComposer: ({ onSuccess }: { onSuccess?: (node: CommentData) => void }) => (
-    <button type="button" onClick={() => fakeCreated && onSuccess?.(fakeCreated)}>
-      Post fake comment
-    </button>
+  CommentComposer: ({ onCreated, onSuccess }: { onCreated?: (node: CommentData) => void; onSuccess?: (node: CommentData) => void }) => (
+    <>
+      <button type="button" onClick={() => fakeCreated && onCreated?.(fakeCreated)}>
+        Announce fake comment
+      </button>
+      <button type="button" onClick={() => fakeCreated && onSuccess?.(fakeCreated)}>
+        Post fake comment
+      </button>
+    </>
   ),
 }));
 
@@ -49,12 +54,16 @@ const threadRoot = node("root-1", "thread root", "2026-01-03T00:00:00.000Z", {
 });
 const page1 = [threadRoot, node("root-2", "second root", "2026-01-02T00:00:00.000Z")];
 
-function renderThread(props: Partial<ComponentProps<typeof CommentThread>> = {}) {
-  render(
+function threadUi(props: Partial<ComponentProps<typeof CommentThread>> = {}) {
+  return (
     <NextIntlClientProvider locale="en" messages={{ issues: en.issues, common: en.common, errors: en.errors }}>
       <CommentThread comments={page1} workspaceId="ws-1" issueKey="ENG-1" viewerId="u1" nextCursor="cursor-1" {...props} />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
+}
+
+function renderThread(props: Partial<ComponentProps<typeof CommentThread>> = {}) {
+  return render(threadUi(props));
 }
 
 const scrollIntoView = vi.fn();
@@ -156,5 +165,50 @@ describe("CommentThread paging", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post fake comment" }));
     expect(await screen.findByText("just posted")).toBeTruthy();
     expect(listCommentsPageAction).not.toHaveBeenCalled();
+  });
+
+  it("shows a comment announced before its files linked once, then updates it in place", async () => {
+    renderThread();
+    fakeCreated = node("root-new", "announced", "2026-01-04T00:00:00.000Z");
+    fireEvent.click(screen.getByRole("button", { name: "Announce fake comment" }));
+    expect(await screen.findByText("announced")).toBeTruthy();
+
+    fakeCreated = node("root-new", "finished", "2026-01-04T00:00:00.000Z");
+    fireEvent.click(screen.getByRole("button", { name: "Post fake comment" }));
+    expect(await screen.findByText("finished")).toBeTruthy();
+    expect(screen.queryByText("announced")).toBeNull();
+    expect(screen.getAllByText("finished")).toHaveLength(1);
+  });
+
+  it("keeps loaded older replies and still shows replies others posted since", async () => {
+    listRepliesPageAction.mockResolvedValue({
+      ok: true,
+      data: {
+        replies: [
+          node("reply-0", "reply 0", "2026-01-03T00:00:00.000Z"),
+          node("reply-1", "reply 1", "2026-01-03T01:00:00.000Z"),
+          node("reply-2", "reply 2", "2026-01-03T02:00:00.000Z"),
+        ],
+        nextCursor: null,
+        hasMore: false,
+      },
+    });
+    const view = renderThread();
+    fireEvent.click(screen.getByRole("button", { name: en.issues.viewAllReplies.replace("{count}", "5") }));
+    expect(await screen.findByText("reply 0")).toBeTruthy();
+
+    // A refresh (e.g. after an upload) brings someone else's new reply in the latest-2 preview.
+    const refreshedRoot = {
+      ...threadRoot,
+      replyCount: 6,
+      replies: [
+        node("reply-4", "reply 4", "2026-01-03T04:00:00.000Z"),
+        node("reply-5", "reply 5 from someone else", "2026-01-03T05:00:00.000Z"),
+      ],
+    };
+    view.rerender(threadUi({ comments: [refreshedRoot, page1[1] as CommentData] }));
+    expect(await screen.findByText("reply 5 from someone else")).toBeTruthy();
+    expect(screen.getByText("reply 0")).toBeTruthy();
+    expect(screen.getAllByText("reply 4")).toHaveLength(1);
   });
 });

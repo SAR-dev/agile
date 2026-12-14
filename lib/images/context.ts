@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PROJECT_ICON_UPLOAD_BYTES } from "@/lib/projects/icons";
 
 /**
  * Upload contexts, each with its own image processing policy. Kept in a
@@ -36,9 +37,14 @@ export function resolveUploadLimits(
   stored?: { maxFileSizeBytes?: number | null; maxFiles?: number | null } | null,
 ): UploadLimits {
   const defaults = UPLOAD_LIMIT_DEFAULTS[context];
+  // Icons are decoded in memory and the request schema caps them, so a larger
+  // stored value must never read back as a limit that uploads cannot honour.
+  const ceiling = context === "project_icon" ? MAX_PROJECT_ICON_UPLOAD_BYTES : ABSOLUTE_MAX_FILE_SIZE_BYTES;
   return {
-    maxFileSizeBytes:
+    maxFileSizeBytes: Math.min(
       typeof stored?.maxFileSizeBytes === "number" && stored.maxFileSizeBytes > 0 ? stored.maxFileSizeBytes : defaults.maxFileSizeBytes,
+      ceiling,
+    ),
     maxFiles: typeof stored?.maxFiles === "number" && stored.maxFiles >= 0 ? stored.maxFiles : defaults.maxFiles,
   };
 }

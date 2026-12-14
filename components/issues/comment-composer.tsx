@@ -31,7 +31,15 @@ type CommentComposerProps = {
   onSubmit?: (body: string) => void;
   /** Demo mode (showcase only); real uploads use `issueId`. */
   onAttach?: (files: File[]) => void;
-  /** Called with the created comment ready to insert locally (live mode). */
+  /** Per-comment file limit (0 or unset = no client-side cap); the server still enforces it on link. */
+  maxFiles?: number;
+  /**
+   * Live mode: the comment exists on the server but its files are not linked
+   * yet. Lets the thread show it right away, so a failed link never leaves a
+   * posted comment invisible. Called at most once per comment, before `onSuccess`.
+   */
+  onCreated?: (node: CommentData) => void;
+  /** Called with the finished comment (files linked) ready to insert locally (live mode). */
   onSuccess?: (node: CommentData) => void;
   onCancel?: () => void;
   placeholder?: string;
@@ -51,6 +59,8 @@ function CommentComposer({
   autoFocus = false,
   onSubmit,
   onAttach,
+  maxFiles = 0,
+  onCreated,
   onSuccess,
   onCancel,
   placeholder,
@@ -138,8 +148,12 @@ function CommentComposer({
       nextFileId.current += 1;
       return { id: nextFileId.current, file };
     });
-    // No client-side count cap: the server enforces the configured
-    // per-comment limit when files link, and errors surface inline.
+    // Fail before anything uploads: the server only checks the per-comment
+    // count when files link, which is after every upload has finished.
+    if (maxFiles > 0 && files.length + added.length > maxFiles) {
+      toast.error(t("maxFilesPerComment", { max: maxFiles }));
+      return;
+    }
     setFiles((current) => [...current, ...added]);
     setError(null);
   };
@@ -171,67 +185,71 @@ function CommentComposer({
     }
     setSending(true);
     setError(null);
-    // Upload the files to the issue first; the comment is only posted when
-    // every upload succeeds, so a comment never loses its attachments.
-    const attachmentIds: string[] = [];
-    if (files.length > 0) {
-      if (!issueId) {
-        setSending(false);
-        setError(t("attachmentsNeedIssue"));
-        return;
-      }
-      const failures: string[] = [];
-      for (const pending of files) {
-        const already = uploadedRef.current.get(pending.id);
-        if (already) {
-          attachmentIds.push(already);
-          continue;
+    try {
+      // Upload the files to the issue first; the comment is only posted when
+      // every upload succeeds, so a comment never loses its attachments.
+      const attachmentIds: string[] = [];
+      if (files.length > 0) {
+        if (!issueId) {
+          setError(t("attachmentsNeedIssue"));
+          return;
         }
-        try {
-          const view = await uploadIssueFile(issueId, pending.file, undefined, "comment");
-          uploadedRef.current.set(pending.id, view.id);
-          attachmentIds.push(view.id);
-        } catch (uploadError) {
-          failures.push(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));
+        const failures: string[] = [];
+        for (const pending of files) {
+          const already = uploadedRef.current.get(pending.id);
+          if (already) {
+            attachmentIds.push(already);
+            continue;
+          }
+          try {
+            const view = await uploadIssueFile(issueId, pending.file, undefined, "comment");
+            uploadedRef.current.set(pending.id, view.id);
+            attachmentIds.push(view.id);
+          } catch (uploadError) {
+            failures.push(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));
+          }
+        }
+        if (attachmentIds.length < files.length) {
+          setError(failures[0] || t("uploadFailed"));
+          return;
         }
       }
-      const firstError = failures[0];
-      if (attachmentIds.length < files.length) {
-        setSending(false);
-        setError(firstError || t("uploadFailed"));
-        return;
+      let commentId = createdIdRef.current;
+      if (!commentId) {
+        const result = await createCommentAction({ workspaceId, key: issueKey, body, ...(parentId ? { parentId } : {}) });
+        if (!result.ok) {
+          setError(result.error.fields?.body ?? result.error.message);
+          return;
+        }
+        commentId = result.data.id;
+        createdIdRef.current = commentId;
+        createdNodeRef.current = result.data;
+        submittedBodyRef.current = body;
+        // The comment is real from here on: show it now, even if linking its files fails below.
+        if (attachmentIds.length > 0) onCreated?.(commentDataFrom(result.data, ""));
       }
-    }
-    let commentId = createdIdRef.current;
-    if (!commentId) {
-      const result = await createCommentAction({ workspaceId, key: issueKey, body, ...(parentId ? { parentId } : {}) });
+      let createdNode = createdNodeRef.current;
+      if (attachmentIds.length > 0) {
+        const linked = await linkCommentAttachmentsAction({ commentId, attachmentIds });
+        if (!linked.ok) {
+          // The comment exists; keep text/files so a retry only re-links.
+          setError(linked.error.message);
+          return;
+        }
+        if (createdNode) createdNode = { ...createdNode, attachments: linked.data.attachments };
+      }
+      createdIdRef.current = null;
+      createdNodeRef.current = null;
+      setText("");
+      setFiles([]);
+      uploadedRef.current.clear();
+      if (createdNode) onSuccess?.(commentDataFrom(createdNode, ""));
+      toast.success(parentId ? t("replyAdded") : t("commentAdded"));
+    } finally {
+      // Every exit re-enables the composer; a retry after a link failure used
+      // to skip the only setSending(false) and leave the textarea disabled.
       setSending(false);
-      if (!result.ok) {
-        setError(result.error.fields?.body ?? result.error.message);
-        return;
-      }
-      commentId = result.data.id;
-      createdIdRef.current = commentId;
-      createdNodeRef.current = result.data;
-      submittedBodyRef.current = body;
     }
-    let createdNode = createdNodeRef.current;
-    if (attachmentIds.length > 0) {
-      const linked = await linkCommentAttachmentsAction({ commentId, attachmentIds });
-      if (!linked.ok) {
-        // The comment exists; keep text/files so a retry only re-links.
-        setError(linked.error.message);
-        return;
-      }
-      if (createdNode) createdNode = { ...createdNode, attachments: linked.data.attachments };
-    }
-    createdIdRef.current = null;
-    createdNodeRef.current = null;
-    setText("");
-    setFiles([]);
-    uploadedRef.current.clear();
-    if (createdNode) onSuccess?.(commentDataFrom(createdNode, ""));
-    toast.success(parentId ? t("replyAdded") : t("commentAdded"));
   };
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey || (compact && !event.shiftKey))) {

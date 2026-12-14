@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { imageProcessingSettingsSchema } from "@/lib/images/policy";
+import { imageSettingsWriteSchema } from "@/lib/images/policy";
 
 export const targetUserSchema = z.object({
   userId: z.uuid(),
@@ -34,7 +34,7 @@ export const announcementSchema = z.object({
 });
 
 /** Instance image-processing policies (per upload context); shape lives in lib/images/policy. */
-export const imageSettingsSchema = imageProcessingSettingsSchema;
+export const imageSettingsSchema = imageSettingsWriteSchema;
 
 export const announcementToggleSchema = z.object({
   id: z.uuid(),

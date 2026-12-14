@@ -90,6 +90,36 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
+describe("useActionFeedback callbacks", () => {
+  it("does not report a throwing onSuccess as a failed action", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const action = vi.fn(async () => ({ ok: true, data: { name: "Ada" } }) as ActionResult<{ name: string }>);
+    const input = renderHarness(action, () => {
+      throw new Error("ui bug");
+    });
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
+    await act(async () => {});
+    expect(toastError).not.toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith("Saved!");
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("refuses a re-entrant call without a misleading error toast", async () => {
+    const pending = deferred<ActionResult<{ name: string }>>();
+    const action = vi.fn(() => pending.promise);
+    const input = renderHarness(action);
+    const form = input.closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(toastError).not.toHaveBeenCalled();
+    await act(async () => {
+      pending.resolve({ ok: true, data: { name: "Ada" } });
+    });
+  });
+});
+
 describe("useActionFeedback", () => {
   it("shows pending, blocks a second submit, then confirms success and calls onSuccess", async () => {
     const pending = deferred<ActionResult<{ name: string }>>();

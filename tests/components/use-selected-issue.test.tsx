@@ -80,6 +80,46 @@ describe("useSelectedIssue", () => {
     expect(screen.getByTestId("selected").textContent).toBe("none");
   });
 
+  it("closing a sheet it opened steps back over its own entry instead of pushing another", () => {
+    window.history.replaceState(null, "", "/w/demo/p/DEMO/board");
+    render(<Harness initial={null} />);
+    const before = window.history.length;
+    fireEvent.click(screen.getByRole("button", { name: "Open ENG-42" }));
+    expect(window.history.length).toBe(before + 1);
+
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const push = vi.spyOn(window.history, "pushState");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByTestId("selected").textContent).toBe("none");
+    back.mockRestore();
+    push.mockRestore();
+  });
+
+  it("does not reopen the sheet when the page is left with Back after closing", async () => {
+    window.history.replaceState(null, "", "/w/demo/p/DEMO/board");
+    render(<Harness initial={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ENG-42" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(screen.getByTestId("selected").textContent).toBe("none");
+    expect(new URL(window.location.href).searchParams.has("selected")).toBe(false);
+  });
+
+  it("switching issues inside an open sheet reuses the pushed entry", () => {
+    window.history.replaceState(null, "", "/w/demo/p/DEMO/board");
+    render(<Harness initial={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open ENG-42" }));
+    const afterFirstOpen = window.history.length;
+    fireEvent.click(screen.getByRole("button", { name: "Open ENG-7" }));
+    expect(window.history.length).toBe(afterFirstOpen);
+    expect(new URL(window.location.href).searchParams.get("selected")).toBe("ENG-7");
+    expect(screen.getByTestId("selected").textContent).toBe("ENG-7");
+  });
+
   it("restores focus to the opener after closing", async () => {
     vi.useFakeTimers();
     render(<Harness initial={null} />);
