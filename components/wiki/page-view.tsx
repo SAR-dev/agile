@@ -193,16 +193,22 @@ export function PageViewClient(props: PageViewClientProps) {
   const addComment = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const body = commentDraft.trim();
-    if (!body) return;
+    if (!body || posting) return;
     setCommentDraft("");
+    setPosting(true);
     void (async () => {
-      const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText: body });
-      if (!result.ok) {
-        toast.error(result.error?.message ?? terr("internal"));
-        return;
+      try {
+        const result = await addPageCommentAction({ workspaceId, spaceKey, pageId, bodyText: body });
+        if (!result.ok) {
+          toast.error(result.error?.message ?? terr("internal"));
+          setCommentDraft(body);
+          return;
+        }
+        toast.success(ti("commentAdded"));
+        router.refresh();
+      } finally {
+        setPosting(false);
       }
-      toast.success(ti("commentAdded"));
-      router.refresh();
     })();
   };
 
@@ -374,6 +380,7 @@ export function PageViewClient(props: PageViewClientProps) {
             draft={commentDraft}
             onDraftChange={setCommentDraft}
             onSubmit={addComment}
+            posting={posting}
           />
         </ReadingColumn>
       </div>
@@ -389,6 +396,7 @@ export function PageViewClient(props: PageViewClientProps) {
       <Dialog
         open={anchorOpen}
         onOpenChange={(open) => {
+          if (!open && posting) return;
           setAnchorOpen(open);
           if (!open) setAnchor(null);
         }}
@@ -405,11 +413,12 @@ export function PageViewClient(props: PageViewClientProps) {
               aria-label={t("commentOnSelectedText")}
               placeholder={t("anchorPlaceholder")}
               value={anchorDraft}
+              disabled={posting}
               onChange={(event) => setAnchorDraft(event.target.value)}
               autoFocus
             />
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={() => setAnchorOpen(false)}>
+              <Button type="button" variant="secondary" disabled={posting} onClick={() => setAnchorOpen(false)}>
                 {t("cancel")}
               </Button>
               <Button type="submit" disabled={!anchorDraft.trim() || posting}>

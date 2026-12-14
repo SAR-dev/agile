@@ -222,6 +222,7 @@ function CommentComposer({
     >
       <Textarea
         ref={textareaRef}
+        disabled={sending}
         aria-label={parentId ? t("writeReplyAria") : t("writeCommentAria")}
         aria-invalid={Boolean(error)}
         autoFocus={autoFocus}
@@ -266,7 +267,7 @@ function CommentComposer({
           onQueryChange={setMentionQuery}
           onSelect={insertMention}
         >
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={t("mentionSomeone")}>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={sending} aria-label={t("mentionSomeone")}>
             <AtSign className="size-4" />
           </Button>
         </MentionPopover>

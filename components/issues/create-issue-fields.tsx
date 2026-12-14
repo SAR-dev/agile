@@ -77,6 +77,8 @@ export type CreateIssueFieldsProps = {
   watcherIds?: string[];
   onWatcherIdsChange?: (value: string[]) => void;
   watcherOptions?: { id: string; name: string }[];
+  /** True while the create request is in flight: summary and editor lock (other controls are disabled by the dialog's fieldset). */
+  disabled?: boolean;
 };
 
 /** Wave 0 extension fields for the create dialog (A4): status, due date, release, component, watchers. */
@@ -198,6 +200,7 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
     parentId,
     onParentChange,
     options,
+    disabled,
   } = props;
   const fieldError = (name: string) => errors[name] && <span className="text-xs text-destructive">{errors[name]}</span>;
   const keyValue = props.projectKey;
@@ -264,6 +267,7 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         <Input
           id={`${id}-summary`}
           ref={summaryRef}
+          disabled={disabled}
           aria-invalid={Boolean(errors.title)}
           placeholder={t("summaryPlaceholder")}
           value={title}
@@ -281,6 +285,7 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
       <div className="mt-3 grid gap-1.5">
         <Label htmlFor={`${id}-description`}>{t("description")}</Label>
         <DescriptionEditor
+          editable={!disabled}
           content={descriptionSeed ?? undefined}
           placeholder={t("descriptionPlaceholder")}
           onReady={(editor) => {
@@ -357,6 +362,7 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         watcherIds={props.watcherIds}
         onWatcherIdsChange={props.onWatcherIdsChange}
         watcherOptions={props.watcherOptions}
+        disabled={disabled}
       />
 
       {fields.length > 0 ? (

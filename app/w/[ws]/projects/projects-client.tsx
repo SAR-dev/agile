@@ -75,6 +75,8 @@ export function ProjectsClient({
   const [iconPreset, setIconPreset] = useState<ProjectIconPreset | null>(null);
   const [templateName, setTemplateName] = useState("");
   const [templateSource, setTemplateSource] = useState(rows.find((row) => !row.archived)?.key ?? "");
+  const [creating, setCreating] = useState(false);
+  const [templatePending, setTemplatePending] = useState(false);
 
   const visible = rows.filter((row) => showArchived || !row.archived);
 
@@ -91,52 +93,69 @@ export function ProjectsClient({
 
   async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (creating) return;
     const projectName = name.trim();
     const projectKey = key.trim().toUpperCase();
-    const result = await createProjectAction({
-      workspaceId,
-      key: projectKey,
-      name: projectName,
-      leadId: leadId || null,
-      ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
-      rolePreset,
-      iconPreset,
-    });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    setCreating(true);
+    try {
+      const result = await createProjectAction({
+        workspaceId,
+        key: projectKey,
+        name: projectName,
+        leadId: leadId || null,
+        ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
+        rolePreset,
+        iconPreset,
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("created"), { description: `${result.data.name} (${result.data.key})` });
+      setName("");
+      setKey("");
+      setTemplateId(NO_TEMPLATE);
+      setRolePreset("open");
+      setIconPreset(null);
+      window.dispatchEvent(new Event(PROJECT_ICONS_CHANGED));
+      setDialogOpen(false);
+      router.refresh();
+    } finally {
+      setCreating(false);
     }
-    toast.success(t("created"), { description: `${result.data.name} (${result.data.key})` });
-    setName("");
-    setKey("");
-    setTemplateId(NO_TEMPLATE);
-    setRolePreset("open");
-    setIconPreset(null);
-    window.dispatchEvent(new Event(PROJECT_ICONS_CHANGED));
-    setDialogOpen(false);
-    router.refresh();
   }
 
   async function saveTemplate() {
-    if (!templateName.trim() || !templateSource) return;
-    const result = await createProjectTemplateAction({ workspaceId, name: templateName.trim(), sourceProjectKey: templateSource });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (!templateName.trim() || !templateSource || templatePending) return;
+    setTemplatePending(true);
+    try {
+      const result = await createProjectTemplateAction({ workspaceId, name: templateName.trim(), sourceProjectKey: templateSource });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setTemplateName("");
+      toast.success(t("templateCreated"));
+      router.refresh();
+    } finally {
+      setTemplatePending(false);
     }
-    setTemplateName("");
-    toast.success(t("templateCreated"));
-    router.refresh();
   }
 
   async function removeTemplate(template: ProjectTemplateView) {
-    const result = await deleteProjectTemplateAction({ workspaceId, templateId: template.id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (templatePending) return;
+    setTemplatePending(true);
+    try {
+      const result = await deleteProjectTemplateAction({ workspaceId, templateId: template.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("templateDeleted"));
+      router.refresh();
+    } finally {
+      setTemplatePending(false);
     }
-    toast.success(t("templateDeleted"));
-    router.refresh();
   }
 
   return (
@@ -168,72 +187,74 @@ export function ProjectsClient({
                     <DialogTitle>{t("create")}</DialogTitle>
                     <DialogDescription>{t("createDescription")}</DialogDescription>
                   </DialogHeader>
-                  <form onSubmit={createProject} className="grid gap-3">
-                    <div className="grid gap-1">
-                      <Label htmlFor="project-name">{t("name")}</Label>
-                      <Input id="project-name" value={name} onChange={(event) => setName(event.target.value)} required />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label htmlFor="project-key">{t("key")}</Label>
-                      <Input id="project-key" value={key} onChange={(event) => setKey(event.target.value)} maxLength={10} required />
-                    </div>
-                    {templates.length > 0 ? (
+                  <form onSubmit={createProject}>
+                    <fieldset disabled={creating} className="m-0 grid min-w-0 gap-3 border-0 p-0">
                       <div className="grid gap-1">
-                        <Label htmlFor="project-template">{t("startFromTemplate")}</Label>
-                        <Select value={templateId} onValueChange={setTemplateId}>
-                          <SelectTrigger id="project-template">
+                        <Label htmlFor="project-name">{t("name")}</Label>
+                        <Input id="project-name" value={name} onChange={(event) => setName(event.target.value)} required />
+                      </div>
+                      <div className="grid gap-1">
+                        <Label htmlFor="project-key">{t("key")}</Label>
+                        <Input id="project-key" value={key} onChange={(event) => setKey(event.target.value)} maxLength={10} required />
+                      </div>
+                      {templates.length > 0 ? (
+                        <div className="grid gap-1">
+                          <Label htmlFor="project-template">{t("startFromTemplate")}</Label>
+                          <Select value={templateId} onValueChange={setTemplateId}>
+                            <SelectTrigger id="project-template">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={NO_TEMPLATE}>{t("noTemplate")}</SelectItem>
+                              {templates.map((template) => (
+                                <SelectItem key={template.id} value={template.id}>
+                                  {template.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : null}
+                      <div className="grid gap-1">
+                        <Label htmlFor="project-role-preset">{tps("rolePreset")}</Label>
+                        <Select value={rolePreset} onValueChange={setRolePreset}>
+                          <SelectTrigger id="project-role-preset">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value={NO_TEMPLATE}>{t("noTemplate")}</SelectItem>
-                            {templates.map((template) => (
-                              <SelectItem key={template.id} value={template.id}>
-                                {template.name}
+                            <SelectItem value="open">{tps("rolePresetOpen")}</SelectItem>
+                            <SelectItem value="core-team">{tps("rolePresetCoreTeam")}</SelectItem>
+                            <SelectItem value="stakeholders">{tps("rolePresetStakeholders")}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">{tps("rolePresetHint")}</p>
+                      </div>
+                      <div className="grid gap-1">
+                        <Label htmlFor="project-lead">{t("lead")}</Label>
+                        <Select value={leadId} onValueChange={setLeadId}>
+                          <SelectTrigger id="project-lead">
+                            <SelectValue placeholder={t("chooseLead")} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {leads.map((lead) => (
+                              <SelectItem key={lead.id} value={lead.id}>
+                                {lead.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
-                    ) : null}
-                    <div className="grid gap-1">
-                      <Label htmlFor="project-role-preset">{tps("rolePreset")}</Label>
-                      <Select value={rolePreset} onValueChange={setRolePreset}>
-                        <SelectTrigger id="project-role-preset">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="open">{tps("rolePresetOpen")}</SelectItem>
-                          <SelectItem value="core-team">{tps("rolePresetCoreTeam")}</SelectItem>
-                          <SelectItem value="stakeholders">{tps("rolePresetStakeholders")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground">{tps("rolePresetHint")}</p>
-                    </div>
-                    <div className="grid gap-1">
-                      <Label htmlFor="project-lead">{t("lead")}</Label>
-                      <Select value={leadId} onValueChange={setLeadId}>
-                        <SelectTrigger id="project-lead">
-                          <SelectValue placeholder={t("chooseLead")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {leads.map((lead) => (
-                            <SelectItem key={lead.id} value={lead.id}>
-                              {lead.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="grid gap-1">
-                      <span className="text-xs font-medium">{tps("iconOptional")}</span>
-                      <IconPresetGrid value={iconPreset} onSelect={(preset) => setIconPreset(preset === iconPreset ? null : preset)} />
-                    </div>
-                    <DialogFooter>
-                      <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>
-                        {t("cancel")}
-                      </Button>
-                      <Button type="submit">{t("submit")}</Button>
-                    </DialogFooter>
+                      <div className="grid gap-1">
+                        <span className="text-xs font-medium">{tps("iconOptional")}</span>
+                        <IconPresetGrid value={iconPreset} onSelect={(preset) => setIconPreset(preset === iconPreset ? null : preset)} />
+                      </div>
+                      <DialogFooter>
+                        <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>
+                          {t("cancel")}
+                        </Button>
+                        <Button type="submit">{t("submit")}</Button>
+                      </DialogFooter>
+                    </fieldset>
                   </form>
                 </DialogContent>
               </Dialog>
@@ -361,6 +382,7 @@ export function ProjectsClient({
               <Input
                 id="new-template-name"
                 value={templateName}
+                disabled={templatePending}
                 maxLength={80}
                 onChange={(event) => setTemplateName(event.target.value)}
                 className="w-44"
@@ -368,7 +390,7 @@ export function ProjectsClient({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="template-source">{t("templateSource")}</Label>
-              <Select value={templateSource} onValueChange={setTemplateSource}>
+              <Select value={templateSource} disabled={templatePending} onValueChange={setTemplateSource}>
                 <SelectTrigger id="template-source" className="w-44">
                   <SelectValue />
                 </SelectTrigger>
@@ -387,7 +409,7 @@ export function ProjectsClient({
               type="button"
               size="sm"
               variant="secondary"
-              disabled={!templateName.trim() || !templateSource}
+              disabled={templatePending || !templateName.trim() || !templateSource}
               onClick={() => void saveTemplate()}
             >
               <Plus className="size-4" /> {t("saveAsTemplate")}

@@ -206,7 +206,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveGeneral(event)}>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-name">{t("name")}</Label>
-            <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} disabled={!canManage} />
+            <Input id="settings-name" value={name} onChange={(event) => setName(event.target.value)} disabled={!canManage || saving} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-key">{t("key")}</Label>
@@ -214,14 +214,20 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-icon">{t("icon")}</Label>
-            <Input id="settings-icon" value={icon} onChange={(event) => setIcon(event.target.value)} disabled={!canManage} maxLength={4} />
+            <Input
+              id="settings-icon"
+              value={icon}
+              onChange={(event) => setIcon(event.target.value)}
+              disabled={!canManage || saving}
+              maxLength={4}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="settings-access">{t("defaultAccess")}</Label>
             <Select
               value={access}
               onValueChange={(value) => setAccess(value === "none" || value === "view" || value === "edit" ? value : "view")}
-              disabled={!canManage}
+              disabled={!canManage || saving}
             >
               <SelectTrigger id="settings-access">
                 <SelectValue />
@@ -239,7 +245,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
               id="settings-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              disabled={!canManage}
+              disabled={!canManage || saving}
             />
           </div>
           <div className="flex justify-end sm:col-span-2">
@@ -295,6 +301,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
             value={templateName}
             maxLength={120}
             required
+            disabled={creatingTemplate}
             onChange={(event) => setTemplateName(event.target.value)}
           />
           <Label htmlFor="template-description">{t("description")}</Label>
@@ -302,6 +309,7 @@ export function SpaceSettingsClient(props: SpaceSettingsClientProps) {
             id="template-description"
             value={templateDescription}
             maxLength={500}
+            disabled={creatingTemplate}
             onChange={(event) => setTemplateDescription(event.target.value)}
           />
           <div className="flex justify-end">

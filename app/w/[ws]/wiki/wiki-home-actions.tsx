@@ -125,7 +125,13 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
       </Dialog>
 
       {isOwner ? (
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <Dialog
+          open={createOpen}
+          onOpenChange={(open) => {
+            if (!open && creating) return;
+            setCreateOpen(open);
+          }}
+        >
           <DialogTrigger asChild>
             <Button>
               <Plus className="size-4" /> {t("createSpace")}
@@ -143,6 +149,7 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
                   id="space-name"
                   placeholder={t("spaceNamePlaceholder")}
                   value={name}
+                  disabled={creating}
                   onChange={(event) => setName(event.target.value)}
                 />
               </div>
@@ -152,11 +159,12 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
                   id="space-key"
                   placeholder={t("spaceKeyPlaceholder")}
                   value={key}
+                  disabled={creating}
                   onChange={(event) => setKey(event.target.value.toUpperCase())}
                 />
               </div>
               <DialogFooter>
-                <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
+                <Button type="button" variant="secondary" disabled={creating} onClick={() => setCreateOpen(false)}>
                   {t("cancel")}
                 </Button>
                 <Button type="submit" disabled={creating}>

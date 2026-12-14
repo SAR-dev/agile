@@ -140,12 +140,13 @@ function CommentItem({
                 <Textarea
                   aria-label={t("editComment")}
                   value={editText}
+                  disabled={busy}
                   onChange={(event) => setEditText(event.target.value)}
                   className="min-h-16"
                 />
                 <InlineError message={error} />
                 <div className="flex justify-end gap-1">
-                  <SmallButton label={t("cancel")} onClick={cancelEdit} />
+                  <SmallButton label={t("cancel")} disabled={busy} onClick={cancelEdit} />
                   <SmallButton label={t("save")} primary disabled={busy || !editText.trim()} onClick={() => void saveEdit()} />
                 </div>
               </div>

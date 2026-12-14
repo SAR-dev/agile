@@ -282,7 +282,7 @@ export function AutomationsClient({
                 <Label className="flex items-center gap-1.5 text-xs font-normal">
                   <Checkbox
                     checked={row.enabled}
-                    disabled={!canManage}
+                    disabled={!canManage || busy}
                     aria-label={t("ruleEnabled")}
                     onCheckedChange={(checked) => toggleEnabled(row, checked === true)}
                   />
@@ -300,59 +300,60 @@ export function AutomationsClient({
         </div>
         {canManage ? (
           <form
-            className="mt-4 flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               void create();
             }}
           >
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-rule-name">{t("ruleName")}</Label>
-                <Input id="new-rule-name" value={name} onChange={(event) => setName(event.target.value)} className="w-52" />
+            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="new-rule-name">{t("ruleName")}</Label>
+                  <Input id="new-rule-name" value={name} onChange={(event) => setName(event.target.value)} className="w-52" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="new-rule-trigger">{t("ruleTrigger")}</Label>
+                  <Select value={trigger} onValueChange={setTrigger}>
+                    <SelectTrigger id="new-rule-trigger" className="w-52 font-mono text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {AUTOMATION_TRIGGERS.map((value) => (
+                        <SelectItem key={value} value={value} className="font-mono text-xs">
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" size="sm" disabled={busy || !name.trim() || actionRows.length === 0}>
+                  <Plus className="size-4" /> {t("addRule")}
+                </Button>
               </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-rule-trigger">{t("ruleTrigger")}</Label>
-                <Select value={trigger} onValueChange={setTrigger}>
-                  <SelectTrigger id="new-rule-trigger" className="w-52 font-mono text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {AUTOMATION_TRIGGERS.map((value) => (
-                      <SelectItem key={value} value={value} className="font-mono text-xs">
-                        {value}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button type="submit" size="sm" disabled={busy || !name.trim() || actionRows.length === 0}>
-                <Plus className="size-4" /> {t("addRule")}
-              </Button>
-            </div>
-            <ConditionBuilder
-              conditions={conditionRows}
-              actions={actionRows}
-              fieldOptions={fieldOptions}
-              actionOptions={actionOptions}
-              valueOptions={valueOptions}
-              onConditionsChange={(rows) => {
-                setConditionRows(rows);
-                setDryResult(null);
-              }}
-              onActionsChange={setActionRows}
-              onDryRun={() => void dryRun()}
-              dryRunResult={dryResult ? { matched: dryResult.matched, total: dryResult.total } : null}
-              dryRunning={dryRunning}
-              disabled={busy}
-            />
-            {dryResult?.skippedCustom ? <p className="text-xs text-muted-foreground">{t("dryRunSkippedCustom")}</p> : null}
-            {dryResult && dryResult.sample.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                {t("dryRunSample", { sample: dryResult.sample.map((entry) => entry.key).join(", ") })}
-              </p>
-            ) : null}
-            <p className="text-xs text-muted-foreground">{t("ruleHelp")}</p>
+              <ConditionBuilder
+                conditions={conditionRows}
+                actions={actionRows}
+                fieldOptions={fieldOptions}
+                actionOptions={actionOptions}
+                valueOptions={valueOptions}
+                onConditionsChange={(rows) => {
+                  setConditionRows(rows);
+                  setDryResult(null);
+                }}
+                onActionsChange={setActionRows}
+                onDryRun={() => void dryRun()}
+                dryRunResult={dryResult ? { matched: dryResult.matched, total: dryResult.total } : null}
+                dryRunning={dryRunning}
+                disabled={busy}
+              />
+              {dryResult?.skippedCustom ? <p className="text-xs text-muted-foreground">{t("dryRunSkippedCustom")}</p> : null}
+              {dryResult && dryResult.sample.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("dryRunSample", { sample: dryResult.sample.map((entry) => entry.key).join(", ") })}
+                </p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">{t("ruleHelp")}</p>
+            </fieldset>
           </form>
         ) : null}
       </section>

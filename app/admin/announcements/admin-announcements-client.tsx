@@ -53,6 +53,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
             <Input
               id="announcement-message"
               value={message}
+              disabled={pending}
               maxLength={MAX_LENGTH}
               onChange={(event) => setMessage(event.target.value)}
               placeholder={t("announcementPlaceholder")}
@@ -62,7 +63,7 @@ export function AdminAnnouncementsClient({ announcements }: { announcements: Row
             <Label htmlFor="announcement-kind" className="text-xs font-medium">
               {t("style")}
             </Label>
-            <Select value={kind} onValueChange={(value) => setKind(value as AnnouncementKind)}>
+            <Select value={kind} disabled={pending} onValueChange={(value) => setKind(value as AnnouncementKind)}>
               <SelectTrigger id="announcement-kind">
                 <SelectValue />
               </SelectTrigger>

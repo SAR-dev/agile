@@ -133,7 +133,7 @@ export function ProjectFieldsClient({
       <Input
         aria-label={t("fieldLabel")}
         defaultValue={row.label}
-        disabled={!canManage || row.archived}
+        disabled={!canManage || busy || row.archived}
         className="h-8 w-44"
         onBlur={(event) => {
           const value = event.target.value.trim();
@@ -145,7 +145,7 @@ export function ProjectFieldsClient({
         <Checkbox
           id={`field-required-${row.id}`}
           checked={row.required}
-          disabled={!canManage || row.archived}
+          disabled={!canManage || busy || row.archived}
           onCheckedChange={(checked) => saveField(row, { required: checked === true })}
         />
         {t("fieldRequired")}
@@ -154,7 +154,7 @@ export function ProjectFieldsClient({
         <Input
           aria-label={t("fieldOptions")}
           defaultValue={(row.options ?? []).join(", ")}
-          disabled={!canManage || row.archived}
+          disabled={!canManage || busy || row.archived}
           className="h-8 w-56"
           placeholder={t("fieldOptionsPlaceholder")}
           onBlur={(event) => {
@@ -205,50 +205,51 @@ export function ProjectFieldsClient({
       </div>
       {canManage ? (
         <form
-          className="mt-4 flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             void create();
           }}
         >
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-field-label">{t("fieldLabel")}</Label>
-            <Input id="new-field-label" value={label} onChange={(event) => setLabel(event.target.value)} className="w-44" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-field-kind">{t("fieldKind")}</Label>
-            <Select value={kind} onValueChange={(value) => setKind(value as FieldKind)}>
-              <SelectTrigger id="new-field-kind" className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {KINDS.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {kindLabel(value)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {kind === "select" ? (
+          <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
             <div className="grid gap-1.5">
-              <Label htmlFor="new-field-options">{t("fieldOptions")}</Label>
-              <Input
-                id="new-field-options"
-                value={options}
-                onChange={(event) => setOptions(event.target.value)}
-                className="w-56"
-                placeholder={t("fieldOptionsPlaceholder")}
-              />
+              <Label htmlFor="new-field-label">{t("fieldLabel")}</Label>
+              <Input id="new-field-label" value={label} onChange={(event) => setLabel(event.target.value)} className="w-44" />
             </div>
-          ) : null}
-          <Label htmlFor="new-field-required" className="flex h-8 items-center gap-1.5 text-xs font-normal">
-            <Checkbox id="new-field-required" checked={required} onCheckedChange={(checked) => setRequired(checked === true)} />
-            {t("fieldRequired")}
-          </Label>
-          <Button type="submit" size="sm" disabled={busy || !label.trim()}>
-            <Plus className="size-4" /> {t("addField")}
-          </Button>
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-field-kind">{t("fieldKind")}</Label>
+              <Select value={kind} onValueChange={(value) => setKind(value as FieldKind)}>
+                <SelectTrigger id="new-field-kind" className="w-36">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {KINDS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {kindLabel(value)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {kind === "select" ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-field-options">{t("fieldOptions")}</Label>
+                <Input
+                  id="new-field-options"
+                  value={options}
+                  onChange={(event) => setOptions(event.target.value)}
+                  className="w-56"
+                  placeholder={t("fieldOptionsPlaceholder")}
+                />
+              </div>
+            ) : null}
+            <Label htmlFor="new-field-required" className="flex h-8 items-center gap-1.5 text-xs font-normal">
+              <Checkbox id="new-field-required" checked={required} onCheckedChange={(checked) => setRequired(checked === true)} />
+              {t("fieldRequired")}
+            </Label>
+            <Button type="submit" size="sm" disabled={busy || !label.trim()}>
+              <Plus className="size-4" /> {t("addField")}
+            </Button>
+          </fieldset>
         </form>
       ) : null}
     </section>

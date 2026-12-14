@@ -17,6 +17,7 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pending) return;
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
       setError(t("nameError"));
@@ -49,6 +50,7 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
         <Input
           id="invite-name"
           value={name}
+          disabled={pending}
           onChange={(event) => {
             setName(event.target.value);
             setError(null);

@@ -12,22 +12,36 @@ import { Label } from "@/components/ui/label";
 export function WorkspaceSettingsForm({ slug, name, readOnly }: { slug: string; name: string; readOnly: boolean }) {
   const t = useTranslations("workspace");
   const [value, setValue] = useState(name);
+  const [pending, setPending] = useState(false);
 
   const save = async () => {
-    const result = await updateWorkspaceSettingsAction({ slug, name: value.trim() });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (pending) return;
+    setPending(true);
+    try {
+      const result = await updateWorkspaceSettingsAction({ slug, name: value.trim() });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setValue(result.data.name);
+      toast.success(t("settingsSaved"));
+    } finally {
+      setPending(false);
     }
-    setValue(result.data.name);
-    toast.success(t("settingsSaved"));
   };
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-1.5">
         <Label htmlFor="workspace-name">{t("workspaceName")}</Label>
-        <Input id="workspace-name" value={value} readOnly={readOnly} maxLength={80} onChange={(event) => setValue(event.target.value)} />
+        <Input
+          id="workspace-name"
+          value={value}
+          readOnly={readOnly}
+          disabled={pending}
+          maxLength={80}
+          onChange={(event) => setValue(event.target.value)}
+        />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="workspace-slug">{t("slug")}</Label>
@@ -35,7 +49,7 @@ export function WorkspaceSettingsForm({ slug, name, readOnly }: { slug: string; 
       </div>
       {!readOnly ? (
         <div className="sm:col-span-2 flex justify-end">
-          <Button type="button" onClick={() => void save()} disabled={!value.trim()}>
+          <Button type="button" onClick={() => void save()} disabled={pending || !value.trim()}>
             {t("saveChanges")}
           </Button>
         </div>

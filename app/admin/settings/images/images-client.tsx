@@ -112,7 +112,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
       <Input
         id={`img-${context}-${field}`}
         type="number"
-        disabled={disabled}
+        disabled={disabled || pending}
         value={contexts[context][field] ?? 0}
         onChange={(event) => patch(context, { [field]: numberValue(event.target.value) })}
       />
@@ -129,7 +129,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
       <Checkbox
         id={`img-${context}-${field}`}
         checked={contexts[context][field]}
-        disabled={disabled}
+        disabled={disabled || pending}
         onCheckedChange={(checked) => patch(context, { [field]: checked === true })}
       />
       <Label htmlFor={`img-${context}-${field}`} className="text-xs font-medium">
@@ -161,7 +161,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                   {contextLabel(context)}
                 </h2>
                 <div className="w-56">
-                  <Select onValueChange={(value) => copyFrom(context, value)}>
+                  <Select disabled={pending} onValueChange={(value) => copyFrom(context, value)}>
                     <SelectTrigger aria-label={t("copyFrom")}>
                       <SelectValue placeholder={t("copyFrom")} />
                     </SelectTrigger>
@@ -181,7 +181,11 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                   <Label htmlFor={`img-${context}-runAt`} className="text-xs font-medium">
                     {t("runAt")}
                   </Label>
-                  <Select value={policy.runAt} onValueChange={(value) => patch(context, { runAt: value as ContextImagePolicy["runAt"] })}>
+                  <Select
+                    value={policy.runAt}
+                    disabled={pending}
+                    onValueChange={(value) => patch(context, { runAt: value as ContextImagePolicy["runAt"] })}
+                  >
                     <SelectTrigger id={`img-${context}-runAt`}>
                       <SelectValue />
                     </SelectTrigger>
@@ -200,6 +204,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                   </Label>
                   <Select
                     value={policy.preset}
+                    disabled={pending}
                     onValueChange={(value) => patch(context, { preset: value as ContextImagePolicy["preset"] })}
                   >
                     <SelectTrigger id={`img-${context}-preset`}>
@@ -228,7 +233,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                   </Label>
                   <Select
                     value={policy.format}
-                    disabled={!isCustom}
+                    disabled={!isCustom || pending}
                     onValueChange={(value) => patch(context, { format: value as ContextImagePolicy["format"] })}
                   >
                     <SelectTrigger id={`img-${context}-format`}>
@@ -255,7 +260,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                   </Label>
                   <Select
                     value={policy.pngMode}
-                    disabled={!isCustom}
+                    disabled={!isCustom || pending}
                     onValueChange={(value) => patch(context, { pngMode: value as ContextImagePolicy["pngMode"] })}
                   >
                     <SelectTrigger id={`img-${context}-pngMode`}>
@@ -276,7 +281,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                   <Input
                     id={`img-${context}-minSizeKb`}
                     type="number"
-                    disabled={!isCustom}
+                    disabled={!isCustom || pending}
                     value={Math.round(policy.minSizeBytes / 1024)}
                     onChange={(event) => patch(context, { minSizeBytes: numberValue(event.target.value) * 1024 })}
                   />

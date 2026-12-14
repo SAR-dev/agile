@@ -23,33 +23,47 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState<string>(initialTimezone);
   const [locale, setLocale] = React.useState<string>(initialLocale);
+  const [pending, setPending] = React.useState(false);
+  const [localePending, setLocalePending] = React.useState(false);
 
   const changeLocale = async (value: string) => {
+    if (localePending || pending) return;
     setLocale(value);
-    const result = await updateLocaleAction({ locale: value });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    setLocalePending(true);
+    try {
+      const result = await updateLocaleAction({ locale: value });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      router.refresh();
+      toast.success(t("languageSaved"));
+    } finally {
+      setLocalePending(false);
     }
-    router.refresh();
-    toast.success(t("languageSaved"));
   };
 
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pending) return;
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 80) {
       setNameError(t("nameError"));
       return;
     }
-    const result = await updateProfileAction({ name: trimmed, timezone });
-    if (!result.ok) {
-      setNameError(result.error.fields?.name ?? result.error.message);
-      return;
+    setPending(true);
+    try {
+      const result = await updateProfileAction({ name: trimmed, timezone });
+      if (!result.ok) {
+        setNameError(result.error.fields?.name ?? result.error.message);
+        return;
+      }
+      setNameError(null);
+      setName(result.data.name);
+      toast.success(t("profileSaved"));
+    } finally {
+      setPending(false);
     }
-    setNameError(null);
-    setName(result.data.name);
-    toast.success(t("profileSaved"));
   };
 
   return (
@@ -62,6 +76,7 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
             <Input
               id="profile-name"
               value={name}
+              disabled={pending}
               maxLength={80}
               required
               onChange={(event) => {
@@ -82,7 +97,7 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-locale">{t("language")}</Label>
-            <Select value={locale} onValueChange={changeLocale}>
+            <Select value={locale} disabled={localePending || pending} onValueChange={changeLocale}>
               <SelectTrigger id="profile-locale">
                 <SelectValue />
               </SelectTrigger>
@@ -94,7 +109,7 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
           </div>
           <div className="grid max-w-xs gap-1.5">
             <Label htmlFor="profile-timezone">{t("timezone")}</Label>
-            <Select value={timezone} onValueChange={setTimezone}>
+            <Select value={timezone} disabled={pending} onValueChange={setTimezone}>
               <SelectTrigger id="profile-timezone">
                 <SelectValue />
               </SelectTrigger>
@@ -108,7 +123,9 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
             </Select>
           </div>
           <div className="flex justify-end">
-            <Button type="submit">{t("saveProfile")}</Button>
+            <Button type="submit" disabled={pending}>
+              {t("saveProfile")}
+            </Button>
           </div>
         </section>
       </form>

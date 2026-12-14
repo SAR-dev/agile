@@ -130,34 +130,35 @@ export function IntegrationEndpointsClient({ slug, initial }: { slug: string; in
       </div>
 
       <form
-        className="mt-4 flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           void create();
         }}
       >
-        <div className="grid gap-1.5">
-          <Label htmlFor="new-endpoint-name">{t("endpointName")}</Label>
-          <Input id="new-endpoint-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="w-52" />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="new-endpoint-provider">{t("endpointProvider")}</Label>
-          <Select value={provider} onValueChange={(value) => setProvider(value as IntegrationProvider)}>
-            <SelectTrigger id="new-endpoint-provider" className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PROVIDERS.map((option) => (
-                <SelectItem key={option} value={option} className="font-mono text-xs">
-                  {option}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-          <Plus className="size-4" /> {t("addEndpoint")}
-        </Button>
+        <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="new-endpoint-name">{t("endpointName")}</Label>
+            <Input id="new-endpoint-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="w-52" />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="new-endpoint-provider">{t("endpointProvider")}</Label>
+            <Select value={provider} onValueChange={(value) => setProvider(value as IntegrationProvider)}>
+              <SelectTrigger id="new-endpoint-provider" className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PROVIDERS.map((option) => (
+                  <SelectItem key={option} value={option} className="font-mono text-xs">
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+            <Plus className="size-4" /> {t("addEndpoint")}
+          </Button>
+        </fieldset>
       </form>
     </section>
   );

@@ -127,6 +127,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             id="ai-base-url"
             value={baseUrl}
             readOnly={!canManage}
+            disabled={pending}
             placeholder={t("baseUrlPlaceholder")}
             autoComplete="off"
             spellCheck={false}
@@ -142,6 +143,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             id="ai-model"
             value={model}
             readOnly={!canManage}
+            disabled={pending}
             placeholder={t("modelPlaceholder")}
             autoComplete="off"
             spellCheck={false}
@@ -159,7 +161,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             autoComplete="off"
             spellCheck={false}
             readOnly={!canManage}
-            disabled={clearApiKey}
+            disabled={clearApiKey || pending}
             value={apiKey}
             placeholder={view.hasApiKey ? t("apiKeyHint") : t("apiKeyOptional")}
             onChange={(event) => {
@@ -172,7 +174,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
               <span className="font-mono">••••••••</span>
               <span>{t("storedKey")}</span>
               {canManage ? (
-                <Button type="button" variant="link" size="sm" onClick={() => setClearApiKey((value) => !value)}>
+                <Button type="button" variant="link" size="sm" disabled={pending} onClick={() => setClearApiKey((value) => !value)}>
                   {clearApiKey ? t("keepKey") : t("removeKey")}
                 </Button>
               ) : null}

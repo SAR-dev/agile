@@ -167,39 +167,40 @@ export function WebhooksClient({
         ) : null}
         {canManage ? (
           <form
-            className="mt-4 flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               void create();
             }}
           >
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="grid flex-1 gap-1.5">
-                <Label htmlFor="new-webhook-url">{t("webhookUrl")}</Label>
-                <Input
-                  id="new-webhook-url"
-                  value={url}
-                  onChange={(event) => setUrl(event.target.value)}
-                  placeholder={t("webhookUrlPlaceholder")}
-                  className="font-mono"
-                />
-              </div>
-              <Button type="submit" size="sm" disabled={busy || !url.trim() || selected.length === 0}>
-                <Plus className="size-4" /> {t("addWebhook")}
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              {WEBHOOK_EVENTS.map((event) => (
-                <Label key={event} className="flex items-center gap-1.5 font-mono text-xs font-normal">
-                  <Checkbox
-                    aria-label={event}
-                    checked={selected.includes(event)}
-                    onCheckedChange={(checked) => toggleEvent(event, checked === true)}
+            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="grid flex-1 gap-1.5">
+                  <Label htmlFor="new-webhook-url">{t("webhookUrl")}</Label>
+                  <Input
+                    id="new-webhook-url"
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    placeholder={t("webhookUrlPlaceholder")}
+                    className="font-mono"
                   />
-                  {event}
-                </Label>
-              ))}
-            </div>
+                </div>
+                <Button type="submit" size="sm" disabled={busy || !url.trim() || selected.length === 0}>
+                  <Plus className="size-4" /> {t("addWebhook")}
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {WEBHOOK_EVENTS.map((event) => (
+                  <Label key={event} className="flex items-center gap-1.5 font-mono text-xs font-normal">
+                    <Checkbox
+                      aria-label={event}
+                      checked={selected.includes(event)}
+                      onCheckedChange={(checked) => toggleEvent(event, checked === true)}
+                    />
+                    {event}
+                  </Label>
+                ))}
+              </div>
+            </fieldset>
           </form>
         ) : null}
       </section>
