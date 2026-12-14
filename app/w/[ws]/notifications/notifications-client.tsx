@@ -249,11 +249,13 @@ function IssueRow({
 export function NotificationsClient({ items, workspaceId }: { items: Item[]; workspaceId: string }) {
   const router = useRouter();
   const t = useTranslations("notifications");
+  const terr = useTranslations("errors");
   const _tc = useTranslations("common");
   const [tab, setTab] = useState<Tab>("all");
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set(items.filter((item) => item.read).map((item) => item.id)));
   const [snoozeOverrides, setSnoozeOverrides] = useState<Map<string, string | null>>(() => new Map());
   const [archiveOverrides, setArchiveOverrides] = useState<Map<string, boolean>>(() => new Map());
+  const [markAllBusy, setMarkAllBusy] = useState(false);
   const nowMs = Date.now();
 
   // Live updates (B2): a new notification for this user refreshes the server data.
@@ -269,30 +271,47 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
 
   async function markRead(id: string) {
     setReadIds((current) => new Set(current).add(id));
-    const result = await markNotificationReadAction({ workspaceId, id });
-    if (!result.ok) {
+    const rollback = () =>
       setReadIds((current) => {
         const next = new Set(current);
         next.delete(id);
         return next;
       });
-      toast.error(result.error.message);
+    try {
+      const result = await markNotificationReadAction({ workspaceId, id });
+      if (!result.ok) {
+        rollback();
+        toast.error(result.error.message);
+        return;
+      }
+    } catch {
+      rollback();
+      toast.error(terr("unexpected"));
       return;
     }
     router.refresh();
   }
 
   async function markAllRead() {
+    if (markAllBusy) return;
+    setMarkAllBusy(true);
     const previous = readIds;
     setReadIds(new Set(items.map((item) => item.id)));
-    const result = await markAllNotificationsReadAction({ workspaceId });
-    if (!result.ok) {
+    try {
+      const result = await markAllNotificationsReadAction({ workspaceId });
+      if (!result.ok) {
+        setReadIds(previous);
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("allMarkedRead"));
+      router.refresh();
+    } catch {
       setReadIds(previous);
-      toast.error(result.error.message);
-      return;
+      toast.error(terr("unexpected"));
+    } finally {
+      setMarkAllBusy(false);
     }
-    toast.success(t("allMarkedRead"));
-    router.refresh();
   }
 
   async function snooze(item: Item, choice: SnoozeChoice) {
@@ -300,14 +319,22 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
     if (!untilDate) return;
     const until = untilDate.toISOString();
     setSnoozeOverrides((current) => new Map(current).set(item.id, until));
-    const result = await snoozeNotificationAction({ workspaceId, id: item.id, until });
-    if (!result.ok) {
+    const rollback = () =>
       setSnoozeOverrides((current) => {
         const next = new Map(current);
         next.delete(item.id);
         return next;
       });
-      toast.error(result.error.message);
+    try {
+      const result = await snoozeNotificationAction({ workspaceId, id: item.id, until });
+      if (!result.ok) {
+        rollback();
+        toast.error(result.error.message);
+        return;
+      }
+    } catch {
+      rollback();
+      toast.error(terr("unexpected"));
       return;
     }
     router.refresh();
@@ -315,16 +342,36 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
 
   async function toggleArchive(item: Item) {
     const archived = !effArchived(item);
+    // Archiving also clears the snooze override; capture it so a failure
+    // restores the exact prior state, not just the archive flag.
+    const hadSnoozeOverride = snoozeOverrides.has(item.id);
+    const previousSnooze = snoozeOverrides.get(item.id) ?? null;
     setArchiveOverrides((current) => new Map(current).set(item.id, archived));
     if (archived) setSnoozeOverrides((current) => new Map(current).set(item.id, null));
-    const result = await archiveNotificationAction({ workspaceId, id: item.id, archived });
-    if (!result.ok) {
+    const rollback = () => {
       setArchiveOverrides((current) => {
         const next = new Map(current);
         next.delete(item.id);
         return next;
       });
-      toast.error(result.error.message);
+      if (archived)
+        setSnoozeOverrides((current) => {
+          const next = new Map(current);
+          if (hadSnoozeOverride) next.set(item.id, previousSnooze);
+          else next.delete(item.id);
+          return next;
+        });
+    };
+    try {
+      const result = await archiveNotificationAction({ workspaceId, id: item.id, archived });
+      if (!result.ok) {
+        rollback();
+        toast.error(result.error.message);
+        return;
+      }
+    } catch {
+      rollback();
+      toast.error(terr("unexpected"));
       return;
     }
     router.refresh();
@@ -382,7 +429,12 @@ export function NotificationsClient({ items, workspaceId }: { items: Item[]; wor
         meta={t("meta", { count: remaining })}
         actions={
           <>
-            <Button variant="secondary" onClick={() => void markAllRead()} disabled={remaining === 0}>
+            <Button
+              variant="secondary"
+              onClick={() => void markAllRead()}
+              disabled={remaining === 0 || markAllBusy}
+              aria-busy={markAllBusy || undefined}
+            >
               <Check className="size-4" aria-hidden="true" />
               {t("markAllRead")}
             </Button>
