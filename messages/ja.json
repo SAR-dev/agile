@@ -1375,6 +1375,8 @@
     "nextAttachment": "次の添付ファイル",
     "close": "閉じる",
     "download": "ダウンロード",
+    "downloadOriginal": "元の画像をダウンロード",
+    "previewUnavailable": "プレビューを表示できません",
     "bulkUpdateFailed": "{total}件中{failures}件の課題を更新できませんでした",
     "statusChangedOn": "{count}件の課題のステータスを変更しました",
     "assigneeChangedOn": "{count}件の課題の担当者を変更しました",
@@ -3017,7 +3019,9 @@
       "open": "{name}を開く",
       "download": "{name}をダウンロード",
       "delete": "{name}を削除",
-      "openPreview": "プレビューを開く"
+      "openPreview": "プレビューを開く",
+      "justNow": "たった今",
+      "pickHint": "画像を選ぶとここにローカルプレビューが表示されます。タイルをクリックするとライトボックスが開きます。"
     },
     "issuePanel": {
       "linkCopied": "リンクをコピーしました",

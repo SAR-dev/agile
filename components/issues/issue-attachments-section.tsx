@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { deleteAttachmentAction } from "@/app/actions/attachments";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
-import { Lightbox, type LightboxItem } from "@/components/issues/lightbox";
+import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,15 +51,7 @@ export function IssueAttachmentsSection({
     previewUrl: view.previewUrl ?? view.downloadUrl,
     downloadUrl: view.downloadUrl,
   }));
-  const lightboxItems: LightboxItem[] = attachmentList
-    .filter((attachment) => attachment.kind === "image")
-    .map((attachment) => ({
-      id: attachment.id,
-      name: attachment.name,
-      kind: attachment.kind,
-      previewUrl: attachment.downloadUrl ?? attachment.previewUrl,
-      size: attachment.size,
-    }));
+  const lightboxItems: LightboxItem[] = attachmentList.filter((attachment) => attachment.kind === "image").map(toLightboxItem);
 
   const canDeleteAttachment = (attachment: Attachment) => attachment.uploadedBy.id === viewerId || canModerate;
   const openPreview = (attachment: Attachment) => {

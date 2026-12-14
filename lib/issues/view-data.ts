@@ -102,6 +102,7 @@ function commentDataFrom(node: CommentNode, viewerId: string): CommentData {
       size: file.sizeBytes,
       kind: file.kind,
       downloadUrl: file.downloadUrl,
+      previewUrl: file.previewUrl,
     })),
     replies: node.replies.map((reply) => commentDataFrom(reply, viewerId)),
   };

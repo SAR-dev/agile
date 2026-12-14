@@ -6,6 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
+import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format/date";
@@ -17,7 +18,7 @@ import type { MentionMember } from "./mention-popover";
 
 export type { CommentAttachment, CommentData, CommentReaction, CommentReply } from "@/lib/comments/types";
 
-import type { CommentData } from "@/lib/comments/types";
+import type { CommentAttachment, CommentData } from "@/lib/comments/types";
 
 const TOOLBAR =
   "absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-sm md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-within:opacity-100";
@@ -37,6 +38,52 @@ type CommentItemProps = {
   reactionEmojis?: readonly string[];
   className?: string;
 };
+
+const CHIP =
+  "inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30";
+
+/**
+ * File chips under a comment. Images open in a lightbox (arrows move between this
+ * comment's images, "Download original" saves the stored file); other files download.
+ */
+function CommentFiles({ files, className }: { files: CommentAttachment[]; className?: string }) {
+  const t = useTranslations("issues");
+  const [openIndex, setOpenIndex] = React.useState<number | null>(null);
+  const images = files.filter((file) => file.kind === "image");
+  const items = images.map(toLightboxItem);
+  return (
+    <div data-slot="comment-attachments" className={cn("flex flex-wrap gap-1.5", className)}>
+      {files.map((file) =>
+        file.kind === "image" ? (
+          <button
+            key={file.id}
+            type="button"
+            aria-label={t("previewNamed", { name: file.name })}
+            onClick={() => setOpenIndex(Math.max(images.indexOf(file), 0))}
+            className={CHIP}
+          >
+            <FileImage className="size-3.5 shrink-0" />
+            <span className="truncate">{file.name}</span>
+          </button>
+        ) : (
+          <a key={file.id} href={file.downloadUrl} className={CHIP}>
+            <FileText className="size-3.5 shrink-0" />
+            <span className="truncate">{file.name}</span>
+          </a>
+        ),
+      )}
+      {items.length > 0 ? (
+        <Lightbox
+          items={items}
+          index={openIndex ?? 0}
+          onIndexChange={setOpenIndex}
+          open={openIndex !== null}
+          onOpenChange={(open) => !open && setOpenIndex(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 /** Slack-style comment row: author, body, one level of replies and a keyboard-reachable toolbar. */
 function CommentItem({
@@ -171,20 +218,7 @@ function CommentItem({
             ) : (
               <p className="mt-1 text-sm break-words whitespace-pre-wrap">{body}</p>
             )}
-            {comment.attachments?.length ? (
-              <div data-slot="comment-attachments" className="mt-2 flex flex-wrap gap-1.5">
-                {comment.attachments.map((file) => (
-                  <a
-                    key={file.id}
-                    href={file.downloadUrl}
-                    className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
-                  >
-                    {file.kind === "image" ? <FileImage className="size-3.5 shrink-0" /> : <FileText className="size-3.5 shrink-0" />}
-                    <span className="truncate">{file.name}</span>
-                  </a>
-                ))}
-              </div>
-            ) : null}
+            {comment.attachments?.length ? <CommentFiles files={comment.attachments} className="mt-2" /> : null}
             {comment.reactions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {comment.reactions.map((reaction) => (
@@ -227,24 +261,7 @@ function CommentItem({
                       {reply.edited || reply.editedAt ? <span className="text-xs text-muted-foreground">{t("editedMarker")}</span> : null}
                     </div>
                     <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? t("replyDeleted") : reply.body}</p>
-                    {reply.attachments?.length ? (
-                      <div data-slot="comment-attachments" className="mt-1.5 flex flex-wrap gap-1.5">
-                        {reply.attachments.map((file) => (
-                          <a
-                            key={file.id}
-                            href={file.downloadUrl}
-                            className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
-                          >
-                            {file.kind === "image" ? (
-                              <FileImage className="size-3.5 shrink-0" />
-                            ) : (
-                              <FileText className="size-3.5 shrink-0" />
-                            )}
-                            <span className="truncate">{file.name}</span>
-                          </a>
-                        ))}
-                      </div>
-                    ) : null}
+                    {reply.attachments?.length ? <CommentFiles files={reply.attachments} className="mt-1.5" /> : null}
                   </div>
                 </div>
               );

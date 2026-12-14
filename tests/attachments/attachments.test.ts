@@ -794,5 +794,17 @@ describe("image thumbnails", () => {
       params: Promise.resolve({ id: uploaded.id }),
     });
     expect(original.headers.get("location") ?? "").not.toContain(".thumb.webp");
+    // Images render inline by default (lightbox, <img>) ...
+    const disposition = (response: Response) =>
+      decodeURIComponent(new URL(response.headers.get("location") ?? "").searchParams.get("response-content-disposition") ?? "");
+    expect(disposition(original)).toMatch(/^inline;/);
+
+    // ... and ?download=1 serves the same stored file as a forced download.
+    const forced = await downloadGet(new Request(`http://localhost/api/attachments/${uploaded.id}/download?download=1`), {
+      params: Promise.resolve({ id: uploaded.id }),
+    });
+    expect(forced.status).toBe(302);
+    expect(forced.headers.get("location") ?? "").not.toContain(".thumb.webp");
+    expect(disposition(forced)).toMatch(/^attachment;/);
   });
 });

@@ -1375,6 +1375,8 @@
     "nextAttachment": "Next attachment",
     "close": "Close",
     "download": "Download",
+    "downloadOriginal": "Download original",
+    "previewUnavailable": "Preview unavailable",
     "bulkUpdateFailed": "{failures} of {total} issues could not be updated",
     "statusChangedOn": "Status changed on {count, plural, one {# issue} other {# issues}}",
     "assigneeChangedOn": "Assignee changed on {count, plural, one {# issue} other {# issues}}",
@@ -3017,7 +3019,9 @@
       "open": "Open {name}",
       "download": "Download {name}",
       "delete": "Delete {name}",
-      "openPreview": "Open preview"
+      "openPreview": "Open preview",
+      "justNow": "Just now",
+      "pickHint": "Pick an image to see a local preview here. Click a tile to open the lightbox."
     },
     "issuePanel": {
       "linkCopied": "Link copied",
