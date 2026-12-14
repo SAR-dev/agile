@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 
 type InlineTitleProps = {
   value: string;
-  onSave?: (value: string) => void;
+  /** Return false to stay in edit mode with the draft intact (save failed). */
+  onSave?: (value: string) => unknown;
   placeholder?: string;
   className?: string;
   /** Render the title inside an `h1` (full-page issue view). */
@@ -19,6 +20,7 @@ function InlineTitle({ value, onSave, placeholder, className, heading = false }:
   const t = useTranslations("issues");
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(value);
+  const [pending, setPending] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (editing) inputRef.current?.focus();
@@ -28,10 +30,20 @@ function InlineTitle({ value, onSave, placeholder, className, heading = false }:
     setDraft(value);
     setEditing(true);
   };
-  const commit = () => {
+  const commit = async () => {
+    if (pending) return;
     const next = draft.trim();
-    if (next && next !== value) onSave?.(next);
-    setEditing(false);
+    if (!next || next === value) {
+      setEditing(false);
+      return;
+    }
+    setPending(true);
+    try {
+      const saved = await onSave?.(next);
+      if (saved !== false) setEditing(false);
+    } finally {
+      setPending(false);
+    }
   };
 
   if (editing) {
@@ -40,12 +52,14 @@ function InlineTitle({ value, onSave, placeholder, className, heading = false }:
         ref={inputRef}
         data-slot="inline-title-input"
         aria-label={t("issueTitle")}
+        aria-busy={pending || undefined}
+        disabled={pending}
         value={draft}
         placeholder={placeholder ?? t("issueTitle")}
         onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
+        onBlur={() => void commit()}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit();
+          if (event.key === "Enter") void commit();
           if (event.key === "Escape") setEditing(false);
         }}
         className={cn(

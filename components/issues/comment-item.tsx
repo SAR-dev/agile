@@ -100,25 +100,42 @@ function CommentItem({
     refresh();
   };
   const remove = async () => {
-    setConfirmOpen(false);
+    if (busy) return;
     if (!live || !workspaceId || !issueKey) {
+      setConfirmOpen(false);
       setRemoved(true);
       onDelete?.();
       return;
     }
     setBusy(true);
-    const result = await deleteCommentAction({ workspaceId, key: issueKey, commentId: comment.id });
-    setBusy(false);
-    if (!result.ok) return toast.error(result.error.message);
-    setRemoved(true);
-    toast.success(t("commentDeletedToast"));
-    refresh();
+    try {
+      const result = await deleteCommentAction({ workspaceId, key: issueKey, commentId: comment.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setConfirmOpen(false);
+      setRemoved(true);
+      toast.success(t("commentDeletedToast"));
+      refresh();
+    } finally {
+      setBusy(false);
+    }
   };
   const react = async (emoji: string) => {
     if (!live || !workspaceId || !issueKey) return onReact?.(emoji);
-    const result = await toggleReactionAction({ workspaceId, key: issueKey, commentId: comment.id, emoji });
-    if (!result.ok) return toast.error(result.error.message);
-    refresh();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await toggleReactionAction({ workspaceId, key: issueKey, commentId: comment.id, emoji });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      refresh();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -170,7 +187,7 @@ function CommentItem({
             {comment.reactions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {comment.reactions.map((reaction) => (
-                  <ReactionChip key={reaction.emoji} reaction={reaction} onReact={(emoji) => void react(emoji)} />
+                  <ReactionChip key={reaction.emoji} reaction={reaction} disabled={busy} onReact={(emoji) => void react(emoji)} />
                 ))}
               </div>
             ) : null}
@@ -246,7 +263,7 @@ function CommentItem({
             </Menu.DropdownMenuTrigger>
             <Menu.DropdownMenuContent align="end">
               {EMOJIS.map((emoji) => (
-                <Menu.DropdownMenuItem key={emoji} onSelect={() => void react(emoji)} className="justify-center text-base">
+                <Menu.DropdownMenuItem key={emoji} disabled={busy} onSelect={() => void react(emoji)} className="justify-center text-base">
                   {emoji}
                 </Menu.DropdownMenuItem>
               ))}

@@ -40,20 +40,28 @@ export function IssueChecklistSection({
   React.useEffect(() => setItems(initialItems), [initialItems]);
 
   const apply = React.useCallback(
-    async (next: ChecklistItemView[], call: () => Promise<ActionResult<ChecklistItemView[]>>, successMessage?: string) => {
+    async (
+      next: ChecklistItemView[],
+      call: () => Promise<ActionResult<ChecklistItemView[]>>,
+      successMessage?: string,
+    ): Promise<boolean> => {
       const previous = items;
       setBusy(true);
       setItems(next);
-      const result = await call();
-      setBusy(false);
-      if (!result.ok) {
-        setItems(previous);
-        toast.error(result.error.message);
-        return;
+      try {
+        const result = await call();
+        if (!result.ok) {
+          setItems(previous);
+          toast.error(result.error.message);
+          return false;
+        }
+        setItems(result.data);
+        if (successMessage) toast.success(successMessage);
+        refresh();
+        return true;
+      } finally {
+        setBusy(false);
       }
-      setItems(result.data);
-      if (successMessage) toast.success(successMessage);
-      refresh();
     },
     [items, refresh],
   );
@@ -87,7 +95,7 @@ export function IssueChecklistSection({
         onAdd={
           canEdit
             ? (label) =>
-                void apply(
+                apply(
                   [...items, { id: `temp-${items.length}-${label}`, label, done: false }],
                   () => addChecklistItemAction({ workspaceId, key: issueKey, label }),
                   t("checklistItemAdded"),
@@ -97,7 +105,7 @@ export function IssueChecklistSection({
         onEdit={
           canEdit
             ? (id, label) =>
-                void apply(
+                apply(
                   items.map((item) => (item.id === id ? { ...item, label } : item)),
                   () => renameChecklistItemAction({ workspaceId, key: issueKey, itemId: id, label }),
                 )

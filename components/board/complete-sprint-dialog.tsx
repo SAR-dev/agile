@@ -26,7 +26,8 @@ type CompleteSprintDialogProps = {
   incompleteCount?: number;
   /** Planned sprints the unfinished issues can move to. */
   availableSprints?: { id: string; name: string }[];
-  onComplete?: (choice: CompleteSprintChoice) => void;
+  /** Return false (or resolve false) to keep the dialog open on failure. */
+  onComplete?: (choice: CompleteSprintChoice) => unknown;
 };
 
 /** Closing a sprint: unfinished issues are moved to the chosen destination. */
@@ -49,9 +50,11 @@ function CompleteSprintDialog({
   const [destination, setDestination] = useState<SprintDestination>("backlog");
   const [nextSprintId, setNextSprintId] = useState("");
   const [newSprintName, setNewSprintName] = useState("");
+  const [pending, setPending] = useState(false);
   const isOpen = open ?? internalOpen;
 
   const handleOpenChange = (next: boolean) => {
+    if (!next && pending) return;
     if (open === undefined) setInternalOpen(next);
     onOpenChange?.(next);
     if (next) {
@@ -66,21 +69,27 @@ function CompleteSprintDialog({
     (destination === "next_sprint" && Boolean(nextSprintId)) ||
     (destination === "new_sprint" && Boolean(newSprintName.trim()));
 
-  const complete = () => {
-    if (!canComplete) return;
-    onComplete?.({
-      destination,
-      ...(destination === "next_sprint" ? { nextSprintId } : {}),
-      ...(destination === "new_sprint" ? { newSprintName: newSprintName.trim() } : {}),
-    });
-    handleOpenChange(false);
+  const complete = async () => {
+    if (!canComplete || pending) return;
+    setPending(true);
+    try {
+      const result = await onComplete?.({
+        destination,
+        ...(destination === "next_sprint" ? { nextSprintId } : {}),
+        ...(destination === "new_sprint" ? { newSprintName: newSprintName.trim() } : {}),
+      });
+      if (result === false) return;
+      handleOpenChange(false);
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger ?? <Button variant="secondary">{t("completeSprint")}</Button>}</DialogTrigger>
       <DialogContent>
-        <div data-slot="complete-sprint-dialog" className="grid gap-4">
+        <fieldset disabled={pending} className="m-0 grid min-w-0 gap-4 border-0 p-0" data-slot="complete-sprint-dialog">
           <DialogHeader>
             <DialogTitle>{t("completeSprintTitle", { name: sprintName })}</DialogTitle>
             <DialogDescription>
@@ -139,11 +148,11 @@ function CompleteSprintDialog({
             <Button variant="secondary" onClick={() => handleOpenChange(false)}>
               {t("cancel")}
             </Button>
-            <Button onClick={complete} disabled={!canComplete}>
+            <Button onClick={() => void complete()} disabled={!canComplete} aria-busy={pending || undefined}>
               {t("completeSprint")}
             </Button>
           </DialogFooter>
-        </div>
+        </fieldset>
       </DialogContent>
     </Dialog>
   );

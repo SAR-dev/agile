@@ -63,13 +63,15 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
         groups={groups}
         onAdd={() => setLinkOpen(true)}
         onOpen={(linked) => router.push(`/w/${ws}/issues/${formatIssueKey(linked.projectKey, linked.number)}`)}
-        onRemove={(target, relation) =>
-          void removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation }).then((result) => {
-            if (!result.ok) return toast.error(result.error.message);
-            toast.success(t("linkRemoved"));
-            refresh();
-          })
-        }
+        onRemove={async (target, relation) => {
+          const result = await removeIssueLinkAction({ workspaceId, key, targetId: target.id, relation });
+          if (!result.ok) {
+            toast.error(result.error.message);
+            return;
+          }
+          toast.success(t("linkRemoved"));
+          refresh();
+        }}
       />
       <CreateIssueDialog
         open={childOpen}
@@ -82,7 +84,11 @@ export function IssueRelationsSection({ ws, workspaceId, issue }: { ws: string; 
       <LinkIssueDialog
         open={linkOpen}
         onOpenChange={setLinkOpen}
-        searchIssues={(term) => searchLinkableIssuesAction({ workspaceId, query: term }).then((result) => (result.ok ? result.data : []))}
+        searchIssues={async (term) => {
+          const result = await searchLinkableIssuesAction({ workspaceId, query: term });
+          if (!result.ok) throw new Error(result.error.message);
+          return result.data;
+        }}
         onLink={(target, relation: IssueRelation) =>
           createIssueLinkAction({
             workspaceId,

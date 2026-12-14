@@ -215,15 +215,22 @@ export function IssuesContent({
   const showCreated = useIssueCreatedToast();
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [baselineName, setBaselineName] = useState("");
+  const [savingBaseline, setSavingBaseline] = useState(false);
   const createSnapshot = async () => {
-    const result = await createBaselineAction({ workspaceId, projectKey, name: baselineName.trim(), params: filterParams });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (savingBaseline) return;
+    setSavingBaseline(true);
+    try {
+      const result = await createBaselineAction({ workspaceId, projectKey, name: baselineName.trim(), params: filterParams });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setSnapshotOpen(false);
+      setBaselineName("");
+      toast.success(t("baselineCreated", { name: result.data.name, count: result.data.itemCount }));
+    } finally {
+      setSavingBaseline(false);
     }
-    setSnapshotOpen(false);
-    setBaselineName("");
-    toast.success(t("baselineCreated", { name: result.data.name, count: result.data.itemCount }));
   };
   const [selected, setSelected] = useState<string[]>([]);
   const { serverSaved, saveStoredFilter, toggleStoredShared, deleteStored } = useSavedFilters({
@@ -461,7 +468,13 @@ export function IssuesContent({
           loading={loadingMore}
         />
       ) : null}
-      <Dialog open={snapshotOpen} onOpenChange={setSnapshotOpen}>
+      <Dialog
+        open={snapshotOpen}
+        onOpenChange={(open) => {
+          if (!open && savingBaseline) return;
+          setSnapshotOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("snapshotBaseline")}</DialogTitle>
@@ -473,6 +486,7 @@ export function IssuesContent({
               id="baseline-name"
               value={baselineName}
               maxLength={80}
+              disabled={savingBaseline}
               placeholder={t("baselineNamePlaceholder")}
               onChange={(event) => setBaselineName(event.target.value)}
               onKeyDown={(event) => {
@@ -481,10 +495,15 @@ export function IssuesContent({
             />
           </div>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setSnapshotOpen(false)}>
+            <Button type="button" variant="secondary" disabled={savingBaseline} onClick={() => setSnapshotOpen(false)}>
               {ti("cancel")}
             </Button>
-            <Button type="button" disabled={!baselineName.trim()} onClick={() => void createSnapshot()}>
+            <Button
+              type="button"
+              disabled={savingBaseline || !baselineName.trim()}
+              aria-busy={savingBaseline || undefined}
+              onClick={() => void createSnapshot()}
+            >
               {t("snapshotBaseline")}
             </Button>
           </DialogFooter>

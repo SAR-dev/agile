@@ -24,12 +24,35 @@ export function CustomFieldInput({
   value: unknown;
   people: IssuePerson[];
   disabled?: boolean;
-  onChange: (value: unknown) => void;
+  /** Return false when the save failed so the typed text is preserved for a retry. */
+  onChange: (value: unknown) => unknown;
 }) {
   const [text, setText] = React.useState(() => (typeof value === "string" || typeof value === "number" ? String(value) : ""));
+  const [failed, setFailed] = React.useState(false);
   React.useEffect(() => {
+    // A failed save keeps the user's text instead of snapping back to the
+    // rolled-back server value.
+    if (failed) return;
     setText(typeof value === "string" || typeof value === "number" ? String(value) : "");
-  }, [value]);
+  }, [value, failed]);
+
+  const commitText = async () => {
+    const trimmed = text.trim();
+    const next = trimmed === "" ? null : text;
+    const current = typeof value === "string" ? value : null;
+    if (next === current) return;
+    const saved = await onChange(next);
+    setFailed(saved === false);
+  };
+
+  const commitNumber = async () => {
+    const parsed = Number(text);
+    const next = text.trim() === "" || Number.isNaN(parsed) ? null : parsed;
+    const current = typeof value === "number" ? value : null;
+    if (next === current) return;
+    const saved = await onChange(next);
+    setFailed(saved === false);
+  };
 
   switch (field.kind) {
     case "text":
@@ -39,10 +62,7 @@ export function CustomFieldInput({
           value={text}
           disabled={disabled}
           onChange={(event) => setText(event.target.value)}
-          onBlur={() => {
-            const trimmed = text.trim();
-            onChange(trimmed === "" ? null : text);
-          }}
+          onBlur={() => void commitText()}
         />
       );
     case "number":
@@ -54,10 +74,7 @@ export function CustomFieldInput({
           value={text}
           disabled={disabled}
           onChange={(event) => setText(event.target.value)}
-          onBlur={() => {
-            const parsed = Number(text);
-            onChange(text.trim() === "" || Number.isNaN(parsed) ? null : parsed);
-          }}
+          onBlur={() => void commitNumber()}
         />
       );
     case "date":

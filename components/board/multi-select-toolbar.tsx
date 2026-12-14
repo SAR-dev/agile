@@ -12,11 +12,13 @@ type MultiSelectToolbarProps = {
   onAssign?: () => void;
   onSetPriority?: () => void;
   onDelete?: () => void;
+  /** True while a bulk action is in flight; every button disables. */
+  disabled?: boolean;
   className?: string;
 };
 
 /** Appears only when rows are selected; groups the bulk actions in one dense bar. */
-function MultiSelectToolbar({ count, onClear, onMove, onAssign, onSetPriority, onDelete, className }: MultiSelectToolbarProps) {
+function MultiSelectToolbar({ count, onClear, onMove, onAssign, onSetPriority, onDelete, disabled, className }: MultiSelectToolbarProps) {
   const t = useTranslations("board");
   if (count <= 0) return null;
 
@@ -30,27 +32,34 @@ function MultiSelectToolbar({ count, onClear, onMove, onAssign, onSetPriority, o
       <span className="text-xs font-medium">{t("selected", { count })}</span>
       <span aria-hidden="true" className="h-4 w-px bg-border" />
       {onMove ? (
-        <Button size="sm" variant="ghost" onClick={onMove}>
+        <Button size="sm" variant="ghost" disabled={disabled} aria-busy={disabled || undefined} onClick={onMove}>
           <ArrowRight className="size-4" /> {t("move")}
         </Button>
       ) : null}
       {onAssign ? (
-        <Button size="sm" variant="ghost" onClick={onAssign}>
+        <Button size="sm" variant="ghost" disabled={disabled} aria-busy={disabled || undefined} onClick={onAssign}>
           <UserRound className="size-4" /> {t("assign")}
         </Button>
       ) : null}
       {onSetPriority ? (
-        <Button size="sm" variant="ghost" onClick={onSetPriority}>
+        <Button size="sm" variant="ghost" disabled={disabled} aria-busy={disabled || undefined} onClick={onSetPriority}>
           {t("setPriority")}
         </Button>
       ) : null}
       {onDelete ? (
-        <Button size="sm" variant="ghost" onClick={onDelete} className="text-destructive">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          aria-busy={disabled || undefined}
+          onClick={onDelete}
+          className="text-destructive"
+        >
           <Trash2 className="size-4" /> {t("delete")}
         </Button>
       ) : null}
       <div className="flex-1" />
-      <Button size="icon-sm" variant="ghost" onClick={onClear} aria-label={t("clearSelection")}>
+      <Button size="icon-sm" variant="ghost" disabled={disabled} onClick={onClear} aria-label={t("clearSelection")}>
         <X className="size-4" />
       </Button>
     </div>

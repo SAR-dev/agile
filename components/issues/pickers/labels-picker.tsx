@@ -15,12 +15,17 @@ export function LabelsPicker({
   labels = [],
   onCreate,
   ...props
-}: PickerProps<string[]> & { labels?: LabelOption[]; onCreate?: (name: string, color: LabelColor) => void }) {
+}: PickerProps<string[]> & {
+  labels?: LabelOption[];
+  /** Return false to keep the typed query (create failed). */
+  onCreate?: (name: string, color: LabelColor) => unknown;
+}) {
   const t = useTranslations("issues");
   const [internal, setInternal] = React.useState<string[]>(props.defaultValue ?? []);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [newColor, setNewColor] = React.useState<LabelColor>(DEFAULT_LABEL_COLOR);
+  const [creating, setCreating] = React.useState(false);
   React.useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
@@ -93,21 +98,30 @@ export function LabelsPicker({
           </button>
         ))}
         {onCreate && needle && !exists ? (
-          <div className="mt-1 flex flex-col gap-1.5">
+          <fieldset disabled={creating} className="m-0 mt-1 flex min-w-0 flex-col gap-1.5 border-0 p-0">
             <LabelColorPicker value={newColor} onChange={setNewColor} id="new-label-color" />
             <button
               type="button"
-              onClick={() => {
-                onCreate(needle, newColor);
-                setQuery("");
-                setNewColor(DEFAULT_LABEL_COLOR);
+              aria-busy={creating || undefined}
+              onClick={async () => {
+                if (creating) return;
+                setCreating(true);
+                try {
+                  const created = await onCreate(needle, newColor);
+                  if (created !== false) {
+                    setQuery("");
+                    setNewColor(DEFAULT_LABEL_COLOR);
+                  }
+                } finally {
+                  setCreating(false);
+                }
               }}
-              className="flex h-8 w-full items-center gap-2 rounded-md border border-dashed border-border-strong px-1.5 text-left text-sm outline-none hover:bg-accent"
+              className="flex h-8 w-full items-center gap-2 rounded-md border border-dashed border-border-strong px-1.5 text-left text-sm outline-none hover:bg-accent disabled:opacity-50"
             >
               <Plus className="size-4 text-muted-foreground" aria-hidden="true" />
               <span className="truncate">{t("createLabel", { name: needle })}</span>
             </button>
-          </div>
+          </fieldset>
         ) : null}
       </PopoverContent>
     </Popover>

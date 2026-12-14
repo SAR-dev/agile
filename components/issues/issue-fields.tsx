@@ -66,6 +66,7 @@ export function IssueFieldsClient({
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
   const tc = useTranslations("common");
+  const terr = useTranslations("errors");
   const te = useTranslations("editor");
   const locale = useLocale();
   const key = formatIssueKey(issue.projectKey, issue.number);
@@ -77,7 +78,14 @@ export function IssueFieldsClient({
   // Fields update optimistically: the picker moves immediately, the row shows a
   // spinner while the write is in flight, and a failure rolls the value back.
   const [overrides, setOverrides] = React.useState<Record<string, unknown>>({});
-  const [pendingField, setPendingField] = React.useState<string | null>(null);
+  const [pendingFields, setPendingFields] = React.useState<ReadonlySet<string>>(new Set());
+  const markPending = (field: string) => setPendingFields((prev) => new Set(prev).add(field));
+  const clearPending = (field: string) =>
+    setPendingFields((prev) => {
+      const next = new Set(prev);
+      next.delete(field);
+      return next;
+    });
   // Once the refreshed issue arrives the local overrides are redundant.
   const serverUpdatedAt = issue.updatedAt;
   React.useEffect(() => {
@@ -101,9 +109,9 @@ export function IssueFieldsClient({
           : current
         : current.filter((watcher) => watcher.id !== userId),
     );
-    setPendingField("watchers");
+    markPending("watchers");
     const result = await setIssueWatcherAction({ workspaceId, key, userId, watching });
-    setPendingField(null);
+    clearPending("watchers");
     if (!result.ok) {
       setLocalWatchers(issue.watchers);
       toast.error(result.error.message);
@@ -122,75 +130,76 @@ export function IssueFieldsClient({
       return next;
     });
 
-  const change = (field: string, value: unknown) => {
+  /**
+   * One optimistic field write: override immediately, track the field as
+   * pending (its picker disables via the row fieldset), roll back with a
+   * toast on failure or thrown error. Re-entry for the same field is
+   * ignored while its write is in flight.
+   */
+  const runField = async (
+    field: string,
+    value: unknown,
+    call: () => Promise<{ ok: boolean; error?: { message: string } }>,
+  ): Promise<boolean> => {
+    if (pendingFields.has(field)) return false;
     setOverrides((current) => ({ ...current, [field]: value }));
-    setPendingField(field);
-    void updateIssueAction({ workspaceId, key, [field]: value }).then((result) => {
-      setPendingField(null);
+    markPending(field);
+    try {
+      const result = await call();
       if (!result.ok) {
         rollback(field);
-        toast.error(result.error.message);
-        return;
+        toast.error(result.error?.message ?? terr("unexpected"));
+        return false;
       }
       refresh();
-    });
+      return true;
+    } catch {
+      rollback(field);
+      toast.error(terr("unexpected"));
+      return false;
+    } finally {
+      clearPending(field);
+    }
   };
+
+  const change = (field: string, value: unknown) => runField(field, value, () => updateIssueAction({ workspaceId, key, [field]: value }));
 
   /** Labels go in one `labelIds` write instead of a fan-out of add/remove calls. */
   const changeLabels = (next: string[]) => change("labelIds", next);
 
   /** Custom fields ride the same update action as a `customFields` map patch. */
-  const changeCustom = (fieldId: string, value: unknown) => {
-    const fieldKey = `custom:${fieldId}`;
-    setOverrides((current) => ({ ...current, [fieldKey]: value }));
-    setPendingField(fieldKey);
-    void updateIssueAction({ workspaceId, key, customFields: { [fieldId]: value } }).then((result) => {
-      setPendingField(null);
-      if (!result.ok) {
-        rollback(fieldKey);
-        toast.error(result.error.message);
-        return;
-      }
-      refresh();
-    });
-  };
+  const changeCustom = (fieldId: string, value: unknown) =>
+    runField(`custom:${fieldId}`, value, () => updateIssueAction({ workspaceId, key, customFields: { [fieldId]: value } }));
 
-  /** Create a label from the picker; `label:manage` is enforced by the action. */
-  const createLabel = (name: string, color: LabelColor) => {
-    void createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color }).then((result) => {
+  /** Create a label from the picker; `label:manage` is enforced by the action. Returns false to keep the picker's query. */
+  const createLabel = async (name: string, color: LabelColor): Promise<boolean> => {
+    try {
+      const result = await createLabelAction({ workspaceId, projectKey: issue.projectKey, name, color });
       if (!result.ok) {
         toast.error(result.error.message);
-        return;
+        return false;
       }
       toast.success(t("labelCreated", { name }));
       changeLabels([...pick("labelIds", labelIds), result.data.id]);
       refresh();
-    });
+      return true;
+    } catch {
+      toast.error(terr("unexpected"));
+      return false;
+    }
   };
 
   const statusRow = (
-    <FieldRow label={t("status")} busy={pendingField === "status"}>
+    <FieldRow label={t("status")} busy={pendingFields.has("status")} disabled={pendingFields.has("status")}>
       <StatusPicker
         statuses={statuses}
         value={pick("status", issue.status)}
-        onValueChange={(value) => {
-          setOverrides((current) => ({ ...current, status: value }));
-          setPendingField("status");
-          void setIssueStatusAction({ workspaceId, key, status: value }).then((result) => {
-            setPendingField(null);
-            if (!result.ok) {
-              rollback("status");
-              toast.error(result.error.message);
-              return;
-            }
-            refresh();
-          });
-        }}
+        onValueChange={(value) => runField("status", value, () => setIssueStatusAction({ workspaceId, key, status: value }))}
       />
     </FieldRow>
   );
   const assigneeRow = (
-    <FieldRow label={t("assignee")} busy={pendingField === "assigneeId"}>
+    <FieldRow label={t("assignee")} busy={pendingFields.has("assigneeId")} disabled={pendingFields.has("assigneeId")}>
       <AssigneePicker
         users={people}
         value={pick("assigneeId", issue.assignee?.id ?? "")}
@@ -199,7 +208,7 @@ export function IssueFieldsClient({
     </FieldRow>
   );
   const priorityRow = (
-    <FieldRow label={t("priority")} busy={pendingField === "priority"}>
+    <FieldRow label={t("priority")} busy={pendingFields.has("priority")} disabled={pendingFields.has("priority")}>
       <PriorityPicker value={pick("priority", toPriority(issue.priority))} onValueChange={(value) => change("priority", value)} />
     </FieldRow>
   );
@@ -228,53 +237,59 @@ export function IssueFieldsClient({
           <span className="truncate">{issue.reporter.name}</span>
         </span>
       </FieldRow>
-      <FieldRow label={t("type")} busy={pendingField === "type"}>
+      <FieldRow label={t("type")} busy={pendingFields.has("type")} disabled={pendingFields.has("type")}>
         <TypePicker types={types} value={pick("type", issue.type)} onValueChange={(value) => change("type", value)} />
       </FieldRow>
-      <FieldRow label={t("sprint")} busy={pendingField === "sprintId"}>
+      <FieldRow label={t("sprint")} busy={pendingFields.has("sprintId")} disabled={pendingFields.has("sprintId")}>
         <SprintPicker sprints={sprints} value={pick("sprintId", sprintId)} onValueChange={(value) => change("sprintId", value || null)} />
       </FieldRow>
-      <FieldRow label={t("release")} busy={pendingField === "releaseId"}>
+      <FieldRow label={t("release")} busy={pendingFields.has("releaseId")} disabled={pendingFields.has("releaseId")}>
         <ReleasePicker
           releases={releases}
           value={pick("releaseId", issue.releaseId ?? "")}
           onValueChange={(value) => change("releaseId", value || null)}
         />
       </FieldRow>
-      <FieldRow label={t("component")} busy={pendingField === "componentId"}>
+      <FieldRow label={t("component")} busy={pendingFields.has("componentId")} disabled={pendingFields.has("componentId")}>
         <ComponentPicker
           components={components}
           value={pick("componentId", issue.componentId ?? "")}
           onValueChange={(value) => change("componentId", value || null)}
         />
       </FieldRow>
-      <FieldRow label={t("estimate")} busy={pendingField === "estimate"}>
+      <FieldRow label={t("estimate")} busy={pendingFields.has("estimate")} disabled={pendingFields.has("estimate")}>
         <EstimatePicker value={pick("estimate", issue.points)} onValueChange={(value) => change("estimate", value)} />
       </FieldRow>
-      <FieldRow label={t("labelsField")} busy={pendingField === "labelIds"}>
+      <FieldRow label={t("labelsField")} busy={pendingFields.has("labelIds")} disabled={pendingFields.has("labelIds")}>
         <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
       </FieldRow>
-      <FieldRow label={t("dueDate")} busy={pendingField === "dueDate"}>
+      <FieldRow label={t("dueDate")} busy={pendingFields.has("dueDate")} disabled={pendingFields.has("dueDate")}>
         <DueDatePicker value={pick("dueDate", issue.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />
       </FieldRow>
-      <FieldRow label={t("parent")} busy={pendingField === "parentId"}>
+      <FieldRow label={t("parent")} busy={pendingFields.has("parentId")} disabled={pendingFields.has("parentId")}>
         <ParentPicker parents={parents} value={pick("parentId", parentId)} onValueChange={(value) => change("parentId", value || null)} />
       </FieldRow>
       {(fields ?? []).map((field) => (
-        <FieldRow key={field.id} label={field.required ? `${field.label} *` : field.label} busy={pendingField === `custom:${field.id}`}>
+        <FieldRow
+          key={field.id}
+          label={field.required ? `${field.label} *` : field.label}
+          busy={pendingFields.has(`custom:${field.id}`)}
+          disabled={pendingFields.has(`custom:${field.id}`)}
+        >
           <CustomFieldInput
             field={field}
             value={pick(`custom:${field.id}`, issue.customFields?.[field.id] ?? null)}
             people={people}
+            disabled={pendingFields.has(`custom:${field.id}`)}
             onChange={(value) => changeCustom(field.id, value)}
           />
         </FieldRow>
       ))}
-      <FieldRow label={t("watchers")} busy={pendingField === "watchers"}>
+      <FieldRow label={t("watchers")} busy={pendingFields.has("watchers")} disabled={pendingFields.has("watchers")}>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <WatcherList
             watchers={localWatchers}
-            disabled={pendingField === "watchers"}
+            disabled={pendingFields.has("watchers")}
             onRemove={(userId) => void setWatcher(userId, false)}
           />
           <Popover
@@ -285,7 +300,7 @@ export function IssueFieldsClient({
             }}
           >
             <PopoverTrigger asChild>
-              <Button type="button" variant="secondary" size="sm" className="self-start" disabled={pendingField === "watchers"}>
+              <Button type="button" variant="secondary" size="sm" className="self-start" disabled={pendingFields.has("watchers")}>
                 <Plus className="size-4" /> {t("addWatcher")}
               </Button>
             </PopoverTrigger>
@@ -303,12 +318,15 @@ export function IssueFieldsClient({
                 <Button
                   type="button"
                   size="sm"
+                  disabled={pendingFields.has("watchers")}
+                  aria-busy={pendingFields.has("watchers") || undefined}
                   onClick={async () => {
                     const current = new Set(localWatchers.map((watcher) => watcher.id));
                     const next = new Set(watcherSelection);
-                    for (const userId of next) if (!current.has(userId)) await setWatcher(userId, true);
-                    for (const userId of current) if (!next.has(userId)) await setWatcher(userId, false);
-                    setWatcherPickerOpen(false);
+                    let allOk = true;
+                    for (const userId of next) if (!current.has(userId)) allOk = (await setWatcher(userId, true)) && allOk;
+                    for (const userId of current) if (!next.has(userId)) allOk = (await setWatcher(userId, false)) && allOk;
+                    if (allOk) setWatcherPickerOpen(false);
                   }}
                 >
                   {te("apply")}

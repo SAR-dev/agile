@@ -63,6 +63,10 @@ function CommentComposer({
   const [files, setFiles] = React.useState<PendingFile[]>([]);
   // A retry after a partial failure must not upload the files that already succeeded.
   const uploadedRef = React.useRef(new Map<number, string>());
+  // Set when the comment was created but linking its attachments failed:
+  // a retry re-links instead of posting a duplicate comment.
+  const createdIdRef = React.useRef<string | null>(null);
+  const submittedBodyRef = React.useRef("");
   const nextFileId = React.useRef(0);
   const [mentionOpen, setMentionOpen] = React.useState(false);
   const [mentionQuery, setMentionQuery] = React.useState("");
@@ -98,6 +102,11 @@ function CommentComposer({
   };
   const onChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.target.value;
+    // Editing the text after a link-only failure means a fresh comment on
+    // the next submit, not a re-link of the edited body to the old one.
+    if (createdIdRef.current && value.trim() !== submittedBodyRef.current) {
+      createdIdRef.current = null;
+    }
     setText(value);
     const position = event.target.selectionStart;
     const match = /(^|\s)@([^\s]*)$/.exec(value.slice(0, position));
@@ -140,6 +149,7 @@ function CommentComposer({
     setText("");
     setFiles([]);
     uploadedRef.current.clear();
+    createdIdRef.current = null;
     setError(null);
     setMentionOpen(false);
     onCancel?.();
@@ -192,16 +202,27 @@ function CommentComposer({
         return;
       }
     }
-    const result = await createCommentAction({ workspaceId, key: issueKey, body, ...(parentId ? { parentId } : {}) });
-    setSending(false);
-    if (!result.ok) {
-      setError(result.error.fields?.body ?? result.error.message);
-      return;
+    let commentId = createdIdRef.current;
+    if (!commentId) {
+      const result = await createCommentAction({ workspaceId, key: issueKey, body, ...(parentId ? { parentId } : {}) });
+      setSending(false);
+      if (!result.ok) {
+        setError(result.error.fields?.body ?? result.error.message);
+        return;
+      }
+      commentId = result.data.id;
+      createdIdRef.current = commentId;
+      submittedBodyRef.current = body;
     }
     if (attachmentIds.length > 0) {
-      const linked = await linkCommentAttachmentsAction({ commentId: result.data.id, attachmentIds });
-      if (!linked.ok) toast.error(linked.error.message);
+      const linked = await linkCommentAttachmentsAction({ commentId, attachmentIds });
+      if (!linked.ok) {
+        // The comment exists; keep text/files so a retry only re-links.
+        setError(linked.error.message);
+        return;
+      }
     }
+    createdIdRef.current = null;
     setText("");
     setFiles([]);
     uploadedRef.current.clear();

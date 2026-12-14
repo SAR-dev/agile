@@ -115,21 +115,28 @@ export function IssueView({
       refresh();
     });
   };
-  const saveTitle = (title: string) => {
-    void updateIssueAction({ workspaceId, key, title }).then((result) => done(result, t("titleUpdated")));
+  const [watchBusy, setWatchBusy] = useState(false);
+  const saveTitle = async (title: string): Promise<boolean> => {
+    const result = await updateIssueAction({ workspaceId, key, title });
+    done(result, t("titleUpdated"));
+    return result.ok;
   };
   const toggleWatch = () => {
+    if (watchBusy) return;
     const next = !watching;
+    setWatchBusy(true);
     setWatching(next);
-    void toggleWatcherAction({ workspaceId, key }).then((result) => {
-      if (!result.ok) {
-        setWatching(!next);
-        toast.error(result.error.message);
-        return;
-      }
-      toast.success(next ? t("watchingIssue") : t("stoppedWatching"));
-      refresh();
-    });
+    void toggleWatcherAction({ workspaceId, key })
+      .then((result) => {
+        if (!result.ok) {
+          setWatching(!next);
+          toast.error(result.error.message);
+          return;
+        }
+        toast.success(next ? t("watchingIssue") : t("stoppedWatching"));
+        refresh();
+      })
+      .finally(() => setWatchBusy(false));
   };
 
   return (
@@ -140,6 +147,7 @@ export function IssueView({
         issue={issue}
         issueKey={key}
         watching={watching}
+        watchDisabled={watchBusy}
         onToggleWatch={toggleWatch}
         customActions={customActions}
         onRunCustomAction={runCustomAction}
