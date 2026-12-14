@@ -1,13 +1,13 @@
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BrandLink } from "@/components/shell/site-navbar";
+import { BrandLogo } from "@/components/system/branding";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./hero-board";
-import { Ai, Migrate, Security, Wiki } from "./highlights";
+import { Ai, Brand, Migrate, Security, Wiki } from "./highlights";
 import { PauseButton } from "./motion";
 import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
 
@@ -39,6 +39,9 @@ function SiteHeader() {
           </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="#self-hosting">{t("nav.selfHosting")}</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="#brand">{t("nav.brand")}</Link>
           </Button>
           <Button asChild variant="ghost" size="sm">
             <Link href="#run-locally">{t("nav.runLocally")}</Link>
@@ -101,7 +104,7 @@ function SiteFooter() {
     <footer>
       <Container className="flex flex-wrap items-center justify-between gap-3 py-6 text-xs text-muted-foreground">
         <span className="flex items-center gap-2">
-          <Image src="/logo.svg" alt="" aria-hidden="true" width={16} height={16} className="size-4" />
+          <BrandLogo size={16} />
           {t("footer.note", { appName: t("appName") })}
         </span>
         <span className="flex items-center gap-4">
@@ -139,6 +142,7 @@ export function LandingPage() {
         <Security />
         <Migrate />
         <SelfHosting />
+        <Brand />
         <Platform />
         <RunLocally />
       </main>

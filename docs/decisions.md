@@ -2,7 +2,7 @@
 
 This page explains why the app works the way it does. You will find the reasoning behind choices that are not obvious from the code. When a new decision changes one of these rules, update this file in the same commit.
 
-The decisions are grouped by area: product scope, the installable app, application structure, data and storage, security and operations, system admin controls, and what is deliberately out of scope.
+The decisions are grouped by area: product scope, the installable app, application structure, data and storage, security and operations, system admin controls, branding and project icons, and what is deliberately out of scope.
 
 ## Product scope
 
@@ -59,6 +59,14 @@ The decisions are grouped by area: product scope, the installable app, applicati
 - **Full audit for privileged actions.** Role changes, user controls, workspace create/archive/quota changes and announcements are recorded in `admin_audit`.
 - **Archived workspaces are hidden.** Nobody can list or open an archived workspace in the tenant plane, system admins included; admins restore it from the system plane (`/admin/workspaces`). Quota overrides live on the workspace row.
 - **Announcements are instance-wide.** A client component fetches the newest active announcement from `/api/announcements/active` for signed-in users; `startsAt`/`endsAt` control the window and kinds are `info`, `warning` or `maintenance`. Only system admins can create or deactivate them.
+
+## Branding and project icons
+
+- **Instance branding is runtime environment, not a rebuild.** `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL` and `APP_PRIMARY_COLOR` are read server-side from `lib/env.ts`, like the security headers, because self-hosters pull one prebuilt image and cannot change anything baked in at build time (`NEXT_PUBLIC_*`, edited message files). Unset variables keep today's defaults exactly. The strict `#rrggbb` check is what makes injecting the colour into CSS safe, and logos are limited to a same-origin path or the app/files origin, the only image origins the CSP allows. The name is not translated: it is one proper noun in every locale. Operator steps live in `docs/docker.md` (Branding).
+- **Env first, admin screen later.** Runtime variables fit one image with many operators and need no migration. A `/admin/branding` screen backed by a singleton settings table (modelled on `announcements`, logo in RustFS, changes in `admin_audit`) remains a possible later tier, with the variables as the fallback. Per-workspace branding is out: the landing page and workspace picker belong to the whole instance. The favicon and installed-app icon files stay default until generating per-instance icons is built.
+- **Project icons use one `projects.icon_key` column** with a prefix convention (`preset:<lucide-name>`, `icons/<workspaceId>/<projectId>/<uuid>.<ext>`, or `NULL` for the initials tile), mirroring `workspaces.icon_key`. Presets and uploads ship together, because upload reuses the attachment pipeline: a presigned PUT, then a confirm step that re-reads the object with `headObject` and only then sets the column.
+- **Raster uploads only, served through the app.** Icons are PNG, JPG or WebP up to 256 KB, with a cap independent of the workspace attachment quota. SVG uploads are refused because an SVG served from the app origin can carry script when opened directly; crisp vectors come from the built-in Lucide presets. Icons are served by an authenticated, workspace-scoped route with `ETag` and a short `Cache-Control`, not by expiring presigned URLs, which would rot in navigation snippets. Changing an icon needs the existing `project:update` permission (workspace owner or project lead).
+- **Known gap:** an icon upload that is never confirmed (the browser closes between the upload and the confirm step) leaves an orphaned object in RustFS, because the cleanup job does not sweep unconfirmed icon uploads yet.
 
 ## Deferred / explicitly out
 

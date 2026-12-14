@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { SprintActions } from "@/components/board/sprint-actions";
 import { AccessRequestClient } from "@/components/projects/access-request-client";
+import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
@@ -178,6 +179,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
       <ShellBreadcrumb items={[workspace.name, project.key, nav("board")]} />
       <div className="flex flex-col gap-5 p-5">
         <PageHeader
+          icon={<ProjectIcon projectId={project.id} projectKey={project.key} iconKey={project.iconKey} className="size-6" />}
           title={scopedSprint?.name ?? t("keyBoard", { key: project.key })}
           meta={
             scopedSprint && meta ? (

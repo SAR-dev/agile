@@ -124,6 +124,7 @@ export interface Project {
   key: string;
   name: string;
   description: string;
+  iconKey: string | null;
   lead: Person;
   cycleEnabled: boolean;
   cycleWeeks: number;

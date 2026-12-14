@@ -6,6 +6,8 @@ import { assertCan, can } from "@/lib/permissions/can";
 import { type AccessRequestView, decideAccessRequest, requestProjectAccess } from "@/lib/projects/access-requests";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
+import { confirmIconUpload, requestIconUpload, setProjectIcon } from "@/lib/projects/icon-service";
+import type { ProjectIconData } from "@/lib/projects/icons";
 import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
@@ -13,6 +15,7 @@ import {
   archiveProjectSchema,
   bulkProjectMembersSchema,
   componentTargetSchema,
+  confirmIconUploadSchema,
   copyProjectTeamSchema,
   createComponentSchema,
   createFieldSchema,
@@ -26,7 +29,9 @@ import {
   fieldTargetSchema,
   renameLabelSchema,
   reorderFieldsSchema,
+  requestIconUploadSchema,
   requestProjectAccessSchema,
+  setProjectIconSchema,
   setProjectMemberSchema,
   toggleStarSchema,
   updateComponentSchema,
@@ -51,6 +56,36 @@ export async function createProjectAction(input: unknown): Promise<ActionResult<
     const project = await service.create(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return project;
+  });
+}
+
+export async function setProjectIconAction(input: unknown): Promise<ActionResult<{ iconKey: string | null }>> {
+  return runAction(async () => {
+    const data = setProjectIconSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await setProjectIcon(ctx, data.workspaceId, data.key, data.preset);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+export async function requestIconUploadAction(
+  input: unknown,
+): Promise<ActionResult<{ storageKey: string; uploadUrl: string; contentType: string }>> {
+  return runAction(async () => {
+    const data = requestIconUploadSchema.parse(input);
+    const ctx = await requireCtx();
+    return requestIconUpload(ctx, data.workspaceId, data.key, data);
+  });
+}
+
+export async function confirmIconUploadAction(input: unknown): Promise<ActionResult<{ iconKey: string }>> {
+  return runAction(async () => {
+    const data = confirmIconUploadSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await confirmIconUpload(ctx, data.workspaceId, data.key, data.storageKey);
+    refreshWorkspacePages();
+    return result;
   });
 }
 
@@ -313,9 +348,13 @@ export async function toggleStarAction(input: unknown): Promise<ActionResult<{ s
 }
 
 /** Starred projects and spaces for the sidebar's STARRED section, scoped to the caller's workspace. */
-export async function starredNavAction(
-  input: unknown,
-): Promise<ActionResult<{ items: { id: string; label: string; href: string; kind: "project" | "space" }[] }>> {
+export async function starredNavAction(input: unknown): Promise<
+  ActionResult<{
+    items: { id: string; label: string; href: string; kind: "project" | "space"; project?: ProjectIconData }[];
+    /** Every visible project, for the sidebar title and breadcrumb icons. */
+    icons: ProjectIconData[];
+  }>
+> {
   return runAction(async () => {
     const data = starredNavSchema.parse(input);
     const ctx = await requireCtx();
@@ -326,13 +365,20 @@ export async function starredNavAction(
       (await listSpaces(ctx, workspace.id)).filter((space) => space.access !== "none").map((space) => space.id),
     );
     const visibleSpaces = spaces.filter((space) => accessibleSpaceIds.has(space.id));
+    const icons = (await service.listForWorkspace(ctx, workspace.id)).map((project) => ({
+      projectId: project.id,
+      projectKey: project.key,
+      iconKey: project.iconKey,
+    }));
     return {
+      icons,
       items: [
         ...visibleProjects.map((project) => ({
           id: `project:${project.id}`,
           label: project.name,
           href: `/w/${workspace.slug}/p/${project.key}/board`,
           kind: "project" as const,
+          project: { projectId: project.id, projectKey: project.key, iconKey: project.iconKey },
         })),
         ...visibleSpaces.map((space) => ({
           id: `space:${space.id}`,

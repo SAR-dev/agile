@@ -107,3 +107,14 @@ export const UPDATE_STEPS = [
   MIGRATE,
   "$COMPOSE up -d app worker",
 ] as const;
+
+/** Branding settings for `.env.production` (docs/docker.md, "Branding"). The values are examples. */
+export const BRAND_ENV_LINES = [
+  "APP_NAME=Acme Work",
+  "APP_TAGLINE=Planning for the Acme team",
+  "APP_PRIMARY_COLOR=#2563eb",
+  "APP_LOGO_URL=/branding/logo.svg",
+] as const;
+
+/** Put the logo next to `.env.production`, then recreate the app service (needs the `$COMPOSE` prefix, B4). */
+export const BRAND_APPLY = ["mkdir -p branding && cp /path/to/your-logo.svg branding/logo.svg", "$COMPOSE up -d app"] as const;

@@ -7,6 +7,8 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { createProjectAction, createProjectTemplateAction, deleteProjectTemplateAction, toggleStarAction } from "@/app/actions/projects";
+import { IconPresetGrid } from "@/components/projects/icon-preset-grid";
+import { ProjectIcon } from "@/components/projects/project-icon";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PROJECT_ICONS_CHANGED, type ProjectIconPreset } from "@/lib/projects/icons";
 import type { ProjectTemplateView } from "@/lib/projects/templates";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +30,7 @@ type ProjectRow = {
   id: string;
   key: string;
   name: string;
+  iconKey: string | null;
   archived: boolean;
   starred: boolean;
   lead: { id: string; name: string };
@@ -68,6 +72,7 @@ export function ProjectsClient({
   const [leadId, setLeadId] = useState(leads[0]?.id ?? "");
   const [templateId, setTemplateId] = useState(NO_TEMPLATE);
   const [rolePreset, setRolePreset] = useState("open");
+  const [iconPreset, setIconPreset] = useState<ProjectIconPreset | null>(null);
   const [templateName, setTemplateName] = useState("");
   const [templateSource, setTemplateSource] = useState(rows.find((row) => !row.archived)?.key ?? "");
 
@@ -95,6 +100,7 @@ export function ProjectsClient({
       leadId: leadId || null,
       ...(templateId !== NO_TEMPLATE ? { templateId } : {}),
       rolePreset,
+      iconPreset,
     });
     if (!result.ok) {
       toast.error(result.error.message);
@@ -105,6 +111,8 @@ export function ProjectsClient({
     setKey("");
     setTemplateId(NO_TEMPLATE);
     setRolePreset("open");
+    setIconPreset(null);
+    window.dispatchEvent(new Event(PROJECT_ICONS_CHANGED));
     setDialogOpen(false);
     router.refresh();
   }
@@ -155,7 +163,7 @@ export function ProjectsClient({
                     {t("create")}
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <DialogTitle>{t("create")}</DialogTitle>
                     <DialogDescription>{t("createDescription")}</DialogDescription>
@@ -216,6 +224,10 @@ export function ProjectsClient({
                         </SelectContent>
                       </Select>
                     </div>
+                    <div className="grid gap-1">
+                      <span className="text-xs font-medium">{tps("iconOptional")}</span>
+                      <IconPresetGrid value={iconPreset} onSelect={(preset) => setIconPreset(preset === iconPreset ? null : preset)} />
+                    </div>
                     <DialogFooter>
                       <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>
                         {t("cancel")}
@@ -265,7 +277,8 @@ export function ProjectsClient({
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">{row.key}</TableCell>
                     <TableCell>
-                      <Link href={`${base}/p/${row.key}/board`} className="font-medium hover:underline">
+                      <Link href={`${base}/p/${row.key}/board`} className="flex items-center gap-2 font-medium hover:underline">
+                        <ProjectIcon projectId={row.id} projectKey={row.key} iconKey={row.iconKey} />
                         {row.name}
                         {row.archived ? <Lozenge className="ml-2">{t("archived")}</Lozenge> : null}
                       </Link>

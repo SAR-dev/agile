@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { SignOutButton } from "@/components/shell/sign-out-button";
+import { BrandLogo } from "@/components/system/branding";
 import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,7 @@ export function BrandLink({ className }: { className?: string }) {
       aria-label={t("appName")}
       className={cn("flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
     >
-      <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" priority />
+      <BrandLogo priority />
       <span className="truncate text-base font-semibold">{t("appName")}</span>
     </Link>
   );

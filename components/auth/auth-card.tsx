@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import type * as React from "react";
 import { SiteNavbar } from "@/components/shell/site-navbar";
+import { BrandLogo } from "@/components/system/branding";
 import { cn } from "@/lib/utils";
 
 /** Full-page wrapper for public auth pages: one card, centered, on the page background. */
@@ -47,7 +47,7 @@ function AuthCard({
           aria-label={appName}
           className="flex w-fit items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40 in-data-[slot=auth-layout]:hidden"
         >
-          <Image src="/logo.svg" alt="" aria-hidden="true" width={24} height={24} className="size-6" />
+          <BrandLogo />
           <span className="text-sm font-semibold">{appName}</span>
         </Link>
         <div className="flex flex-col gap-1">

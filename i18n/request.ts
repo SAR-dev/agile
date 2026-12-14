@@ -4,6 +4,7 @@ import { getRequestConfig } from "next-intl/server";
 import { db } from "@/db/index";
 import { userSettings } from "@/db/schema/identity";
 import { getSession } from "@/lib/auth/session";
+import { applyAppName, getBranding } from "@/lib/branding";
 import { localeCookie } from "./config";
 import { resolveLocale } from "./resolve";
 
@@ -23,5 +24,6 @@ export default getRequestConfig(async () => {
     cookie: cookieStore.get(localeCookie)?.value,
     acceptLanguage: headerStore.get("accept-language"),
   });
-  return { locale, messages: (await import(`../messages/${locale}.json`)).default };
+  const catalog = (await import(`../messages/${locale}.json`)).default;
+  return { locale, messages: applyAppName(catalog, getBranding().appName) };
 });

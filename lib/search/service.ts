@@ -80,7 +80,7 @@ export type PageHit = {
 /** Command palette payload: search hits plus the boot data the palette and create dialog need. */
 export type PaletteData = {
   workspaceId: string;
-  projects: { key: string; name: string }[];
+  projects: { id: string; key: string; name: string; iconKey: string | null }[];
   people: { id: string; name: string }[];
   firstProjectKey: string | null;
   issues: { id: string; key: string; title: string; status: string }[];

@@ -8,6 +8,7 @@ import { notificationBellAction } from "@/app/actions/notifications";
 import { starredNavAction } from "@/app/actions/projects";
 import { NotificationBell, type NotificationBellData } from "@/components/notifications/notification-bell";
 import { useNotificationStream } from "@/components/notifications/use-notification-stream";
+import { ProjectIcon } from "@/components/projects/project-icon";
 import { AppShell, Rail, type RailItem, Sidebar, type SidebarItem, Topbar } from "@/components/shell/app-shell";
 import { CommandCenter } from "@/components/shell/command-center";
 import { MobileNav } from "@/components/shell/mobile-nav";
@@ -22,6 +23,7 @@ import {
   spaceKeyFromPath,
 } from "@/components/shell/shell-nav";
 import { SignOutButton } from "@/components/shell/sign-out-button";
+import { PROJECT_ICONS_CHANGED, type ProjectIconData } from "@/lib/projects/icons";
 import { openCreate, openPalette } from "@/lib/shortcuts";
 
 export type ShellWorkspace = { slug: string; name: string; initials: string; role?: "owner" | "member" };
@@ -225,6 +227,7 @@ export function WorkspaceShell({
 
   const [breadcrumb, setBreadcrumbState] = React.useState<string[]>([workspace.name]);
   const [starred, setStarred] = React.useState<SidebarItem[]>([]);
+  const [icons, setIcons] = React.useState<ProjectIconData[]>([]);
   const [bell, setBell] = React.useState<NotificationBellData | null>(null);
 
   const setBreadcrumb = React.useCallback((items: string[]) => {
@@ -245,15 +248,22 @@ export function WorkspaceShell({
   React.useEffect(() => {
     if (!workspace.slug) return;
     let cancelled = false;
-    void starredNavAction({ ws: workspace.slug }).then((result) => {
-      if (cancelled || !result.ok) return;
-      setStarred(result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, active: false })));
-    });
+    const loadNav = () =>
+      void starredNavAction({ ws: workspace.slug }).then((result) => {
+        if (cancelled || !result.ok) return;
+        setStarred(
+          result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, project: item.project, active: false })),
+        );
+        setIcons(result.data.icons);
+      });
+    loadNav();
+    window.addEventListener(PROJECT_ICONS_CHANGED, loadNav);
     loadBell();
     const poll = window.setInterval(loadBell, 60_000);
     return () => {
       cancelled = true;
       window.clearInterval(poll);
+      window.removeEventListener(PROJECT_ICONS_CHANGED, loadNav);
     };
   }, [workspace.slug, loadBell]);
 
@@ -261,6 +271,7 @@ export function WorkspaceShell({
 
   const sidebar = sidebarFor({ t, workspace, section, projectKey, spaceKey, accountPage, settingsItem, adminPage });
   const unread = (bell?.unreadCount ?? 0) > 0;
+  const currentProject = icons.find((icon) => icon.projectKey === projectKey);
 
   return (
     <ShellContext.Provider value={store}>
@@ -273,11 +284,20 @@ export function WorkspaceShell({
             accountActive={section === "account"}
           />
         }
-        sidebar={<Sidebar title={sidebar.title} titleKey={sidebar.titleKey} items={sidebar.items} starred={starred} />}
+        sidebar={
+          <Sidebar
+            title={sidebar.title}
+            titleKey={sidebar.titleKey}
+            titleIcon={sidebar.titleKey && currentProject ? <ProjectIcon {...currentProject} /> : null}
+            items={sidebar.items}
+            starred={starred}
+          />
+        }
         mobileNav={<MobileNav title={sidebar.title} items={sidebar.items} />}
         topbar={
           <Topbar
             breadcrumb={breadcrumb}
+            breadcrumbProject={currentProject}
             onSearch={workspace.slug ? openPalette : undefined}
             onCreate={workspace.slug ? openCreate : undefined}
             actions={

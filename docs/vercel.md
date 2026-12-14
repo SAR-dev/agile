@@ -96,6 +96,8 @@ In Vercel → Settings → Environment Variables (Production scope), set at leas
 | `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`                           | R2 token credentials from A2                                                                        |
 | `RUSTFS_BUCKET`                                                     | The bucket name from A2                                                                             |
 
+Optional branding works here too: set `APP_NAME`, `APP_TAGLINE` and `APP_PRIMARY_COLOR` as ordinary variables. There is no bind-mounted `./branding/` folder on Vercel, so host your logo on the `APP_URL` origin (for example in `public/`, in your fork) or on the R2 files origin and set `APP_LOGO_URL` to it. See [Branding](docker.md#branding-make-it-your-own).
+
 `vercel env pull .env.local` syncs these into a local checkout when you need them for CLI steps (B5/B6); `.env.local` is gitignored — never commit it, and never paste secret values into chat/issues.
 
 ### B3. Know the crons you are getting

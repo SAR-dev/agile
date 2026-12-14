@@ -330,7 +330,7 @@ describe("paletteSearchAction: five cases", () => {
     expect(result.data.workspaceId).toBe(workspace.id);
     expect(result.data.issues.map((hit) => hit.id)).toContain(issue.id);
     expect(result.data.pages.map((hit) => hit.id)).toContain(page.id);
-    expect(result.data.projects).toEqual([{ key: "ENG", name: "Engineering" }]);
+    expect(result.data.projects).toEqual([{ id: project.id, key: "ENG", name: "Engineering", iconKey: null }]);
     expect(result.data.firstProjectKey).toBe("ENG");
     expect(result.data.people.map((person) => person.name).sort()).toEqual(["Ada Owner", "Mo Member"]);
   });
@@ -404,7 +404,13 @@ describe("starredNavAction", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.items).toEqual([
-      { id: `project:${project.id}`, label: "Engineering", href: `/w/${workspace.slug}/p/ENG/board`, kind: "project" },
+      {
+        id: `project:${project.id}`,
+        label: "Engineering",
+        href: `/w/${workspace.slug}/p/ENG/board`,
+        kind: "project",
+        project: { projectId: project.id, projectKey: "ENG", iconKey: null },
+      },
       { id: `space:${space.id}`, label: "Engineering space", href: `/w/${workspace.slug}/wiki/ENG`, kind: "space" },
     ]);
 

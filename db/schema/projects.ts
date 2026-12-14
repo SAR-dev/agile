@@ -30,6 +30,8 @@ export const projects = pgTable(
     key: varchar("key", { length: 10 }).notNull(),
     name: text("name").notNull(),
     description: text("description"),
+    /** `preset:<name>`, an `icons/<workspaceId>/<projectId>/<uuid>.<ext>` object key, or null (initials tile). */
+    iconKey: text("icon_key"),
     leadId: uuid("lead_id").references(() => users.id, { onDelete: "set null" }),
     /** B6 cycle automation: when on, the daily worker keeps one planned sprint ahead and rolls ended sprints over. */
     cycleEnabled: boolean("cycle_enabled").notNull().default(false),

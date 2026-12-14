@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { MinimalLanding } from "@/components/marketing/minimal-landing";
+import { brandDescription, brandTitle } from "@/lib/branding";
 import { getCtx } from "@/lib/permissions/ctx";
 
 /**
@@ -15,7 +16,7 @@ export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("landing");
-  return { title: t("metadata.title"), description: t("metadata.description") };
+  return { title: brandTitle(t("metadata.title")), description: brandDescription(t("metadata.description")) };
 }
 
 export default async function Home() {

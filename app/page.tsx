@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { LandingPage } from "@/components/marketing/landing-page";
 import { MARKETING_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
+import { brandDescription, brandTitle } from "@/lib/branding";
 import { isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 
@@ -17,7 +18,7 @@ export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("landing");
-  return { title: t("metadata.title"), description: t("metadata.description") };
+  return { title: brandTitle(t("metadata.title")), description: brandDescription(t("metadata.description")) };
 }
 
 export default async function Home() {

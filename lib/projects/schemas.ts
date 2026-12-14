@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LABEL_COLORS } from "./constants";
+import { MAX_PROJECT_ICON_BYTES, PROJECT_ICON_PRESETS } from "./icons";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
 
@@ -14,6 +15,7 @@ export const createProjectSchema = projectScope.extend({
   leadId: z.uuid().nullable().optional(),
   /** Start from a project template's structure (D5). */
   templateId: z.uuid().nullable().optional(),
+  iconPreset: z.enum(PROJECT_ICON_PRESETS).nullable().optional(),
   /** Role preset applied at creation (E4); omitted keeps the legacy open default. */
   rolePreset: z.enum(["open", "core-team", "stakeholders"]).nullable().optional(),
 });
@@ -54,6 +56,15 @@ export const updateProjectSchema = projectScope.extend({
 });
 
 export const archiveProjectSchema = projectScope;
+
+export const setProjectIconSchema = projectScope.extend({ preset: z.enum(PROJECT_ICON_PRESETS).nullable() });
+
+export const requestIconUploadSchema = projectScope.extend({
+  mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+  sizeBytes: z.number().int().positive().max(MAX_PROJECT_ICON_BYTES),
+});
+
+export const confirmIconUploadSchema = projectScope.extend({ storageKey: z.string().min(1).max(200) });
 
 const labelScope = z.object({ workspaceId: z.uuid(), projectKey: projectKeySchema });
 

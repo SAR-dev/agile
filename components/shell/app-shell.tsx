@@ -30,9 +30,11 @@ import {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
+import { ProjectIcon } from "@/components/projects/project-icon";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
 export type RailItem = { id: string; label: string; href: string; icon: React.ReactNode; active?: boolean; dot?: boolean };
@@ -97,7 +99,7 @@ export function Rail({
   );
 }
 
-export type SidebarItem = { id: string; label: string; href: string; active?: boolean };
+export type SidebarItem = { id: string; label: string; href: string; active?: boolean; project?: ProjectIconData };
 
 /** Icons shown when the sidebar collapses (768 to 1279px). Unknown ids fall back to the label's first letter. */
 const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -132,11 +134,13 @@ const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>>
 export function Sidebar({
   title,
   titleKey,
+  titleIcon,
   items,
   starred,
 }: {
   title: string;
   titleKey?: string;
+  titleIcon?: React.ReactNode;
   items: SidebarItem[];
   starred?: SidebarItem[];
 }) {
@@ -155,9 +159,10 @@ export function Sidebar({
         )}
       >
         <span aria-hidden="true" className="flex size-4 items-center justify-center text-xs font-semibold xl:hidden">
-          {Icon ? <Icon className="size-4" /> : item.label.charAt(0).toUpperCase()}
+          {item.project ? null : Icon ? <Icon className="size-4" /> : item.label.charAt(0).toUpperCase()}
         </span>
-        <span className="max-xl:sr-only">{item.label}</span>
+        {item.project ? <ProjectIcon {...item.project} className="size-4 xl:mr-2" /> : null}
+        <span className="truncate max-xl:sr-only">{item.label}</span>
         <NavProgress />
       </Link>
     );
@@ -165,6 +170,7 @@ export function Sidebar({
   return (
     <aside className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5">
       <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">
+        {titleIcon ? <span className="mr-2 inline-flex align-middle">{titleIcon}</span> : null}
         {title}
         {titleKey ? <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">{titleKey}</span> : null}
       </div>
@@ -185,11 +191,14 @@ export function Sidebar({
 /** 44px top bar: breadcrumb, search (opens the command palette), + Create, optional actions. Compact under 1024px so it never overflows. */
 export function Topbar({
   breadcrumb,
+  breadcrumbProject,
   onSearch,
   onCreate,
   actions,
 }: {
   breadcrumb: string[];
+  /** Its icon is drawn before the breadcrumb part that equals the project key. */
+  breadcrumbProject?: ProjectIconData;
   onSearch?: () => void;
   onCreate?: () => void;
   actions?: React.ReactNode;
@@ -204,6 +213,9 @@ export function Topbar({
             key={breadcrumb.slice(0, i + 1).join("/")}
             className={cn("flex min-w-0 items-center gap-1.5", i === last ? "font-semibold text-foreground" : "max-sm:sr-only")}
           >
+            {i > 0 && breadcrumbProject && part === breadcrumbProject.projectKey ? (
+              <ProjectIcon {...breadcrumbProject} className="size-4" />
+            ) : null}
             {i === 0 ? (
               <Link
                 href="/"

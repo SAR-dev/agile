@@ -516,7 +516,10 @@
     "triagePriorityRequired": "トリアージから受理するには優先度が必要です",
     "triageChooseDuplicate": "重複として統合する課題を選択してください",
     "triageDuplicateSelf": "自分自身を重複として統合することはできません",
-    "triageSnoozeRange": "スヌーズ期限は未来の日時で、30日以内にしてください"
+    "triageSnoozeRange": "スヌーズ期限は未来の日時で、30日以内にしてください",
+    "projectIconType": "アイコンには PNG、JPG、WebP の画像を使用してください",
+    "projectIconSize": "アイコンは 256 KB 以下にしてください",
+    "projectIconMissing": "画像を受信できませんでした。もう一度お試しください"
   },
   "workspace": {
     "workspaceIcon": "ワークスペースのアイコン",
@@ -1581,7 +1584,8 @@
       "runLocally": "ローカルで動かす",
       "wiki": "Wiki",
       "ai": "AI",
-      "security": "セキュリティ"
+      "security": "セキュリティ",
+      "brand": "ブランド設定"
     },
     "hero": {
       "badge": "セルフホスト",
@@ -1801,6 +1805,25 @@
         "viewer": "閲覧者"
       }
     },
+    "brand": {
+      "eyebrow": "自分たちのものに",
+      "title": "あなたの名前、ロゴ、色で。",
+      "description": "環境ファイルで一度設定するだけ。サインインした人に見えるのは、私たちではなくあなたのプロダクトです。",
+      "points": {
+        "identity": "アプリ名、ロゴ、キャッチコピーが、トップページ、サインイン画面、ブラウザのタブ、インストールしたアプリに反映されます。",
+        "colour": "メインカラーをひとつ指定すれば、ボタン、リンク、フォーカスリングなどアプリ全体の色が変わります。",
+        "noRebuild": "公開イメージのまま実行時に設定できます。再ビルドもフォークもコード変更も不要です。",
+        "icons": "プロジェクトリードが、プロジェクトごとに内蔵アイコンまたはアップロード画像のアイコンを設定できます。"
+      },
+      "demo": {
+        "name": "Acme Work",
+        "tagline": "Acmeチームの計画ツール",
+        "signIn": "サインイン",
+        "swatch": "メインカラー"
+      },
+      "commandLabel": ".env.production に設定",
+      "copy": "ブランド設定をコピー"
+    },
     "migrate": {
       "eyebrow": "移行",
       "title": "JiraやConfluenceから移行しますか？",
@@ -2018,7 +2041,42 @@
     "accessApproved": "アクセスを承認しました",
     "accessDeclined": "アクセスを拒否しました",
     "accessStatusApproved": "承認済み",
-    "accessStatusDeclined": "拒否済み"
+    "accessStatusDeclined": "拒否済み",
+    "icon": "アイコン",
+    "iconOptional": "アイコン（任意）",
+    "iconPresets": "組み込みアイコン",
+    "uploadIcon": "画像をアップロード",
+    "removeIcon": "アイコンを削除",
+    "iconSaved": "プロジェクトアイコンを保存しました",
+    "iconRemoved": "プロジェクトアイコンを削除しました",
+    "iconUploadFailed": "画像をアップロードできませんでした",
+    "iconRules": "組み込みアイコンを選ぶか、256 KB までの PNG、JPG、WebP をアップロードしてください。",
+    "iconNames": {
+      "rocket": "ロケット",
+      "star": "星",
+      "zap": "稲妻",
+      "flame": "炎",
+      "bug": "バグ",
+      "code": "コード",
+      "terminal": "ターミナル",
+      "database": "データベース",
+      "server": "サーバー",
+      "cloud": "クラウド",
+      "globe": "地球",
+      "smartphone": "スマートフォン",
+      "shield": "盾",
+      "lock": "鍵",
+      "wrench": "レンチ",
+      "package": "パッケージ",
+      "book-open": "本",
+      "megaphone": "メガホン",
+      "chart-column": "グラフ",
+      "palette": "パレット",
+      "flask-conical": "フラスコ",
+      "heart": "ハート",
+      "leaf": "葉",
+      "compass": "コンパス"
+    }
   },
   "projects": {
     "activeCount": "{count}件アクティブ",
@@ -2817,7 +2875,8 @@
       "membersHint": "ロールをその場で変更したり、メンバーを削除したりできます。招待は下の別のテーブルを使います。",
       "sectionInvitations": "設定: 保留中の招待",
       "sectionStorage": "設定: ストレージ",
-      "sectionDangerZone": "設定: 危険な操作"
+      "sectionDangerZone": "設定: 危険な操作",
+      "sectionProjectIcons": "プロジェクトアイコン"
     },
     "issuesExtra": {
       "sectionComments": "コメント",
@@ -3303,6 +3362,7 @@
       "server": "ドメイン付きサーバー",
       "images": "ポート、イメージ、トップページ",
       "env": "環境変数",
+      "branding": "ブランド設定",
       "data": "データ",
       "updates": "マイグレーションとアップデート",
       "trouble": "トラブルシューティング",
@@ -3406,7 +3466,7 @@
       },
       "landing": {
         "title": "ルート（/）のページ",
-        "body": "Docker イメージは既定で、ルートに最小限のサインインページをビルドします。ビルド時に LANDING_MODE=full を指定すると、代わりにマーケティング用のフルページが含まれます。"
+        "body": "Docker イメージは既定で、ルートに最小限のサインインページをビルドします。ビルド時に LANDING_MODE=full を指定すると、代わりにマーケティング用のフルページが含まれます。どちらのページもブランド設定が反映されます。"
       }
     },
     "env": {
@@ -3459,9 +3519,25 @@
           "name": "APP_IMAGE",
           "purpose": "app と worker のイメージ。",
           "server": "リリースタグ付きの ghcr.io/sar-dev/agile。"
+        },
+        "branding": {
+          "name": "APP_NAME, APP_TAGLINE, APP_LOGO_URL, APP_PRIMARY_COLOR",
+          "purpose": "任意のブランド設定。名前、キャッチコピー、ロゴ、メインカラー。未設定なら標準のままです。",
+          "server": "自分たちの値。上のブランド設定を参照してください。"
         }
       },
       "note": "サーバーでは NODE_ENV=production を設定し、TRUST_PROXY には触れないでください。Caddy が唯一の入口なので、Compose が app コンテナ用に設定します。"
+    },
+    "branding": {
+      "intro": "デプロイメントを自分たちのプロダクトらしい見た目にできます。名前、ロゴ、色、キャッチコピーは公開イメージの実行時設定です。.env.production を編集してapp サービスを再作成するだけで、再ビルドは不要です。未設定の変数は標準の表示のままです。",
+      "envLabel": ".env.production に追加",
+      "folderLabel": "ロゴ用フォルダを作って反映",
+      "steps": {
+        "env": "APP_NAME を設定します。必要に応じて APP_TAGLINE と、#rrggbb 形式の APP_PRIMARY_COLOR も設定します。白いボタン文字が読める程度に濃い色を選んでください。",
+        "logo": ".env.production と同じ場所の ./branding/logo.svg にロゴを置き、APP_LOGO_URL=/branding/logo.svg を設定します。Compose がこのフォルダを読み取り専用で app にマウントします。PNG も SVG も使えます。24 px でも読み取れる絵柄にしてください。",
+        "apply": "app サービスを再作成し、一度ハードリロードします。ブラウザやインストール型アプリが古い名前とロゴをキャッシュしている場合があります。"
+      },
+      "note": "APP_LOGO_URL には、このサイト上のパス、または APP_URL かファイル用オリジンの完全な URL を指定できます。それ以外は無視され、標準のロゴが使われます。メールの送信者名は別で、SMTP_FROM で設定します。favicon とインストール型アプリのアイコンファイルは変わりません。プロジェクトのアイコンは設定不要で、オーナーとプロジェクトリードがプロジェクト設定で選びます。"
     },
     "data": {
       "volumes": {
@@ -3513,6 +3589,10 @@
         "stale": {
           "symptom": "更新後も古いバージョンが表示される。",
           "fix": "インストール型アプリは、次に開くまで前のバージョンを保持します。運用手順書のインストール型アプリの項を参照してください。"
+        },
+        "branding": {
+          "symptom": "ロゴが表示されない、または名前や色が変わらない。",
+          "fix": "app サービスを再作成（docker compose up -d app）してハードリロードします。ロゴは、ファイルが .env.production の隣の ./branding にあること、APP_LOGO_URL が /branding/ で始まること、URL が APP_URL のオリジン上にあることを確認してください。色は #rrggbb 形式です。./branding がないと Docker が root 所有で作成するため、先に自分で作成してください。"
         }
       }
     },
