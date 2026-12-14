@@ -19,6 +19,7 @@ type CommentThreadProps = {
   members?: MentionMember[];
   viewerId?: string;
   canModerate?: boolean;
+  reactionEmojis?: readonly string[];
   className?: string;
 };
 
@@ -31,11 +32,12 @@ export function CommentThread({
   members = [],
   viewerId,
   canModerate = false,
+  reactionEmojis,
   className,
 }: CommentThreadProps) {
   const t = useTranslations("issues");
   const refresh = useIssueRefresh();
-  const context = { workspaceId, issueKey, members };
+  const context = { workspaceId, issueKey, members, reactionEmojis };
   const ordered = [...comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
@@ -55,7 +57,14 @@ export function CommentThread({
 
 type DiscussionTabsProps = {
   comments?: CommentData[];
-  thread: { workspaceId: string; issueKey: string; members?: MentionMember[]; viewerId?: string; canModerate?: boolean };
+  thread: {
+    workspaceId: string;
+    issueKey: string;
+    members?: MentionMember[];
+    viewerId?: string;
+    canModerate?: boolean;
+    reactionEmojis?: readonly string[];
+  };
   events: ActivityEvent[];
 };
 

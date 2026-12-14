@@ -4,10 +4,9 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { togglePageReactionAction } from "@/app/actions/wiki-pages";
+import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import { cn } from "@/lib/utils";
 import type { PageReactionView } from "@/lib/wiki/types";
-
-const EMOJIS = ["👍", "🎉", "❤️", "👀", "🚀"] as const;
 
 /** Whole-page emoji reactions with toggle counts. */
 export function PageReactions({
@@ -44,7 +43,7 @@ export function PageReactions({
 
   return (
     <section aria-label={t("reactions")} className="flex flex-wrap items-center gap-1.5">
-      {EMOJIS.map((emoji) => {
+      {DEFAULT_REACTION_EMOJIS.map((emoji) => {
         const found = reactions.find((reaction) => reaction.emoji === emoji);
         const count = found?.count ?? 0;
         const reacted = found?.reacted ?? false;

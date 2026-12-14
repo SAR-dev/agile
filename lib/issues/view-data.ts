@@ -17,6 +17,7 @@ import { logger } from "@/lib/logger";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { type ComponentView, listComponents } from "@/lib/projects/components";
 import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
+import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
 import { listReleases, type ReleaseView } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
@@ -50,6 +51,8 @@ export type IssueViewData = {
   worklogs: WorklogView[];
   /** Manual custom actions available on this issue (D3). */
   customActions: { id: string; name: string }[];
+  /** Emoji reactions offered on this project's comments, in picker order. */
+  reactionEmojis: string[];
   /** Linked dev objects (G1), newest first. */
   devLinks: DevLinkView[];
   statuses: StatusView[];
@@ -184,6 +187,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
     customActions: customActionViews,
+    reactionEmojis: normalizeReactionEmojis(project.reactionEmojis),
     devLinks: devLinkViews,
     statuses: workspaceStatuses,
     types: workspaceTypes,
