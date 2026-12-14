@@ -45,6 +45,7 @@ type Props = {
   mentionedIn: { pageId: string; spaceKey: string; title: string }[];
   worklogs: WorklogView[];
   customActions?: { id: string; name: string }[];
+  reactionEmojis?: string[];
   devLinks?: import("@/lib/devlinks/service").DevLinkView[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
@@ -79,6 +80,7 @@ export function IssueView({
   mentionedIn,
   worklogs,
   customActions = [],
+  reactionEmojis,
   devLinks = [],
   statuses,
   types,
@@ -238,6 +240,7 @@ export function IssueView({
             members={members}
             viewerId={viewerId}
             canModerate={canModerate}
+            reactionEmojis={reactionEmojis}
             events={events}
           />
         </div>

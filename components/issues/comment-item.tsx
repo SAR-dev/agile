@@ -1,26 +1,24 @@
 "use client";
 
-import { CornerUpLeft, FileImage, FileText, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { CornerUpLeft, FileImage, FileText, Pencil, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { UserAvatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import * as Menu from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format/date";
+import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import { cn } from "@/lib/utils";
 import { CommentComposer } from "./comment-composer";
-import { DeleteConfirm, InlineError, ReactionChip, SmallButton, ToolButton } from "./comment-primitives";
+import { DeleteConfirm, InlineError, ReactionChip, ReactionEmojiPicker, SmallButton, ToolButton } from "./comment-primitives";
 import type { MentionMember } from "./mention-popover";
 
 export type { CommentAttachment, CommentData, CommentReaction, CommentReply } from "@/lib/comments/types";
 
 import type { CommentData } from "@/lib/comments/types";
 
-const EMOJIS = ["👍", "🎉", "❤️", "👀", "🚀"] as const;
 const TOOLBAR =
   "absolute top-2 right-2 flex gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-sm md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-within:opacity-100";
 
@@ -35,6 +33,8 @@ type CommentItemProps = {
   onEdit?: () => void;
   onDelete?: () => void;
   onReact?: (emoji: string) => void;
+  /** Emojis offered in the picker (the project's configured set); defaults to the shared set. */
+  reactionEmojis?: readonly string[];
   className?: string;
 };
 
@@ -50,6 +50,7 @@ function CommentItem({
   onEdit,
   onDelete,
   onReact,
+  reactionEmojis = DEFAULT_REACTION_EMOJIS,
   className,
 }: CommentItemProps) {
   const t = useTranslations("issues");
@@ -255,20 +256,7 @@ function CommentItem({
         <div data-slot="comment-toolbar" className={TOOLBAR}>
           <ToolButton label={t("replyToComment")} icon={CornerUpLeft} onClick={() => setReplyOpen(!replyOpen)} />
           {canEdit ? <ToolButton label={t("editComment")} icon={Pencil} onClick={startEdit} /> : null}
-          <Menu.DropdownMenu>
-            <Menu.DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={t("reactToComment")}>
-                <SmilePlus className="size-4" />
-              </Button>
-            </Menu.DropdownMenuTrigger>
-            <Menu.DropdownMenuContent align="end">
-              {EMOJIS.map((emoji) => (
-                <Menu.DropdownMenuItem key={emoji} disabled={busy} onSelect={() => void react(emoji)} className="justify-center text-base">
-                  {emoji}
-                </Menu.DropdownMenuItem>
-              ))}
-            </Menu.DropdownMenuContent>
-          </Menu.DropdownMenu>
+          <ReactionEmojiPicker emojis={reactionEmojis} disabled={busy} onReact={(emoji) => void react(emoji)} />
           {canDelete ? <ToolButton label={t("deleteComment")} icon={Trash2} onClick={() => setConfirmOpen(true)} danger /> : null}
         </div>
       ) : null}

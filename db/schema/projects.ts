@@ -44,6 +44,8 @@ export const projects = pgTable(
     triageAssigneeIds: uuid("triage_assignee_ids").array().notNull().default([]),
     /** Monotonic rotation pointer into `triageAssigneeIds`. */
     triageRotationIndex: integer("triage_rotation_index").notNull().default(0),
+    /** Emoji reactions offered on this project's issue comments, in picker order (system-admin configured, 1–12). */
+    reactionEmojis: jsonb("reaction_emojis").$type<string[]>().notNull().default(sql`'["👍","🎉","❤️","👀","🚀"]'::jsonb`),
     nextIssueNumber: integer("next_issue_number").notNull().default(1),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

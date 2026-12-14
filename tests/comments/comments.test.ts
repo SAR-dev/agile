@@ -2,9 +2,10 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCommentAction, deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { db } from "@/db/index";
-import { comments } from "@/db/schema/comments";
+import { commentReactions, comments } from "@/db/schema/comments";
 import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
+import { projects } from "@/db/schema/projects";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { create, remove, toggleReaction, update } from "@/lib/comments/mutations";
 import { listForIssue } from "@/lib/comments/read-model";
@@ -196,6 +197,35 @@ describe("comment invariants", () => {
     expect(on.reactions["👍"]).toEqual([memberCtx.userId]);
     const off = await toggleReaction(memberCtx, workspace.id, key, created.id, "👍");
     expect(off.reactions["👍"]).toBeUndefined();
+  });
+
+  it("rejects adding an emoji outside the project's configured set", async () => {
+    const { workspace, key, memberCtx } = await setup();
+    const created = await create(memberCtx, workspace.id, key, { body: "react" });
+    // The factory project carries the default set, which has no 🔥.
+    await expect(toggleReaction(memberCtx, workspace.id, key, created.id, "🔥")).rejects.toThrow(ValidationError);
+    const [node] = await listForIssue(memberCtx, workspace.id, key);
+    expect(node?.reactions["🔥"]).toBeUndefined();
+  });
+
+  it("allows the configured emojis after the set changes", async () => {
+    const { workspace, key, issue, memberCtx } = await setup();
+    await db
+      .update(projects)
+      .set({ reactionEmojis: ["🔥", "👍"] })
+      .where(eq(projects.id, issue.projectId));
+    const created = await create(memberCtx, workspace.id, key, { body: "react" });
+    const on = await toggleReaction(memberCtx, workspace.id, key, created.id, "🔥");
+    expect(on.reactions["🔥"]).toEqual([memberCtx.userId]);
+    await expect(toggleReaction(memberCtx, workspace.id, key, created.id, "🎉")).rejects.toThrow(ValidationError);
+  });
+
+  it("still allows removing a reaction whose emoji left the set", async () => {
+    const { workspace, key, memberCtx } = await setup();
+    const created = await create(memberCtx, workspace.id, key, { body: "react" });
+    await db.insert(commentReactions).values({ commentId: created.id, userId: memberCtx.userId, emoji: "🔥" });
+    const off = await toggleReaction(memberCtx, workspace.id, key, created.id, "🔥");
+    expect(off.reactions["🔥"]).toBeUndefined();
   });
 });
 

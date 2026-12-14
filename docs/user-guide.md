@@ -115,7 +115,10 @@ menu instead of search.
   preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and
   attached files. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
-  and add them as a watcher.
+  and add them as a watcher. Reactions are picked from a horizontal emoji
+  row; which emojis a project offers is chosen by system admins under
+  **Settings → Comment reaction emojis** (wiki page reactions use the shared
+  default set).
 - **Links** relate issues as blocks / is blocked by / relates to / duplicates
   / is duplicated by. Blocked issues show a badge on cards and rows.
 - **Watchers** receive notifications about changes; use the eye button in the

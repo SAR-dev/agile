@@ -9,6 +9,7 @@ import { archiveField, createField, type ProjectFieldView, reorderFields, restor
 import { confirmIconUpload, requestIconUpload, setProjectIcon } from "@/lib/projects/icon-service";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
+import { setProjectReactionEmojis } from "@/lib/projects/reaction-emojis-service";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
   applyRolePresetSchema,
@@ -33,6 +34,7 @@ import {
   requestProjectAccessSchema,
   setProjectIconSchema,
   setProjectMemberSchema,
+  setReactionEmojisSchema,
   toggleStarSchema,
   updateComponentSchema,
   updateFieldSchema,
@@ -153,6 +155,16 @@ export async function updateProjectSettingsAction(input: unknown): Promise<Actio
     const updated = await service.updateSettings(ctx, project.workspaceId, project.key, data);
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+export async function setProjectReactionEmojisAction(input: unknown): Promise<ActionResult<string[]>> {
+  return runAction(async () => {
+    const data = setReactionEmojisSchema.parse(input);
+    const ctx = await requireCtx();
+    const emojis = await setProjectReactionEmojis(ctx, data.workspaceId, data.key, data.emojis);
+    refreshWorkspacePages();
+    return emojis;
   });
 }
 

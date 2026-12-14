@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "reaction_emojis" jsonb DEFAULT '["👍","🎉","❤️","👀","🚀"]'::jsonb NOT NULL;
