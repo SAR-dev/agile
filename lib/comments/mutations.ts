@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
+import { attachments } from "@/db/schema/attachments";
 import { commentReactions, comments } from "@/db/schema/comments";
 import { issueWatchers } from "@/db/schema/issues";
 import { mentions } from "@/db/schema/notifications";
@@ -139,10 +140,19 @@ export async function remove(ctx: Ctx, workspaceId: string, key: string, comment
   const issue = await issueByKey(ctx, workspaceId, key, "issue:view");
   const current = await commentInIssue(issue.id, commentId);
   assertAuthor(ctx, workspaceId, current.authorId, "comment:delete");
-  await db
-    .update(comments)
-    .set({ deletedAt: now(), bodyText: "", bodyJson: {} })
-    .where(and(eq(comments.id, commentId), isNull(comments.deletedAt)));
+  // The comment becomes a tombstone and its files go with it: soft-deleted rows
+  // are no longer downloadable and the cleanup job removes their objects.
+  await db.transaction(async (tx) => {
+    const deletedAt = now();
+    await tx
+      .update(comments)
+      .set({ deletedAt, bodyText: "", bodyJson: {} })
+      .where(and(eq(comments.id, commentId), isNull(comments.deletedAt)));
+    await tx
+      .update(attachments)
+      .set({ deletedAt })
+      .where(and(eq(attachments.commentId, commentId), isNull(attachments.deletedAt)));
+  });
   return { id: commentId };
 }
 

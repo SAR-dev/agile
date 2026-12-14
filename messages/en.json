@@ -520,6 +520,7 @@
       "invalidValue": "Invalid value"
     },
     "unexpected": "Something went wrong. Please try again.",
+    "busy": "The previous action is still running. Please wait a moment.",
     "presetNeedsLead": "A restricted project needs at least one lead",
     "triageNotInTriage": "Issue is not in triage",
     "triagePriorityRequired": "A priority is required before accepting from triage",

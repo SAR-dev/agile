@@ -10,6 +10,7 @@ import { listForIssuePage } from "@/lib/comments/read-model";
 import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData } from "@/lib/comments/types";
 import { type DevLinkView, listDevLinks } from "@/lib/devlinks/service";
+import { getUploadLimitsSafe } from "@/lib/images/policy";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
 import { getByKey, listIssues } from "@/lib/issues/read-model";
 import type { IssueDetail } from "@/lib/issues/types";
@@ -54,6 +55,8 @@ export type IssueViewData = {
   customActions: { id: string; name: string }[];
   /** Emoji reactions offered on this project's comments, in picker order. */
   reactionEmojis: string[];
+  /** Per-comment file limit from the admin upload settings (0 = unlimited). */
+  commentMaxFiles: number;
   /** Linked dev objects (G1), newest first. */
   devLinks: DevLinkView[];
   statuses: StatusView[];
@@ -173,6 +176,7 @@ export async function getIssueViewData(
     worklogs: worklogViews,
     customActions: customActionViews,
     reactionEmojis: normalizeReactionEmojis(project.reactionEmojis),
+    commentMaxFiles: (await getUploadLimitsSafe("comment")).maxFiles,
     devLinks: devLinkViews,
     statuses: workspaceStatuses,
     types: workspaceTypes,

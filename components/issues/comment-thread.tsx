@@ -26,6 +26,8 @@ type CommentThreadProps = {
   viewerId?: string;
   canModerate?: boolean;
   reactionEmojis?: readonly string[];
+  /** Per-comment file limit from the admin upload settings (0 = unlimited). */
+  maxFiles?: number;
   /** Cursor for loading older root threads beyond the initial page. */
   nextCursor?: string | null;
   /** Resolved `?comment=` permalink target to reveal on load. */
@@ -37,12 +39,20 @@ function byCreatedAt(a: CommentData, b: CommentData): number {
   return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 }
 
-/** Prefer the copy with more replies loaded (expanded threads survive refreshes). */
+/**
+ * Merge a refreshed root into the locally loaded copy by reply id: replies only
+ * the client has (older pages, expanded threads) are kept, and the server's copy
+ * wins for replies both sides have, so replies posted by others since the last
+ * load show up instead of being hidden behind a longer local list.
+ */
 function mergeRoot(local: CommentData, server: CommentData): CommentData {
-  if ((local.replies?.length ?? 0) <= (server.replies?.length ?? 0)) return server;
+  const serverReplies = server.replies ?? [];
+  const serverIds = new Set(serverReplies.map((reply) => reply.id));
+  const localOnly = (local.replies ?? []).filter((reply) => !serverIds.has(reply.id));
+  if (localOnly.length === 0) return server;
   return {
     ...server,
-    replies: local.replies,
+    replies: [...localOnly, ...serverReplies].sort(byCreatedAt),
     replyCount: Math.max(local.replyCount ?? 0, server.replyCount ?? 0),
     // null means "fully loaded" and must win over the server's preview cursor.
     repliesNextCursor: local.repliesNextCursor !== undefined ? local.repliesNextCursor : server.repliesNextCursor,
@@ -63,6 +73,7 @@ export function CommentThread({
   viewerId,
   canModerate = false,
   reactionEmojis,
+  maxFiles = 0,
   nextCursor: initialCursor = null,
   focus = null,
   className,
@@ -139,15 +150,26 @@ export function CommentThread({
     [patchComment, viewerId],
   );
 
+  // Both handlers are upserts: the composer announces a comment as soon as it
+  // exists and again once its files are linked (or after a retry).
   const handleCreatedTop = (node: CommentData) => {
-    setRoots((current) => (current.some((root) => root.id === node.id) ? current : [node, ...current]));
+    setRoots((current) =>
+      current.some((root) => root.id === node.id)
+        ? current.map((root) => (root.id === node.id ? { ...node, replies: root.replies, replyCount: root.replyCount } : root))
+        : [node, ...current],
+    );
   };
 
   const handleReplyCreated = (rootId: string, node: CommentData) => {
     setRoots((current) =>
-      current.map((root) =>
-        root.id === rootId ? { ...root, replies: [...(root.replies ?? []), node], replyCount: (root.replyCount ?? 0) + 1 } : root,
-      ),
+      current.map((root) => {
+        if (root.id !== rootId) return root;
+        const replies = root.replies ?? [];
+        if (replies.some((reply) => reply.id === node.id)) {
+          return { ...root, replies: replies.map((reply) => (reply.id === node.id ? node : reply)) };
+        }
+        return { ...root, replies: [...replies, node], replyCount: (root.replyCount ?? 0) + 1 };
+      }),
     );
     setExpandedRoots((current) => new Set(current).add(rootId));
   };
@@ -237,7 +259,7 @@ export function CommentThread({
 
   return (
     <section data-slot="comment-thread" className={cn("flex flex-col gap-3", className)}>
-      <CommentComposer {...context} issueId={issueId} onSuccess={handleCreatedTop} />
+      <CommentComposer {...context} issueId={issueId} maxFiles={maxFiles} onCreated={handleCreatedTop} onSuccess={handleCreatedTop} />
       {roots.length === 0 ? <EmptyState title={t("noComments")} /> : null}
       {roots.length > 0 ? (
         <div className="flex flex-col rounded-lg border border-border bg-card px-3">
@@ -290,6 +312,7 @@ type DiscussionTabsProps = {
     viewerId?: string;
     canModerate?: boolean;
     reactionEmojis?: readonly string[];
+    maxFiles?: number;
     nextCursor?: string | null;
     focus?: CommentFocus | null;
   };

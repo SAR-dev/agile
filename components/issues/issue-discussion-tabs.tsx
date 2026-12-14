@@ -16,6 +16,7 @@ export function IssueDiscussionTabs({
   viewerId,
   canModerate,
   reactionEmojis,
+  maxFiles,
   nextCursor,
   focus,
   events,
@@ -28,6 +29,8 @@ export function IssueDiscussionTabs({
   viewerId: string;
   canModerate: boolean;
   reactionEmojis?: readonly string[];
+  /** Per-comment file limit (0 = unlimited). */
+  maxFiles?: number;
   nextCursor?: string | null;
   focus?: CommentFocus | null;
   events: ActivityEvent[];
@@ -49,6 +52,7 @@ export function IssueDiscussionTabs({
           viewerId={viewerId}
           canModerate={canModerate}
           reactionEmojis={reactionEmojis}
+          maxFiles={maxFiles}
           nextCursor={nextCursor}
           focus={focus}
         />

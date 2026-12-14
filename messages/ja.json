@@ -520,6 +520,7 @@
       "invalidValue": "値が正しくありません"
     },
     "unexpected": "問題が発生しました。もう一度お試しください。",
+    "busy": "前の操作がまだ実行中です。しばらくお待ちください。",
     "presetNeedsLead": "制限付きプロジェクトにはリードが1人以上必要です",
     "triageNotInTriage": "この課題はトリアージ中ではありません",
     "triagePriorityRequired": "トリアージから受理するには優先度が必要です",

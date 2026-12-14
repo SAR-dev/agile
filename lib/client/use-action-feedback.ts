@@ -13,7 +13,8 @@ import { type ActionError, type ActionResult, fail } from "@/lib/action-result";
  * optional focusing of the first invalid field, thrown/network errors via
  * the generic translated message — and success is toast-confirmed when a
  * `success` message is given. Callers keep their input because `onSuccess`
- * (the only place that should clear/close) runs solely on `ok`.
+ * (the only place that should clear/close) runs solely on `ok`. A re-entrant
+ * call is refused with code `busy` and no toast: the control is already locked.
  */
 export function useActionFeedback() {
   const t = useTranslations("errors");
@@ -33,7 +34,7 @@ export function useActionFeedback() {
     ): Promise<ActionResult<T>> => {
       const { success, onSuccess, onError, fieldIds } = options ?? {};
       if (inFlight.current) {
-        return fail("busy", t("unexpected"));
+        return fail("busy", t("busy"));
       }
       inFlight.current = true;
       setPending(true);
@@ -54,7 +55,13 @@ export function useActionFeedback() {
           toast.error(result.error.message);
           return result;
         }
-        onSuccess?.(result.data);
+        // The action already succeeded. A throwing callback is a UI bug, not a
+        // failed action: report it to the console, never as "something went wrong".
+        try {
+          onSuccess?.(result.data);
+        } catch (callbackError) {
+          console.error("useActionFeedback: onSuccess threw", callbackError);
+        }
         if (success) toast.success(success);
         return result;
       } catch {

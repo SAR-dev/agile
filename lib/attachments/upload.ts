@@ -6,8 +6,8 @@ import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
 import { issueEvents as IE } from "@/db/schema/issues";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
-import { isUploadContext, resolveUploadLimits, type UploadContext } from "@/lib/images/context";
-import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimits, resolveContextPolicy } from "@/lib/images/policy";
+import { isUploadContext, type UploadContext } from "@/lib/images/context";
+import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimitsSafe, resolveContextPolicy } from "@/lib/images/policy";
 import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
@@ -42,7 +42,7 @@ export async function requestUpload(
 ): Promise<RequestUploadResult> {
   const target = await resolveUploadTarget(ctx, input);
   const uploadContext = resolveContext(target.kind, input.context);
-  const limits = await getUploadLimits(uploadContext).catch(() => resolveUploadLimits(uploadContext, null));
+  const limits = await getUploadLimitsSafe(uploadContext);
   await validateUpload(input.filename, input.sizeBytes, target.workspaceId, db, limits.maxFileSizeBytes);
 
   const segment = target.kind === "page" ? `pages/${target.pageId}` : target.issueId;
@@ -91,7 +91,7 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   const head = await headObject(row.storageKey);
   if (!head) throw new ValidationError("The file was not received; please try again");
   const context: UploadContext = isUploadContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "issue";
-  const limits = await getUploadLimits(context).catch(() => resolveUploadLimits(context, null));
+  const limits = await getUploadLimitsSafe(context);
   if (head.contentLength > limits.maxFileSizeBytes) {
     await deleteObject(row.storageKey);
     await db.delete(A).where(eq(A.id, row.id));

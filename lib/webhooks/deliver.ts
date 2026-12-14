@@ -1,6 +1,6 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { decryptSecret } from "@/lib/auth/crypto";

@@ -46,6 +46,8 @@ type Props = {
   worklogs: WorklogView[];
   customActions?: { id: string; name: string }[];
   reactionEmojis?: string[];
+  /** Per-comment file limit from the admin upload settings (0 = unlimited). */
+  commentMaxFiles?: number;
   devLinks?: import("@/lib/devlinks/service").DevLinkView[];
   statuses: { key: string; name: string; category: "todo" | "doing" | "done" }[];
   types?: { key: string; name: string; color: string }[];
@@ -88,6 +90,7 @@ export function IssueView({
   worklogs,
   customActions = [],
   reactionEmojis,
+  commentMaxFiles,
   devLinks = [],
   statuses,
   types,
@@ -248,6 +251,7 @@ export function IssueView({
             viewerId={viewerId}
             canModerate={canModerate}
             reactionEmojis={reactionEmojis}
+            maxFiles={commentMaxFiles}
             nextCursor={nextCursor}
             focus={focus}
             events={events}

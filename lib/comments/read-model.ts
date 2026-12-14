@@ -127,7 +127,8 @@ function toNode(row: Row, reactions: ReactionMap, files: Map<string, AttachmentV
     editedAt: row.editedAt?.toISOString() ?? null,
     deletedAt: row.deletedAt?.toISOString() ?? null,
     reactions: deleted ? {} : (reactions.get(row.id) ?? {}),
-    attachments: files.get(row.id) ?? [],
+    // A deleted comment is a tombstone: no body, reactions or files.
+    attachments: deleted ? [] : (files.get(row.id) ?? []),
     replies: [],
   };
 }

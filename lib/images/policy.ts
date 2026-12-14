@@ -15,6 +15,7 @@ export const IMAGE_PROCESSING_KEY = "image_processing";
 
 export { resolveUploadLimits, UPLOAD_CONTEXTS, type UploadContext, type UploadLimits, uploadContextSchema } from "./context";
 
+import { MAX_PROJECT_ICON_UPLOAD_BYTES } from "@/lib/projects/icons";
 import { resolveUploadLimits, type UploadContext, type UploadLimits } from "./context";
 
 export const imageRunAtSchema = z.enum(["off", "browser", "server", "background"]);
@@ -71,6 +72,22 @@ export const imageProcessingSettingsSchema = z.object({
   contexts: contextsSchema.prefault({}),
 });
 export type ImageProcessingSettings = z.infer<typeof imageProcessingSettingsSchema>;
+
+/**
+ * Admin write schema. Stricter than the read schema on purpose: a stored value
+ * that fails the read schema resets every image setting to defaults, so
+ * ceilings are rejected here, at save time, with a field error instead.
+ */
+export const imageSettingsWriteSchema = imageProcessingSettingsSchema.superRefine((settings, ctx) => {
+  const iconLimit = settings.contexts.project_icon.maxFileSizeBytes;
+  if (iconLimit !== undefined && iconLimit > MAX_PROJECT_ICON_UPLOAD_BYTES) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["contexts", "project_icon", "maxFileSizeBytes"],
+      message: "Project icons cannot exceed 5 MB",
+    });
+  }
+});
 
 export const DEFAULT_IMAGE_POLICY: ContextImagePolicy = contextImagePolicySchema.parse({});
 
@@ -162,4 +179,18 @@ export async function getImagePolicy(context: UploadContext): Promise<ContextIma
 /** Effective upload limits for one context (stored values over defaults). */
 export async function getUploadLimits(context: UploadContext): Promise<UploadLimits> {
   return resolveUploadLimits(context, await getImagePolicy(context));
+}
+
+/**
+ * Like `getUploadLimits`, but a failed settings read falls back to the
+ * context defaults instead of failing the upload. The fallback is logged so
+ * an admin's stricter limit being bypassed is never silent.
+ */
+export async function getUploadLimitsSafe(context: UploadContext): Promise<UploadLimits> {
+  try {
+    return await getUploadLimits(context);
+  } catch (error) {
+    logger.warn({ err: error, context }, "upload limits unavailable; using context defaults");
+    return resolveUploadLimits(context, null);
+  }
 }

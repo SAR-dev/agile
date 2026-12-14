@@ -11,17 +11,24 @@ import { parseIssueKey } from "@/lib/utils";
  * native history API, which Next.js integrates with the router — so
  * `useSearchParams` stays in sync without re-rendering the page on the
  * server. Opening pushes a history entry (Back closes the sheet, Forward
- * reopens it); filter/view changes keep using `router.replace` and must
- * preserve the param themselves. The sheet itself re-fetches and
+ * reopens it). Closing a sheet that this hook opened steps back over that
+ * entry instead of pushing another, so Back after closing leaves the page
+ * rather than reopening the sheet; a sheet that was deep-linked or reopened
+ * with Forward has no entry of ours to pop and just drops the param in place.
+ * Filter/view changes keep using `router.replace` and must preserve the
+ * param themselves. The sheet itself re-fetches and
  * authorizes the issue, so the URL param is never trusted beyond format.
  */
 export function useSelectedIssue(initialKey: string | null) {
   const [selected, setSelected] = React.useState<string | null>(initialKey);
   const openerRef = React.useRef<HTMLElement | null>(null);
   const previousRef = React.useRef<string | null>(initialKey);
+  // True while the current history entry is one `openIssue` pushed.
+  const pushedRef = React.useRef(false);
 
   React.useEffect(() => {
     const onPop = () => {
+      pushedRef.current = false;
       const value = new URLSearchParams(window.location.search).get("selected");
       setSelected(value && parseIssueKey(value) ? value : null);
     };
@@ -71,14 +78,27 @@ export function useSelectedIssue(initialKey: string | null) {
     setSelected(key);
     const url = new URL(window.location.href);
     url.searchParams.set("selected", key);
-    window.history.pushState(null, "", url);
+    // Switching issues inside an open sheet reuses our entry: stacking one
+    // per issue would make Back bounce through every issue just viewed.
+    if (pushedRef.current) {
+      window.history.replaceState(null, "", url);
+    } else {
+      window.history.pushState(null, "", url);
+      pushedRef.current = true;
+    }
   }, []);
 
   const closeIssue = React.useCallback(() => {
     setSelected(null);
+    if (pushedRef.current) {
+      // The popstate this triggers re-reads the URL and agrees with the state above.
+      pushedRef.current = false;
+      window.history.back();
+      return;
+    }
     const url = new URL(window.location.href);
     url.searchParams.delete("selected");
-    window.history.pushState(null, "", url);
+    window.history.replaceState(null, "", url);
   }, []);
 
   return { selected, openIssue, closeIssue };

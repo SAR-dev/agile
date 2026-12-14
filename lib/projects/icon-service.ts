@@ -6,8 +6,7 @@ import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { resolveUploadLimits } from "@/lib/images/context";
-import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimits, resolveContextPolicy } from "@/lib/images/policy";
+import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimitsSafe, resolveContextPolicy } from "@/lib/images/policy";
 import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -60,7 +59,7 @@ export async function requestIconUpload(
   const project = await editableProject(ctx, workspaceId, key);
   const extension = PROJECT_ICON_TYPES[input.mimeType];
   if (!extension) throw new ValidationError({ key: "projectIconType" });
-  const iconLimits = await getUploadLimits("project_icon").catch(() => resolveUploadLimits("project_icon", null));
+  const iconLimits = await getUploadLimitsSafe("project_icon");
   if (input.sizeBytes < 1 || input.sizeBytes > iconLimits.maxFileSizeBytes) throw new ValidationError({ key: "projectIconSize" });
   const storageKey = `${prefixFor(workspaceId, project.id)}${randomUUID()}.${extension}`;
   const uploadUrl = await presignPut(storageKey, input.mimeType, input.sizeBytes, UPLOAD_TTL);
@@ -82,7 +81,7 @@ export async function confirmIconUpload(ctx: Ctx, workspaceId: string, key: stri
 
   const head = await headObject(storageKey);
   if (!head) throw new ValidationError({ key: "projectIconMissing" });
-  const iconLimits = await getUploadLimits("project_icon").catch(() => resolveUploadLimits("project_icon", null));
+  const iconLimits = await getUploadLimitsSafe("project_icon");
   if (head.contentLength > iconLimits.maxFileSizeBytes) {
     await discard(storageKey);
     throw new ValidationError({ key: "projectIconSize" });
