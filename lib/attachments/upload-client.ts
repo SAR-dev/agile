@@ -1,8 +1,10 @@
 import { cancelUploadAction, confirmUploadAction, requestUploadAction } from "@/app/actions/attachments";
 import type { AttachmentView } from "@/lib/attachments/types";
 
-/** The parent an uploaded file belongs to: an issue or a wiki page. */
-export type UploadParent = { issueId: string } | { pageId: string };
+import type { UploadContext } from "@/lib/images/context";
+
+/** The parent an uploaded file belongs to: an issue or a wiki page. `context` selects the image policy; it defaults from the parent kind (page → wiki, issue → issue). */
+export type UploadParent = ({ issueId: string } | { pageId: string }) & { context?: UploadContext };
 
 export type UploadHandle = {
   /** Resolves with the confirmed attachment; rejects with a user-facing message. */
@@ -68,6 +70,7 @@ export function startUpload(parent: UploadParent, file: File, onProgress?: (perc
   const promise = (async () => {
     const request = await requestUploadAction({
       ...parent,
+      context: parent.context ?? ("pageId" in parent ? "wiki" : "issue"),
       filename: file.name,
       sizeBytes: file.size,
       mimeType: file.type || "application/octet-stream",
@@ -102,8 +105,13 @@ export async function uploadFile(parent: UploadParent, file: File, onProgress?: 
 }
 
 /** Issue-scoped convenience wrapper. */
-export function uploadIssueFile(issueId: string, file: File, onProgress?: (percent: number) => void): Promise<AttachmentView> {
-  return uploadFile({ issueId }, file, onProgress);
+export function uploadIssueFile(
+  issueId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+  context: UploadContext = "issue",
+): Promise<AttachmentView> {
+  return uploadFile({ issueId, context }, file, onProgress);
 }
 
 /** Clipboard images arrive nameless; give pasted screenshots a stable, dated name. */

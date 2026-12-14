@@ -178,7 +178,7 @@ function CommentComposer({
           continue;
         }
         try {
-          const view = await uploadIssueFile(issueId, pending.file);
+          const view = await uploadIssueFile(issueId, pending.file, undefined, "comment");
           uploadedRef.current.set(pending.id, view.id);
           attachmentIds.push(view.id);
         } catch (uploadError) {

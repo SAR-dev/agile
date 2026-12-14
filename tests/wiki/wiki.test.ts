@@ -520,7 +520,16 @@ describe("templates", () => {
     const ownerCtx = ctx(owner, "owner");
 
     const listed = await listTemplates(ownerCtx, workspace.id);
-    expect(listed.map((t) => t.name)).toEqual(["Decision record", "Meeting notes", "Spec", "Sprint retro"]);
+    // All six built-ins seeded by the 0003 migration (fresh-install state);
+    // the test DB reseeds from that same file after each truncate.
+    expect(listed.map((t) => t.name)).toEqual([
+      "Decision record",
+      "How-to guide",
+      "Meeting notes",
+      "Release notes",
+      "Spec",
+      "Sprint retro",
+    ]);
     expect(listed.every((t) => t.isBuiltin)).toBe(true);
 
     await expect(
@@ -535,9 +544,9 @@ describe("templates", () => {
     expect(created.isBuiltin).toBe(false);
 
     const again = await listTemplates(ownerCtx, workspace.id);
-    expect(again).toHaveLength(5);
-    expect(again.map((t) => t.isBuiltin)).toEqual([true, true, true, true, false]);
-    expect(again[4]?.name).toBe("Release notes");
+    expect(again).toHaveLength(7);
+    expect(again.map((t) => t.isBuiltin)).toEqual([true, true, true, true, true, true, false]);
+    expect(again[6]?.name).toBe(created.name);
   });
 
   it("updates and deletes workspace templates (owner only, built-ins immutable)", async () => {

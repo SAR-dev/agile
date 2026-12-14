@@ -123,6 +123,7 @@ function sidebarFor({
         item("health", t("health"), "/admin/health"),
         item("audit", t("auditLog"), "/admin/audit"),
         item("announcements", t("announcements"), "/admin/announcements"),
+        item("settings", t("imageSettings"), "/admin/settings/images"),
       ],
     };
   }

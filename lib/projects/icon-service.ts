@@ -6,9 +6,11 @@ import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { DEFAULT_IMAGE_POLICY, getImagePolicy, resolveContextPolicy } from "@/lib/images/policy";
+import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
-import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut } from "@/lib/storage/s3";
+import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
 import { MAX_PROJECT_ICON_BYTES, PROJECT_ICON_TYPES, type ProjectIconMime, type ProjectIconPreset } from "./icons";
 import { getScoped } from "./service";
@@ -88,8 +90,27 @@ export async function confirmIconUpload(ctx: Ctx, workspaceId: string, key: stri
     await discard(storageKey);
     throw new ValidationError({ key: "projectIconType" });
   }
-  await swapIcon(workspaceId, project.id, storageKey);
-  return { iconKey: storageKey };
+
+  // Server-side image policy for the project_icon context (admin-set,
+  // default off). Processed bytes land under a fresh key so the extension
+  // (and therefore the served content type and ETag) stays truthful.
+  let finalKey = storageKey;
+  try {
+    const policy = await getImagePolicy("project_icon").catch(() => resolveContextPolicy(DEFAULT_IMAGE_POLICY));
+    if (policy.runAt === "server" && sniffed) {
+      const processed = await processImage(await fetchObject(storageKey), sniffed.mime, policy);
+      if (processed) {
+        finalKey = `${prefix}${randomUUID()}.${processed.extension}`;
+        await putObject(finalKey, processed.bytes, processed.mimeType);
+        if (policy.replaceOriginal) await discard(storageKey);
+      }
+    }
+  } catch (error) {
+    logger.warn({ err: error, projectId: project.id }, "project icon processing failed; storing original");
+    finalKey = storageKey;
+  }
+  await swapIcon(workspaceId, project.id, finalKey);
+  return { iconKey: finalKey };
 }
 
 /**
@@ -111,7 +132,9 @@ export async function readProjectIcon(ctx: Ctx, projectId: string, ifNoneMatch: 
   const file = storageKey.slice(storageKey.lastIndexOf("/") + 1);
   const etag = `"${file}"`;
   // The type comes from the validated extension, not from storage metadata.
+  // AVIF appears here only when server-side processing converted the upload.
   const extension = file.slice(file.lastIndexOf(".") + 1);
-  const contentType = Object.entries(PROJECT_ICON_TYPES).find(([, ext]) => ext === extension)?.[0] ?? "application/octet-stream";
+  const extensionTypes: Record<string, string> = { ...PROJECT_ICON_TYPES, avif: "image/avif" };
+  const contentType = Object.entries(extensionTypes).find(([, ext]) => ext === extension)?.[0] ?? "application/octet-stream";
   return { etag, contentType, body: ifNoneMatch === etag ? null : await fetchObject(storageKey) };
 }

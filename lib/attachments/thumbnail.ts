@@ -17,7 +17,9 @@ export function isThumbnailableMime(mimeType: string): boolean {
   return mimeType.startsWith("image/") && mimeType !== "image/svg+xml" && mimeType !== "image/gif";
 }
 
-/** Downsized WebP (max 640px wide, EXIF-orientated) for list/board rendering. */
-export async function makeThumbnail(imageBytes: Buffer): Promise<Buffer> {
-  return sharp(imageBytes).rotate().resize({ width: 640, withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
+/** Downsized WebP (EXIF-orientated) for list/board rendering. Defaults match the historical 640px/q75. */
+export async function makeThumbnail(imageBytes: Buffer, options: { width?: number; quality?: number } = {}): Promise<Buffer> {
+  const width = options.width && options.width > 0 ? options.width : 640;
+  const quality = options.quality && options.quality >= 1 && options.quality <= 100 ? options.quality : 75;
+  return sharp(imageBytes).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
 }

@@ -11,6 +11,7 @@ export * from "./issues";
 export * from "./notifications";
 export * from "./projects";
 export * from "./rank";
+export * from "./settings";
 export * from "./sprints";
 export * from "./wiki";
 export * from "./workspaces";

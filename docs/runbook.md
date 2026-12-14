@@ -55,6 +55,8 @@ The image contains `server.js`, `worker.js`, `cli.js`, `migrate.js` and the bund
 
 **Upgrade**: run `scripts/backup.sh`, pull the new tag, set `APP_IMAGE`, `$COMPOSE run --rm app node migrate.js`, then `$COMPOSE up -d app worker`. **Rollback**: set `APP_IMAGE` back and `$COMPOSE up -d app worker` (see "Rollback" below). Never deploy `:latest` to production.
 
+> **Breaking change at v1.0.0 — squashed migration history.** Databases created before v1.0.0 carry the old 67-entry Drizzle journal and cannot apply the new four-file baseline in place (`migrate.js` fails on existing tables). To upgrade such a database: take the backup, create a fresh empty database, apply the new migrations (`$COMPOSE run --rm app node migrate.js` against the empty database — or, on Vercel, deploy against an emptied/new Neon database, since `vercel-build` migrates at build time), restore a data-only dump of the old database **excluding** the `drizzle.__drizzle_migrations` table, then start the app and re-check `/api/health`. Fresh installs need none of this.
+
 ## First setup
 
 Step-by-step launch (env file, image, migrations, first workspace, verify) is in [`docker.md`](docker.md) Part B. The same steps condensed, using the `$COMPOSE` prefix defined in the quick start above:
@@ -196,6 +198,7 @@ Set `APP_IMAGE` back to the previous tag and `docker compose --env-file .env.pro
 - Logs are JSON to stdout; Compose rotates them at 10 MB × 5 files. Alert at 80% disk usage.
 - Worker runs `email.send` jobs, the scheduled daily digest and the cleanup sweeps; it stops gracefully on SIGTERM. At startup it also applies RustFS bucket CORS for `APP_URL`, so cross-origin browser uploads to `files.<DOMAIN>` work without a separate `storage:ensure` step on the server.
 - Secret rotation: regenerate `AUTH_SECRET` (invalidates outstanding codes), `TOTP_ENC_KEY` (requires re-encrypting stored TOTP secrets) or `AI_ENC_KEY` (saved AI keys must be entered again), then redeploy. Set SPF, DKIM and DMARC before inviting real users.
+- Image processing: per-context policies (issues, comments, wiki, project icons) are set at `/admin/settings/images` and stored in the `instance_settings` table; every context defaults to off with the historical thumbnail settings, so uploads are stored byte-for-byte until an admin enables server-side compression. When a policy runs, quota is charged on the final stored size and `original_size_bytes` records the uploaded size. Changes are audit-logged (`settings:image-processing`); a 30-second in-process cache means edits apply without a restart.
 
 ## Production verification (last run: 2026-12-09)
 

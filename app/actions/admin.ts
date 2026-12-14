@@ -7,6 +7,7 @@ import {
   announcementToggleSchema,
   archiveWorkspaceSchema,
   createWorkspaceSchema,
+  imageSettingsSchema,
   quotaSchema,
   targetUserSchema,
 } from "@/lib/admin/schemas";
@@ -98,6 +99,16 @@ export async function adminCreateAnnouncementAction(input: unknown) {
     const row = await service.createAnnouncement(ctx, data);
     refreshWorkspacePages();
     return row;
+  });
+}
+
+export async function adminSetImageSettingsAction(input: unknown) {
+  return runAction(async () => {
+    const data = imageSettingsSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.setImageSettings(ctx, data);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

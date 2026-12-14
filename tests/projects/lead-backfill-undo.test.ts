@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/index";
@@ -8,17 +6,37 @@ import { resetTestDb } from "../factories/test-db";
 import { createProject, createUser, createWorkspace } from "../factories/workspaces";
 
 /**
- * Migration 0058 reverses the restricting side effect of the 0036 lead
- * backfill: projects whose only member row is the bulk-inserted lead row
- * become unrestricted again, while intentional restrictions survive.
- * The test replays the migration SQL by hand (the shared test database is
- * not re-migrated mid-suite).
+ * The former 0058 unrestrict-lead-backfill statement, inlined after the
+ * migration-history squash: it reverses the restricting side effect of the
+ * 0036 lead backfill — projects whose only member row is the bulk-inserted
+ * lead row become unrestricted again, while intentional restrictions
+ * survive. Kept as regression coverage for the statement's logic even
+ * though fresh installs no longer replay migrations 0036/0058.
  */
+const UNDO_LEAD_BACKFILL_SQL = `
+DELETE FROM "project_members" AS pm
+USING "projects" AS p
+WHERE pm."project_id" = p."id"
+  AND pm."role" = 'lead'
+  AND pm."user_id" = p."lead_id"
+  AND NOT EXISTS (
+    SELECT 1 FROM "project_members" AS other
+    WHERE other."project_id" = p."id" AND other."user_id" <> pm."user_id"
+  )
+  AND (
+    EXISTS (
+      SELECT 1 FROM "project_members" AS batch
+      WHERE batch."created_at" = pm."created_at" AND batch."project_id" <> pm."project_id"
+    )
+    OR EXISTS (
+      SELECT 1 FROM "memberships" AS m
+      WHERE m."workspace_id" = p."workspace_id" AND m."user_id" = pm."user_id" AND m."role" = 'owner'
+    )
+  )`;
+
 async function runMigration0058(): Promise<void> {
-  const file = path.resolve(process.cwd(), "db/migrations/0058_unrestrict_lead_backfill.sql");
-  const sqlText = await readFile(file, "utf8");
   const { sql } = await import("drizzle-orm");
-  await db.execute(sql.raw(sqlText));
+  await db.execute(sql.raw(UNDO_LEAD_BACKFILL_SQL));
 }
 
 const BULK_TS = new Date("2026-01-01T00:00:00.000Z");
