@@ -1,6 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
-import type * as React from "react";
+import * as React from "react";
+import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
@@ -14,7 +15,15 @@ export const instant = false;
  * `requireAdminPage()` itself: a layout does not re-run on client navigation, so it is
  * not enough to protect the pages.
  */
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <React.Suspense fallback={<ShellSkeleton />}>
+      <AdminShellLoader>{children}</AdminShellLoader>
+    </React.Suspense>
+  );
+}
+
+async function AdminShellLoader({ children }: { children: React.ReactNode }) {
   const ctx = await requireAdminPage();
   const [user, nav] = await Promise.all([findUserById(ctx.userId), getTranslations("nav")]);
 
