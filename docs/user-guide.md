@@ -120,6 +120,13 @@ menu instead of search.
   / is duplicated by. Blocked issues show a badge on cards and rows.
 - **Watchers** receive notifications about changes; use the eye button in the
   header to watch or unwatch.
+- **Quick view**: clicking a card, list row or backlog title opens the issue
+  in a side sheet straight away (no page reload). The sheet is a real
+  history entry, so **Back** closes it and **Forward** reopens it, and the
+  link is shareable — but `Ctrl`/`⌘`+click (or middle-click) opens the full
+  issue page in a new tab instead. Closing the sheet returns focus to the
+  card or row you opened it from. An issue you cannot access shows an
+  explanation in the sheet rather than retrying forever.
 
 Subtasks inherit their parent's sprint unless you choose another. Deleting an
 issue is a soft delete; its activity history remains.
@@ -165,9 +172,10 @@ The app is available in English and Japanese.
 
 - **Board** shows the active sprint in your workspace's status columns (To
   do, In progress, Done by default — owners can add more under **Settings →
-  Statuses**). Drag a card to change its status; cards show key, title,
-  assignee, priority, points and a blocked badge. Quick filters narrow by
-  assignee, label, type, epic and text.
+  Statuses**). Drag any part of a card a few pixels to change its status (the
+  ⋮⋮ grip is for keyboard dragging); cards show key, title, assignee,
+  priority, points and a blocked badge. Quick filters narrow by assignee,
+  label, type, epic and text.
 - **Issues list** is sortable and groupable (by status, assignee, epic,
   release or component); use **Columns** to hide fields and **Saved** for
   built-in filters (My open issues, Blocked, Bugs) or to save your current

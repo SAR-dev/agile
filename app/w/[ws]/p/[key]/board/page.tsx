@@ -9,10 +9,10 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/format/date";
 import { buildPageFilters } from "@/lib/issues/page-filters";
-import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
+import type { IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import { myPendingAccessRequest, projectForAccessRequest } from "@/lib/projects/access-requests";
 import * as projectService from "@/lib/projects/service";
@@ -165,8 +165,9 @@ export default async function BoardPage({ params, searchParams }: Props) {
   }
 
   const selectedParam = firstParam(query.selected);
-  const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
-  const selectedDetail: IssueDetail | null = selectedKey ? await getByKey(ctx, workspace.id, selectedKey).catch(() => null) : null;
+  // Format-only validation: the sheet fetches and authorizes the issue
+  // itself, so no server round trip is needed just to derive the key.
+  const initialSelectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
 
   const goalPercent = sprint && sprint.totalPoints > 0 ? Math.round((sprint.completedPoints / sprint.totalPoints) * 100) : 0;
 
@@ -228,6 +229,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
         ) : null}
         <BoardContent
           workspaceId={workspace.id}
+          workspaceSlug={workspace.slug}
           projectId={project.id}
           projectKey={project.key}
           issues={issues}
@@ -236,8 +238,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
           labels={labels}
           currentUserId={ctx.userId}
           totalIssues={totalIssues}
-          selectedKey={selectedKey}
-          selectedDetail={selectedDetail}
+          initialSelectedKey={initialSelectedKey}
           hasActiveSprint={hasActiveSprint}
           initialFilters={{
             scope: view.scope,

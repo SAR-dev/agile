@@ -26,8 +26,9 @@ type IssueSheetProps = {
  */
 export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueSheetProps) {
   const t = useTranslations("issues");
+  const tc = useTranslations("common");
   const [data, setData] = React.useState<IssueViewData | null>(null);
-  const [failed, setFailed] = React.useState(false);
+  const [failed, setFailed] = React.useState<"unavailable" | "error" | null>(null);
   const [attempt, setAttempt] = React.useState(0);
 
   // Bumped for every request; a response only applies if it is still the latest one
@@ -40,19 +41,21 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
   React.useEffect(() => {
     if (!open || !issueKey) return;
     const request = ++requestRef.current;
-    setFailed(false);
+    setFailed(null);
     setData(null);
     getIssueViewAction({ workspaceId, key: issueKey })
       .then((result) => {
         if (request !== requestRef.current) return;
         if (!result.ok) {
-          setFailed(true);
+          // Missing/forbidden issues will never load on retry; anything
+          // else (network, server) is worth a Retry button.
+          setFailed(result.error.code === "not_found" || result.error.code === "forbidden" ? "unavailable" : "error");
           return;
         }
         setData(result.data);
       })
       .catch(() => {
-        if (request === requestRef.current) setFailed(true);
+        if (request === requestRef.current) setFailed("error");
       });
     return () => {
       // Invalidate in-flight responses when the issue, workspace or open state changes.
@@ -85,9 +88,20 @@ export function IssueSheet({ workspaceId, issueKey, open, onOpenChange }: IssueS
           <SheetTitle className="font-mono text-sm">{issueKey ?? t("issueFallback")}</SheetTitle>
           <SheetDescription className="sr-only">{t("issueDetails")}</SheetDescription>
         </SheetHeader>
-        {!issueKey ? null : failed ? (
+        {!issueKey ? null : failed === "unavailable" ? (
           <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
-            <p className="text-sm text-muted-foreground">{t("issueLoadFailed")}</p>
+            <p role="alert" className="text-sm text-muted-foreground">
+              {t("issueUnavailable")}
+            </p>
+            <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+              {tc("close")}
+            </Button>
+          </div>
+        ) : failed ? (
+          <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
+            <p role="alert" className="text-sm text-muted-foreground">
+              {t("issueLoadFailed")}
+            </p>
             <Button type="button" variant="secondary" size="sm" onClick={() => setAttempt((count) => count + 1)}>
               <RefreshCw className="size-4" /> {t("tryAgain")}
             </Button>

@@ -96,7 +96,7 @@ PostgreSQL 16 with `citext` and `pg_trgm`. Drizzle schema is in `db/schema/*.ts`
 
 ### Issues
 
-Issue operations are split across `lib/issues/` (`create.ts`, `update.ts`, `read-model.ts`, `links.ts`, `worklogs.ts`, `saved-filters.ts`); `lib/issues/view-data.ts` builds one `IssueView` payload for both the full page and the side sheet. Descriptions are validated TipTap JSON (checks in `lib/editor/validate-content.ts`, shared with wiki content; `lib/issues/description.ts` keeps the description helpers); saves send `expectedUpdatedAt` so stale edits conflict instead of overwriting. Drafts live in `localStorage` with their base version.
+Issue operations are split across `lib/issues/` (`create.ts`, `update.ts`, `read-model.ts`, `links.ts`, `worklogs.ts`, `saved-filters.ts`); `lib/issues/view-data.ts` builds one `IssueView` payload for both the full page and the side sheet. Descriptions are validated TipTap JSON (checks in `lib/editor/validate-content.ts`, shared with wiki content; `lib/issues/description.ts` keeps the description helpers); saves send `expectedUpdatedAt` so stale edits conflict instead of overwriting. Drafts live in `localStorage` with their base version. The board, issues list and backlog open the side sheet from local state (`components/issues/use-selected-issue.ts`): the `?selected=KEY` param is format-validated on the server and mirrored via `history.pushState`/`popstate` (Next integrates the native history API with `useSearchParams`), so opening/closing never re-renders the server page; the sheet's `getIssueViewAction` fetch remains the authorization point (`can()` + workspace scope) and distinguishes `not_found`/`forbidden` from retryable failures by error code.
 
 ### Attachments
 

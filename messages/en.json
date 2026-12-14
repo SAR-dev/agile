@@ -1352,6 +1352,7 @@
     "childProgressAria": "{done} of {total} child issues done",
     "issueFallback": "Issue",
     "issueDetails": "Issue details",
+    "issueUnavailable": "This issue is not available. It may have been deleted, or you may not have access to it.",
     "issueLoadFailed": "That issue could not be loaded.",
     "tryAgain": "Try again",
     "loadingIssue": "Loading issue…",
