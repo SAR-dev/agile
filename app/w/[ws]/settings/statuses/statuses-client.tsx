@@ -107,7 +107,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
       <Input
         aria-label={t("statusName")}
         defaultValue={row.name}
-        disabled={!canManage || row.archived}
+        disabled={!canManage || busy || row.archived}
         className="h-8 w-44"
         onBlur={(event) => {
           const value = event.target.value.trim();
@@ -116,7 +116,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
       />
       <Select
         value={row.category}
-        disabled={!canManage || row.archived}
+        disabled={!canManage || busy || row.archived}
         onValueChange={(value) => saveField(row, { category: value as StatusCategory })}
       >
         <SelectTrigger aria-label={t("statusCategory")} className="w-36">
@@ -132,7 +132,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
       </Select>
       <Select
         value={row.color}
-        disabled={!canManage || row.archived}
+        disabled={!canManage || busy || row.archived}
         onValueChange={(value) => saveField(row, { color: value as StatusColor })}
       >
         <SelectTrigger aria-label={t("statusColor")} className="w-32">
@@ -188,49 +188,50 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
         </div>
         {canManage ? (
           <form
-            className="mt-4 flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               void create();
             }}
           >
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-status-name">{t("statusName")}</Label>
-              <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-status-category">{t("statusCategory")}</Label>
-              <Select value={category} onValueChange={(value) => setCategory(value as StatusCategory)}>
-                <SelectTrigger id="new-status-category" className="w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {categoryLabel(value)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-status-color">{t("statusColor")}</Label>
-              <Select value={color} onValueChange={(value) => setColor(value as StatusColor)}>
-                <SelectTrigger id="new-status-color" className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {COLORS.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {colorLabel(value)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-              <Plus className="size-4" /> {t("addStatus")}
-            </Button>
+            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-status-name">{t("statusName")}</Label>
+                <Input id="new-status-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-status-category">{t("statusCategory")}</Label>
+                <Select value={category} onValueChange={(value) => setCategory(value as StatusCategory)}>
+                  <SelectTrigger id="new-status-category" className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {categoryLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-status-color">{t("statusColor")}</Label>
+                <Select value={color} onValueChange={(value) => setColor(value as StatusColor)}>
+                  <SelectTrigger id="new-status-color" className="w-32">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COLORS.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {colorLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+                <Plus className="size-4" /> {t("addStatus")}
+              </Button>
+            </fieldset>
           </form>
         ) : null}
       </section>

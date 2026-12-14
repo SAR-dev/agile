@@ -467,7 +467,13 @@ export function PageEditorClient(props: PageEditorClientProps) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={publishOpen} onOpenChange={setPublishOpen}>
+      <Dialog
+        open={publishOpen}
+        onOpenChange={(open) => {
+          if (!open && publishing) return;
+          setPublishOpen(open);
+        }}
+      >
         <DialogContent>
           <div className="flex flex-col gap-4">
             <DialogHeader>
@@ -480,11 +486,12 @@ export function PageEditorClient(props: PageEditorClientProps) {
                 id="version-message"
                 placeholder={t("versionMessagePlaceholder")}
                 value={versionMessage}
+                disabled={publishing}
                 onChange={(event) => setVersionMessage(event.target.value)}
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={() => setPublishOpen(false)}>
+              <Button type="button" variant="secondary" disabled={publishing} onClick={() => setPublishOpen(false)}>
                 {t("cancel")}
               </Button>
               <Button disabled={publishing} onClick={() => void publish(false)}>

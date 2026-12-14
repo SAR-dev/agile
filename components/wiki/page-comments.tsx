@@ -122,6 +122,7 @@ export function WikiPageCommentThread({
               aria-label={tw("replyAria")}
               placeholder={tw("replyPlaceholder")}
               value={replyDraft}
+              disabled={busy}
               onChange={(event) => setReplyDraft(event.target.value)}
               className="h-7"
             />
@@ -158,6 +159,7 @@ export function WikiPageCommentsSection({
   draft,
   onDraftChange,
   onSubmit,
+  posting = false,
 }: {
   comments: PageCommentView[];
   workspaceId: string;
@@ -168,6 +170,7 @@ export function WikiPageCommentsSection({
   draft: string;
   onDraftChange: (value: string) => void;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+  posting?: boolean;
 }) {
   const t = useTranslations("wikiPage");
   const ti = useTranslations("issues");
@@ -191,10 +194,11 @@ export function WikiPageCommentsSection({
           aria-label={ti("writeCommentAria")}
           placeholder={t("writeCommentPlaceholder")}
           value={draft}
+          disabled={posting}
           onChange={(event) => onDraftChange(event.target.value)}
         />
         <div className="flex justify-end">
-          <Button type="submit" disabled={!draft.trim()}>
+          <Button type="submit" disabled={posting || !draft.trim()}>
             {ti("comment")}
           </Button>
         </div>

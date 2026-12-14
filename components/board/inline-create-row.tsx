@@ -48,17 +48,25 @@ function InlineCreateRow({ placeholder, projectKey = "ENG", onCreate, className 
 
   return (
     <form data-slot="inline-create-row" onSubmit={submit} className={cn("flex items-center gap-2", className)}>
-      <span className="font-mono text-xs text-muted-foreground">{projectKey}</span>
-      <Input
-        autoFocus
-        aria-label={t("newIssueTitle")}
-        placeholder={placeholder ?? t("issueTitlePlaceholder")}
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") cancel();
-        }}
-      />
+      <div className="relative min-w-0 flex-1">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-xs text-muted-foreground select-none"
+        >
+          {projectKey}-
+        </span>
+        <Input
+          autoFocus
+          aria-label={t("newIssueTitle")}
+          placeholder={placeholder ?? t("issueTitlePlaceholder")}
+          value={title}
+          style={{ paddingLeft: `calc(${projectKey.length + 1}ch + 1.25rem)` }}
+          onChange={(event) => setTitle(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") cancel();
+          }}
+        />
+      </div>
       <Button size="sm" type="submit" disabled={!title.trim()}>
         {t("createIssue")}
       </Button>

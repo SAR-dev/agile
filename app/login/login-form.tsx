@@ -18,6 +18,7 @@ function LoginForm({ notice, next }: { notice?: string; next?: string | null }) 
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pending) return;
     const value = email.trim();
     if (!value) return;
     setPending(true);
@@ -53,6 +54,7 @@ function LoginForm({ notice, next }: { notice?: string; next?: string | null }) 
           placeholder={t("emailPlaceholder")}
           autoComplete="email"
           required
+          disabled={pending}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />

@@ -114,37 +114,38 @@ export function TokensClient({ slug, initial, canManage }: { slug: string; initi
         </div>
         {canManage ? (
           <form
-            className="mt-4 flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               void create();
             }}
           >
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-token-name">{t("tokenName")}</Label>
-              <Input id="new-token-name" value={name} onChange={(event) => setName(event.target.value)} className="w-52" />
-            </div>
-            <Label htmlFor="new-token-read" className="flex h-8 items-center gap-1.5 text-xs font-normal">
-              <Checkbox
-                id="new-token-read"
-                aria-label={t("scopeRead")}
-                checked={read}
-                onCheckedChange={(checked) => setRead(checked === true)}
-              />
-              {t("scopeRead")}
-            </Label>
-            <Label htmlFor="new-token-write" className="flex h-8 items-center gap-1.5 text-xs font-normal">
-              <Checkbox
-                id="new-token-write"
-                aria-label={t("scopeWrite")}
-                checked={write}
-                onCheckedChange={(checked) => setWrite(checked === true)}
-              />
-              {t("scopeWrite")}
-            </Label>
-            <Button type="submit" size="sm" disabled={busy || !name.trim() || (!read && !write)}>
-              <Plus className="size-4" /> {t("addToken")}
-            </Button>
+            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-token-name">{t("tokenName")}</Label>
+                <Input id="new-token-name" value={name} onChange={(event) => setName(event.target.value)} className="w-52" />
+              </div>
+              <Label htmlFor="new-token-read" className="flex h-8 items-center gap-1.5 text-xs font-normal">
+                <Checkbox
+                  id="new-token-read"
+                  aria-label={t("scopeRead")}
+                  checked={read}
+                  onCheckedChange={(checked) => setRead(checked === true)}
+                />
+                {t("scopeRead")}
+              </Label>
+              <Label htmlFor="new-token-write" className="flex h-8 items-center gap-1.5 text-xs font-normal">
+                <Checkbox
+                  id="new-token-write"
+                  aria-label={t("scopeWrite")}
+                  checked={write}
+                  onCheckedChange={(checked) => setWrite(checked === true)}
+                />
+                {t("scopeWrite")}
+              </Label>
+              <Button type="submit" size="sm" disabled={busy || !name.trim() || (!read && !write)}>
+                <Plus className="size-4" /> {t("addToken")}
+              </Button>
+            </fieldset>
           </form>
         ) : null}
       </section>

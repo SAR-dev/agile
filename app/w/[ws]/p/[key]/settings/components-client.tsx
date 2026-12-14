@@ -111,14 +111,14 @@ export function ComponentsClient({
             <Input
               aria-label={t("componentName")}
               defaultValue={row.name}
-              disabled={!canManage}
+              disabled={!canManage || busy}
               className="h-8 w-44"
               onBlur={(event) => {
                 const value = event.target.value.trim();
                 if (value && value !== row.name) saveField(row, { name: value });
               }}
             />
-            {leadSelect(row.leadId ?? NO_LEAD, (value) => saveField(row, { leadId: value === NO_LEAD ? null : value }), !canManage)}
+            {leadSelect(row.leadId ?? NO_LEAD, (value) => saveField(row, { leadId: value === NO_LEAD ? null : value }), !canManage || busy)}
             {canManage ? (
               <Button
                 type="button"
@@ -136,23 +136,24 @@ export function ComponentsClient({
       </div>
       {canManage ? (
         <form
-          className="mt-4 flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             void create();
           }}
         >
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-component-name">{t("componentName")}</Label>
-            <Input id="new-component-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-component-lead">{t("componentLead")}</Label>
-            {leadSelect(leadId, setLeadId, false, "new-component-lead")}
-          </div>
-          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-            <Plus className="size-4" /> {t("addComponent")}
-          </Button>
+          <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-component-name">{t("componentName")}</Label>
+              <Input id="new-component-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-component-lead">{t("componentLead")}</Label>
+              {leadSelect(leadId, setLeadId, false, "new-component-lead")}
+            </div>
+            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+              <Plus className="size-4" /> {t("addComponent")}
+            </Button>
+          </fieldset>
         </form>
       ) : null}
     </section>

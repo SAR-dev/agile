@@ -104,14 +104,14 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
       <Input
         aria-label={t("statusName")}
         defaultValue={row.name}
-        disabled={!canManage || row.archived}
+        disabled={!canManage || busy || row.archived}
         className="h-8 w-44"
         onBlur={(event) => {
           const value = event.target.value.trim();
           if (value && value !== row.name) saveField(row, { name: value });
         }}
       />
-      <Select value={row.color} disabled={!canManage || row.archived} onValueChange={(value) => saveField(row, { color: value })}>
+      <Select value={row.color} disabled={!canManage || busy || row.archived} onValueChange={(value) => saveField(row, { color: value })}>
         <SelectTrigger aria-label={t("statusColor")} className="w-32">
           <SelectValue />
         </SelectTrigger>
@@ -125,7 +125,7 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
       </Select>
       <Select
         value={row.parentRule}
-        disabled={!canManage || row.archived}
+        disabled={!canManage || busy || row.archived}
         onValueChange={(value) => saveField(row, { parentRule: value as ParentRule })}
       >
         <SelectTrigger aria-label={t("parentRule")} className="w-56">
@@ -181,49 +181,50 @@ export function TypesClient({ slug, initial, canManage }: { slug: string; initia
         </div>
         {canManage ? (
           <form
-            className="mt-4 flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               void create();
             }}
           >
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-type-name">{t("statusName")}</Label>
-              <Input id="new-type-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-type-color">{t("statusColor")}</Label>
-              <Select value={color} onValueChange={(value) => setColor(value as TypeColor)}>
-                <SelectTrigger id="new-type-color" className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {COLORS.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {colorLabel(value)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="new-type-rule">{t("parentRule")}</Label>
-              <Select value={parentRule} onValueChange={(value) => setParentRule(value as ParentRule)}>
-                <SelectTrigger id="new-type-rule" className="w-56">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RULES.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {ruleLabel(value)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-              <Plus className="size-4" /> {t("addType")}
-            </Button>
+            <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-type-name">{t("statusName")}</Label>
+                <Input id="new-type-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-type-color">{t("statusColor")}</Label>
+                <Select value={color} onValueChange={(value) => setColor(value as TypeColor)}>
+                  <SelectTrigger id="new-type-color" className="w-32">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COLORS.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {colorLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-type-rule">{t("parentRule")}</Label>
+                <Select value={parentRule} onValueChange={(value) => setParentRule(value as ParentRule)}>
+                  <SelectTrigger id="new-type-rule" className="w-56">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {RULES.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {ruleLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+                <Plus className="size-4" /> {t("addType")}
+              </Button>
+            </fieldset>
           </form>
         ) : null}
       </section>

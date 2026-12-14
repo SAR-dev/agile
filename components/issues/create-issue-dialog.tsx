@@ -222,6 +222,7 @@ function CreateIssueDialog({
   const plainEditorJson = (): Record<string, unknown> | null => (editorRef.current ? toPlainEditorJson(editorRef.current) : null);
 
   const create = async () => {
+    if (busy) return;
     const trimmed = title.trim();
     if (!trimmed) {
       setErrors({ title: t("summaryRequired") });
@@ -345,7 +346,13 @@ function CreateIssueDialog({
   const activeProject = options.projects.find((project) => project.key === key);
 
   return (
-    <Dialog open={isOpen} onOpenChange={changeOpen}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(next) => {
+        if (!next && busy) return;
+        changeOpen(next);
+      }}
+    >
       {trigger || children ? <DialogTrigger asChild>{trigger ?? children}</DialogTrigger> : null}
       <DialogContent
         data-slot="create-issue-dialog"
@@ -356,12 +363,12 @@ function CreateIssueDialog({
           if (event.dataTransfer.types.includes("Files")) event.preventDefault();
         }}
         onDrop={(event) => {
-          if (event.defaultPrevented || event.dataTransfer.files.length === 0) return;
+          if (busy || event.defaultPrevented || event.dataTransfer.files.length === 0) return;
           event.preventDefault();
           addFiles(Array.from(event.dataTransfer.files));
         }}
         onPaste={(event) => {
-          if (event.defaultPrevented || event.clipboardData.files.length === 0) return;
+          if (busy || event.defaultPrevented || event.clipboardData.files.length === 0) return;
           event.preventDefault();
           addFiles(Array.from(event.clipboardData.files));
         }}
@@ -382,108 +389,111 @@ function CreateIssueDialog({
           }
         }}
       >
-        <DialogHeader className="px-5 pt-5 pb-3">
-          <DialogTitle>{t("newIssueIn", { project: activeProject ? activeProject.key : "…" })}</DialogTitle>
-          <DialogDescription>{t("newIssueHint")}</DialogDescription>
-        </DialogHeader>
+        <fieldset disabled={busy} className="m-0 flex min-h-0 flex-1 flex-col border-0 p-0">
+          <DialogHeader className="px-5 pt-5 pb-3">
+            <DialogTitle>{t("newIssueIn", { project: activeProject ? activeProject.key : "…" })}</DialogTitle>
+            <DialogDescription>{t("newIssueHint")}</DialogDescription>
+          </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-5 pb-4">
-          {options.templates.length > 0 ? (
-            <div className="mb-3 grid gap-1.5">
-              <Label htmlFor={`${id}-template`}>{t("useTemplate")}</Label>
-              <Select
-                value={templateId}
-                onValueChange={(value) => {
-                  templateTouched.current = true;
-                  applyTemplate(value);
-                }}
-              >
-                <SelectTrigger id={`${id}-template`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_TEMPLATE}>{t("noTemplate")}</SelectItem>
-                  {options.templates.map((template) => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.name}
-                      {template.isDefault ? ` (${t("templateDefault")})` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
-          <CreateIssueFields
-            id={id}
-            projectKey={key}
-            onKeyChange={setKey}
-            type={type}
-            onTypeChange={form.setType}
-            types={options.types}
-            fields={options.fields}
-            customValues={customFields}
-            onCustomFieldChange={(fieldId, value) => form.setCustomFields((prev) => ({ ...prev, [fieldId]: value }))}
-            title={title}
-            onTitleChange={form.setTitle}
-            summaryRef={summaryRef}
-            errors={errors}
-            descriptionSeed={descriptionSeed}
-            editorRef={editorRef}
-            onDescriptionChange={() => form.setDescriptionJson(plainEditorJson())}
-            onAddFiles={addFiles}
-            onSubmitEnter={() => void create()}
-            priority={priority}
-            onPriorityChange={form.setPriority}
-            priorityLabels={priorityLabels}
-            assigneeId={assigneeId}
-            onAssigneeChange={form.setAssigneeId}
-            sprintId={sprintId}
-            onSprintChange={form.setSprintId}
-            estimate={estimate}
-            onEstimateChange={form.setEstimate}
-            labelIds={labelIds}
-            onLabelIdsChange={form.setLabelIds}
-            parentId={parentId}
-            onParentChange={form.setParentId}
-            options={options}
-            status={status}
-            onStatusChange={form.setStatus}
-            statuses={options.statuses}
-            dueDate={dueDate}
-            onDueDateChange={form.setDueDate}
-            releaseId={releaseId}
-            onReleaseChange={form.setReleaseId}
-            releases={options.releases.map((release) => ({ key: release.id, name: release.name }))}
-            componentId={componentId}
-            onComponentChange={form.setComponentId}
-            components={options.components.map((component) => ({ key: component.id, name: component.name }))}
-            watcherIds={watcherIds}
-            onWatcherIdsChange={form.setWatcherIds}
-            watcherOptions={options.people}
-          />
+          <div className="flex-1 overflow-y-auto px-5 pb-4">
+            {options.templates.length > 0 ? (
+              <div className="mb-3 grid gap-1.5">
+                <Label htmlFor={`${id}-template`}>{t("useTemplate")}</Label>
+                <Select
+                  value={templateId}
+                  onValueChange={(value) => {
+                    templateTouched.current = true;
+                    applyTemplate(value);
+                  }}
+                >
+                  <SelectTrigger id={`${id}-template`} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_TEMPLATE}>{t("noTemplate")}</SelectItem>
+                    {options.templates.map((template) => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                        {template.isDefault ? ` (${t("templateDefault")})` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+            <CreateIssueFields
+              id={id}
+              projectKey={key}
+              onKeyChange={setKey}
+              type={type}
+              onTypeChange={form.setType}
+              types={options.types}
+              fields={options.fields}
+              customValues={customFields}
+              onCustomFieldChange={(fieldId, value) => form.setCustomFields((prev) => ({ ...prev, [fieldId]: value }))}
+              title={title}
+              onTitleChange={form.setTitle}
+              summaryRef={summaryRef}
+              errors={errors}
+              descriptionSeed={descriptionSeed}
+              editorRef={editorRef}
+              onDescriptionChange={() => form.setDescriptionJson(plainEditorJson())}
+              onAddFiles={addFiles}
+              onSubmitEnter={() => void create()}
+              priority={priority}
+              onPriorityChange={form.setPriority}
+              priorityLabels={priorityLabels}
+              assigneeId={assigneeId}
+              onAssigneeChange={form.setAssigneeId}
+              sprintId={sprintId}
+              onSprintChange={form.setSprintId}
+              estimate={estimate}
+              onEstimateChange={form.setEstimate}
+              labelIds={labelIds}
+              onLabelIdsChange={form.setLabelIds}
+              parentId={parentId}
+              onParentChange={form.setParentId}
+              disabled={busy}
+              options={options}
+              status={status}
+              onStatusChange={form.setStatus}
+              statuses={options.statuses}
+              dueDate={dueDate}
+              onDueDateChange={form.setDueDate}
+              releaseId={releaseId}
+              onReleaseChange={form.setReleaseId}
+              releases={options.releases.map((release) => ({ key: release.id, name: release.name }))}
+              componentId={componentId}
+              onComponentChange={form.setComponentId}
+              components={options.components.map((component) => ({ key: component.id, name: component.name }))}
+              watcherIds={watcherIds}
+              onWatcherIdsChange={form.setWatcherIds}
+              watcherOptions={options.people}
+            />
 
-          <CreateIssueStagedFiles
-            id={id}
-            staged={staged}
-            onAddFiles={addFiles}
-            onRemove={(entryId) => setStaged((current) => current.filter((item) => item.id !== entryId))}
-          />
+            <CreateIssueStagedFiles
+              id={id}
+              staged={staged}
+              onAddFiles={addFiles}
+              onRemove={(entryId) => setStaged((current) => current.filter((item) => item.id !== entryId))}
+            />
 
-          {formError ? (
-            <p role="alert" className="mt-3 text-xs text-destructive">
-              {formError}
-            </p>
-          ) : null}
-        </div>
+            {formError ? (
+              <p role="alert" className="mt-3 text-xs text-destructive">
+                {formError}
+              </p>
+            ) : null}
+          </div>
 
-        <DialogFooter className="border-t border-border px-5 py-3">
-          <Button variant="secondary" onClick={() => changeOpen(false)}>
-            {t("cancel")}
-          </Button>
-          <Button disabled={!title.trim() || busy} onClick={() => void create()}>
-            {busy ? t("creating") : t("createIssue")}
-          </Button>
-        </DialogFooter>
+          <DialogFooter className="border-t border-border px-5 py-3">
+            <Button variant="secondary" onClick={() => changeOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <Button disabled={!title.trim() || busy} onClick={() => void create()}>
+              {busy ? t("creating") : t("createIssue")}
+            </Button>
+          </DialogFooter>
+        </fieldset>
       </DialogContent>
     </Dialog>
   );

@@ -28,25 +28,38 @@ export function PendingInvitesTable({
   onRevoke,
 }: {
   invites?: readonly PendingInvite[];
-  onResend?: (id: string) => void;
-  onRevoke?: (id: string) => void;
+  onResend?: (id: string) => void | Promise<void>;
+  onRevoke?: (id: string) => void | Promise<void>;
 }) {
   const t = useTranslations("workspace");
   const e = useTranslations("enums");
   const [rows, setRows] = React.useState<readonly PendingInvite[]>(invites);
   const [resentId, setResentId] = React.useState<string | null>(null);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
 
-  const resend = (id: string) => {
-    setResentId(id);
-    onResend?.(id);
-    toast.success(t("invitationResent"));
+  const resend = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      await onResend?.(id);
+      setResentId(id);
+      toast.success(t("invitationResent"));
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const revoke = (id: string) => {
-    setRows((current) => current.filter((row) => row.id !== id));
-    if (resentId === id) setResentId(null);
-    onRevoke?.(id);
-    toast.success(t("invitationRevoked"));
+  const revoke = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      await onRevoke?.(id);
+      setRows((current) => current.filter((row) => row.id !== id));
+      if (resentId === id) setResentId(null);
+      toast.success(t("invitationRevoked"));
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -78,7 +91,8 @@ export function PendingInvitesTable({
                     size="sm"
                     className="max-sm:size-7 max-sm:px-0"
                     aria-label={t("resendInvitationTo", { email: invite.email })}
-                    onClick={() => resend(invite.id)}
+                    disabled={busyId === invite.id}
+                    onClick={() => void resend(invite.id)}
                   >
                     <RotateCw className="size-4" />
                     <span className="max-sm:sr-only">{t("resend")}</span>
@@ -89,7 +103,8 @@ export function PendingInvitesTable({
                     size="icon-sm"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     aria-label={t("revokeInvitationFor", { email: invite.email })}
-                    onClick={() => revoke(invite.id)}
+                    disabled={busyId === invite.id}
+                    onClick={() => void revoke(invite.id)}
                   >
                     <X className="size-4" />
                   </Button>

@@ -99,14 +99,18 @@ export function ReleasesClient({
             <Input
               aria-label={t("releaseName")}
               defaultValue={row.name}
-              disabled={!canManage}
+              disabled={!canManage || busy}
               className="h-8 w-44"
               onBlur={(event) => {
                 const value = event.target.value.trim();
                 if (value && value !== row.name) saveField(row, { name: value });
               }}
             />
-            <Select value={row.state} disabled={!canManage} onValueChange={(value) => saveField(row, { state: value as ReleaseState })}>
+            <Select
+              value={row.state}
+              disabled={!canManage || busy}
+              onValueChange={(value) => saveField(row, { state: value as ReleaseState })}
+            >
               <SelectTrigger aria-label={t("releaseState")} className="w-36">
                 <SelectValue />
               </SelectTrigger>
@@ -122,7 +126,7 @@ export function ReleasesClient({
               aria-label={t("releaseStartDate")}
               type="date"
               defaultValue={row.startDate ?? ""}
-              disabled={!canManage}
+              disabled={!canManage || busy}
               className="h-8 w-40"
               onBlur={(event) => {
                 const value = event.target.value || null;
@@ -133,7 +137,7 @@ export function ReleasesClient({
               aria-label={t("releaseDate")}
               type="date"
               defaultValue={row.releaseDate ?? ""}
-              disabled={!canManage}
+              disabled={!canManage || busy}
               className="h-8 w-40"
               onBlur={(event) => {
                 const value = event.target.value || null;
@@ -150,39 +154,40 @@ export function ReleasesClient({
       </div>
       {canManage ? (
         <form
-          className="mt-4 flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             void create();
           }}
         >
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-release-name">{t("releaseName")}</Label>
-            <Input id="new-release-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-release-start">{t("releaseStartDate")}</Label>
-            <Input
-              id="new-release-start"
-              type="date"
-              value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
-              className="w-40"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="new-release-date">{t("releaseDate")}</Label>
-            <Input
-              id="new-release-date"
-              type="date"
-              value={releaseDate}
-              onChange={(event) => setReleaseDate(event.target.value)}
-              className="w-40"
-            />
-          </div>
-          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-            <Plus className="size-4" /> {t("addRelease")}
-          </Button>
+          <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0 mt-4 flex flex-wrap items-end gap-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-release-name">{t("releaseName")}</Label>
+              <Input id="new-release-name" value={name} onChange={(event) => setName(event.target.value)} className="w-44" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-release-start">{t("releaseStartDate")}</Label>
+              <Input
+                id="new-release-start"
+                type="date"
+                value={startDate}
+                onChange={(event) => setStartDate(event.target.value)}
+                className="w-40"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-release-date">{t("releaseDate")}</Label>
+              <Input
+                id="new-release-date"
+                type="date"
+                value={releaseDate}
+                onChange={(event) => setReleaseDate(event.target.value)}
+                className="w-40"
+              />
+            </div>
+            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+              <Plus className="size-4" /> {t("addRelease")}
+            </Button>
+          </fieldset>
         </form>
       ) : null}
     </section>
