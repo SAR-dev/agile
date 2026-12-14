@@ -202,7 +202,13 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
     options,
     disabled,
   } = props;
-  const fieldError = (name: string) => errors[name] && <span className="text-xs text-destructive">{errors[name]}</span>;
+  const errorId = (name: string) => `${id}-error-${name}`;
+  const fieldError = (name: string) =>
+    errors[name] && (
+      <span id={errorId(name)} className="text-xs text-destructive">
+        {errors[name]}
+      </span>
+    );
   const keyValue = props.projectKey;
 
   return (
@@ -212,7 +218,12 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
           <Label htmlFor={`${id}-project`}>{t("project")}</Label>
           {options.projects.length > 0 ? (
             <Select value={keyValue} onValueChange={onKeyChange}>
-              <SelectTrigger id={`${id}-project`} aria-label={t("project")}>
+              <SelectTrigger
+                id={`${id}-project`}
+                aria-label={t("project")}
+                aria-invalid={errors.projectKey ? true : undefined}
+                aria-describedby={errors.projectKey ? errorId("projectKey") : undefined}
+              >
                 <SelectValue placeholder={t("project")} />
               </SelectTrigger>
               <SelectContent>
@@ -232,6 +243,8 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
               onChange={(event) => onKeyChange(event.target.value.toUpperCase())}
               placeholder={t("projectKeyPlaceholder")}
               aria-label={t("project")}
+              aria-invalid={errors.projectKey ? true : undefined}
+              aria-describedby={errors.projectKey ? errorId("projectKey") : undefined}
             />
           )}
           {fieldError("projectKey")}
@@ -268,7 +281,8 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
           id={`${id}-summary`}
           ref={summaryRef}
           disabled={disabled}
-          aria-invalid={Boolean(errors.title)}
+          aria-invalid={Boolean(errors.title) || undefined}
+          aria-describedby={errors.title ? errorId("title") : undefined}
           placeholder={t("summaryPlaceholder")}
           value={title}
           onChange={(event) => onTitleChange(event.target.value)}
@@ -305,6 +319,9 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         <div className="grid gap-1.5">
           <Label>{t("assignee")}</Label>
           <AssigneePicker
+            id={`${id}-assignee`}
+            ariaInvalid={Boolean(errors.assigneeId)}
+            ariaDescribedBy={errors.assigneeId ? errorId("assigneeId") : undefined}
             users={options.people}
             value={assigneeId}
             onValueChange={onAssigneeChange}
@@ -341,7 +358,15 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
         </div>
         <div className="grid gap-1.5">
           <Label>{t("parent")}</Label>
-          <ParentPicker parents={options.parents} value={parentId} onValueChange={onParentChange} className="w-full border border-border" />
+          <ParentPicker
+            id={`${id}-parent`}
+            ariaInvalid={Boolean(errors.parentId)}
+            ariaDescribedBy={errors.parentId ? errorId("parentId") : undefined}
+            parents={options.parents}
+            value={parentId}
+            onValueChange={onParentChange}
+            className="w-full border border-border"
+          />
           {fieldError("parentId")}
         </div>
       </div>
@@ -374,6 +399,9 @@ export function CreateIssueFields(props: CreateIssueFieldsProps) {
                 {field.required ? " *" : ""}
               </Label>
               <CustomFieldInput
+                id={`${id}-custom-${field.id}`}
+                ariaInvalid={Boolean(errors[field.key])}
+                ariaDescribedBy={errors[field.key] ? errorId(field.key) : undefined}
                 field={field}
                 value={customValues[field.id]}
                 people={options.people}

@@ -12,6 +12,7 @@ import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from 
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { useIssueCreatedToast } from "@/components/issues/use-issue-created-toast";
+import { useSelectedIssue } from "@/components/issues/use-selected-issue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -24,7 +25,7 @@ import { todayISO } from "@/lib/format/date";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
 import { type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { tonesPresent } from "@/lib/issues/row-tone";
-import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
+import type { IssueSummary } from "@/lib/issues/types";
 import { formatIssueKey } from "@/lib/utils";
 import { IssuesTable } from "./issues-table";
 import { useSavedFilters } from "./use-saved-filters";
@@ -75,7 +76,8 @@ type Props = {
   initialNextCursor?: string | null;
   /** Active server-side sort (A2b). */
   initialSort?: IssueSort;
-  selectedDetail: IssueDetail | null;
+  workspaceSlug: string;
+  initialSelectedKey: string | null;
   people: IssuePerson[];
   sprints: SprintOption[];
   labels: LabelOption[];
@@ -132,7 +134,8 @@ export function IssuesContent({
   totalIssues,
   initialNextCursor = null,
   initialSort = "updated",
-  selectedDetail,
+  workspaceSlug,
+  initialSelectedKey,
   people,
   sprints,
   labels,
@@ -153,8 +156,12 @@ export function IssuesContent({
   useEffect(() => setQuery(queryText), [queryText]);
   const active = activeChipsFromParams(filterParams);
 
+  const { selected: selectedKey, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
+
   const replaceParams = (next: Record<string, string>) => {
-    const qs = new URLSearchParams(next).toString();
+    const params = new URLSearchParams(next);
+    if (selectedKey) params.set("selected", selectedKey);
+    const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
   const toggleChip = (chip: string) => replaceParams(chipParams(filterParams, chip, !active.includes(chip)));
@@ -215,15 +222,22 @@ export function IssuesContent({
   const showCreated = useIssueCreatedToast();
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [baselineName, setBaselineName] = useState("");
+  const [savingBaseline, setSavingBaseline] = useState(false);
   const createSnapshot = async () => {
-    const result = await createBaselineAction({ workspaceId, projectKey, name: baselineName.trim(), params: filterParams });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (savingBaseline) return;
+    setSavingBaseline(true);
+    try {
+      const result = await createBaselineAction({ workspaceId, projectKey, name: baselineName.trim(), params: filterParams });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setSnapshotOpen(false);
+      setBaselineName("");
+      toast.success(t("baselineCreated", { name: result.data.name, count: result.data.itemCount }));
+    } finally {
+      setSavingBaseline(false);
     }
-    setSnapshotOpen(false);
-    setBaselineName("");
-    toast.success(t("baselineCreated", { name: result.data.name, count: result.data.itemCount }));
   };
   const [selected, setSelected] = useState<string[]>([]);
   const { serverSaved, saveStoredFilter, toggleStoredShared, deleteStored } = useSavedFilters({
@@ -314,12 +328,7 @@ export function IssuesContent({
   }
   for (const [label, groupIssues] of byLabel) groups.push({ label, issues: groupIssues });
 
-  const openIssue = (issue: IssueRow) => {
-    const key = formatIssueKey(issue.projectKey, issue.number);
-    const params = new URLSearchParams({ ...filterParams, selected: key });
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  };
-  const closeIssue = () => replaceParams(filterParams);
+  const openIssue = (issue: IssueRow, opener?: HTMLElement | null) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener);
   const show = (column: string) => !hidden.includes(column);
   const colSpan = COLUMNS.filter(show).length;
   /** Resolves to whether the issue was created, so the composer keeps the typed title on failure. */
@@ -449,6 +458,8 @@ export function IssuesContent({
             sortedIds={sorted.map((issue) => issue.id)}
             onToggleSelectAll={(checked) => setSelected(checked ? sorted.map((issue) => issue.id) : [])}
             onToggleSelect={(id, checked) => setSelected((current) => (checked ? [...current, id] : current.filter((item) => item !== id)))}
+            workspaceSlug={workspaceSlug}
+            selectedKey={selectedKey}
             onOpen={openIssue}
           />
         </>
@@ -461,7 +472,13 @@ export function IssuesContent({
           loading={loadingMore}
         />
       ) : null}
-      <Dialog open={snapshotOpen} onOpenChange={setSnapshotOpen}>
+      <Dialog
+        open={snapshotOpen}
+        onOpenChange={(open) => {
+          if (!open && savingBaseline) return;
+          setSnapshotOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("snapshotBaseline")}</DialogTitle>
@@ -473,6 +490,7 @@ export function IssuesContent({
               id="baseline-name"
               value={baselineName}
               maxLength={80}
+              disabled={savingBaseline}
               placeholder={t("baselineNamePlaceholder")}
               onChange={(event) => setBaselineName(event.target.value)}
               onKeyDown={(event) => {
@@ -481,10 +499,15 @@ export function IssuesContent({
             />
           </div>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setSnapshotOpen(false)}>
+            <Button type="button" variant="secondary" disabled={savingBaseline} onClick={() => setSnapshotOpen(false)}>
               {ti("cancel")}
             </Button>
-            <Button type="button" disabled={!baselineName.trim()} onClick={() => void createSnapshot()}>
+            <Button
+              type="button"
+              disabled={savingBaseline || !baselineName.trim()}
+              aria-busy={savingBaseline || undefined}
+              onClick={() => void createSnapshot()}
+            >
               {t("snapshotBaseline")}
             </Button>
           </DialogFooter>
@@ -505,16 +528,14 @@ export function IssuesContent({
         labels={labels}
         parents={parents}
       />
-      {selectedDetail ? (
-        <IssueSheet
-          workspaceId={workspaceId}
-          issueKey={formatIssueKey(selectedDetail.projectKey, selectedDetail.number)}
-          open
-          onOpenChange={(open) => {
-            if (!open) closeIssue();
-          }}
-        />
-      ) : null}
+      <IssueSheet
+        workspaceId={workspaceId}
+        issueKey={selectedKey}
+        open={selectedKey !== null}
+        onOpenChange={(open) => {
+          if (!open) closeIssue();
+        }}
+      />
     </div>
   );
 }

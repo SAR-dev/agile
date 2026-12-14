@@ -13,6 +13,7 @@ export type WatchTarget = "issue" | "page" | "space";
 type WatchButtonProps = {
   watching?: boolean;
   count?: number;
+  disabled?: boolean;
   /** Wave 0 extension: page/space targets beside the issue target. */
   target?: WatchTarget;
   /** Optional temporary-watch expiry (pre-formatted), shown as a muted suffix. */
@@ -22,7 +23,7 @@ type WatchButtonProps = {
 };
 
 /** Watch toggle with the current watcher count. Wave 0: page/space targets and optional expiry. No aria-label: the name comes from the visible label, count and expiry, so they can never drift apart. */
-function WatchButton({ watching = false, count = 0, target = "issue", expiryLabel, onToggle, className }: WatchButtonProps) {
+function WatchButton({ watching = false, count = 0, disabled, target = "issue", expiryLabel, onToggle, className }: WatchButtonProps) {
   const t = useTranslations("issues");
   const tw = useTranslations("sharedUi.watch");
   const Icon = watching ? EyeOff : Eye;
@@ -44,6 +45,8 @@ function WatchButton({ watching = false, count = 0, target = "issue", expiryLabe
       data-watch-target={target}
       variant="secondary"
       size="sm"
+      disabled={disabled}
+      aria-busy={disabled || undefined}
       aria-pressed={watching}
       className={cn(watching && "bg-primary-subtle text-primary-strong", className)}
       onClick={() => onToggle?.(!watching)}

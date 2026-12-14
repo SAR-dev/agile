@@ -4,6 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
+import * as React from "react";
 import { IssueCard } from "@/components/issues/issue-card";
 import type { Priority } from "@/components/ui/issue-meta";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,8 @@ type SortableBoardCardProps = {
   checklist?: { done: number; total: number };
   /** Render the card in a DragOverlay: no sortable registration, just the floating face. */
   isOverlay?: boolean;
-  onSelect?: () => void;
+  onSelect?: (opener: HTMLElement) => void;
+  href?: string;
   className?: string;
 };
 
@@ -46,6 +48,7 @@ function BoardCardFace({
   checklist,
   isOverlay,
   onSelect,
+  href,
   className,
 }: SortableBoardCardProps) {
   return (
@@ -63,7 +66,8 @@ function BoardCardFace({
       blocked={blocked}
       selected={selected}
       checklist={checklist}
-      onClick={onSelect}
+      href={href}
+      onClick={(event) => onSelect?.(event.currentTarget)}
       className={cn(isOverlay && "cursor-grabbing shadow-md ring-1 ring-ring/30", className)}
     />
   );
@@ -71,8 +75,24 @@ function BoardCardFace({
 
 function SortableCard(props: SortableBoardCardProps) {
   const t = useTranslations("board");
-  const { id, className } = props;
+  const { id, onSelect, className } = props;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, data: { title: props.title } });
+  // Pointer/touch drag runs from the whole card (activation distance comes
+  // from the sensors in board-client); keyboard drag stays on the grip so
+  // Enter/Space on the card keeps meaning "open".
+  const { onKeyDown: _keyboardDrag, ...cardListeners } = listeners ?? {};
+  const wasDraggingRef = React.useRef(false);
+  React.useEffect(() => {
+    if (isDragging) wasDraggingRef.current = true;
+  }, [isDragging]);
+  const handleSelect = (opener: HTMLElement) => {
+    // A drag ends with a click on the card; that click must not open it.
+    if (wasDraggingRef.current) {
+      wasDraggingRef.current = false;
+      return;
+    }
+    onSelect?.(opener);
+  };
 
   return (
     <div
@@ -80,8 +100,9 @@ function SortableCard(props: SortableBoardCardProps) {
       data-slot="sortable-board-card"
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn("group relative", isDragging && "opacity-40")}
+      {...cardListeners}
     >
-      <BoardCardFace {...props} className={className} />
+      <BoardCardFace {...props} onSelect={handleSelect} className={className} />
       <button
         type="button"
         aria-label={t("dragNamed", { label: props.title })}

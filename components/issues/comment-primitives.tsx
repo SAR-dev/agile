@@ -1,9 +1,12 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
+import { SmilePlus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import * as React from "react";
 import * as Dialog from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 export const CHIP =
@@ -82,7 +85,7 @@ export function DeleteConfirm({
           <Dialog.AlertDialogDescription>{t("deleteCommentBody")}</Dialog.AlertDialogDescription>
         </Dialog.AlertDialogHeader>
         <Dialog.AlertDialogFooter>
-          <Dialog.AlertDialogCancel>{t("cancel")}</Dialog.AlertDialogCancel>
+          <Dialog.AlertDialogCancel disabled={busy}>{t("cancel")}</Dialog.AlertDialogCancel>
           <Dialog.AlertDialogAction disabled={busy} onClick={onConfirm} className={DESTRUCTIVE}>
             {t("delete")}
           </Dialog.AlertDialogAction>
@@ -94,14 +97,18 @@ export function DeleteConfirm({
 export function ReactionChip({
   reaction,
   onReact,
+  disabled,
 }: {
   reaction: { emoji: string; count: number; reacted?: boolean };
   onReact: (emoji: string) => void;
+  disabled?: boolean;
 }) {
   const t = useTranslations("issues");
   return (
     <button
       type="button"
+      disabled={disabled}
+      aria-busy={disabled || undefined}
       aria-label={t("reactAria", { emoji: reaction.emoji, count: reaction.count })}
       aria-pressed={reaction.reacted}
       onClick={() => onReact(reaction.emoji)}
@@ -109,5 +116,48 @@ export function ReactionChip({
     >
       <span aria-hidden="true">{reaction.emoji}</span> {reaction.count}
     </button>
+  );
+}
+
+/** Horizontal emoji grid for adding a reaction: pops open beside the comment
+ * toolbar instead of stacking one emoji per row like a menu (the mobile bug). */
+export function ReactionEmojiPicker({
+  emojis,
+  disabled,
+  onReact,
+}: {
+  emojis: readonly string[];
+  disabled?: boolean;
+  onReact: (emoji: string) => void;
+}) {
+  const t = useTranslations("issues");
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={t("reactToComment")} disabled={disabled}>
+          <SmilePlus className="size-4" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto p-1.5">
+        <div className="flex max-w-60 flex-wrap gap-1">
+          {emojis.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              disabled={disabled}
+              aria-label={t("reactWithEmoji", { emoji })}
+              className="flex size-10 items-center justify-center rounded-md text-xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30"
+              onClick={() => {
+                setOpen(false);
+                onReact(emoji);
+              }}
+            >
+              <span aria-hidden="true">{emoji}</span>
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

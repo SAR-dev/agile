@@ -6,15 +6,15 @@ import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
 import { issueEvents as IE } from "@/db/schema/issues";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
-import { isUploadContext, type UploadContext } from "@/lib/images/context";
-import { DEFAULT_IMAGE_POLICY, getImagePolicy, resolveContextPolicy } from "@/lib/images/policy";
+import { isUploadContext, resolveUploadLimits, type UploadContext } from "@/lib/images/context";
+import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimits, resolveContextPolicy } from "@/lib/images/policy";
 import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
 import { extension, replaceExtension, sanitizeName } from "./filename";
-import { EXTENSION_MIME, MAX_ATTACHMENT_BYTES, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
-import { assertQuotaFits, findOwned, resolveUploadTarget, toView, validateUpload } from "./shared";
+import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
+import { assertQuotaFits, assertTargetFileCount, findOwned, formatMegabytes, resolveUploadTarget, toView, validateUpload } from "./shared";
 import { isThumbnailableMime, makeThumbnail, thumbKeyFor } from "./thumbnail";
 import type { AttachmentView, RequestUploadResult } from "./types";
 
@@ -42,7 +42,8 @@ export async function requestUpload(
 ): Promise<RequestUploadResult> {
   const target = await resolveUploadTarget(ctx, input);
   const uploadContext = resolveContext(target.kind, input.context);
-  await validateUpload(input.filename, input.sizeBytes, target.workspaceId);
+  const limits = await getUploadLimits(uploadContext).catch(() => resolveUploadLimits(uploadContext, null));
+  await validateUpload(input.filename, input.sizeBytes, target.workspaceId, db, limits.maxFileSizeBytes);
 
   const segment = target.kind === "page" ? `pages/${target.pageId}` : target.issueId;
   const storageKey = `${target.workspaceId}/${segment}/${randomUUID()}-${sanitizeName(input.filename)}`;
@@ -50,7 +51,10 @@ export async function requestUpload(
   // creation per workspace so concurrent requests cannot oversubscribe it.
   const row = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${target.workspaceId}))`);
-    await validateUpload(input.filename, input.sizeBytes, target.workspaceId, tx);
+    await validateUpload(input.filename, input.sizeBytes, target.workspaceId, tx, limits.maxFileSizeBytes);
+    if (uploadContext === "issue" || uploadContext === "wiki") {
+      await assertTargetFileCount(tx, target, uploadContext, limits.maxFiles);
+    }
     const [inserted] = await tx
       .insert(A)
       .values({
@@ -86,10 +90,15 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
 
   const head = await headObject(row.storageKey);
   if (!head) throw new ValidationError("The file was not received; please try again");
-  if (head.contentLength > MAX_ATTACHMENT_BYTES) {
+  const context: UploadContext = isUploadContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "issue";
+  const limits = await getUploadLimits(context).catch(() => resolveUploadLimits(context, null));
+  if (head.contentLength > limits.maxFileSizeBytes) {
     await deleteObject(row.storageKey);
     await db.delete(A).where(eq(A.id, row.id));
-    throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
+    throw new ValidationError(
+      { key: "fileTooLarge", values: { limit: formatMegabytes(limits.maxFileSizeBytes) } },
+      { sizeBytes: "tooLarge" },
+    );
   }
 
   // Sniff the real content type from the first bytes and reject executables.
@@ -107,7 +116,6 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   // Per-context server-side image processing (admin-configured; defaults
   // off). Runs after sniffing and before the quota check, so quota is
   // charged on the final stored size. Any failure keeps the original.
-  const context: UploadContext = isUploadContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "issue";
   let policy = DEFAULT_IMAGE_POLICY;
   try {
     policy = await getImagePolicy(context);

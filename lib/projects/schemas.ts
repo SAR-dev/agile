@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LABEL_COLORS } from "./constants";
-import { MAX_PROJECT_ICON_BYTES, PROJECT_ICON_PRESETS } from "./icons";
+import { MAX_PROJECT_ICON_UPLOAD_BYTES, PROJECT_ICON_PRESETS } from "./icons";
+import { MAX_REACTION_EMOJIS } from "./reaction-emojis";
 
 export const projectKeySchema = z.string().regex(/^[A-Z][A-Z0-9]{1,9}$/);
 
@@ -55,13 +56,17 @@ export const updateProjectSchema = projectScope.extend({
   triageAssigneeIds: z.array(z.uuid()).max(50).optional(),
 });
 
+export const setReactionEmojisSchema = projectScope.extend({
+  emojis: z.array(z.string().min(1).max(64)).min(1).max(MAX_REACTION_EMOJIS),
+});
+
 export const archiveProjectSchema = projectScope;
 
 export const setProjectIconSchema = projectScope.extend({ preset: z.enum(PROJECT_ICON_PRESETS).nullable() });
 
 export const requestIconUploadSchema = projectScope.extend({
   mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
-  sizeBytes: z.number().int().positive().max(MAX_PROJECT_ICON_BYTES),
+  sizeBytes: z.number().int().positive().max(MAX_PROJECT_ICON_UPLOAD_BYTES),
 });
 
 export const confirmIconUploadSchema = projectScope.extend({ storageKey: z.string().min(1).max(200) });

@@ -3,11 +3,13 @@ import { db } from "@/db/index";
 import { commentReactions, comments } from "@/db/schema/comments";
 import { issueWatchers } from "@/db/schema/issues";
 import { mentions } from "@/db/schema/notifications";
+import { projects } from "@/db/schema/projects";
 import { fireCommentAdded } from "@/lib/automations/triggers";
 import { one } from "@/lib/db/one";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { projectViewerIds } from "@/lib/issues/viewers";
 import type { Ctx } from "@/lib/permissions/can";
+import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
 import { now } from "@/lib/time";
 import { diffMentions, parseMentions } from "./mentions";
 import { type CommentNode, singleNode } from "./read-model";
@@ -148,6 +150,23 @@ export async function toggleReaction(ctx: Ctx, workspaceId: string, key: string,
   const issue = await issueByKey(ctx, workspaceId, key, "issue:comment");
   const current = await commentInIssue(issue.id, commentId);
   if (current.deletedAt) throw new NotFoundError("Comment not found");
+  // Adding a reaction is limited to the project's configured set; removing
+  // your own existing reaction always works, even if it left the set since.
+  const [existingReaction] = await db
+    .select({ commentId: commentReactions.commentId })
+    .from(commentReactions)
+    .where(and(eq(commentReactions.commentId, commentId), eq(commentReactions.userId, ctx.userId), eq(commentReactions.emoji, emoji)))
+    .limit(1);
+  if (!existingReaction) {
+    const [project] = await db
+      .select({ reactionEmojis: projects.reactionEmojis })
+      .from(projects)
+      .where(and(eq(projects.id, issue.projectId), eq(projects.workspaceId, workspaceId)))
+      .limit(1);
+    if (!normalizeReactionEmojis(project?.reactionEmojis).includes(emoji)) {
+      throw new ValidationError({ key: "reactionNotAvailable" }, { emoji: "invalid" });
+    }
+  }
   await db.transaction(async (tx) => {
     const scope = and(
       eq(commentReactions.commentId, commentId),

@@ -2,7 +2,14 @@ import type { IssuePerson } from "@/components/issues/pickers/types";
 
 export type CommentReaction = { emoji: string; count: number; reacted?: boolean };
 export type CommentReply = { id: string; author: IssuePerson; body: string; createdAt: string; edited?: boolean; deleted?: boolean };
-export type CommentAttachment = { id: string; name: string; size: number; kind: "image" | "file"; downloadUrl: string };
+export type CommentAttachment = {
+  id: string;
+  name: string;
+  size: number;
+  kind: "image" | "file";
+  downloadUrl: string /** Thumbnail for images. */;
+  previewUrl?: string;
+};
 
 export type CommentData = CommentReply & {
   editedAt?: string | null;
@@ -11,4 +18,8 @@ export type CommentData = CommentReply & {
   /** Files linked to the comment; they are stored under the comment, not the issue. */
   attachments?: CommentAttachment[];
   replies?: CommentData[];
+  /** Total replies under a root (roots only; replies loaded may be a subset). */
+  replyCount?: number;
+  /** Cursor for fetching older replies beyond the loaded preview, if any. */
+  repliesNextCursor?: string | null;
 };

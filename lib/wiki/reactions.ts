@@ -1,7 +1,9 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { pageReactions } from "@/db/schema/wiki";
+import { ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import { pageWithSpace } from "./shared";
 import type { PageReactionView } from "./types";
 
@@ -39,6 +41,10 @@ export async function togglePageReaction(
       await tx
         .delete(pageReactions)
         .where(and(eq(pageReactions.pageId, page.id), eq(pageReactions.userId, ctx.userId), eq(pageReactions.emoji, emoji)));
+    } else if (!(DEFAULT_REACTION_EMOJIS as readonly string[]).includes(emoji)) {
+      // Wiki reactions use the shared default set (spaces are not projects);
+      // removing an existing reaction above stays allowed regardless.
+      throw new ValidationError({ key: "reactionNotAvailable" }, { emoji: "invalid" });
     } else {
       await tx.insert(pageReactions).values({ pageId: page.id, userId: ctx.userId, emoji }).onConflictDoNothing();
     }

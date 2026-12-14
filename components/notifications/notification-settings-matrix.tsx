@@ -20,11 +20,13 @@ export type NotificationSettingRow = {
 export type NotificationSettingsMatrixProps = {
   rows?: readonly NotificationSettingRow[];
   onChange?: (type: string, channel: Channel, enabled: boolean) => void;
+  /** Cell keys (`type:channel`) whose save is in flight; those checkboxes are disabled. */
+  pendingKeys?: ReadonlySet<string>;
   className?: string;
 };
 
 /** Controlled notification types × delivery channels table; the page owns the state. */
-function NotificationSettingsMatrix({ rows = [], onChange, className }: NotificationSettingsMatrixProps) {
+function NotificationSettingsMatrix({ rows = [], onChange, pendingKeys, className }: NotificationSettingsMatrixProps) {
   const uid = React.useId();
   const t = useTranslations("account");
   const channels: { key: Channel; label: string }[] = [
@@ -59,6 +61,7 @@ function NotificationSettingsMatrix({ rows = [], onChange, className }: Notifica
                   <Checkbox
                     id={checkboxId}
                     aria-labelledby={`${checkboxId}-label`}
+                    disabled={pendingKeys?.has(`${row.type}:${channel.key}`)}
                     checked={row[channel.key]}
                     onCheckedChange={(value) => onChange?.(row.type, channel.key, value === true)}
                   />

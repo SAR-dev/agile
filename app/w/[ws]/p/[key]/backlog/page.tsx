@@ -5,10 +5,10 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDate } from "@/lib/format/date";
 import { buildPageFilters } from "@/lib/issues/page-filters";
-import { countIssues, getByKey, listIssues } from "@/lib/issues/read-model";
+import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
+import type { IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { firstParam, searchParamsToRecord } from "@/lib/search-params";
@@ -146,8 +146,8 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   );
 
   const selectedParam = firstParam(query.selected);
-  const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
-  const selectedDetail: IssueDetail | null = selectedKey ? await getByKey(ctx, workspace.id, selectedKey).catch(() => null) : null;
+  // Format-only validation: the sheet fetches and authorizes the issue itself.
+  const initialSelectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
   const incomplete = (sprintIssueRows[currentIndex] ?? []).filter((issue) => issue.category !== "done").length;
 
   return (
@@ -177,7 +177,8 @@ export default async function BacklogPage({ params, searchParams }: Props) {
           sprints={sprints}
           issues={issues}
           sectionTotals={sectionTotals}
-          selectedDetail={selectedDetail}
+          workspaceSlug={ws}
+          initialSelectedKey={initialSelectedKey}
           initialEpic={view.epic || null}
           initialFilters={{
             q: view.q,

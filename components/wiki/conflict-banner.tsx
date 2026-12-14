@@ -12,6 +12,8 @@ export type ConflictBannerProps = {
   onViewTheirVersion?: () => void;
   onOverwrite?: () => void;
   onCopyMyChanges?: () => void;
+  /** True while an overwrite publish is in flight; all actions disable. */
+  disabled?: boolean;
   className?: string;
 };
 
@@ -21,6 +23,7 @@ export function ConflictBanner({
   onViewTheirVersion,
   onOverwrite,
   onCopyMyChanges,
+  disabled,
   className,
 }: ConflictBannerProps) {
   const t = useTranslations("wiki");
@@ -32,13 +35,22 @@ export function ConflictBanner({
         <AlertDescription>
           <p className="text-sm text-muted-foreground">{t("conflictBody", { editor: editorName, time: editedAt })}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="secondary" onClick={onViewTheirVersion}>
+            <Button type="button" size="sm" variant="secondary" disabled={disabled} onClick={onViewTheirVersion}>
               {t("viewTheirVersion")}
             </Button>
-            <Button type="button" size="sm" variant="secondary" onClick={onCopyMyChanges}>
-              {t("copyMyChanges")}
-            </Button>
-            <Button type="button" size="sm" variant="destructive" onClick={onOverwrite}>
+            {onCopyMyChanges ? (
+              <Button type="button" size="sm" variant="secondary" disabled={disabled} onClick={onCopyMyChanges}>
+                {t("copyMyChanges")}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={disabled}
+              aria-busy={disabled || undefined}
+              onClick={onOverwrite}
+            >
               {t("overwrite")}
             </Button>
           </div>

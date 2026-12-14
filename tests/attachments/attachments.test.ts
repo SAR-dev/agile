@@ -8,9 +8,11 @@ import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
 import { issueEvents, issues } from "@/db/schema/issues";
 import { projectMembers } from "@/db/schema/projects";
+import { instanceSettings } from "@/db/schema/settings";
 import { listForComments, listForPage, listForWorkspace, listForIssue as listIssueAttachments } from "@/lib/attachments/list";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { listForIssue } from "@/lib/comments/read-model";
+import { invalidateImagePolicyCache } from "@/lib/images/policy";
 import type { Ctx } from "@/lib/permissions/can";
 import { BUCKET, ensureBucket } from "@/lib/storage/s3";
 import { formatIssueKey } from "@/lib/utils";
@@ -426,6 +428,91 @@ describe("linkCommentAttachmentsAction", () => {
   });
 });
 
+describe("per-context upload limits", () => {
+  async function setUploadLimits(contexts: Record<string, unknown>) {
+    await db
+      .insert(instanceSettings)
+      .values({ key: "image_processing", value: { contexts } })
+      .onConflictDoUpdate({ target: instanceSettings.key, set: { value: { contexts } } });
+    invalidateImagePolicyCache();
+  }
+
+  it("rejects issue uploads over the configured size at request time", async () => {
+    const s = await setup();
+    await setUploadLimits({ issue: { maxFileSizeBytes: 2048 } });
+    await login(s.member);
+    const tooBig = await requestUploadAction({ issueId: s.issueId, filename: "big.png", sizeBytes: 4096, mimeType: "image/png" });
+    expect(tooBig.ok).toBe(false);
+    if (!tooBig.ok) {
+      expect(tooBig.error.code).toBe("validation");
+      expect(tooBig.error.fields).toHaveProperty("sizeBytes");
+    }
+    const fits = await requestUploadAction({ issueId: s.issueId, filename: "ok.png", sizeBytes: 1024, mimeType: "image/png" });
+    expect(fits.ok).toBe(true);
+  });
+
+  it("caps issue-context files per issue, counting pending rows", async () => {
+    const s = await setup();
+    await setUploadLimits({ issue: { maxFiles: 1 } });
+    await uploadBytes(s.member, s.issueId, "one.png", PNG_1x1, "image/png");
+    await login(s.member);
+    const second = await requestUploadAction({ issueId: s.issueId, filename: "two.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.error.fields).toHaveProperty("files");
+  });
+
+  it("caps wiki files per page", async () => {
+    const s = await setup();
+    const pageId = await withPage(s);
+    await setUploadLimits({ wiki: { maxFiles: 1 } });
+    await login(s.member);
+    const first = await requestUploadAction({ pageId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(first.ok).toBe(true);
+    const second = await requestUploadAction({ pageId, filename: "b.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.error.fields).toHaveProperty("files");
+  });
+
+  it("re-checks the real size at confirm and deletes oversized objects", async () => {
+    const s = await setup();
+    await setUploadLimits({ issue: { maxFileSizeBytes: 16384 } });
+    await login(s.member);
+    const requested = await requestUploadAction({ issueId: s.issueId, filename: "sneaky.png", sizeBytes: 9000, mimeType: "image/png" });
+    expect(requested.ok).toBe(true);
+    if (!requested.ok) return;
+    const put = await fetch(requested.data.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": "image/png" },
+      body: new Uint8Array(9000),
+    });
+    expect(put.status).toBe(200);
+    // The limit drops between request and confirm: the stored object is re-checked.
+    await setUploadLimits({ issue: { maxFileSizeBytes: 8192 } });
+    const confirmed = await confirmUploadAction({ attachmentId: requested.data.attachmentId });
+    expect(confirmed.ok).toBe(false);
+    if (!confirmed.ok) expect(confirmed.error.fields).toHaveProperty("sizeBytes");
+    const rows = await db.select().from(attachments);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("caps files linked to a single comment", async () => {
+    const s = await setup();
+    await setUploadLimits({ comment: { maxFiles: 1 } });
+    const first = await uploadReadyBytes(s.member, s.issueId, "a.png", PNG_1x1, "image/png");
+    const second = await uploadReadyBytes(s.member, s.issueId, "b.png", PNG_1x1, "image/png");
+    const [comment] = await db
+      .insert(comments)
+      .values({ issueId: s.issueId, authorId: s.member.id, bodyJson: { type: "doc", content: [] }, bodyText: "look" })
+      .returning();
+    await login(s.member);
+    const both = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: [first.id, second.id] });
+    expect(both.ok).toBe(false);
+    if (!both.ok) expect(both.error.fields).toHaveProperty("files");
+    const one = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: [first.id] });
+    expect(one.ok).toBe(true);
+  });
+});
+
 describe("page uploads", () => {
   async function uploadPageBytes(user: { id: string }, pageId: string, filename: string, bytes: Buffer, mimeType = "image/png") {
     await login(user);
@@ -707,5 +794,17 @@ describe("image thumbnails", () => {
       params: Promise.resolve({ id: uploaded.id }),
     });
     expect(original.headers.get("location") ?? "").not.toContain(".thumb.webp");
+    // Images render inline by default (lightbox, <img>) ...
+    const disposition = (response: Response) =>
+      decodeURIComponent(new URL(response.headers.get("location") ?? "").searchParams.get("response-content-disposition") ?? "");
+    expect(disposition(original)).toMatch(/^inline;/);
+
+    // ... and ?download=1 serves the same stored file as a forced download.
+    const forced = await downloadGet(new Request(`http://localhost/api/attachments/${uploaded.id}/download?download=1`), {
+      params: Promise.resolve({ id: uploaded.id }),
+    });
+    expect(forced.status).toBe(302);
+    expect(forced.headers.get("location") ?? "").not.toContain(".thumb.webp");
+    expect(disposition(forced)).toMatch(/^attachment;/);
   });
 });

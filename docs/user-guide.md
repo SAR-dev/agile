@@ -115,11 +115,24 @@ menu instead of search.
   preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and
   attached files. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
-  and add them as a watcher.
+  and add them as a watcher. The newest threads come first (20 at a time —
+  use **Show older comments** for the rest); long threads start collapsed to
+  their latest replies with a **View all replies**expander, and each comment
+  has a copyable permalink (link icon in its toolbar). Reactions are picked from a horizontal emoji
+  row; which emojis a project offers is chosen by system admins under
+  **Settings → Comment reaction emojis** (wiki page reactions use the shared
+  default set).
 - **Links** relate issues as blocks / is blocked by / relates to / duplicates
   / is duplicated by. Blocked issues show a badge on cards and rows.
 - **Watchers** receive notifications about changes; use the eye button in the
   header to watch or unwatch.
+- **Quick view**: clicking a card, list row or backlog title opens the issue
+  in a side sheet straight away (no page reload). The sheet is a real
+  history entry, so **Back** closes it and **Forward** reopens it, and the
+  link is shareable — but `Ctrl`/`⌘`+click (or middle-click) opens the full
+  issue page in a new tab instead. Closing the sheet returns focus to the
+  card or row you opened it from. An issue you cannot access shows an
+  explanation in the sheet rather than retrying forever.
 
 Subtasks inherit their parent's sprint unless you choose another. Deleting an
 issue is a soft delete; its activity history remains.
@@ -165,9 +178,10 @@ The app is available in English and Japanese.
 
 - **Board** shows the active sprint in your workspace's status columns (To
   do, In progress, Done by default — owners can add more under **Settings →
-  Statuses**). Drag a card to change its status; cards show key, title,
-  assignee, priority, points and a blocked badge. Quick filters narrow by
-  assignee, label, type, epic and text.
+  Statuses**). Drag any part of a card a few pixels to change its status (the
+  ⋮⋮ grip is for keyboard dragging); cards show key, title, assignee,
+  priority, points and a blocked badge. Quick filters narrow by assignee,
+  label, type, epic and text.
 - **Issues list** is sortable and groupable (by status, assignee, epic,
   release or component); use **Columns** to hide fields and **Saved** for
   built-in filters (My open issues, Blocked, Bugs) or to save your current
@@ -319,7 +333,7 @@ with an owner invite. Under "Your workspaces" they see only workspaces they
 actually belong to, with the same member or owner rights as anyone else
 there. There they can deactivate/reactivate users, revoke sessions, reset 2FA
 (which disables it so the user re-enrolls), archive/restore workspaces, set
-attachment quotas, publish banner messages and set per-context image policies (whether uploaded images are compressed or resized on the server for issues, comments, wiki pages and project icons — off by default, so uploads are stored exactly as sent unless an admin turns a policy on). Announcements are `info`,
+attachment quotas, publish banner messages and set per-context image policies (whether uploaded images are compressed or resized on the server for issues, comments, wiki pages and project icons — off by default, so uploads are stored exactly as sent unless an admin turns a policy on) and per-context upload limits (max file size and max files per issue, comment or wiki page; project icons have their own size limit). Announcements are `info`,
 `warning` or `maintenance`, can have an end time, appear only to signed-in
 users and cannot be dismissed.
 
@@ -397,4 +411,4 @@ turn installing off.
 
 ## Project icons
 
-A workspace owner or project lead can set an icon under **Project settings → Icon**: pick a built-in icon, or upload a PNG, JPG or WebP image of up to 256 KB. **Remove icon** returns the project to its initials tile. A built-in icon can also be chosen when creating a project.
+A workspace owner or project lead can set an icon under **Project settings → Icon**: pick a built-in icon, or upload a PNG, JPG or WebP image up to the size limit system admins set for project icons (256 KB by default). **Remove icon** returns the project to its initials tile. A built-in icon can also be chosen when creating a project.

@@ -35,9 +35,13 @@ export function CreateSprintButton({ workspaceId, projectKey }: { workspaceId: s
   const t = useTranslations("sprints");
   const create = async (data: SprintFormData) => {
     const result = await createSprintAction({ workspaceId, projectKey, ...data });
-    if (!result.ok) return toast.error(result.error.message);
+    if (!result.ok) {
+      if (!result.error.fields) toast.error(result.error.message);
+      return { ok: false, fields: result.error.fields };
+    }
     toast.success(t("planned", { name: result.data.name }));
     router.refresh();
+    return { ok: true };
   };
   return (
     <StartSprintDialog
@@ -47,7 +51,7 @@ export function CreateSprintButton({ workspaceId, projectKey }: { workspaceId: s
           <Plus className="size-4" /> {t("createSprint")}
         </Button>
       }
-      onStart={(data) => void create(data)}
+      onStart={(data) => create(data)}
     />
   );
 }
@@ -58,15 +62,30 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
   const t = useTranslations("sprints");
   const terr = useTranslations("errors");
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const run = async (promise: Promise<{ ok: boolean; error?: { message: string } }>, success: string) => {
+  const run = async (
+    promise: Promise<{ ok: boolean; error?: { message: string; fields?: Record<string, string> } }>,
+    success: string,
+  ): Promise<{ ok: boolean; fields?: Record<string, string> }> => {
+    if (busy) return { ok: false };
     setBusy(true);
-    const result = await promise;
-    setBusy(false);
-    if (!result.ok) return toast.error(result.error?.message ?? terr("internal"));
-    toast.success(success);
-    router.refresh();
+    try {
+      const result = await promise;
+      if (!result.ok) {
+        if (!result.error?.fields) toast.error(result.error?.message ?? terr("internal"));
+        return { ok: false, fields: result.error?.fields };
+      }
+      toast.success(success);
+      router.refresh();
+      return { ok: true };
+    } catch {
+      toast.error(terr("unexpected"));
+      return { ok: false };
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Active and completed sprints are navigated to, not edited from this row.
@@ -97,9 +116,15 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
             {t("edit")}
           </Button>
         }
-        onStart={(data) => void run(updateSprintAction({ workspaceId, projectKey, sprintId: sprint.id, ...data }), t("updated"))}
+        onStart={(data) => run(updateSprintAction({ workspaceId, projectKey, sprintId: sprint.id, ...data }), t("updated"))}
       />
-      <AlertDialog>
+      <AlertDialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          if (!open && busy) return;
+          setDeleteOpen(open);
+        }}
+      >
         <AlertDialogTrigger asChild>
           <Button type="button" variant="ghost" size="sm" disabled={busy}>
             {t("delete")}
@@ -111,8 +136,17 @@ export function SprintRowActions({ workspaceId, projectKey, sprint }: { workspac
             <AlertDialogDescription>{t("deleteDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void run(deleteSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("deleted"))}>
+            <AlertDialogCancel disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void run(deleteSprintAction({ workspaceId, projectKey, sprintId: sprint.id }), t("deleted")).then((result) => {
+                  if (result.ok) setDeleteOpen(false);
+                });
+              }}
+            >
               {t("deleteSprint")}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -53,7 +53,9 @@ export async function listPageAttachmentsAction(input: unknown): Promise<ActionR
   });
 }
 
-export async function linkCommentAttachmentsAction(input: unknown): Promise<ActionResult<{ linked: number }>> {
+export async function linkCommentAttachmentsAction(
+  input: unknown,
+): Promise<ActionResult<{ linked: number; attachments: import("@/lib/attachments/types").AttachmentView[] }>> {
   return runAction(async () => {
     const data = linkToCommentSchema.parse(input);
     const ctx = await requireCtx();

@@ -13,6 +13,7 @@ import { workspaceSlugFromPath } from "./create-issue-draft";
  */
 export function useIssueCreatedToast() {
   const t = useTranslations("issues");
+  const tc = useTranslations("common");
   const router = useRouter();
 
   return useCallback(
@@ -41,9 +42,13 @@ export function useIssueCreatedToast() {
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(href ?? createdKey);
-                  toast.success(t("linkCopied"));
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(href ?? createdKey);
+                    toast.success(t("linkCopied"));
+                  } catch {
+                    toast.error(tc("copyFailed"));
+                  }
                 }}
               >
                 {t("copyLink")}
@@ -54,6 +59,6 @@ export function useIssueCreatedToast() {
         { duration: 6000 },
       );
     },
-    [router, t],
+    [router, t, tc],
   );
 }

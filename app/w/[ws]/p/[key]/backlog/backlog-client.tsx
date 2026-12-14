@@ -17,6 +17,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteSavedFilterAction, saveSavedFilterAction, updateIssueAction } from "@/app/actions/issues";
+import { startSprintAction } from "@/app/actions/sprints";
 import { BacklogRow } from "@/components/board/backlog-row";
 import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { MultiSelectToolbar } from "@/components/board/multi-select-toolbar";
@@ -24,6 +25,17 @@ import { SprintSectionHeader } from "@/components/board/sprint-section-header";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
+import { useSelectedIssue } from "@/components/issues/use-selected-issue";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -35,7 +47,6 @@ import { ResultCount } from "@/components/ui/result-count";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle-group";
 import { boardViewParams, parseBoardViewParams } from "@/lib/issues/saved-view-params";
-import type { IssueDetail } from "@/lib/issues/types";
 import { rankBetween } from "@/lib/rank";
 import { cn, formatIssueKey } from "@/lib/utils";
 
@@ -81,7 +92,8 @@ type Props = {
   issues: IssueView[];
   /** Server totals per section id ("backlog" or sprint id) for honest counts (A2a). */
   sectionTotals?: Record<string, number>;
-  selectedDetail: IssueDetail | null;
+  workspaceSlug: string;
+  initialSelectedKey: string | null;
   initialEpic: string | null;
   initialFilters: BacklogFilters;
   people: { id: string; name: string }[];
@@ -108,7 +120,8 @@ export function BacklogContent({
   sprints,
   issues,
   sectionTotals,
-  selectedDetail,
+  workspaceSlug,
+  initialSelectedKey,
   initialEpic,
   initialFilters,
   people,
@@ -118,6 +131,7 @@ export function BacklogContent({
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("backlog");
+  const terr = useTranslations("errors");
   const ti = useTranslations("issues");
   const tn = useTranslations("nav");
   const tb = useTranslations("boardPage");
@@ -130,6 +144,7 @@ export function BacklogContent({
   const [saveViewOpen, setSaveViewOpen] = useState(false);
   const [saveViewName, setSaveViewName] = useState("");
   const [savingView, setSavingView] = useState(false);
+  const [startingSprintId, setStartingSprintId] = useState<string | null>(null);
   const urlTimer = useRef<number | undefined>(undefined);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -150,7 +165,27 @@ export function BacklogContent({
     ...extraSprintIds.map((id) => ({ id, name: ti("sprint"), sprint: null })),
   ];
 
-  const urlFor = (nextFilters: BacklogFilters, nextEpic: string, key: string | null) => {
+  const startSprint = async (sprint: SprintView) => {
+    if (startingSprintId) return;
+    setStartingSprintId(sprint.id);
+    try {
+      const result = await startSprintAction({ workspaceId, projectKey, sprintId: sprint.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(td("sprintStarted", { name: sprint.name }));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setStartingSprintId(null);
+    }
+  };
+
+  const { selected: selectedKey, openIssue: selectIssue, closeIssue } = useSelectedIssue(initialSelectedKey);
+
+  const urlFor = (nextFilters: BacklogFilters, nextEpic: string) => {
     const params = new URLSearchParams(
       boardViewParams({
         scope: "all",
@@ -164,18 +199,16 @@ export function BacklogContent({
         groupBy: "none",
       }),
     );
-    if (key) params.set("selected", key);
+    if (selectedKey) params.set("selected", selectedKey);
     const search = params.toString();
     return search ? `${pathname}?${search}` : pathname;
   };
-  const buildUrl = (key: string | null) => urlFor(filters, epic, key);
-
-  const commitFilters = (next: BacklogFilters, nextEpic: string = epic, debounce = false, key: string | null = null) => {
+  const commitFilters = (next: BacklogFilters, nextEpic: string = epic, debounce = false) => {
     setFilters(next);
     setEpic(nextEpic);
     setActiveViewId(undefined);
     window.clearTimeout(urlTimer.current);
-    urlTimer.current = window.setTimeout(() => router.replace(urlFor(next, nextEpic, key), { scroll: false }), debounce ? 300 : 0);
+    urlTimer.current = window.setTimeout(() => router.replace(urlFor(next, nextEpic), { scroll: false }), debounce ? 300 : 0);
   };
   const onFiltersChange = (patch: Partial<BacklogFilters>) => {
     const onlyQuery = Object.keys(patch).length === 1 && "q" in patch;
@@ -200,64 +233,90 @@ export function BacklogContent({
     setActiveViewId(id);
   };
 
+  const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
+  const [deleteViewTarget, setDeleteViewTarget] = useState<{ id: string; name: string } | null>(null);
+  const [bulkMoving, setBulkMoving] = useState(false);
+  const movingRef = useRef(false);
+
   const saveCurrentView = async () => {
+    if (savingView) return;
     setSavingView(true);
-    const result = await saveSavedFilterAction({
-      workspaceId,
-      projectId,
-      name: saveViewName.trim(),
-      shared: false,
-      query: {
-        version: 2,
-        params: boardViewParams({
-          scope: "all",
-          q: filters.q,
-          assigneeId: filters.assigneeId,
-          label: filters.label,
-          type: filters.type,
-          epic,
-          mine: filters.mine,
-          blocked: filters.blocked,
-          groupBy: "none",
-        }),
-      },
-    });
-    setSavingView(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await saveSavedFilterAction({
+        workspaceId,
+        projectId,
+        name: saveViewName.trim(),
+        shared: false,
+        query: {
+          version: 2,
+          params: boardViewParams({
+            scope: "all",
+            q: filters.q,
+            assigneeId: filters.assigneeId,
+            label: filters.label,
+            type: filters.type,
+            epic,
+            mine: filters.mine,
+            blocked: filters.blocked,
+            groupBy: "none",
+          }),
+        },
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setSaveViewOpen(false);
+      setSaveViewName("");
+      toast.success(tb("viewSaved"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setSavingView(false);
     }
-    setSaveViewOpen(false);
-    setSaveViewName("");
-    toast.success(tb("viewSaved"));
-    router.refresh();
   };
 
   const deleteView = async (id: string) => {
-    const result = await deleteSavedFilterAction({ workspaceId, id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (deletingViewId) return;
+    setDeletingViewId(id);
+    try {
+      const result = await deleteSavedFilterAction({ workspaceId, id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeleteViewTarget(null);
+      if (activeViewId === id) setActiveViewId(undefined);
+      toast.success(tb("viewDeleted"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setDeletingViewId(null);
     }
-    if (activeViewId === id) setActiveViewId(undefined);
-    router.refresh();
   };
-  const openIssue = (issue: IssueView) => router.replace(buildUrl(formatIssueKey(issue.projectKey, issue.number)), { scroll: false });
-  const closeIssue = () => router.replace(buildUrl(null), { scroll: false });
+  const openIssue = (issue: IssueView, opener?: HTMLElement | null) => selectIssue(formatIssueKey(issue.projectKey, issue.number), opener);
 
   const persistSprint = async (issue: IssueView, sprintId: string | null, previous: IssueView[], rank?: string | null) => {
-    const key = formatIssueKey(projectKey, issue.number);
-    const result = await updateIssueAction({ workspaceId, key, sprintId, ...(rank ? { rank } : {}) });
-    if (!result.ok) {
-      setItems(previous);
-      toast.error(result.error.message);
-      return;
+    if (movingRef.current) return;
+    movingRef.current = true;
+    try {
+      const key = formatIssueKey(projectKey, issue.number);
+      const result = await updateIssueAction({ workspaceId, key, sprintId, ...(rank ? { rank } : {}) });
+      if (!result.ok) {
+        setItems(previous);
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(sprintId ? t("movedIntoSprint") : t("movedToBacklog"));
+    } finally {
+      movingRef.current = false;
     }
-    toast.success(sprintId ? t("movedIntoSprint") : t("movedToBacklog"));
   };
 
   const endDrag = ({ active, over }: DragEndEvent) => {
-    if (!over) return;
+    if (!over || movingRef.current) return;
     const dragged = items.find((issue) => issue.id === String(active.id));
     if (!dragged) return;
     const target = String(over.id);
@@ -298,10 +357,12 @@ export function BacklogContent({
     void persistSprint(dragged, sprintId, previous, rank);
   };
 
-  const moveSelected = (targetSprintId: string | null) => {
+  const moveSelected = async (targetSprintId: string | null) => {
+    if (bulkMoving || movingRef.current) return;
     const chosen = items.filter((issue) => selectedIds.includes(issue.id));
     if (chosen.length === 0) return;
     const previous = items;
+    const previousById = new Map(previous.map((issue) => [issue.id, issue]));
     // Park the batch at the top of the target section, keeping their relative order.
     const sectionIssues = items.filter((issue) => issue.sprintId === targetSprintId && !selectedIds.includes(issue.id));
     let above: string | null = null;
@@ -312,8 +373,32 @@ export function BacklogContent({
       above = rank;
     }
     setItems((prev) => prev.map((issue) => (selectedIds.includes(issue.id) ? { ...issue, sprintId: targetSprintId } : issue)));
+    setBulkMoving(true);
+    movingRef.current = true;
+    const failedIds: string[] = [];
+    try {
+      for (const issue of chosen) {
+        const key = formatIssueKey(projectKey, issue.number);
+        const rank = ranks.get(issue.id);
+        const result = await updateIssueAction({ workspaceId, key, sprintId: targetSprintId, ...(rank ? { rank } : {}) });
+        if (!result.ok) failedIds.push(issue.id);
+      }
+    } catch {
+      for (const issue of chosen) if (!failedIds.includes(issue.id)) failedIds.push(issue.id);
+    } finally {
+      setBulkMoving(false);
+      movingRef.current = false;
+    }
+    if (failedIds.length > 0) {
+      // Roll back only the failed items; successes keep their new section.
+      setItems((prev) => prev.map((issue) => (failedIds.includes(issue.id) ? (previousById.get(issue.id) ?? issue) : issue)));
+      setSelectedIds(failedIds);
+      toast.error(tb("bulkMoveFailed", { count: failedIds.length }));
+      return;
+    }
     setSelectedIds([]);
-    for (const issue of chosen) void persistSprint(issue, targetSprintId, previous, ranks.get(issue.id));
+    toast.success(tb("bulkMoved", { count: chosen.length }));
+    router.refresh();
   };
 
   const renderRows = (sectionIssues: IssueView[]) => (
@@ -335,7 +420,8 @@ export function BacklogContent({
           assignee={issue.assignee}
           selected={selectedIds.includes(issue.id)}
           onSelectChange={(checked) => setSelectedIds((prev) => (checked ? [...prev, issue.id] : prev.filter((id) => id !== issue.id)))}
-          onOpen={() => openIssue(issue)}
+          href={`/w/${workspaceSlug}/issues/${formatIssueKey(issue.projectKey, issue.number)}`}
+          onOpen={(opener) => openIssue(issue, opener)}
         />
       ))}
     </SortableContext>
@@ -469,15 +555,17 @@ export function BacklogContent({
           <SavedViewMenu
             views={savedViews}
             activeId={activeViewId}
+            disabled={deletingViewId !== null}
             onSelect={applySavedView}
             onSaveCurrent={() => setSaveViewOpen(true)}
-            onDelete={(id) => void deleteView(id)}
+            onDelete={(id) => setDeleteViewTarget({ id, name: savedViews.find((view) => view.id === id)?.name ?? "" })}
           />
         </div>
         <MultiSelectToolbar
           count={selectedIds.length}
+          disabled={bulkMoving}
           onClear={() => setSelectedIds([])}
-          onMove={() => moveSelected(sections[0]?.id ?? null)}
+          onMove={() => void moveSelected(sections[0]?.id ?? null)}
         />
         <div className="flex gap-4">
           <aside className="hidden w-44 shrink-0 flex-col gap-0.5 border-r border-border pr-3 md:flex">
@@ -515,6 +603,9 @@ export function BacklogContent({
                   goal={section.sprint?.goal}
                   issueCount={filtered.filter((issue) => issue.sprintId === section.id).length}
                   points={filtered.filter((issue) => issue.sprintId === section.id).reduce((sum, issue) => sum + issue.points, 0)}
+                  active={section.sprint?.state === "active"}
+                  startDisabled={startingSprintId === section.id}
+                  onStartSprint={section.sprint && section.sprint.state === "planned" ? () => void startSprint(section.sprint) : undefined}
                 />,
                 filtered.filter((issue) => issue.sprintId === section.id),
               ),
@@ -535,17 +626,21 @@ export function BacklogContent({
           </div>
         </div>
       </div>
-      {selectedDetail ? (
-        <IssueSheet
-          workspaceId={workspaceId}
-          issueKey={formatIssueKey(selectedDetail.projectKey, selectedDetail.number)}
-          open
-          onOpenChange={(next) => {
-            if (!next) closeIssue();
-          }}
-        />
-      ) : null}
-      <Dialog open={saveViewOpen} onOpenChange={setSaveViewOpen}>
+      <IssueSheet
+        workspaceId={workspaceId}
+        issueKey={selectedKey}
+        open={selectedKey !== null}
+        onOpenChange={(next) => {
+          if (!next) closeIssue();
+        }}
+      />
+      <Dialog
+        open={saveViewOpen}
+        onOpenChange={(open) => {
+          if (!open && savingView) return;
+          setSaveViewOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
@@ -553,15 +648,55 @@ export function BacklogContent({
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="backlog-view-name">{tb("viewName")}</Label>
-            <Input id="backlog-view-name" value={saveViewName} maxLength={80} onChange={(event) => setSaveViewName(event.target.value)} />
+            <Input
+              id="backlog-view-name"
+              value={saveViewName}
+              maxLength={80}
+              disabled={savingView}
+              onChange={(event) => setSaveViewName(event.target.value)}
+            />
           </div>
           <DialogFooter>
-            <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
+            <Button
+              type="button"
+              disabled={savingView || !saveViewName.trim()}
+              aria-busy={savingView || undefined}
+              onClick={() => void saveCurrentView()}
+            >
               {tb("saveViewTitle")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={deleteViewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && deletingViewId) return;
+          if (!open) setDeleteViewTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tb("deleteViewTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{tb("deleteViewBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingViewId !== null}>{tb("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deletingViewId !== null}
+              aria-busy={deletingViewId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deleteViewTarget) void deleteView(deleteViewTarget.id);
+              }}
+            >
+              {tb("deleteViewTitle")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DndContext>
   );
 }

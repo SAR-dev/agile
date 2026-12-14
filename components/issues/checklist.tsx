@@ -21,8 +21,10 @@ type ChecklistProps = {
   title?: string;
   items?: ChecklistItem[];
   onToggle?: (id: string, done: boolean) => void;
-  onAdd?: (label: string) => void;
-  onEdit?: (id: string, label: string) => void;
+  /** Return false to keep the draft (add failed). */
+  onAdd?: (label: string) => unknown;
+  /** Return false to stay in edit mode (save failed). */
+  onEdit?: (id: string, label: string) => unknown;
   onRemove?: (id: string) => void;
   onMove?: (id: string, direction: "up" | "down") => void;
   disabled?: boolean;
@@ -37,17 +39,33 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
   const [editValue, setEditValue] = React.useState("");
   const progress = checklistProgress(items);
 
-  const submitAdd = () => {
+  const [pending, setPending] = React.useState(false);
+
+  const submitAdd = async () => {
     const label = draft.trim();
-    if (!label) return;
-    onAdd?.(label);
-    setDraft("");
+    if (!label || pending) return;
+    setPending(true);
+    try {
+      const saved = await onAdd?.(label);
+      if (saved !== false) setDraft("");
+    } finally {
+      setPending(false);
+    }
   };
 
-  const submitEdit = (id: string) => {
+  const submitEdit = async (id: string) => {
     const label = editValue.trim();
-    if (label) onEdit?.(id, label);
-    setEditingId(null);
+    if (!label || pending) {
+      setEditingId(null);
+      return;
+    }
+    setPending(true);
+    try {
+      const saved = await onEdit?.(id, label);
+      if (saved !== false) setEditingId(null);
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
@@ -74,12 +92,12 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
                 <Input
                   aria-label={t("edit")}
                   value={editValue}
-                  disabled={disabled}
+                  disabled={disabled || pending}
                   className="flex-1"
                   onChange={(event) => setEditValue(event.target.value)}
-                  onBlur={() => submitEdit(item.id)}
+                  onBlur={() => void submitEdit(item.id)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") submitEdit(item.id);
+                    if (event.key === "Enter") void submitEdit(item.id);
                     if (event.key === "Escape") setEditingId(null);
                   }}
                 />
@@ -149,17 +167,24 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
             aria-label={t("addPlaceholder")}
             placeholder={t("addPlaceholder")}
             value={draft}
-            disabled={disabled}
+            disabled={disabled || pending}
             className="flex-1"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                submitAdd();
+                void submitAdd();
               }
             }}
           />
-          <Button type="button" variant="secondary" size="sm" disabled={disabled || !draft.trim()} onClick={submitAdd}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={disabled || pending || !draft.trim()}
+            aria-busy={pending || undefined}
+            onClick={() => void submitAdd()}
+          >
             <Plus className="size-4" /> {t("add")}
           </Button>
         </div>

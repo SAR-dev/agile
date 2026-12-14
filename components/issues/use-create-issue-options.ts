@@ -1,6 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
+import { toast } from "sonner";
 import { createIssueOptionsAction } from "@/app/actions/issues";
 import type { ProjectFieldView } from "@/lib/projects/fields";
 import type { ParentRule } from "@/lib/workspaces/issue-types";
@@ -35,26 +37,34 @@ export function useCreateIssueOptions({
   setKey: React.Dispatch<React.SetStateAction<string>>;
   initial: CreateIssueOptionsData;
 }) {
+  const terr = useTranslations("errors");
   const [options, setOptions] = React.useState(initial);
 
   // Every entry point offers the same options: they are fetched for the selected
-  // project whenever the dialog opens or the project changes.
+  // project whenever the dialog opens or the project changes. Failures keep
+  // the previous options but are surfaced instead of silently swallowed.
   React.useEffect(() => {
     if (!isOpen || !workspaceId) return;
     let cancelled = false;
     void createIssueOptionsAction({ workspaceId, projectKey: key || null })
       .then((result) => {
-        if (cancelled || !result.ok) return;
+        if (cancelled) return;
+        if (!result.ok) {
+          toast.error(result.error.message);
+          return;
+        }
         setOptions(result.data);
         setKey((current) => {
           if (current && result.data.projects.some((project) => project.key === current)) return current;
           return projectKey ?? result.data.projects[0]?.key ?? current;
         });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) toast.error(terr("unexpected"));
+      });
     return () => {
       cancelled = true;
     };
-  }, [isOpen, workspaceId, key, projectKey, setKey]);
+  }, [isOpen, workspaceId, key, projectKey, setKey, terr]);
   return options;
 }

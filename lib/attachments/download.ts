@@ -19,7 +19,13 @@ async function commentIssueId(commentId: string): Promise<string | null> {
 
 const DOWNLOAD_TTL = 300;
 
-export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?: boolean } = {}): Promise<string> {
+/**
+ * Presigned URL for an attachment. `thumb` serves the downsized preview variant
+ * (falls back to the stored file); `download` forces `Content-Disposition:
+ * attachment` so images save to disk instead of rendering in the tab. `thumb`
+ * wins when both are set, since a thumbnail is never the file to keep.
+ */
+export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?: boolean; download?: boolean } = {}): Promise<string> {
   const row = await findOwned(ctx, attachmentId);
   if (row.status !== "ready") throw new ValidationError("This file is not ready");
   // Parent ACL wins over workspace membership: restricted projects (Phase 11)
@@ -38,7 +44,7 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?
       assertCan(ctx, "attachment:download", { workspaceId: row.workspaceId });
     }
   }
-  const inline = isInlineSafe(row.mimeType);
+  const inline = !opts.download && isInlineSafe(row.mimeType);
   // Thumbnail variant when requested and generated; falls back to the original.
   if (opts.thumb) {
     const thumbKey = thumbKeyFor(row.storageKey);

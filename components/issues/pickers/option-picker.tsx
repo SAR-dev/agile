@@ -13,6 +13,9 @@ export type PickerProps<T extends string | number | null | string[]> = {
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   className?: string;
+  id?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
 };
 
 /** Shared popover shell for every single-select field picker. Calls back with the real id. */
@@ -23,6 +26,9 @@ export function OptionPicker<T extends string | number | null>({
   defaultValue,
   onValueChange,
   className,
+  id,
+  ariaInvalid,
+  ariaDescribedBy,
 }: PickerProps<T> & { label: string; options: Option<T>[] }) {
   const t = useTranslations("issues");
   const [internal, setInternal] = React.useState<T | undefined>(defaultValue);
@@ -42,6 +48,9 @@ export function OptionPicker<T extends string | number | null>({
       <PopoverTrigger asChild>
         <button
           type="button"
+          id={id}
+          aria-invalid={ariaInvalid || undefined}
+          aria-describedby={ariaDescribedBy}
           data-slot="picker"
           aria-label={t("pickerAria", { label, value: selected?.label ?? t("none") })}
           className={cn(

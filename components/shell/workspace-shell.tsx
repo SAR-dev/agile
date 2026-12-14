@@ -238,9 +238,14 @@ export function WorkspaceShell({
 
   const loadBell = React.useCallback(() => {
     if (!workspace.slug) return;
-    void notificationBellAction({ ws: workspace.slug }).then((result) => {
-      if (result.ok) setBell(result.data);
-    });
+    // Background poll/SSE refresh: a failure keeps the last known count and
+    // the next poll retries — no toast for a non-user-triggered load, but
+    // the rejection must not surface as an unhandled promise.
+    void notificationBellAction({ ws: workspace.slug })
+      .then((result) => {
+        if (result.ok) setBell(result.data);
+      })
+      .catch(() => undefined);
   }, [workspace.slug]);
 
   // Sidebar STARRED section and the top-bar bell load after the shell paints so a slow
@@ -250,13 +255,15 @@ export function WorkspaceShell({
     if (!workspace.slug) return;
     let cancelled = false;
     const loadNav = () =>
-      void starredNavAction({ ws: workspace.slug }).then((result) => {
-        if (cancelled || !result.ok) return;
-        setStarred(
-          result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, project: item.project, active: false })),
-        );
-        setIcons(result.data.icons);
-      });
+      void starredNavAction({ ws: workspace.slug })
+        .then((result) => {
+          if (cancelled || !result.ok) return;
+          setStarred(
+            result.data.items.map((item) => ({ id: item.id, label: item.label, href: item.href, project: item.project, active: false })),
+          );
+          setIcons(result.data.icons);
+        })
+        .catch(() => undefined);
     loadNav();
     window.addEventListener(PROJECT_ICONS_CHANGED, loadNav);
     loadBell();

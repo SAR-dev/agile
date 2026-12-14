@@ -6,7 +6,8 @@ import * as aiSettings from "@/lib/ai/settings-service";
 import { listForIssue as listAttachmentsForIssue } from "@/lib/attachments/list";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { listCustomActions } from "@/lib/automations/custom-actions";
-import { type CommentNode, listForIssue } from "@/lib/comments/read-model";
+import { listForIssuePage } from "@/lib/comments/read-model";
+import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData } from "@/lib/comments/types";
 import { type DevLinkView, listDevLinks } from "@/lib/devlinks/service";
 import { descriptionContent, type EditorJson } from "@/lib/issues/description";
@@ -17,6 +18,7 @@ import { logger } from "@/lib/logger";
 import { type Ctx, can } from "@/lib/permissions/can";
 import { type ComponentView, listComponents } from "@/lib/projects/components";
 import { listFields, type ProjectFieldView } from "@/lib/projects/fields";
+import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
 import { listReleases, type ReleaseView } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
 import { formatIssueKey } from "@/lib/utils";
@@ -50,6 +52,8 @@ export type IssueViewData = {
   worklogs: WorklogView[];
   /** Manual custom actions available on this issue (D3). */
   customActions: { id: string; name: string }[];
+  /** Emoji reactions offered on this project's comments, in picker order. */
+  reactionEmojis: string[];
   /** Linked dev objects (G1), newest first. */
   devLinks: DevLinkView[];
   statuses: StatusView[];
@@ -57,7 +61,14 @@ export type IssueViewData = {
   fields: ProjectFieldView[];
   releases: ReleaseView[];
   components: ComponentView[];
-  discussion: { comments: CommentData[]; members: MentionMember[]; viewerId: string; canModerate: boolean };
+  discussion: {
+    comments: CommentData[];
+    members: MentionMember[];
+    viewerId: string;
+    canModerate: boolean;
+    /** Cursor for loading older root threads, when more exist. */
+    nextCursor: string | null;
+  };
   breadcrumb: string[];
 };
 
@@ -69,42 +80,12 @@ function soft<T>(section: string, promise: Promise<T>, fallback: T): Promise<T> 
   });
 }
 
-function asString(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (value instanceof Date) return value.toISOString();
-  return "";
-}
-
-function reactionsFrom(record: Record<string, string[]>, viewerId: string) {
-  return Object.entries(record ?? {}).map(([emoji, ids]) => ({
-    emoji,
-    count: ids.length,
-    reacted: ids.includes(viewerId),
-  }));
-}
-
-/** Turn service rows into plain, serializable data for the client discussion. */
-function commentDataFrom(node: CommentNode, viewerId: string): CommentData {
-  return {
-    id: node.id,
-    author: { id: node.author.id, name: node.author.name },
-    body: node.body,
-    createdAt: asString(node.createdAt),
-    editedAt: node.editedAt ? asString(node.editedAt) : null,
-    deletedAt: node.deletedAt ? asString(node.deletedAt) : null,
-    reactions: reactionsFrom(node.reactions, viewerId),
-    attachments: (node.attachments ?? []).map((file) => ({
-      id: file.id,
-      name: file.name,
-      size: file.sizeBytes,
-      kind: file.kind,
-      downloadUrl: file.downloadUrl,
-    })),
-    replies: node.replies.map((reply) => commentDataFrom(reply, viewerId)),
-  };
-}
-
-export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: string): Promise<IssueViewData> {
+export async function getIssueViewData(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  opts: { commentId?: string } = {},
+): Promise<IssueViewData> {
   const workspace = await workspaceService.getByIdScoped(ctx, workspaceId);
   const ws = workspace.slug;
   const parsed = key.split("-");
@@ -138,7 +119,11 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
       .where(eq(sprints.projectId, project.id))
       .orderBy(sprints.name),
     listIssues(ctx, workspace.id, project.key),
-    soft("comments", listForIssue(ctx, workspace.id, key), []),
+    soft("comments", listForIssuePage(ctx, workspace.id, key, { commentId: opts.commentId }), {
+      roots: [],
+      nextCursor: null,
+      hasMore: false,
+    }),
     soft("attachments", listAttachmentsForIssue(ctx, issue.id), []),
     soft("backlinks", issueBacklinks(ctx, workspace.id, issue.id), [] as PageBacklinkView[]),
     soft("worklogs", listWorklogs(ctx, workspace.id, key), [] as WorklogView[]),
@@ -152,7 +137,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     soft("devLinks", listDevLinks(ctx, workspace.id, key), [] as DevLinkView[]),
   ]);
 
-  const threadComments = comments.map((node) => commentDataFrom(node, ctx.userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const threadComments = comments.roots.map((node) => commentDataFrom(node, ctx.userId));
 
   // The real parent, even when it falls outside the candidate list the picker gets.
   const parents = candidates
@@ -184,6 +169,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     mentionedIn: mentionedIn.map((page) => ({ pageId: page.pageId, spaceKey: page.spaceKey, title: page.title })),
     worklogs: worklogViews,
     customActions: customActionViews,
+    reactionEmojis: normalizeReactionEmojis(project.reactionEmojis),
     devLinks: devLinkViews,
     statuses: workspaceStatuses,
     types: workspaceTypes,
@@ -192,6 +178,7 @@ export async function getIssueViewData(ctx: Ctx, workspaceId: string, key: strin
     components: projectComponentsList,
     discussion: {
       comments: threadComments,
+      nextCursor: comments.nextCursor,
       members: members.map(({ id, name, email }) => ({ id, name, email })),
       viewerId: ctx.userId,
       canModerate: workspace.role === "owner",

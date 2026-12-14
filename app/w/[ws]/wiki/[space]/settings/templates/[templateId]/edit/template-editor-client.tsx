@@ -30,9 +30,11 @@ export function TemplateEditorClient({ workspaceId, backHref, template }: Templa
   const [name, setName] = React.useState(template.name);
   const [description, setDescription] = React.useState(template.description);
   const [saving, setSaving] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const editorRef = React.useRef<Editor | null>(null);
 
   const save = async () => {
+    if (saving) return;
     const current = editorRef.current;
     setSaving(true);
     const result = await updateTemplateAction({
@@ -44,9 +46,16 @@ export function TemplateEditorClient({ workspaceId, backHref, template }: Templa
     });
     setSaving(false);
     if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
+      const fields = result.error?.fields ?? {};
+      setFieldErrors(fields);
+      if (Object.keys(fields).length === 0) {
+        toast.error(result.error?.message ?? terr("internal"));
+      } else {
+        setTimeout(() => document.getElementById(fields.name ? "template-edit-name" : "template-edit-description")?.focus(), 0);
+      }
       return;
     }
+    setFieldErrors({});
     toast.success(t("templateSaved"));
     router.refresh();
   };
@@ -64,7 +73,21 @@ export function TemplateEditorClient({ workspaceId, backHref, template }: Templa
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="template-edit-name">{t("templateName")}</Label>
-          <Input id="template-edit-name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
+          <Input
+            id="template-edit-name"
+            value={name}
+            maxLength={120}
+            disabled={saving}
+            aria-invalid={fieldErrors.name ? true : undefined}
+            aria-describedby={fieldErrors.name ? "template-edit-name-error" : undefined}
+            onChange={(event) => {
+              setName(event.target.value);
+              setFieldErrors((prev) => ({ ...prev, name: "" }));
+            }}
+          />
+          <p id="template-edit-name-error" role={fieldErrors.name ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+            {fieldErrors.name ?? ""}
+          </p>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="template-edit-description">{t("description")}</Label>
@@ -72,11 +95,25 @@ export function TemplateEditorClient({ workspaceId, backHref, template }: Templa
             id="template-edit-description"
             value={description}
             maxLength={500}
-            onChange={(event) => setDescription(event.target.value)}
+            disabled={saving}
+            aria-invalid={fieldErrors.description ? true : undefined}
+            aria-describedby={fieldErrors.description ? "template-edit-description-error" : undefined}
+            onChange={(event) => {
+              setDescription(event.target.value);
+              setFieldErrors((prev) => ({ ...prev, description: "" }));
+            }}
           />
+          <p
+            id="template-edit-description-error"
+            role={fieldErrors.description ? "alert" : undefined}
+            className="min-h-4 text-xs text-destructive"
+          >
+            {fieldErrors.description ?? ""}
+          </p>
         </div>
       </div>
       <PageEditor
+        editable={!saving}
         content={(template.contentJson ?? undefined) as EditorJson | undefined}
         onReady={(current) => {
           editorRef.current = current;

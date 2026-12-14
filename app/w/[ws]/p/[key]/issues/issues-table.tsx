@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BlockedBadge } from "@/components/issues/blocked-badge";
 import { ChecklistProgressChip } from "@/components/issues/checklist";
@@ -29,7 +30,10 @@ type Props = {
   sortedIds: string[];
   onToggleSelectAll: (checked: boolean) => void;
   onToggleSelect: (id: string, checked: boolean) => void;
-  onOpen: (issue: IssueRow) => void;
+  onOpen: (issue: IssueRow, opener?: HTMLElement | null) => void;
+  workspaceSlug: string;
+  /** Currently open issue key (`ENG-42`), highlighted on its row. */
+  selectedKey: string | null;
 };
 
 /** The issues table: header row, group bands and one row per issue. */
@@ -44,6 +48,8 @@ export function IssuesTable({
   onToggleSelectAll,
   onToggleSelect,
   onOpen,
+  workspaceSlug,
+  selectedKey,
 }: Props) {
   const t = useTranslations("issuesPage");
   const ti = useTranslations("issues");
@@ -95,18 +101,15 @@ export function IssuesTable({
           {group.issues.map((issue) => (
             <TableRow
               key={issue.id}
-              onClick={() => onOpen(issue)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") onOpen(issue);
+              data-selected={selectedKey === issue.key || undefined}
+              onClick={(event) => {
+                // Modifier/middle clicks are left to the browser (they apply
+                // to the title link); plain clicks anywhere else open the sheet.
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                onOpen(issue, event.currentTarget);
               }}
-              tabIndex={0}
-              aria-label={
-                toneLabel(issue)
-                  ? ti("openIssueTone", { base: ti("openIssue", { key: issue.key, title: issue.title }), tone: toneLabel(issue) })
-                  : ti("openIssue", { key: issue.key, title: issue.title })
-              }
               data-tone={toneOf(issue)}
-              className={cn("cursor-pointer", rowToneClass(toneOf(issue)))}
+              className={cn("cursor-pointer", rowToneClass(toneOf(issue)), selectedKey === issue.key && "bg-primary-subtle")}
             >
               <TableCell onClick={(event) => event.stopPropagation()}>
                 <Checkbox
@@ -117,15 +120,31 @@ export function IssuesTable({
               </TableCell>
               {show("Key") ? (
                 <TableCell>
-                  <button type="button" onClick={() => onOpen(issue)} className="text-left hover:text-primary">
+                  <span className="text-left">
                     <IssueKey projectKey={issue.projectKey} number={issue.number} />
-                  </button>
+                  </span>
                 </TableCell>
               ) : null}
               {show("Title") ? (
                 <TableCell className="max-w-72">
                   <span className="flex max-w-full items-center gap-1.5">
-                    <span className="min-w-0 truncate">{issue.title}</span>
+                    <Link
+                      href={`/w/${workspaceSlug}/issues/${issue.key}`}
+                      aria-label={
+                        toneLabel(issue)
+                          ? ti("openIssueTone", { base: ti("openIssue", { key: issue.key, title: issue.title }), tone: toneLabel(issue) })
+                          : ti("openIssue", { key: issue.key, title: issue.title })
+                      }
+                      className="min-w-0 truncate hover:text-primary"
+                      onClick={(event) => {
+                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onOpen(issue, event.currentTarget);
+                      }}
+                    >
+                      {issue.title}
+                    </Link>
                     <BlockedBadge count={issue.blocked ? 1 : 0} />
                   </span>
                 </TableCell>

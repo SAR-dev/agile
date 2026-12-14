@@ -44,40 +44,50 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
   const [internalOpen, setInternalOpen] = React.useState(false);
   const t = useTranslations("issues");
   const te = useTranslations("enums");
+  const tc = useTranslations("common");
   const [query, setQuery] = React.useState("");
   const [relation, setRelation] = React.useState<IssueRelation>("relates to");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [remote, setRemote] = React.useState<LinkableIssue[] | null>(null);
   const [searching, setSearching] = React.useState(false);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = React.useState(0);
   const [linking, setLinking] = React.useState(false);
   const requestRef = React.useRef(0);
   const isOpen = open ?? internalOpen;
   const changeOpen = (next: boolean) => {
+    if (!next && linking) return;
     setInternalOpen(next);
     onOpenChange?.(next);
     if (next) {
       setQuery("");
       setSelectedId(null);
+      setSearchError(null);
     }
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is an intentional re-run trigger for the Retry button
   React.useEffect(() => {
     if (!searchIssues || !isOpen) return;
     const handle = setTimeout(() => {
       const request = ++requestRef.current;
       setSearching(true);
+      setSearchError(null);
       searchIssues(query)
         .then((results) => {
           if (requestRef.current === request) setRemote(results);
         })
-        .catch(() => {
-          if (requestRef.current === request) setRemote([]);
+        .catch((error: unknown) => {
+          if (requestRef.current === request) {
+            setRemote([]);
+            setSearchError(error instanceof Error ? error.message : t("searchFailed"));
+          }
         })
         .finally(() => {
           if (requestRef.current === request) setSearching(false);
         });
     }, 250);
     return () => clearTimeout(handle);
-  }, [searchIssues, query, isOpen]);
+  }, [searchIssues, query, isOpen, retryNonce, t]);
   const term = query.trim().toLowerCase();
   const results = searchIssues
     ? (remote ?? [])
@@ -89,11 +99,17 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
   const link = async () => {
     if (!selected || linking) return;
     setLinking(true);
-    const result = await onLink?.(selected, relation);
-    setLinking(false);
-    if (result === false) return;
-    changeOpen(false);
-    setSelectedId(null);
+    try {
+      const result = await onLink?.(selected, relation);
+      if (result === false) return;
+      changeOpen(false);
+      setSelectedId(null);
+    } catch {
+      // The onLink implementation toasts the failure; the dialog stays open
+      // with the selection intact so the user can retry.
+    } finally {
+      setLinking(false);
+    }
   };
 
   return (
@@ -110,6 +126,7 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
             aria-label={t("searchIssues")}
             placeholder={t("searchByKeyOrTitle")}
             value={query}
+            disabled={linking}
             onChange={(event) => setQuery(event.target.value)}
             className="pl-8"
           />
@@ -118,7 +135,7 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
           <label htmlFor="link-relation" className="text-xs text-muted-foreground">
             {t("relation")}
           </label>
-          <Select value={relation} onValueChange={(value) => setRelation(value as IssueRelation)}>
+          <Select value={relation} disabled={linking} onValueChange={(value) => setRelation(value as IssueRelation)}>
             <SelectTrigger id="link-relation" aria-label={t("relation")}>
               <SelectValue />
             </SelectTrigger>
@@ -138,7 +155,21 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
           className="max-h-56 overflow-y-auto rounded-lg border border-border"
         >
           {searching ? <p className="p-3 text-sm text-muted-foreground">{t("searching")}</p> : null}
-          {!searching && results.length === 0 ? (
+          {!searching && searchError ? (
+            <div className="flex items-center justify-between gap-2 p-3">
+              <span role="alert" className="text-sm text-destructive">
+                {searchError}
+              </span>
+              <button
+                type="button"
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                onClick={() => setRetryNonce((n) => n + 1)}
+              >
+                {tc("retry")}
+              </button>
+            </div>
+          ) : null}
+          {!searching && !searchError && results.length === 0 ? (
             <p className="p-3 text-sm text-muted-foreground">{term ? t("noIssuesMatch", { query }) : t("noIssuesFound")}</p>
           ) : null}
           {results.map((issue) => (
@@ -146,6 +177,7 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
               key={issue.id}
               type="button"
               role="option"
+              disabled={linking}
               aria-selected={issue.id === selectedId}
               onClick={() => setSelectedId(issue.id)}
               className="flex h-8 w-full items-center gap-2 border-b border-border px-2 text-left text-sm outline-none last:border-b-0 hover:bg-accent data-[selected=true]:bg-primary-subtle"
@@ -159,10 +191,10 @@ function LinkIssueDialog({ children, issues = [], searchIssues, onLink, open, on
           ))}
         </div>
         <DialogFooter>
-          <Button type="button" variant="secondary" onClick={() => changeOpen(false)}>
+          <Button type="button" variant="secondary" disabled={linking} onClick={() => changeOpen(false)}>
             {t("cancel")}
           </Button>
-          <Button type="button" disabled={!selected || linking} onClick={() => void link()}>
+          <Button type="button" disabled={!selected || linking} aria-busy={linking || undefined} onClick={() => void link()}>
             {linking ? t("linking") : t("linkIssue")}
           </Button>
         </DialogFooter>

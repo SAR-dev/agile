@@ -41,6 +41,7 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
   const [name, setName] = React.useState("");
   const [key, setKey] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
 
   const search = query.trim().toLowerCase();
   const matchedSpaces = search
@@ -50,17 +51,31 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
 
   const createSpace = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (creating) return;
     const trimmedName = name.trim();
     const trimmedKey = key.trim().toUpperCase();
-    if (!trimmedName || !/^[A-Z][A-Z0-9]{1,9}$/.test(trimmedKey)) {
-      toast.error(t("invalidSpace"));
+    if (!trimmedName) {
+      setFieldErrors({ name: t("invalidSpace") });
+      setTimeout(() => document.getElementById("space-name")?.focus(), 0);
       return;
     }
+    if (!/^[A-Z][A-Z0-9]{1,9}$/.test(trimmedKey)) {
+      setFieldErrors({ key: t("invalidSpace") });
+      setTimeout(() => document.getElementById("space-key")?.focus(), 0);
+      return;
+    }
+    setFieldErrors({});
     setCreating(true);
     const result = await createSpaceAction({ workspaceId, key: trimmedKey, name: trimmedName, description: null });
     setCreating(false);
     if (!result.ok) {
-      toast.error(result.error.message);
+      const fields = result.error.fields ?? {};
+      setFieldErrors(fields);
+      if (Object.keys(fields).length === 0) {
+        toast.error(result.error.message);
+      } else {
+        setTimeout(() => document.getElementById(fields.name ? "space-name" : "space-key")?.focus(), 0);
+      }
       return;
     }
     setCreateOpen(false);
@@ -150,8 +165,16 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
                   placeholder={t("spaceNamePlaceholder")}
                   value={name}
                   disabled={creating}
-                  onChange={(event) => setName(event.target.value)}
+                  aria-invalid={fieldErrors.name ? true : undefined}
+                  aria-describedby={fieldErrors.name ? "space-name-error" : undefined}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setFieldErrors((prev) => ({ ...prev, name: "" }));
+                  }}
                 />
+                <p id="space-name-error" role={fieldErrors.name ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                  {fieldErrors.name ?? ""}
+                </p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="space-key">{t("key")}</Label>
@@ -160,8 +183,16 @@ export function WikiHomeActions({ workspaceSlug, workspaceId, spaces, pages, isO
                   placeholder={t("spaceKeyPlaceholder")}
                   value={key}
                   disabled={creating}
-                  onChange={(event) => setKey(event.target.value.toUpperCase())}
+                  aria-invalid={fieldErrors.key ? true : undefined}
+                  aria-describedby={fieldErrors.key ? "space-key-error" : undefined}
+                  onChange={(event) => {
+                    setKey(event.target.value.toUpperCase());
+                    setFieldErrors((prev) => ({ ...prev, key: "" }));
+                  }}
                 />
+                <p id="space-key-error" role={fieldErrors.key ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+                  {fieldErrors.key ?? ""}
+                </p>
               </div>
               <DialogFooter>
                 <Button type="button" variant="secondary" disabled={creating} onClick={() => setCreateOpen(false)}>

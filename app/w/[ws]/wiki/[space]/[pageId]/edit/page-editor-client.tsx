@@ -2,7 +2,6 @@
 
 import type { Editor, JSONContent } from "@tiptap/react";
 import { Trash2, X } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -103,6 +102,8 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const [conflict, setConflict] = React.useState(false);
   const [publishOpen, setPublishOpen] = React.useState(false);
   const [discardOpen, setDiscardOpen] = React.useState(false);
+  const [discarding, setDiscarding] = React.useState(false);
+  const [closeConfirmOpen, setCloseConfirmOpen] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [insertOpen, setInsertOpen] = React.useState(false);
   const [insertTemplateId, setInsertTemplateId] = React.useState<string | null>(null);
@@ -147,9 +148,16 @@ export function PageEditorClient(props: PageEditorClientProps) {
     titleRef.current = title;
   }, [title]);
 
+  // Sequenced saves: a completion from an older save must never overwrite
+  // the state of a newer one, and edits made during a flight re-save.
+  const saveSeqRef = React.useRef(0);
+  const dirtyRef = React.useRef(false);
+
   const saveNow = React.useCallback(async () => {
     const current = editorRef.current;
     if (!current) return;
+    const seq = ++saveSeqRef.current;
+    dirtyRef.current = false;
     setSaveState("saving");
     const result = await saveDraftAction({
       workspaceId,
@@ -159,24 +167,42 @@ export function PageEditorClient(props: PageEditorClientProps) {
       contentJson: plainEditorJson(current),
       baseVersionId: props.baseVersionId,
     });
+    if (seq !== saveSeqRef.current) return;
     if (!result.ok) {
       setSaveState("unsaved");
       toast.error(result.error?.message ?? t("draftSaveFailed"));
       return;
     }
+    if (dirtyRef.current) {
+      void saveNowRef.current?.();
+      return;
+    }
     setSaveState("saved");
   }, [workspaceId, spaceKey, pageId, props.baseVersionId, t, tc]);
+  const saveNowRef = React.useRef(saveNow);
+  saveNowRef.current = saveNow;
 
   const markChanged = React.useCallback(() => {
+    dirtyRef.current = true;
     window.clearTimeout(timer.current);
     setSaveState("unsaved");
     timer.current = window.setTimeout(() => void saveNow(), 1500);
   }, [saveNow]);
 
+  // Warn on tab close / navigation while a draft is unsaved or saving.
+  React.useEffect(() => {
+    if (saveState === "saved") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saveState]);
+
   const publish = React.useCallback(
     async (overwrite: boolean) => {
       const current = editorRef.current;
-      if (!current) return;
+      if (!current || publishing) return;
       setPublishing(true);
       const result = await publishAction({
         workspaceId,
@@ -188,9 +214,8 @@ export function PageEditorClient(props: PageEditorClientProps) {
         baseVersionId: props.baseVersionId,
       });
       if (!result.ok) {
+        // Keep the dialog and the typed version message so the user can retry.
         setPublishing(false);
-        setPublishOpen(false);
-        setVersionMessage("");
         toast.error(result.error?.message ?? terr("internal"));
         return;
       }
@@ -199,7 +224,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
       if (result.data.conflict && !overwrite) {
         setPublishing(false);
         setPublishOpen(false);
-        setVersionMessage("");
+        // Keep the message: an overwrite retry from the banner reuses it.
         // Re-render so the banner can show who saved the newer version.
         setConflict(true);
         router.refresh();
@@ -211,23 +236,32 @@ export function PageEditorClient(props: PageEditorClientProps) {
       toast.success(t("publishedVersion", { version: result.data.versionNumber }));
       router.push(`${base}/${pageId}`);
     },
-    [base, workspaceId, spaceKey, pageId, title, versionMessage, props.baseVersionId, router, t, tc, terr],
+    [base, workspaceId, spaceKey, pageId, title, versionMessage, props.baseVersionId, router, t, tc, terr, publishing],
   );
 
   const discardDraft = async () => {
-    setDiscardOpen(false);
-    const result = await discardDraftAction({ workspaceId, spaceKey, pageId });
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    if (discarding) return;
+    setDiscarding(true);
+    try {
+      const result = await discardDraftAction({ workspaceId, spaceKey, pageId });
+      if (!result.ok) {
+        // Dialog stays open and the draft stays put so the user can retry.
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setDiscardOpen(false);
+      window.clearTimeout(timer.current);
+      dirtyRef.current = false;
+      saveSeqRef.current += 1;
+      editorRef.current?.commands.setContent((props.publishedContentJson ?? "") as EditorJson);
+      setTitle(props.title);
+      requestAnimationFrame(() => growTitle(titleAreaRef.current));
+      setSaveState("saved");
+      toast.success(t("draftDiscarded"));
+      router.refresh();
+    } finally {
+      setDiscarding(false);
     }
-    window.clearTimeout(timer.current);
-    editorRef.current?.commands.setContent((props.publishedContentJson ?? "") as EditorJson);
-    setTitle(props.title);
-    requestAnimationFrame(() => growTitle(titleAreaRef.current));
-    setSaveState("saved");
-    toast.success(t("draftDiscarded"));
-    router.refresh();
   };
 
   const insertTemplate = () => {
@@ -289,11 +323,12 @@ export function PageEditorClient(props: PageEditorClientProps) {
         onFetchLinkEmbed={async (url) => {
           const result = await fetchLinkEmbedAction({ url });
           if (!result.ok) {
-            toast.error(te("linkEmbedFailed"));
+            toast.error(result.error?.message ?? te("linkEmbedFailed"));
             return null;
           }
           return result.data;
         }}
+        editable={!discarding}
         onAiAssist={props.aiEnabled ? (currentText) => setAiDialog({ open: true, currentText }) : undefined}
         aiLabel={props.aiEnabled ? tai("summary.button") : undefined}
         sidebar={
@@ -324,10 +359,18 @@ export function PageEditorClient(props: PageEditorClientProps) {
             <Button variant="secondary" size="sm" onClick={() => setDiscardOpen(true)}>
               <Trash2 className="size-4" /> {t("discardDraft")}
             </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href={`${base}/${pageId}`}>
-                <X className="size-4" /> {tc("close")}
-              </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (saveState === "saved") {
+                  router.push(`${base}/${pageId}`);
+                } else {
+                  setCloseConfirmOpen(true);
+                }
+              }}
+            >
+              <X className="size-4" /> {tc("close")}
             </Button>
             <Button size="sm" onClick={() => setPublishOpen(true)}>
               {t("publish")}
@@ -339,9 +382,18 @@ export function PageEditorClient(props: PageEditorClientProps) {
           <ConflictBanner
             editorName={props.editor}
             editedAt={props.updated}
+            disabled={publishing}
             onViewTheirVersion={() => {
               setConflict(false);
               router.push(`${base}/${pageId}`);
+            }}
+            onCopyMyChanges={async () => {
+              try {
+                await navigator.clipboard.writeText(editorRef.current?.getText() ?? "");
+                toast.success(tc("copied"));
+              } catch {
+                toast.error(tc("copyFailed"));
+              }
             }}
             onOverwrite={() => void publish(true)}
           />
@@ -431,7 +483,13 @@ export function PageEditorClient(props: PageEditorClientProps) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={saveTemplateOpen} onOpenChange={setSaveTemplateOpen}>
+      <Dialog
+        open={saveTemplateOpen}
+        onOpenChange={(open) => {
+          if (!open && savingTemplate) return;
+          setSaveTemplateOpen(open);
+        }}
+      >
         <DialogContent>
           <div className="flex flex-col gap-4">
             <DialogHeader>
@@ -443,6 +501,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
                 id="save-template-name"
                 value={templateName}
                 maxLength={120}
+                disabled={savingTemplate}
                 onChange={(event) => setTemplateName(event.target.value)}
               />
             </div>
@@ -452,11 +511,12 @@ export function PageEditorClient(props: PageEditorClientProps) {
                 id="save-template-description"
                 value={templateDescription}
                 maxLength={500}
+                disabled={savingTemplate}
                 onChange={(event) => setTemplateDescription(event.target.value)}
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={() => setSaveTemplateOpen(false)}>
+              <Button type="button" variant="secondary" disabled={savingTemplate} onClick={() => setSaveTemplateOpen(false)}>
                 {t("cancel")}
               </Button>
               <Button disabled={savingTemplate || !templateName.trim()} onClick={() => void saveAsTemplate()}>
@@ -502,17 +562,58 @@ export function PageEditorClient(props: PageEditorClientProps) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={discardOpen} onOpenChange={setDiscardOpen}>
+      <AlertDialog
+        open={closeConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open && discarding) return;
+          setCloseConfirmOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("closeUnsavedTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("closeUnsavedBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={discarding}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={discarding}
+              onClick={(event) => {
+                event.preventDefault();
+                setCloseConfirmOpen(false);
+                window.clearTimeout(timer.current);
+                router.push(`${base}/${pageId}`);
+              }}
+            >
+              {t("closeAnyway")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={discardOpen}
+        onOpenChange={(open) => {
+          if (!open && discarding) return;
+          setDiscardOpen(open);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("discardTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{t("discardDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={discarding}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => void discardDraft()}
+              disabled={discarding}
+              aria-busy={discarding || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void discardDraft();
+              }}
             >
               {t("discardDraft")}
             </AlertDialogAction>

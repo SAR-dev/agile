@@ -10,7 +10,7 @@ import { IssueKey } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { formatDate } from "@/lib/format/date";
 import { buildPageFilters, toIssueListRow } from "@/lib/issues/page-filters";
-import { countIssues, getByKey, listDeletedIssues, listIssues, listIssuesPage } from "@/lib/issues/read-model";
+import { countIssues, listDeletedIssues, listIssues, listIssuesPage } from "@/lib/issues/read-model";
 import { listSavedFilters } from "@/lib/issues/saved-filters";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listComponents } from "@/lib/projects/components";
@@ -128,9 +128,8 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   }));
   const selectedParam = firstParam(query.selected);
   const parsed = selectedParam ? parseIssueKey(selectedParam) : null;
-  const selectedDetail = parsed
-    ? await getByKey(ctx, workspace.id, formatIssueKey(parsed.projectKey, parsed.number)).catch(() => null)
-    : null;
+  // Format-only validation: the sheet fetches and authorizes the issue itself.
+  const initialSelectedKey = parsed ? formatIssueKey(parsed.projectKey, parsed.number) : null;
 
   return (
     <>
@@ -162,7 +161,8 @@ export default async function IssuesPage({ params, searchParams }: Props) {
           totalIssues={totalIssues}
           initialNextCursor={issuePage.nextCursor}
           initialSort={filters.sort ?? "updated"}
-          selectedDetail={selectedDetail}
+          workspaceSlug={ws}
+          initialSelectedKey={initialSelectedKey}
           people={people}
           sprints={sprintOptions}
           labels={labels.map(({ id, name, color }) => ({ id, name, color }))}

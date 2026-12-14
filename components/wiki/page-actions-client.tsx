@@ -110,6 +110,9 @@ export function PageActionsClient({
   const [ownerOpen, setOwnerOpen] = React.useState(false);
   const [ownerDraft, setOwnerDraft] = React.useState("none");
   const [savingOwner, setSavingOwner] = React.useState(false);
+  const [actionBusy, setActionBusy] = React.useState(false);
+  const [clearOpen, setClearOpen] = React.useState(false);
+  const [watchBusy, setWatchBusy] = React.useState(false);
   const [watching, setWatching] = React.useState(initialWatching);
   const [watchCount, setWatchCount] = React.useState(initialWatchCount);
   const [targetParent, setTargetParent] = React.useState("none");
@@ -168,13 +171,19 @@ export function PageActionsClient({
   };
 
   const duplicatePage = async () => {
-    const result = await duplicatePageAction({ workspaceId, spaceKey, pageId });
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const result = await duplicatePageAction({ workspaceId, spaceKey, pageId });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      toast.success(t("pageDuplicated", { title: result.data.title }));
+      router.push(`${base}/${result.data.id}`);
+    } finally {
+      setActionBusy(false);
     }
-    toast.success(t("pageDuplicated", { title: result.data.title }));
-    router.push(`${base}/${result.data.id}`);
   };
 
   const saveOwner = async () => {
@@ -196,23 +205,36 @@ export function PageActionsClient({
   };
 
   const markVerified = async () => {
-    const result = await verifyPageAction({ workspaceId, spaceKey, pageId });
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const result = await verifyPageAction({ workspaceId, spaceKey, pageId });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      toast.success(t("pageVerified"));
+      router.refresh();
+    } finally {
+      setActionBusy(false);
     }
-    toast.success(t("pageVerified"));
-    router.refresh();
   };
 
   const clearVerification = async () => {
-    const result = await clearPageVerificationAction({ workspaceId, spaceKey, pageId });
-    if (!result.ok) {
-      toast.error(result.error?.message ?? terr("internal"));
-      return;
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const result = await clearPageVerificationAction({ workspaceId, spaceKey, pageId });
+      if (!result.ok) {
+        toast.error(result.error?.message ?? terr("internal"));
+        return;
+      }
+      setClearOpen(false);
+      toast.success(t("verificationCleared"));
+      router.refresh();
+    } finally {
+      setActionBusy(false);
     }
-    toast.success(t("verificationCleared"));
-    router.refresh();
   };
 
   const archiveOrRestore = async () => {
@@ -225,6 +247,7 @@ export function PageActionsClient({
       toast.error(result.error?.message ?? terr("internal"));
       return;
     }
+    setArchiveOpen(false);
     toast.success(archived ? t("pageRestored") : t("pageArchived"));
     router.refresh();
   };
@@ -242,19 +265,24 @@ export function PageActionsClient({
         target="page"
         watching={watching}
         count={watchCount}
+        disabled={watchBusy}
         onToggle={() => {
+          if (watchBusy) return;
           const next = !watching;
+          setWatchBusy(true);
           setWatching(next);
-          void togglePageWatchAction({ workspaceId, spaceKey, pageId }).then((result) => {
-            if (!result.ok) {
-              setWatching(!next);
-              toast.error(result.error.message);
-              return;
-            }
-            setWatching(result.data.watching);
-            setWatchCount(result.data.count);
-            toast.success(result.data.watching ? t("watchingPage") : t("stoppedWatchingPage"));
-          });
+          void togglePageWatchAction({ workspaceId, spaceKey, pageId })
+            .then((result) => {
+              if (!result.ok) {
+                setWatching(!next);
+                toast.error(result.error.message);
+                return;
+              }
+              setWatching(result.data.watching);
+              setWatchCount(result.data.count);
+              toast.success(result.data.watching ? t("watchingPage") : t("stoppedWatchingPage"));
+            })
+            .finally(() => setWatchBusy(false));
         }}
       />
       <Button
@@ -295,7 +323,7 @@ export function PageActionsClient({
             </DropdownMenuItem>
           ) : null}
           {canEdit && !archived ? (
-            <DropdownMenuItem onSelect={() => void duplicatePage()}>
+            <DropdownMenuItem disabled={actionBusy} onSelect={() => void duplicatePage()}>
               <Copy className="size-4" /> {t("duplicatePage")}
             </DropdownMenuItem>
           ) : null}
@@ -315,12 +343,12 @@ export function PageActionsClient({
             </DropdownMenuItem>
           ) : null}
           {canEdit && !archived ? (
-            <DropdownMenuItem onSelect={() => void markVerified()}>
+            <DropdownMenuItem disabled={actionBusy} onSelect={() => void markVerified()}>
               <BadgeCheck className="size-4" /> {t("markVerified")}
             </DropdownMenuItem>
           ) : null}
           {isVerified && canClearVerification ? (
-            <DropdownMenuItem onSelect={() => void clearVerification()}>
+            <DropdownMenuItem disabled={actionBusy} onSelect={() => setClearOpen(true)}>
               <ShieldOff className="size-4" /> {t("clearVerification")}
             </DropdownMenuItem>
           ) : null}
@@ -334,7 +362,13 @@ export function PageActionsClient({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
+      <Dialog
+        open={moveOpen}
+        onOpenChange={(open) => {
+          if (!open && moving) return;
+          setMoveOpen(open);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("movePage")}</DialogTitle>
@@ -342,7 +376,7 @@ export function PageActionsClient({
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium">{t("parent")}</span>
-            <Select value={targetParent} onValueChange={setTargetParent}>
+            <Select value={targetParent} disabled={moving} onValueChange={setTargetParent}>
               <SelectTrigger aria-label={t("targetParentPage")}>
                 <SelectValue />
               </SelectTrigger>
@@ -357,24 +391,35 @@ export function PageActionsClient({
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setMoveOpen(false)}>
+            <Button variant="secondary" disabled={moving} onClick={() => setMoveOpen(false)}>
               {t("cancel")}
             </Button>
-            <Button disabled={moving} onClick={() => void movePage()}>
+            <Button disabled={moving} aria-busy={moving || undefined} onClick={() => void movePage()}>
               {t("movePage")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={restrictOpen} onOpenChange={setRestrictOpen}>
+      <Dialog
+        open={restrictOpen}
+        onOpenChange={(open) => {
+          if (!open && savingRestrictions) return;
+          setRestrictOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("restrictAccess")}</DialogTitle>
             <DialogDescription>{t("restrictDescription")}</DialogDescription>
           </DialogHeader>
           <div className="flex items-center gap-2 text-sm">
-            <Checkbox id="restrict-inherit" checked={inherit} onCheckedChange={(checked) => setInherit(checked === true)} />
+            <Checkbox
+              id="restrict-inherit"
+              disabled={savingRestrictions}
+              checked={inherit}
+              onCheckedChange={(checked) => setInherit(checked === true)}
+            />
             <label htmlFor="restrict-inherit">{t("inheritSpaceAccess")}</label>
           </div>
           {!inherit ? (
@@ -387,6 +432,7 @@ export function PageActionsClient({
                   </div>
                   <Select
                     value={grants[member.id] ?? "none"}
+                    disabled={savingRestrictions}
                     onValueChange={(value) => setGrants((prev) => ({ ...prev, [member.id]: value as "none" | "view" | "edit" }))}
                   >
                     <SelectTrigger className="w-32" aria-label={t("accessFor", { name: member.name })}>
@@ -403,17 +449,23 @@ export function PageActionsClient({
             </div>
           ) : null}
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setRestrictOpen(false)}>
+            <Button variant="secondary" disabled={savingRestrictions} onClick={() => setRestrictOpen(false)}>
               {t("cancel")}
             </Button>
-            <Button disabled={savingRestrictions} onClick={() => void saveRestrictions()}>
+            <Button disabled={savingRestrictions} aria-busy={savingRestrictions || undefined} onClick={() => void saveRestrictions()}>
               {t("saveRestrictions")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={ownerOpen} onOpenChange={setOwnerOpen}>
+      <Dialog
+        open={ownerOpen}
+        onOpenChange={(open) => {
+          if (!open && savingOwner) return;
+          setOwnerOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("setPageOwner")}</DialogTitle>
@@ -421,7 +473,7 @@ export function PageActionsClient({
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium">{t("pageOwner")}</span>
-            <Select value={ownerDraft} onValueChange={setOwnerDraft}>
+            <Select value={ownerDraft} disabled={savingOwner} onValueChange={setOwnerDraft}>
               <SelectTrigger aria-label={t("pageOwner")}>
                 <SelectValue />
               </SelectTrigger>
@@ -436,30 +488,69 @@ export function PageActionsClient({
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="secondary" onClick={() => setOwnerOpen(false)}>
+            <Button variant="secondary" disabled={savingOwner} onClick={() => setOwnerOpen(false)}>
               {t("cancel")}
             </Button>
-            <Button disabled={savingOwner} onClick={() => void saveOwner()}>
+            <Button disabled={savingOwner} aria-busy={savingOwner || undefined} onClick={() => void saveOwner()}>
               {t("saveOwner")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
+      <AlertDialog
+        open={archiveOpen}
+        onOpenChange={(open) => {
+          if (!open && archiving) return;
+          setArchiveOpen(open);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{archived ? t("restoreTitle") : t("archiveTitle")}</AlertDialogTitle>
             <AlertDialogDescription>{archived ? t("restoreBody") : t("archiveBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={archiving}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={archiving}
-              onClick={() => void archiveOrRestore()}
+              aria-busy={archiving || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void archiveOrRestore();
+              }}
             >
               {archived ? t("restore") : t("archive")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={clearOpen}
+        onOpenChange={(open) => {
+          if (!open && actionBusy) return;
+          setClearOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("clearVerificationTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("clearVerificationBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={actionBusy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={actionBusy}
+              aria-busy={actionBusy || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void clearVerification();
+              }}
+            >
+              {t("clearVerification")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

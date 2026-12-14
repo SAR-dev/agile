@@ -1,14 +1,16 @@
 "use client";
 
 import { FileImage, FileText, RotateCcw, X } from "lucide-react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { BLOCKED_EXTENSIONS, MAX_ATTACHMENT_BYTES } from "@/lib/attachments/limits";
+import { BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { startUpload, type UploadParent } from "@/lib/attachments/upload-client";
 import { formatBytes } from "@/lib/format/bytes";
+import { ABSOLUTE_MAX_FILE_SIZE_BYTES } from "@/lib/images/context";
 import { cn } from "@/lib/utils";
 
 export type UploadItem = {
@@ -35,7 +37,10 @@ export function useValidateFile(): (file: File) => string | null {
   const t = useTranslations("uploads");
   return (file: File) => {
     if (file.size === 0) return t("emptyFile", { name: file.name });
-    if (file.size > MAX_ATTACHMENT_BYTES) return t("tooLarge", { name: file.name, limit: Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024) });
+    // Early sanity check only; the per-context limit is enforced by the
+    // server at upload-request time, before any bytes are transferred.
+    if (file.size > ABSOLUTE_MAX_FILE_SIZE_BYTES)
+      return t("tooLarge", { name: file.name, limit: Math.round(ABSOLUTE_MAX_FILE_SIZE_BYTES / 1024 / 1024) });
     const extension = file.name.includes(".") ? (file.name.split(".").pop() ?? "").toLowerCase() : "";
     if (BLOCKED_EXTENSIONS.has(extension)) return t("blockedType", { name: file.name });
     return null;
@@ -170,6 +175,31 @@ export function useUploadQueue(parent: UploadParent | null): UploadQueue {
   };
 }
 
+/** Local preview of an image being uploaded (object URL, released on unmount); other files get an icon. */
+function UploadThumb({ file }: { file: File }) {
+  const isImage = file.type.startsWith("image/");
+  const [url, setUrl] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!isImage) return;
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file, isImage]);
+  const Icon = isImage ? FileImage : FileText;
+  return (
+    <span
+      data-slot="upload-thumb"
+      className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground"
+    >
+      {url ? (
+        <Image src={url} alt="" fill unoptimized sizes="36px" className="object-cover" />
+      ) : (
+        <Icon className="size-4" aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
 type UploadListProps = {
   items: UploadItem[];
   onCancel?: (localId: string) => void;
@@ -186,10 +216,9 @@ export function UploadList({ items, onCancel, onRetry, onRemove, className }: Up
   return (
     <ul data-slot="upload-list" className={cn("flex flex-col gap-2", className)}>
       {items.map((item) => {
-        const Icon = item.file.type.startsWith("image/") ? FileImage : FileText;
         return (
           <li key={item.localId} className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-2">
-            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <UploadThumb file={item.file} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm">{item.file.name}</span>

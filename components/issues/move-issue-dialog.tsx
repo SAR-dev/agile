@@ -29,24 +29,41 @@ export function MoveIssueDialog({
   onMoved: (newKey: string) => void;
 }) {
   const t = useTranslations("issues");
+  const tc = useTranslations("common");
+  const terr = useTranslations("errors");
   const [projects, setProjects] = React.useState<{ key: string; name: string }[]>([]);
   const [target, setTarget] = React.useState(NO_PROJECT);
   const [busy, setBusy] = React.useState(false);
+  const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = React.useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retryNonce is an intentional re-run trigger for the Retry button
   React.useEffect(() => {
     if (!open) return;
     setTarget(NO_PROJECT);
+    setLoading(true);
+    setLoadError(null);
     let cancelled = false;
     void createIssueOptionsAction({ workspaceId, projectKey: currentProjectKey })
       .then((result) => {
-        if (cancelled || !result.ok) return;
+        if (cancelled) return;
+        if (!result.ok) {
+          setLoadError(result.error.message);
+          return;
+        }
         setProjects(result.data.projects.filter((project) => project.key !== currentProjectKey));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setLoadError(terr("unexpected"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [open, workspaceId, currentProjectKey]);
+  }, [open, workspaceId, currentProjectKey, retryNonce, terr]);
 
   const submit = async () => {
     if (target === NO_PROJECT) return;
@@ -64,7 +81,13 @@ export function MoveIssueDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && busy) return;
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("moveToProject")}</DialogTitle>
@@ -72,7 +95,7 @@ export function MoveIssueDialog({
         </DialogHeader>
         <div className="grid gap-1.5">
           <Label htmlFor="move-target-project">{t("moveToProject")}</Label>
-          <Select value={target} onValueChange={setTarget} disabled={busy}>
+          <Select value={target} onValueChange={setTarget} disabled={busy || loading}>
             <SelectTrigger id="move-target-project" className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -84,12 +107,27 @@ export function MoveIssueDialog({
               ))}
             </SelectContent>
           </Select>
+          {loadError ? (
+            <div className="flex items-center justify-between gap-2">
+              <span role="alert" className="text-xs text-destructive">
+                {loadError}
+              </span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setRetryNonce((n) => n + 1)}>
+                {tc("retry")}
+              </Button>
+            </div>
+          ) : null}
         </div>
         <DialogFooter>
           <Button type="button" variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>
             {t("cancel")}
           </Button>
-          <Button type="button" disabled={busy || target === NO_PROJECT} onClick={() => void submit()}>
+          <Button
+            type="button"
+            disabled={busy || loading || loadError !== null || target === NO_PROJECT}
+            aria-busy={busy || undefined}
+            onClick={() => void submit()}
+          >
             {t("moveIssue")}
           </Button>
         </DialogFooter>

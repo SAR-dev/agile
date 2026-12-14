@@ -78,7 +78,7 @@ import { assertCan } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
-const issueViewSchema = z.object({ workspaceId: z.uuid(), key: issueKeySchema });
+const issueViewSchema = z.object({ workspaceId: z.uuid(), key: issueKeySchema, commentId: z.uuid().optional() });
 
 /** Bulk update across selected issues of one project (A5); results are per issue. */
 export async function bulkUpdateIssuesAction(input: unknown): Promise<ActionResult<BulkIssueResult[]>> {
@@ -99,7 +99,7 @@ export async function getIssueViewAction(input: unknown): Promise<ActionResult<I
   return runAction(async () => {
     const data = issueViewSchema.parse(input);
     const ctx = await requireCtx();
-    return getIssueViewData(ctx, data.workspaceId, data.key);
+    return getIssueViewData(ctx, data.workspaceId, data.key, { commentId: data.commentId });
   });
 }
 

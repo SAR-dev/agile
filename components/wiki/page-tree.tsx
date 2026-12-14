@@ -25,6 +25,8 @@ type PageTreeProps = {
   onSelect?: (id: string) => void;
   onAddPage?: (parentId?: string) => void;
   onMove?: (dragId: string, targetId: string, position: DropPosition) => void;
+  /** True while an add/move request is in flight: drag and add controls disable. */
+  busy?: boolean;
   className?: string;
 };
 
@@ -52,6 +54,7 @@ type BranchProps = {
   onDragLeave: (id: string) => void;
   onDragEnd: () => void;
   onDrop: (targetId: string, position: DropPosition) => void;
+  busy?: boolean;
 };
 
 function Branch(props: BranchProps) {
@@ -90,7 +93,7 @@ function Branch(props: BranchProps) {
         )}
         <button
           type="button"
-          draggable
+          draggable={!props.busy}
           onDragStart={(event) => {
             event.dataTransfer.setData("text/plain", node.id);
             event.dataTransfer.effectAllowed = "move";
@@ -126,6 +129,7 @@ function Branch(props: BranchProps) {
         </button>
         <button
           type="button"
+          disabled={props.busy}
           aria-label={t("addPageUnder", { title: node.title })}
           onClick={() => props.onAddPage?.(node.id)}
           className="flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
@@ -144,7 +148,7 @@ function Branch(props: BranchProps) {
   );
 }
 
-export function PageTree({ nodes, activeId, onSelect, onAddPage, onMove, className }: PageTreeProps) {
+export function PageTree({ nodes, activeId, onSelect, onAddPage, onMove, busy, className }: PageTreeProps) {
   const t = useTranslations("wiki");
   const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(() => new Set(nodes.map((node) => node.id)));
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
@@ -167,7 +171,12 @@ export function PageTree({ nodes, activeId, onSelect, onAddPage, onMove, classNa
   };
 
   return (
-    <nav data-slot="page-tree" aria-label={t("pageTreeAria")} className={cn("flex flex-col gap-1", className)}>
+    <nav
+      data-slot="page-tree"
+      aria-label={t("pageTreeAria")}
+      aria-busy={busy || undefined}
+      className={cn("flex flex-col gap-1", busy && "opacity-60", className)}
+    >
       <ul className="flex flex-col gap-0.5">
         {nodes.map((node) => (
           <Branch
@@ -190,10 +199,18 @@ export function PageTree({ nodes, activeId, onSelect, onAddPage, onMove, classNa
               setDropTarget(null);
             }}
             onDrop={handleDrop}
+            busy={busy}
           />
         ))}
       </ul>
-      <Button variant="ghost" size="sm" className="justify-start" onClick={() => onAddPage?.()}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="justify-start"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        onClick={() => onAddPage?.()}
+      >
         <Plus className="size-4" /> {t("newPage")}
       </Button>
     </nav>

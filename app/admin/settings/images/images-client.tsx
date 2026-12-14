@@ -9,8 +9,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { focusFirstInvalidField } from "@/lib/client/use-action-feedback";
 import { formatBytes } from "@/lib/format/bytes";
-import { UPLOAD_CONTEXTS, type UploadContext } from "@/lib/images/context";
+import { resolveUploadLimits, UPLOAD_CONTEXTS, type UploadContext } from "@/lib/images/context";
 import type { ContextImagePolicy, ImageProcessingSettings } from "@/lib/images/policy";
 import { useAdminAction } from "../../use-admin-action";
 
@@ -51,9 +52,15 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
   const [testPreviewUrl, setTestPreviewUrl] = React.useState<string | null>(null);
   const [testResult, setTestResult] = React.useState<TestResult | null>(null);
   const [testPending, setTestPending] = React.useState(false);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
 
   const patch = (context: UploadContext, partial: Partial<ContextImagePolicy>) => {
     setContexts((prev) => ({ ...prev, [context]: { ...prev[context], ...partial } }));
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      for (const field of Object.keys(partial)) delete next[`contexts.${context}.${field}`];
+      return next;
+    });
   };
 
   const copyFrom = (target: UploadContext, source: string) => {
@@ -79,12 +86,12 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
       const response = await fetch("/api/admin/image-test", { method: "POST", body: form });
       const body = (await response.json()) as { ok: boolean; data?: TestResult; error?: { message: string } };
       if (!body.ok || !body.data) {
-        toast.error(body.error?.message ?? "The test image could not be processed");
+        toast.error(body.error?.message ?? t("imageTestFailed"));
         return;
       }
       setTestResult(body.data);
     } catch {
-      toast.error("The test image could not be processed");
+      toast.error(t("imageTestFailed"));
     } finally {
       setTestPending(false);
     }
@@ -104,20 +111,97 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
     field: "quality" | "maxLongEdge" | "thumbnailWidth" | "thumbnailQuality",
     label: string,
     disabled = false,
-  ) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`img-${context}-${field}`} className="text-xs font-medium">
-        {label}
-      </Label>
-      <Input
-        id={`img-${context}-${field}`}
-        type="number"
-        disabled={disabled || pending}
-        value={contexts[context][field] ?? 0}
-        onChange={(event) => patch(context, { [field]: numberValue(event.target.value) })}
-      />
-    </div>
-  );
+  ) => {
+    const error = fieldErrors[`contexts.${context}.${field}`];
+    const inputId = `img-${context}-${field}`;
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={inputId} className="text-xs font-medium">
+          {label}
+        </Label>
+        <Input
+          id={inputId}
+          type="number"
+          disabled={disabled || pending}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          value={contexts[context][field] ?? 0}
+          onChange={(event) => patch(context, { [field]: numberValue(event.target.value) })}
+        />
+        {error ? (
+          <p id={`${inputId}-error`} role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
+
+  // Upload-limit fields: always active (they apply regardless of the image
+  // processing preset), stored on the same per-context policy.
+  const limitError = (context: UploadContext, field: string) => {
+    const error = fieldErrors[`contexts.${context}.${field}`];
+    const inputId = `img-${context}-${field}`;
+    return error ? (
+      <p id={`${inputId}-error`} role="alert" className="text-xs text-destructive">
+        {error}
+      </p>
+    ) : null;
+  };
+
+  const uploadSizeField = (context: UploadContext) => {
+    const policy = contexts[context];
+    const limits = resolveUploadLimits(context, policy);
+    const inputId = `img-${context}-maxFileSizeBytes`;
+    const error = fieldErrors[`contexts.${context}.maxFileSizeBytes`];
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={inputId} className="text-xs font-medium">
+          {t("maxFileSizeMb")}
+        </Label>
+        <Input
+          id={inputId}
+          type="number"
+          step="0.25"
+          min="0"
+          disabled={pending}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          value={Math.round((limits.maxFileSizeBytes / (1024 * 1024)) * 100) / 100}
+          onChange={(event) => {
+            const mb = Number.parseFloat(event.target.value);
+            patch(context, { maxFileSizeBytes: Number.isFinite(mb) ? Math.round(mb * 1024 * 1024) : 0 });
+          }}
+        />
+        {limitError(context, "maxFileSizeBytes")}
+      </div>
+    );
+  };
+
+  const uploadCountField = (context: UploadContext) => {
+    const policy = contexts[context];
+    const limits = resolveUploadLimits(context, policy);
+    const inputId = `img-${context}-maxFiles`;
+    const error = fieldErrors[`contexts.${context}.maxFiles`];
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={inputId} className="text-xs font-medium">
+          {t("maxFilesPerTarget")}
+        </Label>
+        <Input
+          id={inputId}
+          type="number"
+          min="0"
+          disabled={pending}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          value={limits.maxFiles}
+          onChange={(event) => patch(context, { maxFiles: numberValue(event.target.value) })}
+        />
+        {limitError(context, "maxFiles")}
+      </div>
+    );
+  };
 
   const checkField = (
     context: UploadContext,
@@ -144,7 +228,22 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
         className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
-          run(() => adminSetImageSettingsAction({ contexts }), t("imageSettingsSaved"));
+          setFieldErrors({});
+          run(
+            () => adminSetImageSettingsAction({ contexts }),
+            t("imageSettingsSaved"),
+            undefined,
+            (error) => {
+              if (!error.fields) return;
+              setFieldErrors(error.fields);
+              const ids: Record<string, string> = {};
+              for (const field of Object.keys(error.fields)) {
+                const parts = field.split(".");
+                if (parts.length === 3 && parts[0] === "contexts") ids[field] = `img-${parts[1]}-${parts[2]}`;
+              }
+              setTimeout(() => focusFirstInvalidField(error.fields ?? {}, ids), 0);
+            },
+          );
         }}
       >
         {UPLOAD_CONTEXTS.map((context) => {
@@ -290,6 +389,11 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                 {numberField(context, "thumbnailQuality", t("thumbnailQuality"))}
               </div>
 
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {uploadSizeField(context)}
+                {context !== "project_icon" ? uploadCountField(context) : null}
+              </div>
+
               <div className="flex flex-wrap gap-x-6 gap-y-2">
                 {checkField(context, "stripMetadata", t("stripMetadata"), !isCustom)}
                 {checkField(context, "keepIfSmaller", t("keepIfSmaller"), !isCustom)}
@@ -318,7 +422,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
             <Label htmlFor="img-test-context" className="text-xs font-medium">
               {t("testContext")}
             </Label>
-            <Select value={testContext} onValueChange={(value) => setTestContext(value as UploadContext)}>
+            <Select value={testContext} disabled={testPending} onValueChange={(value) => setTestContext(value as UploadContext)}>
               <SelectTrigger id="img-test-context" className="w-56">
                 <SelectValue />
               </SelectTrigger>
@@ -338,6 +442,7 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
             <Input
               id="img-test-file"
               type="file"
+              disabled={testPending}
               accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
               onChange={(event) => onTestFile(event.target.files?.[0] ?? null)}
             />

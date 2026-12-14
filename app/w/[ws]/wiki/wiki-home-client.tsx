@@ -31,6 +31,7 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
   const router = useRouter();
   const t = useTranslations("wikiHome");
   const nav = useTranslations("nav");
+  const terr = useTranslations("errors");
   const [stars, setStars] = React.useState<ReadonlySet<string>>(
     () => new Set(spaces.filter((space) => space.starred).map((space) => space.id)),
   );
@@ -39,19 +40,24 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
   const toggleStar = async (space: SpaceItem) => {
     if (pending) return;
     setPending(true);
-    const result = await toggleStarAction({ workspaceId, targetType: "space", targetId: space.id });
-    setPending(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await toggleStarAction({ workspaceId, targetType: "space", targetId: space.id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setStars((current) => {
+        const next = new Set(current);
+        if (result.data.starred) next.add(space.id);
+        else next.delete(space.id);
+        return next;
+      });
+      toast.success(result.data.starred ? t("starredToast", { name: space.name }) : t("unstarredToast", { name: space.name }));
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setPending(false);
     }
-    setStars((current) => {
-      const next = new Set(current);
-      if (result.data.starred) next.add(space.id);
-      else next.delete(space.id);
-      return next;
-    });
-    toast.success(result.data.starred ? t("starredToast", { name: space.name }) : t("unstarredToast", { name: space.name }));
   };
 
   const openSpace = (spaceKey: string) => router.push(`/w/${workspaceSlug}/wiki/${spaceKey}`);
@@ -89,9 +95,11 @@ export function WikiHomeClient({ workspaceSlug, workspaceId, spaces, pages, draf
                 />
                 <button
                   type="button"
+                  disabled={pending}
+                  aria-busy={pending || undefined}
                   aria-label={stars.has(space.id) ? t("unstar", { name: space.name }) : t("star", { name: space.name })}
                   aria-pressed={stars.has(space.id)}
-                  onClick={() => toggleStar(space)}
+                  onClick={() => void toggleStar(space)}
                   className="absolute top-3 right-11 flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <Star className={cn("size-4", stars.has(space.id) && "fill-current text-primary")} />

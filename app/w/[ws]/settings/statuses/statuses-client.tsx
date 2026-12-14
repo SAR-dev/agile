@@ -3,7 +3,6 @@
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 import {
   archiveStatusAction,
   createStatusAction,
@@ -16,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { ActionResult } from "@/lib/action-result";
+import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import { cn } from "@/lib/utils";
 import type { StatusCategory, StatusColor, StatusView } from "@/lib/workspaces/statuses";
 
@@ -35,7 +36,7 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   const [name, setName] = React.useState("");
   const [category, setCategory] = React.useState<StatusCategory>("todo");
   const [color, setColor] = React.useState<StatusColor>("todo");
-  const [busy, setBusy] = React.useState(false);
+  const { pending: busy, run: runAction } = useActionFeedback();
 
   React.useEffect(() => setRows(initial), [initial]);
 
@@ -45,35 +46,24 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
 
   const replace = (updated: StatusView) => setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
 
-  const run = async (work: () => Promise<{ ok: boolean; error?: { message: string } }>, message: string) => {
-    setBusy(true);
-    const result = await work();
-    setBusy(false);
-    if (!result.ok) {
-      toast.error(result.error?.message ?? "");
-      return false;
-    }
-    toast.success(message);
-    return true;
-  };
+  // Boolean adapter over the shared feedback runner: `pending` drives
+  // `busy`, returned and thrown failures toast, success toasts `message`.
+  const run = async <T,>(work: () => Promise<ActionResult<T>>, message: string): Promise<boolean> =>
+    (await runAction(work, { success: message })).ok;
 
   const create = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const result = await createStatusAction({ slug, name: trimmed, category, color });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
-    }
+    if (!trimmed || busy) return;
+    const result = await runAction(() => createStatusAction({ slug, name: trimmed, category, color }), { success: t("statusCreated") });
+    if (!result.ok) return;
     setRows((prev) => [...prev.filter((row) => !row.archived), result.data, ...prev.filter((row) => row.archived)]);
     setName("");
-    toast.success(t("statusCreated"));
   };
 
-  const saveField = (row: StatusView, patch: { name?: string; category?: StatusCategory; color?: StatusColor }) => {
-    void run(() => updateStatusAction({ slug, statusId: row.id, ...patch }), t("statusSaved")).then((ok) => {
-      if (ok) replace({ ...row, ...patch });
-    });
+  const saveField = async (row: StatusView, patch: { name?: string; category?: StatusCategory; color?: StatusColor }): Promise<boolean> => {
+    const ok = await run(() => updateStatusAction({ slug, statusId: row.id, ...patch }), t("statusSaved"));
+    if (ok) replace({ ...row, ...patch });
+    return ok;
   };
 
   const move = (index: number, direction: -1 | 1) => {
@@ -109,9 +99,13 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
         defaultValue={row.name}
         disabled={!canManage || busy || row.archived}
         className="h-8 w-44"
-        onBlur={(event) => {
-          const value = event.target.value.trim();
-          if (value && value !== row.name) saveField(row, { name: value });
+        onBlur={async (event) => {
+          const input = event.currentTarget;
+          const value = input.value.trim();
+          if (value && value !== row.name) {
+            const saved = await saveField(row, { name: value });
+            if (!saved) input.value = row.name;
+          }
         }}
       />
       <Select

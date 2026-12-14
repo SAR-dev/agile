@@ -10,6 +10,16 @@ import { deleteSavedFilterAction, saveSavedFilterAction } from "@/app/actions/is
 import { searchIssuesPageAction } from "@/app/actions/search";
 import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { PageHeader } from "@/components/shell/page-header";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -146,9 +156,13 @@ export function SearchClient({
   const t = useTranslations("search");
   const te = useTranslations("enums");
   const tb = useTranslations("boardPage");
+  const terr = useTranslations("errors");
   const [saveViewOpen, setSaveViewOpen] = useState(false);
   const [saveViewName, setSaveViewName] = useState("");
   const [savingView, setSavingView] = useState(false);
+  const [saveViewError, setSaveViewError] = useState<string | null>(null);
+  const [deleteViewTarget, setDeleteViewTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deletingViewId, setDeletingViewId] = useState<string | null>(null);
   const [activeViewId, setActiveViewId] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("all");
   const typeOptions: Option[] = [
@@ -180,17 +194,22 @@ export function SearchClient({
   async function loadMoreIssues() {
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
-    const result = await searchIssuesPageAction({ ws, q, filters, sort, cursor });
-    setLoadingMore(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    try {
+      const result = await searchIssuesPageAction({ ws, q, filters, sort, cursor });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setExtraIssues((prev) => [
+        ...prev,
+        ...result.data.issues.filter((issue) => ![...issueResults, ...prev].some((known) => known.id === issue.id)),
+      ]);
+      setCursor(result.data.nextIssueCursor);
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setLoadingMore(false);
     }
-    setExtraIssues((prev) => [
-      ...prev,
-      ...result.data.issues.filter((issue) => ![...issueResults, ...prev].some((known) => known.id === issue.id)),
-    ]);
-    setCursor(result.data.nextIssueCursor);
   }
 
   const applySavedView = (id: string) => {
@@ -208,39 +227,60 @@ export function SearchClient({
   };
 
   const saveCurrentView = async () => {
+    if (savingView) return;
     setSavingView(true);
-    const result = await saveSavedFilterAction({
-      workspaceId,
-      name: saveViewName.trim(),
-      shared: false,
-      query: {
-        version: 2,
-        params: {
-          ...(q ? { q } : {}),
-          ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
-          ...(sort !== "relevance" ? { sort } : {}),
+    setSaveViewError(null);
+    try {
+      const result = await saveSavedFilterAction({
+        workspaceId,
+        name: saveViewName.trim(),
+        shared: false,
+        query: {
+          version: 2,
+          params: {
+            ...(q ? { q } : {}),
+            ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
+            ...(sort !== "relevance" ? { sort } : {}),
+          },
         },
-      },
-    });
-    setSavingView(false);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+      });
+      if (!result.ok) {
+        if (result.error.fields?.name) {
+          setSaveViewError(result.error.fields.name);
+          setTimeout(() => document.getElementById("search-view-name")?.focus(), 0);
+        }
+        toast.error(result.error.message);
+        return;
+      }
+      setSaveViewOpen(false);
+      setSaveViewName("");
+      toast.success(tb("viewSaved"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setSavingView(false);
     }
-    setSaveViewOpen(false);
-    setSaveViewName("");
-    toast.success(tb("viewSaved"));
-    router.refresh();
   };
 
   const deleteView = async (id: string) => {
-    const result = await deleteSavedFilterAction({ workspaceId, id });
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    if (deletingViewId) return;
+    setDeletingViewId(id);
+    try {
+      const result = await deleteSavedFilterAction({ workspaceId, id });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setDeleteViewTarget(null);
+      if (activeViewId === id) setActiveViewId(undefined);
+      toast.success(tb("viewDeleted"));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setDeletingViewId(null);
     }
-    if (activeViewId === id) setActiveViewId(undefined);
-    router.refresh();
   };
 
   function navigate(nextQuery: string, nextFilters: Filters, nextSort: string = sort) {
@@ -300,7 +340,7 @@ export function SearchClient({
           activeId={activeViewId}
           onSelect={applySavedView}
           onSaveCurrent={() => setSaveViewOpen(true)}
-          onDelete={(id) => void deleteView(id)}
+          onDelete={(id) => setDeleteViewTarget(savedViews.find((view) => view.id === id) ?? { id, name: "" })}
         />
       </div>
 
@@ -380,7 +420,14 @@ export function SearchClient({
           </TabsContent>
         ))}
       </Tabs>
-      <Dialog open={saveViewOpen} onOpenChange={setSaveViewOpen}>
+      <Dialog
+        open={saveViewOpen}
+        onOpenChange={(open) => {
+          if (!open && savingView) return;
+          setSaveViewOpen(open);
+          if (!open) setSaveViewError(null);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
@@ -388,7 +435,20 @@ export function SearchClient({
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="search-view-name">{tb("viewName")}</Label>
-            <Input id="search-view-name" value={saveViewName} maxLength={80} onChange={(event) => setSaveViewName(event.target.value)} />
+            <Input
+              id="search-view-name"
+              value={saveViewName}
+              maxLength={80}
+              disabled={savingView}
+              aria-invalid={saveViewError ? true : undefined}
+              aria-describedby={saveViewError ? "search-view-name-error" : undefined}
+              onChange={(event) => setSaveViewName(event.target.value)}
+            />
+            {saveViewError ? (
+              <p id="search-view-name-error" role="alert" className="text-xs text-destructive">
+                {saveViewError}
+              </p>
+            ) : null}
           </div>
           <DialogFooter>
             <Button type="button" disabled={savingView || !saveViewName.trim()} onClick={() => void saveCurrentView()}>
@@ -397,6 +457,34 @@ export function SearchClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog
+        open={deleteViewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && deletingViewId) return;
+          if (!open) setDeleteViewTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tb("deleteViewTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{tb("deleteViewBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingViewId !== null}>{tb("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deletingViewId !== null}
+              aria-busy={deletingViewId !== null || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deleteViewTarget) void deleteView(deleteViewTarget.id);
+              }}
+            >
+              {tb("deleteViewTitle")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

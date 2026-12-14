@@ -29,8 +29,11 @@ export const PROJECT_ICON_PRESETS = [
 
 export type ProjectIconPreset = (typeof PROJECT_ICON_PRESETS)[number];
 
-/** Its own cap, independent of the workspace attachment quota. No SVG: it can carry script. */
+/** Default cap when no admin limit is stored; independent of the workspace attachment quota. No SVG: it can carry script. */
 export const MAX_PROJECT_ICON_BYTES = 256 * 1024;
+
+/** Absolute sanity ceiling for the request schema; the effective limit is the admin-configured project_icon context limit. */
+export const MAX_PROJECT_ICON_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export const PROJECT_ICON_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" } as const;
 

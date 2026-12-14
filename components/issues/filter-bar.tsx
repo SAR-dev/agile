@@ -3,6 +3,7 @@
 import { ArrowDownUp, Bookmark, Columns3, Rows3, Search, Share2, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -45,12 +46,12 @@ type FilterBarProps = {
   onApplySaved?: (id: string) => void;
   /** The user's server-saved filters for this list (Phase 0: persisted per user+project). */
   storedFilters?: StoredFilter[];
-  /** Persist a newly saved filter; the parent keeps `storedFilters` in sync. */
-  onSaveStoredFilter?: (filter: StoredFilter) => void;
+  /** Persist a newly saved filter; return false to keep the dialog open (parent keeps `storedFilters` in sync). */
+  onSaveStoredFilter?: (filter: StoredFilter) => unknown;
   /** Share/unshare an own saved filter with the workspace (Phase 5). */
-  onToggleStoredShared?: (filter: StoredFilter, shared: boolean) => void;
+  onToggleStoredShared?: (filter: StoredFilter, shared: boolean) => unknown;
   /** Delete an own saved filter. */
-  onDeleteStored?: (filter: StoredFilter) => void;
+  onDeleteStored?: (filter: StoredFilter) => unknown;
   className?: string;
 };
 
@@ -125,9 +126,27 @@ function FilterBar(props: FilterBarProps) {
     setSavedMenuOpen(false);
   };
 
-  const saveCurrent = () => {
+  const [savePending, setSavePending] = React.useState(false);
+  const [busyFilterIds, setBusyFilterIds] = React.useState<ReadonlySet<string>>(new Set());
+  const saveNameRef = React.useRef<HTMLInputElement>(null);
+
+  const runFilterAction = async (id: string, action: () => unknown) => {
+    if (busyFilterIds.has(id)) return;
+    setBusyFilterIds((prev) => new Set(prev).add(id));
+    try {
+      await action();
+    } finally {
+      setBusyFilterIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  const saveCurrent = async () => {
     const label = saveName.trim();
-    if (!label) return;
+    if (!label || savePending) return;
     const next: StoredFilter = {
       id: `stored:${Date.now().toString(36)}`,
       label,
@@ -140,10 +159,22 @@ function FilterBar(props: FilterBarProps) {
     };
     const merged = [...stored.filter((item) => !(item.mine !== false && item.label === label)), next];
     setStored(merged);
-    props.onSaveStoredFilter?.(next);
-    setSaveName("");
-    setSaveShared(false);
-    setSaveOpen(false);
+    setSavePending(true);
+    try {
+      const saved = (await props.onSaveStoredFilter?.(next)) ?? true;
+      if (saved === false) {
+        // Roll back the optimistic row, keep the dialog and typed name.
+        setStored((prev) => prev.filter((item) => item.id !== next.id));
+        setTimeout(() => saveNameRef.current?.focus(), 0);
+        return;
+      }
+      setSaveName("");
+      setSaveShared(false);
+      setSaveOpen(false);
+      if (props.onSaveStoredFilter) toast.success(t("filterSavedToast"));
+    } finally {
+      setSavePending(false);
+    }
   };
 
   return (
@@ -275,9 +306,11 @@ function FilterBar(props: FilterBarProps) {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      disabled={busyFilterIds.has(filter.id) || filter.id.startsWith("stored:")}
+                      aria-busy={busyFilterIds.has(filter.id) || undefined}
                       aria-label={filter.shared ? t("filterUnshare") : t("filterShare")}
                       title={filter.shared ? t("filterUnshare") : t("filterShare")}
-                      onClick={() => props.onToggleStoredShared?.(filter, !filter.shared)}
+                      onClick={() => void runFilterAction(filter.id, () => props.onToggleStoredShared?.(filter, !filter.shared))}
                     >
                       <Share2 className="size-4" />
                     </Button>
@@ -285,9 +318,11 @@ function FilterBar(props: FilterBarProps) {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      disabled={busyFilterIds.has(filter.id) || filter.id.startsWith("stored:")}
+                      aria-busy={busyFilterIds.has(filter.id) || undefined}
                       aria-label={t("filterDeleteSaved")}
                       title={t("filterDeleteSaved")}
-                      onClick={() => props.onDeleteStored?.(filter)}
+                      onClick={() => void runFilterAction(filter.id, () => props.onDeleteStored?.(filter))}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -300,30 +335,48 @@ function FilterBar(props: FilterBarProps) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
+      <Dialog
+        open={saveOpen}
+        onOpenChange={(open) => {
+          if (!open && savePending) return;
+          setSaveOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t("filterSaveTitle")}</DialogTitle>
             <DialogDescription>{t("filterSaveDescription")}</DialogDescription>
           </DialogHeader>
           <Label htmlFor="filter-save-shared" className="flex items-center gap-2 text-sm font-normal">
-            <Checkbox id="filter-save-shared" checked={saveShared} onCheckedChange={(checked) => setSaveShared(checked === true)} />
+            <Checkbox
+              id="filter-save-shared"
+              disabled={savePending}
+              checked={saveShared}
+              onCheckedChange={(checked) => setSaveShared(checked === true)}
+            />
             {t("filterShareWithWorkspace")}
           </Label>
           <Input
+            ref={saveNameRef}
             aria-label={t("filterNameAria")}
             placeholder={t("filterNamePlaceholder")}
             value={saveName}
+            disabled={savePending}
             onChange={(event) => setSaveName(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") saveCurrent();
+              if (event.key === "Enter") void saveCurrent();
             }}
           />
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setSaveOpen(false)}>
+            <Button type="button" variant="secondary" disabled={savePending} onClick={() => setSaveOpen(false)}>
               {t("cancel")}
             </Button>
-            <Button type="button" onClick={saveCurrent} disabled={!saveName.trim()}>
+            <Button
+              type="button"
+              onClick={() => void saveCurrent()}
+              disabled={savePending || !saveName.trim()}
+              aria-busy={savePending || undefined}
+            >
               {t("save")}
             </Button>
           </DialogFooter>

@@ -6,13 +6,14 @@ import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { DEFAULT_IMAGE_POLICY, getImagePolicy, resolveContextPolicy } from "@/lib/images/policy";
+import { resolveUploadLimits } from "@/lib/images/context";
+import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimits, resolveContextPolicy } from "@/lib/images/policy";
 import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
 import { now } from "@/lib/time";
-import { MAX_PROJECT_ICON_BYTES, PROJECT_ICON_TYPES, type ProjectIconMime, type ProjectIconPreset } from "./icons";
+import { PROJECT_ICON_TYPES, type ProjectIconMime, type ProjectIconPreset } from "./icons";
 import { getScoped } from "./service";
 
 const UPLOAD_TTL = 600;
@@ -59,7 +60,8 @@ export async function requestIconUpload(
   const project = await editableProject(ctx, workspaceId, key);
   const extension = PROJECT_ICON_TYPES[input.mimeType];
   if (!extension) throw new ValidationError({ key: "projectIconType" });
-  if (input.sizeBytes < 1 || input.sizeBytes > MAX_PROJECT_ICON_BYTES) throw new ValidationError({ key: "projectIconSize" });
+  const iconLimits = await getUploadLimits("project_icon").catch(() => resolveUploadLimits("project_icon", null));
+  if (input.sizeBytes < 1 || input.sizeBytes > iconLimits.maxFileSizeBytes) throw new ValidationError({ key: "projectIconSize" });
   const storageKey = `${prefixFor(workspaceId, project.id)}${randomUUID()}.${extension}`;
   const uploadUrl = await presignPut(storageKey, input.mimeType, input.sizeBytes, UPLOAD_TTL);
   return { storageKey, uploadUrl, contentType: input.mimeType };
@@ -80,7 +82,8 @@ export async function confirmIconUpload(ctx: Ctx, workspaceId: string, key: stri
 
   const head = await headObject(storageKey);
   if (!head) throw new ValidationError({ key: "projectIconMissing" });
-  if (head.contentLength > MAX_PROJECT_ICON_BYTES) {
+  const iconLimits = await getUploadLimits("project_icon").catch(() => resolveUploadLimits("project_icon", null));
+  if (head.contentLength > iconLimits.maxFileSizeBytes) {
     await discard(storageKey);
     throw new ValidationError({ key: "projectIconSize" });
   }

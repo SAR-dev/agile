@@ -15,6 +15,7 @@ function LoginForm({ notice, next }: { notice?: string; next?: string | null }) 
   const [email, setEmail] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
+  const emailRef = React.useRef<HTMLInputElement>(null);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -26,6 +27,8 @@ function LoginForm({ notice, next }: { notice?: string; next?: string | null }) 
     if (!result.ok) {
       setPending(false);
       setMessage(result.error.code === "rate_limited" ? t("codeRateLimited") : t("codeSendFailed"));
+      // Re-enabled after this render; move focus back to the field.
+      setTimeout(() => emailRef.current?.focus(), 0);
       return;
     }
     // Success is silent: the code page is the feedback, and showing whether an
@@ -37,7 +40,7 @@ function LoginForm({ notice, next }: { notice?: string; next?: string | null }) 
   return (
     <form className="flex flex-col gap-3" onSubmit={submit}>
       {message ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p id="login-email-error" role="alert" className="text-xs text-destructive">
           {message}
         </p>
       ) : notice ? (
@@ -49,14 +52,20 @@ function LoginForm({ notice, next }: { notice?: string; next?: string | null }) 
         <Label htmlFor="login-email">{t("email")}</Label>
         <Input
           id="login-email"
+          ref={emailRef}
           name="email"
           type="email"
           placeholder={t("emailPlaceholder")}
           autoComplete="email"
           required
           disabled={pending}
+          aria-invalid={message ? true : undefined}
+          aria-describedby={message ? "login-email-error" : undefined}
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            if (message) setMessage(null);
+          }}
         />
       </div>
       <Button type="submit" className="w-full" disabled={pending}>

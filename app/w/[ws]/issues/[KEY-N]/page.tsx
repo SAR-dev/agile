@@ -6,7 +6,10 @@ import { getCtx } from "@/lib/permissions/ctx";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 
-type Props = { params: Promise<{ ws: string; "KEY-N": string }> };
+type Props = {
+  params: Promise<{ ws: string; "KEY-N": string }>;
+  searchParams: Promise<{ comment?: string | string[] }>;
+};
 
 export const instant = false;
 
@@ -15,8 +18,11 @@ export const instant = false;
  * `getIssueViewData` and hand the result to the same `IssueView`, so the two
  * containers cannot drift apart.
  */
-export default async function IssuePage({ params }: Props) {
+export default async function IssuePage({ params, searchParams }: Props) {
   const { ws, "KEY-N": keyParam } = await params;
+  const { comment } = await searchParams;
+  const commentId =
+    typeof comment === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(comment) ? comment : undefined;
   const parsed = parseIssueKey(keyParam);
   if (!parsed) notFound();
   const ctx = await getCtx();
@@ -24,7 +30,7 @@ export default async function IssuePage({ params }: Props) {
 
   const key = formatIssueKey(parsed.projectKey, parsed.number);
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
-  const data = await getIssueViewData(ctx, workspace.id, key).catch(() => notFound());
+  const data = await getIssueViewData(ctx, workspace.id, key, { commentId }).catch(() => notFound());
 
   return (
     <>
@@ -45,6 +51,7 @@ export default async function IssuePage({ params }: Props) {
           mentionedIn={data.mentionedIn}
           worklogs={data.worklogs}
           customActions={data.customActions}
+          reactionEmojis={data.reactionEmojis}
           devLinks={data.devLinks}
           statuses={data.statuses}
           types={data.types}
