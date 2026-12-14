@@ -34,6 +34,8 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
   const [apiKey, setApiKey] = React.useState("");
   const [clearApiKey, setClearApiKey] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
+  const [removeOpen, setRemoveOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const configured = view.baseUrl !== null;
   const dirty = baseUrl !== (view.baseUrl ?? "") || model !== (view.model ?? "") || apiKey.trim() !== "" || clearApiKey;
@@ -46,13 +48,20 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     setClearApiKey(false);
   };
 
+  const focusField = (id: string) => setTimeout(() => document.getElementById(id)?.focus(), 0);
+
   const save = async () => {
+    if (pending) return;
     if (!baseUrl.trim()) {
-      setError(t("baseUrlRequired"));
+      setFieldErrors({ baseUrl: t("baseUrlRequired") });
+      setError(null);
+      focusField("ai-base-url");
       return;
     }
     if (!model.trim()) {
-      setError(t("modelRequired"));
+      setFieldErrors({ model: t("modelRequired") });
+      setError(null);
+      focusField("ai-model");
       return;
     }
     setPending(true);
@@ -66,15 +75,25 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
     });
     setPending(false);
     if (!result.ok) {
-      setError(result.error.message);
+      const fields = result.error.fields ?? {};
+      setFieldErrors(fields);
+      if (Object.keys(fields).length === 0) {
+        setError(result.error.message);
+      } else {
+        setError(null);
+        const first = fields.baseUrl ? "ai-base-url" : fields.model ? "ai-model" : "ai-api-key";
+        focusField(first);
+      }
       return;
     }
     setError(null);
+    setFieldErrors({});
     apply(result.data);
     toast.success(t("saved"));
   };
 
   const test = async () => {
+    if (pending) return;
     setPending(true);
     const result = await testAiConnectionAction({ slug });
     setPending(false);
@@ -86,6 +105,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
   };
 
   const toggle = async (enabled: boolean) => {
+    if (pending) return;
     setPending(true);
     const result = await setAiEnabledAction({ slug, enabled });
     setPending(false);
@@ -97,6 +117,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
   };
 
   const remove = async () => {
+    if (pending) return;
     setPending(true);
     const result = await removeAiSettingsAction({ slug });
     setPending(false);
@@ -104,6 +125,7 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
       toast.error(result.error.message);
       return;
     }
+    setRemoveOpen(false);
     apply(EMPTY);
     toast.success(t("removed"));
   };
@@ -128,14 +150,20 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             value={baseUrl}
             readOnly={!canManage}
             disabled={pending}
+            aria-invalid={fieldErrors.baseUrl ? true : undefined}
+            aria-describedby={fieldErrors.baseUrl ? "ai-base-url-error" : undefined}
             placeholder={t("baseUrlPlaceholder")}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => {
               setBaseUrl(event.target.value);
               setError(null);
+              setFieldErrors((prev) => ({ ...prev, baseUrl: "" }));
             }}
           />
+          <p id="ai-base-url-error" role={fieldErrors.baseUrl ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+            {fieldErrors.baseUrl ?? ""}
+          </p>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ai-model">{t("model")}</Label>
@@ -144,14 +172,20 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             value={model}
             readOnly={!canManage}
             disabled={pending}
+            aria-invalid={fieldErrors.model ? true : undefined}
+            aria-describedby={fieldErrors.model ? "ai-model-error" : undefined}
             placeholder={t("modelPlaceholder")}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => {
               setModel(event.target.value);
               setError(null);
+              setFieldErrors((prev) => ({ ...prev, model: "" }));
             }}
           />
+          <p id="ai-model-error" role={fieldErrors.model ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+            {fieldErrors.model ?? ""}
+          </p>
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor="ai-api-key">{t("apiKey")}</Label>
@@ -162,13 +196,19 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             spellCheck={false}
             readOnly={!canManage}
             disabled={clearApiKey || pending}
+            aria-invalid={fieldErrors.apiKey ? true : undefined}
+            aria-describedby={fieldErrors.apiKey ? "ai-api-key-error" : undefined}
             value={apiKey}
             placeholder={view.hasApiKey ? t("apiKeyHint") : t("apiKeyOptional")}
             onChange={(event) => {
               setApiKey(event.target.value);
               setError(null);
+              setFieldErrors((prev) => ({ ...prev, apiKey: "" }));
             }}
           />
+          <p id="ai-api-key-error" role={fieldErrors.apiKey ? "alert" : undefined} className="min-h-4 text-xs text-destructive">
+            {fieldErrors.apiKey ?? ""}
+          </p>
           {view.hasApiKey ? (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="font-mono">••••••••</span>
@@ -213,7 +253,13 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
             </Button>
           </div>
           {configured ? (
-            <AlertDialog>
+            <AlertDialog
+              open={removeOpen}
+              onOpenChange={(open) => {
+                if (!open && pending) return;
+                setRemoveOpen(open);
+              }}
+            >
               <AlertDialogTrigger asChild>
                 <Button type="button" variant="destructive" disabled={pending}>
                   {t("remove")}
@@ -225,10 +271,15 @@ export function AiSettingsForm({ slug, initial, canManage }: { slug: string; ini
                   <AlertDialogDescription>{t("removeDescription")}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogCancel disabled={pending}>{t("cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    onClick={() => void remove()}
+                    disabled={pending}
+                    aria-busy={pending || undefined}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void remove();
+                    }}
                   >
                     {t("remove")}
                   </AlertDialogAction>

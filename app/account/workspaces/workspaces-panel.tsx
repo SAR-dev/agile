@@ -46,6 +46,7 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
   const [joined, setJoined] = React.useState<readonly AccountWorkspace[]>(workspaces);
   const [query, setQuery] = React.useState("");
   const [leaving, setLeaving] = React.useState<AccountWorkspace | null>(null);
+  const [leavingBusy, setLeavingBusy] = React.useState(false);
 
   const visible = React.useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -54,16 +55,21 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
   const paging = usePagination(visible, PAGE_SIZE);
 
   const confirmLeave = async () => {
-    if (!leaving) return;
+    if (!leaving || leavingBusy) return;
     const target = leaving;
-    const result = await leaveWorkspaceAction({ slug: target.slug });
-    setLeaving(null);
-    if (!result.ok) {
-      toast.error(result.error.message);
-      return;
+    setLeavingBusy(true);
+    try {
+      const result = await leaveWorkspaceAction({ slug: target.slug });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setLeaving(null);
+      setJoined((list) => list.filter((item) => item.id !== target.id));
+      toast.success(t("leftWorkspace", { workspace: target.name }));
+    } finally {
+      setLeavingBusy(false);
     }
-    setJoined((list) => list.filter((item) => item.id !== target.id));
-    toast.success(t("leftWorkspace", { workspace: target.name }));
   };
 
   if (joined.length === 0) {
@@ -156,17 +162,29 @@ function WorkspacesPanel({ workspaces, canLeave }: { workspaces: readonly Accoun
         </div>
       )}
 
-      <AlertDialog open={leaving !== null} onOpenChange={(open) => (open ? undefined : setLeaving(null))}>
+      <AlertDialog
+        open={leaving !== null}
+        onOpenChange={(open) => {
+          if (!open && leavingBusy) return;
+          if (!open) setLeaving(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("leaveTitle", { workspace: leaving?.name ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>{t("leaveDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={leavingBusy}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => void confirmLeave()}
+              disabled={leavingBusy}
+              aria-busy={leavingBusy || undefined}
+              onClick={(event) => {
+                // Stay open until the action settles; confirmLeave closes on success.
+                event.preventDefault();
+                void confirmLeave();
+              }}
             >
               {t("leaveWorkspace")}
             </AlertDialogAction>
