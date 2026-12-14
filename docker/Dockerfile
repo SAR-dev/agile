@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Pinned by digest (Dependabot proposes bumps): the tag alone would drift.
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS base
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS base
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 ENV NEXT_TELEMETRY_DISABLED=1
