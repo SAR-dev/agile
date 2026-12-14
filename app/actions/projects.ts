@@ -1,17 +1,12 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/index";
-import { projects as P, stars } from "@/db/schema/projects";
-import { spaces as SP } from "@/db/schema/wiki";
 import type { ActionResult } from "@/lib/action-result";
 import { assertCan, can } from "@/lib/permissions/can";
 import { type AccessRequestView, decideAccessRequest, requestProjectAccess } from "@/lib/projects/access-requests";
 import { type ComponentView, createComponent, deleteComponent, updateComponent } from "@/lib/projects/components";
 import { archiveField, createField, type ProjectFieldView, reorderFields, restoreField, updateField } from "@/lib/projects/fields";
 import { type BulkMemberResult, bulkSetProjectMembers, copyProjectTeam, setProjectMember } from "@/lib/projects/members";
-import { applyRolePreset } from "@/lib/projects/presets";
 import { createRelease, type ReleaseView, updateRelease } from "@/lib/projects/releases";
 import {
   applyRolePresetSchema,
@@ -40,7 +35,7 @@ import {
   updateReleaseSchema,
 } from "@/lib/projects/schemas";
 import * as service from "@/lib/projects/service";
-import { getScoped } from "@/lib/projects/service";
+import { applyRolePreset, getScoped, starredNavRows } from "@/lib/projects/service";
 import { createProjectTemplate, deleteProjectTemplate, type ProjectTemplateView } from "@/lib/projects/templates";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -325,20 +320,7 @@ export async function starredNavAction(
     const data = starredNavSchema.parse(input);
     const ctx = await requireCtx();
     const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
-    const [projects, spaces] = await Promise.all([
-      db
-        .select({ id: P.id, key: P.key, name: P.name })
-        .from(stars)
-        .innerJoin(P, eq(stars.targetId, P.id))
-        .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, "project"), eq(P.workspaceId, workspace.id), isNull(P.archivedAt)))
-        .orderBy(P.name),
-      db
-        .select({ id: SP.id, key: SP.key, name: SP.name })
-        .from(stars)
-        .innerJoin(SP, eq(stars.targetId, SP.id))
-        .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, "space"), eq(SP.workspaceId, workspace.id), isNull(SP.archivedAt)))
-        .orderBy(SP.name),
-    ]);
+    const { projects, spaces } = await starredNavRows(ctx.userId, workspace.id);
     const visibleProjects = projects.filter((project) => can(ctx, "project:view", { workspaceId: workspace.id, projectId: project.id }));
     const accessibleSpaceIds = new Set(
       (await listSpaces(ctx, workspace.id)).filter((space) => space.access !== "none").map((space) => space.id),

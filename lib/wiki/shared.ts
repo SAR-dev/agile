@@ -51,9 +51,29 @@ export function toSpaceView(
 }
 
 export async function pageInSpace(spaceId: string, pageId: string) {
+  // Explicit projection without the large contentText twin: access checks
+  // and commands need metadata, not the full-text body (loaded separately
+  // on the read path that displays it).
   const page = await one(
     db
-      .select()
+      .select({
+        id: pages.id,
+        spaceId: pages.spaceId,
+        parentId: pages.parentId,
+        title: pages.title,
+        rank: pages.rank,
+        currentVersionId: pages.currentVersionId,
+        createdBy: pages.createdBy,
+        ownerId: pages.ownerId,
+        verifiedById: pages.verifiedById,
+        verifiedAt: pages.verifiedAt,
+        reviewDueOn: pages.reviewDueOn,
+        createdAt: pages.createdAt,
+        updatedAt: pages.updatedAt,
+        archivedAt: pages.archivedAt,
+        deletedAt: pages.deletedAt,
+        inheritSpaceAccess: pages.inheritSpaceAccess,
+      })
       .from(pages)
       .where(and(eq(pages.id, pageId), isNull(pages.deletedAt))),
   );

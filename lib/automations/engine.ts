@@ -213,22 +213,30 @@ export function evaluableFromSummary(issue: IssueSummary): EvaluableIssue {
   };
 }
 
-/** Evaluates enabled rules for one trigger against an issue snapshot. Never throws. */
-export async function runAutomations(trigger: string, workspaceId: string, detail: IssueDetail): Promise<void> {
-  if ((depthStorage.getStore() ?? 0) > 0) return;
+/**
+ * Evaluates enabled rules for one trigger against an issue snapshot. Never
+ * throws. Returns true when at least one action succeeded, so callers can
+ * skip a refetch of the issue detail when automation changed nothing.
+ */
+export async function runAutomations(trigger: string, workspaceId: string, detail: IssueDetail): Promise<boolean> {
+  if ((depthStorage.getStore() ?? 0) > 0) return false;
   try {
     const rules = await db
       .select()
       .from(automationRules)
       .where(and(eq(automationRules.workspaceId, workspaceId), eq(automationRules.trigger, trigger), eq(automationRules.enabled, true)));
-    if (rules.length === 0) return;
+    if (rules.length === 0) return false;
     const evaluable = await evaluableFor(workspaceId, detail);
+    let changed = false;
     for (const rule of rules) {
       if (!matchesConditions(evaluable, rule.conditions as Condition[])) continue;
-      await executeRuleActions(workspaceId, rule, detail, trigger);
+      const outcomes = await executeRuleActions(workspaceId, rule, detail, trigger);
+      if (outcomes.some((outcome) => outcome.ok)) changed = true;
     }
+    return changed;
   } catch (error) {
     logger.error({ err: error, workspaceId, trigger }, "automation run failed");
+    return false;
   }
 }
 

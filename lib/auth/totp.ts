@@ -5,7 +5,7 @@ import { db } from "@/db/index";
 import { recoveryCodes, users } from "@/db/schema/identity";
 import { decryptSecret, encryptSecret, randomRecoveryCode, recoveryHash, safeEqualHex } from "@/lib/auth/crypto";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
-import { clearMfaPending } from "@/lib/auth/session";
+import { completeMfa, revokeAllExcept } from "@/lib/auth/session";
 import { findUserById } from "@/lib/auth/user";
 import { ValidationError } from "@/lib/errors";
 import { now } from "@/lib/time";
@@ -50,10 +50,20 @@ async function insertRecoveryCodes(userId: string): Promise<string[]> {
   return codes;
 }
 
-/** Stores an encrypted secret but does not enable 2FA until a code is confirmed. */
-export async function setupTotp(userId: string): Promise<{ secret: string; otpauthUri: string }> {
+/**
+ * Stores an encrypted secret but does not enable 2FA until a code is
+ * confirmed. Re-running setup while 2FA is already enabled requires a
+ * fresh code from the CURRENT secret, so a hijacked session cannot
+ * silently replace the second factor.
+ */
+export async function setupTotp(userId: string, currentCode?: string): Promise<{ secret: string; otpauthUri: string }> {
   const user = await findUserById(userId);
   if (!user || user.deactivatedAt) throw new ValidationError("User not found");
+  if (user.totpEnabled) {
+    if (!user.totpSecretEnc || !currentCode) throw new ValidationError(BAD_CODE);
+    const delta = deltaFor(currentCode, decryptSecret(user.totpSecretEnc));
+    if (delta === null || !(await consumeStep(userId, stepFor(delta)))) throw new ValidationError(BAD_CODE);
+  }
   const secret = authenticator.generateSecret();
   await db
     .update(users)
@@ -63,7 +73,7 @@ export async function setupTotp(userId: string): Promise<{ secret: string; otpau
 }
 
 /** Confirmation enables 2FA and returns the one-time recovery codes. */
-export async function confirmTotp(userId: string, code: string): Promise<string[]> {
+export async function confirmTotp(userId: string, code: string, currentSessionId?: string): Promise<string[]> {
   const user = await findUserById(userId);
   if (!user || user.deactivatedAt || !user.totpSecretEnc) throw new ValidationError(BAD_CODE);
   const delta = deltaFor(code, decryptSecret(user.totpSecretEnc));
@@ -76,17 +86,22 @@ export async function confirmTotp(userId: string, code: string): Promise<string[
     .where(and(eq(users.id, userId), sql`(${users.totpLastUsedStep} is null or ${users.totpLastUsedStep} < ${step})`))
     .returning({ id: users.id });
   if (enabled.length === 0) throw new ValidationError(BAD_CODE);
-  return insertRecoveryCodes(userId);
+  const codes = await insertRecoveryCodes(userId);
+  // Enabling 2FA evicts every other session: older sessions predate the
+  // second factor and must not keep working as fully-trusted sessions.
+  if (currentSessionId) await revokeAllExcept(userId, currentSessionId);
+  return codes;
 }
 
-export async function verifyTotp(userId: string, code: string, sessionId: string): Promise<void> {
+/** Verifies the code, clears the pending flag and rotates the session token. Returns the new token. */
+export async function verifyTotp(userId: string, code: string, sessionId: string): Promise<string> {
   await checkRateLimit(`totp:${sessionId}`, 5, 5 * 60 * 1000);
   const user = await findUserById(userId);
   if (!user || user.deactivatedAt || !user.totpEnabled || !user.totpSecretEnc) throw new ValidationError(BAD_CODE);
   const delta = deltaFor(code, decryptSecret(user.totpSecretEnc));
   if (delta === null) throw new ValidationError(BAD_CODE);
   if (!(await consumeStep(userId, stepFor(delta)))) throw new ValidationError(BAD_CODE);
-  await clearMfaPending(sessionId, userId);
+  return completeMfa(sessionId, userId);
 }
 
 /** An optional fresh code is required when a user regenerates codes from settings. */
@@ -118,8 +133,8 @@ export async function verifyRecoveryCode(userId: string, code: string): Promise<
   if (used.length === 0) throw new ValidationError(BAD_CODE);
 }
 
-/** Requires a fresh code; the session id is rotated by the route after this succeeds. */
-export async function disableTotp(userId: string, code: string): Promise<void> {
+/** Requires a fresh code; revokes other sessions (the route then rotates this one). */
+export async function disableTotp(userId: string, code: string, currentSessionId?: string): Promise<void> {
   const user = await findUserById(userId);
   if (!user?.totpEnabled || !user.totpSecretEnc) throw new ValidationError(BAD_CODE);
   const delta = deltaFor(code, decryptSecret(user.totpSecretEnc));
@@ -129,4 +144,5 @@ export async function disableTotp(userId: string, code: string): Promise<void> {
     await tx.update(users).set({ totpEnabled: false, totpSecretEnc: null, totpLastUsedStep: null }).where(eq(users.id, userId));
     await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
   });
+  if (currentSessionId) await revokeAllExcept(userId, currentSessionId);
 }

@@ -48,7 +48,8 @@ export function IssueAttachmentsSection({
     kind: view.kind,
     uploadedBy: view.uploadedBy,
     uploadedAt: formatDateTime(view.createdAt, locale),
-    previewUrl: view.downloadUrl,
+    previewUrl: view.previewUrl ?? view.downloadUrl,
+    downloadUrl: view.downloadUrl,
   }));
   const lightboxItems: LightboxItem[] = attachmentList
     .filter((attachment) => attachment.kind === "image")
@@ -56,7 +57,7 @@ export function IssueAttachmentsSection({
       id: attachment.id,
       name: attachment.name,
       kind: attachment.kind,
-      previewUrl: attachment.previewUrl,
+      previewUrl: attachment.downloadUrl ?? attachment.previewUrl,
       size: attachment.size,
     }));
 
@@ -108,7 +109,7 @@ export function IssueAttachmentsSection({
                   key={attachment.id}
                   attachment={attachment}
                   onOpen={openPreview}
-                  onDownload={(item) => item.previewUrl && window.open(item.previewUrl, "_blank", "noopener")}
+                  onDownload={(item) => item.downloadUrl && window.open(item.downloadUrl, "_blank", "noopener")}
                   canDelete={canDeleteAttachment(attachment)}
                   onDelete={(item) => setDeleteTarget(item)}
                 />

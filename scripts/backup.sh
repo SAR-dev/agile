@@ -4,6 +4,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="$ROOT/docker/docker-compose.yml"
+# Load the deployment env when present so required Compose variables
+# (RUSTFS_ACCESS_KEY/SECRET_KEY) resolve exactly as under dev-up.sh.
+COMPOSE=(docker compose -f "$COMPOSE_FILE")
+if [ -f "$ROOT/.env.production" ]; then
+  COMPOSE+=(--env-file "$ROOT/.env.production")
+fi
 BACKUP_DIR="${BACKUP_DIR:-$ROOT/backups}"
 PRUNE=false
 
@@ -26,7 +32,7 @@ TMP="$BACKUP_DIR/.app-$STAMP.dump.part"
 FILE="$BACKUP_DIR/app-$STAMP.dump"
 trap 'rm -f "$TMP"' EXIT
 
-docker compose -f "$COMPOSE_FILE" exec -T postgres \
+"${COMPOSE[@]}" exec -T postgres \
   sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > "$TMP"
 mv "$TMP" "$FILE"
 trap - EXIT

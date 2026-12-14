@@ -85,7 +85,26 @@ export async function linkIssue(
         { targetKey: "invalid" },
       );
     }
-    await tx.insert(IK).values({ sourceIssueId: sourceId, targetIssueId: targetId, type: storage.type, createdBy: ctx.userId });
+    const [insertedLink] = await tx
+      .insert(IK)
+      .values({ sourceIssueId: sourceId, targetIssueId: targetId, type: storage.type, createdBy: ctx.userId })
+      .onConflictDoNothing()
+      .returning({ id: IK.id });
+    if (!insertedLink) {
+      // A concurrent insert landed first (or the opposite direction did):
+      // report it with the same messages as the pre-checks above.
+      const opposite = await one(
+        tx
+          .select({ id: IK.id })
+          .from(IK)
+          .where(and(eq(IK.sourceIssueId, targetId), eq(IK.targetIssueId, sourceId), eq(IK.type, storage.type)))
+          .limit(1),
+      );
+      throw new ValidationError(
+        opposite && storage.type !== "relates" ? "The opposite link already exists; remove it first" : "These issues are already linked",
+        { targetKey: "invalid" },
+      );
+    }
     await writeEvent(tx, issue.id, ctx.userId, "link_added", { issueKey: formatIssueKey(target.projectKey, target.number), relation });
     await writeEvent(tx, target.id, ctx.userId, "link_added", {
       issueKey: formatIssueKey(project.key, issue.number),

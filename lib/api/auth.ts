@@ -34,7 +34,7 @@ export async function getApiCtx(request: Request): Promise<Ctx | null> {
   const [account] = await db.select({ deactivatedAt: users.deactivatedAt }).from(users).where(eq(users.id, row.createdBy)).limit(1);
   if (!account || account.deactivatedAt) return null;
 
-  const base = await loadCtxForUser(row.createdBy);
+  const base = await loadCtxForUser(row.createdBy, row.workspaceId);
   const role = base.memberships.get(row.workspaceId);
   if (!role) return null;
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { memberships, workspaces } from "@/db/schema/workspaces";
@@ -103,8 +103,10 @@ export async function listMembers(ctx: Ctx, slug: string): Promise<MemberRow[]> 
     .orderBy(users.name);
 }
 
-async function loadMembership(workspaceId: string, userId: string) {
-  const [row] = await db
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function loadMembership(workspaceId: string, userId: string, executor: Executor = db) {
+  const [row] = await executor
     .select()
     .from(memberships)
     .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId)))
@@ -113,9 +115,9 @@ async function loadMembership(workspaceId: string, userId: string) {
   return row;
 }
 
-async function assertNotLastOwner(workspaceId: string, userId: string, nextRole: WorkspaceRole): Promise<void> {
+async function assertNotLastOwner(workspaceId: string, userId: string, nextRole: WorkspaceRole, executor: Executor = db): Promise<void> {
   if (isOwnerRole(nextRole)) return;
-  const owners = await db
+  const owners = await executor
     .select({ userId: memberships.userId })
     .from(memberships)
     .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.role, "owner")));
@@ -124,35 +126,54 @@ async function assertNotLastOwner(workspaceId: string, userId: string, nextRole:
   }
 }
 
+/**
+ * Runs `work` under a per-workspace advisory lock so the last-owner check
+ * and the role change it guards cannot interleave with a concurrent
+ * demotion/removal of another owner (write-skew would leave zero owners).
+ */
+async function withOwnerLock<T>(workspaceId: string, work: (tx: Executor) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-owners:${workspaceId}`}))`);
+    return work(tx);
+  });
+}
+
 export async function changeRole(ctx: Ctx, slug: string, userId: string, role: WorkspaceRole) {
   const workspace = await getBySlugScoped(ctx, slug);
   assertCan(ctx, "member:role", { workspaceId: workspace.id });
-  const target = await loadMembership(workspace.id, userId);
-  if (target.role === role) return target;
-  await assertNotLastOwner(workspace.id, userId, role);
-  const [updated] = await db
-    .update(memberships)
-    .set({ role })
-    .where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, userId)))
-    .returning();
-  if (!updated) throw new NotFoundError("Member not found");
-  return updated;
+  return withOwnerLock(workspace.id, async (tx) => {
+    const target = await loadMembership(workspace.id, userId, tx);
+    if (target.role === role) return target;
+    await assertNotLastOwner(workspace.id, userId, role, tx);
+    const [updated] = await tx
+      .update(memberships)
+      .set({ role })
+      .where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, userId)))
+      .returning();
+    if (!updated) throw new NotFoundError("Member not found");
+    return updated;
+  });
 }
 
 export async function leaveWorkspace(ctx: Ctx, slug: string): Promise<{ workspaceId: string }> {
   const workspace = await getBySlugScoped(ctx, slug);
-  await loadMembership(workspace.id, ctx.userId);
-  await assertNotLastOwner(workspace.id, ctx.userId, "member");
-  await db.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, ctx.userId)));
+  await withOwnerLock(workspace.id, async (tx) => {
+    await loadMembership(workspace.id, ctx.userId, tx);
+    await assertNotLastOwner(workspace.id, ctx.userId, "member", tx);
+    await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, ctx.userId)));
+  });
   return { workspaceId: workspace.id };
 }
 
 export async function removeMember(ctx: Ctx, slug: string, userId: string): Promise<{ userId: string }> {
   const workspace = await getBySlugScoped(ctx, slug);
   assertCan(ctx, "member:remove", { workspaceId: workspace.id });
-  const target = await loadMembership(workspace.id, userId);
-  await assertNotLastOwner(workspace.id, userId, "member");
-  await db.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, target.userId)));
+  const target = await withOwnerLock(workspace.id, async (tx) => {
+    const found = await loadMembership(workspace.id, userId, tx);
+    await assertNotLastOwner(workspace.id, userId, "member", tx);
+    await tx.delete(memberships).where(and(eq(memberships.workspaceId, workspace.id), eq(memberships.userId, found.userId)));
+    return found;
+  });
   // Removing another member has no "current" session to keep. A random id cannot
   // match a real session, so revokeAllExcept revokes every session for that user.
   await revokeAllExcept(target.userId, randomUUID());

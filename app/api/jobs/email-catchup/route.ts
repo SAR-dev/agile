@@ -1,4 +1,5 @@
 import { authorizedJob } from "@/lib/jobs/authorize";
+import { jobRequestId, withJobRequestId } from "@/lib/jobs/correlation";
 import { logger } from "@/lib/logger";
 import { queueNotificationEmails } from "@/lib/notifications/bus";
 
@@ -7,21 +8,23 @@ import { queueNotificationEmails } from "@/lib/notifications/bus";
  * replays rows the worker catch-up pass would send, directly over SMTP.
  * The standalone worker remains the primary path in boss mode.
  */
-async function run(request: Request) {
+async function run(request: Request, requestId: string) {
   if (!authorizedJob(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const handled = await queueNotificationEmails();
     return Response.json({ handled });
   } catch (error) {
-    logger.error({ err: error }, "email catch-up job failed");
+    logger.error({ err: error, requestId }, "email catch-up job failed");
     return Response.json({ error: "Job failed" }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
-  return run(request);
+  const requestId = jobRequestId(request);
+  return withJobRequestId(requestId, await run(request, requestId));
 }
 
 export async function GET(request: Request) {
-  return run(request);
+  const requestId = jobRequestId(request);
+  return withJobRequestId(requestId, await run(request, requestId));
 }

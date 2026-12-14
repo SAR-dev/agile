@@ -7,7 +7,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { decideAccessRequest, listAccessRequests, requestProjectAccess } from "@/lib/projects/access-requests";
 import { setProjectMember } from "@/lib/projects/members";
-import { applyRolePreset } from "@/lib/projects/presets";
+import { applyRolePreset } from "@/lib/projects/service";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -28,10 +28,14 @@ async function setup(restricted = true) {
   }
   const project = await createProject({ workspaceId: workspace.id, key: "ENG", leadId: lead.id });
   const ctxFor = (userId: string, role: "owner" | "member", extra?: Partial<Ctx>): Ctx => ({
-    userId,
-    memberships: new Map([[workspace.id, role]]),
-    systemRole: "user",
-    ...extra,
+    userId: extra?.userId ?? userId,
+    memberships: extra?.memberships ?? new Map([[workspace.id, role]]),
+    systemRole: extra?.systemRole ?? "user",
+    projectRoles: extra?.projectRoles ?? new Map(),
+    restrictedProjects: extra?.restrictedProjects ?? new Set(),
+    ...(extra?.apiTokenId ? { apiTokenId: extra.apiTokenId } : {}),
+    ...(extra?.apiWorkspaceId ? { apiWorkspaceId: extra.apiWorkspaceId } : {}),
+    ...(extra?.apiScopes ? { apiScopes: extra.apiScopes } : {}),
   });
   const ownerCtx = ctxFor(owner.id, "owner");
   if (restricted) {
@@ -125,7 +129,13 @@ describe("request-access flow (E10)", () => {
     const s = await setup();
     const made = await requestProjectAccess(s.requesterCtx, s.workspace.id, "ENG", null);
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(requestProjectAccess(outsiderCtx, s.workspace.id, "ENG", null)).rejects.toBeInstanceOf(NotFoundError);
     // Already listed (plain member row) cannot request.
     await expect(requestProjectAccess(s.plainCtx, s.workspace.id, "ENG", null)).rejects.toBeInstanceOf(ValidationError);

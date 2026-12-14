@@ -56,7 +56,9 @@
       "previous": "Previous page",
       "next": "Next page"
     },
-    "back": "Back"
+    "back": "Back",
+    "someone": "Someone",
+    "update": "update"
   },
   "nav": {
     "home": "Home",
@@ -68,6 +70,7 @@
     "settings": "Settings",
     "workspaces": "Workspaces",
     "yourWorkspaces": "Your workspaces",
+    "skipToContent": "Skip to content",
     "systemAdmin": "System admin",
     "project": "Project",
     "account": "Account",
@@ -128,8 +131,8 @@
     "noResults": "No results for “{query}”.",
     "createIssue": "Create issue",
     "notifications": "Notifications",
-    "notificationsUnread": "Notifications, {count} unread",
-    "unread": "{count} unread",
+    "notificationsUnread": "Notifications, {count, plural, one {# unread} other {# unread}}",
+    "unread": "{count, plural, one {# unread} other {# unread}}",
     "markAllRead": "Mark all read",
     "allCaughtUp": "You're all caught up",
     "unreadDot": "Unread",
@@ -140,9 +143,6 @@
     "goToRoadmap": "Go to roadmap"
   },
   "account": {
-    "photo": "Photo",
-    "photoUpdated": "Photo updated in this prototype",
-    "photoRemoved": "Photo removed in this prototype",
     "details": "Details",
     "name": "Name",
     "email": "Email",
@@ -153,8 +153,6 @@
     "saveProfile": "Save profile",
     "profileSaved": "Profile saved",
     "nameError": "Enter your name (1–80 characters).",
-    "uploadFailed": "Could not upload the photo. Try again.",
-    "removeFailed": "Could not remove the photo. Try again.",
     "useImageType": "Use a PNG, JPG or WebP image.",
     "imageTooLarge": "The image must be {size} MB or smaller.",
     "uploading": "Uploading…",
@@ -162,9 +160,7 @@
     "uploadPhoto": "Upload photo",
     "removing": "Removing…",
     "remove": "Remove",
-    "avatarHint": "PNG, JPG or WebP, up to {size} MB.",
     "choosePhoto": "Choose a profile photo",
-    "avatarAlt": "{name} profile photo",
     "deliveryPreferences": "Delivery preferences",
     "notificationsMeta": "Choose what you receive and where",
     "matrixCaption": "Notification delivery preferences",
@@ -257,7 +253,9 @@
     "calendarFeedDesc": "Subscribe your calendar app to your assigned issues' due dates and sprint boundaries. Treat the link like a password: anyone with it can read your feed.",
     "createFeedToken": "Create feed link",
     "rotateFeedToken": "Rotate feed link",
-    "feedTokenActive": "A feed link is active. Rotating it immediately invalidates the old link."
+    "feedTokenActive": "A feed link is active. Rotating it immediately invalidates the old link.",
+    "deviceLabel": "{browser} on {os}",
+    "deviceUnknown": "Unknown device"
   },
   "enums": {
     "notificationType": {
@@ -292,6 +290,26 @@
       "role_changed": {
         "label": "Project role changes",
         "description": "Your role in a project was added, removed or changed"
+      },
+      "page_review_due": {
+        "label": "Page review due",
+        "description": "A page you own is due for review"
+      },
+      "page_published": {
+        "label": "Page published",
+        "description": "A wiki page you follow is published"
+      },
+      "page_updated": {
+        "label": "Page updated",
+        "description": "A wiki page you follow changes"
+      },
+      "access_requested": {
+        "label": "Access requests",
+        "description": "Someone requests access to a project"
+      },
+      "access_decided": {
+        "label": "Access decisions",
+        "description": "Your project access request is approved or declined"
       }
     },
     "workspaceRole": {
@@ -440,12 +458,16 @@
       "description": "Press <kbd>?</kbd> anywhere outside a text field to show or hide this list.",
       "groups": {
         "general": "General",
-        "navigation": "Navigation"
+        "navigation": "Navigation",
+        "dragging": "Dragging cards"
       },
       "items": {
         "showShortcuts": "Show keyboard shortcuts",
         "editPage": "Edit page or description",
-        "closeDialog": "Close dialog or palette"
+        "closeDialog": "Close dialog or palette",
+        "pickUpCard": "Pick up or drop a card",
+        "moveCard": "Move the picked-up card",
+        "cancelDrag": "Cancel dragging"
       }
     }
   },
@@ -488,7 +510,13 @@
       "invalidFormat": "Invalid format",
       "invalidValue": "Invalid value"
     },
-    "unexpected": "Something went wrong. Please try again."
+    "unexpected": "Something went wrong. Please try again.",
+    "presetNeedsLead": "A restricted project needs at least one lead",
+    "triageNotInTriage": "Issue is not in triage",
+    "triagePriorityRequired": "A priority is required before accepting from triage",
+    "triageChooseDuplicate": "Choose the issue this duplicates",
+    "triageDuplicateSelf": "An issue cannot be a duplicate of itself",
+    "triageSnoozeRange": "Snooze until must be in the future and within 30 days"
   },
   "workspace": {
     "workspaceIcon": "Workspace icon",
@@ -518,7 +546,7 @@
     "membersLabel": "members",
     "noMembersMatchSearch": "No members match this search.",
     "columnMember": "MEMBER",
-    "pendingCount": "{count} pending",
+    "pendingCount": "{count, plural, one {# pending} other {# pending}}",
     "expiresOn": "Expires {date}",
     "justNow": "Just now",
     "sentInvitations": "{count, plural, one {Sent # invitation} other {Sent # invitations}}",
@@ -600,7 +628,7 @@
     "file": "File",
     "filesLabel": "files",
     "largestFiles": "Largest files",
-    "topCount": "Top {count}",
+    "topCount": "Top {count, plural, one {#} other {#}}",
     "storage": "Storage",
     "statusesTitle": "Issue statuses",
     "statusesHint": "Statuses group the board columns. Every workspace needs at least one status in each category: to do, doing, and done.",
@@ -659,7 +687,7 @@
     "webhooksEmpty": "No webhook subscriptions yet.",
     "deliveriesTitle": "Recent deliveries",
     "deliveriesEmpty": "No deliveries yet.",
-    "deliveryAttempts": "{count} attempts",
+    "deliveryAttempts": "{count, plural, one {# attempt} other {# attempts}}",
     "automationsTitle": "Automation rules",
     "automationsHint": "Rules run in the service layer as their creator. Pick conditions and actions below, dry-run them against current issues, and review executions in the run history. Owners only.",
     "automationsEmpty": "No automation rules yet.",
@@ -673,7 +701,7 @@
     "ruleInvalidJson": "Invalid JSON in conditions or actions",
     "ruleEnabled": "Enabled",
     "ruleDisabled": "disabled",
-    "ruleActionsCount": "{count} actions",
+    "ruleActionsCount": "{count, plural, one {# action} other {# actions}}",
     "deleteRule": "Delete",
     "storageUsed": "{used} of {total} used",
     "storagePercentAria": "Storage {percent} percent used",
@@ -751,7 +779,9 @@
       "slack": "Slack",
       "discord": "Discord",
       "teams": "Microsoft Teams"
-    }
+    },
+    "secretDialogTitle": "Endpoint secret",
+    "secretDialogDescription": "Copy this secret now — it is shown only once."
   },
   "ai": {
     "title": "AI",
@@ -811,7 +841,7 @@
     "markReadAria": "Mark notification from {name} as read",
     "title": "Notifications",
     "someone": "Someone",
-    "meta": "{count} unread · times shown in UTC",
+    "meta": "{count, plural, one {# unread} other {# unread}} · times shown in UTC",
     "markAllRead": "Mark all read",
     "allMarkedRead": "All notifications marked as read",
     "settings": "Settings",
@@ -860,9 +890,9 @@
     "expand": "Expand {label}",
     "collapse": "Collapse {label}",
     "issueCount": "{count, plural, one {# issue} other {# issues}}",
-    "points": "{count} pts",
+    "points": "{count, plural, one {# pt} other {# pts}}",
     "bulkActions": "Bulk actions",
-    "selected": "{count} selected",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
     "move": "Move",
     "assign": "Assign",
     "setPriority": "Set priority",
@@ -885,6 +915,12 @@
     "startSprintNamed": "Start {name}",
     "createSprint": "Create sprint",
     "dragNamed": "Drag {label}",
+    "dragStart": "Picked up {label}",
+    "dragOver": "{label} is over {overLabel}",
+    "dragEnd": "Dropped {label} over {overLabel}",
+    "dragEndOutside": "Dropped {label} outside a list",
+    "dragCancel": "Drag cancelled, {label} returned to its place",
+    "burndownSummary": "Burndown on {day}: {actual} remaining against an ideal of {ideal}",
     "selectNamed": "Select {label}",
     "sprintDialogDescription": "Choose a name, timeframe and goal for this sprint.",
     "name": "Name",
@@ -921,7 +957,7 @@
     "done": "Done",
     "promoteNote": "Promote and demote admins with the CLI on the server.",
     "usersHint": "{admins, plural, one {# system admin} other {# system admins}} · {deactivated} deactivated",
-    "archivedHint": "{count} archived",
+    "archivedHint": "{count, plural, one {# archived} other {# archived}}",
     "recentActivity": "Recent admin activity",
     "auditHint": "Every privileged action, newest first.",
     "cliActor": "CLI (server)",
@@ -1002,8 +1038,8 @@
     "state": "State",
     "jobs": "Jobs",
     "accountsMatch": "{visible} of {total} accounts match",
-    "accounts": "{count} accounts",
-    "workspacesTotal": "{count} total",
+    "accounts": "{count, plural, one {# account} other {# accounts}}",
+    "workspacesTotal": "{count, plural, one {# total} other {# total}}",
     "announcementsMeta": "Shown in the app shell to signed-in users",
     "announcementPublished": "Announcement published",
     "announcementMessage": "Announcement message",
@@ -1078,7 +1114,8 @@
     "quotaMb": "Quota in MB",
     "noLimitPlaceholder": "No limit",
     "quotaInvalid": "Enter a whole number of 1 or more, or leave it empty.",
-    "saveQuota": "Save quota"
+    "saveQuota": "Save quota",
+    "jobsUnavailable": "Job queue unavailable"
   },
   "wiki": {
     "saved": "Saved",
@@ -1199,20 +1236,21 @@
     "issueNoResults": "No issues match",
     "fullWidth": "Full width",
     "expandTree": "Show page tree",
-    "collapseTree": "Hide page tree"
+    "collapseTree": "Hide page tree",
+    "issuePickerDescription": "Search issues to insert a link."
   },
   "issues": {
     "blockedBy": "{count, plural, one {Blocked by # issue} other {Blocked by # issues}}",
     "blocked": "Blocked",
-    "blockedCount": "Blocked ({count})",
+    "blockedCount": "Blocked ({count, plural, one {#} other {#}})",
     "openIssue": "Open {key}: {title}",
-    "unwatchAria": "Unwatch issue, {count} watchers",
-    "watchAria": "Watch issue, {count} watchers",
+    "unwatchAria": "Unwatch issue, {count, plural, one {# watcher} other {# watchers}}",
+    "watchAria": "Watch issue, {count, plural, one {# watcher} other {# watchers}}",
     "watching": "Watching",
     "watch": "Watch",
-    "watchersAria": "{count} watchers",
-    "selectedCountAria": "{count} issues selected",
-    "selected": "{count} selected",
+    "watchersAria": "{count, plural, one {# watcher} other {# watchers}}",
+    "selectedCountAria": "{count, plural, one {# issue} other {# issues}} selected",
+    "selected": "{count, plural, one {# selected} other {# selected}}",
     "assign": "Assign",
     "status": "Status",
     "priority": "Priority",
@@ -1252,11 +1290,11 @@
     "close": "Close",
     "download": "Download",
     "bulkUpdateFailed": "{failures} of {total} issues could not be updated",
-    "statusChangedOn": "Status changed on {count} issues",
-    "assigneeChangedOn": "Assignee changed on {count} issues",
+    "statusChangedOn": "Status changed on {count, plural, one {# issue} other {# issues}}",
+    "assigneeChangedOn": "Assignee changed on {count, plural, one {# issue} other {# issues}}",
     "changeStatus": "Change status",
     "changeAssignee": "Change assignee",
-    "appliesToSelected": "Applies to {count} selected issues.",
+    "appliesToSelected": "Applies to {count, plural, one {# selected issue} other {# selected issues}}.",
     "unassigned": "Unassigned",
     "linkIssueDescription": "Search for an issue and choose how it is related.",
     "searchIssues": "Search issues",
@@ -1359,7 +1397,7 @@
     "worklogAdded": "Time logged",
     "worklogDeleted": "Time entry deleted",
     "reactToComment": "React to comment",
-    "reactAria": "React {emoji}, {count}",
+    "reactAria": "React {emoji}, {count, plural, one {#} other {#}}",
     "editedMarker": "(edited)",
     "deletedMarker": "(deleted)",
     "commentDeleted": "This comment was deleted.",
@@ -1495,7 +1533,7 @@
     "bulkTrue": "Yes",
     "bulkFalse": "No",
     "bulkMoveToSprint": "Move to sprint",
-    "triageLink": "Triage ({count})",
+    "triageLink": "Triage ({count, plural, one {#} other {#}})",
     "checklistItemAdded": "Checklist item added",
     "checklistItemRemoved": "Checklist item removed",
     "activityChecklistAdded": "added checklist item “{label}”",
@@ -1788,7 +1826,7 @@
     "searchPlaceholder": "Search workspaces",
     "noMatch": "No workspaces match this search.",
     "clearSearch": "Clear search",
-    "showMore": "Show {count} more"
+    "showMore": "Show {count, plural, one {#} other {#}} more"
   },
   "home": {
     "forYou": "For you",
@@ -1797,13 +1835,13 @@
     "noProjectsOwner": "No projects yet. Create your first project to get started.",
     "noProjectsMember": "No projects yet. Ask an owner to create a project.",
     "assignedToMe": "Assigned to me",
-    "openCount": "{count} open",
+    "openCount": "{count, plural, one {# open} other {# open}}",
     "nothingAssigned": "Nothing assigned to you right now.",
     "mentionsAndReplies": "Mentions and replies",
-    "recentCount": "{count} recent",
+    "recentCount": "{count, plural, one {# recent} other {# recent}}",
     "noMentions": "No mentions or replies need a response.",
     "activeSprints": "Active sprints",
-    "inProgressCount": "{count} in progress",
+    "inProgressCount": "{count, plural, one {# in progress} other {# in progress}}",
     "noActiveSprints": "No active sprints right now.",
     "recentlyViewed": "Recently viewed",
     "nothingViewed": "Nothing viewed yet.",
@@ -1973,7 +2011,7 @@
     "rolePresetCustom": "Custom",
     "rolePresetHint": "Open lists nobody (every member can access). Core team restricts the project to its leads. Stakeholders adds every other member as a viewer. Applying a preset rewrites the rows below and is recorded in the audit trail.",
     "rolePresetApply": "Apply preset",
-    "rolePresetApplied": "Preset applied ({count} changes)",
+    "rolePresetApplied": "Preset applied ({count, plural, one {# change} other {# changes}})",
     "accessRequestsTitle": "Access requests",
     "accessApprove": "Approve",
     "accessDeny": "Deny",
@@ -1983,7 +2021,7 @@
     "accessStatusDeclined": "Declined"
   },
   "projects": {
-    "activeCount": "{count} active",
+    "activeCount": "{count, plural, one {# active} other {# active}}",
     "showArchived": "Show archived",
     "create": "Create project",
     "createDescription": "Name, key and lead. In the prototype nothing is saved.",
@@ -2070,9 +2108,9 @@
     "deleted": "Sprint deleted",
     "points": "{points} pts",
     "committedPoints": "Committed points",
-    "completedHint": "{count} completed",
+    "completedHint": "{count, plural, one {# completed} other {# completed}}",
     "completedIssues": "Completed issues",
-    "ofInSprint": "of {count} in sprint",
+    "ofInSprint": "of {count, plural, one {#} other {#}} in sprint",
     "notCompleted": "Not completed",
     "carriedHint": "carried to backlog or next sprint",
     "carriedOver": "Carried over",
@@ -2130,7 +2168,8 @@
     "scopeAll": "All issues",
     "saveViewTitle": "Save view",
     "viewName": "View name",
-    "viewSaved": "View saved"
+    "viewSaved": "View saved",
+    "saveViewDescription": "Name this view to save it for your workspace."
   },
   "backlog": {
     "meta": "{issues, plural, one {# unscheduled issue} other {# unscheduled issues}} · {points, plural, one {# point} other {# points}}",
@@ -2180,7 +2219,7 @@
     "savedEmpty": "No saved views yet. Save a filter from the issues list.",
     "savedShared": "shared",
     "pointsProgress": "{done}/{total} pts",
-    "daysLeft": "{count} days left",
+    "daysLeft": "{count, plural, one {# day left} other {# days left}}",
     "actCreated": "created",
     "actStatusChanged": "changed the status",
     "actAssigned": "was assigned",
@@ -2236,11 +2275,11 @@
     "snapshotBaselineHint": "Saves the currently filtered issues as a named baseline. Diff it later from the Baselines page to see what changed since.",
     "baselineName": "Baseline name",
     "baselineNamePlaceholder": "e.g. Monday scope",
-    "baselineCreated": "Baseline “{name}” saved ({count} issues)",
+    "baselineCreated": "Baseline “{name}” saved ({count, plural, one {# issue} other {# issues}})",
     "baselinesHint": "Snapshots of filtered issue sets. Take one from the issues list, then diff it later to see what entered, left or changed.",
     "noBaselines": "No baselines yet",
     "noBaselinesHint": "Open the issues list, filter to a scope and choose “Snapshot baseline”.",
-    "baselineCount": "{count} issues",
+    "baselineCount": "{count, plural, one {# issue} other {# issues}}",
     "baselineDeleted": "Baseline “{name}” deleted",
     "deleteBaseline": "Delete",
     "baselineDiffTitle": "Since this snapshot",
@@ -2622,7 +2661,6 @@
       "sectionSignIn": "Auth: sign-in email card",
       "sectionTwoFactor": "Two-factor wizard (stepper, QR box, recovery codes)",
       "sectionSessions": "Sessions table",
-      "sectionAvatar": "Avatar uploader",
       "default": "Default",
       "filled": "Filled",
       "invalid": "Invalid",
@@ -2633,10 +2671,9 @@
       "disabledExample": "Disabled example",
       "resetDemo": "Reset demo",
       "justNow": "Just now",
-      "hoursAgo": "{count} hours ago",
-      "daysAgo": "{count} days ago",
-      "serverRejectedImage": "The server rejected this image.",
-      "avatarDemoHint": "Demo: pick an image. A file name starting with “fail” shows the server-error state."
+      "hoursAgo": "{count, plural, one {# hour ago} other {# hours ago}}",
+      "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
+      "serverRejectedImage": "The server rejected this image."
     },
     "notifications": {
       "actionMentioned": "mentioned you in",
@@ -2673,7 +2710,7 @@
     "board": {
       "sectionColumns": "Board columns and sortable cards",
       "sectionSwimlanes": "Swimlanes",
-      "swimlaneCount": "{count} issues in this swimlane",
+      "swimlaneCount": "{count, plural, one {# issue} other {# issues}} in this swimlane",
       "sectionBacklog": "Backlog rows and bulk actions",
       "sectionSprintDialogs": "Sprint headers and dialogs",
       "sprintStarted": "{name} started",
@@ -2746,7 +2783,7 @@
     },
     "wikiExtra": {
       "sectionDraftConflicts": "Draft state and conflicts",
-      "minutesAgo": "{count} minutes ago",
+      "minutesAgo": "{count, plural, one {# minute ago} other {# minutes ago}}",
       "openingTheirVersion": "Opening their version",
       "changesCopied": "Your changes copied",
       "draftOverwritten": "Draft overwritten",
@@ -2885,7 +2922,7 @@
       "openText": "Open your inbox: {href}",
       "openHtml": "Open your inbox",
       "settingsNote": "You can change which notifications arrive by email in your account settings.",
-      "groupHeader": "{target} ({count})"
+      "groupHeader": "{target} ({count, plural, one {#} other {#}})"
     },
     "test": {
       "subject": "Test email",
@@ -2900,7 +2937,7 @@
     "needIssueContext": "Attachments need an issue context",
     "uploadFailed": "Upload failed"
   },
-  "wave0": {
+  "sharedUi": {
     "secret": {
       "title": "Secret created",
       "description": "Copy this secret now and store it somewhere safe.",
@@ -3102,7 +3139,7 @@
     },
     "calendar": {
       "today": "Today",
-      "more": "{count} more",
+      "more": "{count, plural, one {#} other {#}} more",
       "entryCount": "{count, plural, one {# issue} other {# issues}}",
       "agendaEmpty": "Nothing scheduled this day"
     },
@@ -3112,9 +3149,9 @@
       "cancel": "Cancel"
     },
     "wip": {
-      "label": "{count}/{limit}",
-      "overLimitAria": "{count} items, limit {limit} exceeded",
-      "withinLimitAria": "{count} items, limit {limit}"
+      "label": "{count, plural, one {#} other {#}}/{limit}",
+      "overLimitAria": "{count, plural, one {# item} other {# items}}, limit {limit} exceeded",
+      "withinLimitAria": "{count, plural, one {# item} other {# items}}, limit {limit}"
     },
     "query": {
       "label": "Search query",
@@ -3212,18 +3249,15 @@
       "oldTitle": "Old"
     },
     "showcase": {
-      "secretLogCounts": "Wave 0 — secrets, event log, result counts",
-      "watchersLabels": "Wave 0 — watchers and label colours",
-      "optionsScheduleCapacity": "Wave 0 — option cards, schedule, capacity",
-      "headingRowTone": "Wave 0 — heading anchors and row tones",
-      "resultsSnooze": "Wave 0 — per-item results and snooze",
-      "savedDisplayReview": "Wave 0 — saved views, display options, review queue",
-      "checklistMapping": "Wave 0 — checklist and field mapping",
-      "transitionCondition": "Wave 0 — transition matrix and condition builder",
-      "diffVerificationDev": "Wave 0 — set diff, verification, development links",
-      "healthCalendarEditable": "Wave 0 — health, month calendar, editable cells",
-      "wipQuerySetup": "Wave 0 — WIP limits, query input, setup checklist",
-      "extensions": "Wave 0 — extensions to existing components",
+      "secretLogCounts": "Secrets, event log, result counts",
+      "watchersLabels": "Watchers and label colours",
+      "optionsScheduleCapacity": "Option cards, schedule, capacity",
+      "headingRowTone": "Heading anchors and row tones",
+      "resultsSnooze": "Per-item results and snooze",
+      "checklistMapping": "Checklist and field mapping",
+      "transitionCondition": "Transition matrix and condition builder",
+      "diffVerificationDev": "Set diff, verification, development links",
+      "extensions": "Extensions to existing components",
       "newItem": "New item",
       "stepProfile": "Create your workspace profile",
       "stepProject": "Create your first project",
@@ -3237,7 +3271,7 @@
     "meta": "{count, plural, one {# waiting} other {# waiting}}",
     "offNote": "Triage intake is off for this project — new API issues go straight to the board. Waiting items below still need a decision.",
     "empty": "Queue clear. New API issues will appear here first.",
-    "snoozedCount": "{count} snoozed",
+    "snoozedCount": "{count, plural, one {# snoozed} other {# snoozed}}",
     "accept": "Accept",
     "decline": "Decline",
     "declineTitle": "Decline this issue?",

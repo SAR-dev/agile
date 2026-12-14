@@ -4,6 +4,7 @@ import { users as U } from "@/db/schema/identity";
 import { projectAccessRequests as AR, projects as P, projectMembers as PM } from "@/db/schema/projects";
 import { memberships as M } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
+import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
@@ -108,7 +109,21 @@ export async function requestProjectAccess(
     return toView(pending, new Map([[pending.userId, person?.name ?? "Unknown"]]));
   }
   const trimmed = message?.trim() ? message.trim().slice(0, 500) : null;
-  const [row] = await db.insert(AR).values({ workspaceId, projectId: project.id, userId: ctx.userId, message: trimmed }).returning();
+  let row: typeof AR.$inferSelect | undefined;
+  try {
+    [row] = await db.insert(AR).values({ workspaceId, projectId: project.id, userId: ctx.userId, message: trimmed }).returning();
+  } catch (error) {
+    // Concurrent identical request landed first: return its pending row.
+    if (!isUniqueViolation(error)) throw error;
+    const [winner] = await db
+      .select()
+      .from(AR)
+      .where(and(eq(AR.projectId, project.id), eq(AR.userId, ctx.userId), eq(AR.status, "pending")))
+      .limit(1);
+    if (!winner) throw error;
+    const [person] = await db.select({ name: U.name }).from(U).where(eq(U.id, winner.userId)).limit(1);
+    return toView(winner, new Map([[winner.userId, person?.name ?? "Unknown"]]));
+  }
   if (!row) throw new ValidationError("Access request could not be created");
   for (const leadId of await leadRecipientIds(project.id, workspaceId)) {
     if (leadId === ctx.userId) continue;

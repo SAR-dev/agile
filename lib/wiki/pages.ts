@@ -9,7 +9,7 @@ import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
 import type { CreatePageInput, MovePageInput } from "./schemas";
-import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceByKey, spaceResource } from "./shared";
+import { loadSpace, pageAccessOf, pageWithSpace, spaceByKey, spaceResource } from "./shared";
 import type { PageNode } from "./types";
 import { verificationStateFor } from "./verification-state";
 
@@ -60,7 +60,7 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       rank: row.rank,
       versionNumber: row.versionNumber,
       excerpt: row.excerpt,
-      editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "Unknown" } : null,
+      editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "" } : null,
       updatedAt: row.updatedAt.toISOString(),
       archived: row.archived,
       verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),
@@ -77,7 +77,9 @@ export async function createPage(
   const space = await spaceByKey(ctx, workspaceId, spaceKey, "page:edit");
   let parentId: string | null = null;
   if (input.parentId) {
-    parentId = (await pageInSpace(space.id, input.parentId)).id;
+    // Nesting under a page requires being able to open that page; without
+    // this check users could create/probe inside restricted trees.
+    parentId = (await pageWithSpace(ctx, workspaceId, spaceKey, input.parentId, "page:view")).id;
   }
   const row = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${space.id}))`);
@@ -119,8 +121,12 @@ export async function renamePage(ctx: Ctx, workspaceId: string, spaceKey: string
 }
 
 /** True when `pageId` is an ancestor of `candidateId` (i.e. moving candidate under pageId would create a cycle). */
-async function isAncestorOf(pageId: string, candidateId: string): Promise<boolean> {
-  const rows = await db
+async function isAncestorOf(
+  pageId: string,
+  candidateId: string,
+  executor: typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] = db,
+): Promise<boolean> {
+  const rows = await executor
     .select({ hit: sql<number>`1` })
     .from(pages)
     .where(
@@ -143,13 +149,16 @@ export async function movePage(ctx: Ctx, workspaceId: string, spaceKey: string, 
   let newParentId: string | null = null;
   if (input.parentId) {
     if (input.parentId === page.id) throw new ValidationError("A page cannot be its own parent");
-    const parent = await pageInSpace(page.spaceId, input.parentId);
-    if (await isAncestorOf(page.id, parent.id)) throw new ValidationError("Cannot move a page under its own subpage");
+    const parent = await pageWithSpace(ctx, workspaceId, spaceKey, input.parentId, "page:view");
     newParentId = parent.id;
   }
 
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.spaceId}))`);
+    // Cycle check inside the lock: outside it, two concurrent moves can
+    // both pass and create a cycle once serialized.
+    if (newParentId && (await isAncestorOf(page.id, newParentId, tx)))
+      throw new ValidationError("Cannot move a page under its own subpage");
     const siblingRows = await tx
       .select({ id: pages.id, rank: pages.rank })
       .from(pages)

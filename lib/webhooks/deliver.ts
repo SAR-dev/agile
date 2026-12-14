@@ -1,6 +1,6 @@
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
 import { decryptSecret } from "@/lib/auth/crypto";
@@ -80,6 +80,34 @@ export async function deliverById(deliveryId: string, post: WebhookPost = pinned
   const { delivery, url, secret } = joined;
   if (delivery.status === "delivered" || delivery.status === "failed") return toView(delivery);
 
+  // Claim-before-send under a per-delivery advisory lock held across the
+  // HTTP post: concurrent callers (sweep + worker) queue on the lock, then
+  // re-read and observe the settled row instead of sending a second time.
+  // (A read-then-CAS on attempts alone still races when the second read
+  // lands after the first claim commits but before its post settles.)
+  const lockClient = await db.$client.connect();
+  try {
+    await lockClient.query("select pg_advisory_lock(hashtextextended($1, 0))", [`webhook-delivery:${delivery.id}`]);
+    const [fresh] = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.id, delivery.id)).limit(1);
+    if (!fresh) throw new NotFoundError("Delivery not found");
+    if (fresh.status === "delivered" || fresh.status === "failed") return toView(fresh);
+    await db
+      .update(webhookDeliveries)
+      .set({ attempts: fresh.attempts + 1 })
+      .where(eq(webhookDeliveries.id, fresh.id));
+    return await deliverLocked(fresh, url, secret, post);
+  } finally {
+    await lockClient
+      .query("select pg_advisory_unlock(hashtextextended($1, 0))", [`webhook-delivery:${delivery.id}`])
+      .catch(() => undefined);
+    lockClient.release();
+  }
+}
+
+type DeliveryRow = typeof webhookDeliveries.$inferSelect;
+
+/** The send itself, called with the per-delivery advisory lock held and attempts already bumped. */
+async function deliverLocked(delivery: DeliveryRow, url: string, secret: string, post: WebhookPost): Promise<DeliveryView> {
   const attempts = delivery.attempts + 1;
   const settle = async (patch: Partial<typeof webhookDeliveries.$inferInsert>) => {
     const [updated] = await db.update(webhookDeliveries).set(patch).where(eq(webhookDeliveries.id, delivery.id)).returning();
@@ -135,12 +163,15 @@ export async function deliverDueWebhooks(
   limit = 25,
   post: WebhookPost = pinnedPost,
 ): Promise<{ attempted: number; delivered: number; failed: number }> {
+  // SKIP LOCKED keeps concurrent sweeps from picking the same rows; the
+  // per-delivery advisory lock inside deliverById is the claim before sending.
   const due = await db
     .select({ id: webhookDeliveries.id })
     .from(webhookDeliveries)
     .where(eq(webhookDeliveries.status, "pending"))
     .orderBy(asc(webhookDeliveries.createdAt))
-    .limit(limit);
+    .limit(limit)
+    .for("update", { of: webhookDeliveries, skipLocked: true });
   let delivered = 0;
   let failed = 0;
   for (const row of due) {

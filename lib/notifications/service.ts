@@ -44,7 +44,7 @@ function toView(row: Row): NotificationView {
   const issueKey = row.issueId && row.projectKey && row.issueNumber !== null ? formatIssueKey(row.projectKey, row.issueNumber) : null;
   return {
     id: row.id,
-    actor: { id: row.actorId ?? "", name: row.actorName ?? "Someone" },
+    actor: { id: row.actorId ?? "", name: row.actorName ?? "" },
     type: row.type,
     issueKey,
     issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
@@ -131,9 +131,12 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
   return limit === undefined ? base : base.limit(limit);
 }
 
+/** Newest-first inbox window; older rows stay reachable via search/activity surfaces. */
+export const INBOX_LIMIT = 200;
+
 export async function listForWorkspace(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all"): Promise<NotificationView[]> {
   assertCan(ctx, "workspace:view", { workspaceId });
-  return (await query(ctx, workspaceId, tab)).map(toView);
+  return (await query(ctx, workspaceId, tab, INBOX_LIMIT)).map(toView);
 }
 
 export async function unreadCount(ctx: Ctx, workspaceId: string): Promise<number> {

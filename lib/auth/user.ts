@@ -1,12 +1,13 @@
 import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { db } from "@/db/index";
-import { users } from "@/db/schema/identity";
+import { userSettings, users } from "@/db/schema/identity";
 import { memberships } from "@/db/schema/workspaces";
 
 export type AuthUser = {
   id: string;
   email: string;
   name: string;
+  oidcSubject: string | null;
   totpEnabled: boolean;
   totpSecretEnc: string | null;
   totpLastUsedStep: number | null;
@@ -18,6 +19,7 @@ const columns = {
   id: users.id,
   email: users.email,
   name: users.name,
+  oidcSubject: users.oidcSubject,
   totpEnabled: users.totpEnabled,
   totpSecretEnc: users.totpSecretEnc,
   totpLastUsedStep: users.totpLastUsedStep,
@@ -45,4 +47,16 @@ export async function findLoginUserByEmail(email: string): Promise<AuthUser | nu
     .where(and(eq(users.email, normalized), isNull(users.deactivatedAt), or(eq(users.systemRole, "admin"), isNotNull(memberships.userId))))
     .limit(1);
   return row?.user ?? null;
+}
+
+/** The user's configured timezone (userSettings), validated, UTC when unset/invalid. */
+export async function getUserTimeZone(userId: string): Promise<string> {
+  const [row] = await db.select({ timezone: userSettings.timezone }).from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
+  const timezone = row?.timezone ?? "UTC";
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    return timezone;
+  } catch {
+    return "UTC";
+  }
 }

@@ -34,8 +34,20 @@ async function setup() {
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
   const otherProject = await createProject({ workspaceId: workspace.id, key: "OPS" });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
-  const memberCtx: Ctx = { userId: member.id, memberships: new Map([[workspace.id, "member"]]), systemRole: "user" };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
+  const memberCtx: Ctx = {
+    userId: member.id,
+    memberships: new Map([[workspace.id, "member"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
   return { owner, member, workspace, project, otherProject, ownerCtx, memberCtx };
 }
 
@@ -109,7 +121,13 @@ describe("bulkUpdateIssues (A5)", () => {
     await expect(bulkUpdateIssues(s.ownerCtx, s.workspace.id, "ENG", [keyOf("ENG", issue.number)], {})).rejects.toThrow(/at least one/i);
 
     const outsider = await createUser({ name: "Outsider" });
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(bulkUpdateIssues(outsiderCtx, s.workspace.id, "ENG", [keyOf("ENG", issue.number)], { priority: "low" })).rejects.toThrow(
       "Not found",
     );

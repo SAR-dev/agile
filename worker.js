@@ -3,6 +3,7 @@
 require("dotenv").config();
 
 const crypto = require("node:crypto");
+const fs = require("node:fs");
 const dns = require("node:dns/promises");
 const net = require("node:net");
 const nodemailer = require("nodemailer");
@@ -22,14 +23,16 @@ const {
  * RustFS (S3) access for the attachment jobs. The worker only ever touches
  * orphaned objects; live downloads go through presigned URLs in the app.
  */
+// Mirror lib/env.ts: RUSTFS_* wins, AWS_* fallbacks so AWS-vars-only
+// deployments (R2/S3) reap orphans against the right endpoint.
 const s3 = new S3Client({
-  endpoint: process.env.RUSTFS_ENDPOINT || "http://localhost:9000",
+  endpoint: process.env.RUSTFS_ENDPOINT || process.env.AWS_ENDPOINT_URL_S3 || "http://localhost:9000",
   credentials: {
-    accessKeyId: process.env.RUSTFS_ACCESS_KEY || "dev",
-    secretAccessKey: process.env.RUSTFS_SECRET_KEY || "dev-secret-change-me",
+    accessKeyId: process.env.RUSTFS_ACCESS_KEY || process.env.AWS_ACCESS_KEY_ID || "dev",
+    secretAccessKey: process.env.RUSTFS_SECRET_KEY || process.env.AWS_SECRET_ACCESS_KEY || "dev-secret-change-me",
   },
   forcePathStyle: true,
-  region: "us-east-1",
+  region: process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || "us-east-1",
 });
 const BUCKET = process.env.RUSTFS_BUCKET || "attachments";
 
@@ -77,14 +80,81 @@ const from = process.env.SMTP_FROM || "Agile <no-reply@example.test>";
 const smtpPort = Number(process.env.SMTP_PORT || 11025);
 const pool = new Pool({ connectionString: databaseUrl, max: 5 });
 
+const LOCAL_SMTP_HOSTS = new Set(["localhost", "127.0.0.1", "mailpit", "host.docker.internal"]);
+const smtpHost = process.env.SMTP_HOST || "localhost";
+
 const transport = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "localhost",
+  host: smtpHost,
   port: smtpPort,
   secure: smtpPort === 465,
+  requireTLS: smtpPort !== 465 && !LOCAL_SMTP_HOSTS.has(smtpHost.toLowerCase()),
   auth: process.env.SMTP_USER && process.env.SMTP_PASS ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
 });
 
 const boss = new PgBoss(databaseUrl);
+
+/**
+ * Shared secret derivation for the internal /api/jobs/* calls and webhook
+ * decryption. Mirrors lib/env.ts + lib/jobs/authorize.ts and
+ * lib/crypto/secret-box.ts: the standalone image copies only this plain
+ * CommonJS entrypoint, so the rules are restated here (keep in sync; the
+ * tests in tests/worker/security-sync.test.ts pin the behaviour).
+ * Production refuses published development defaults instead of silently
+ * falling back to them; development keeps the local defaults.
+ */
+const DEV_TOTP_ENC_KEY = "dev-only-totp-encryption-key-change-me-000000";
+const DEV_JOB_SECRET = "dev-only-job-secret-change-me";
+
+function isProduction() {
+  return process.env.NODE_ENV === "production";
+}
+
+/** Bearer token for /api/jobs/*: JOB_SECRET, falling back to CRON_SECRET. */
+function jobSecret() {
+  const secret = process.env.JOB_SECRET || process.env.CRON_SECRET;
+  if (secret) return secret;
+  if (isProduction()) {
+    throw new Error("JOB_SECRET (or CRON_SECRET) is not set; refusing to call /api/jobs/* without it (see docs/env.md)");
+  }
+  return DEV_JOB_SECRET;
+}
+
+/** Key material for webhook-secret decryption (same derivation as secret-box). */
+function totpEncKey() {
+  const key = process.env.TOTP_ENC_KEY;
+  if (key && key !== DEV_TOTP_ENC_KEY) return key;
+  if (isProduction()) {
+    throw new Error(
+      "TOTP_ENC_KEY is unset or still the development default; refusing to decrypt webhook secrets with it (see docs/env.md)",
+    );
+  }
+  return key || DEV_TOTP_ENC_KEY;
+}
+
+/** Storage credentials must not be the published dev defaults in production. */
+function assertStorageSecret() {
+  const key = process.env.RUSTFS_SECRET_KEY;
+  if (isProduction() && (!key || key === "dev-secret-change-me")) {
+    throw new Error("RUSTFS_SECRET_KEY must be set to a real secret in production (see docs/env.md)");
+  }
+}
+
+/** POSTs each job to an internal /api/jobs/* route in the app process. */
+async function postJobRoute(route, label, doneMessage, jobs) {
+  const secret = jobSecret();
+  for (const job of jobs) {
+    const response = await fetch(`${APP_URL}${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, "x-request-id": job.id },
+      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`${label}: ${response.status} ${detail}`);
+    }
+    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, doneMessage);
+  }
+}
 
 /**
  * Notification emails are enqueued as `email.send` jobs by
@@ -130,9 +200,10 @@ async function handleCleanup() {
     const limits = await client.query("DELETE FROM rate_limits WHERE window_start < now() - interval '2 hours'");
     // Inbound delivery receipts (G2/G9) only need to outlive a provider's retry window.
     const receipts = await client.query("DELETE FROM webhook_receipts WHERE received_at < now() - interval '30 days'");
+    const views = await client.query("DELETE FROM page_daily_views WHERE day < current_date - 400");
     await client.query("COMMIT");
     logger.info(
-      { codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount, receipts: receipts.rowCount },
+      { codes: codes.rowCount, sessions: sessions.rowCount, limits: limits.rowCount, receipts: receipts.rowCount, views: views.rowCount },
       "expired rows removed",
     );
   } catch (error) {
@@ -151,17 +222,20 @@ async function handleCleanup() {
 async function handleOrphanAttachments() {
   const client = await pool.connect();
   try {
+    // Bounded per run, mirroring lib/jobs/cleanup.ts (500/500): the hourly
+    // schedule retries whatever remains instead of one unbounded pass.
     const pending = await client.query(
-      "SELECT id, storage_key FROM attachments WHERE status = 'pending' AND deleted_at IS NULL AND created_at < now() - interval '1 hour'",
+      "SELECT id, storage_key FROM attachments WHERE status = 'pending' AND deleted_at IS NULL AND created_at < now() - interval '1 hour' LIMIT 500",
     );
     const deleted = await client.query(
-      "SELECT id, storage_key FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at < now() - interval '1 day'",
+      "SELECT id, storage_key FROM attachments WHERE deleted_at IS NOT NULL AND deleted_at < now() - interval '1 day' LIMIT 500",
     );
     let objects = 0;
     let rows = 0;
     for (const row of [...pending.rows, ...deleted.rows]) {
       try {
         await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: row.storage_key }));
+        await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: `${row.storage_key}.thumb.webp` })).catch(() => {});
         await client.query("DELETE FROM attachments WHERE id = $1", [row.id]);
         objects += 1;
         rows += 1;
@@ -182,20 +256,7 @@ async function handleOrphanAttachments() {
  * a retry cannot send the same digest twice.
  */
 async function handleDigest(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/digest`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`notification.digest: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "daily digest sent");
-  }
+  await postJobRoute("/api/jobs/digest", "notification.digest", "daily digest sent", jobs);
 }
 
 /**
@@ -208,10 +269,7 @@ async function handleDigest(jobs) {
 const WEBHOOK_MAX_ATTEMPTS = 5;
 
 function decryptWebhookSecret(stored) {
-  const key = crypto
-    .createHash("sha256")
-    .update(process.env.TOTP_ENC_KEY || "")
-    .digest();
+  const key = crypto.createHash("sha256").update(totpEncKey()).digest();
   const [iv, tag, ciphertext] = stored.split(".");
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
@@ -350,123 +408,119 @@ function chatBody(target, event, data) {
 // </chat-format>
 
 async function handleWebhookDeliver(jobs) {
+  let pendingFailure = null;
   for (const job of jobs) {
     const deliveryId = job.data && typeof job.data === "object" ? job.data.deliveryId : null;
     if (typeof deliveryId !== "string" || !/^[0-9a-f-]{36}$/i.test(deliveryId)) {
       throw new Error("webhook.deliver: deliveryId must be a uuid");
     }
-    const { rows } = await pool.query(
-      `SELECT d.attempts, d.status, d.event, d.payload, d.workspace_id, d.created_at, s.url, s.secret
+    // Per-delivery advisory lock held across the post (mirrors lib
+    // deliverById): concurrent duplicate jobs queue here, then observe the
+    // settled row instead of sending a second time.
+    const lockClient = await pool.connect();
+    try {
+      await lockClient.query("select pg_advisory_lock(hashtextextended($1, 0))", [`webhook-delivery:${deliveryId}`]);
+      const { rows } = await pool.query(
+        `SELECT d.attempts, d.status, d.event, d.payload, d.workspace_id, d.created_at, s.url, s.secret
        FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id WHERE d.id = $1`,
-      [deliveryId],
-    );
-    const row = rows[0];
-    if (!row || row.status === "delivered" || row.status === "failed") continue;
-    const attempts = row.attempts + 1;
-    const fail = async (message, statusCode) => {
-      const status = attempts >= WEBHOOK_MAX_ATTEMPTS ? "failed" : "pending";
-      await pool.query("UPDATE webhook_deliveries SET attempts = $2, status = $3, last_status_code = $4, last_error = $5 WHERE id = $1", [
-        deliveryId,
-        attempts,
-        status,
-        statusCode,
-        String(message).slice(0, 500),
-      ]);
-      if (status === "pending") throw new Error(message);
-    };
-    let target;
-    try {
-      target = await assertWebhookUrl(row.url);
-    } catch (error) {
-      await fail(error.message, null);
-      continue;
-    }
-    const chatTarget = chatTargetFor(row.url);
-    const body = chatTarget
-      ? chatBody(chatTarget, row.event, row.payload && typeof row.payload === "object" ? row.payload : {})
-      : JSON.stringify({
-          event: row.event,
-          deliveryId,
-          workspaceId: row.workspace_id,
-          createdAt: new Date(row.created_at).toISOString(),
-          data: row.payload,
-        });
-    const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
-    let response;
-    try {
-      response = await postWebhookPinned(target, body, {
-        "x-agile-event": row.event,
-        "x-agile-delivery": deliveryId,
-        "x-agile-signature": `sha256=${signature}`,
-      });
-    } catch (error) {
-      await fail(error.message, null);
-      continue;
-    }
-    if (response.status >= 200 && response.status < 300) {
-      await pool.query(
-        "UPDATE webhook_deliveries SET attempts = $2, status = 'delivered', last_status_code = $3, last_error = NULL WHERE id = $1",
-        [deliveryId, attempts, response.status],
+        [deliveryId],
       );
-      logger.info({ deliveryId, status: response.status }, "webhook delivered");
-    } else {
-      await fail(`HTTP ${response.status}`, response.status);
+      const row = rows[0];
+      if (!row || row.status === "delivered" || row.status === "failed") continue;
+      // Claim-before-send under the advisory lock: bump attempts, then send.
+      const claim = await pool.query(
+        "UPDATE webhook_deliveries SET attempts = attempts + 1 WHERE id = $1 AND status = 'pending' RETURNING id",
+        [deliveryId],
+      );
+      if (claim.rows.length === 0) continue;
+      const attempts = row.attempts + 1;
+      const fail = async (message, statusCode) => {
+        const status = attempts >= WEBHOOK_MAX_ATTEMPTS ? "failed" : "pending";
+        await pool.query("UPDATE webhook_deliveries SET attempts = $2, status = $3, last_status_code = $4, last_error = $5 WHERE id = $1", [
+          deliveryId,
+          attempts,
+          status,
+          statusCode,
+          String(message).slice(0, 500),
+        ]);
+        // Do not throw here: one bad delivery must not abort the rest of the
+        // batch. The first still-pending failure is rethrown after the loop
+        // so pg-boss retries the batch (settled rows are skipped on retry).
+        if (status === "pending" && !pendingFailure) pendingFailure = new Error(message);
+      };
+      let target;
+      try {
+        target = await assertWebhookUrl(row.url);
+      } catch (error) {
+        await fail(error.message, null);
+        continue;
+      }
+      const chatTarget = chatTargetFor(row.url);
+      const body = chatTarget
+        ? chatBody(chatTarget, row.event, row.payload && typeof row.payload === "object" ? row.payload : {})
+        : JSON.stringify({
+            event: row.event,
+            deliveryId,
+            workspaceId: row.workspace_id,
+            createdAt: new Date(row.created_at).toISOString(),
+            data: row.payload,
+          });
+      let response;
+      try {
+        // Decryption inside the try: an undecryptable secret (e.g. after key
+        // rotation) must settle through fail() like any other delivery
+        // failure, not strand the row pending forever.
+        const signature = crypto.createHmac("sha256", decryptWebhookSecret(row.secret)).update(body).digest("hex");
+        response = await postWebhookPinned(target, body, {
+          "x-agile-event": row.event,
+          "x-agile-delivery": deliveryId,
+          "x-agile-signature": `sha256=${signature}`,
+        });
+      } catch (error) {
+        await fail(error.message, null);
+        continue;
+      }
+      if (response.status >= 200 && response.status < 300) {
+        await pool.query(
+          "UPDATE webhook_deliveries SET attempts = $2, status = 'delivered', last_status_code = $3, last_error = NULL WHERE id = $1",
+          [deliveryId, attempts, response.status],
+        );
+        logger.info({ deliveryId, status: response.status }, "webhook delivered");
+      } else {
+        await fail(`HTTP ${response.status}`, response.status);
+      }
+    } finally {
+      await lockClient
+        .query("select pg_advisory_unlock(hashtextextended($1, 0))", [`webhook-delivery:${deliveryId}`])
+        .catch(() => undefined);
+      lockClient.release();
     }
   }
+  if (pendingFailure) throw pendingFailure;
+}
+
+/**
+ * Replay pending notification emails whose original email.send job died
+ * (SMTP outage longer than the queue retries). Without this hourly pass
+ * those rows would stay email_pending forever in boss deployments.
+ */
+async function handleEmailCatchup(jobs) {
+  await postJobRoute("/api/jobs/email-catchup", "email.catchup", "notification email catch-up done", jobs);
 }
 
 /** Due-date automations run in the app (lib/automations/due-scan.ts) via its internal route. */
 async function handleAutomationDue(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/automation-due`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`automation.due_scan: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "due-date automation scan done");
-  }
+  await postJobRoute("/api/jobs/automation-due", "automation.due_scan", "due-date automation scan done", jobs);
 }
 
 /** Recurring-issue schedules run in the app (lib/automations/schedule.ts) via its internal route. */
 async function handleAutomationSchedule(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/automation-schedule`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`automation.schedule: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "schedule automation scan done");
-  }
+  await postJobRoute("/api/jobs/automation-schedule", "automation.schedule", "schedule automation scan done", jobs);
 }
 
 /** Cycle automation runs in the app (lib/sprints/cycle.ts) via its internal route. */
 async function handleSprintCycles(jobs) {
-  const appUrl = (process.env.APP_URL || "http://localhost:4000").replace(/\/$/, "");
-  const secret = process.env.AUTH_SECRET || "dev-only-auth-secret-change-me";
-  for (const job of jobs) {
-    const response = await fetch(`${appUrl}/api/jobs/sprint-cycles`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      body: JSON.stringify(job.data && typeof job.data === "object" ? job.data : {}),
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(`sprint.cycles: ${response.status} ${detail}`);
-    }
-    logger.info({ jobId: job.id, result: await response.json().catch(() => null) }, "sprint cycle automation done");
-  }
+  await postJobRoute("/api/jobs/sprint-cycles", "sprint.cycles", "sprint cycle automation done", jobs);
 }
 
 let stopping = false;
@@ -491,6 +545,11 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
 async function main() {
+  // Fail fast in production on missing/job secrets instead of failing every
+  // job at runtime (jobSecret/totpEncKey throw with guidance; see above).
+  jobSecret();
+  totpEncKey();
+  assertStorageSecret();
   boss.on("error", (error) => logger.error({ err: error }, "queue error"));
   await boss.start();
   // schedule() requires the queues to exist; create them explicitly so the
@@ -501,11 +560,13 @@ async function main() {
   await boss.createQueue("cleanup.attachments");
   await boss.createQueue("notification.digest");
   await boss.createQueue("webhook.deliver");
+  await boss.createQueue("email.catchup");
   await boss.createQueue("automation.due_scan");
   await boss.createQueue("automation.schedule");
   await boss.createQueue("sprint.cycles");
   await ensureBucket();
   await boss.work("email.send", handleEmail);
+  await boss.work("email.catchup", handleEmailCatchup);
   await boss.work("cleanup.expired", handleCleanup);
   await boss.work("cleanup.attachments", handleOrphanAttachments);
   await boss.work("notification.digest", handleDigest);
@@ -516,6 +577,12 @@ async function main() {
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
   await boss.schedule("notification.digest", "0 * * * *", {}, { tz: "UTC" });
+  await boss.schedule("email.catchup", "0 * * * *", {}, { tz: "UTC" });
+  // Heartbeat for the Compose healthcheck: touched every 30s once ready;
+  // a wedged worker stops touching it and the healthcheck goes red.
+  const heartbeat = () => fs.writeFileSync("/tmp/worker-heartbeat", String(Date.now()));
+  heartbeat();
+  setInterval(heartbeat, 30_000);
   await boss.schedule("automation.due_scan", "30 7 * * *", {}, { tz: "UTC" });
   await boss.schedule("automation.schedule", "5 * * * *", {}, { tz: "UTC" });
   await boss.schedule("sprint.cycles", "15 5 * * *", {}, { tz: "UTC" });
@@ -528,14 +595,32 @@ module.exports = {
   handleCleanup,
   handleOrphanAttachments,
   handleWebhookDeliver,
+  handleEmailCatchup,
   handleAutomationDue,
   handleAutomationSchedule,
   handleSprintCycles,
+  // Exported for tests/worker/security-sync.test.ts, which pins this copy of
+  // the security rules against the TypeScript implementations in lib/.
+  classifyIp,
+  decryptWebhookSecret,
+  jobSecret,
+  totpEncKey,
+  postJobRoute,
+  assertStorageSecret,
+  assertWebhookUrl,
 };
 
 if (require.main === module) {
-  main().catch((error) => {
+  main().catch(async (error) => {
     logger.error({ err: error }, "worker startup failed");
-    process.exitCode = 1;
+    // Hard-exit instead of lingering half-started: pools/sockets can hold
+    // the event loop open, which would leave a zombie "running" worker.
+    try {
+      await boss.stop({ graceful: true, timeout: 5000 });
+    } catch {}
+    try {
+      await pool.end();
+    } catch {}
+    process.exit(1);
   });
 }

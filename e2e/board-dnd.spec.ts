@@ -88,7 +88,7 @@ test("F4: a project cannot have two active sprints", async ({ page }) => {
     await client.connect();
     try {
       const active = await client.query<{ total: string }>(
-        "SELECT count(*)::text AS total FROM sprints WHERE project_id = '00000000-0000-4000-8000-000000000020' AND state = 'active'",
+        "SELECT count(*)::text AS total FROM sprints WHERE project_id = SEED_IDS.project AND state = 'active'",
       );
       expect(Number(active.rows[0]?.total)).toBe(1);
     } finally {

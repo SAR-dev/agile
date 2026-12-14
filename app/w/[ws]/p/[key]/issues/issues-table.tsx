@@ -47,7 +47,7 @@ export function IssuesTable({
 }: Props) {
   const t = useTranslations("issuesPage");
   const ti = useTranslations("issues");
-  const tt = useTranslations("wave0.rowTone");
+  const tt = useTranslations("sharedUi.rowTone");
   const toneOf = (issue: IssueRow) => rowToneForIssue(issue, todayISO);
   const toneLabel = (issue: IssueRow) => {
     const tone = toneOf(issue);

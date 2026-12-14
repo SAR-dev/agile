@@ -10,6 +10,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { readCustomValues, validateCustomValues, writeCustomValues } from "@/lib/projects/fields";
+import { isValidRank } from "@/lib/rank";
 import { recordSprintJoin, recordSprintLeave } from "@/lib/sprints/history";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
@@ -38,6 +39,7 @@ export async function update(
     .limit(1);
   const targetStatus = input.status !== undefined ? await resolveStatus(workspaceId, input.status) : null;
   if (input.status !== undefined && !targetStatus) throw new ValidationError("Unknown status", { status: "invalid" });
+  if (input.rank !== undefined && !isValidRank(input.rank)) throw new ValidationError("Invalid rank", { rank: "invalid" });
   const [currentType] = await db
     .select()
     .from(IT)
@@ -176,7 +178,7 @@ export async function update(
     }
     if (input.customFields !== undefined) {
       const normalized = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: false });
-      const currentValues = (await readCustomValues([issue.id])).get(issue.id) ?? {};
+      const currentValues = (await readCustomValues([issue.id], tx)).get(issue.id) ?? {};
       const fieldRows = await tx.select().from(projectFields).where(eq(projectFields.projectId, project.id));
       const byId = new Map(fieldRows.map((row) => [row.id, row]));
       for (const [fieldId, value] of normalized) {
@@ -245,23 +247,25 @@ export async function update(
       if (watcher.userId !== ctx.userId) recipients.push({ userId: watcher.userId, type: "status_changed" });
     }
   }
-  for (const recipient of recipients) {
-    await notifyUser({
-      userId: recipient.userId,
-      workspaceId,
-      actorId: ctx.userId,
-      type: recipient.type,
-      issueId: issue.id,
-      payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
-    });
-  }
+  await Promise.all(
+    recipients.map((recipient) =>
+      notifyUser({
+        userId: recipient.userId,
+        workspaceId,
+        actorId: ctx.userId,
+        type: recipient.type,
+        issueId: issue.id,
+        payload: { key: formatIssueKey(project.key, issue.number), title: issue.title },
+      }),
+    ),
+  );
   const detail = await getByKey(ctx, workspaceId, updatedKey);
   const statusChanged = !!targetStatus && targetStatus.id !== issue.statusId;
   const assigned = input.assigneeId !== undefined && input.assigneeId !== issue.assigneeId && !!input.assigneeId;
   if (detail.updatedAt !== issue.updatedAt.toISOString()) {
-    await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned });
-    // Rules may have adjusted the issue further; return the freshest read.
-    return getByKey(ctx, workspaceId, updatedKey);
+    const rulesChanged = await fireIssueUpdated(workspaceId, detail, { statusChanged, assigned });
+    // Rules may have adjusted the issue further; only then refetch.
+    return rulesChanged ? getByKey(ctx, workspaceId, updatedKey) : detail;
   }
   return detail;
 }
@@ -300,15 +304,13 @@ export async function archive(
 export async function toggleWatcher(ctx: Ctx, workspaceId: string, key: string): Promise<IssueDetail> {
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:view");
   await db.transaction(async (tx) => {
-    const existing = await one(
-      tx
-        .select({ userId: IW.userId })
-        .from(IW)
-        .where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)))
-        .limit(1),
-    );
-    if (existing) await tx.delete(IW).where(and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId)));
-    else await tx.insert(IW).values({ issueId: issue.id, userId: ctx.userId, reason: "manual" }).onConflictDoNothing();
+    const scope = and(eq(IW.issueId, issue.id), eq(IW.userId, ctx.userId));
+    const [inserted] = await tx
+      .insert(IW)
+      .values({ issueId: issue.id, userId: ctx.userId, reason: "manual" })
+      .onConflictDoNothing()
+      .returning({ userId: IW.userId });
+    if (!inserted) await tx.delete(IW).where(scope);
   });
   return getByKey(ctx, workspaceId, key);
 }

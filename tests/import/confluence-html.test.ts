@@ -29,7 +29,12 @@ beforeAll(async () => {
 async function setup() {
   const owner = await createUser({ name: "Docs Owner", email: "docs-owner@example.test" });
   const workspace = await createWorkspace({ ownerId: owner.id, slug: "docs-import" });
-  const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+  const ctx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+  };
   return { owner, workspace, ctx, target: { id: workspace.id, slug: workspace.slug, name: workspace.name } };
 }
 

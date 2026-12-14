@@ -15,20 +15,20 @@ import { assertCan, type Ctx, type WorkspaceRole } from "@/lib/permissions/can";
 import { loadSpace, pageAccessOf, pageInSpace, pageWithSpace, spaceResource } from "./shared";
 
 type SpaceRow = typeof SpacesTable.$inferSelect;
-type PageRow = typeof PagesTable.$inferSelect;
+type PageRow = Pick<typeof PagesTable.$inferSelect, "id" | "title" | "inheritSpaceAccess">;
 
 export type WatchState = { watching: boolean; count: number };
 
 /** Toggle the caller's own page subscription (view access required). */
 export async function togglePageWatch(ctx: Ctx, workspaceId: string, spaceKey: string, pageId: string): Promise<WatchState> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:view");
-  const [existing] = await db
-    .select({ userId: PW.userId })
-    .from(PW)
-    .where(and(eq(PW.pageId, page.id), eq(PW.userId, ctx.userId)))
-    .limit(1);
-  if (existing) await db.delete(PW).where(and(eq(PW.pageId, page.id), eq(PW.userId, ctx.userId)));
-  else await db.insert(PW).values({ pageId: page.id, userId: ctx.userId }).onConflictDoNothing();
+  const scope = and(eq(PW.pageId, page.id), eq(PW.userId, ctx.userId));
+  const [inserted] = await db
+    .insert(PW)
+    .values({ pageId: page.id, userId: ctx.userId })
+    .onConflictDoNothing()
+    .returning({ userId: PW.userId });
+  if (!inserted) await db.delete(PW).where(scope);
   return pageWatchState(ctx, workspaceId, spaceKey, pageId);
 }
 
@@ -36,13 +36,13 @@ export async function togglePageWatch(ctx: Ctx, workspaceId: string, spaceKey: s
 export async function toggleSpaceWatch(ctx: Ctx, workspaceId: string, spaceKey: string): Promise<WatchState> {
   const { s: space, memberAccess } = await loadSpace(ctx, workspaceId, spaceKey);
   assertCan(ctx, "page:view", { workspaceId, space: spaceResource(space, memberAccess) });
-  const [existing] = await db
-    .select({ userId: SW.userId })
-    .from(SW)
-    .where(and(eq(SW.spaceId, space.id), eq(SW.userId, ctx.userId)))
-    .limit(1);
-  if (existing) await db.delete(SW).where(and(eq(SW.spaceId, space.id), eq(SW.userId, ctx.userId)));
-  else await db.insert(SW).values({ spaceId: space.id, userId: ctx.userId }).onConflictDoNothing();
+  const scope = and(eq(SW.spaceId, space.id), eq(SW.userId, ctx.userId));
+  const [inserted] = await db
+    .insert(SW)
+    .values({ spaceId: space.id, userId: ctx.userId })
+    .onConflictDoNothing()
+    .returning({ userId: SW.userId });
+  if (!inserted) await db.delete(SW).where(scope);
   return spaceWatchState(ctx, workspaceId, spaceKey);
 }
 
@@ -105,7 +105,13 @@ export async function pageWatcherIds(workspaceId: string, space: SpaceRow, page:
   return candidates.filter((userId) => {
     const role = roleByUser.get(userId) as WorkspaceRole | undefined;
     if (!role) return false;
-    const shim: Ctx = { userId, memberships: new Map([[workspaceId, role]]), systemRole: "user" };
+    const shim: Ctx = {
+      userId,
+      memberships: new Map([[workspaceId, role]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     return (
       pageAccessOf(shim, workspaceId, {
         space,

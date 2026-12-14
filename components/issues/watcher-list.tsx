@@ -28,8 +28,8 @@ type WatcherListProps = {
 
 /** Watchers with avatars, add/remove and a watch-reason lozenge (Wave 0). */
 function WatcherList({ watchers = [], onAdd, onRemove, disabled, className }: WatcherListProps) {
-  const t = useTranslations("wave0.watcher");
-  const tr = useTranslations("wave0.watchReason");
+  const t = useTranslations("sharedUi.watcher");
+  const tr = useTranslations("sharedUi.watchReason");
   const tc = useTranslations("common");
 
   if (watchers.length === 0) {

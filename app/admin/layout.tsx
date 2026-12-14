@@ -1,6 +1,8 @@
-import { getTranslations } from "next-intl/server";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import type * as React from "react";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
+import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
 import { requireAdminPage } from "./_guard";
 
@@ -16,13 +18,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const ctx = await requireAdminPage();
   const [user, nav] = await Promise.all([findUserById(ctx.userId), getTranslations("nav")]);
 
+  const locale = await getLocale();
   return (
-    <WorkspaceShell
-      workspace={{ slug: "", name: nav("systemAdmin"), initials: "SA" }}
-      user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin") }}
-      signedIn
-    >
-      {children}
-    </WorkspaceShell>
+    <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
+      <WorkspaceShell
+        workspace={{ slug: "", name: nav("systemAdmin"), initials: "SA" }}
+        user={{ id: ctx.userId, name: user?.name ?? nav("systemAdmin") }}
+        signedIn
+      >
+        {children}
+      </WorkspaceShell>
+    </NextIntlClientProvider>
   );
 }

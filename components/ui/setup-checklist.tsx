@@ -22,7 +22,7 @@ type SetupChecklistProps = {
 
 /** Onboarding steps with done state and links; builds on Checklist (Wave 0). */
 function SetupChecklist({ steps = [], title, onStep, disabled, className }: SetupChecklistProps) {
-  const t = useTranslations("wave0.setup");
+  const t = useTranslations("sharedUi.setup");
   const done = steps.filter((step) => step.done).length;
 
   return (

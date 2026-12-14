@@ -2,7 +2,6 @@
 
 import { AlertTriangle, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type * as React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -13,6 +12,7 @@ import {
   updateProjectSettingsAction,
 } from "@/app/actions/projects";
 import { LabelChip, LabelColorPicker } from "@/components/issues/label-color-picker";
+import { Section } from "@/components/system/section";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,18 +50,6 @@ type ProjectView = {
 };
 
 type Props = { project: ProjectView; people: PersonOption[]; canArchive: boolean; workspaceId: string };
-
-function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
-  return (
-    <section className="flex max-w-2xl flex-col gap-3 rounded-lg border border-border bg-card p-4">
-      <div>
-        <h2 className="text-base font-semibold">{title}</h2>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </section>
-  );
-}
 
 /** Project settings: general fields, labels, sprint defaults and the owner-only danger zone. */
 export function ProjectSettingsContent({ project, people, canArchive, workspaceId }: Props) {
@@ -141,7 +129,12 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
         <TabsTrigger value="danger">{t("dangerZone")}</TabsTrigger>
       </TabsList>
       <TabsContent value="general">
-        <Section title={nav("general")} description={t("generalDescription")}>
+        <Section
+          className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
+          titleClassName="text-base font-semibold"
+          title={nav("general")}
+          description={t("generalDescription")}
+        >
           <div className="grid gap-1.5">
             <Label htmlFor="project-name">{t("name")}</Label>
             <Input id="project-name" value={name} onChange={(event) => setName(event.target.value)} />
@@ -266,7 +259,12 @@ export function ProjectSettingsContent({ project, people, canArchive, workspaceI
         </Section>
       </TabsContent>
       <TabsContent value="labels">
-        <Section title={t("labels")} description={t("labelsDescription")}>
+        <Section
+          className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
+          titleClassName="text-base font-semibold"
+          title={t("labels")}
+          description={t("labelsDescription")}
+        >
           <div className="flex flex-wrap items-end gap-2">
             <div className="grid min-w-52 flex-1 gap-1.5">
               <Input

@@ -87,7 +87,7 @@ function LinkedIssues({ groups, onAdd, onOpen, onRemove, className }: LinkedIssu
                     type="button"
                     aria-label={t("removeLinkTo", { key: formatIssueKey(issue.projectKey, issue.number) })}
                     onClick={() => onRemove(issue, group.relation)}
-                    className="flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30"
+                    className="flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/30"
                   >
                     <X className="size-3.5" />
                   </button>

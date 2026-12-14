@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   try {
     const result = await acceptInvite(body.data.token, body.data.name);
     await setSessionCookie(result.sessionToken);
-    return jsonOk({ userId: result.userId, workspaceId: result.workspaceId });
+    return jsonOk({ userId: result.userId, workspaceId: result.workspaceId, mfaPending: result.mfaPending });
   } catch (error) {
     return authError(error);
   }

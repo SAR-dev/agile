@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
 import { baselines as B, type BaselineItem } from "@/db/schema/projects";
@@ -141,19 +141,35 @@ export async function createBaseline(
   const [row] = await db
     .insert(B)
     .values({ workspaceId, projectId: project.id, name: trimmed, filters: storedFilters, items, createdBy: ctx.userId })
+    .onConflictDoNothing({ target: [B.projectId, B.name] })
     .returning();
-  if (!row) throw new ValidationError("Baseline could not be created");
+  if (!row) throw new ValidationError("A baseline with this name already exists in the project", { name: "taken" });
   return { ...toView(row, ctx), projectKey };
 }
 
 export async function listBaselines(ctx: Ctx, workspaceId: string, projectKey: string): Promise<BaselineView[]> {
   const project = await projectByKey(ctx, workspaceId, projectKey, "issue:view");
+  // Count in SQL: loading every row's full items jsonb just to count it
+  // grows linearly with snapshot size for a one-integer answer.
   const rows = await db
-    .select()
+    .select({
+      id: B.id,
+      name: B.name,
+      createdAt: B.createdAt,
+      createdBy: B.createdBy,
+      itemCount: sql<number>`jsonb_array_length(coalesce(${B.items}, '[]'::jsonb))`,
+    })
     .from(B)
     .where(and(eq(B.projectId, project.id), eq(B.workspaceId, workspaceId)))
     .orderBy(desc(B.createdAt));
-  return rows.map((row) => ({ ...toView(row, ctx), projectKey }));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    projectKey,
+    itemCount: row.itemCount,
+    createdAt: row.createdAt.toISOString(),
+    mine: row.createdBy === ctx.userId,
+  }));
 }
 
 /** Deletes a baseline; only its creator or a workspace owner may. */

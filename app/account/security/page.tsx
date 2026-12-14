@@ -1,21 +1,22 @@
-import { eq } from "drizzle-orm";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { Button } from "@/components/ui/button";
-import { db } from "@/db/index";
-import { users } from "@/db/schema/identity";
 import { oidcConfig } from "@/lib/auth/oidc";
-import { getSession, listSessions } from "@/lib/auth/session";
+import { getSession, getVerifiedSession, listSessions } from "@/lib/auth/session";
+import { findUserById, getUserTimeZone } from "@/lib/auth/user";
 import { formatDateTime } from "@/lib/format/date";
-import { describeDevice } from "@/lib/user-agent";
+import { parseUserAgent } from "@/lib/user-agent";
 import { SecurityClient } from "./security-client";
 
 export const instant = false;
 
 export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const session = await getSession();
+  const pending = await getSession();
+  if (pending?.mfaPending) redirect("/login/2fa");
+  const session = await getVerifiedSession();
   const { error } = await searchParams;
   const [t, nav, auth, locale] = await Promise.all([
     getTranslations("account"),
@@ -39,10 +40,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const [dbSessions, userRows] = await Promise.all([
-    listSessions(session.userId),
-    db.select({ totpEnabled: users.totpEnabled, oidcSubject: users.oidcSubject }).from(users).where(eq(users.id, session.userId)).limit(1),
-  ]);
+  const [dbSessions, user] = await Promise.all([listSessions(session.userId), findUserById(session.userId)]);
   const oidc = oidcConfig();
   let oidcProviderHost: string | null = null;
   if (oidc) {
@@ -53,6 +51,13 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     }
   }
 
+  const timeZone = await getUserTimeZone(session.userId);
+  const deviceLabel = (userAgent: string | null | undefined) => {
+    const { browser, os } = parseUserAgent(userAgent);
+    if (browser && os) return t("deviceLabel", { browser, os });
+    return browser ?? os ?? t("deviceUnknown");
+  };
+
   // This device first, then the most recently active sessions.
   const rows = [...dbSessions]
     .sort((a, b) => {
@@ -62,11 +67,11 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     })
     .map((row) => ({
       id: row.id,
-      device: describeDevice(row.userAgent),
+      device: deviceLabel(row.userAgent),
       kind: /iphone|android|mobile/i.test(row.userAgent ?? "") ? ("mobile" as const) : ("desktop" as const),
       ip: row.ip ?? "—",
-      lastActive: formatDateTime((row.lastSeenAt ?? row.createdAt).toISOString(), locale),
-      signedIn: formatDateTime(row.createdAt.toISOString(), locale),
+      lastActive: formatDateTime((row.lastSeenAt ?? row.createdAt).toISOString(), locale, timeZone),
+      signedIn: formatDateTime(row.createdAt.toISOString(), locale, timeZone),
       current: row.id === session.id,
     }));
 
@@ -83,9 +88,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
         <SecurityClient
           sessions={rows}
           currentSessionId={session.id}
-          totpEnabled={userRows[0]?.totpEnabled ?? false}
+          totpEnabled={user?.totpEnabled ?? false}
           oidcConfigured={oidc !== null}
-          oidcLinked={Boolean(userRows[0]?.oidcSubject)}
+          oidcLinked={Boolean(user?.oidcSubject)}
           oidcProviderHost={oidcProviderHost}
         />
       </div>

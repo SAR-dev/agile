@@ -26,7 +26,12 @@ async function setup() {
     .update(issues)
     .set({ descriptionText: "ログイン画面の表示がおかしい。再現手順を確認してください。" })
     .where(eq(issues.id, issue.id));
-  const ctx: Ctx = { userId: user.id, memberships: new Map([[workspace.id, "owner"]]) };
+  const ctx: Ctx = {
+    userId: user.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+  };
   return { user, workspace, project, issue, ctx };
 }
 

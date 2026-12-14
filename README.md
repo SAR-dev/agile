@@ -21,8 +21,8 @@ you.
 - **AI assistance (bring your own server).** Connect an OpenAI-compatible AI
   server per workspace to draft issue descriptions; the API key is encrypted
   at rest.
-- **English and Japanese.** The interface, emails and error messages are
-  translated; what people write is never translated.
+- **English and Japanese.** The interface and emails are translated (service error messages are translated where they carry a catalog key;
+  others fall back to English); what people write is never translated.
 - **Controlled access.** There is no public sign-up. People join by
   invitation, sign in with an emailed code, and can turn on two-factor
   authentication; system admins manage the instance.
@@ -220,6 +220,7 @@ starts its own Postgres, RustFS, Mailpit, app and worker for that job.
 - `docs/i18n.md` — adding strings, working with English and Japanese
 - `docs/env.md` — app and operational environment variables
 - `docs/ui-checklist.md` — manual visual review checklist
+- `docs/audit-2026-12-13.md` — improvement-points audit: code, browser/UX and ops findings by severity
 - `CONTRIBUTING.md` — setup, checks and commit conventions
 - `.claude/skills/*/SKILL.md` — project rules for agents
 

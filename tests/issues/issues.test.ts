@@ -54,6 +54,8 @@ async function setup() {
   const ctx = (user: typeof owner, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId: user.id,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
   });
   return {
     owner,
@@ -292,6 +294,24 @@ describe("issue invariants", () => {
     );
     expect(created.map((issue) => issue.number).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
     expect(new Set(created.map((issue) => issue.key)).size).toBe(5);
+  });
+
+  it("allocates distinct ranks under concurrency, after the project lock", async () => {
+    const { workspace, project, ownerCtx } = await setup();
+    const created = await Promise.all(
+      Array.from({ length: 8 }, (_, index) => create(ownerCtx, workspace.id, { title: `Ranked ${index}`, projectKey: project.key })),
+    );
+    const ranks = created.map((issue) => issue.rank);
+    expect(ranks.every((rank) => Boolean(rank))).toBe(true);
+    expect(new Set(ranks).size).toBe(8);
+  });
+
+  it("rejects a malformed client-supplied rank on update", async () => {
+    const { workspace, project, ownerCtx } = await setup();
+    const created = await create(ownerCtx, workspace.id, { title: "Rank guard", projectKey: project.key });
+    await expect(update(ownerCtx, workspace.id, created.key, { rank: "!!!not-a-key" })).rejects.toBeInstanceOf(ValidationError);
+    const after = (await listIssues(ownerCtx, workspace.id, project.key, { limit: 5 })).find((issue) => issue.key === created.key);
+    expect(after?.rank).toBe(created.rank);
   });
 
   it("records activity, soft deletes and hides archived issues", async () => {

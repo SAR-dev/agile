@@ -104,7 +104,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("home")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={t("forYou")} meta={t("welcomeBack", { name: user?.name.split(" ")[0] ?? user?.name ?? t("there") })} />
 
         {activeProjects.length === 0 ? (
@@ -303,7 +303,7 @@ export default async function WorkspaceHomePage({ params }: { params: Promise<{ 
             )}
           </HomeSectionCard>
         </div>
-      </main>
+      </div>
     </>
   );
 }

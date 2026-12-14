@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { issues } from "./issues";
 import { workspaces } from "./workspaces";
@@ -28,7 +28,7 @@ export const apiTokens = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("api_tokens_workspace_idx").on(t.workspaceId)],
+  (t) => [index("api_tokens_workspace_idx").on(t.workspaceId), index("api_tokens_revoked_last_used_idx").on(t.revokedAt, t.lastUsedAt)],
 );
 
 /** Outgoing webhooks (roadmap Phase 8): one endpoint + event list per subscription. */
@@ -73,7 +73,13 @@ export const webhookDeliveries = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("webhook_deliveries_subscription_idx").on(t.subscriptionId), index("webhook_deliveries_workspace_idx").on(t.workspaceId)],
+  (t) => [
+    index("webhook_deliveries_subscription_idx").on(t.subscriptionId),
+    index("webhook_deliveries_workspace_idx").on(t.workspaceId),
+    index("webhook_deliveries_status_created_idx").on(t.status, t.createdAt),
+    check("webhook_deliveries_status_check", sql`${t.status} IN ('pending', 'delivered', 'failed')`),
+    check("webhook_deliveries_payload_object_check", sql`jsonb_typeof(${t.payload}) = 'object'`),
+  ],
 );
 
 /**
@@ -106,6 +112,12 @@ export const issueDevLinks = pgTable(
   },
   (t) => [
     unique("issue_dev_links_provider_external_issue_uq").on(t.provider, t.externalId, t.issueId),
+    check("issue_dev_links_provider_check", sql`${t.provider} IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')`),
+    check("issue_dev_links_kind_check", sql`${t.kind} IN ('branch', 'pr', 'mr', 'commit', 'deployment')`),
+    check(
+      "issue_dev_links_state_check",
+      sql`${t.state} IN ('open', 'draft', 'merged', 'closed', 'active', 'failed', 'success', 'unknown')`,
+    ),
     index("issue_dev_links_issue_seen_idx").on(t.issueId, t.lastSeenAt.desc()),
     index("issue_dev_links_workspace_idx").on(t.workspaceId),
   ],
@@ -137,7 +149,10 @@ export const integrationEndpoints = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("integration_endpoints_workspace_provider_idx").on(t.workspaceId, t.provider)],
+  (t) => [
+    index("integration_endpoints_workspace_provider_idx").on(t.workspaceId, t.provider),
+    check("integration_endpoints_provider_check", sql`${t.provider} IN ('github', 'gitlab', 'gitea', 'forgejo', 'generic')`),
+  ],
 );
 
 /** One row per accepted inbound delivery id per endpoint (G2 dedupe). */
@@ -179,6 +194,12 @@ export const automationRules = pgTable(
   (t) => [
     index("automation_rules_workspace_idx").on(t.workspaceId),
     index("automation_rules_trigger_workspace_idx").on(t.trigger, t.workspaceId).where(sql`${t.enabled} = true`),
+    check(
+      "automation_rules_trigger_check",
+      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+    ),
+    check("automation_rules_conditions_array", sql`jsonb_typeof(${t.conditions}) = 'array'`),
+    check("automation_rules_actions_array", sql`jsonb_typeof(${t.actions}) = 'array'`),
   ],
 );
 
@@ -212,6 +233,12 @@ export const automationRuns = pgTable(
   (t) => [
     index("automation_runs_workspace_created_idx").on(t.workspaceId, t.createdAt.desc()),
     index("automation_runs_rule_created_idx").on(t.ruleId, t.createdAt.desc()),
+    check(
+      "automation_runs_trigger_check",
+      sql`${t.trigger} IN ('issue.created', 'issue.status_changed', 'issue.assigned', 'due_date_approaching', 'schedule', 'manual', 'pr.opened', 'pr.ready', 'pr.merged', 'pr.closed', 'pr.checks_failed', 'webhook.received')`,
+    ),
+    check("automation_runs_status_check", sql`${t.status} IN ('succeeded', 'failed', 'partial')`),
+    check("automation_runs_detail_object_check", sql`jsonb_typeof(${t.detail}) = 'object'`),
   ],
 );
 

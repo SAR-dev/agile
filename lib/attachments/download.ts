@@ -7,9 +7,10 @@ import { projects as P } from "@/db/schema/projects";
 import { pageVersions as PV, pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
-import { deleteObject, presignGet } from "@/lib/storage/s3";
+import { deleteObject, headObject, presignGet } from "@/lib/storage/s3";
 import { isInlineSafe } from "./filename";
 import { findOwned, issueWorkspace, pageResource } from "./shared";
+import { thumbKeyFor } from "./thumbnail";
 
 async function commentIssueId(commentId: string): Promise<string | null> {
   const [row] = await db.select({ issueId: C.issueId }).from(C).where(eq(C.id, commentId)).limit(1);
@@ -18,7 +19,7 @@ async function commentIssueId(commentId: string): Promise<string | null> {
 
 const DOWNLOAD_TTL = 300;
 
-export async function downloadUrl(ctx: Ctx, attachmentId: string): Promise<string> {
+export async function downloadUrl(ctx: Ctx, attachmentId: string, opts: { thumb?: boolean } = {}): Promise<string> {
   const row = await findOwned(ctx, attachmentId);
   if (row.status !== "ready") throw new ValidationError("This file is not ready");
   // Parent ACL wins over workspace membership: restricted projects (Phase 11)
@@ -38,6 +39,13 @@ export async function downloadUrl(ctx: Ctx, attachmentId: string): Promise<strin
     }
   }
   const inline = isInlineSafe(row.mimeType);
+  // Thumbnail variant when requested and generated; falls back to the original.
+  if (opts.thumb) {
+    const thumbKey = thumbKeyFor(row.storageKey);
+    if ((await headObject(thumbKey).catch(() => null)) !== null) {
+      return presignGet(thumbKey, { filename: row.filename, inline: true, expiresInSeconds: DOWNLOAD_TTL });
+    }
+  }
   return presignGet(row.storageKey, { filename: row.filename, inline, expiresInSeconds: DOWNLOAD_TTL });
 }
 
@@ -49,24 +57,49 @@ export async function remove(ctx: Ctx, attachmentId: string): Promise<{ id: stri
   // An image can be embedded in an issue description or a wiki page; deleting the
   // bytes would leave a broken reference behind, so the text has to go first.
   const needle = `%${row.id}%`;
-  const [issueRef] = await db
-    .select({ id: I.id })
-    .from(I)
-    .innerJoin(P, eq(P.id, I.projectId))
-    .where(and(eq(P.workspaceId, row.workspaceId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
-    .limit(1);
-  if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
-  const [pageRef] = await db
-    .select({ id: WP.id })
-    .from(WP)
-    .innerJoin(WS, eq(WS.id, WP.spaceId))
-    .innerJoin(PV, eq(PV.id, WP.currentVersionId))
-    .where(and(eq(WS.workspaceId, row.workspaceId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
-    .limit(1);
-  if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
+  // Fast paths: an attachment has exactly one parent, so only that parent's
+  // content can embed it (was: leading-wildcard scan of every description
+  // and page version in the workspace). Unparented legacy rows (none under
+  // the =1 check) fall back to the workspace scan.
+  const parentIssueId = row.issueId ?? (row.commentId ? await commentIssueId(row.commentId) : null);
+  if (row.pageId) {
+    const [pageRef] = await db
+      .select({ id: WP.id })
+      .from(WP)
+      .innerJoin(WS, eq(WS.id, WP.spaceId))
+      .innerJoin(PV, eq(PV.id, WP.currentVersionId))
+      .where(and(eq(WP.id, row.pageId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
+  } else if (parentIssueId) {
+    const [issueRef] = await db
+      .select({ id: I.id })
+      .from(I)
+      .where(and(eq(I.id, parentIssueId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
+  } else {
+    const [issueRef] = await db
+      .select({ id: I.id })
+      .from(I)
+      .innerJoin(P, eq(P.id, I.projectId))
+      .where(and(eq(P.workspaceId, row.workspaceId), isNull(I.deletedAt), sql`${I.descriptionJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (issueRef) throw new ValidationError("That file is used in an issue description. Remove it from the description first.");
+    const [pageRef] = await db
+      .select({ id: WP.id })
+      .from(WP)
+      .innerJoin(WS, eq(WS.id, WP.spaceId))
+      .innerJoin(PV, eq(PV.id, WP.currentVersionId))
+      .where(and(eq(WS.workspaceId, row.workspaceId), isNull(WP.deletedAt), sql`${PV.contentJson}::text LIKE ${needle}`))
+      .limit(1);
+    if (pageRef) throw new ValidationError("That file is used in a wiki page. Remove it from the page first.");
+  }
 
   await db.update(A).set({ deletedAt: new Date() }).where(eq(A.id, row.id));
-  // Remove the object best-effort; the orphan job reconciles any stragglers.
+  // Remove the object (and its thumbnail variant) best-effort; the orphan
+  // job reconciles any stragglers.
   await deleteObject(row.storageKey).catch(() => undefined);
+  await deleteObject(thumbKeyFor(row.storageKey)).catch(() => undefined);
   return { id: row.id };
 }

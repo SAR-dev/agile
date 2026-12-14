@@ -22,8 +22,20 @@ async function setup() {
   const member = await createUser({ name: "Member" });
   const workspace = await createWorkspace({ ownerId: owner.id });
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
-  const memberCtx: Ctx = { userId: member.id, memberships: new Map([[workspace.id, "member"]]), systemRole: "user" };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
+  const memberCtx: Ctx = {
+    userId: member.id,
+    memberships: new Map([[workspace.id, "member"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
   return { owner, member, workspace, ownerCtx, memberCtx };
 }
 
@@ -143,7 +155,7 @@ describe("role-change audit and notification (E3)", () => {
     // The audit surface is leads/owners only.
     await expect(listMemberChanges(s.memberCtx, s.workspace.id, "ENG")).rejects.toBeInstanceOf(ForbiddenError);
     const outsider = await createUser({ name: "Outsider" });
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map() };
+    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() };
     await expect(listMemberChanges(outsiderCtx, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
   });
 

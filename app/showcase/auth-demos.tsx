@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { AuthCard } from "@/components/auth/auth-card";
-import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { QrCodeBox } from "@/components/auth/qr-code-box";
 import { RecoveryCodes } from "@/components/auth/recovery-codes";
 import { type SessionInfo, SessionsTable } from "@/components/auth/sessions-table";
@@ -192,28 +191,6 @@ function SessionsDemo() {
   );
 }
 
-function AvatarDemo() {
-  const t = useTranslations("showcase.auth");
-  const [src, setSrc] = React.useState<string | null>(null);
-  const user = { id: "u-ana", name: "Ana Novak" };
-  return (
-    <AvatarUploader
-      user={user}
-      src={src}
-      onUpload={async (file) => {
-        await new Promise((r) => setTimeout(r, 600));
-        if (file.name.startsWith("fail")) return { ok: false, message: t("serverRejectedImage") };
-        // Demo preview only: the real page stores the file and passes its URL.
-        setSrc((old) => {
-          if (old) URL.revokeObjectURL(old);
-          return URL.createObjectURL(file);
-        });
-      }}
-      onRemove={() => setSrc(null)}
-    />
-  );
-}
-
 export function AuthShowcase() {
   const t = useTranslations("showcase.auth");
   const ta = useTranslations("auth");
@@ -264,11 +241,6 @@ export function AuthShowcase() {
 
       <Section title={t("sectionSessions")}>
         <SessionsDemo />
-      </Section>
-
-      <Section title={t("sectionAvatar")}>
-        <AvatarDemo />
-        <p className="text-xs text-muted-foreground">{t("avatarDemoHint")}</p>
       </Section>
     </>
   );

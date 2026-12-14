@@ -49,7 +49,7 @@ export function TemplatePicker({
   className,
 }: TemplatePickerProps) {
   const t = useTranslations("wiki");
-  const tw = useTranslations("wave0.template");
+  const tw = useTranslations("sharedUi.template");
   const [query, setQuery] = React.useState("");
   const [internalKind, setInternalKind] = React.useState<TemplateKind>("wiki");
   const activeKind = kind ?? internalKind;

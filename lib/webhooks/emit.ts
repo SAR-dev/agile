@@ -1,20 +1,16 @@
 import { eq } from "drizzle-orm";
-import PgBoss from "pg-boss";
 import { db } from "@/db/index";
 import { webhookDeliveries, webhookSubscriptions } from "@/db/schema/api";
-import { env, sessionDatabaseUrl } from "@/lib/env";
+import { env } from "@/lib/env";
+import { sendJob } from "@/lib/jobs/boss";
 import { logger } from "@/lib/logger";
-
-let boss: PgBoss | null = null;
 
 /** Queues one delivery attempt on the worker (bounded retries with backoff). */
 export async function enqueueDelivery(deliveryId: string): Promise<void> {
   // Sweep mode: the pending row is picked up by the /api/jobs/webhook-deliveries cron.
   if (env.JOB_DISPATCH === "sweep") return;
   try {
-    if (!boss) boss = new PgBoss(sessionDatabaseUrl);
-    await boss.start();
-    await boss.send("webhook.deliver", { deliveryId }, { retryLimit: 4, retryDelay: 30, retryBackoff: true, expireInSeconds: 60 });
+    await sendJob("webhook.deliver", { deliveryId }, { retryLimit: 4, retryDelay: 30, retryBackoff: true, expireInSeconds: 60 });
   } catch (error) {
     logger.error({ err: error, deliveryId }, "could not queue webhook delivery");
   }

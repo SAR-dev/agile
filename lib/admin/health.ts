@@ -12,6 +12,8 @@ export type SystemHealth = {
   latencyMs: number;
   storageReachable: boolean;
   jobs: { name: string; state: string; count: number }[];
+  /** Why the queue read failed (pg-boss schema absent, etc.), instead of a silent empty list. */
+  jobsError: string | null;
   counts: { users: number; workspaces: number; issues: number };
   storageBytes: number;
   lastAdminAction: string | null;
@@ -39,13 +41,14 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   ]);
 
   let jobs: { name: string; state: string; count: number }[] = [];
+  let jobsError: string | null = null;
   try {
     const rows = await db.execute(
       sql`select name, state::text as state, count(*)::int as n from pgboss.job group by name, state order by name, state`,
     );
     jobs = rows.rows.map((row) => ({ name: String(row.name), state: String(row.state), count: Number(row.n) }));
-  } catch {
-    jobs = [];
+  } catch (error) {
+    jobsError = error instanceof Error ? error.message : "job queue read failed";
   }
 
   let storageReachable = false;
@@ -61,6 +64,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     latencyMs,
     storageReachable,
     jobs,
+    jobsError,
     counts: {
       users: Number(userCount[0]?.n ?? 0),
       workspaces: Number(workspaceCount[0]?.n ?? 0),

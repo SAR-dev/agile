@@ -22,6 +22,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return { owner, member, workspace, ownerCtx: ctxFor(owner.id, "owner"), memberCtx: ctxFor(member.id, "member"), ctxFor };
@@ -88,7 +90,13 @@ describe("baselines (D4)", () => {
     const s = await setup();
     const baseline = await createBaseline(s.ownerCtx, s.workspace.id, "ENG", "Scope", {});
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listBaselines(outsiderCtx, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
     await expect(diffBaseline(outsiderCtx, s.workspace.id, "ENG", baseline.id)).rejects.toBeInstanceOf(NotFoundError);
     await expect(deleteBaseline(outsiderCtx, s.workspace.id, "ENG", baseline.id)).rejects.toBeInstanceOf(NotFoundError);

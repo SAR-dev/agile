@@ -74,14 +74,28 @@ export async function validateUpload(filename: string, sizeBytes: number, worksp
   if (sizeBytes > MAX_ATTACHMENT_BYTES) {
     throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
   }
+  await assertQuotaFits(workspaceId, sizeBytes, 0, executor);
+}
+
+/**
+ * Throws when `additionalBytes` on top of the workspace's current usage
+ * (minus `excludeBytes` already counted, e.g. the pending row being
+ * confirmed at its declared size) would exceed the quota.
+ */
+export async function assertQuotaFits(
+  workspaceId: string,
+  additionalBytes: number,
+  excludeBytes: number,
+  executor: Executor = db,
+): Promise<void> {
   const [workspace] = await executor
     .select({ quota: workspaces.attachmentQuotaBytes })
     .from(workspaces)
     .where(eq(workspaces.id, workspaceId))
     .limit(1);
   const limit = workspace?.quota ?? WORKSPACE_STORAGE_QUOTA_BYTES;
-  const used = await usedBytes(workspaceId, executor);
-  if (used + sizeBytes > limit) {
+  const used = (await usedBytes(workspaceId, executor)) - excludeBytes;
+  if (used + additionalBytes > limit) {
     throw new ValidationError("The workspace storage quota is full");
   }
 }
@@ -113,7 +127,7 @@ export async function resolveUploadTarget(ctx: Ctx, input: { issueId?: string; p
   if (!input.issueId) throw new NotFoundError("Not found");
   const issue = await issueWorkspace(input.issueId);
   if (!issue) throw new NotFoundError("Not found");
-  assertCan(ctx, "attachment:upload", { workspaceId: issue.workspaceId });
+  assertCan(ctx, "attachment:upload", { workspaceId: issue.workspaceId, projectId: issue.projectId });
   return { kind: "issue", workspaceId: issue.workspaceId, issueId: input.issueId };
 }
 
@@ -149,6 +163,7 @@ export function toView(row: {
     mimeType: row.mimeType,
     kind: row.mimeType.startsWith("image/") ? "image" : "file",
     downloadUrl: `/api/attachments/${row.id}/download`,
+    ...(row.mimeType.startsWith("image/") ? { previewUrl: `/api/attachments/${row.id}/download?thumb=1` } : {}),
     uploadedBy: { id: row.uploaderId, name: row.uploaderName ?? "" },
     createdAt: row.createdAt.toISOString(),
   };

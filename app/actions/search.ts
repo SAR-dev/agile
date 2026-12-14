@@ -18,7 +18,7 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
     const ctx = await requireCtx();
     const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
     const [hits, projects, members] = await Promise.all([
-      globalSearch(ctx, workspace.id, { q: data.q, issueLimit: 6, pageLimit: 6 }),
+      globalSearch(ctx, workspace.id, { q: data.q, issueLimit: 6, pageLimit: 6, includeCounts: false, includeSnippets: false }),
       projectService.listForWorkspace(ctx, workspace.id),
       workspaceService.listMembers(ctx, workspace.slug),
     ]);

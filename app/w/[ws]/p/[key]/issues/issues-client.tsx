@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { ResultCount } from "@/components/ui/result-count";
 import { RowToneLegend } from "@/components/ui/row-tone";
 import { buildIssuesCsv, csvFilename, downloadCsv } from "@/lib/export/csv";
+import { todayISO } from "@/lib/format/date";
 import { activeChipsFromParams, chipParams, chipsToParams } from "@/lib/issues/filter-model";
 import { type IssueSort, parseIssueSort } from "@/lib/issues/pagination";
 import { tonesPresent } from "@/lib/issues/row-tone";
@@ -356,11 +357,11 @@ export function IssuesContent({
       toast.warning(t("exportTruncated", { shown: sorted.length, total: totalIssues }));
     }
   };
-  const todayISO = new Date().toISOString().slice(0, 10);
-  const presentTones = tonesPresent(sorted, todayISO);
+  const today = todayISO();
+  const presentTones = tonesPresent(sorted, today);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={() => setCreateOpen(true)}>
           {ti("createIssue")}
         </Button>
@@ -433,7 +434,7 @@ export function IssuesContent({
             groups={groups}
             groupBy={groupBy}
             colSpan={colSpan}
-            todayISO={todayISO}
+            todayISO={today}
             show={show}
             selected={selected}
             sortedIds={sorted.map((issue) => issue.id)}

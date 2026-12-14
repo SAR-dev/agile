@@ -87,10 +87,13 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
   const state: DevLinkState = input.state ?? "unknown";
   return db.transaction(async (tx) => {
     const findExisting = async () => {
+      // FOR UPDATE so the merge below reads a row no concurrent delivery
+      // can change underneath us (lost-update / double-event race).
       const [row] = await tx
         .select()
         .from(DL)
         .where(and(eq(DL.provider, input.provider), eq(DL.externalId, input.externalId), eq(DL.issueId, issue.id)))
+        .for("update")
         .limit(1);
       return row;
     };

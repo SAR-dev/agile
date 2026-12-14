@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I } from "@/db/schema/issues";
 import { sprintIssueHistory as H, sprints as S } from "@/db/schema/sprints";
@@ -7,6 +7,7 @@ import { fireSprintCompleted } from "@/lib/automations/triggers";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import { recordSprintJoin } from "./history";
 import { listForProject } from "./queries";
 import { projectScoped, sprintScoped } from "./scoped";
 import type { CompleteSprintInput, CompleteSprintResult, SprintInput, SprintStats } from "./types";
@@ -63,7 +64,13 @@ export async function updateSprint(
   const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
   assertCan(ctx, "sprint:manage", { workspaceId, projectId: project.id });
   if (sprint.state === "completed") throw new ValidationError("A completed sprint cannot be edited");
-  await db.update(S).set(normalize(input)).where(eq(S.id, sprint.id));
+  // Claim-guarded: a concurrent completion after the check above must win.
+  const [updatedRow] = await db
+    .update(S)
+    .set(normalize(input))
+    .where(and(eq(S.id, sprint.id), sql`${S.state} <> 'completed'`))
+    .returning({ id: S.id });
+  if (!updatedRow) throw new ValidationError("A completed sprint cannot be edited");
   return statsOf(ctx, workspaceId, projectKey, sprint.id);
 }
 
@@ -72,13 +79,28 @@ export async function deleteSprint(ctx: Ctx, workspaceId: string, projectKey: st
   const { project, sprint } = await sprintScoped(ctx, workspaceId, projectKey, sprintId);
   assertCan(ctx, "sprint:manage", { workspaceId, projectId: project.id });
   if (sprint.state !== "planned") throw new ValidationError("Only a sprint that has not started can be deleted");
-  const [assigned] = await db
-    .select({ id: I.id })
-    .from(I)
-    .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)))
-    .limit(1);
-  if (assigned) throw new ValidationError("Move its issues out of the sprint before deleting it", { sprintId: "not_empty" });
-  await db.delete(S).where(eq(S.id, sprint.id));
+  // Single-statement guard: state and emptiness are re-checked by the
+  // DELETE itself, so an issue landing in the sprint concurrently cannot
+  // be silently nulled by the FK action.
+  const [deleted] = await db
+    .delete(S)
+    .where(
+      and(
+        eq(S.id, sprint.id),
+        eq(S.state, "planned"),
+        sql`not exists (select 1 from "issues" where "issues"."sprint_id" = ${S.id} and "issues"."deleted_at" is null)`,
+      ),
+    )
+    .returning({ id: S.id });
+  if (!deleted) {
+    const [assigned] = await db
+      .select({ id: I.id })
+      .from(I)
+      .where(and(eq(I.sprintId, sprint.id), isNull(I.deletedAt)))
+      .limit(1);
+    if (assigned) throw new ValidationError("Move its issues out of the sprint before deleting it", { sprintId: "not_empty" });
+    throw new ValidationError("Only a sprint that has not started can be deleted");
+  }
   return { id: sprint.id };
 }
 
@@ -95,8 +117,21 @@ export async function startSprint(ctx: Ctx, workspaceId: string, projectKey: str
       .limit(1);
     if (active) throw new ValidationError(`"${active.name}" is already active. Complete it first.`, { state: "conflict" });
     try {
-      await db.update(S).set({ state: "active", startedAt: now() }).where(eq(S.id, sprint.id));
+      // Claim-guarded transition: a sprint completed by a concurrent caller
+      // after the checks above must not be resurrected to active.
+      const [claimed] = await db
+        .update(S)
+        .set({ state: "active", startedAt: now() })
+        .where(and(eq(S.id, sprint.id), eq(S.state, "planned")))
+        .returning({ id: S.id });
+      if (!claimed) {
+        const [fresh] = await db.select({ state: S.state }).from(S).where(eq(S.id, sprint.id)).limit(1);
+        if (fresh?.state === "completed") throw new ValidationError("That sprint is already completed");
+        if (fresh?.state === "active") return statsOf(ctx, workspaceId, projectKey, sprint.id);
+        throw new ValidationError("That sprint is already completed");
+      }
     } catch (error) {
+      if (error instanceof ValidationError) throw error;
       // Lost a concurrent-start race against the partial unique index: name the winner.
       if ((error as { cause?: { code?: string } }).cause?.code === "23505") {
         const [winner] = await db
@@ -136,6 +171,17 @@ export async function completeSprint(
   // Destination creation and the member snapshot live INSIDE the completion
   // transaction: a failure cannot leave an orphan sprint or stale outcomes.
   const result = await db.transaction(async (tx) => {
+    // Claim the sprint inside the transaction: only the caller whose
+    // active -> completed update lands proceeds. A concurrent retry sees
+    // zero claimed rows and fails instead of moving issues twice, writing
+    // duplicate history and firing the completion automation again.
+    const [claimed] = await tx
+      .update(S)
+      .set({ state: "completed", completedAt: stamp })
+      .where(and(eq(S.id, sprint.id), eq(S.state, "active")))
+      .returning({ id: S.id });
+    if (!claimed) throw new ValidationError("That sprint is already completed");
+
     let targetSprintId: string | null = null;
     if (input.destination === "next_sprint") {
       if (!input.nextSprintId) throw new ValidationError("Choose the sprint to move unfinished issues to", { nextSprintId: "required" });
@@ -200,7 +246,15 @@ export async function completeSprint(
         });
       }
     }
-    await tx.update(S).set({ state: "completed", completedAt: stamp }).where(eq(S.id, sprint.id));
+    // Open destination history for rolled-over issues (after the old rows
+    // above are closed, so recordSprintJoin's close-all-open step cannot
+    // clobber the outcomes just written): burndown/velocity then see the
+    // work arrive in the target sprint at rollover time.
+    if (targetSprintId) {
+      for (const issue of unfinished) {
+        await recordSprintJoin(tx, targetSprintId, issue.id, issue.estimate);
+      }
+    }
     return {
       sprintId: sprint.id,
       completed: members.length - unfinished.length,

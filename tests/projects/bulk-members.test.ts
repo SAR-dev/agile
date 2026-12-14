@@ -26,6 +26,8 @@ async function setup() {
   const ctx = (user: typeof owner, role: "owner" | "member"): Ctx => ({
     userId: user.id,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {
@@ -85,7 +87,13 @@ describe("bulk member add (E9)", () => {
       bulkSetProjectMembers(s.memberCtx, s.workspace.id, "ENG", [{ email: "third@example.test", role: "member" }]),
     ).rejects.toBeInstanceOf(ForbiddenError);
     const outsider = await createUser({ name: "Outsider" });
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(
       bulkSetProjectMembers(outsiderCtx, s.workspace.id, "ENG", [{ email: "third@example.test", role: "member" }]),
     ).rejects.toBeInstanceOf(NotFoundError);

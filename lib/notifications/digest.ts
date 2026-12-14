@@ -4,10 +4,11 @@ import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
 import { digestEmail } from "@/emails";
+import { pickMessages } from "@/i18n/pick-messages";
 import { resolveLocale } from "@/i18n/resolve";
 import { logger } from "@/lib/logger";
 import { now } from "@/lib/time";
-import { enqueueEmail, HEAVY_WATCHER_THRESHOLD } from "./bus";
+import { enqueueEmail, filterViewableByUser, HEAVY_WATCHER_THRESHOLD } from "./bus";
 import { notificationDetails, notificationMessage } from "./email-details";
 
 const MAX_ITEMS = 50;
@@ -117,34 +118,40 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
         .returning({ id: notifications.id });
       if (claimed.length === 0) continue;
 
-      const details = await notificationDetails(
+      const allDetails = await notificationDetails(
         inArray(
           notifications.id,
           claimed.map((row) => row.id),
         ),
       );
+      // Access may have been revoked while rows sat pending: excluded rows
+      // stay claimed (never emailed) instead of leaking titles/excerpts.
+      const viewable = await filterViewableByUser(userId, allDetails);
+      const details = allDetails.filter((row) => viewable.has(row.id));
       const messages = new Map<string, DigestMessage>();
       for (const row of details) {
-        messages.set(row.id, { ...notificationMessage(row), workspaceSlug: row.workspaceSlug });
+        messages.set(row.id, { ...notificationMessage(row, locale), workspaceSlug: row.workspaceSlug });
       }
-      const groups = new Map<string, DigestMessage[]>();
+      const updateText =
+        (pickMessages(resolveLocale({ userLocale: locale }), ["common"]).common as { update?: string } | undefined)?.update ?? "update";
+      const groups = new Map<string, { message: DigestMessage; id: string }[]>();
       for (const row of claimed) {
         const message = messages.get(row.id);
         if (!message) continue;
         const group = groups.get(message.workspaceSlug) ?? [];
-        group.push(message);
+        group.push({ message, id: row.id });
         groups.set(message.workspaceSlug, group);
       }
 
       for (const [slug, group] of groups) {
-        const items = group.map((message) => ({
+        const items = group.map(({ message }) => ({
           actorName: message.actorName,
           type: message.type,
-          target: message.issueKey ?? message.pageTitle ?? "update",
+          target: message.issueKey ?? message.pageTitle ?? updateText,
           href: message.href,
           groupKey: message.issueKey ?? message.pageTitle ?? message.type,
         }));
-        await enqueueEmail({
+        const queued = await enqueueEmail({
           to: email,
           ...digestEmail({
             items,
@@ -153,6 +160,23 @@ export async function sendDailyDigests(at: Date = now(), options: { force?: bool
             locale: resolveLocale({ userLocale: locale }),
           }),
         });
+        if (!queued) {
+          // Sending/queueing failed: release this group's claim so the rows
+          // stay pending for the next sweep instead of being lost.
+          await db
+            .update(notifications)
+            .set({ emailedAt: null, emailPending: true })
+            .where(
+              and(
+                inArray(
+                  notifications.id,
+                  group.map(({ id }) => id),
+                ),
+                eq(notifications.emailedAt, at),
+              ),
+            );
+          continue;
+        }
         result.sent += 1;
         result.notifications += group.length;
       }

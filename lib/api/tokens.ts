@@ -4,7 +4,7 @@ import { db } from "@/db/index";
 import { apiTokens } from "@/db/schema/api";
 import { logAdminAction } from "@/lib/admin/audit";
 import { sha256Hex } from "@/lib/auth/crypto";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { type ApiScope, assertCan, type Ctx } from "@/lib/permissions/can";
 
 export type ApiTokenView = {
@@ -47,12 +47,22 @@ export function normalizeScopes(scopes: ApiScope[]): ApiScope[] {
   return cleaned;
 }
 
+/**
+ * Token administration is session-only: a (possibly leaked) write-scoped
+ * API token must never mint replacement tokens or revoke legitimate ones,
+ * or incident-response revocation would leave the attacker's token alive.
+ */
+function assertSessionTokenManagement(ctx: Ctx): void {
+  if (ctx.apiTokenId) throw new ForbiddenError("API tokens can only be managed from the app settings");
+}
+
 /** Creates a token; the plaintext is returned once and never stored. */
 export async function createToken(
   ctx: Ctx,
   workspaceId: string,
   input: { name: string; scopes: ApiScope[] },
 ): Promise<{ token: ApiTokenView; plainToken: string }> {
+  assertSessionTokenManagement(ctx);
   assertCan(ctx, "workspace:manage", { workspaceId });
   const { plain, hash, prefix } = mintToken();
   const [row] = await db
@@ -72,6 +82,7 @@ export async function createToken(
 }
 
 export async function listTokens(ctx: Ctx, workspaceId: string): Promise<ApiTokenView[]> {
+  assertSessionTokenManagement(ctx);
   assertCan(ctx, "workspace:manage", { workspaceId });
   const rows = await db.select().from(apiTokens).where(eq(apiTokens.workspaceId, workspaceId)).orderBy(asc(apiTokens.createdAt));
   return rows.map(toView);
@@ -79,6 +90,7 @@ export async function listTokens(ctx: Ctx, workspaceId: string): Promise<ApiToke
 
 /** Revokes a token immediately (later requests fail auth) and audits the revoke. */
 export async function revokeToken(ctx: Ctx, workspaceId: string, tokenId: string): Promise<ApiTokenView> {
+  assertSessionTokenManagement(ctx);
   assertCan(ctx, "workspace:manage", { workspaceId });
   const [row] = await db
     .select()

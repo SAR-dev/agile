@@ -4,7 +4,6 @@ import { db } from "@/db/index";
 import { loginCodes, users } from "@/db/schema/identity";
 import { memberships } from "@/db/schema/workspaces";
 import { requestLoginCode, verifyLoginCode, verifyMagicToken } from "@/lib/auth/codes";
-import { RateLimitError } from "@/lib/errors";
 import { setNow } from "@/lib/time";
 import { createActiveUser, insertLoginCode, randomEmail, resetAuthDb } from "./helpers";
 
@@ -28,7 +27,9 @@ function sentMagicToken(): string {
   const input = sent.calls.at(-1)?.[1];
   if (typeof input === "string") return input;
   const link = (input as { magicLink: string }).magicLink;
-  return new URL(link).searchParams.get("token") ?? "";
+  const url = new URL(link);
+  // Magic links now land on /auth/magic/<token> (POST exchange), not ?token=.
+  return url.searchParams.get("token") ?? url.pathname.split("/").filter(Boolean).at(-1) ?? "";
 }
 
 describe("login codes", () => {
@@ -102,7 +103,10 @@ describe("login codes", () => {
     const { user } = await createActiveUser();
     await requestLoginCode(user.email, "203.0.113.18");
     const firstCode = sentCode();
-    await expect(requestLoginCode(user.email, "203.0.113.18")).rejects.toBeInstanceOf(RateLimitError);
+    // Inside the cooldown the request resolves silently (no throw, no new
+    // code, no new mail) so the response cannot reveal the account exists.
+    await expect(requestLoginCode(user.email, "203.0.113.18")).resolves.toBeUndefined();
+    expect(sentCode()).toBe(firstCode);
 
     setNow(new Date(base.getTime() + 61_000));
     await requestLoginCode(user.email, "203.0.113.18");

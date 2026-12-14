@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmUploadAction, deleteAttachmentAction, linkCommentAttachmentsAction, requestUploadAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
@@ -5,7 +6,8 @@ import { GET as downloadGet } from "@/app/api/attachments/[id]/download/route";
 import { db } from "@/db/index";
 import { attachments } from "@/db/schema/attachments";
 import { comments } from "@/db/schema/comments";
-import { issueEvents } from "@/db/schema/issues";
+import { issueEvents, issues } from "@/db/schema/issues";
+import { projectMembers } from "@/db/schema/projects";
 import { listForComments, listForPage, listForWorkspace, listForIssue as listIssueAttachments } from "@/lib/attachments/list";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { listForIssue } from "@/lib/comments/read-model";
@@ -75,6 +77,8 @@ async function setup(): Promise<Setup> {
   const ctx = (user: { id: string }, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId: user.id,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
   });
   return {
     owner,
@@ -530,7 +534,7 @@ describe("listForWorkspace: storage settings", () => {
 
   it("refuses a caller with no membership", async () => {
     const s = await setup();
-    const stranger: Ctx = { userId: s.outsider.id, memberships: new Map() };
+    const stranger: Ctx = { userId: s.outsider.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() };
     await expect(listForWorkspace(stranger, s.workspaceId)).rejects.toThrow("Not found");
   });
 });
@@ -615,5 +619,93 @@ describe("comment attachments (P0-3)", () => {
       attachmentIds: [pending.data.attachmentId],
     });
     expect(linked.ok).toBe(false);
+  });
+});
+
+describe("restricted project uploads", () => {
+  it("rejects upload requests from members not listed on the project", async () => {
+    const s = await setup();
+    const [issue] = await db.select({ projectId: issues.projectId }).from(issues).where(eq(issues.id, s.issueId));
+    if (!issue) throw new Error("missing issue");
+    // Restrict the project to the owner only.
+    await db.insert(projectMembers).values({ projectId: issue.projectId, userId: s.owner.id, role: "lead" });
+
+    await login(s.member);
+    const denied = await requestUploadAction({ issueId: s.issueId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(denied.ok).toBe(false);
+
+    await login(s.owner);
+    const allowed = await requestUploadAction({ issueId: s.issueId, filename: "a.png", sizeBytes: 10, mimeType: "image/png" });
+    expect(allowed.ok).toBe(true);
+  });
+});
+
+describe("quota re-check on confirm", () => {
+  it("rejects when the quota filled up between request and confirm", async () => {
+    const s = await setup();
+    const { workspaces } = await import("@/db/schema/workspaces");
+    await db.update(workspaces).set({ attachmentQuotaBytes: 50 }).where(eq(workspaces.id, s.workspaceId));
+
+    await login(s.owner);
+    const requested = await requestUploadAction({ issueId: s.issueId, filename: "a.txt", sizeBytes: 10, mimeType: "text/plain" });
+    expect(requested.ok).toBe(true);
+    if (!requested.ok) return;
+    const put = await fetch(requested.data.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": requested.data.contentType },
+      body: new Uint8Array(Buffer.alloc(10)),
+    });
+    expect(put.status).toBe(200);
+
+    // Another upload lands first and leaves only 5 bytes of quota.
+    await db.insert(attachments).values({
+      workspaceId: s.workspaceId,
+      uploaderId: s.owner.id,
+      issueId: s.issueId,
+      filename: "filler.bin",
+      mimeType: "application/octet-stream",
+      sizeBytes: 45,
+      storageKey: `${s.workspaceId}/filler.bin`,
+      status: "ready",
+    });
+
+    const confirmed = await confirmUploadAction({ attachmentId: requested.data.attachmentId });
+    expect(confirmed.ok).toBe(false);
+    if (!confirmed.ok) expect(confirmed.error.message).toMatch(/quota/i);
+    const rows = await db.select().from(attachments).where(eq(attachments.id, requested.data.attachmentId));
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe("image thumbnails", () => {
+  it("generates a downsized webp variant and serves it for ?thumb=1", async () => {
+    const s = await setup();
+    const sharp = (await import("sharp")).default;
+    const bigPng = await sharp({
+      create: { width: 800, height: 400, channels: 3, background: { r: 200, g: 40, b: 40 } },
+    })
+      .png()
+      .toBuffer();
+    const uploaded = await uploadReadyBytes(s.owner, s.issueId, "shot.png", bigPng, "image/png");
+
+    await login(s.owner);
+    const thumbResponse = await downloadGet(new Request(`http://localhost/api/attachments/${uploaded.id}/download?thumb=1`), {
+      params: Promise.resolve({ id: uploaded.id }),
+    });
+    expect(thumbResponse.status).toBe(302);
+    const thumbUrl = thumbResponse.headers.get("location") ?? "";
+    expect(thumbUrl).toContain(".thumb.webp");
+    const fetched = await fetch(thumbUrl);
+    expect(fetched.status).toBe(200);
+    const thumbBytes = Buffer.from(await fetched.arrayBuffer());
+    const meta = await sharp(thumbBytes).metadata();
+    expect(meta.format).toBe("webp");
+    expect(meta.width).toBe(640);
+
+    // The plain download still serves the original.
+    const original = await downloadGet(new Request(`http://localhost/api/attachments/${uploaded.id}/download`), {
+      params: Promise.resolve({ id: uploaded.id }),
+    });
+    expect(original.headers.get("location") ?? "").not.toContain(".thumb.webp");
   });
 });

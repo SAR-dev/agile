@@ -38,6 +38,10 @@ export type SearchInput = {
   /** Server sort (A2b): "relevance" (default) or an issue sort; cursor paginates in that order. */
   sort?: string;
   cursor?: string;
+  /** Run the two count(*) queries for "Showing X of N" (search page). The palette passes false. */
+  includeCounts?: boolean;
+  /** Select body text for snippets. The palette passes false (it discards snippets). */
+  includeSnippets?: boolean;
 };
 
 export type IssueHit = {
@@ -249,7 +253,7 @@ export async function globalSearch(
   const issueLimit = limitOf(input.issueLimit, 20);
   const pageOrder = q ? [pageRankSql(q), desc(PG.updatedAt)] : [desc(PG.updatedAt)];
 
-  const [issueRows, pageRows, issueCountRows, pageCountRows] = await Promise.all([
+  const [issueRows, pageRows] = await Promise.all([
     db
       .select({
         id: I.id,
@@ -267,7 +271,7 @@ export async function globalSearch(
         dueDate: I.dueDate,
         priority: I.priority,
         rank: I.rank,
-        descriptionText: I.descriptionText,
+        descriptionText: input.includeSnippets === false ? sql<string | null>`null` : I.descriptionText,
         projectKey: P.key,
         projectName: P.name,
         assigneeName: U.name,
@@ -287,7 +291,7 @@ export async function globalSearch(
         title: PG.title,
         parentId: PG.parentId,
         updatedAt: PG.updatedAt,
-        contentText: PG.contentText,
+        contentText: input.includeSnippets === false ? sql<string | null>`null` : PG.contentText,
         spaceKey: SP.key,
         spaceName: SP.name,
         editorName: U.name,
@@ -302,21 +306,28 @@ export async function globalSearch(
       .where(and(...pageConditions))
       .orderBy(...pageOrder)
       .limit(limitOf(input.pageLimit, 20)),
-    // Honest totals for "Showing X of N" (A2a): same conditions, no window.
-    db
-      .select({ value: sql<number>`count(*)::int` })
-      .from(I)
-      .innerJoin(P, eq(I.projectId, P.id))
-      .innerJoin(ST, eq(ST.id, I.statusId))
-      .leftJoin(S, eq(S.id, I.sprintId))
-      .where(and(...issueConditions)),
-    db
-      .select({ value: sql<number>`count(*)::int` })
-      .from(PG)
-      .innerJoin(SP, eq(PG.spaceId, SP.id))
-      .leftJoin(SM, and(eq(SM.spaceId, SP.id), eq(SM.userId, ctx.userId)))
-      .where(and(...pageConditions)),
   ]);
+
+  // Honest totals for "Showing X of N" (A2a): same conditions, no window.
+  // Skipped when the caller does not display totals (command palette).
+  const includeCounts = input.includeCounts !== false;
+  const [issueCountRows, pageCountRows] = includeCounts
+    ? await Promise.all([
+        db
+          .select({ value: sql<number>`count(*)::int` })
+          .from(I)
+          .innerJoin(P, eq(I.projectId, P.id))
+          .innerJoin(ST, eq(ST.id, I.statusId))
+          .leftJoin(S, eq(S.id, I.sprintId))
+          .where(and(...issueConditions)),
+        db
+          .select({ value: sql<number>`count(*)::int` })
+          .from(PG)
+          .innerJoin(SP, eq(PG.spaceId, SP.id))
+          .leftJoin(SM, and(eq(SM.spaceId, SP.id), eq(SM.userId, ctx.userId)))
+          .where(and(...pageConditions)),
+      ])
+    : [[{ value: 0 }], [{ value: 0 }]];
 
   const paths = await buildPagePaths(pageRows.map((row) => ({ id: row.id, title: row.title, parentId: row.parentId })));
 

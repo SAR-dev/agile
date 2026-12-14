@@ -22,7 +22,7 @@ function ctxFor(userId: string): Ctx {
   const map = new Map<string, "owner" | "member">();
   if (userId === OWNER) map.set(WORKSPACE, "owner");
   if (userId === MEMBER) map.set(WORKSPACE, "member");
-  return { userId, memberships: map };
+  return { userId, memberships: map, projectRoles: new Map(), restrictedProjects: new Set() };
 }
 
 const resource: Resource = { workspaceId: WORKSPACE };
@@ -135,7 +135,7 @@ describe("assertCan() with memberships loaded from Postgres", () => {
       for (const row of rows) {
         if (row.userId === userId) map.set(row.workspaceId, row.role === "owner" ? "owner" : "member");
       }
-      return { userId, memberships: map };
+      return { userId, memberships: map, projectRoles: new Map(), restrictedProjects: new Set() };
     };
 
     const ownerCtx = ctxFromRows(owner.id);

@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/index";
-import { issueChecklistItems as CI, issueEvents } from "@/db/schema/issues";
+import { issueChecklistItems as CI, issueEvents, issues } from "@/db/schema/issues";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { rankBetween } from "@/lib/rank";
@@ -23,6 +23,11 @@ function normalizeLabel(label: string): string {
     throw new ValidationError("Checklist label must be 1–500 characters", { label: "invalid" });
   }
   return trimmed;
+}
+
+/** Serializes checklist mutations per issue so cap checks and rank moves read a stable snapshot. */
+async function lockIssue(tx: Tx, issueId: string): Promise<void> {
+  await tx.select({ id: issues.id }).from(issues).where(eq(issues.id, issueId)).for("update").limit(1);
 }
 
 async function orderedItems(tx: Tx, issueId: string): Promise<ItemRow[]> {
@@ -66,6 +71,7 @@ export async function addChecklistItem(ctx: Ctx, workspaceId: string, key: strin
   const text = normalizeLabel(label);
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:edit");
   return db.transaction(async (tx) => {
+    await lockIssue(tx, issue.id);
     const existing = await orderedItems(tx, issue.id);
     if (existing.length >= CHECKLIST_LIMIT) {
       throw new ValidationError("This issue already has the maximum number of checklist items", { label: "invalid" });
@@ -141,6 +147,7 @@ export async function moveChecklistItem(
 ): Promise<ChecklistItemView[]> {
   const { issue } = await issueByKey(ctx, workspaceId, key, "issue:edit");
   return db.transaction(async (tx) => {
+    await lockIssue(tx, issue.id);
     const items = await orderedItems(tx, issue.id);
     const index = items.findIndex((item) => item.id === itemId);
     if (index === -1) throw new NotFoundError("Checklist item not found");

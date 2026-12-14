@@ -25,6 +25,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return {
@@ -175,5 +177,23 @@ describe("v1 route handlers", () => {
     // …but tokens never leak across workspaces: the same token on another slug 404s.
     const cross = await listProjects(bearer(write.plainToken), params({ ws: s.otherWorkspace.slug, key: "ENG" }));
     expect(cross.status).toBe(404);
+  });
+});
+
+describe("token management from an API-token context", () => {
+  it("refuses to mint, list or revoke tokens with a write-scoped bearer token", async () => {
+    const s = await setup();
+    const apiCtx: Ctx = {
+      ...s.ownerCtx,
+      apiTokenId: "leaked-token-id",
+      apiWorkspaceId: s.workspace.id,
+      apiScopes: ["write"],
+    };
+    await expect(createToken(apiCtx, s.workspace.id, { name: "escape", scopes: ["write"] })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(listTokens(apiCtx, s.workspace.id)).rejects.toBeInstanceOf(ForbiddenError);
+    const mine = await createToken(s.ownerCtx, s.workspace.id, { name: "legit", scopes: ["read"] });
+    await expect(revokeToken(apiCtx, s.workspace.id, mine.token.id)).rejects.toBeInstanceOf(ForbiddenError);
+    // The legitimate token is untouched by the refused revoke.
+    expect((await listTokens(s.ownerCtx, s.workspace.id)).map((t) => t.id)).toContain(mine.token.id);
   });
 });

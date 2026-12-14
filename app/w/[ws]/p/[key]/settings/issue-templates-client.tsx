@@ -25,7 +25,7 @@ import type { RecurringRuleView } from "@/lib/automations/service";
 import { formatDate } from "@/lib/format/date";
 import type { IssueTemplateView } from "@/lib/issues/templates";
 import type { ProjectFieldView } from "@/lib/projects/fields";
-import type { ScheduleValue } from "@/lib/wave0";
+import type { ScheduleValue } from "@/lib/schedule";
 
 type TemplateType = { id: string; key: string; name: string };
 

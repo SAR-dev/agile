@@ -14,7 +14,13 @@ import type { BurndownPoint } from "./types";
  * `updatedAt` for issues whose transition predates the event log. Days after today
  * carry no actual value while the sprint is still running.
  */
-export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: string, sprintId: string): Promise<BurndownPoint[]> {
+export async function sprintBurndown(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  sprintId: string,
+  locale = "en",
+): Promise<BurndownPoint[]> {
   const { sprint, entries } = await loadSprintScope(ctx, workspaceId, projectKey, sprintId);
 
   const dateOnly = (value: Date) => value.toISOString().slice(0, 10);
@@ -62,7 +68,7 @@ export async function sprintBurndown(ctx: Ctx, workspaceId: string, projectKey: 
   return days.map((day, index) => {
     const closedBy = [...finishedAt.entries()].filter(([, at]) => dateOnly(at) <= day).reduce((sum, [id]) => sum + points(id), 0);
     return {
-      day: formatDate(day),
+      day: formatDate(day, locale),
       ideal: Math.round(committed * (1 - index / Math.max(1, days.length - 1)) * 10) / 10,
       actual: index <= lastActual ? Math.round((committed - closedBy) * 10) / 10 : null,
     };

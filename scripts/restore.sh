@@ -4,6 +4,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="$ROOT/docker/docker-compose.yml"
+# Load the deployment env when present so required Compose variables
+# (RUSTFS_ACCESS_KEY/SECRET_KEY) resolve exactly as under dev-up.sh.
+COMPOSE=(docker compose -f "$COMPOSE_FILE")
+if [ -f "$ROOT/.env.production" ]; then
+  COMPOSE+=(--env-file "$ROOT/.env.production")
+fi
 FILE=""
 REPLACE=false
 PG_USER="${POSTGRES_USER:-postgres}"
@@ -31,9 +37,9 @@ if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
 fi
 
 if [ "$REPLACE" = false ]; then
-  DB="app_restore_$(date -u +%Y%m%dT%H%M%S)"
-  docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$DB\""
-  docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" --no-owner --no-privileges -d "$1"' sh "$DB" < "$FILE"
+  DB="app_restore_$(date -u +%Y%m%dT%H%M%S)_$$"
+  "${COMPOSE[@]}" exec -T postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$DB\""
+  "${COMPOSE[@]}" exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" --no-owner --no-privileges -d "$1"' sh "$DB" < "$FILE"
   echo "Restored into scratch database $DB. Point a test instance at it to verify before any switch."
   exit 0
 fi
@@ -45,9 +51,29 @@ if [ "$CONFIRM" != "replace" ]; then
   exit 1
 fi
 
-docker compose -f "$COMPOSE_FILE" stop app worker
-docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$PG_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$APP_DB\""
-docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$APP_DB\""
-docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" --no-owner --no-privileges -d "$1"' sh "$APP_DB" < "$FILE"
-docker compose -f "$COMPOSE_FILE" start app worker
+# Preflight BEFORE anything is stopped or dropped: a dump pg_restore cannot
+# even list (truncated, corrupt, foreign format) must never reach the drop.
+if ! "${COMPOSE[@]}" exec -T postgres sh -c 'pg_restore -l >/dev/null' < "$FILE"; then
+  echo "Backup preflight failed (pg_restore cannot read $FILE); nothing was changed." >&2
+  exit 1
+fi
+
+# From here on a failure must not leave the stack stopped: restart on exit.
+SERVICES_STOPPED=false
+restart_services() {
+  if [ "$SERVICES_STOPPED" = true ]; then
+    echo "Restore failed — restarting app/worker." >&2
+    "${COMPOSE[@]}" start app worker || true
+  fi
+}
+trap restart_services EXIT
+
+"${COMPOSE[@]}" stop app worker
+SERVICES_STOPPED=true
+"${COMPOSE[@]}" exec -T postgres psql -U "$PG_USER" -d postgres -c "DROP DATABASE IF EXISTS \"$APP_DB\""
+"${COMPOSE[@]}" exec -T postgres psql -U "$PG_USER" -d postgres -c "CREATE DATABASE \"$APP_DB\""
+"${COMPOSE[@]}" exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" --no-owner --no-privileges -d "$1"' sh "$APP_DB" < "$FILE"
+"${COMPOSE[@]}" start app worker
+SERVICES_STOPPED=false
+trap - EXIT
 echo "Restore into app complete. Run migrations and the health check before serving traffic."

@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageSquareText } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -25,7 +26,6 @@ import { Textarea } from "@/components/ui/input";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { IssueChip } from "@/components/wiki/editor-nodes";
 import { Outline } from "@/components/wiki/outline";
-import { PageActionsClient } from "@/components/wiki/page-actions-client";
 import { type PageAttachment, PageAttachments } from "@/components/wiki/page-attachments";
 import { WikiPageCommentsSection } from "@/components/wiki/page-comments";
 import { PageReactions } from "@/components/wiki/page-reactions";
@@ -39,6 +39,12 @@ import type { VerificationState } from "@/lib/wiki/verification-state";
 
 type Crumb = { label: string; href?: string };
 
+// Page management dialogs (move/archive/permissions) are only needed by
+// editors; keep their chunk off the reading path.
+const PageActionsClient = dynamic(() => import("@/components/wiki/page-actions-client").then((module) => module.PageActionsClient), {
+  ssr: false,
+});
+
 type PageViewClientProps = {
   workspaceSlug: string;
   workspaceId: string;
@@ -47,7 +53,8 @@ type PageViewClientProps = {
   pageId: string;
   breadcrumb: Crumb[];
   title: string;
-  contentJson: Record<string, unknown> | null;
+  /** Server-rendered + sanitized HTML for the published content. */
+  initialHtml?: string;
   version: number;
   editor: string;
   updated: string;
@@ -86,7 +93,7 @@ export function PageViewClient(props: PageViewClientProps) {
     pageId,
     breadcrumb,
     title,
-    contentJson,
+    initialHtml,
     version,
     editor,
     updated,
@@ -127,7 +134,7 @@ export function PageViewClient(props: PageViewClientProps) {
     [relatedIssues],
   );
   const { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
-    useWikiPageContent(contentJson, issueLookup);
+    useWikiPageContent(issueLookup, initialHtml);
   const [activeHeading, setActiveHeading] = React.useState<string | undefined>(undefined);
 
   // Highlight the heading currently being read in the TOC (C4).

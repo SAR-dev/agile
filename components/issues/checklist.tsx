@@ -8,8 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
+import { checklistProgress } from "@/lib/capacity";
 import { cn } from "@/lib/utils";
-import { checklistProgress } from "@/lib/wave0";
 
 export type ChecklistItem = {
   id: string;
@@ -31,7 +31,7 @@ type ChecklistProps = {
 
 /** Structured checklist items (acceptance criteria / definition of done), distinct from subtasks (Wave 0). */
 function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMove, disabled, className }: ChecklistProps) {
-  const t = useTranslations("wave0.checklist");
+  const t = useTranslations("sharedUi.checklist");
   const [draft, setDraft] = React.useState("");
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editValue, setEditValue] = React.useState("");
@@ -170,7 +170,7 @@ function Checklist({ title, items = [], onToggle, onAdd, onEdit, onRemove, onMov
 
 /** "n/m" rollup chip for cards and lists (Wave 0). */
 function ChecklistProgressChip({ done, total, className }: { done: number; total: number; className?: string }) {
-  const t = useTranslations("wave0.checklist");
+  const t = useTranslations("sharedUi.checklist");
   return (
     <Lozenge data-slot="checklist-progress-chip" className={className} role="img" aria-label={t("progress", { done, total })}>
       <ListChecks className="size-3" aria-hidden="true" />

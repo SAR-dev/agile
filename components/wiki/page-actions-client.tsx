@@ -259,7 +259,12 @@ export function PageActionsClient({
       />
       <Button
         variant="secondary"
-        onClick={() => document.getElementById("comments")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        onClick={() =>
+          document.getElementById("comments")?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+            block: "start",
+          })
+        }
       >
         <MessageSquare className="size-4" /> {t("comment")}
       </Button>

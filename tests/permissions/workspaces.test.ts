@@ -30,9 +30,19 @@ async function setup() {
   const outsider = await createUser();
   const workspace = await createWorkspace({ ownerId: owner.id });
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
-  const memberCtx: Ctx = { userId: member.id, memberships: new Map([[workspace.id, "member"]]) };
-  const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map() };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+  };
+  const memberCtx: Ctx = {
+    userId: member.id,
+    memberships: new Map([[workspace.id, "member"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+  };
+  const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() };
   return { owner, member, outsider, workspace, ownerCtx, memberCtx, outsiderCtx };
 }
 
@@ -68,7 +78,12 @@ describe("workspace settings: five cases", () => {
     const { workspace } = await setup();
     const otherOwner = await createUser();
     const otherWorkspace = await createWorkspace({ ownerId: otherOwner.id });
-    const otherCtx: Ctx = { userId: otherOwner.id, memberships: new Map([[otherWorkspace.id, "owner"]]) };
+    const otherCtx: Ctx = {
+      userId: otherOwner.id,
+      memberships: new Map([[otherWorkspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
     await expect(service.updateSettings(otherCtx, workspace.slug, { name: "Hacked" })).rejects.toThrow(NotFoundError);
     expect(await workspaceName(workspace.id)).toBe(workspace.name);
   });
@@ -166,7 +181,12 @@ describe("invites", () => {
     const { workspace, ownerCtx } = await setup();
     const otherOwner = await createUser();
     const otherWorkspace = await createWorkspace({ ownerId: otherOwner.id });
-    const otherCtx: Ctx = { userId: otherOwner.id, memberships: new Map([[otherWorkspace.id, "owner"]]) };
+    const otherCtx: Ctx = {
+      userId: otherOwner.id,
+      memberships: new Map([[otherWorkspace.id, "owner"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
     await expect(invitesService.invite(otherCtx, workspace.slug, ["c@example.test"], "member")).rejects.toThrow(NotFoundError);
     for (let index = 0; index < 20; index += 1) {
       await createInvite({ workspaceId: workspace.id, invitedBy: ownerCtx.userId });
@@ -181,7 +201,7 @@ describe("invites", () => {
     await expect(invitesService.resendInvite(memberCtx, invite.id)).rejects.toThrow(ForbiddenError);
     const otherOwner = await createUser();
     await createWorkspace({ ownerId: otherOwner.id });
-    const otherCtx: Ctx = { userId: otherOwner.id, memberships: new Map() };
+    const otherCtx: Ctx = { userId: otherOwner.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() };
     await expect(invitesService.revokeInvite(otherCtx, invite.id)).rejects.toThrow(NotFoundError);
     const resent = await invitesService.resendInvite(ownerCtx, invite.id);
     expect(resent.token).not.toBe("");

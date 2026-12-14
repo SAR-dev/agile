@@ -4,8 +4,8 @@ import { TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { unmappedMappings } from "@/lib/issue-diff";
 import { cn } from "@/lib/utils";
-import { unmappedMappings } from "@/lib/wave0";
 
 export type FieldMappingRow = {
   id: string;
@@ -34,7 +34,7 @@ type FieldMappingTableProps = {
 
 /** Source → target mapping with unmapped warnings and a dry-run summary (Wave 0). */
 function FieldMappingTable({ mappings = [], targetOptions = [], onChange, dryRunSummary, disabled, className }: FieldMappingTableProps) {
-  const t = useTranslations("wave0.fieldMapping");
+  const t = useTranslations("sharedUi.fieldMapping");
   const unmapped = new Set(unmappedMappings(mappings));
 
   if (mappings.length === 0) {

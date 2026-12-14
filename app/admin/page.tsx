@@ -1,4 +1,3 @@
-import { count, desc, eq, isNotNull } from "drizzle-orm";
 import { Building2, Users } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/shell/page-header";
@@ -6,10 +5,7 @@ import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { db } from "@/db/index";
-import { adminAudit } from "@/db/schema/admin";
-import { users } from "@/db/schema/identity";
-import { workspaces } from "@/db/schema/workspaces";
+import { getAdminOverview } from "@/lib/admin/service";
 import { formatDateTime } from "@/lib/format/date";
 import { requireAdminPage } from "./_guard";
 import { auditActionLabel, auditTarget } from "./audit-labels";
@@ -18,48 +14,28 @@ import { auditActionLabel, auditTarget } from "./audit-labels";
 export const instant = false;
 
 export default async function AdminPage() {
-  await requireAdminPage();
+  const ctx = await requireAdminPage();
   const [t, nav, locale] = await Promise.all([getTranslations("admin"), getTranslations("nav"), getLocale()]);
-
-  const [[userTotals], [adminTotals], [deactivatedTotals], [workspaceTotals], [archivedTotals], audit] = await Promise.all([
-    db.select({ n: count() }).from(users),
-    db.select({ n: count() }).from(users).where(eq(users.systemRole, "admin")),
-    db.select({ n: count() }).from(users).where(isNotNull(users.deactivatedAt)),
-    db.select({ n: count() }).from(workspaces),
-    db.select({ n: count() }).from(workspaces).where(isNotNull(workspaces.archivedAt)),
-    db
-      .select({
-        id: adminAudit.id,
-        action: adminAudit.action,
-        targetType: adminAudit.targetType,
-        detail: adminAudit.detail,
-        createdAt: adminAudit.createdAt,
-        actorName: users.name,
-      })
-      .from(adminAudit)
-      .leftJoin(users, eq(adminAudit.actorId, users.id))
-      .orderBy(desc(adminAudit.createdAt))
-      .limit(20),
-  ]);
+  const { userTotal, adminTotal, deactivatedTotal, workspaceTotal, archivedTotal, audit } = await getAdminOverview(ctx);
 
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("overview")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("systemAdmin")} meta={t("promoteNote")} />
 
         <div className="grid gap-3 sm:grid-cols-2">
           <StatTile
             label={nav("users")}
             icon={<Users />}
-            value={userTotals?.n ?? 0}
-            hint={t("usersHint", { admins: adminTotals?.n ?? 0, deactivated: deactivatedTotals?.n ?? 0 })}
+            value={userTotal}
+            hint={t("usersHint", { admins: adminTotal, deactivated: deactivatedTotal })}
           />
           <StatTile
             label={nav("workspaces")}
             icon={<Building2 />}
-            value={workspaceTotals?.n ?? 0}
-            hint={t("archivedHint", { count: archivedTotals?.n ?? 0 })}
+            value={workspaceTotal}
+            hint={t("archivedHint", { count: archivedTotal })}
           />
         </div>
 
@@ -98,7 +74,7 @@ export default async function AdminPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
     </>
   );
 }

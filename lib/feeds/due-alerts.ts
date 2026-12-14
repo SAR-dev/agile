@@ -66,14 +66,26 @@ export async function scanDueAlerts(today = new Date()): Promise<{ alerted: numb
       if (!claimed) continue;
 
       const actorId = candidate.reporterId && candidate.reporterId !== userId ? candidate.reporterId : userId;
-      await notifyUser({
-        userId,
-        workspaceId: candidate.workspaceId,
-        actorId,
-        type: "due_soon",
-        issueId: candidate.id,
-        payload: { dueDate: candidate.dueDate, issueKey: formatIssueKey(candidate.projectKey, candidate.number) },
-      });
+      try {
+        await notifyUser({
+          userId,
+          workspaceId: candidate.workspaceId,
+          actorId,
+          type: "due_soon",
+          issueId: candidate.id,
+          payload: { dueDate: candidate.dueDate, issueKey: formatIssueKey(candidate.projectKey, candidate.number) },
+        });
+      } catch (error) {
+        // Release the claim so tomorrow's scan retries instead of the
+        // alert being lost with the claim row kept.
+        await db
+          .delete(issueDueAlerts)
+          .where(
+            and(eq(issueDueAlerts.userId, userId), eq(issueDueAlerts.issueId, candidate.id), eq(issueDueAlerts.dueDate, candidate.dueDate)),
+          )
+          .catch(() => undefined);
+        throw error;
+      }
       alerted += 1;
     } catch (error) {
       logger.error({ err: error, issueId: candidate.id }, "due-date alert failed for issue");

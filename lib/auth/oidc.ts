@@ -109,11 +109,13 @@ async function exchangeCode(doc: Discovery, config: OidcConfig, code: string): P
   return { idToken: data.id_token, accessToken: typeof data.access_token === "string" ? data.access_token : null };
 }
 
-const jwkCache = new Map<string, KeyObject>();
+const jwkCache = new Map<string, { key: KeyObject; expiresAt: number }>();
+const JWKS_TTL_MS = 10 * 60 * 1000;
 
 async function publicKeyFor(doc: Discovery, kid: string | undefined): Promise<KeyObject> {
   const cached = kid ? jwkCache.get(kid) : undefined;
-  if (cached) return cached;
+  if (cached && cached.expiresAt > Date.now()) return cached.key;
+  if (cached) jwkCache.delete(kid as string);
   if (!doc.jwks_uri) throw new OidcError("provider publishes no JWKS");
   const jwks = (await fetchJson(doc.jwks_uri)) as { keys?: Array<Record<string, unknown>> };
   const keys = Array.isArray(jwks.keys) ? jwks.keys : [];
@@ -125,7 +127,11 @@ async function publicKeyFor(doc: Discovery, kid: string | undefined): Promise<Ke
   } catch {
     throw new OidcError("invalid signing key");
   }
-  if (kid) jwkCache.set(kid, key);
+  if (kid) {
+    // Bound the cache: a flood of unknown kids must not grow it without limit.
+    if (jwkCache.size >= 32) jwkCache.clear();
+    jwkCache.set(kid, { key, expiresAt: Date.now() + JWKS_TTL_MS });
+  }
   return key;
 }
 

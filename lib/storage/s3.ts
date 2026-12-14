@@ -1,3 +1,5 @@
+import "server-only";
+
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
@@ -110,6 +112,13 @@ export async function headObject(key: string): Promise<HeadResult | null> {
 /** First bytes of an object, used for MIME sniffing on confirm. */
 export async function fetchPrefix(key: string, maxBytes = 4096): Promise<Buffer> {
   const result = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: `bytes=0-${maxBytes - 1}` }));
+  const bytes = await result.Body?.transformToByteArray();
+  return bytes ? Buffer.from(bytes) : Buffer.alloc(0);
+}
+
+/** Full object bytes (thumbnail generation on confirm). */
+export async function fetchObject(key: string): Promise<Buffer> {
+  const result = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
   const bytes = await result.Body?.transformToByteArray();
   return bytes ? Buffer.from(bytes) : Buffer.alloc(0);
 }

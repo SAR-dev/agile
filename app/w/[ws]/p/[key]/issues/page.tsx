@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -9,8 +8,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
-import { db } from "@/db/index";
-import { sprints } from "@/db/schema/sprints";
 import { formatDate } from "@/lib/format/date";
 import { buildPageFilters, toIssueListRow } from "@/lib/issues/page-filters";
 import { countIssues, getByKey, listDeletedIssues, listIssues, listIssuesPage } from "@/lib/issues/read-model";
@@ -20,6 +17,8 @@ import { listComponents } from "@/lib/projects/components";
 import { listFields } from "@/lib/projects/fields";
 import { listReleases } from "@/lib/projects/releases";
 import * as projectService from "@/lib/projects/service";
+import { firstParam, searchParamsToRecord } from "@/lib/search-params";
+import { listForProject } from "@/lib/sprints/queries";
 import { formatIssueKey, parseIssueKey } from "@/lib/utils";
 import * as workspaceService from "@/lib/workspaces/service";
 import { listStatuses } from "@/lib/workspaces/statuses";
@@ -29,10 +28,6 @@ type Props = {
   params: Promise<{ ws: string; key: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
-
-function first(value: string | string[] | undefined): string | null {
-  return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
-}
 
 export const instant = false;
 
@@ -45,7 +40,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
 
   // Trash (A12a): archived issues with restore actions, instead of the table.
-  if (first(query.deleted) === "1") {
+  if (firstParam(query.deleted) === "1") {
     const [ti, nav, locale] = await Promise.all([getTranslations("issues"), getTranslations("nav"), getLocale()]);
     const deleted = await listDeletedIssues(ctx, workspace.id, project.key);
     return (
@@ -83,12 +78,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
 
   // Structured filters arrive as URL params (chips toggle them); execution is
   // server-side through the shared filter model in read-model.
-  const filterParams: Record<string, string> = {};
-  for (const [name, value] of Object.entries(query)) {
-    if (name === "selected") continue;
-    const text = first(value);
-    if (text) filterParams[name] = text;
-  }
+  const filterParams = searchParamsToRecord(query);
   const { filters } = await buildPageFilters(ctx, workspace.id, project.key, filterParams);
 
   const [
@@ -109,11 +99,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     projectService.listLabels(ctx, workspace.id, project.key),
     listReleases(ctx, workspace.id, project.key),
     listComponents(ctx, workspace.id, project.key),
-    db
-      .select({ id: sprints.id, name: sprints.name, state: sprints.state })
-      .from(sprints)
-      .where(eq(sprints.projectId, project.id))
-      .orderBy(sprints.name),
+    listForProject(ctx, workspace.id, project.key),
     listSavedFilters(ctx, workspace.id, project.id),
     listStatuses(ctx, workspace.id),
     countIssues(ctx, workspace.id, project.key, filters),
@@ -140,7 +126,7 @@ export default async function IssuesPage({ params, searchParams }: Props) {
     name: sprint.name,
     state: sprint.state,
   }));
-  const selectedParam = first(query.selected);
+  const selectedParam = firstParam(query.selected);
   const parsed = selectedParam ? parseIssueKey(selectedParam) : null;
   const selectedDetail = parsed
     ? await getByKey(ctx, workspace.id, formatIssueKey(parsed.projectKey, parsed.number)).catch(() => null)

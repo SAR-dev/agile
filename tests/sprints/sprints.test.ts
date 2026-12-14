@@ -1,9 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/index";
-import { stars } from "@/db/schema/projects";
+import { projectMembers, stars } from "@/db/schema/projects";
 import { sprints } from "@/db/schema/sprints";
+import { memberships } from "@/db/schema/workspaces";
+import { NotFoundError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { starredProjectIds } from "@/lib/projects/service";
 import { getSprintScoped, listActiveForWorkspace, listForProject } from "@/lib/sprints/queries";
 import { createIssue } from "../factories/issues";
@@ -46,8 +49,13 @@ async function setup(): Promise<Setup> {
     workspace,
     project,
     otherProject,
-    ownerCtx: { userId: owner.id, memberships: new Map([[workspace.id, "owner"] as const]) },
-    strangerCtx: { userId: outsider.id, memberships: new Map() },
+    ownerCtx: {
+      userId: owner.id,
+      memberships: new Map([[workspace.id, "owner"] as const]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    },
+    strangerCtx: { userId: outsider.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() },
   };
 }
 
@@ -157,7 +165,12 @@ describe("starredProjectIds", () => {
     expect(await starredProjectIds(ownerCtx, workspace.id)).not.toContain(second.id);
 
     // Someone else's star never leaks into this caller's list.
-    const otherCtx: Ctx = { userId: (await createUser()).id, memberships: new Map([[workspace.id, "member"] as const]) };
+    const otherCtx: Ctx = {
+      userId: (await createUser()).id,
+      memberships: new Map([[workspace.id, "member"] as const]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+    };
     expect(await starredProjectIds(otherCtx, workspace.id)).toEqual([]);
   });
 
@@ -167,5 +180,27 @@ describe("starredProjectIds", () => {
     const { projects } = await import("@/db/schema/projects");
     await db.update(projects).set({ archivedAt: new Date() }).where(eq(projects.id, project.id));
     expect(await starredProjectIds(ownerCtx, workspace.id)).toEqual([]);
+  });
+});
+
+describe("restricted projects: sprint reads", () => {
+  it("hide sprint metadata from unlisted members but not from the owner", async () => {
+    const { owner, workspace, project } = await setup();
+    const member = await createUser({ name: "Moe Member" });
+    await db.insert(memberships).values({ workspaceId: workspace.id, userId: member.id, role: "member" });
+    // Restrict the project to the owner: any project_members row restricts.
+    await db.insert(projectMembers).values({ projectId: project.id, userId: owner.id, role: "lead" });
+    const [sprint] = await db.insert(sprints).values({ projectId: project.id, name: "Hidden Sprint", state: "active" }).returning();
+    if (!sprint) throw new Error("missing sprint");
+
+    const memberCtx = await loadCtxForUser(member.id);
+    const ownerCtx = await loadCtxForUser(owner.id);
+
+    await expect(listForProject(memberCtx, workspace.id, project.key)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await getSprintScoped(memberCtx, workspace.id, project.key, sprint.id)).toBeNull();
+    expect(await listActiveForWorkspace(memberCtx, workspace.id)).toEqual([]);
+
+    expect((await listForProject(ownerCtx, workspace.id, project.key)).map((row) => row.id)).toEqual([sprint.id]);
+    expect((await getSprintScoped(ownerCtx, workspace.id, project.key, sprint.id))?.id).toBe(sprint.id);
   });
 });

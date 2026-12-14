@@ -132,14 +132,19 @@ export function ProjectsClient({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader
         title={nav("projects")}
         meta={t("activeCount", { count: rows.filter((row) => !row.archived).length })}
         actions={
           <>
             <div className="flex items-center gap-2">
-              <Checkbox id="show-archived" checked={showArchived} onCheckedChange={(value) => setShowArchived(value === true)} />
+              <Checkbox
+                id="show-archived"
+                aria-label={t("showArchived")}
+                checked={showArchived}
+                onCheckedChange={(value) => setShowArchived(value === true)}
+              />
               <Label htmlFor="show-archived">{t("showArchived")}</Label>
             </div>
             {role === "owner" ? (
@@ -377,6 +382,6 @@ export function ProjectsClient({
           </div>
         ) : null}
       </section>
-    </main>
+    </div>
   );
 }

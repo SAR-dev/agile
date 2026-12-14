@@ -10,6 +10,7 @@ import { mentions, notifications } from "@/db/schema/notifications";
 import { stars } from "@/db/schema/projects";
 import { pageIssueRefs, pagePermissions, pages } from "@/db/schema/wiki";
 import { statuses } from "@/db/schema/workspaces";
+import { SEED_IDS } from "@/db/seed-ids";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
@@ -54,6 +55,8 @@ async function setup() {
   const ctx = (user: typeof owner, role: "owner" | "member", ws = workspace.id): Ctx => ({
     userId: user.id,
     memberships: new Map([[ws, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
   });
   const space = await createSpace(ctx(owner, "owner"), workspace.id, { key: "ENG", name: "Engineering" });
   return {
@@ -115,7 +118,9 @@ describe("spaces", () => {
 
     await archiveSpace(ownerCtx, workspace.id, space.key);
     expect(await listSpaces(ownerCtx, workspace.id)).toHaveLength(0);
-    await expect(listSpaces({ userId: "x", memberships: new Map() }, workspace.id)).rejects.toThrow(NotFoundError);
+    await expect(
+      listSpaces({ userId: "x", memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set() }, workspace.id),
+    ).rejects.toThrow(NotFoundError);
   });
 
   it("only space admins can change settings or membership", async () => {
@@ -864,7 +869,7 @@ describe("page view reads", () => {
 });
 
 describe("wiki content validation (golden rule 5)", () => {
-  const scope = { workspaceId: "00000000-0000-4000-8000-000000000001", spaceKey: "ENG", pageId: "00000000-0000-4000-8000-000000000002" };
+  const scope = { workspaceId: SEED_IDS.owner, spaceKey: "ENG", pageId: SEED_IDS.member };
   const validDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] };
 
   it("accepts a well-formed document for drafts, publish and templates", () => {

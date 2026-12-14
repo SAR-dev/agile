@@ -35,7 +35,7 @@ type DevLinkItemProps = {
 
 /** One branch / PR / commit / deployment row with its state badge (Wave 0). */
 function DevLinkItem({ link, disabled, className }: DevLinkItemProps) {
-  const t = useTranslations("wave0.dev");
+  const t = useTranslations("sharedUi.dev");
   const Icon = KIND_ICON[link.kind];
   const content = (
     <>
@@ -81,7 +81,7 @@ type DevelopmentPanelProps = {
 
 /** Grouped development panel for an issue (Wave 0): empty, loading and error states included. */
 function DevelopmentPanel({ links = [], loading, error, onRetry, disabled, className }: DevelopmentPanelProps) {
-  const t = useTranslations("wave0.dev");
+  const t = useTranslations("sharedUi.dev");
   const tc = useTranslations("common");
   return (
     <section data-slot="development-panel" className={cn("flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2", className)}>

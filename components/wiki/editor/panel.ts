@@ -1,4 +1,4 @@
-import { Node } from "@tiptap/react";
+import { Node } from "@tiptap/core";
 import { isPanelKind, PANEL_KINDS } from "@/lib/editor/validate-content";
 
 export type { PanelKind } from "@/lib/editor/validate-content";

@@ -6,6 +6,8 @@ export type AttachmentView = {
   mimeType: string;
   kind: "image" | "file";
   downloadUrl: string;
+  /** Thumbnail URL for images (falls back to the original when no thumbnail exists). */
+  previewUrl?: string;
   uploadedBy: { id: string; name: string };
   createdAt: string;
 };

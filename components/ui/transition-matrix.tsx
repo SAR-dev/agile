@@ -24,7 +24,7 @@ type TransitionMatrixProps = {
 
 /** Status × status grid of allowed transitions (Wave 0), following the notification-settings-matrix pattern. */
 function TransitionMatrix({ statuses = [], labelFor, transitions = [], onToggle, disabled, className }: TransitionMatrixProps) {
-  const t = useTranslations("wave0.transition");
+  const t = useTranslations("sharedUi.transition");
   const label = (status: string) => labelFor?.(status) ?? status;
   const allowed = new Set(transitions.map((transition) => `${transition.from}→${transition.to}`));
   const requiredFor = new Map(transitions.map((transition) => [`${transition.from}→${transition.to}`, transition.requiredField]));

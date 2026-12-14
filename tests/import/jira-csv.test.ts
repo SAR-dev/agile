@@ -28,7 +28,12 @@ const DIR = path.resolve("tests/import/fixtures/demo/small");
 async function setup() {
   const owner = await createUser({ name: "Import Owner", email: "import-owner@example.test" });
   const workspace = await createWorkspace({ ownerId: owner.id, slug: "import-demo" });
-  const ctx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+  const ctx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+  };
   return { owner, workspace, ctx, target: { id: workspace.id, slug: workspace.slug, name: workspace.name } };
 }
 

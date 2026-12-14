@@ -130,6 +130,7 @@ export const PAGES: WikiPage[] = [
 
 export const PAGE_VERSIONS: PageVersion[] = [
   {
+    pageId: PAGES[0].id,
     id: "v7",
     number: 7,
     author: PEOPLE[0],
@@ -138,6 +139,7 @@ export const PAGE_VERSIONS: PageVersion[] = [
     content: PAGES[0].content,
   },
   {
+    pageId: PAGES[0].id,
     id: "v6",
     number: 6,
     author: PEOPLE[1],
@@ -147,6 +149,7 @@ export const PAGE_VERSIONS: PageVersion[] = [
       "Access is by invitation only. Login uses a six-digit email code with optional two-factor authentication. Invites expire after seven days.",
   },
   {
+    pageId: PAGES[0].id,
     id: "v5",
     number: 5,
     author: PEOPLE[0],

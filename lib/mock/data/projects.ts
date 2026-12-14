@@ -38,7 +38,7 @@ export const PROJECTS: Project[] = [
       {
         id: "s13",
         name: "Sprint 13",
-        state: "future",
+        state: "planned",
         startsOn: "2026-12-15",
         endsOn: "2026-12-26",
         goal: "Board and backlog polish",

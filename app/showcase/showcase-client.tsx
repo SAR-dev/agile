@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { toast } from "sonner";
@@ -28,20 +29,23 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { AuthShowcase } from "./auth-demos";
-import BoardShowcase from "./board-demos";
-import GenericShowcase from "./generic-demos";
-import IssuesShowcase from "./issues-demos";
-import NotificationsHomeShowcase from "./notifications-home-demos";
 import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
-import SettingsShowcase from "./settings-demos";
-import SystemShowcase from "./system-demos";
-import Wave0Showcase from "./wave0-demos";
-import Wave0Showcase2 from "./wave0-demos-2";
-import Wave0ExtensionsShowcase from "./wave0-demos-extra";
-import WikiShowcase from "./wiki-demos";
+
+// Each demo section (recharts, both editors, ...) loads as its own chunk
+// instead of one static bundle for the whole catalogue.
+const demoLoading = () => <Skeleton className="h-64 w-full rounded-lg border border-border" />;
+const AuthShowcase = dynamic(() => import("./auth-demos").then((m) => m.AuthShowcase), { ssr: false, loading: demoLoading });
+const BoardShowcase = dynamic(() => import("./board-demos"), { ssr: false, loading: demoLoading });
+const GenericShowcase = dynamic(() => import("./generic-demos"), { ssr: false, loading: demoLoading });
+const IssuesShowcase = dynamic(() => import("./issues-demos"), { ssr: false, loading: demoLoading });
+const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
+const SettingsShowcase = dynamic(() => import("./settings-demos"), { ssr: false, loading: demoLoading });
+const SystemShowcase = dynamic(() => import("./system-demos"), { ssr: false, loading: demoLoading });
+const SharedUiShowcase = dynamic(() => import("./shared-ui-demos"), { ssr: false, loading: demoLoading });
+const SharedUiShowcase2 = dynamic(() => import("./shared-ui-demos-2"), { ssr: false, loading: demoLoading });
+const SharedUiExtensionsShowcase = dynamic(() => import("./shared-ui-demos-extra"), { ssr: false, loading: demoLoading });
+const WikiShowcase = dynamic(() => import("./wiki-demos"), { ssr: false, loading: demoLoading });
 
 const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
 
@@ -49,7 +53,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("showcase");
   const te = useTranslations("enums");
   return (
-    <TooltipProvider>
+    <>
       <SiteNavbar languageSwitcher={!signedIn} />
       <ShowcaseLayout>
         <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
@@ -239,12 +243,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
               </PopoverTrigger>
               <PopoverContent>{t("popoverContent")}</PopoverContent>
             </Popover>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost">{t("tooltip")}</Button>
-              </TooltipTrigger>
-              <TooltipContent>{t("copyKey")}</TooltipContent>
-            </Tooltip>
+            <Button variant="ghost">{t("tooltip")}</Button>
             <Button
               variant="secondary"
               onClick={() => toast.success(t("issueCreated"), { action: { label: t("undo"), onClick: () => undefined } })}
@@ -270,13 +269,13 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           <WikiShowcase />
         </Suspense>
         <NotificationsHomeShowcase />
-        <Wave0Showcase />
-        <Wave0Showcase2 />
-        <Wave0ExtensionsShowcase />
+        <SharedUiShowcase />
+        <SharedUiShowcase2 />
+        <SharedUiExtensionsShowcase />
         <SettingsShowcase />
         <SystemShowcase />
         <AuthShowcase />
       </ShowcaseLayout>
-    </TooltipProvider>
+    </>
   );
 }

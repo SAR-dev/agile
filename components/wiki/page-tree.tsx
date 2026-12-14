@@ -81,12 +81,12 @@ function Branch(props: BranchProps) {
             aria-label={isOpen ? t("collapseNamed", { label: node.title }) : t("expandNamed", { label: node.title })}
             aria-expanded={isOpen}
             onClick={() => props.onToggle(node.id)}
-            className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <ChevronRight className={cn("size-4 transition-transform", isOpen && "rotate-90")} />
           </button>
         ) : (
-          <span className="size-5 shrink-0" aria-hidden="true" />
+          <span className="size-6 shrink-0" aria-hidden="true" />
         )}
         <button
           type="button"
@@ -128,7 +128,7 @@ function Branch(props: BranchProps) {
           type="button"
           aria-label={t("addPageUnder", { title: node.title })}
           onClick={() => props.onAddPage?.(node.id)}
-          className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+          className="flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
         >
           <Plus className="size-4" />
         </button>

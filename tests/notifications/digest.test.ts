@@ -267,11 +267,13 @@ describe("POST /api/jobs/digest", () => {
   it("rejects a missing or wrong secret", async () => {
     expect((await POST(request(null))).status).toBe(401);
     expect((await POST(request("wrong-secret"))).status).toBe(401);
+    // AUTH_SECRET is the login-code HMAC key, never a job bearer token.
+    expect((await POST(request(env.AUTH_SECRET))).status).toBe(401);
     expect(state.jobs).toHaveLength(0);
   });
 
   it("rejects invalid input without sending mail", async () => {
-    const response = await POST(request(env.AUTH_SECRET, { at: "yesterday" }));
+    const response = await POST(request(env.JOB_SECRET ?? "", { at: "yesterday" }));
     expect(response.status).toBe(400);
     expect(state.jobs).toHaveLength(0);
   });
@@ -279,7 +281,7 @@ describe("POST /api/jobs/digest", () => {
   it("runs the digest with the shared secret", async () => {
     const s = await setup();
     await addNotification(s);
-    const response = await POST(request(env.AUTH_SECRET));
+    const response = await POST(request(env.JOB_SECRET ?? ""));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ users: 1, sent: 1, notifications: 1 });
     expect(state.jobs).toHaveLength(1);
@@ -294,7 +296,7 @@ describe("POST /api/jobs/digest", () => {
         headers: token ? { authorization: `Bearer ${token}` } : {},
       });
     expect((await GET(cronRequest(null))).status).toBe(401);
-    const response = await GET(cronRequest(env.AUTH_SECRET));
+    const response = await GET(cronRequest(env.JOB_SECRET ?? ""));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ users: 1, sent: 1, notifications: 1 });
   });

@@ -38,8 +38,8 @@ function toView(row: FieldRow): ProjectFieldView {
   };
 }
 
-async function activeOrdered(projectId: string): Promise<FieldRow[]> {
-  return db
+async function activeOrdered(projectId: string, executor: typeof db | Tx = db): Promise<FieldRow[]> {
+  return executor
     .select()
     .from(projectFields)
     .where(and(eq(projectFields.projectId, projectId), isNull(projectFields.archivedAt)))
@@ -95,18 +95,26 @@ export async function createField(
   let suffix = 2;
   while (keys.has(key)) key = `${slugifyLabel(input.label)}-${suffix++}`;
   const active = await activeOrdered(project.id);
-  const [row] = await db
-    .insert(projectFields)
-    .values({
-      projectId: project.id,
-      key,
-      label: input.label,
-      kind: input.kind,
-      required: input.required ?? false,
-      options: normalizeOptions(input.kind, input.options),
-      rank: rankBetween(active.at(-1)?.rank ?? null, null),
-    })
-    .returning();
+  const rank = rankBetween(active.at(-1)?.rank ?? null, null);
+  // Retry on the unique (project, key) constraint: a concurrent create may
+  // have claimed the slug the snapshot above suggested.
+  let row: typeof projectFields.$inferSelect | undefined;
+  for (let attempt = 0; attempt < 20 && !row; attempt += 1) {
+    [row] = await db
+      .insert(projectFields)
+      .values({
+        projectId: project.id,
+        key,
+        label: input.label,
+        kind: input.kind,
+        required: input.required ?? false,
+        options: normalizeOptions(input.kind, input.options),
+        rank,
+      })
+      .onConflictDoNothing({ target: [projectFields.projectId, projectFields.key] })
+      .returning();
+    if (!row) key = `${slugifyLabel(input.label)}-${suffix++}`;
+  }
   if (!row) throw new ValidationError("Field could not be created");
   return toView(row);
 }
@@ -209,7 +217,7 @@ export async function validateCustomValues(
   values: Record<string, unknown> | undefined,
   opts: { requireAll: boolean },
 ): Promise<Map<string, unknown>> {
-  const fields = await activeOrdered(projectId);
+  const fields = await activeOrdered(projectId, tx);
   const byId = new Map(fields.map((field) => [field.id, field]));
   const normalized = new Map<string, unknown>();
   for (const [fieldId, raw] of Object.entries(values ?? {})) {
@@ -289,11 +297,13 @@ export async function writeCustomValues(tx: Tx, issueId: string, normalized: Map
   }
 }
 
-/** Batch-reads custom values: issueId → { fieldId: value }. */
-export async function readCustomValues(issueIds: string[]): Promise<Map<string, Record<string, unknown>>> {
+/** Batch-reads custom values: issueId → { fieldId: value }. Pass the
+ * transaction executor when called inside one (avoids a second pool
+ * connection and sees the transaction's own writes). */
+export async function readCustomValues(issueIds: string[], executor: typeof db | Tx = db): Promise<Map<string, Record<string, unknown>>> {
   const out = new Map<string, Record<string, unknown>>();
   if (issueIds.length === 0) return out;
-  const rows = await db
+  const rows = await executor
     .select({ issueId: issueFieldValues.issueId, fieldId: issueFieldValues.fieldId, value: issueFieldValues.value })
     .from(issueFieldValues)
     .where(inArray(issueFieldValues.issueId, issueIds));

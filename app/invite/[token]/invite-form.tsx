@@ -23,14 +23,16 @@ function InviteForm({ token, email, homeHref }: { token: string; email: string; 
       return;
     }
     setPending(true);
-    const result = await postJson<{ workspaceId: string }>("/api/auth/invite", { token, name: trimmed });
+    const result = await postJson<{ workspaceId: string; mfaPending: boolean }>("/api/auth/invite", { token, name: trimmed });
     if (!result.ok) {
       setPending(false);
       setError(result.error.message);
       return;
     }
     setError(null);
-    router.push(homeHref);
+    // 2FA-enabled accounts land on the second-factor step with their
+    // pending session; everyone else continues into the workspace.
+    router.push(result.data.mfaPending ? "/login/2fa" : homeHref);
   };
 
   return (

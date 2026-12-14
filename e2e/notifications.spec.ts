@@ -185,14 +185,18 @@ test("H5: a mention notification email is delivered by the worker", async ({ con
 });
 
 function jobSecret(): string {
-  if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+  // The dedicated job bearer (JOB_SECRET, CRON_SECRET fallback) — the app
+  // deliberately does not accept AUTH_SECRET on /api/jobs/* any more.
+  if (process.env.JOB_SECRET) return process.env.JOB_SECRET;
+  if (process.env.CRON_SECRET) return process.env.CRON_SECRET;
   try {
-    const fromFile = /^AUTH_SECRET=(.*)$/m.exec(readFileSync(".env", "utf8"))?.[1]?.trim();
+    const text = readFileSync(".env", "utf8");
+    const fromFile = /^JOB_SECRET=(.*)$/m.exec(text)?.[1]?.trim() || /^CRON_SECRET=(.*)$/m.exec(text)?.[1]?.trim();
     if (fromFile) return fromFile;
   } catch {
-    // CI injects no .env; lib/env falls back to the dev default below.
+    // CI injects no .env; the CI job env provides JOB_SECRET instead.
   }
-  return "dev-only-auth-secret-change-me";
+  return "dev-only-job-secret-change-me";
 }
 
 test("digest: a daily-digest user gets one batched unread-update email from the digest job", async ({ page, context, baseURL }) => {

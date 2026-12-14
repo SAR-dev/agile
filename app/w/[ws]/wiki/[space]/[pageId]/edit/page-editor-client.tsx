@@ -353,6 +353,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
           </Alert>
         ) : null}
 
+        <h1 className="sr-only">{title || t("giveTitle")}</h1>
         <textarea
           ref={titleAreaRef}
           id="page-title"

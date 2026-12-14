@@ -56,7 +56,8 @@ export async function listWorklogs(ctx: Ctx, workspaceId: string, key: string): 
     .from(worklogs)
     .innerJoin(users, eq(users.id, worklogs.userId))
     .where(and(eq(worklogs.issueId, issue.id), isNull(worklogs.deletedAt)))
-    .orderBy(desc(worklogs.startedOn), desc(worklogs.createdAt));
+    .orderBy(desc(worklogs.startedOn), desc(worklogs.createdAt))
+    .limit(200);
   return rows.map((row) => toView(ctx, workspaceId, row));
 }
 
@@ -81,7 +82,7 @@ export async function addWorklog(ctx: Ctx, input: AddWorklogInput): Promise<Work
     return created;
   });
   const [named] = await db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId)).limit(1);
-  return toView(ctx, input.workspaceId, { ...row, userName: named?.name ?? "Unknown" });
+  return toView(ctx, input.workspaceId, { ...row, userName: named?.name ?? "" });
 }
 
 /** Soft-deletes one entry. Only its author or a workspace owner may delete it. */

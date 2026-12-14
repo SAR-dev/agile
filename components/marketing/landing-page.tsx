@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -7,9 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./hero-board";
 import { Ai, Migrate, Security, Wiki } from "./highlights";
-import { Keyboard } from "./keyboard";
 import { PauseButton } from "./motion";
 import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
+
+// The keyboard demo pulls in motion/react; load it lazily so the landing
+// page's initial bundle stays lean.
+const Keyboard = dynamic(() => import("./keyboard").then((mod) => mod.Keyboard), {
+  loading: () => <div aria-hidden="true" className="h-40" />,
+});
 
 function SiteHeader() {
   const t = useTranslations("landing");

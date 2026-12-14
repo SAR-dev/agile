@@ -1,6 +1,9 @@
+import "server-only";
+
 import { createHash } from "node:crypto";
 import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { db } from "@/db/index";
 import { sessions } from "@/db/schema/identity";
 import { newToken } from "@/lib/auth/crypto";
@@ -68,12 +71,15 @@ export async function loadSessionByToken(token: string): Promise<Session | null>
   return toSession(row);
 }
 
-/** Returns the row even when mfaPending is true; callers must check that flag. */
-export async function getSession(): Promise<Session | null> {
+/**
+ * Returns the row even when mfaPending is true; callers must check that
+ * flag. Memoized per request: layouts, pages and actions share one load.
+ */
+export const getSession = cache(async (): Promise<Session | null> => {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   return token ? loadSessionByToken(token) : null;
-}
+});
 
 /** App routes use this: a pending session is treated as logged out. */
 export async function getVerifiedSession(): Promise<Session | null> {
@@ -157,6 +163,17 @@ export async function clearMfaPending(sessionId: string, userId?: string): Promi
     .update(sessions)
     .set({ mfaPending: false })
     .where(and(...conditions));
+}
+
+/**
+ * Completes MFA for a pending session and rotates its token: clearing the
+ * flag alone would leave a copied pre-MFA cookie fully authenticated once
+ * the victim finishes 2FA. Returns the rotated session token for the cookie.
+ */
+export async function completeMfa(sessionId: string, userId: string): Promise<string> {
+  await clearMfaPending(sessionId, userId);
+  const { token } = await rotateSession(sessionId);
+  return token;
 }
 
 export async function rotateSession(oldId: string): Promise<{ token: string; session: Session }> {

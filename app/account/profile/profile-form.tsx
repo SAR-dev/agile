@@ -5,12 +5,10 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { updateLocaleAction, updateProfileAction } from "@/app/actions/preferences";
-import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 
 /** The account screen only needs these fields; no mock types here. */
 type ProfileUser = { id: string; name: string; email: string };
@@ -25,7 +23,6 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
   const [nameError, setNameError] = React.useState<string | null>(null);
   const [timezone, setTimezone] = React.useState<string>(initialTimezone);
   const [locale, setLocale] = React.useState<string>(initialLocale);
-  const [src, setSrc] = React.useState<string | null>(null);
 
   const changeLocale = async (value: string) => {
     setLocale(value);
@@ -58,30 +55,6 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <form className="flex flex-col gap-5" onSubmit={save}>
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t("photo")}</h2>
-          <AvatarUploader
-            user={{ id: user.id, name }}
-            src={src}
-            onUpload={(file) => {
-              const next = URL.createObjectURL(file);
-              setSrc((old) => {
-                if (old) URL.revokeObjectURL(old);
-                return next;
-              });
-              toast.success(t("photoUpdated"));
-              return { ok: true };
-            }}
-            onRemove={() => {
-              setSrc(null);
-              toast.success(t("photoRemoved"));
-              return { ok: true };
-            }}
-          />
-        </section>
-
-        <Separator />
-
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{t("details")}</h2>
           <div className="grid gap-1.5">

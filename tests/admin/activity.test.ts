@@ -35,7 +35,10 @@ const daysBefore = (days: number) => new Date(AS_OF.getTime() - days * DAY_MS);
 async function makeAdmin(): Promise<{ ctx: Ctx; userId: string }> {
   const user = await createUser({ name: "Activity Admin" });
   await db.update(users).set({ systemRole: "admin" }).where(eq(users.id, user.id));
-  return { ctx: { userId: user.id, memberships: new Map(), systemRole: "admin" }, userId: user.id };
+  return {
+    ctx: { userId: user.id, memberships: new Map(), projectRoles: new Map(), restrictedProjects: new Set(), systemRole: "admin" },
+    userId: user.id,
+  };
 }
 
 async function setLastLogin(userId: string, at: Date | null): Promise<void> {
@@ -65,7 +68,13 @@ beforeEach(async () => {
 describe("admin activity", () => {
   it("rejects non-admins as not found", async () => {
     const member = await createUser();
-    const memberCtx: Ctx = { userId: member.id, memberships: new Map(), systemRole: "user" };
+    const memberCtx: Ctx = {
+      userId: member.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(getActivitySummary(memberCtx, AS_OF)).rejects.toBeInstanceOf(NotFoundError);
     await expect(listRecentSessions(memberCtx, AS_OF)).rejects.toBeInstanceOf(NotFoundError);
     await expect(getWikiActivity(memberCtx, AS_OF)).rejects.toBeInstanceOf(NotFoundError);
@@ -197,10 +206,15 @@ describe("admin activity", () => {
     const workspaceA = await createWorkspace({ ownerId: owner.id });
     const workspaceB = await createWorkspace({ ownerId: owner.id });
 
+    const projectA = await createProject({ workspaceId: workspaceA.id, key: "STA" });
+    const issueA = await createIssue({ projectId: projectA.id, reporterId: owner.id });
+    const projectB = await createProject({ workspaceId: workspaceB.id, key: "STB" });
+    const issueB = await createIssue({ projectId: projectB.id, reporterId: owner.id });
     async function addAttachment(workspaceId: string, filename: string, sizeBytes: number, status = "ready", deleted = false) {
       await db.insert(attachments).values({
         workspaceId,
         uploaderId: owner.id,
+        issueId: workspaceId === workspaceA.id ? issueA.id : issueB.id,
         filename,
         mimeType: "text/plain",
         sizeBytes,

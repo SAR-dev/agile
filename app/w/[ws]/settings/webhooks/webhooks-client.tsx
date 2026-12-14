@@ -14,7 +14,7 @@ import {
 } from "@/app/actions/webhooks";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EventLog, type EventLogItem } from "@/components/ui/event-log";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -191,7 +191,11 @@ export function WebhooksClient({
             <div className="flex flex-wrap gap-3">
               {WEBHOOK_EVENTS.map((event) => (
                 <Label key={event} className="flex items-center gap-1.5 font-mono text-xs font-normal">
-                  <Checkbox checked={selected.includes(event)} onCheckedChange={(checked) => toggleEvent(event, checked === true)} />
+                  <Checkbox
+                    aria-label={event}
+                    checked={selected.includes(event)}
+                    onCheckedChange={(checked) => toggleEvent(event, checked === true)}
+                  />
                   {event}
                 </Label>
               ))}
@@ -230,6 +234,10 @@ export function WebhooksClient({
 
       <Dialog open={secretReveal !== null} onOpenChange={(open) => !open && setSecretReveal(null)}>
         <DialogContent className="sm:max-w-md">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{t("secretDialogTitle")}</DialogTitle>
+            <DialogDescription>{t("secretDialogDescription")}</DialogDescription>
+          </DialogHeader>
           {secretReveal ? (
             <SecretReveal
               value={secretReveal.secret}

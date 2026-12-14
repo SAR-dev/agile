@@ -33,6 +33,7 @@ export const notifications = pgTable(
   },
   (t) => [
     index("notifications_user_created_idx").on(t.userId, t.createdAt.desc()),
+    index("notifications_user_workspace_created_idx").on(t.userId, t.workspaceId, t.createdAt.desc()),
     index("notifications_unread_idx").on(t.userId).where(sql`${t.readAt} is null`),
     index("notifications_email_pending_idx").on(t.createdAt).where(sql`${t.emailPending} = true`),
   ],

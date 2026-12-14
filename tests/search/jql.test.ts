@@ -21,7 +21,13 @@ async function setup() {
   const workspace = await createWorkspace({ ownerId: owner.id });
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
   return { owner, member, workspace, project, ownerCtx };
 }
 

@@ -1,5 +1,12 @@
 import { defineConfig } from "playwright/test";
 
+// lib modules carry `import "server-only"` guards, whose package resolves
+// to a throwing entry unless the react-server condition is active. The
+// `e2e` npm script sets --conditions=react-server (workers inherit the
+// flag), so e2e helpers can import lib/auth/* under Playwright's loader
+// exactly as they do under Next/vitest. Prefer `pnpm e2e` over invoking
+// the playwright binary directly.
+
 /**
  * End-to-end tests run against the running local dev stack
  * (`scripts/dev-up.sh` / docker compose): the app on localhost:4000 and
@@ -7,9 +14,10 @@ import { defineConfig } from "playwright/test";
  * CI starts its own Postgres, RustFS, Mailpit, app and worker for the e2e job.
  * Set E2E_WEBKIT=1 to also run the three cross-browser smoke specs in WebKit.
  * WebKit rejects the Secure __Host-session cookie on plain http://localhost,
- * so WebKit runs need an HTTPS base URL (CI runs Chromium only).
+ * so WebKit runs need an HTTPS base URL (CI: Chromium per-commit, Firefox weekly, WebKit manual).
  */
 const withWebkit = process.env.E2E_WEBKIT === "1";
+const withFirefox = process.env.E2E_FIREFOX === "1";
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:4000";
 const baseHost = new URL(baseURL).hostname;
 
@@ -31,6 +39,9 @@ export default defineConfig({
           },
         ]
       : []),
+    // Nightly/weekly CI job only (E2E_FIREFOX=1): full-suite second-engine
+    // coverage without slowing every commit to two browser runs.
+    ...(withFirefox ? [{ name: "firefox", use: { browserName: "firefox" as const } }] : []),
   ],
   use: {
     baseURL,

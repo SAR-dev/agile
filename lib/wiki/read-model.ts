@@ -8,7 +8,7 @@ import { pageDailyViews, pageDrafts, pageIssueRefs, pagePermissions, pages, page
 import { statuses as ST } from "@/db/schema/workspaces";
 import { one } from "@/lib/db/one";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx, can, type Resource } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can, isOwnerIn, type Resource } from "@/lib/permissions/can";
 import { issueRefsFromJson } from "./content";
 import { pageReactionCounts } from "./reactions";
 import { pageAccessOf, resolvePageAccess, spaceResource } from "./shared";
@@ -74,24 +74,37 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
     );
   }
 
-  // Walk the parent chain for the breadcrumb (wiki trees are shallow).
+  // Walk the parent chain for the breadcrumb in one recursive query
+  // (wiki trees are shallow; depth capped at 50 like the old loop).
   const ancestors: { id: string; title: string }[] = [];
-  let cursor: { id: string; title: string; parentId: string | null } = {
-    id: row.p.id,
-    title: row.p.title,
-    parentId: row.p.parentId,
-  };
-  while (cursor.parentId && ancestors.length < 50) {
-    const parent = await one(
-      db
-        .select({ id: pages.id, title: pages.title, parentId: pages.parentId })
-        .from(pages)
-        .where(and(eq(pages.id, cursor.parentId), isNull(pages.deletedAt)))
-        .limit(1),
-    );
-    if (!parent) break;
-    ancestors.unshift({ id: parent.id, title: parent.title });
-    cursor = parent;
+  const chainResult = await db.execute(sql`
+    with recursive chain(id, title, parent_id, inherit_space_access, depth) as (
+      select ${pages.id}, ${pages.title}, ${pages.parentId}, ${pages.inheritSpaceAccess}, 0
+      from ${pages} where ${pages.id} = ${row.p.id}
+      union all
+      select parent.id, parent.title, parent.parent_id, parent.inherit_space_access, chain.depth + 1
+      from chain
+      join ${pages} parent on parent.id = chain.parent_id
+      where parent.deleted_at is null and chain.depth < 50
+    )
+    select id, title, parent_id, inherit_space_access, depth from chain order by depth desc
+  `);
+  const chainRows = (
+    chainResult as unknown as {
+      rows: { id: string; title: string; parent_id: string | null; inherit_space_access: boolean; depth: number }[];
+    }
+  ).rows;
+  for (const ancestor of chainRows) {
+    if (ancestor.depth === 0) continue;
+    // Restricted ancestors the caller cannot open contribute no crumb
+    // (higher ancestors still do).
+    const access = await resolvePageAccess(ctx, workspaceId, { defaultAccess: row.spaceDefaultAccess }, row.memberAccess, {
+      id: ancestor.id,
+      title: ancestor.title,
+      parentId: ancestor.parent_id,
+      inheritSpaceAccess: ancestor.inherit_space_access,
+    } as typeof row.p);
+    if (access !== "none") ancestors.push({ id: ancestor.id, title: ancestor.title });
   }
 
   const [draft] = await db
@@ -118,6 +131,12 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
         and(
           eq(projects.workspaceId, workspaceId),
           isNull(issues.deletedAt),
+          // Restricted projects stay invisible to unlisted members.
+          ...(isOwnerIn(ctx, workspaceId)
+            ? []
+            : [
+                sql`not exists (select 1 from "project_members" r where r.project_id = ${issues.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${issues.projectId} and pm.user_id = ${ctx.userId})`,
+              ]),
           or(...refs.slice(0, 50).map((ref) => and(eq(projects.key, ref.projectKey), eq(issues.number, ref.number)))),
         ),
       );
@@ -139,11 +158,11 @@ export async function getPage(ctx: Ctx, workspaceId: string, spaceKey: string, p
     contentText: row.p.contentText,
     versionNumber: row.versionNumber,
     currentVersionId: row.p.currentVersionId,
-    editor: row.authorId ? { id: row.authorId, name: row.authorName ?? "Unknown" } : null,
+    editor: row.authorId ? { id: row.authorId, name: row.authorName ?? "" } : null,
     updatedAt: row.p.updatedAt.toISOString(),
     archived: row.p.archivedAt !== null,
-    owner: row.p.ownerId ? { id: row.p.ownerId, name: row.ownerName ?? "Unknown" } : null,
-    verifiedBy: row.p.verifiedById ? { id: row.p.verifiedById, name: row.verifierName ?? "Unknown" } : null,
+    owner: row.p.ownerId ? { id: row.p.ownerId, name: row.ownerName ?? "" } : null,
+    verifiedBy: row.p.verifiedById ? { id: row.p.verifiedById, name: row.verifierName ?? "" } : null,
     verifiedAt: row.p.verifiedAt?.toISOString() ?? null,
     reviewDueOn: row.p.reviewDueOn ?? null,
     verificationState: verificationStateFor({

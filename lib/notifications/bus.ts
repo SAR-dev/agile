@@ -1,15 +1,19 @@
 import { and, asc, count, eq, inArray, isNull, type SQL } from "drizzle-orm";
-import PgBoss from "pg-boss";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
-import { issueWatchers } from "@/db/schema/issues";
+import { issues as issuesTable, issueWatchers } from "@/db/schema/issues";
 import { notifications } from "@/db/schema/notifications";
+import { pagePermissions, pages as pagesTable, spaceMembers, spaces } from "@/db/schema/wiki";
 import { notificationEmail } from "@/emails";
 import { resolveLocale } from "@/i18n/resolve";
 import { sendNotificationEmail, sendRawEmail } from "@/lib/email";
-import { env, sessionDatabaseUrl } from "@/lib/env";
+import { env } from "@/lib/env";
+import { sendJob } from "@/lib/jobs/boss";
 import { logger } from "@/lib/logger";
+import { type Ctx, effectiveProjectRole } from "@/lib/permissions/can";
+import { loadCtxForUser } from "@/lib/permissions/ctx";
 import { now } from "@/lib/time";
+import { pageAccessOf } from "@/lib/wiki/shared";
 import { notificationDetails, notificationMessage } from "./email-details";
 import { publishNotification } from "./realtime";
 import type { NotificationView } from "./types";
@@ -30,8 +34,6 @@ type PendingRow = { id: string; userId: string; workspaceId: string; type: Notif
 /** `notificationId` is set for a single notification; digest jobs batch many rows and omit it. */
 export type EmailJobData = { to: string; subject: string; text: string; html: string; notificationId?: string };
 
-let boss: PgBoss | null = null;
-
 /** Users watching at least this many issues get watcher activity batched into the grouped digest instead of per-comment emails (F8). */
 export const HEAVY_WATCHER_THRESHOLD = 10;
 
@@ -45,27 +47,97 @@ function allOf(...conditions: SQL[]): SQL {
   return and(...conditions) as SQL;
 }
 
-/** Shared by immediate notifications and the scheduled digest. */
-export async function enqueueEmail(data: EmailJobData): Promise<void> {
+/**
+ * Shared by immediate notifications and the scheduled digest. Returns true
+ * when the mail was sent (sweep mode) or queued (boss mode); false when
+ * sending/queueing failed, so callers that pre-claimed rows can release
+ * them back to pending for the next sweep instead of losing the mail.
+ */
+export async function enqueueEmail(data: EmailJobData): Promise<boolean> {
   try {
     if (env.JOB_DISPATCH === "sweep") {
       // Serverless mode: send directly from this process (digest rows are
       // already claimed by sendDailyDigests before they reach here).
-      await sendRawEmail(data.to, { subject: data.subject, text: data.text, html: data.html });
-      if (data.notificationId) {
+      const sent = await sendRawEmail(data.to, { subject: data.subject, text: data.text, html: data.html });
+      if (sent && data.notificationId) {
         await db
           .update(notifications)
           .set({ emailedAt: now(), emailPending: false })
           .where(and(eq(notifications.id, data.notificationId), isNull(notifications.emailedAt)));
       }
-      return;
+      return sent;
     }
-    if (!boss) boss = new PgBoss(sessionDatabaseUrl);
-    await boss.start();
-    await boss.send("email.send", data);
+    await sendJob("email.send", data, { retryLimit: 5, retryDelay: 60, retryBackoff: true, expireInSeconds: 120 });
+    return true;
   } catch (error) {
     logger.error({ err: error, notificationId: data.notificationId }, "could not queue notification email");
+    return false;
   }
+}
+
+/**
+ * Send-time access re-check for queued mail: a recipient removed from the
+ * workspace, unlisted from a restricted project, or stripped of page
+ * access after the notification was queued must not receive its title or
+ * excerpt. Returns the subset of rows the user can still open. Results
+ * are cached per (issue/page) within one sweep run.
+ */
+export async function filterViewableByUser(
+  userId: string,
+  rows: readonly { id: string; workspaceId: string; issueId: string | null; pageId: string | null }[],
+): Promise<Set<string>> {
+  const ctx: Ctx = await loadCtxForUser(userId);
+  if (ctx.memberships.size === 0) return new Set();
+  const viewable = new Set<string>();
+  const issueCache = new Map<string, boolean>();
+  const pageCache = new Map<string, boolean>();
+  for (const row of rows) {
+    if (row.issueId) {
+      if (!issueCache.has(row.issueId)) {
+        const [issue] = await db
+          .select({ projectId: issuesTable.projectId })
+          .from(issuesTable)
+          .where(eq(issuesTable.id, row.issueId))
+          .limit(1);
+        issueCache.set(
+          row.issueId,
+          issue ? effectiveProjectRole(ctx, { workspaceId: row.workspaceId, projectId: issue.projectId }) !== null : false,
+        );
+      }
+      if (issueCache.get(row.issueId)) viewable.add(row.id);
+    } else if (row.pageId) {
+      if (!pageCache.has(row.pageId)) {
+        const [found] = await db
+          .select({
+            defaultAccess: spaces.defaultAccess,
+            memberAccess: spaceMembers.access,
+            inheritSpaceAccess: pagesTable.inheritSpaceAccess,
+            grantAccess: pagePermissions.access,
+          })
+          .from(pagesTable)
+          .innerJoin(spaces, eq(spaces.id, pagesTable.spaceId))
+          .leftJoin(spaceMembers, and(eq(spaceMembers.spaceId, spaces.id), eq(spaceMembers.userId, userId)))
+          .leftJoin(pagePermissions, and(eq(pagePermissions.pageId, pagesTable.id), eq(pagePermissions.userId, userId)))
+          .where(eq(pagesTable.id, row.pageId))
+          .limit(1);
+        pageCache.set(
+          row.pageId,
+          found
+            ? pageAccessOf(ctx, row.workspaceId, {
+                space: { defaultAccess: found.defaultAccess },
+                memberAccess: found.memberAccess,
+                inheritSpaceAccess: found.inheritSpaceAccess,
+                grantAccess: found.grantAccess,
+              }) !== "none"
+            : false,
+        );
+      }
+      if (pageCache.get(row.pageId)) viewable.add(row.id);
+    } else {
+      viewable.add(row.id);
+    }
+  }
+  return viewable;
 }
 
 /**
@@ -74,11 +146,16 @@ export async function enqueueEmail(data: EmailJobData): Promise<void> {
  * The caller is responsible for checking access before calling this.
  */
 export async function notifyUser(input: NotifyInput): Promise<void> {
-  const [recipient] = await db.select({ email: users.email }).from(users).where(eq(users.id, input.userId)).limit(1);
+  const [recipient] = await db
+    .select({ email: users.email, deactivatedAt: users.deactivatedAt })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
   if (!recipient) {
     logger.warn({ userId: input.userId }, "notification recipient not found");
     return;
   }
+  if (recipient.deactivatedAt) return;
   const [pref] = await db
     .select({ inApp: notificationPrefs.inApp, email: notificationPrefs.email })
     .from(notificationPrefs)
@@ -128,7 +205,7 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
   const [row] = await notificationDetails(allOf(eq(notifications.id, created.id), eq(notifications.workspaceId, input.workspaceId)));
   if (!row) return;
   const message = notificationEmail({
-    ...notificationMessage(row),
+    ...notificationMessage(row, settings?.locale),
     locale: resolveLocale({ userLocale: settings?.locale }),
   });
   await enqueueEmail({ to: recipient.email, ...message, notificationId: created.id });
@@ -158,8 +235,24 @@ export async function queueNotificationEmails(): Promise<number> {
     const userId = rows[0]?.userId ?? "";
     if (!userId) continue;
     try {
-      const [recipient] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+      const [recipient] = await db
+        .select({ email: users.email, deactivatedAt: users.deactivatedAt })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
       if (!recipient) continue;
+      if (recipient.deactivatedAt) {
+        await db
+          .update(notifications)
+          .set({ emailPending: false })
+          .where(
+            inArray(
+              notifications.id,
+              rows.map((row) => row.id),
+            ),
+          );
+        continue;
+      }
       const [settings] = await db
         .select({ digest: userSettings.emailDigest, locale: userSettings.locale })
         .from(userSettings)
@@ -178,16 +271,52 @@ export async function queueNotificationEmails(): Promise<number> {
 
       const ids = rows.filter((row) => !disabledTypes.has(row.type)).map((row) => row.id);
       if (ids.length === 0) continue;
-      const ready = await notificationDetails(
+      const details = await notificationDetails(
         allOf(inArray(notifications.id, ids), eq(notifications.workspaceId, rows[0]?.workspaceId ?? "")),
       );
-      const messages = ready.map(notificationMessage);
+      // Re-check access at send time: membership/project/page rights may
+      // have been revoked while the row sat pending.
+      const viewable = await filterViewableByUser(userId, details);
+      const ready = details.filter((row) => viewable.has(row.id));
+      const dropped = details.filter((row) => !viewable.has(row.id));
+      if (dropped.length > 0) {
+        await db
+          .update(notifications)
+          .set({ emailPending: false })
+          .where(
+            inArray(
+              notifications.id,
+              dropped.map((row) => row.id),
+            ),
+          );
+      }
       // Digest users are handled by the scheduled digest job; catch-up only
-      // replays individual emails that a worker failed to deliver.
+      // replays individual emails that a worker failed to deliver. Only rows
+      // SMTP actually accepted are marked sent; failures stay pending and
+      // are retried by the next catch-up pass.
       const locale = resolveLocale({ userLocale: settings?.locale });
-      for (const message of messages) await sendNotificationEmail(recipient.email, { ...message, locale });
-      await db.update(notifications).set({ emailedAt: now(), emailPending: false }).where(inArray(notifications.id, ids));
-      handled += ids.length;
+      let sentCount = 0;
+      for (const row of ready) {
+        // Claim-before-send: atomically take the row out of the pending
+        // pool so a concurrent catch-up cannot send the same mail twice.
+        // A failed send releases the claim back to pending for the next pass.
+        const [claimed] = await db
+          .update(notifications)
+          .set({ emailedAt: now(), emailPending: false })
+          .where(and(eq(notifications.id, row.id), eq(notifications.emailPending, true), isNull(notifications.emailedAt)))
+          .returning({ id: notifications.id });
+        if (!claimed) continue;
+        if (await sendNotificationEmail(recipient.email, { ...notificationMessage(row, locale), locale })) {
+          sentCount += 1;
+        } else {
+          await db
+            .update(notifications)
+            .set({ emailedAt: null, emailPending: true })
+            .where(eq(notifications.id, row.id))
+            .catch(() => undefined);
+        }
+      }
+      handled += sentCount;
     } catch (error) {
       logger.error({ err: error, userId }, "notification email batch failed");
     }

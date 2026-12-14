@@ -50,7 +50,7 @@ export function ConditionBuilder({
   disabled,
   className,
 }: ConditionBuilderProps) {
-  const t = useTranslations("wave0.condition");
+  const t = useTranslations("sharedUi.condition");
   let counter = 0;
   const nextId = (prefix: string) => `${prefix}-${Date.now()}-${counter++}`;
 
@@ -97,7 +97,7 @@ export function ConditionBuilder({
         ) : (
           <ul className="flex flex-col gap-2">
             {conditions.map((row) => (
-              <li key={row.id} className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2">
+              <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
                 <span className="grid gap-1">
                   <Label className="sr-only">{t("field")}</Label>
                   <Select value={row.field || undefined} onValueChange={(field) => updateCondition(row.id, { field })} disabled={disabled}>
@@ -199,7 +199,7 @@ export function ConditionBuilder({
         ) : (
           <ul className="flex flex-col gap-2">
             {actions.map((row) => (
-              <li key={row.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+              <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
                 <span className="grid gap-1">
                   <Label className="sr-only">{t("actionsTitle")}</Label>
                   <Select value={row.action || undefined} onValueChange={(action) => updateAction(row.id, { action })} disabled={disabled}>

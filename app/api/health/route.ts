@@ -1,14 +1,55 @@
+import { ListBucketsCommand } from "@aws-sdk/client-s3";
 import { NextResponse } from "next/server";
 import { pool } from "@/db/index";
+import journal from "@/db/migrations/meta/_journal.json";
 import { logger } from "@/lib/logger";
+import { BUCKET, s3 } from "@/lib/storage/s3";
 
-/** Liveness + database readability probe used by Compose and uptime checks. */
-export async function GET(): Promise<NextResponse> {
+/**
+ * Readiness probe used by Compose and uptime checks: 200 only when the
+ * database answers, every journal migration is applied, and the object
+ * store is reachable with valid credentials (ListBuckets — bucket
+ * existence is not required; ensureBucket creates it lazily). Worker
+ * liveness is probed separately by its own Compose healthcheck
+ * (heartbeat file), so a dead worker does not flap the app.
+ */
+async function checkDatabase(): Promise<boolean> {
   try {
     await pool.query("SELECT 1");
-    return NextResponse.json({ status: "ok" }, { status: 200, headers: { "Cache-Control": "no-store" } });
-  } catch (error) {
-    logger.error({ err: error }, "health check failed");
-    return NextResponse.json({ status: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return true;
+  } catch {
+    return false;
   }
+}
+
+async function checkMigrations(): Promise<boolean> {
+  try {
+    const result = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations");
+    return (result.rows[0]?.n ?? 0) >= journal.entries.length;
+  } catch {
+    return false;
+  }
+}
+
+async function checkStorage(): Promise<boolean> {
+  try {
+    await Promise.race([
+      s3.send(new ListBucketsCommand({})),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("storage check timed out")), 2_500).unref?.()),
+    ]);
+    return true;
+  } catch (error) {
+    logger.warn({ err: error, bucket: BUCKET }, "health storage check failed");
+    return false;
+  }
+}
+
+export async function GET(): Promise<NextResponse> {
+  const [database, migrations, storage] = await Promise.all([checkDatabase(), checkMigrations(), checkStorage()]);
+  const checks = { database, migrations, storage };
+  const ready = database && migrations && storage;
+  return NextResponse.json(
+    { status: ready ? "ok" : "unavailable", checks },
+    { status: ready ? 200 : 503, headers: { "Cache-Control": "no-store" } },
+  );
 }

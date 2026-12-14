@@ -27,7 +27,7 @@ const TONES: Exclude<RowTone, "none">[] = ["overdue", "due-soon", "unassigned", 
 
 /** Legend for the row-tone highlights above (Wave 0). */
 function RowToneLegend({ tones = TONES, className }: { tones?: Exclude<RowTone, "none">[]; className?: string }) {
-  const t = useTranslations("wave0.rowTone");
+  const t = useTranslations("sharedUi.rowTone");
   const label = (tone: Exclude<RowTone, "none">) =>
     tone === "overdue" ? t("overdue") : tone === "due-soon" ? t("dueSoon") : tone === "unassigned" ? t("unassigned") : t("blocked");
   return (

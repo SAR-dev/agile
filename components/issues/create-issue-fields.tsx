@@ -98,7 +98,7 @@ export function CreateIssueExtraFields(props: {
   watcherOptions?: { id: string; name: string }[];
   disabled?: boolean;
 }) {
-  const t = useTranslations("wave0.createFields");
+  const t = useTranslations("sharedUi.createFields");
   const { id } = props;
   const hasStatus = Boolean(props.statuses?.length && props.onStatusChange);
   const hasDue = Boolean(props.onDueDateChange);

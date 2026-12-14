@@ -41,7 +41,10 @@ export async function getPendingInvite(token: string): Promise<PendingInvite | n
  * accept the invite and create the session. Any failure rolls back all of it.
  * `sessionToken` is additive so the route can set the HttpOnly cookie.
  */
-export async function acceptInvite(token: string, name: string): Promise<{ userId: string; workspaceId: string; sessionToken: string }> {
+export async function acceptInvite(
+  token: string,
+  name: string,
+): Promise<{ userId: string; workspaceId: string; sessionToken: string; mfaPending: boolean }> {
   const trimmed = name.trim();
   if (trimmed.length < 1 || trimmed.length > 80) throw new ValidationError("Enter your name (1-80 characters).", { name: "Required" });
 
@@ -121,9 +124,13 @@ export async function acceptInvite(token: string, name: string): Promise<{ userI
       .returning({ id: invites.id });
     if (accepted.length === 0) throw new NotFoundError("Invite not found");
 
-    const { token: sessionToken, values } = newSessionValues(userId);
+    // An existing user who has 2FA enabled gets a pending session, never a
+    // verified one: accepting an invite link must not bypass the second
+    // factor (the client routes pending sessions to /login/2fa).
+    const mfaPending = Boolean(existing?.totpEnabled);
+    const { token: sessionToken, values } = newSessionValues(userId, { mfaPending });
     await tx.insert(sessions).values(values);
 
-    return { userId, workspaceId: invite.workspaceId, sessionToken };
+    return { userId, workspaceId: invite.workspaceId, sessionToken, mfaPending };
   });
 }

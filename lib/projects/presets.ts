@@ -1,13 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import { db } from "@/db/index";
 import { projectMemberChanges, projectMembers, projects } from "@/db/schema/projects";
 import { memberships } from "@/db/schema/workspaces";
 import { ValidationError } from "@/lib/errors";
 import type { Tx } from "@/lib/issues/types";
 import { notifyUser } from "@/lib/notifications/bus";
-import { assertCan, type Ctx, type ProjectRole } from "@/lib/permissions/can";
-import { desiredRowsForPreset, ROLE_PRESETS, type RolePreset } from "./role-presets";
-import * as projectService from "./service";
+import type { ProjectRole } from "@/lib/permissions/can";
+import { desiredRowsForPreset, type RolePreset } from "./role-presets";
 
 /**
  * Applies a role preset (E4) to a project inside the caller's transaction.
@@ -35,7 +33,7 @@ export async function applyPresetRows(
   // Restricted presets need a listed lead. Zero rows means "open", so an owner
   // applying core-team to a lead-less project must not silently open it up.
   if (preset !== "open" && ![...desired.values()].includes("lead")) {
-    throw new ValidationError("A restricted project needs at least one lead", { preset: "last_lead" });
+    throw new ValidationError({ key: "presetNeedsLead" }, { preset: "last_lead" });
   }
   const currentById = new Map(currentRows.map((row) => [row.userId, row.role]));
   const changed: { userId: string; fromRole: ProjectRole | null; toRole: ProjectRole | null }[] = [];
@@ -77,7 +75,7 @@ export async function applyPresetRows(
   return { changed };
 }
 
-async function notifyPresetChanges(
+export async function notifyPresetChanges(
   workspaceId: string,
   projectKey: string,
   actorId: string,
@@ -93,21 +91,4 @@ async function notifyPresetChanges(
       payload: { projectKey, targetLabel: projectKey, fromRole: change.fromRole, toRole: change.toRole },
     });
   }
-}
-
-/** Applies a preset to an existing project (leads/owners, via project:members). */
-export async function applyRolePreset(
-  ctx: Ctx,
-  workspaceId: string,
-  projectKey: string,
-  preset: RolePreset,
-): Promise<{ preset: RolePreset; changedCount: number }> {
-  if (!(ROLE_PRESETS as readonly string[]).includes(preset)) {
-    throw new ValidationError("Unknown role preset", { preset: "invalid" });
-  }
-  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
-  assertCan(ctx, "project:members", { workspaceId, projectId: project.id });
-  const { changed } = await db.transaction(async (tx) => applyPresetRows(tx, workspaceId, project, preset, ctx.userId));
-  await notifyPresetChanges(workspaceId, project.key, ctx.userId, changed);
-  return { preset, changedCount: changed.length };
 }

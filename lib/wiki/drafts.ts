@@ -63,12 +63,16 @@ export async function publish(
 ): Promise<PublishResult> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await assertBaseVersion(pageId, input.baseVersionId);
-  const conflict = page.currentVersionId !== input.baseVersionId;
 
   // One transaction (audit M7): version allocation, page update and ref sync
   // commit or roll back together; the advisory lock serializes publishers.
+  // The conflict flag is computed inside the lock from a fresh read, so a
+  // publish landing between the page load and the lock cannot be missed.
+  let conflict = page.currentVersionId !== input.baseVersionId;
   const versionNumber = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
+    const [fresh] = await tx.select({ currentVersionId: pages.currentVersionId }).from(pages).where(eq(pages.id, page.id)).limit(1);
+    if (fresh) conflict = fresh.currentVersionId !== input.baseVersionId;
     const [maxRow] = await tx
       .select({ max: sql<number>`coalesce(max(${pageVersions.versionNumber}), 0)::int` })
       .from(pageVersions)

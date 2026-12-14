@@ -29,6 +29,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return { owner, member, workspace, eng, ops, ownerCtx: ctxFor(owner.id, "owner"), memberCtx: ctxFor(member.id, "member"), ctxFor };
@@ -118,7 +120,13 @@ describe("move issue between projects (A12b)", () => {
     const task = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Task", type: "task" });
     const subtask = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Sub", type: "subtask", parentId: task.id });
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     await expect(moveIssue(s.ownerCtx, s.workspace.id, subtask.key, "OPS")).rejects.toBeInstanceOf(ValidationError);
     await expect(moveIssue(s.ownerCtx, s.workspace.id, task.key, "ENG")).rejects.toBeInstanceOf(ValidationError);

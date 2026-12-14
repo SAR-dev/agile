@@ -37,6 +37,26 @@ export default async function NotificationSettingsPage() {
       label: enums("notificationType.role_changed.label"),
       description: enums("notificationType.role_changed.description"),
     },
+    page_review_due: {
+      label: enums("notificationType.page_review_due.label"),
+      description: enums("notificationType.page_review_due.description"),
+    },
+    page_published: {
+      label: enums("notificationType.page_published.label"),
+      description: enums("notificationType.page_published.description"),
+    },
+    page_updated: {
+      label: enums("notificationType.page_updated.label"),
+      description: enums("notificationType.page_updated.description"),
+    },
+    access_requested: {
+      label: enums("notificationType.access_requested.label"),
+      description: enums("notificationType.access_requested.description"),
+    },
+    access_decided: {
+      label: enums("notificationType.access_decided.label"),
+      description: enums("notificationType.access_decided.description"),
+    },
   };
 
   const preferences = await preferencesService.listPreferences(ctx);

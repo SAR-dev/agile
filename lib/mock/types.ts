@@ -1,5 +1,6 @@
 import type { IssueType, Priority } from "@/components/ui/issue-meta";
 import type { StatusKey } from "@/components/ui/lozenge";
+import type { SystemHealth } from "@/lib/admin/health";
 
 export type Role = "owner" | "member";
 export type SystemRole = "user" | "admin";
@@ -20,13 +21,8 @@ export interface AdminAuditEntry {
   createdAt: string;
 }
 
-export interface AdminHealth {
-  database: "ok" | "down";
-  latencyMs: number;
-  jobs: Record<string, number>;
-  storageBytes: number;
-  lastBackup: string | null;
-}
+/** Mirrors `SystemHealth` in lib/admin/health (kept in step by satisfies in the fixture). */
+export type AdminHealth = SystemHealth;
 
 /** Mirrors `lib/admin/activity.ts` return shapes (dates as ISO strings). */
 export interface AdminActivitySummary {
@@ -106,7 +102,7 @@ export interface Workspace {
 export interface Sprint {
   id: string;
   name: string;
-  state: "active" | "future" | "completed";
+  state: "active" | "planned" | "completed";
   startsOn: string;
   endsOn: string;
   goal: string;
@@ -433,6 +429,7 @@ export interface WikiPage {
 }
 
 export interface PageVersion {
+  pageId: string;
   id: string;
   number: number;
   author: Person;
@@ -441,21 +438,8 @@ export interface PageVersion {
   content: string;
 }
 
-export interface NotificationItem {
-  id: string;
-  workspaceId: string;
-  actor: Person;
-  sentence: string;
-  target: string;
-  targetTitle: string;
-  excerpt: string;
-  createdAt: string;
-  read: boolean;
-  kind: "mention" | "assigned" | "reply" | "commented" | "status" | "page";
-  snoozedUntil: string | null;
-  archived: boolean;
-  priority: "high" | "normal";
-}
+/** Mirrors `NotificationView` (lib/notifications/types) plus the mock-only workspace scope used for filtering. */
+export type NotificationItem = import("@/lib/notifications/types").NotificationView & { workspaceId: string };
 
 /** Mirrors `TemplateView` in lib/wiki/types (contentJson kept for shape parity). */
 export interface WikiTemplate {
@@ -469,6 +453,7 @@ export interface WikiTemplate {
 }
 
 export interface Member {
+  workspaceId: string;
   person: Person;
   role: Role;
   joinedAt: string;
@@ -476,6 +461,7 @@ export interface Member {
 }
 
 export interface Invite {
+  workspaceId: string;
   id: string;
   email: string;
   role: Role;
@@ -495,6 +481,7 @@ export interface Session {
 }
 
 export interface StorageFile {
+  workspaceId: string;
   id: string;
   name: string;
   sizeBytes: number;

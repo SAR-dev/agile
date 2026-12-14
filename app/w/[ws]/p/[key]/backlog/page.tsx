@@ -10,6 +10,7 @@ import { parseBoardViewParams } from "@/lib/issues/saved-view-params";
 import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import { firstParam, searchParamsToRecord } from "@/lib/search-params";
 import { listForProject } from "@/lib/sprints/queries";
 import * as workspaceService from "@/lib/workspaces/service";
 import { BacklogActions } from "./backlog-actions-client";
@@ -21,10 +22,6 @@ type Props = {
 };
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
-
-function first(value: string | string[] | undefined): string | null {
-  return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
-}
 
 function row(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
@@ -86,12 +83,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
   const sprintRows = (await listForProject(ctx, workspace.id, project.key)).filter((sprint) => sprint.state !== "completed");
 
   // Persisted filters (A9): same URL params + server filter model as board/issues.
-  const rawParams: Record<string, string> = {};
-  for (const [name, value] of Object.entries(query)) {
-    if (name === "selected") continue;
-    const text = first(value);
-    if (text) rawParams[name] = text;
-  }
+  const rawParams = searchParamsToRecord(query);
   const view = parseBoardViewParams(
     rawParams,
     sprintRows.some((sprint) => sprint.state === "active"),
@@ -152,7 +144,7 @@ export default async function BacklogPage({ params, searchParams }: Props) {
     sprintRows.findIndex((sprint) => sprint.state === "active"),
   );
 
-  const selectedParam = first(query.selected);
+  const selectedParam = firstParam(query.selected);
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
   const selectedDetail: IssueDetail | null = selectedKey ? await getByKey(ctx, workspace.id, selectedKey).catch(() => null) : null;
   const incomplete = (sprintIssueRows[currentIndex] ?? []).filter((issue) => issue.category !== "done").length;

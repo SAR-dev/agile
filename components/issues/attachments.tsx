@@ -18,6 +18,8 @@ export type Attachment = {
   uploadedBy: IssuePerson;
   uploadedAt: string;
   previewUrl?: string;
+  /** Full-original URL (lightbox/downloads); previewUrl may be a thumbnail. */
+  downloadUrl?: string;
 };
 
 type DropzoneProps = {

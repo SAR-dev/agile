@@ -13,3 +13,8 @@ screenshots
 # ...but the template ships in the image's /deploy bundle (see docker/Dockerfile).
 !.env.example
 *.log
+secrets/
+backups/
+coverage/
+test-results/
+import.js

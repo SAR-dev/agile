@@ -44,7 +44,7 @@ type LabelColorPickerProps = {
 
 /** Swatch picker over the fixed token palette (Wave 0). Keyboard: swatches are real buttons. */
 function LabelColorPicker({ value = "neutral", onChange, disabled, id, className }: LabelColorPickerProps) {
-  const t = useTranslations("wave0.labelColor");
+  const t = useTranslations("sharedUi.labelColor");
   return (
     <div data-slot="label-color-picker" className={cn("flex flex-col gap-1.5", className)}>
       <Label id={id}>{t("label")}</Label>

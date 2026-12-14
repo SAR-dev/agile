@@ -12,7 +12,7 @@ import { SavedViewMenu } from "@/components/issues/saved-view-menu";
 import { PageHeader } from "@/components/shell/page-header";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { IssueKey } from "@/components/ui/issue-meta";
@@ -269,7 +269,7 @@ export function SearchClient({
   const hasResults = (tab !== "pages" && hasIssues) || (tab !== "issues" && hasPages);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
       <PageHeader title={t("title")} meta={q ? t("resultsFor", { query: q }) : t("subtitle")} />
 
       <form onSubmit={submit} className="flex max-w-xl items-center gap-2">
@@ -384,6 +384,7 @@ export function SearchClient({
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{tb("saveViewTitle")}</DialogTitle>
+            <DialogDescription className="sr-only">{tb("saveViewDescription")}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="search-view-name">{tb("viewName")}</Label>
@@ -396,6 +397,6 @@ export function SearchClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }

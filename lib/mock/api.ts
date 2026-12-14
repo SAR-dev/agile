@@ -150,18 +150,21 @@ export const mockApi = {
   page: async (workspaceId: string, space: string, pageId: string): Promise<WikiPage | undefined> =>
     byWorkspace(PAGES, workspaceId).find((item) => item.spaceKey === spaceKey(space) && item.id === pageId),
 
-  /** The fixtures model the version history of one page; callers pass its id. */
-  pageVersions: async (_pageId: string): Promise<PageVersion[]> => PAGE_VERSIONS,
+  /** Versions of one page; unknown pages are undefined so the route can 404. */
+  pageVersions: async (pageId: string): Promise<PageVersion[] | undefined> => {
+    if (!PAGES.some((page) => page.id === pageId)) return undefined;
+    return PAGE_VERSIONS.filter((version) => version.pageId === pageId);
+  },
 
   notifications: async (workspaceId: string): Promise<NotificationItem[]> => byWorkspace(NOTIFICATIONS, workspaceId),
 
-  members: async (_workspaceId: string): Promise<Member[]> => MEMBERS,
+  members: async (workspaceId: string): Promise<Member[]> => byWorkspace(MEMBERS, workspaceId),
 
-  invites: async (_workspaceId: string): Promise<Invite[]> => INVITES,
+  invites: async (workspaceId: string): Promise<Invite[]> => byWorkspace(INVITES, workspaceId),
 
   sessions: async (): Promise<Session[]> => SESSIONS,
 
-  storageFiles: async (_workspaceId: string): Promise<StorageFile[]> => STORAGE_FILES,
+  storageFiles: async (workspaceId: string): Promise<StorageFile[]> => byWorkspace(STORAGE_FILES, workspaceId),
 
   pendingInvite: async (token: string): Promise<PendingInvite | undefined> => PENDING_INVITES[token],
 
@@ -189,7 +192,8 @@ export const mockApi = {
 
   announcements: async (): Promise<Announcement[]> => ANNOUNCEMENTS,
 
-  storageUsed: async (_workspaceId: string): Promise<number> => STORAGE_FILES.reduce((sum, file) => sum + file.sizeBytes, 0),
+  storageUsed: async (workspaceId: string): Promise<number> =>
+    byWorkspace(STORAGE_FILES, workspaceId).reduce((sum, file) => sum + file.sizeBytes, 0),
 
   // --- Phases 0–11 planning surface (kept in step with the real API) ---
 

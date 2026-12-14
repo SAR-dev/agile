@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { type AnyPgColumn, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity";
 import { issues } from "./issues";
@@ -19,7 +20,10 @@ export const comments = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("comments_issue_created_idx").on(t.issueId, t.createdAt), index("comments_parent_idx").on(t.parentCommentId)],
+  (t) => [
+    index("comments_issue_created_idx").on(t.issueId, t.createdAt).where(sql`${t.deletedAt} is null`),
+    index("comments_parent_idx").on(t.parentCommentId),
+  ],
 );
 
 export const commentReactions = pgTable(

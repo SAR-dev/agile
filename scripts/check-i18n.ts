@@ -231,7 +231,13 @@ function tsxFiles(dir: string): string[] {
 export function checkMigratedDirectories(root = process.cwd()): HardcodedString[] {
   const migrated: string[] = JSON.parse(readFileSync(path.join(root, "i18n/migrated.json"), "utf8"));
   return migrated.flatMap((dir) =>
-    tsxFiles(path.join(root, dir)).flatMap((file) => findHardcodedStrings(path.relative(root, file), readFileSync(file, "utf8"))),
+    tsxFiles(path.join(root, dir)).flatMap((file) => {
+      // app/global-error.tsx replaces the root layout when it fails, so
+      // providers, translations and CSS may all be unavailable there; its
+      // plain-English fallback text is deliberate and exempt from the scan.
+      if (path.relative(root, file) === path.join("app", "global-error.tsx")) return [];
+      return findHardcodedStrings(path.relative(root, file), readFileSync(file, "utf8"));
+    }),
   );
 }
 

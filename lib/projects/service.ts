@@ -5,12 +5,13 @@ import { issues } from "@/db/schema/issues";
 import { labels, projectMemberChanges, projectMembers, projects, stars } from "@/db/schema/projects";
 import { spaceMembers, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
+import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { notifyUser } from "@/lib/notifications/bus";
 import { assertCan, type Ctx, can, type ProjectRole } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
-import { applyPresetRows } from "./presets";
-import { ROLE_PRESETS } from "./role-presets";
+import { applyPresetRows, notifyPresetChanges } from "./presets";
+import { ROLE_PRESETS, type RolePreset } from "./role-presets";
 import { applyProjectTemplate } from "./templates";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -185,8 +186,9 @@ export async function create(
         description: input.description ?? null,
         leadId: input.leadId ?? null,
       })
+      .onConflictDoNothing({ target: [projects.workspaceId, projects.key] })
       .returning();
-    if (!created) throw new NotFoundError("Project could not be created");
+    if (!created) throw new ValidationError("A project with this key already exists", { key: "taken" });
     if (input.leadId) await upsertLeadRole(tx, created.id, input.leadId);
     // Project templates (D5): clone the template's structure in the same tx,
     // so an unknown template_id leaves no half-created project behind.
@@ -319,18 +321,28 @@ export async function listLabels(ctx: Ctx, workspaceId: string, projectKey: stri
 
 export async function createLabel(ctx: Ctx, workspaceId: string, projectKey: string, input: LabelInput) {
   const project = await projectByKeyScoped(ctx, workspaceId, projectKey);
-  const [row] = await db.insert(labels).values({ projectId: project.id, name: input.name, color: input.color }).returning();
-  if (!row) throw new NotFoundError("Label could not be created");
+  const [row] = await db
+    .insert(labels)
+    .values({ projectId: project.id, name: input.name, color: input.color })
+    .onConflictDoNothing({ target: [labels.projectId, labels.name] })
+    .returning();
+  if (!row) throw new ValidationError("A label with this name already exists", { name: "taken" });
   return row;
 }
 
 export async function renameLabel(ctx: Ctx, workspaceId: string, projectKey: string, labelId: string, name: string, color?: string) {
   const label = await labelScoped(ctx, workspaceId, projectKey, labelId);
-  const [updated] = await db
-    .update(labels)
-    .set({ name, ...(color !== undefined ? { color } : {}) })
-    .where(and(eq(labels.id, label.id), eq(labels.projectId, label.projectId)))
-    .returning();
+  let updated: LabelRow | undefined;
+  try {
+    [updated] = await db
+      .update(labels)
+      .set({ name, ...(color !== undefined ? { color } : {}) })
+      .where(and(eq(labels.id, label.id), eq(labels.projectId, label.projectId)))
+      .returning();
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ValidationError("A label with this name already exists", { name: "taken" });
+    throw error;
+  }
   if (!updated) throw new NotFoundError("Label not found");
   return updated;
 }
@@ -371,26 +383,40 @@ export async function toggleStar(
   }
 
   return db.transaction(async (tx) => {
-    const existing = await tx
-      .select({ targetId: stars.targetId })
-      .from(stars)
-      .where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)))
-      .limit(1);
-    if (existing.length > 0) {
-      await tx.delete(stars).where(and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId)));
-      return { starred: false };
-    }
-    await tx
+    const scope = and(eq(stars.userId, ctx.userId), eq(stars.targetType, targetType), eq(stars.targetId, targetId));
+    const [inserted] = await tx
       .insert(stars)
       .values({ userId: ctx.userId, targetType, targetId, createdAt: now() })
-      .onConflictDoNothing({
-        target: [stars.userId, stars.targetType, stars.targetId],
-      });
-    return { starred: true };
+      .onConflictDoNothing({ target: [stars.userId, stars.targetType, stars.targetId] })
+      .returning({ targetId: stars.targetId });
+    if (inserted) return { starred: true };
+    await tx.delete(stars).where(scope);
+    return { starred: false };
   });
 }
 
 /** Ids of the caller's starred projects in this workspace (home page, sidebar). */
+/** Raw starred project/space rows for the sidebar nav (caller filters by access). */
+export async function starredNavRows(userId: string, workspaceId: string) {
+  const [starredProjects, starredSpaces] = await Promise.all([
+    db
+      .select({ id: projects.id, key: projects.key, name: projects.name })
+      .from(stars)
+      .innerJoin(projects, eq(stars.targetId, projects.id))
+      .where(
+        and(eq(stars.userId, userId), eq(stars.targetType, "project"), eq(projects.workspaceId, workspaceId), isNull(projects.archivedAt)),
+      )
+      .orderBy(projects.name),
+    db
+      .select({ id: spaces.id, key: spaces.key, name: spaces.name })
+      .from(stars)
+      .innerJoin(spaces, eq(stars.targetId, spaces.id))
+      .where(and(eq(stars.userId, userId), eq(stars.targetType, "space"), eq(spaces.workspaceId, workspaceId), isNull(spaces.archivedAt)))
+      .orderBy(spaces.name),
+  ]);
+  return { projects: starredProjects, spaces: starredSpaces };
+}
+
 export async function starredProjectIds(ctx: Ctx, workspaceId: string): Promise<string[]> {
   const rows = await db
     .select({ id: projects.id })
@@ -398,4 +424,21 @@ export async function starredProjectIds(ctx: Ctx, workspaceId: string): Promise<
     .innerJoin(stars, and(eq(stars.targetId, projects.id), eq(stars.targetType, "project")))
     .where(and(eq(projects.workspaceId, workspaceId), eq(stars.userId, ctx.userId), isNull(projects.archivedAt)));
   return rows.map((row) => row.id);
+}
+
+/** Applies a preset to an existing project (leads/owners, via project:members). */
+export async function applyRolePreset(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  preset: RolePreset,
+): Promise<{ preset: RolePreset; changedCount: number }> {
+  if (!(ROLE_PRESETS as readonly string[]).includes(preset)) {
+    throw new ValidationError("Unknown role preset", { preset: "invalid" });
+  }
+  const project = await getScoped(ctx, workspaceId, projectKey);
+  assertCan(ctx, "project:members", { workspaceId, projectId: project.id });
+  const { changed } = await db.transaction(async (tx) => applyPresetRows(tx, workspaceId, project, preset, ctx.userId));
+  await notifyPresetChanges(workspaceId, project.key, ctx.userId, changed);
+  return { preset, changedCount: changed.length };
 }

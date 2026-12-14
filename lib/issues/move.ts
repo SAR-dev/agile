@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { issues as I, issueFieldValues as IFV, issueLabels as IL } from "@/db/schema/issues";
 import { labels as L, projects as P, projectFields as PF } from "@/db/schema/projects";
@@ -24,23 +24,38 @@ export type MoveIssueResult = {
 
 type IssueRow = typeof I.$inferSelect;
 
-/** The issue plus its descendant subtree in pre-order (parent first, siblings by rank). */
+/** The issue plus its descendant subtree in pre-order (parent first, siblings by rank). One recursive CTE instead of a query per node. */
 async function subtreeInOrder(tx: Tx, root: IssueRow): Promise<IssueRow[]> {
+  const result = await tx.execute(sql`
+    with recursive sub(id, path, ids, depth) as (
+      select ${I.id}, ${I.rank}, array[${I.id}], 0 from ${I} where ${I.id} = ${root.id}
+      union all
+      select child.id, sub.path || '/' || child.rank, sub.ids || child.id, sub.depth + 1
+      from sub
+      join ${I} child on child.parent_id = sub.id
+      where child.deleted_at is null and sub.depth < 20 and not (sub.ids @> array[child.id])
+    )
+    select id, path from sub order by path
+  `);
+  const rows = (result as unknown as { rows: { id: string }[] }).rows;
+  if (rows.length === 0) return [root];
+  const byId = new Map<string, IssueRow>();
+  const fetched = await tx
+    .select()
+    .from(I)
+    .where(
+      inArray(
+        I.id,
+        rows.map((row) => row.id),
+      ),
+    );
+  for (const row of fetched) byId.set(row.id, row);
   const ordered: IssueRow[] = [];
-  const seen = new Set<string>();
-  const visit = async (issue: IssueRow, depth: number) => {
-    if (seen.has(issue.id) || depth > 20) return;
-    seen.add(issue.id);
-    ordered.push(issue);
-    const children = await tx
-      .select()
-      .from(I)
-      .where(and(eq(I.parentId, issue.id), isNull(I.deletedAt)))
-      .orderBy(asc(I.rank), asc(I.createdAt));
-    for (const child of children) await visit(child, depth + 1);
-  };
-  await visit(root, 0);
-  return ordered;
+  for (const row of rows) {
+    const found = byId.get(row.id);
+    if (found) ordered.push(found);
+  }
+  return ordered.length > 0 ? ordered : [root];
 }
 
 /**
@@ -94,7 +109,7 @@ export async function moveIssue(ctx: Ctx, workspaceId: string, key: string, targ
       .select({ rank: I.rank })
       .from(I)
       .where(and(eq(I.projectId, targetProject.id), isNull(I.deletedAt)))
-      .orderBy(desc(I.rank))
+      .orderBy(desc(I.rank), desc(I.id))
       .limit(1);
     let rank = lastRank?.rank ?? null;
     let droppedLabels = 0;

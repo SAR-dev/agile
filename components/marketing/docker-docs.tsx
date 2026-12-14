@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type * as React from "react";
 import { SiteNavbar } from "@/components/shell/site-navbar";
+import { Section } from "@/components/system/section";
 import { CommandBlock } from "./command-block";
 import {
   LOCAL_RESET,
@@ -26,17 +27,6 @@ const GUIDES = [
   { id: "env", href: "#env" },
   { id: "runbook", href: "#updates" },
 ] as const;
-
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-4 flex-col gap-4 border-t border-border pt-8">
-      <h2 id={`${id}-title`} className="text-xl font-semibold md:text-2xl">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 function Para({ children }: { children: React.ReactNode }) {
   return <p className="max-w-[640px] text-sm leading-relaxed text-muted-foreground">{children}</p>;
@@ -107,7 +97,12 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               <p className="max-w-[640px] text-base text-muted-foreground">{t("hero.intro")}</p>
             </header>
 
-            <Section id="stack" title={t("sections.stack")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="stack"
+              title={t("sections.stack")}
+            >
               <Para>{t("stack.intro")}</Para>
               <DefList>
                 {SERVICES.map((id) => (
@@ -122,7 +117,12 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               <Para>{t("stack.volumes")}</Para>
             </Section>
 
-            <Section id="quickstart" title={t("sections.quickstart")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="quickstart"
+              title={t("sections.quickstart")}
+            >
               <Para>{t("quickstart.intro")}</Para>
               <CommandBlock lines={RUN_LINES} label={t("quickstart.runLabel")} />
               <ol className="flex max-w-[640px] list-decimal flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
@@ -138,7 +138,12 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               <Warning>{t("quickstart.resetWarning")}</Warning>
             </Section>
 
-            <Section id="server" title={t("sections.server")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="server"
+              title={t("sections.server")}
+            >
               <Para>{t("server.intro")}</Para>
               <ol className="flex flex-col gap-8">
                 {SERVER_STEPS.map((step, i) => (
@@ -158,7 +163,12 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               <Para>{t("server.admin")}</Para>
             </Section>
 
-            <Section id="images" title={t("sections.images")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="images"
+              title={t("sections.images")}
+            >
               {(["ports", "image", "landing"] as const).map((id) => (
                 <div key={id} className="flex flex-col gap-2">
                   <h3 className="text-base font-semibold">{t(`images.${id}.title`)}</h3>
@@ -167,7 +177,12 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               ))}
             </Section>
 
-            <Section id="env" title={t("sections.env")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="env"
+              title={t("sections.env")}
+            >
               <Para>{t("env.intro")}</Para>
               <Warning title={t("env.trapTitle")}>{t("env.trapBody")}</Warning>
               <CommandBlock lines={[SERVER_COMPOSE_DEFINITION]} label={t("labels.trap")} />
@@ -184,14 +199,24 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               <Para>{t("env.note")}</Para>
             </Section>
 
-            <Section id="data" title={t("sections.data")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="data"
+              title={t("sections.data")}
+            >
               <div className="flex flex-col gap-2">
                 <h3 className="text-base font-semibold">{t("data.volumes.title")}</h3>
                 <Para>{t("data.volumes.body")}</Para>
               </div>
             </Section>
 
-            <Section id="updates" title={t("sections.updates")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="updates"
+              title={t("sections.updates")}
+            >
               <Para>{t("updates.migrate")}</Para>
               <CommandBlock lines={UPDATE_MIGRATE} label={t("labels.migrateOnly")} />
               <CommandBlock lines={UPDATE_STEPS} label={t("updates.updateLabel")} />
@@ -199,7 +224,12 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               <Para>{t("updates.rollback")}</Para>
             </Section>
 
-            <Section id="trouble" title={t("sections.trouble")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="trouble"
+              title={t("sections.trouble")}
+            >
               <Para>{t("trouble.intro")}</Para>
               <DefList>
                 {TROUBLE.map((id) => (
@@ -210,7 +240,12 @@ export async function DockerDocs({ signedIn }: { signedIn: boolean }) {
               </DefList>
             </Section>
 
-            <Section id="more" title={t("sections.more")}>
+            <Section
+              className="scroll-mt-4 gap-4 border-t border-border pt-8"
+              titleClassName="text-xl font-semibold md:text-2xl"
+              id="more"
+              title={t("sections.more")}
+            >
               <Para>{t("more.intro")}</Para>
               <ul className="grid gap-3 sm:grid-cols-3">
                 {GUIDES.map(({ id, href }) => (

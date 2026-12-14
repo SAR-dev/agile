@@ -122,23 +122,32 @@ export async function createStatus(
   let key = slugifyName(input.name);
   let suffix = 2;
   while (existing.has(key)) key = `${slugifyName(input.name)}-${suffix++}`;
-  const [row] = await db
-    .insert(statuses)
-    .values({
-      workspaceId,
-      key,
-      name: input.name,
-      category: input.category,
-      color: input.color ?? input.category,
-      rank: rankBetween(await lastActiveRank(workspaceId), null),
-    })
-    .returning();
+  const rank = rankBetween(await lastActiveRank(workspaceId), null);
+  // Retry on the unique (workspace, key) constraint for concurrent creates.
+  let row: typeof statuses.$inferSelect | undefined;
+  for (let attempt = 0; attempt < 20 && !row; attempt += 1) {
+    [row] = await db
+      .insert(statuses)
+      .values({
+        workspaceId,
+        key,
+        name: input.name,
+        category: input.category,
+        color: input.color ?? input.category,
+        rank,
+      })
+      .onConflictDoNothing({ target: [statuses.workspaceId, statuses.key] })
+      .returning();
+    if (!row) key = `${slugifyName(input.name)}-${suffix++}`;
+  }
   if (!row) throw new ValidationError("Status could not be created");
   return toView(row);
 }
 
-async function scopedStatus(workspaceId: string, statusId: string): Promise<StatusRow> {
-  const [row] = await db
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function scopedStatus(workspaceId: string, statusId: string, executor: Executor = db): Promise<StatusRow> {
+  const [row] = await executor
     .select()
     .from(statuses)
     .where(and(eq(statuses.id, statusId), eq(statuses.workspaceId, workspaceId)))
@@ -147,9 +156,9 @@ async function scopedStatus(workspaceId: string, statusId: string): Promise<Stat
   return row;
 }
 
-async function assertNotLastInCategory(workspaceId: string, row: StatusRow): Promise<void> {
+async function assertNotLastInCategory(workspaceId: string, row: StatusRow, executor: Executor = db): Promise<void> {
   if (row.archivedAt) return;
-  const others = await db
+  const others = await executor
     .select({ id: statuses.id })
     .from(statuses)
     .where(and(eq(statuses.workspaceId, workspaceId), eq(statuses.category, row.category), isNull(statuses.archivedAt)));
@@ -165,32 +174,51 @@ export async function updateStatus(
   input: { name?: string; category?: StatusCategory; color?: StatusColor },
 ): Promise<StatusView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const row = await scopedStatus(workspaceId, statusId);
-  if (input.category && input.category !== row.category) await assertNotLastInCategory(workspaceId, row);
-  const [updated] = await db
-    .update(statuses)
-    .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.category !== undefined ? { category: input.category } : {}),
-      ...(input.color !== undefined ? { color: input.color } : {}),
-      updatedAt: now(),
-    })
-    .where(eq(statuses.id, row.id))
-    .returning();
-  if (!updated) throw new NotFoundError("Status not found");
-  return toView(updated);
+  // Advisory lock serializes category edits per workspace so the
+  // last-active-status check and its write cannot interleave.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-statuses:${workspaceId}`}))`);
+    const row = await scopedStatus(workspaceId, statusId, tx);
+    if (input.category && input.category !== row.category) await assertNotLastInCategory(workspaceId, row, tx);
+    const [updated] = await tx
+      .update(statuses)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.category !== undefined ? { category: input.category } : {}),
+        ...(input.color !== undefined ? { color: input.color } : {}),
+        updatedAt: now(),
+      })
+      .where(eq(statuses.id, row.id))
+      .returning();
+    if (!updated) throw new NotFoundError("Status not found");
+    // Category flips must re-evaluate resolved_at for this status's issues
+    // (the trigger only fires on status_id changes, so todo->done would
+    // otherwise never stamp them).
+    if (input.category && input.category !== row.category) {
+      await tx
+        .update(issues)
+        .set({
+          resolvedAt: sql`case when ${input.category} = 'done' then coalesce(${issues.resolvedAt}, now()) else null end`,
+        })
+        .where(eq(issues.statusId, row.id));
+    }
+    return toView(updated);
+  });
 }
 
 export async function archiveStatus(ctx: Ctx, workspaceId: string, statusId: string): Promise<StatusView> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const row = await scopedStatus(workspaceId, statusId);
-  if (row.archivedAt) return toView(row);
-  await assertNotLastInCategory(workspaceId, row);
-  const [used] = await db.select({ id: issues.id }).from(issues).where(eq(issues.statusId, row.id)).limit(1);
-  if (used) throw new ValidationError("Move issues out of this status first", { statusId: "in use" });
-  const [updated] = await db.update(statuses).set({ archivedAt: now(), updatedAt: now() }).where(eq(statuses.id, row.id)).returning();
-  if (!updated) throw new NotFoundError("Status not found");
-  return toView(updated);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`workspace-statuses:${workspaceId}`}))`);
+    const row = await scopedStatus(workspaceId, statusId, tx);
+    if (row.archivedAt) return toView(row);
+    await assertNotLastInCategory(workspaceId, row, tx);
+    const [used] = await tx.select({ id: issues.id }).from(issues).where(eq(issues.statusId, row.id)).limit(1);
+    if (used) throw new ValidationError("Move issues out of this status first", { statusId: "in use" });
+    const [updated] = await tx.update(statuses).set({ archivedAt: now(), updatedAt: now() }).where(eq(statuses.id, row.id)).returning();
+    if (!updated) throw new NotFoundError("Status not found");
+    return toView(updated);
+  });
 }
 
 /** Brings an archived status back into use. */

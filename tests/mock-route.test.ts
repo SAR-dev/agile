@@ -115,8 +115,13 @@ describe("GET /api/mock/[...path]", () => {
     expect(await data(["workspaces", "demo", "issue", "ENG-999", "watchers"])).toEqual([]);
     const templates = (await data(["workspaces", "demo", "templates"])) as { name: string; isBuiltin: boolean }[];
     expect(templates.some((template) => template.name === "Meeting notes" && template.isBuiltin)).toBe(true);
-    const notifications = (await data(["workspaces", "demo", "notifications"])) as { kind: string }[];
-    expect(notifications.some((notification) => notification.kind === "commented")).toBe(true);
+    const notifications = (await data(["workspaces", "demo", "notifications"])) as { kind: string; type: string }[];
+    // Kinds mirror the real NotificationView union (no invented "commented").
+    expect(notifications.every((n) => ["mention", "assigned", "reply", "status", "page"].includes(n.kind))).toBe(true);
+    expect(notifications.some((n) => n.type === "commented" && n.kind === "status")).toBe(true);
+    // Unknown workspaces scope to nothing rather than leaking the fixtures.
+    expect((await get(["workspaces", "nope", "notifications"])).status).toBe(404);
+    expect((await get(["workspaces", "nope", "members"])).status).toBe(404);
   });
 
   it("serves the dashboard aggregate and substring search", async () => {
@@ -143,5 +148,21 @@ describe("GET /api/mock/[...path]", () => {
     expect((await get(["invites", "unknown-token"])).status).toBe(404);
     expect((await get(["admin", "unknown"])).status).toBe(404);
     expect((await get(["nope"])).status).toBe(404);
+  });
+});
+
+describe("mock workspace scoping", () => {
+  it("scopes members/invites/storage to their workspace and 404s unknown version pages", async () => {
+    const members = (await data(["workspaces", "demo", "members"])) as unknown[];
+    expect(members.length).toBeGreaterThan(0);
+    expect(await data(["workspaces", "northwind", "members"])).toEqual([]);
+    expect(await data(["workspaces", "northwind", "invites"])).toEqual([]);
+    const storage = (await data(["workspaces", "demo", "storage"])) as { files: unknown[]; usedBytes: number };
+    expect(storage.files.length).toBeGreaterThan(0);
+    expect(storage.usedBytes).toBeGreaterThan(0);
+    expect(await data(["workspaces", "northwind", "storage"])).toEqual({ files: [], usedBytes: 0 });
+    const versions = (await data(["workspaces", "demo", "pages", "AUTH", "pg-1", "versions"])) as unknown[];
+    expect(versions.length).toBeGreaterThan(0);
+    expect((await get(["workspaces", "demo", "pages", "AUTH", "no-such-page", "versions"])).status).toBe(404);
   });
 });

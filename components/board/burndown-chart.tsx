@@ -25,8 +25,12 @@ const SAMPLE: BurndownPoint[] = [
 /** Ideal vs remaining work. Colors come from CSS variables so the chart follows the tokens. */
 function BurndownChart({ data = SAMPLE, className }: BurndownChartProps) {
   const t = useTranslations("board");
+  const latest = [...data].reverse().find((point) => point.actual !== null) ?? data.at(-1);
+  const summary = latest
+    ? t("burndownSummary", { day: latest.day, actual: latest.actual ?? latest.ideal, ideal: latest.ideal })
+    : t("actual");
   return (
-    <div data-slot="burndown-chart" className={cn("w-full", className)}>
+    <div data-slot="burndown-chart" role="img" aria-label={summary} className={cn("w-full", className)}>
       <ResponsiveContainer width="100%" height={180}>
         <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
           <CartesianGrid stroke="var(--border)" vertical={false} />

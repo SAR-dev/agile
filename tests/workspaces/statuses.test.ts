@@ -21,6 +21,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return { workspace, project, ownerCtx: ctxFor(owner.id, "owner"), memberCtx: ctxFor(member.id, "member") };
@@ -94,7 +96,13 @@ describe("workspace statuses", () => {
     const rows = await listStatuses(s.ownerCtx, s.workspace.id);
     const todo = rows[0] as (typeof rows)[number];
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listStatuses(outsiderCtx, s.workspace.id)).rejects.toBeInstanceOf(NotFoundError);
     await expect(updateStatus(s.ownerCtx, s.workspace.id, todo.id, { name: "X" })).resolves.toMatchObject({ name: "X" });
     const otherWorkspace = await createWorkspace({ ownerId: outsider.id });

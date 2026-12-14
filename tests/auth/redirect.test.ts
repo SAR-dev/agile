@@ -13,4 +13,12 @@ describe("sign-in return path", () => {
       expect(safeNext(value), String(value)).toBeNull();
     }
   });
+
+  it("rejects control-character and backslash forms browsers normalize off-site", () => {
+    for (const value of ["/\t/evil.test", "/\n/evil.test", "/\r/evil.test", "/\\evil.test", "/ /evil.test", "/\u007f/evil.test"]) {
+      expect(safeNext(value), JSON.stringify(value)).toBeNull();
+    }
+    // Percent-encoded forms stay same-origin paths and remain acceptable.
+    expect(safeNext("/%09/evil.test")).toBe("/%09/evil.test");
+  });
 });

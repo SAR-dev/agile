@@ -3,6 +3,7 @@ import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { projectComponents } from "@/db/schema/projects";
 import { memberships } from "@/db/schema/workspaces";
+import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -83,8 +84,9 @@ export async function createComponent(
   const [row] = await db
     .insert(projectComponents)
     .values({ projectId: project.id, name: input.name, leadId: input.leadId ?? null })
+    .onConflictDoNothing({ target: [projectComponents.projectId, projectComponents.name] })
     .returning();
-  if (!row) throw new ValidationError("Component could not be created");
+  if (!row) throw new ValidationError("A component with this name already exists", { name: "taken" });
   const [lead] = row.leadId ? await db.select({ name: U.name }).from(U).where(eq(U.id, row.leadId)).limit(1) : [];
   return { id: row.id, name: row.name, leadId: row.leadId, leadName: lead?.name ?? null };
 }
@@ -101,15 +103,21 @@ export async function updateComponent(
   const row = await scopedComponent(project.id, componentId);
   if (input.name !== undefined && input.name !== row.name) await assertNameFree(project.id, input.name, row.id);
   if (input.leadId !== undefined) await assertLeadMember(workspaceId, input.leadId);
-  const [updated] = await db
-    .update(projectComponents)
-    .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
-      updatedAt: now(),
-    })
-    .where(eq(projectComponents.id, row.id))
-    .returning();
+  let updated: ComponentRow | undefined;
+  try {
+    [updated] = await db
+      .update(projectComponents)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
+        updatedAt: now(),
+      })
+      .where(eq(projectComponents.id, row.id))
+      .returning();
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ValidationError("A component with this name already exists", { name: "taken" });
+    throw error;
+  }
   if (!updated) throw new NotFoundError("Component not found");
   const [lead] = updated.leadId ? await db.select({ name: U.name }).from(U).where(eq(U.id, updated.leadId)).limit(1) : [];
   return { id: updated.id, name: updated.name, leadId: updated.leadId, leadName: lead?.name ?? null };

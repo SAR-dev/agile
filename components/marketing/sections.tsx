@@ -31,12 +31,14 @@ import {
   ConfigureChipGraphic,
   IssuesChipGraphic,
   NotificationsChipGraphic,
+  PlanPreview,
+  PlatformPreview,
   ReportsChipGraphic,
   SearchGraphic,
   SprintGraphic,
+  StackPreview,
   TriageGraphic,
-} from "./feature-graphics";
-import { PlanPreview, PlatformPreview, StackPreview } from "./previews";
+} from "./lazy-graphics";
 import { RUN_LINES } from "./run-commands";
 
 function Container({ className, ...props }: React.ComponentProps<"div">) {

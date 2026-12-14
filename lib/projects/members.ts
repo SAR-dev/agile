@@ -155,6 +155,10 @@ export async function setProjectMember(
   if (!member) throw new ValidationError("User is not a workspace member", { userId: "invalid" });
 
   const change = await db.transaction(async (tx) => {
+    // Serialize role changes per project: the last-lead check below reads
+    // then writes, and without the lock two concurrent demotions of the
+    // last two leads could both pass and leave zero leads.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`project-members:${project.id}`}))`);
     const rows = await tx
       .select({ userId: projectMembers.userId, role: projectMembers.role })
       .from(projectMembers)

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
 import { DockerDocs } from "@/components/marketing/docker-docs";
+import { DOCKER_DOCS_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { getSession } from "@/lib/auth/session";
 
 /**
@@ -18,5 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The language switcher is for signed-out visitors: a signed-in user's stored language wins over the cookie. */
 export default async function DockerDocsPage() {
   const session = await getSession();
-  return <DockerDocs signedIn={Boolean(session)} />;
+  const locale = await getLocale();
+  return (
+    <NextIntlClientProvider locale={locale} messages={pickMessages(locale, DOCKER_DOCS_NAMESPACES)}>
+      <DockerDocs signedIn={Boolean(session)} />
+    </NextIntlClientProvider>
+  );
 }

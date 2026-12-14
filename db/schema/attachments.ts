@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { comments } from "./comments";
 import { attachmentStatus } from "./enums";
 import { users } from "./identity";
@@ -29,10 +29,12 @@ export const attachments = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
-    index("attachments_issue_idx").on(t.issueId),
-    index("attachments_comment_idx").on(t.commentId),
-    index("attachments_page_idx").on(t.pageId),
-    index("attachments_workspace_idx").on(t.workspaceId),
+    index("attachments_issue_idx").on(t.issueId).where(sql`${t.deletedAt} is null`),
+    index("attachments_comment_idx").on(t.commentId).where(sql`${t.deletedAt} is null`),
+    index("attachments_page_idx").on(t.pageId).where(sql`${t.deletedAt} is null`),
+    index("attachments_workspace_idx").on(t.workspaceId).where(sql`${t.deletedAt} is null`),
     index("attachments_pending_created_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
+    index("attachments_deleted_idx").on(t.deletedAt).where(sql`${t.deletedAt} is not null`),
+    check("attachments_size_nonneg", sql`${t.sizeBytes} >= 0`),
   ],
 );

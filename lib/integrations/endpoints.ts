@@ -29,7 +29,7 @@ export type CreatedEndpoint = IntegrationEndpointView & { secret: string };
 
 type EndpointRow = typeof IE.$inferSelect;
 
-function toView(row: EndpointRow): IntegrationEndpointView {
+function toView(row: Pick<EndpointRow, "id" | "provider" | "name" | "enabled" | "lastReceivedAt" | "createdAt">): IntegrationEndpointView {
   return {
     id: row.id,
     provider: row.provider as IntegrationProvider,
@@ -66,7 +66,19 @@ export async function createIntegrationEndpoint(
 
 export async function listIntegrationEndpoints(ctx: Ctx, workspaceId: string): Promise<IntegrationEndpointView[]> {
   assertCan(ctx, "workspace:manage", { workspaceId });
-  const rows = await db.select().from(IE).where(eq(IE.workspaceId, workspaceId)).orderBy(asc(IE.createdAt));
+  // Never load the encrypted secret column for a list that cannot show it.
+  const rows = await db
+    .select({
+      id: IE.id,
+      provider: IE.provider,
+      name: IE.name,
+      enabled: IE.enabled,
+      lastReceivedAt: IE.lastReceivedAt,
+      createdAt: IE.createdAt,
+    })
+    .from(IE)
+    .where(eq(IE.workspaceId, workspaceId))
+    .orderBy(asc(IE.createdAt));
   return rows.map(toView);
 }
 
@@ -115,12 +127,17 @@ export async function deleteIntegrationEndpoint(ctx: Ctx, workspaceId: string, e
   return { id: row.id };
 }
 
-/** Enabled endpoints of one provider (receiver-side; no ctx — the signature is the credential). */
+/**
+ * Enabled endpoints of one provider (receiver-side; no ctx — the signature
+ * is the credential). Ordered by id so verification is deterministic when
+ * several endpoints exist (the receiver rejects ambiguous matches).
+ */
 export async function enabledEndpointsForProvider(provider: IntegrationProvider) {
   return db
     .select()
     .from(IE)
-    .where(and(eq(IE.provider, provider), eq(IE.enabled, true)));
+    .where(and(eq(IE.provider, provider), eq(IE.enabled, true)))
+    .orderBy(asc(IE.id));
 }
 
 export function decryptedEndpointSecret(row: EndpointRow): string {

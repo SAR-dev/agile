@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { authError, jsonFail, jsonOk, originGuard, parseBody, rateLimitGuard, sessionFor } from "@/lib/auth/http";
-import { clearMfaPending } from "@/lib/auth/session";
+import { completeMfa, setSessionCookie } from "@/lib/auth/session";
 import { verifyRecoveryCode } from "@/lib/auth/totp";
 
 const schema = z.object({ code: z.string().trim().min(10).max(20) });
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
 
   try {
     await verifyRecoveryCode(session.userId, body.data.code);
-    await clearMfaPending(session.id, session.userId);
+    const token = await completeMfa(session.id, session.userId);
+    await setSessionCookie(token);
     return jsonOk({ ok: true });
   } catch (error) {
     return authError(error);

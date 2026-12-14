@@ -37,7 +37,7 @@ const STATUS_CLASS: Record<PerItemResultStatus, string> = {
 
 /** Per-row success/failure summary after a batch action, with retry-failed (Wave 0). */
 function PerItemResults({ results = [], loading, onRetryFailed, disabled, className }: PerItemResultsProps) {
-  const t = useTranslations("wave0.perItem");
+  const t = useTranslations("sharedUi.perItem");
   const success = results.filter((result) => result.status === "success").length;
   const failed = results.filter((result) => result.status === "failed").length;
 

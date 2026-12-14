@@ -6,7 +6,11 @@ import { logger } from "@/lib/logger";
 
 const schema = z.object({ email: z.email() });
 
-/** A new code invalidates earlier ones; the 60s cooldown lives in requestLoginCode. */
+/**
+ * A new code invalidates earlier ones. The 60s cooldown is pre-checked here
+ * (and silently enforced again inside requestLoginCode) so a resend during
+ * the window is a generic no-op rather than a fresh code.
+ */
 export async function POST(request: Request) {
   const forbidden = originGuard(request);
   if (forbidden) return forbidden;

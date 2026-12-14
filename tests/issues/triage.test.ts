@@ -25,10 +25,18 @@ async function setup(triageEnabled = true) {
   const workspace = await createWorkspace({ ownerId: owner.id });
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  };
   const apiCtx: Ctx = {
     userId: owner.id,
     memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
     apiTokenId: "token-1",
     apiWorkspaceId: workspace.id,
@@ -111,7 +119,13 @@ describe("triage actions (B1)", () => {
 
   it("a triage assignee who is a plain member can decline an API-created issue", async () => {
     const s = await setup();
-    const memberCtx: Ctx = { userId: s.member.id, memberships: new Map([[s.workspace.id, "member"]]), systemRole: "user" };
+    const memberCtx: Ctx = {
+      userId: s.member.id,
+      memberships: new Map([[s.workspace.id, "member"]]),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     const item = await queued(s);
     await declineTriage(memberCtx, s.workspace.id, item.key);
     const [row] = await db.select().from(I).where(eq(I.id, item.id));
@@ -165,7 +179,13 @@ describe("triage actions (B1)", () => {
     const s = await setup();
     const item = await queued(s);
     const outsider = await createUser({ name: "Outsider" });
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
     await expect(listTriageQueue(outsiderCtx, s.workspace.id, "ENG")).rejects.toThrow(/not found/i);
     await expect(acceptTriage(outsiderCtx, s.workspace.id, item.key)).rejects.toThrow(/not found/i);
     expect((await getByKey(s.ownerCtx, s.workspace.id, item.key)).inTriage).toBe(true);

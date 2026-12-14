@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { computeNextRuns, type ScheduleCadence, type ScheduleValue } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
-import { computeNextRuns, type ScheduleCadence, type ScheduleValue } from "@/lib/wave0";
 
 type ScheduleInputProps = {
   value: ScheduleValue;
@@ -21,7 +21,7 @@ const CADENCES: ScheduleCadence[] = ["daily", "weekly", "monthly"];
 
 /** Cadence picker with a live preview of the next runs (Wave 0). */
 function ScheduleInput({ value, onChange, disabled, previewCount = 3, className }: ScheduleInputProps) {
-  const t = useTranslations("wave0.schedule");
+  const t = useTranslations("sharedUi.schedule");
   const tc = useTranslations("common");
   const locale = useLocale();
   const weekdays = [1, 2, 3, 4, 5, 6, 0];

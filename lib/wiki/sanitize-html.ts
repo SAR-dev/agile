@@ -42,7 +42,7 @@ const ALLOWED_TAGS = new Set([
 
 const ALLOWED_ATTRS: Record<string, string[]> = {
   a: ["href", "title"],
-  img: ["src", "alt", "title"],
+  img: ["src", "alt", "title", "loading", "decoding"],
   input: ["type", "disabled"],
   ol: ["start"],
   li: ["data-checked"],
@@ -54,6 +54,16 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
 /** http(s), mailto, or same-site relative references only. */
 const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
 
+/** Protocol-relative `//host` matches the `/` branch above but leaves the site — reject it explicitly. */
+function isSafeUrl(value: string): boolean {
+  const trimmed = value.trim();
+  // Browsers normalize backslashes/control chars in special-scheme URLs,
+  // so `/\evil.example` or `/\t/evil.example` would leave the site.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control chars are exactly what this rejects
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) return false;
+  return !trimmed.startsWith("//") && SAFE_URL.test(trimmed);
+}
+
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
   if (tag === "div") {
@@ -64,7 +74,7 @@ function sanitizeElement(element: Element, document: Document): void {
       const url = element.getAttribute("data-url") ?? "";
       if (!/^https?:\/\//i.test(url) || /:\/\/(?:[^/?#]*@)/.test(url)) {
         sanitizeElementChildren(element, document);
-        element.replaceWith(...Array.from(element.children));
+        element.replaceWith(...Array.from(element.childNodes));
         return;
       }
       element.setAttribute("class", "wiki-link-embed");
@@ -79,7 +89,7 @@ function sanitizeElement(element: Element, document: Document): void {
     // allowlisted kind. Anything else is unwrapped, keeping its children.
     if (!isPanelKind(element.getAttribute("data-panel"))) {
       sanitizeElementChildren(element, document);
-      element.replaceWith(...Array.from(element.children));
+      element.replaceWith(...Array.from(element.childNodes));
       return;
     }
     element.setAttribute("class", "wiki-panel");
@@ -99,7 +109,7 @@ function sanitizeElement(element: Element, document: Document): void {
       );
     if (!isChip && !isChipPart && !isEmbedPart) {
       sanitizeElementChildren(element, document);
-      element.replaceWith(...Array.from(element.children));
+      element.replaceWith(...Array.from(element.childNodes));
       return;
     }
     if (isChip) {
@@ -107,7 +117,7 @@ function sanitizeElement(element: Element, document: Document): void {
       const number = element.getAttribute("data-number") ?? "";
       if (!/^[A-Z][A-Z0-9]{0,9}$/.test(projectKey) || !/^\d+$/.test(number)) {
         sanitizeElementChildren(element, document);
-        element.replaceWith(...Array.from(element.children));
+        element.replaceWith(...Array.from(element.childNodes));
         return;
       }
       element.setAttribute("class", "issue-chip");
@@ -127,13 +137,13 @@ function sanitizeElement(element: Element, document: Document): void {
   if (!ALLOWED_TAGS.has(tag)) {
     // Unknown container: unwrap it, keeping the (sanitized) children.
     sanitizeElementChildren(element, document);
-    element.replaceWith(...Array.from(element.children));
+    element.replaceWith(...Array.from(element.childNodes));
     return;
   }
   for (const attr of Array.from(element.attributes)) {
     const name = attr.name.toLowerCase();
     const isUrl = name === "href" || name === "src";
-    if (!ALLOWED_ATTRS[tag]?.includes(name) || (isUrl && !SAFE_URL.test(attr.value.trim()))) {
+    if (!ALLOWED_ATTRS[tag]?.includes(name) || (isUrl && !isSafeUrl(attr.value))) {
       element.removeAttribute(attr.name);
     }
   }

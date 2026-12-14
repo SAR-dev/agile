@@ -27,7 +27,13 @@ async function setup() {
   }
   const project = await createProject({ workspaceId: workspace.id, key: "ENG" });
   void project;
-  const ctxFor = (userId: string): Ctx => ({ userId, memberships: new Map([[workspace.id, "owner"]]), systemRole: "user" });
+  const ctxFor = (userId: string): Ctx => ({
+    userId,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+    systemRole: "user",
+  });
   return { owner, member, third, fourth, workspace, ownerCtx: ctxFor(owner.id), memberCtx: ctxFor(member.id), ctxFor };
 }
 

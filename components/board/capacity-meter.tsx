@@ -2,8 +2,8 @@ import { Gauge } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Lozenge } from "@/components/ui/lozenge";
 import { Progress } from "@/components/ui/progress";
+import { capacityState } from "@/lib/capacity";
 import { cn } from "@/lib/utils";
-import { capacityState } from "@/lib/wave0";
 
 type CapacityMeterProps = {
   committed: number;
@@ -13,7 +13,7 @@ type CapacityMeterProps = {
 
 /** Committed points vs. recent velocity average, with an over-capacity state (Wave 0). */
 function CapacityMeter({ committed, velocity, className }: CapacityMeterProps) {
-  const t = useTranslations("wave0.capacity");
+  const t = useTranslations("sharedUi.capacity");
   const state = capacityState(committed, velocity);
   return (
     <div data-slot="capacity-meter" className={cn("flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3", className)}>

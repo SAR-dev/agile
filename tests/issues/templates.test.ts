@@ -36,6 +36,8 @@ async function setup() {
   const ctxFor = (userId: string, role: "owner" | "member"): Ctx => ({
     userId,
     memberships: new Map([[workspace.id, role]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
     systemRole: "user",
   });
   return { owner, member, workspace, project, ownerCtx: ctxFor(owner.id, "owner"), memberCtx: ctxFor(member.id, "member"), ctxFor };
@@ -194,7 +196,13 @@ describe("issue templates (B3)", () => {
     const otherProject = await createProject({ workspaceId: s.workspace.id, key: "OPS" });
     void otherProject;
     const outsider = await createUser();
-    const outsiderCtx: Ctx = { userId: outsider.id, memberships: new Map(), systemRole: "user" };
+    const outsiderCtx: Ctx = {
+      userId: outsider.id,
+      memberships: new Map(),
+      projectRoles: new Map(),
+      restrictedProjects: new Set(),
+      systemRole: "user",
+    };
 
     await expect(
       create(s.memberCtx, s.workspace.id, { projectKey: "OPS", title: "Nope", type: "task", templateId: template.id }),

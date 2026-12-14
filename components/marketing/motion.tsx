@@ -1,10 +1,22 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+
+/** matchMedia-based reduced-motion check (avoids pulling motion/react into the landing bundle for one hook). */
+export function usePrefersReducedMotion(): boolean {
+  return React.useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
 
 /** One page-wide pause switch: moving graphics need a way to stop it (WCAG 2.2.2). */
 let paused = false;
@@ -104,7 +116,7 @@ const REST_MS = 700;
  */
 export function useStory(last: number, ms: number) {
   const ref = React.useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = usePrefersReducedMotion();
   const isPaused = usePaused();
   const [state, setState] = React.useState({ step: last, run: 0, playing: false });
   const { step, run, playing } = state;

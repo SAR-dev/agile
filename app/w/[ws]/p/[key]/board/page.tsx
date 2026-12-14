@@ -15,6 +15,7 @@ import type { IssueDetail, IssueSummary } from "@/lib/issues/types";
 import { getCtx } from "@/lib/permissions/ctx";
 import { myPendingAccessRequest, projectForAccessRequest } from "@/lib/projects/access-requests";
 import * as projectService from "@/lib/projects/service";
+import { firstParam, searchParamsToRecord } from "@/lib/search-params";
 import { getActiveSprint, listForProject } from "@/lib/sprints/queries";
 import { daysUntil } from "@/lib/time";
 import * as workspaceService from "@/lib/workspaces/service";
@@ -27,10 +28,6 @@ type Props = {
 };
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9]{1,9}-\d+$/;
-
-function first(value: string | string[] | undefined): string | null {
-  return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
-}
 
 function row(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
@@ -115,12 +112,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
   // server-side filter model as the issues list.
   const sprintRows = await listForProject(ctx, workspace.id, project.key);
   const hasActiveSprint = sprintRows.some((row) => row.state === "active");
-  const rawParams: Record<string, string> = {};
-  for (const [name, value] of Object.entries(query)) {
-    if (name === "selected") continue;
-    const text = first(value);
-    if (text) rawParams[name] = text;
-  }
+  const rawParams = searchParamsToRecord(query);
   const view = parseBoardViewParams(rawParams, hasActiveSprint);
   const boardLabels = await projectService.listLabels(ctx, workspace.id, project.key).catch(() => []);
   const builderParams = { ...rawParams };
@@ -171,7 +163,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
     meta = { range: parts.slice(0, -1).join(" · "), points: parts.at(-1) ?? "", goal: sprint.goal };
   }
 
-  const selectedParam = first(query.selected);
+  const selectedParam = firstParam(query.selected);
   const selectedKey = selectedParam && ISSUE_KEY.test(selectedParam) ? selectedParam : null;
   const selectedDetail: IssueDetail | null = selectedKey ? await getByKey(ctx, workspace.id, selectedKey).catch(() => null) : null;
 

@@ -72,7 +72,7 @@ function BoardCardFace({
 function SortableCard(props: SortableBoardCardProps) {
   const t = useTranslations("board");
   const { id, className } = props;
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, data: { title: props.title } });
 
   return (
     <div
@@ -86,7 +86,7 @@ function SortableCard(props: SortableBoardCardProps) {
         type="button"
         aria-label={t("dragNamed", { label: props.title })}
         data-slot="board-card-drag-handle"
-        className="absolute top-2 right-2 touch-none rounded-md p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover:opacity-100"
+        className="absolute top-1 right-1 inline-flex min-h-6 min-w-6 touch-none items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-70"
         {...attributes}
         {...listeners}
       >

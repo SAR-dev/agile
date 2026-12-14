@@ -128,7 +128,7 @@ export async function setWikiAccess(email: string, access: "none" | "view" | "ed
   try {
     await client.query(
       `INSERT INTO space_members (space_id, user_id, access)
-       SELECT '00000000-0000-4000-8000-000000000070', id, $2 FROM users WHERE email = $1
+       SELECT SEED_IDS.space, id, $2 FROM users WHERE email = $1
        ON CONFLICT (space_id, user_id) DO UPDATE SET access = EXCLUDED.access`,
       [email, access],
     );

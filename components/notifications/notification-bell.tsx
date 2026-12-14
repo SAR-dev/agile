@@ -30,22 +30,6 @@ export type NotificationBellData = {
 export type NotificationLiveState = "live" | "connecting" | "off";
 
 /** Wave 0 extension (B2): group inbox items by priority, highest first, preserving in-group order. */
-export function groupByPriority<T>(
-  items: readonly T[],
-  priorityOf: (item: T) => string | null | undefined,
-): { priority: string; items: T[] }[] {
-  const order = ["highest", "high", "medium", "low", "lowest"];
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const priority = priorityOf(item) ?? "none";
-    const group = groups.get(priority) ?? [];
-    group.push(item);
-    groups.set(priority, group);
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
-    .map(([priority, group]) => ({ priority, items: group }));
-}
 
 function bellTime(value: unknown, locale: string): string {
   const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
@@ -57,8 +41,9 @@ function bellTime(value: unknown, locale: string): string {
 export function NotificationBell({ data, live }: { data: NotificationBellData; live?: NotificationLiveState }) {
   const router = useRouter();
   const t = useTranslations("shell");
-  const ta = useTranslations("wave0.notificationAction");
+  const ta = useTranslations("sharedUi.notificationAction");
   const te = useTranslations("enums");
+  const tc = useTranslations("common");
   const locale = useLocale();
 
   async function markRead(id: string) {
@@ -141,7 +126,7 @@ export function NotificationBell({ data, live }: { data: NotificationBellData; l
                 <UserAvatar id={item.actor.id} name={item.actor.name} className="mt-0.5 size-6" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">
-                    <span className="font-medium">{item.actor.name}</span> {te(notificationVerbKey(item.type))}{" "}
+                    <span className="font-medium">{item.actor.name || tc("someone")}</span> {te(notificationVerbKey(item.type))}{" "}
                     {item.issueKey || item.pageTitle}
                   </span>
                   {item.excerpt ? <span className="block truncate text-xs text-muted-foreground">{item.excerpt}</span> : null}

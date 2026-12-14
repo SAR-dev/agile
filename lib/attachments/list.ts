@@ -7,7 +7,7 @@ import { issues as I } from "@/db/schema/issues";
 import { projects as P } from "@/db/schema/projects";
 import { pages as WP, spaces as WS } from "@/db/schema/wiki";
 import { NotFoundError } from "@/lib/errors";
-import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { assertCan, type Ctx, can, effectiveProjectRole } from "@/lib/permissions/can";
 import { fileKind } from "./filename";
 import { issueWorkspace, pageResource, toView } from "./shared";
 import type { AttachmentView, WorkspaceFileView } from "./types";
@@ -22,7 +22,8 @@ export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentV
     .from(A)
     .innerJoin(U, eq(A.uploaderId, U.id))
     .where(and(eq(A.pageId, pageId), eq(A.status, "ready"), isNull(A.deletedAt)))
-    .orderBy(A.createdAt);
+    .orderBy(A.createdAt)
+    .limit(500);
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
 }
 
@@ -54,9 +55,13 @@ export async function listForComments(ctx: Ctx, workspaceId: string, commentIds:
   return grouped;
 }
 
-/** Every ready attachment in the workspace plus the total size — the storage settings screen. */
+/** Ready attachments in the workspace (newest 1000 rows) plus the exact total size — the storage settings screen. */
 export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{ files: WorkspaceFileView[]; totalBytes: number }> {
   assertCan(ctx, "workspace:view", { workspaceId });
+  const [totalRow] = await db
+    .select({ total: sql<number>`coalesce(sum(${A.sizeBytes}), 0)`.mapWith(Number) })
+    .from(A)
+    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)));
   const rows = await db
     .select({
       id: A.id,
@@ -68,6 +73,8 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
       uploaderName: U.name,
       issueNumber: I.number,
       projectKey: P.key,
+      projectId: I.projectId,
+      attachmentPageId: A.pageId,
       spaceKey: WS.key,
     })
     .from(A)
@@ -78,9 +85,29 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     .leftJoin(P, eq(P.id, I.projectId))
     .leftJoin(WP, eq(WP.id, A.pageId))
     .leftJoin(WS, eq(WS.id, WP.spaceId))
-    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)));
+    .where(and(eq(A.workspaceId, workspaceId), eq(A.status, "ready"), isNull(A.deletedAt)))
+    .orderBy(sql`${A.createdAt} desc`)
+    .limit(1000);
 
-  const files = rows.map((row) => ({
+  // Parent access wins over workspace membership: restricted projects
+  // and pages contribute no rows for unlisted members (totals above stay
+  // workspace-wide for quota reporting by owners).
+  const pageViewCache = new Map<string, boolean>();
+  const visibleRows = [];
+  for (const row of rows) {
+    if (row.attachmentPageId) {
+      if (!pageViewCache.has(row.attachmentPageId)) {
+        const resource = await pageResource(ctx, row.attachmentPageId).catch(() => null);
+        pageViewCache.set(row.attachmentPageId, Boolean(resource && can(ctx, "page:view", resource)));
+      }
+      if (pageViewCache.get(row.attachmentPageId)) visibleRows.push(row);
+    } else if (row.projectId) {
+      if (effectiveProjectRole(ctx, { workspaceId, projectId: row.projectId }) !== null) visibleRows.push(row);
+    } else {
+      visibleRows.push(row);
+    }
+  }
+  const files = visibleRows.map((row) => ({
     id: row.id,
     name: row.filename,
     sizeBytes: row.sizeBytes,
@@ -89,7 +116,7 @@ export async function listForWorkspace(ctx: Ctx, workspaceId: string): Promise<{
     uploader: { id: row.uploaderId, name: row.uploaderName },
     createdAt: row.createdAt.toISOString(),
   }));
-  return { files, totalBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0) };
+  return { files, totalBytes: totalRow?.total ?? 0 };
 }
 
 export async function listForIssue(ctx: Ctx, issueId: string): Promise<AttachmentView[]> {
@@ -101,6 +128,7 @@ export async function listForIssue(ctx: Ctx, issueId: string): Promise<Attachmen
     .from(A)
     .innerJoin(U, eq(A.uploaderId, U.id))
     .where(and(eq(A.issueId, issueId), eq(A.status, "ready"), isNull(A.deletedAt)))
-    .orderBy(A.createdAt);
+    .orderBy(A.createdAt)
+    .limit(500);
   return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
 }

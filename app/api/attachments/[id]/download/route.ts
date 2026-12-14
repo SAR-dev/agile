@@ -9,12 +9,13 @@ import { getCtx } from "@/lib/permissions/ctx";
  * 302-redirects to a short-lived presigned URL — the bucket itself is never
  * addressable by users.
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<NextResponse> {
   const { id } = await params;
   const ctx = await getCtx();
   if (!ctx) return jsonFail("unauthorized", "Sign in required", 401);
   try {
-    const url = await downloadUrl(ctx, id);
+    const thumb = new URL(request.url).searchParams.get("thumb") === "1";
+    const url = await downloadUrl(ctx, id, { thumb });
     return NextResponse.redirect(url, 302);
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof ValidationError) return jsonFail("not_found", "Not found", 404);

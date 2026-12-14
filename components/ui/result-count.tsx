@@ -16,7 +16,7 @@ type ResultCountProps = {
 
 /** "Showing 50 of N" footer with a load-more continuation (Wave 0). */
 function ResultCount({ shown, total, onLoadMore, loading, disabled, className }: ResultCountProps) {
-  const t = useTranslations("wave0.resultCount");
+  const t = useTranslations("sharedUi.resultCount");
   const hasMore = shown < total;
   return (
     <div data-slot="result-count" className={cn("flex items-center gap-3 text-sm text-muted-foreground", className)}>

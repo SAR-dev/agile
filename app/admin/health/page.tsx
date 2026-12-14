@@ -20,7 +20,7 @@ export default async function AdminHealthPage() {
   return (
     <>
       <ShellBreadcrumb items={[nav("systemAdmin"), nav("health")]} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader
           title={t("systemHealth")}
           meta={health.lastAdminAction ? t("lastAdminAction", { label: auditActionLabel(health.lastAdminAction) }) : t("noAdminActions")}
@@ -64,7 +64,11 @@ export default async function AdminHealthPage() {
           <h2 id="jobs-heading" className="text-lg font-semibold">
             {t("backgroundJobs")}
           </h2>
-          {health.jobs.length === 0 ? (
+          {health.jobsError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t("jobsUnavailable")}: {health.jobsError}
+            </p>
+          ) : health.jobs.length === 0 ? (
             <EmptyState title={t("noJobData")} />
           ) : (
             <div className="rounded-lg border border-border bg-card">
@@ -93,7 +97,7 @@ export default async function AdminHealthPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
     </>
   );
 }

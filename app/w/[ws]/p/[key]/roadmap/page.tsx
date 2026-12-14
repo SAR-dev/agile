@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IssueKey } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { ResultCount } from "@/components/ui/result-count";
-import { formatDate } from "@/lib/format/date";
+import { getUserTimeZone } from "@/lib/auth/user";
+import { formatDate, todayISO } from "@/lib/format/date";
 import { countIssues, listIssues } from "@/lib/issues/read-model";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listReleases } from "@/lib/projects/releases";
@@ -49,7 +50,7 @@ export default async function RoadmapPage({ params }: Props) {
   const rangeStart = dated.length > 0 ? Math.min(...dated) : null;
   const rangeEnd = dated.length > 0 ? Math.max(...dated) : null;
   const span = rangeStart !== null && rangeEnd !== null && rangeEnd > rangeStart ? rangeEnd - rangeStart : null;
-  const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayISO(await getUserTimeZone(ctx.userId))}T00:00:00Z`);
   const todayPercent =
     span && rangeStart !== null && todayMs > rangeStart && todayMs < (rangeEnd ?? 0) ? ((todayMs - rangeStart) / span) * 100 : null;
 

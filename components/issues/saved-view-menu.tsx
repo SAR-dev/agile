@@ -46,7 +46,7 @@ function SavedViewMenu({
   disabled,
   className,
 }: SavedViewMenuProps) {
-  const t = useTranslations("wave0.savedView");
+  const t = useTranslations("sharedUi.savedView");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

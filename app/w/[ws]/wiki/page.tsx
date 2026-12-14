@@ -1,9 +1,7 @@
-import { eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
-import { db } from "@/db/index";
-import { users } from "@/db/schema/identity";
+import { findUserById } from "@/lib/auth/user";
 import { formatDate } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
 import { listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
@@ -25,7 +23,7 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
     recentPages(ctx, workspace.id, 12),
     listMyDrafts(ctx, workspace.id),
     starredSpaceIds(ctx, workspace.id),
-    db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId)).limit(1),
+    findUserById(ctx.userId),
     getTranslations("nav"),
     getTranslations("wiki"),
     getTranslations("common"),
@@ -69,7 +67,7 @@ export default async function WikiHomePage({ params }: { params: Promise<{ ws: s
         spaces={spaceItems}
         pages={pageItems}
         drafts={draftItems}
-        currentUserName={user[0]?.name ?? tw("you")}
+        currentUserName={user?.name ?? tw("you")}
         isOwner={workspace.role === "owner"}
       />
     </>

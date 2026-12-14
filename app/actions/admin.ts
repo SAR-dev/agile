@@ -1,8 +1,5 @@
 "use server";
 
-import { eq } from "drizzle-orm";
-import { db } from "@/db/index";
-import { users } from "@/db/schema/identity";
 import { resolveLocale } from "@/i18n/resolve";
 import type { ActionResult } from "@/lib/action-result";
 import {
@@ -14,6 +11,7 @@ import {
   targetUserSchema,
 } from "@/lib/admin/schemas";
 import * as service from "@/lib/admin/service";
+import { findUserById } from "@/lib/auth/user";
 import { sendInviteEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
@@ -80,7 +78,7 @@ export async function adminCreateWorkspaceAction(
     const ctx = await requireCtx();
     const created = await service.createWorkspace(ctx, data);
     const setupUrl = `${env.APP_URL}/invite/${created.setupToken}`;
-    const [admin] = await db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId)).limit(1);
+    const admin = await findUserById(ctx.userId);
     await sendInviteEmail(created.ownerEmail, {
       workspaceName: created.name,
       inviterName: admin?.name ?? "A teammate",

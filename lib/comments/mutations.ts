@@ -53,16 +53,19 @@ export async function create(
       })
       .returning({ id: comments.id });
     if (!row) throw new NotFoundError("Comment could not be created");
-    if (mentioned.length > 0) {
+    // Mentions must never notify users who cannot open the project:
+    // filter through the same visibility rule auto-watch applies below.
+    const visibleMentioned = mentioned.length > 0 ? await projectViewerIds(tx, workspaceId, issue.projectId, mentioned) : [];
+    if (visibleMentioned.length > 0) {
       await tx
         .insert(mentions)
-        .values(mentioned.map((userId) => ({ sourceType: "comment" as const, sourceId: row.id, userId })))
+        .values(visibleMentioned.map((userId) => ({ sourceType: "comment" as const, sourceId: row.id, userId })))
         .onConflictDoNothing();
     }
     // Auto-watch (F1): commenting subscribes the author, and every mentioned
     // user, to the issue.
     // Only mentioned users who can open the project are subscribed.
-    const mentionedWatchers = await projectViewerIds(tx, workspaceId, issue.projectId, mentioned);
+    const mentionedWatchers = visibleMentioned;
     const autoWatch = [
       { userId: ctx.userId, reason: "commenter" as const },
       ...mentionedWatchers.filter((userId) => userId !== ctx.userId).map((userId) => ({ userId, reason: "mentioned" as const })),
@@ -72,11 +75,11 @@ export async function create(
       .values(autoWatch.map((watcher) => ({ issueId: issue.id, userId: watcher.userId, reason: watcher.reason })))
       .onConflictDoNothing();
     const watchers = await tx.select({ userId: issueWatchers.userId }).from(issueWatchers).where(eq(issueWatchers.issueId, issue.id));
-    return { id: row.id, parentAuthor, watchers: watchers.map((watcher) => watcher.userId) };
+    return { id: row.id, parentAuthor, watchers: watchers.map((watcher) => watcher.userId), mentioned: visibleMentioned };
   });
 
-  const notified = new Set([ctx.userId, ...mentioned, ...(written.parentAuthor ? [written.parentAuthor] : [])]);
-  const notices: Notice[] = mentioned.map((userId) => ({ userId, type: "mentioned" }));
+  const notified = new Set([ctx.userId, ...written.mentioned, ...(written.parentAuthor ? [written.parentAuthor] : [])]);
+  const notices: Notice[] = written.mentioned.map((userId) => ({ userId, type: "mentioned" }));
   if (written.parentAuthor) notices.push({ userId: written.parentAuthor, type: "replied" });
   for (const userId of written.watchers) if (!notified.has(userId)) notices.push({ userId, type: "commented" });
   await notifyAll(workspaceId, ctx.userId, issue.id, written.id, input.body, notices);
@@ -101,13 +104,17 @@ export async function update(
     const previous = (await tx.select({ userId: mentions.userId }).from(mentions).where(scope)).map((row) => row.userId);
     const diff = diffMentions(previous, mentioned);
     if (diff.removed.length > 0) await tx.delete(mentions).where(and(scope, inArray(mentions.userId, diff.removed)));
+    let visibleAdded: string[] = [];
     if (diff.added.length > 0) {
+      // Same visibility filter as create: mentioned users who cannot open
+      // the project get neither a mention row nor a notification.
+      const watchable = await projectViewerIds(tx, workspaceId, issue.projectId, diff.added);
+      visibleAdded = watchable;
       await tx
         .insert(mentions)
-        .values(diff.added.map((userId) => ({ sourceType: "comment" as const, sourceId: commentId, userId })))
+        .values(watchable.map((userId) => ({ sourceType: "comment" as const, sourceId: commentId, userId })))
         .onConflictDoNothing();
       // Auto-watch (F1): users newly mentioned by an edit start watching too.
-      const watchable = await projectViewerIds(tx, workspaceId, issue.projectId, diff.added);
       if (watchable.length > 0) {
         await tx
           .insert(issueWatchers)
@@ -119,7 +126,7 @@ export async function update(
       .update(comments)
       .set({ bodyText: input.body, bodyJson: input.bodyJson ?? {}, editedAt: now() })
       .where(eq(comments.id, commentId));
-    return diff.added;
+    return visibleAdded;
   });
   const notices: Notice[] = added.filter((id) => id !== ctx.userId).map((userId) => ({ userId, type: "mentioned" }));
   await notifyAll(workspaceId, ctx.userId, issue.id, commentId, input.body, notices);
@@ -147,9 +154,14 @@ export async function toggleReaction(ctx: Ctx, workspaceId: string, key: string,
       eq(commentReactions.userId, ctx.userId),
       eq(commentReactions.emoji, emoji),
     );
-    const existing = await one(tx.select({ commentId: commentReactions.commentId }).from(commentReactions).where(scope).limit(1));
-    if (existing) await tx.delete(commentReactions).where(scope);
-    else await tx.insert(commentReactions).values({ commentId, userId: ctx.userId, emoji });
+    // Atomic toggle: the insert lands only for the first caller; a
+    // concurrent double-click then deletes instead of hitting the PK.
+    const [inserted] = await tx
+      .insert(commentReactions)
+      .values({ commentId, userId: ctx.userId, emoji })
+      .onConflictDoNothing()
+      .returning({ commentId: commentReactions.commentId });
+    if (!inserted) await tx.delete(commentReactions).where(scope);
   });
   return singleNode(commentId);
 }

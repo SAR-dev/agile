@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { DangerZone } from "@/components/settings/danger-zone";
 import { InviteDialog } from "@/components/settings/invite-dialog";
 import { LargestFilesList } from "@/components/settings/largest-files-list";
 import { MembersTable } from "@/components/settings/members-table";
@@ -29,10 +28,6 @@ export default function SettingsShowcase() {
       <Section title={t("sectionStorage")}>
         <StorageBreakdownBar />
         <LargestFilesList />
-      </Section>
-
-      <Section title={t("sectionDangerZone")}>
-        <DangerZone />
       </Section>
     </>
   );

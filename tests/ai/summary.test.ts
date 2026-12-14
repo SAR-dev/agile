@@ -49,7 +49,12 @@ async function setup() {
   await createMembership({ workspaceId: workspace.id, userId: member.id, role: "member" });
   await createMembership({ workspaceId: workspace.id, userId: viewer.id, role: "member" });
   await createWorkspace({ ownerId: outsider.id });
-  const ownerCtx: Ctx = { userId: owner.id, memberships: new Map([[workspace.id, "owner"]]) };
+  const ownerCtx: Ctx = {
+    userId: owner.id,
+    memberships: new Map([[workspace.id, "owner"]]),
+    projectRoles: new Map(),
+    restrictedProjects: new Set(),
+  };
   const space = await createSpace(ownerCtx, workspace.id, { key: "DOC", name: "Docs" });
   const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Summary page" });
   await db.insert(spaceMembers).values({ spaceId: space.id, userId: viewer.id, access: "view" });

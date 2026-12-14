@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -36,7 +37,7 @@ export const issues = pgTable(
     typeId: uuid("type_id")
       .notNull()
       .references(() => issueTypes.id, { onDelete: "restrict" }),
-    parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "restrict" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => issues.id, { onDelete: "no action" }),
     title: varchar("title", { length: 255 }).notNull(),
     descriptionJson: jsonb("description_json").$type<Record<string, unknown>>(),
     descriptionText: text("description_text"),
@@ -60,7 +61,7 @@ export const issues = pgTable(
     inTriage: boolean("in_triage").notNull().default(false),
     triageSnoozedUntil: timestamp("triage_snoozed_until", { withTimezone: true }),
     triagedAt: timestamp("triaged_at", { withTimezone: true }),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -68,6 +69,8 @@ export const issues = pgTable(
   },
   (t) => [
     unique("issues_project_number_uq").on(t.projectId, t.number),
+    check("issues_number_positive", sql`${t.number} >= 1`),
+    check("issues_estimate_nonneg", sql`${t.estimate} is null or ${t.estimate} >= 0`),
     index("issues_project_sprint_rank_idx").on(t.projectId, t.sprintId, t.rank),
     index("issues_project_status_idx").on(t.projectId, t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),
@@ -148,7 +151,10 @@ export const issueEvents = pgTable(
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("issue_events_issue_id_idx").on(t.issueId, t.id.desc())],
+  (t) => [
+    index("issue_events_issue_id_idx").on(t.issueId, t.id.desc()),
+    index("issue_events_type_issue_created_idx").on(t.type, t.issueId, t.createdAt),
+  ],
 );
 
 /**
@@ -182,6 +188,7 @@ export const savedFilters = pgTable(
     uniqueIndex("saved_filters_user_project_name_uq").on(t.userId, t.projectId, t.name).where(sql`${t.projectId} is not null`),
     uniqueIndex("saved_filters_user_workspace_name_uq").on(t.userId, t.workspaceId, t.name).where(sql`${t.projectId} is null`),
     index("saved_filters_user_project_idx").on(t.userId, t.projectId),
+    index("saved_filters_user_workspace_created_idx").on(t.userId, t.workspaceId, t.createdAt),
   ],
 );
 
@@ -203,7 +210,7 @@ export const worklogs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("worklogs_issue_idx").on(t.issueId), index("worklogs_user_idx").on(t.userId)],
+  (t) => [index("worklogs_issue_idx").on(t.issueId, t.startedOn, t.createdAt), index("worklogs_user_idx").on(t.userId)],
 );
 
 /**
@@ -221,7 +228,7 @@ export const issueChecklistItems = pgTable(
       .references(() => issues.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
     done: boolean("done").notNull().default(false),
-    rank: rankText("rank"),
+    rank: rankText("rank").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

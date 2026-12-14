@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { searchLinkableIssuesAction } from "@/app/actions/issues";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { StatusLozenge } from "@/components/ui/lozenge";
@@ -60,6 +60,7 @@ export function IssuePicker({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{te("issuePickerTitle")}</DialogTitle>
+          <DialogDescription className="sr-only">{te("issuePickerDescription")}</DialogDescription>
         </DialogHeader>
         <Input
           autoFocus

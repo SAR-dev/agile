@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { type MockApiResponse, mockApi } from "@/lib/mock/api";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
@@ -28,7 +29,7 @@ function maybe(data: unknown): Response {
 export async function GET(request: Request, { params }: RouteContext) {
   // Fixtures are for demos/screenshots only — never serve them in production
   // unless the operator explicitly opts in (CI e2e runs a production build).
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_MOCK_API !== "1") return notFound();
+  if (env.NODE_ENV === "production" && !env.ALLOW_MOCK_API) return notFound();
   const { path } = await params;
   const [resource, second, ...rest] = path;
   const url = new URL(request.url);
@@ -119,7 +120,10 @@ export async function GET(request: Request, { params }: RouteContext) {
         case "pages":
           if (!tail[0]) return ok(await mockApi.pages(workspace.id));
           if (!tail[1]) return ok(await mockApi.pages(workspace.id, tail[0]));
-          if (tail[2] === "versions") return ok(await mockApi.pageVersions(tail[1]));
+          if (tail[2] === "versions") {
+            const versions = await mockApi.pageVersions(tail[1]);
+            return versions ? ok(versions) : notFound();
+          }
           return maybe(await mockApi.page(workspace.id, tail[0], tail[1]));
         case "notifications":
           return ok(await mockApi.notifications(workspace.id));

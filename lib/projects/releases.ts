@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { projectReleases } from "@/db/schema/projects";
+import { isUniqueViolation } from "@/lib/db/unique";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
@@ -98,8 +99,9 @@ export async function createRelease(
       startDate: input.startDate ?? null,
       releaseDate: input.releaseDate ?? null,
     })
+    .onConflictDoNothing({ target: [projectReleases.projectId, projectReleases.name] })
     .returning();
-  if (!row) throw new ValidationError("Release could not be created");
+  if (!row) throw new ValidationError("A release with this name already exists", { name: "taken" });
   return toView(row);
 }
 
@@ -119,17 +121,23 @@ export async function updateRelease(
     input.releaseDate === undefined ? row.releaseDate : input.releaseDate,
   );
   if (input.name !== undefined && input.name !== row.name) await assertNameFree(project.id, input.name, row.id);
-  const [updated] = await db
-    .update(projectReleases)
-    .set({
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.state !== undefined ? { state: input.state } : {}),
-      ...(input.startDate !== undefined ? { startDate: input.startDate } : {}),
-      ...(input.releaseDate !== undefined ? { releaseDate: input.releaseDate } : {}),
-      updatedAt: now(),
-    })
-    .where(eq(projectReleases.id, row.id))
-    .returning();
+  let updated: ReleaseRow | undefined;
+  try {
+    [updated] = await db
+      .update(projectReleases)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.state !== undefined ? { state: input.state } : {}),
+        ...(input.startDate !== undefined ? { startDate: input.startDate } : {}),
+        ...(input.releaseDate !== undefined ? { releaseDate: input.releaseDate } : {}),
+        updatedAt: now(),
+      })
+      .where(eq(projectReleases.id, row.id))
+      .returning();
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new ValidationError("A release with this name already exists", { name: "taken" });
+    throw error;
+  }
   if (!updated) throw new NotFoundError("Release not found");
   return toView(updated);
 }

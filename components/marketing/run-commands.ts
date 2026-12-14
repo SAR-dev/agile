@@ -3,7 +3,7 @@
  * Code is the same in every language, so it lives here rather than in messages.
  * Keep in step with scripts/quickstart.sh, scripts/dev-up.sh and docs/docker.md.
  */
-export const PUBLIC_IMAGE = "ghcr.io/sar-dev/agile:latest";
+const PUBLIC_IMAGE = "ghcr.io/sar-dev/agile:latest";
 
 /**
  * Fresh machine with only Docker: pull the public image, extract the deployment
@@ -16,11 +16,6 @@ export const RUN_LINES = [
   `docker run --rm --user root -v "$PWD:/out" ${PUBLIC_IMAGE} cp -rp /deploy/. /out/`,
   `APP_IMAGE=${PUBLIC_IMAGE} bash scripts/quickstart.sh`,
 ] as const;
-export const RUN_COMMAND = RUN_LINES.join("\n");
-
-export const LOCAL_APP_URL = "http://localhost:4000/login";
-export const LOCAL_MAIL_URL = "http://localhost:11125";
-export const LOCAL_OWNER_EMAIL = "you@example.test";
 
 /** Compose prefix for the local stack (docs/docker.md A4). --env-file so APP_IMAGE resolves on re-runs. */
 export const LOCAL_COMPOSE =

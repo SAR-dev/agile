@@ -1,10 +1,8 @@
 "use client";
 
-import { generateHTML, type JSONContent } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { contentExtensions } from "@/components/wiki/editor/extensions";
 import type { OutlineItem } from "@/components/wiki/outline";
 import { headingIdsForTitles } from "@/lib/wiki/headings";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
@@ -41,23 +39,22 @@ function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: 
  * for inline comments. The ref callback, outline scan and selection capture
  * share one content node, so they live in one hook to preserve ordering.
  */
-export function useWikiPageContent(
-  contentJson: Record<string, unknown> | null,
-  issueLookup?: ReadonlyMap<string, { title: string; status: string }>,
-) {
-  const copyLinkLabel = useTranslations("wave0.headingAnchor")("copyLink");
+export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: string; status: string }> | undefined, initialHtml?: string) {
+  const copyLinkLabel = useTranslations("sharedUi.headingAnchor")("copyLink");
   const copyFailedLabel = useTranslations("common")("copyFailed");
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);
   const [anchor, setAnchor] = React.useState<ContentSelection | null>(null);
   const [anchorOpen, setAnchorOpen] = React.useState(false);
   const [anchorDraft, setAnchorDraft] = React.useState("");
-  // generateHTML (ProseMirror's DOMSerializer) and sanitizeHtml (DOMParser) both need
-  // the browser DOM, so SSR renders the empty state and the content fills in after hydration.
-  const [html, setHtml] = React.useState("");
+  // HTML is generated + sanitized on the server (lib/wiki/render-html.ts,
+  // jsdom-backed) and arrives as initialHtml, so the first client render
+  // already shows the content — no empty flash, no TipTap on the read path.
+  // The client still sanitizes on receipt (defense in depth, DOMParser).
+  const [html, setHtml] = React.useState(() => (initialHtml ? sanitizeHtml(initialHtml) : ""));
   React.useEffect(() => {
-    if (contentJson) setHtml(sanitizeHtml(generateHTML(contentJson as JSONContent, contentExtensions)));
-  }, [contentJson]);
+    setHtml(initialHtml ? sanitizeHtml(initialHtml) : "");
+  }, [initialHtml]);
 
   React.useLayoutEffect(() => {
     const root = contentRef.current;
