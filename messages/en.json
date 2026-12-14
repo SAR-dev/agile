@@ -909,6 +909,8 @@
     "progressFor": "Progress for {title}",
     "issueTitlePlaceholder": "Issue title",
     "newIssueTitle": "New issue title",
+    "moreOptions": "More options",
+    "composerHint": "Enter to create · Esc to clear",
     "createIssue": "Create",
     "cancel": "Cancel",
     "ideal": "Ideal",

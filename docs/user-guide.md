@@ -94,6 +94,12 @@ menu instead of search.
 - **Create** from the top bar, a project page, the board's `+ Create`, or
   `C`. Pick the project, type, summary and description. Press
   `Ctrl/⌘+Enter` in the summary to create.
+- **Quick create** sits under the issue list. Type a title and press `Enter`:
+  the issue is created, the field stays ready for the next one, and a toast
+  links to the new issue. The title is a single line that wraps (the field
+  grows, then scrolls), so `Enter` never adds a line break. `Esc` clears the
+  field, and **More options** opens the full create dialog with the title
+  already filled in.
 - **Description** is rich text: headings, lists, task lists, quotes, code,
   tables, links and inline images. Paste or drop images to attach them; they
   are stored as attachments, not remote image URLs. Edits are kept locally

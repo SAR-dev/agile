@@ -11,6 +11,7 @@ import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { FilterBar, type FilterChip, type SavedFilter, type StoredFilter } from "@/components/issues/filter-bar";
 import { IssueSheet } from "@/components/issues/issue-sheet";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
+import { useIssueCreatedToast } from "@/components/issues/use-issue-created-toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -210,6 +211,8 @@ export function IssuesContent({
     replaceParams(params);
   };
   const [createOpen, setCreateOpen] = useState(false);
+  const [createTitle, setCreateTitle] = useState("");
+  const showCreated = useIssueCreatedToast();
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [baselineName, setBaselineName] = useState("");
   const createSnapshot = async () => {
@@ -319,14 +322,20 @@ export function IssuesContent({
   const closeIssue = () => replaceParams(filterParams);
   const show = (column: string) => !hidden.includes(column);
   const colSpan = COLUMNS.filter(show).length;
-  const inlineCreate = async (title: string) => {
+  /** Resolves to whether the issue was created, so the composer keeps the typed title on failure. */
+  const inlineCreate = async (title: string): Promise<boolean> => {
     const result = await createIssueAction({ workspaceId, projectKey, title });
     if (!result.ok) {
       toast.error(result.error.message);
-      return;
+      return false;
     }
-    toast.success(t("issueCreated"));
+    showCreated(formatIssueKey(result.data.projectKey, result.data.number));
     router.refresh();
+    return true;
+  };
+  const openFullCreate = (title: string) => {
+    setCreateTitle(title);
+    setCreateOpen(true);
   };
   const parents: ParentOption[] = parentOptions;
 
@@ -481,10 +490,14 @@ export function IssuesContent({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <InlineCreateRow projectKey={projectKey} onCreate={(title) => void inlineCreate(title)} />
+      <InlineCreateRow projectKey={projectKey} onCreate={inlineCreate} onMoreOptions={openFullCreate} />
       <CreateIssueDialog
         open={createOpen}
-        onOpenChange={setCreateOpen}
+        onOpenChange={(next) => {
+          setCreateOpen(next);
+          if (!next) setCreateTitle("");
+        }}
+        defaultTitle={createTitle}
         workspaceId={workspaceId}
         projectKey={projectKey}
         people={people}

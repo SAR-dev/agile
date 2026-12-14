@@ -909,6 +909,8 @@
     "progressFor": "{title}の進捗",
     "issueTitlePlaceholder": "課題タイトル",
     "newIssueTitle": "新しい課題のタイトル",
+    "moreOptions": "詳細オプション",
+    "composerHint": "Enterで作成 · Escでクリア",
     "createIssue": "作成",
     "cancel": "キャンセル",
     "ideal": "理想",

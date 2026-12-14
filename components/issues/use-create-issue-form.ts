@@ -14,6 +14,7 @@ export function useCreateIssueForm({
   defaultSprintId,
   defaultParentId,
   defaultStatus,
+  defaultTitle,
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -23,6 +24,8 @@ export function useCreateIssueForm({
   defaultSprintId?: string;
   defaultParentId?: string;
   defaultStatus?: string;
+  /** A title typed elsewhere (the inline composer) wins over the saved draft's title. */
+  defaultTitle?: string;
 }) {
   const createdRef = React.useRef(false);
   const [internalOpen, setInternalOpen] = React.useState(false);
@@ -56,7 +59,7 @@ export function useCreateIssueForm({
   React.useEffect(() => {
     if (!isOpen || !workspaceId || !key) return;
     const draft = readDraft(workspaceId, key);
-    setTitle(draft.title);
+    setTitle(defaultTitle || draft.title);
     setDescriptionJson(draft.descriptionJson);
     setDescriptionSeed(draft.descriptionJson);
     setType(defaultType ?? draft.type);
