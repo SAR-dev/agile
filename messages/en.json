@@ -530,7 +530,9 @@
     "projectIconSize": "Icons must be 256 KB or smaller",
     "projectIconMissing": "The image was not received; please try again",
     "reactionNotAvailable": "This emoji is not available for reactions here.",
-    "reactionEmojisInvalid": "Choose between 1 and 12 reactions from the list."
+    "reactionEmojisInvalid": "Choose between 1 and 12 reactions from the list.",
+    "fileTooLarge": "Files must be {limit} MB or smaller.",
+    "tooManyFiles": "This can have at most {limit} files."
   },
   "workspace": {
     "workspaceIcon": "Workspace icon",
@@ -1177,6 +1179,8 @@
     "maxLongEdge": "Maximum long edge in pixels (0 = no limit)",
     "stripMetadata": "Strip metadata (EXIF, GPS)",
     "minSizeKb": "Skip files smaller than, KB (0 = never skip)",
+    "maxFileSizeMb": "Max file size (MB)",
+    "maxFilesPerTarget": "Max files per target",
     "keepIfSmaller": "Keep the result only when it is smaller than the original",
     "pngMode": "PNG screenshots",
     "pngPreserve": "Keep PNG format (recommended)",
@@ -2151,7 +2155,7 @@
     "iconSaved": "Project icon saved",
     "iconRemoved": "Project icon removed",
     "iconUploadFailed": "The image could not be uploaded",
-    "iconRules": "Pick a built-in icon or upload a PNG, JPG or WebP up to 256 KB.",
+    "iconRules": "Pick a built-in icon or upload a PNG, JPG or WebP up to {limit}.",
     "iconNames": {
       "rocket": "Rocket",
       "star": "Star",

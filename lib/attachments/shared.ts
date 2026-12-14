@@ -69,14 +69,49 @@ export async function pageResource(ctx: Ctx, pageId: string): Promise<Resource |
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** Reject disallowed types, oversized files, and quota overflows before a pending row is created. */
-export async function validateUpload(filename: string, sizeBytes: number, workspaceId: string, executor: Executor = db): Promise<void> {
+/** Compact MB rendering for limit messages: `25`, `1.5`, `0.25`. */
+export function formatMegabytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return Number.isInteger(mb) ? String(mb) : String(Math.round(mb * 100) / 100);
+}
+
+export async function validateUpload(
+  filename: string,
+  sizeBytes: number,
+  workspaceId: string,
+  executor: Executor = db,
+  maxBytes: number = MAX_ATTACHMENT_BYTES,
+): Promise<void> {
   if (BLOCKED_EXTENSIONS.has(extension(filename))) {
     throw new ValidationError("That file type is not allowed");
   }
-  if (sizeBytes > MAX_ATTACHMENT_BYTES) {
-    throw new ValidationError(`Files must be ${Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024)} MB or smaller`);
+  if (sizeBytes > maxBytes) {
+    throw new ValidationError({ key: "fileTooLarge", values: { limit: formatMegabytes(maxBytes) } }, { sizeBytes: "tooLarge" });
   }
   await assertQuotaFits(workspaceId, sizeBytes, 0, executor);
+}
+
+/**
+ * Per-target file-count limit (issue/wiki contexts; comment counts are
+ * enforced when files link to a comment). Counts pending + ready rows so a
+ * batch of sequential requests cannot race past the limit — callers hold
+ * the per-workspace advisory lock.
+ */
+export async function assertTargetFileCount(
+  executor: Executor,
+  target: { kind: "issue"; issueId: string } | { kind: "page"; pageId: string },
+  context: "issue" | "wiki",
+  maxFiles: number,
+): Promise<void> {
+  if (maxFiles <= 0) return;
+  const where =
+    target.kind === "issue"
+      ? and(eq(A.issueId, target.issueId), eq(A.uploadContext, context), isNull(A.deletedAt))
+      : and(eq(A.pageId, target.pageId), eq(A.uploadContext, context), isNull(A.deletedAt));
+  const [row] = await executor.select({ count: sql<number>`count(*)::int` }).from(A).where(where);
+  if ((row?.count ?? 0) >= maxFiles) {
+    throw new ValidationError({ key: "tooManyFiles", values: { limit: maxFiles } }, { files: "tooMany" });
+  }
 }
 
 /**

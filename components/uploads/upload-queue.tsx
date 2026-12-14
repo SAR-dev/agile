@@ -5,10 +5,11 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { BLOCKED_EXTENSIONS, MAX_ATTACHMENT_BYTES } from "@/lib/attachments/limits";
+import { BLOCKED_EXTENSIONS } from "@/lib/attachments/limits";
 import type { AttachmentView } from "@/lib/attachments/types";
 import { startUpload, type UploadParent } from "@/lib/attachments/upload-client";
 import { formatBytes } from "@/lib/format/bytes";
+import { ABSOLUTE_MAX_FILE_SIZE_BYTES } from "@/lib/images/context";
 import { cn } from "@/lib/utils";
 
 export type UploadItem = {
@@ -35,7 +36,10 @@ export function useValidateFile(): (file: File) => string | null {
   const t = useTranslations("uploads");
   return (file: File) => {
     if (file.size === 0) return t("emptyFile", { name: file.name });
-    if (file.size > MAX_ATTACHMENT_BYTES) return t("tooLarge", { name: file.name, limit: Math.round(MAX_ATTACHMENT_BYTES / 1024 / 1024) });
+    // Early sanity check only; the per-context limit is enforced by the
+    // server at upload-request time, before any bytes are transferred.
+    if (file.size > ABSOLUTE_MAX_FILE_SIZE_BYTES)
+      return t("tooLarge", { name: file.name, limit: Math.round(ABSOLUTE_MAX_FILE_SIZE_BYTES / 1024 / 1024) });
     const extension = file.name.includes(".") ? (file.name.split(".").pop() ?? "").toLowerCase() : "";
     if (BLOCKED_EXTENSIONS.has(extension)) return t("blockedType", { name: file.name });
     return null;

@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { listRecurringRules } from "@/lib/automations/service";
 import { formatDate } from "@/lib/format/date";
+import { getUploadLimits } from "@/lib/images/policy";
 import { listIssueTemplates } from "@/lib/issues/templates";
 import { isProjectLead, isSystemAdmin } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -81,6 +82,7 @@ export default async function ProjectSettingsPage({ params }: Props) {
           workspaceId={workspace.id}
           project={{ projectId: project.id, projectKey: project.key, iconKey: project.iconKey }}
           canManage={canManageProject}
+          maxBytes={(await getUploadLimits("project_icon")).maxFileSizeBytes}
         />
         {isSystemAdmin(ctx) ? (
           <ProjectReactionEmojisClient

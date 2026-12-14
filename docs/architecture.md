@@ -85,7 +85,7 @@ PostgreSQL 16 with `citext` and `pg_trgm`. Drizzle schema is in `db/schema/*.ts`
 - **Wiki**: `spaces`, `space_members`, `pages`, `page_versions`, `page_drafts`, `page_comments`, `page_issue_refs`, `page_templates`, `page_permissions`, `page_reactions`, `page_daily_views`.
 - **Collaboration**: `comments`, `comment_reactions`, `mentions`, `notifications`, `notification_prefs`.
 - **Integrations/import**: `api_tokens`, `automation_rules`, `webhook_subscriptions`, `webhook_deliveries`, `import_runs`, `import_refs`.
-- **Attachments**: `attachments` (issue, comment or page parent; `pending → ready`; size/type validation and quota; `upload_context` + `original_size_bytes` support per-context server-side image processing in `lib/images/` — policies live in the `image_processing` instance setting, default off).
+- **Attachments**: `attachments` (issue, comment or page parent; `pending → ready`; size/type validation and quota; `upload_context` + `original_size_bytes` support per-context server-side image processing in `lib/images/` — policies live in the `image_processing` instance setting, default off; the same per-context policy carries upload limits (`maxFileSizeBytes`, `maxFiles` per issue/comment/page target) resolved in `lib/images/context.ts` over context defaults and enforced in `lib/attachments/` plus the project-icon service).
 - **Admin**: `admin_audit`, `announcements`, `instance_settings` (key/value, system-admin plane).
 - **AI**: `workspace_ai_settings` (one OpenAI-compatible server per workspace; the API key is AES-256-GCM ciphertext bound to the workspace id and is never returned).
 - **Search**: generated `search_vector` `tsvector` columns with GIN/trigram indexes on issues and pages (full-text, not embeddings).

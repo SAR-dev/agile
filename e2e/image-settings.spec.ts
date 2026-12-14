@@ -34,3 +34,20 @@ test("saves a preset change and it survives a reload", async ({ page }) => {
   const reloaded = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
   await expect(reloaded.getByLabel("Preset")).toContainText("Balanced");
 });
+
+test("saves per-context upload limits and they survive a reload", async ({ page }) => {
+  await page.goto("/admin/settings/images");
+  await page.waitForLoadState("networkidle");
+
+  const issueSection = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
+  await issueSection.getByLabel("Max file size (MB)").fill("5");
+  await issueSection.getByLabel("Max files per target").fill("1");
+  await page.getByRole("button", { name: "Save image settings" }).click();
+  await expect(page.getByText("Image processing settings saved")).toBeVisible();
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const reloaded = page.locator("section", { has: page.getByRole("heading", { name: /Issues \(descriptions/ }) });
+  await expect(reloaded.getByLabel("Max file size (MB)")).toHaveValue("5");
+  await expect(reloaded.getByLabel("Max files per target")).toHaveValue("1");
+});

@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { uploadContextSchema } from "@/lib/images/context";
-import { MAX_ATTACHMENT_BYTES } from "./limits";
+import { ABSOLUTE_MAX_FILE_SIZE_BYTES, uploadContextSchema } from "@/lib/images/context";
 
 const fileFields = z.object({
   filename: z
@@ -8,7 +7,8 @@ const fileFields = z.object({
     .min(1)
     .max(255)
     .refine((name) => !name.includes("/") && !name.includes("\\") && name !== "..", "Invalid file name"),
-  sizeBytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES),
+  // Absolute sanity ceiling only; the per-context limit is enforced in requestUpload.
+  sizeBytes: z.number().int().positive().max(ABSOLUTE_MAX_FILE_SIZE_BYTES),
   mimeType: z.string().min(3).max(127),
 });
 
@@ -34,5 +34,5 @@ export const pageIdSchema = z.object({
 
 export const linkToCommentSchema = z.object({
   commentId: z.string().uuid(),
-  attachmentIds: z.array(z.string().uuid()).min(1).max(10),
+  attachmentIds: z.array(z.string().uuid()).min(1).max(999),
 });

@@ -1,8 +1,10 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { comments as C } from "@/db/schema/comments";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { resolveUploadLimits } from "@/lib/images/context";
+import { getUploadLimits } from "@/lib/images/policy";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
 import { issueWorkspace } from "./shared";
 
@@ -21,6 +23,17 @@ export async function linkToComment(ctx: Ctx, commentId: string, attachmentIds: 
   // Anyone who may comment could otherwise re-parent somebody else's upload: the
   // caller must own the comment, own the files, and have finished uploading them.
   if (comment[0].authorId !== ctx.userId) throw new ForbiddenError("You can only attach files to your own comment");
+  // Per-comment file count (the comment-context limit).
+  const limits = await getUploadLimits("comment").catch(() => resolveUploadLimits("comment", null));
+  if (limits.maxFiles > 0) {
+    const [existing] = await db
+      .select({ value: count() })
+      .from(A)
+      .where(and(eq(A.commentId, commentId), isNull(A.deletedAt)));
+    if ((existing?.value ?? 0) + new Set(attachmentIds).size > limits.maxFiles) {
+      throw new ValidationError({ key: "tooManyFiles", values: { limit: limits.maxFiles } }, { files: "tooMany" });
+    }
+  }
   // An attachment has exactly one parent (schema check), so linking to a
   // comment moves it from the issue scope to the comment.
   const rows = await db
