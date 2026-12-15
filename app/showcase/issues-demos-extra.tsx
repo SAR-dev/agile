@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign } from "lucide-react";
+import { AtSign, CircleAlert, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -11,6 +11,10 @@ import { type CommentData, CommentItem } from "@/components/issues/comment-item"
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { MentionPopover } from "@/components/issues/mention-popover";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { EventLog } from "@/components/ui/event-log";
+import { Lozenge } from "@/components/ui/lozenge";
+import { SecretReveal } from "@/components/ui/secret-reveal";
 import type { UploadItem } from "@/components/uploads/upload-queue";
 import { UploadList } from "@/components/uploads/upload-queue";
 import { DEMO_PEOPLE } from "./demo-issue-data";
@@ -95,9 +99,120 @@ const demoEvents: ActivityEvent[] = [
   { id: "e3", actor: kenji, action: "attached", detail: "login-flow.png", at: "2 hours ago", kind: "attachment" },
 ];
 
+type PrBadgeState = "open" | "merged" | "checks-failed" | "closed" | "draft";
+
+/** PR/MR status badge: open, merged, checks failed (plus closed/draft) with icon + label, never color-only. */
+function PullRequestStatusBadge({ state }: { state: PrBadgeState }) {
+  const t = useTranslations("showcase.issuesExtra");
+  const meta: Record<PrBadgeState, { label: string; tone: "progress" | "done" | "danger" | "neutral"; Icon: LucideIcon }> = {
+    open: { label: t("prOpen"), tone: "progress", Icon: GitPullRequest },
+    merged: { label: t("prMerged"), tone: "done", Icon: GitMerge },
+    "checks-failed": { label: t("prChecksFailed"), tone: "danger", Icon: CircleAlert },
+    closed: { label: t("prClosed"), tone: "neutral", Icon: GitPullRequest },
+    draft: { label: t("prDraft"), tone: "neutral", Icon: GitPullRequest },
+  };
+  const { label, tone, Icon } = meta[state];
+  return (
+    <Lozenge tone={tone} className="shrink-0 gap-1">
+      <Icon className="size-3.5" aria-hidden="true" />
+      {label}
+    </Lozenge>
+  );
+}
+
+type DevEntry = {
+  id: string;
+  kind: "branch" | "pr" | "mr" | "commit";
+  label: string;
+  time: string;
+  prState?: PrBadgeState;
+};
+
+/** Branch / PR / MR / commit timeline extending the dev-link panel rows with a time rail. */
+function DevActivityTimeline({ entries }: { entries: DevEntry[] }) {
+  const t = useTranslations("showcase.issuesExtra");
+  const kindLabel: Record<DevEntry["kind"], string> = {
+    branch: t("devBranch"),
+    pr: t("devPr"),
+    mr: t("devMr"),
+    commit: t("devCommit"),
+  };
+  const KindIcon: Record<DevEntry["kind"], LucideIcon> = {
+    branch: GitBranch,
+    pr: GitPullRequest,
+    mr: GitPullRequest,
+    commit: GitCommitHorizontal,
+  };
+  return (
+    <ol className="flex flex-col" data-slot="dev-activity-timeline">
+      {entries.map((entry) => {
+        const Icon = KindIcon[entry.kind];
+        return (
+          <li key={entry.id} className="flex gap-2.5 py-1.5">
+            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary">
+              <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 text-sm">
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium">{kindLabel[entry.kind]}</span> <span className="text-muted-foreground">{entry.label}</span>
+                </span>
+                {entry.prState ? <PullRequestStatusBadge state={entry.prState} /> : null}
+              </span>
+            </span>
+            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">{entry.time}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Inbound git integration settings: webhook URL, show-once secret reveal, and the delivery log. */
+function GitIntegrationSettings() {
+  const t = useTranslations("showcase.issuesExtra");
+  const ts = useTranslations("sharedUi");
+  const webhookUrl = "https://agile.example.com/api/integrations/github";
+  return (
+    <div className="flex flex-col gap-3" data-slot="git-integration-settings">
+      <div>
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("gitWebhookUrl")}</p>
+        <div className="mt-1.5 flex min-w-0 items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted px-2.5 py-2 font-mono text-xs">
+            {webhookUrl}
+          </code>
+          <CopyButton value={webhookUrl} iconOnly />
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">{t("gitWebhookHint")}</p>
+      </div>
+      <SecretReveal value="whsec_demo_git_secret" onRotate={() => toast.success(t("gitRotated"))} />
+      <div>
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("gitDeliveryLog")}</p>
+        <EventLog
+          className="mt-1.5"
+          items={[
+            { id: "d1", title: ts("samples.eventCreated"), time: "12m", statusLabel: ts("samples.delivered"), tone: "success" },
+            {
+              id: "d2",
+              title: ts("samples.eventFailed"),
+              time: "1h",
+              statusLabel: ts("samples.failed"),
+              tone: "error",
+              detail: ts("samples.eventDetail"),
+              canRetry: true,
+            },
+          ]}
+          onRetry={() => toast.success(ts("samples.retrying"))}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** Remaining issue demos: discussion, history and attachments. */
 export function IssuesShowcaseExtra() {
   const t = useTranslations("showcase.issuesExtra");
+  const tsSamples = useTranslations("sharedUi");
   const [picked, setPicked] = React.useState<Attachment[]>([]);
   const [uploadItems, setUploadItems] = React.useState<UploadItem[]>(demoUploadItems);
   const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
@@ -212,6 +327,29 @@ export function IssuesShowcaseExtra() {
           <Button type="button" variant="secondary" size="sm" className="self-start" onClick={() => setLightboxIndex(0)}>
             {t("openPreview")}
           </Button>
+        </div>
+      </Section>
+      <Section title={t("sectionDevActivity")} nav={t("sectionDevActivityNav")}>
+        <div className="grid max-w-2xl gap-4 [&>*]:min-w-0">
+          <div className="rounded-lg border border-border bg-card px-3 py-1">
+            <DevActivityTimeline
+              entries={[
+                { id: "v1", kind: "branch", label: tsSamples("samples.branchName"), time: "2h" },
+                { id: "v2", kind: "pr", label: t("devPrTitle"), time: "1h", prState: "checks-failed" },
+                { id: "v3", kind: "mr", label: t("devMrTitle"), time: "1d", prState: "merged" },
+                { id: "v4", kind: "commit", label: t("devCommitMsg"), time: "1d" },
+                { id: "v5", kind: "pr", label: t("devPrTitle"), time: "2d", prState: "open" },
+              ]}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <PullRequestStatusBadge state="open" />
+            <PullRequestStatusBadge state="merged" />
+            <PullRequestStatusBadge state="checks-failed" />
+            <PullRequestStatusBadge state="closed" />
+            <PullRequestStatusBadge state="draft" />
+          </div>
+          <GitIntegrationSettings />
         </div>
       </Section>
     </>

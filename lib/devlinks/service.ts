@@ -40,9 +40,11 @@ export type UpsertDevLinkInput = {
   kind: DevLinkKind;
   externalId: string;
   issueKey: string;
-  title: string;
+  /** Optional on updates: omit (or blank) to keep the existing title. */
+  title?: string;
   url?: string | null;
-  state?: DevLinkState;
+  /** Null/omitted on updates keeps the existing state (detail-only updates, e.g. checks failed); creates default to "unknown". */
+  state?: DevLinkState | null;
   detail?: Record<string, unknown> | null;
   /** User the event is attributed to (endpoint creator for inbound, null for pure system posts). */
   actorId?: string | null;
@@ -85,6 +87,7 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
 
   const stamp = now();
   const state: DevLinkState = input.state ?? "unknown";
+  const incomingTitle = input.title?.trim() ? input.title : null;
   return db.transaction(async (tx) => {
     const findExisting = async () => {
       // FOR UPDATE so the merge below reads a row no concurrent delivery
@@ -110,7 +113,7 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
           provider: input.provider,
           kind: input.kind,
           externalId: input.externalId,
-          title: input.title,
+          title: incomingTitle ?? input.externalId,
           url: input.url ?? null,
           state,
           detail: input.detail ?? null,
@@ -140,14 +143,21 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
       existing = await findExisting();
       if (!existing) return null;
     }
-    const changed = existing.state !== state || existing.title !== input.title || (existing.url ?? null) !== (input.url ?? null);
+    const nextState: DevLinkState = input.state ?? (existing.state as DevLinkState);
+    const nextTitle = incomingTitle ?? existing.title;
+    const nextDetail = input.detail ? { ...(existing.detail ?? {}), ...input.detail } : existing.detail;
+    const changed =
+      existing.state !== nextState ||
+      existing.title !== nextTitle ||
+      (existing.url ?? null) !== (input.url ?? null) ||
+      JSON.stringify(existing.detail ?? null) !== JSON.stringify(nextDetail ?? null);
     const [updated] = await tx
       .update(DL)
       .set({
-        title: input.title,
+        title: nextTitle,
         url: input.url ?? existing.url,
-        state,
-        detail: input.detail ? { ...(existing.detail ?? {}), ...input.detail } : existing.detail,
+        state: nextState,
+        detail: nextDetail,
         lastSeenAt: stamp,
         updatedAt: stamp,
       })
@@ -163,9 +173,9 @@ export async function upsertDevLink(input: UpsertDevLinkInput): Promise<{ link: 
           provider: input.provider,
           kind: input.kind,
           externalId: input.externalId,
-          title: input.title,
+          title: nextTitle,
           fromState: existing.state,
-          toState: state,
+          toState: nextState,
           url: input.url ?? existing.url,
         },
       });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 import { type ActionRow, ConditionBuilder, type ConditionRow } from "@/components/automations/condition-builder";
@@ -22,14 +23,94 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { type FieldMappingRow, FieldMappingTable } from "@/components/ui/field-mapping-table";
 import { Label } from "@/components/ui/label";
-import type { MonthCalendarDay } from "@/components/ui/month-calendar";
+import { MonthCalendar } from "@/components/ui/month-calendar";
 import { SetDiff } from "@/components/ui/set-diff";
 import type { SetupStep } from "@/components/ui/setup-checklist";
 import { type Transition, TransitionMatrix } from "@/components/ui/transition-matrix";
 import { VerificationBadge } from "@/components/wiki/verification-badge";
 import { diffIssueSets } from "@/lib/issue-diff";
 import { toISODate } from "@/lib/schedule";
+import { type CalendarSpanIssue, expandCalendarDays, filterCalendarDays } from "./calendar-model";
 import { Section } from "./section";
+
+type CalendarFilter = "all" | "todo" | "doing" | "done";
+
+/** Month navigation (prev/today/next) plus status-category filter chips for the calendar demo. */
+function CalendarToolbar({
+  month,
+  filter,
+  onMonthChange,
+  onFilterChange,
+  labelFor,
+}: {
+  month: Date;
+  filter: CalendarFilter;
+  onMonthChange: (month: Date) => void;
+  onFilterChange: (filter: CalendarFilter) => void;
+  labelFor: (filter: CalendarFilter) => string;
+}) {
+  const tc = useTranslations("common");
+  const t = useTranslations("sharedUi");
+  const locale = useLocale();
+  const shift = (delta: number) => onMonthChange(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + delta, 1)));
+  const today = () => {
+    const n = new Date();
+    onMonthChange(new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1)));
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-slot="calendar-toolbar">
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("previousMonth")} onClick={() => shift(-1)}>
+        <ChevronLeft className="size-4" />
+      </Button>
+      <span className="min-w-32 text-center text-sm font-semibold" aria-live="polite">
+        {new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(month)}
+      </span>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={tc("nextMonth")} onClick={() => shift(1)}>
+        <ChevronRight className="size-4" />
+      </Button>
+      <Button type="button" variant="secondary" size="sm" onClick={today}>
+        {t("calendar.today")}
+      </Button>
+      <span className="flex-1" />
+      <fieldset className="m-0 flex flex-wrap gap-1 border-0 p-0">
+        <legend className="sr-only">{t("showcase.calendarTitle")}</legend>
+        {(["all", "todo", "doing", "done"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={filter === value}
+            onClick={() => onFilterChange(value)}
+            className={
+              filter === value
+                ? "rounded-full bg-primary-subtle px-2.5 py-1 text-xs font-medium text-primary-strong outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                : "rounded-full px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+            }
+          >
+            {labelFor(value)}
+          </button>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
+
+/** Start-to-due span chip built on `IssueChip`: full chip on the start day, continuation bar after. */
+function CalendarIssueChip({ issue, spanLabel }: { issue: CalendarSpanIssue; spanLabel?: string }) {
+  return (
+    <span className="inline-flex flex-col gap-0.5">
+      <IssueChip
+        projectKey={issue.projectKey}
+        number={issue.number}
+        title={issue.label}
+        category={issue.category}
+        statusName={issue.statusName}
+      />
+      <span className="pl-1 font-mono text-[11px] text-muted-foreground">
+        {spanLabel ?? (issue.endDate && issue.endDate !== issue.startDate ? `${issue.startDate} → ${issue.endDate}` : issue.startDate)}
+      </span>
+    </span>
+  );
+}
 
 /** Shared UI kit demos, part 2: checklist/mapping, transitions/conditions, diff/verification/dev. */
 export default function SharedUiShowcase2() {
@@ -77,22 +158,62 @@ export default function SharedUiShowcase2() {
     { id: "s5", label: t("showcase.stepWiki"), done: false },
   ]);
 
-  const now = new Date();
-  const [_calMonth, _setCalMonth] = React.useState(() => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)));
-  const day = (d: number) => toISODate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), d)));
-  const _calendarDays: MonthCalendarDay[] = [
-    { date: day(3), entries: [{ id: "d1", label: t("samples.issueOne"), projectKey: "ENG", number: 42 }] },
+  const [calMonth, setCalMonth] = React.useState(() => {
+    const n = new Date();
+    return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 1));
+  });
+  const [calFilter, setCalFilter] = React.useState<CalendarFilter>("all");
+  const calDay = React.useCallback(
+    (d: number) => toISODate(new Date(Date.UTC(calMonth.getUTCFullYear(), calMonth.getUTCMonth(), d))),
+    [calMonth],
+  );
+  const calIssues: CalendarSpanIssue[] = [
     {
-      date: day(10),
-      entries: [
-        { id: "d2", label: t("samples.issueOne"), projectKey: "ENG", number: 42 },
-        { id: "d3", label: t("samples.issueTwo"), projectKey: "ENG", number: 43 },
-        { id: "d4", label: t("samples.issueThree"), projectKey: "ENG", number: 44 },
-        { id: "d5", label: t("samples.issueThree"), projectKey: "ENG", number: 45 },
-      ],
+      id: "ENG-42",
+      label: t("samples.issueOne"),
+      projectKey: "ENG",
+      number: 42,
+      category: "doing",
+      statusName: te("issueStatus.in_progress"),
+      startDate: calDay(3),
+      endDate: calDay(6),
     },
-    { date: day(21), entries: [{ id: "d6", label: t("samples.issueThree"), projectKey: "ENG", number: 44 }] },
+    {
+      id: "ENG-43",
+      label: t("samples.issueTwo"),
+      projectKey: "ENG",
+      number: 43,
+      category: "todo",
+      statusName: te("issueStatus.todo"),
+      startDate: calDay(10),
+    },
+    {
+      id: "ENG-44",
+      label: t("samples.issueThree"),
+      projectKey: "ENG",
+      number: 44,
+      category: "todo",
+      statusName: te("issueStatus.todo"),
+      startDate: calDay(10),
+      endDate: calDay(12),
+    },
+    {
+      id: "ENG-45",
+      label: t("samples.issueThree"),
+      projectKey: "ENG",
+      number: 45,
+      category: "doing",
+      statusName: te("issueStatus.in_progress"),
+      startDate: calDay(10),
+    },
   ];
+  const calDays = filterCalendarDays(
+    expandCalendarDays(calIssues, {
+      from: calDay(1),
+      to: toISODate(new Date(Date.UTC(calMonth.getUTCFullYear(), calMonth.getUTCMonth() + 1, 0))),
+    }),
+    calFilter === "all" ? null : calFilter,
+  );
 
   const before = [
     { id: "1", title: t("samples.issueOne"), status: "todo" },
@@ -328,6 +449,39 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
+      <Section title={t("showcase.calendarTitle")} nav={t("showcase.calendarNav")}>
+        <div className="flex max-w-3xl flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{t("showcase.calendarBody")}</p>
+          <CalendarToolbar
+            month={calMonth}
+            filter={calFilter}
+            onMonthChange={setCalMonth}
+            onFilterChange={setCalFilter}
+            labelFor={(value) =>
+              value === "all" ? t("showcase.calendarFilterAll") : te(value === "doing" ? "issueStatus.in_progress" : `issueStatus.${value}`)
+            }
+          />
+          <MonthCalendar
+            month={calMonth}
+            days={calDays}
+            hideToolbar
+            maxChipsPerDay={2}
+            onMonthChange={setCalMonth}
+            onSelectEntry={(id) => toast.success(t("showcase.calendarOpened", { id }))}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <CalendarIssueChip
+              issue={calIssues[0] as CalendarSpanIssue}
+              spanLabel={t("showcase.calendarSpan", { start: calDay(3), end: calDay(6) })}
+            />
+            <CalendarIssueChip
+              issue={calIssues[1] as CalendarSpanIssue}
+              spanLabel={t("showcase.calendarSingleDay", { date: calDay(10) })}
+            />
+          </div>
+        </div>
+      </Section>
+
       <Section title={t("showcase.diffVerificationDev")} nav={t("showcase.diffVerificationDevNav")}>
         <div className="grid grid-cols-1 max-w-3xl gap-4">
           <SetDiff added={diff.added.map(toEntry)} removed={diff.removed.map(toEntry)} changed={diff.changed.map(toEntry)} />
@@ -345,7 +499,7 @@ export default function SharedUiShowcase2() {
                 id: "l2",
                 kind: "pr",
                 label: t("samples.prTitle"),
-                stateLabel: te("issueStatus.in_progress"),
+                stateLabel: ti("devState.open"),
                 stateTone: "progress",
                 time: "2h",
               },
@@ -358,9 +512,7 @@ export default function SharedUiShowcase2() {
             <DevelopmentPanel loading />
             <DevelopmentPanel error={t("dev.error")} onRetry={() => undefined} />
           </div>
-          <DevLinkItem
-            link={{ id: "l5", kind: "mr", label: t("samples.longEventTitle"), stateLabel: te("issueStatus.todo"), time: "1d" }}
-          />
+          <DevLinkItem link={{ id: "l5", kind: "mr", label: t("samples.longEventTitle"), stateLabel: ti("devState.draft"), time: "1d" }} />
         </div>
       </Section>
     </>

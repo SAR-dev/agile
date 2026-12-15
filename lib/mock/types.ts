@@ -193,6 +193,8 @@ export interface Issue {
   createdAt: string;
   updatedAt: string;
   description: string;
+  /** Highlight parts for the search snippet, mirroring `IssueHit.snippetParts`. */
+  snippetParts?: { text: string; highlight: boolean; offset: number }[];
   blocked?: boolean;
   childDone: number;
   childTotal: number;
@@ -445,6 +447,8 @@ export interface WikiPage {
   parentId?: string;
   path: string;
   snippet: string;
+  /** Highlight parts for `snippet`, mirroring `PageHit.snippetParts` in lib/search/service. */
+  snippetParts?: { text: string; highlight: boolean; offset: number }[];
   content: string;
   lastEditor: Person;
   updatedAt: string;

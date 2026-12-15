@@ -17,6 +17,7 @@ import { typesByKey } from "@/lib/workspaces/issue-types";
 import type { StatusCategory } from "@/lib/workspaces/statuses";
 import { parsedConditions } from "./conditions";
 import { parseSearchQuery } from "./query";
+import { highlightTerms, type SnippetPart, snippetPartsOf } from "./snippet";
 
 /** URL-driven filters shared by the search page and the command palette. */
 export type SearchFilters = {
@@ -60,6 +61,8 @@ export type IssueHit = {
   assignee: { id: string; name: string } | null;
   projectName: string;
   snippet: string;
+  /** Highlight segmentation of `snippet` for the query's free-text terms (plain text parts). */
+  snippetParts: SnippetPart[];
   updatedAt: Date;
 };
 
@@ -71,6 +74,7 @@ export type PageHit = {
   /** Ancestor titles joined with ` / `; empty for a top-level page. */
   path: string;
   snippet: string;
+  snippetParts: SnippetPart[];
   editor: string | null;
   updatedAt: Date;
   /** Verification freshness (C1), rendered as a badge in search results. */
@@ -336,35 +340,44 @@ export async function globalSearch(
   const nextIssueCursor =
     effectiveSort && issueRows.length > issueLimit && lastIssueRow ? encodeIssueCursor(cursorFromRow(effectiveSort, lastIssueRow)) : null;
 
+  const terms = highlightTerms(text);
   return {
-    issues: pageIssueRows.map((row) => ({
-      id: row.id,
-      projectKey: row.projectKey,
-      number: row.number,
-      key: formatIssueKey(row.projectKey, row.number),
-      title: row.title,
-      status: row.status,
-      statusName: row.statusName,
-      category: row.category,
-      type: row.type,
-      typeName: row.typeName,
-      typeColor: row.typeColor,
-      assignee: row.assigneeId && row.assigneeName ? { id: row.assigneeId, name: row.assigneeName } : null,
-      projectName: row.projectName,
-      snippet: snippetOf(row.descriptionText, text),
-      updatedAt: row.updatedAt,
-    })),
-    pages: pageRows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      spaceKey: row.spaceKey,
-      spaceName: row.spaceName,
-      path: paths.get(row.id) ?? "",
-      snippet: snippetOf(row.contentText, q),
-      editor: row.editorName,
-      updatedAt: row.updatedAt,
-      verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),
-    })),
+    issues: pageIssueRows.map((row) => {
+      const snippet = snippetOf(row.descriptionText, text);
+      return {
+        id: row.id,
+        projectKey: row.projectKey,
+        number: row.number,
+        key: formatIssueKey(row.projectKey, row.number),
+        title: row.title,
+        status: row.status,
+        statusName: row.statusName,
+        category: row.category,
+        type: row.type,
+        typeName: row.typeName,
+        typeColor: row.typeColor,
+        assignee: row.assigneeId && row.assigneeName ? { id: row.assigneeId, name: row.assigneeName } : null,
+        projectName: row.projectName,
+        snippet,
+        snippetParts: snippetPartsOf(snippet, terms),
+        updatedAt: row.updatedAt,
+      };
+    }),
+    pages: pageRows.map((row) => {
+      const snippet = snippetOf(row.contentText, q);
+      return {
+        id: row.id,
+        title: row.title,
+        spaceKey: row.spaceKey,
+        spaceName: row.spaceName,
+        path: paths.get(row.id) ?? "",
+        snippet,
+        snippetParts: snippetPartsOf(snippet, terms),
+        editor: row.editorName,
+        updatedAt: row.updatedAt,
+        verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),
+      };
+    }),
     issueTotal: issueCountRows[0]?.value ?? 0,
     pageTotal: pageCountRows[0]?.value ?? 0,
     nextIssueCursor,

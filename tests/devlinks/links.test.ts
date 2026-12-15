@@ -91,6 +91,40 @@ describe("dev links (G1)", () => {
     expect(listed[0]).toMatchObject({ state: "merged", title: "Paste support" });
   });
 
+  it("detail-only upserts (checks failed) preserve state and title", async () => {
+    const s = await setup();
+    const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });
+    await upsertDevLink({ ...prInput(s.workspace.id, issue.key), actorId: s.owner.id });
+
+    const failed = await upsertDevLink({
+      ...prInput(s.workspace.id, issue.key),
+      actorId: s.owner.id,
+      state: null,
+      title: "",
+      detail: { checks: "failed" },
+    });
+    expect(failed).toMatchObject({ created: false, changed: true });
+    expect(failed?.link).toMatchObject({ state: "open", title: "Paste support" });
+    expect(failed?.link.detail).toMatchObject({ checks: "failed" });
+
+    // Redelivery of the same detail is not a change.
+    const again = await upsertDevLink({
+      ...prInput(s.workspace.id, issue.key),
+      state: null,
+      detail: { checks: "failed" },
+    });
+    expect(again).toMatchObject({ created: false, changed: false });
+
+    // A fresh PR event clears the stale failure via an explicit pending detail.
+    const fresh = await upsertDevLink({
+      ...prInput(s.workspace.id, issue.key),
+      state: "open",
+      detail: { checks: "pending" },
+    });
+    expect(fresh).toMatchObject({ created: false, changed: true });
+    expect(fresh?.link.detail).toMatchObject({ checks: "pending" });
+  });
+
   it("ignores unknown keys and cross-workspace collisions", async () => {
     const s = await setup();
     const issue = await create(s.ownerCtx, s.workspace.id, { projectKey: "ENG", title: "Target", type: "task" });

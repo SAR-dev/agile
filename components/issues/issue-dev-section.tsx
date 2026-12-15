@@ -25,19 +25,27 @@ function detailOf(link: DevLinkView): string | undefined {
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
+/** A PR/MR whose latest checks failed: derived from detail, since link state stays open/merged. */
+export function checksFailedOf(link: DevLinkView): boolean {
+  return (link.kind === "pr" || link.kind === "mr") && link.detail?.checks === "failed";
+}
+
 /** Development panel section (G4): linked branches/PRs/commits for this issue. */
 export function IssueDevSection({ links }: { links: DevLinkView[] }) {
   const t = useTranslations("issues");
   const locale = useLocale();
-  const panelLinks: PanelLink[] = links.map((link) => ({
-    id: link.id,
-    kind: link.kind,
-    label: link.title,
-    detail: detailOf(link),
-    stateLabel: t(`devState.${link.state}` as "devState.open"),
-    stateTone: STATE_TONE[link.state],
-    href: link.url ?? undefined,
-    time: formatDateTime(link.lastSeenAt, locale),
-  }));
+  const panelLinks: PanelLink[] = links.map((link) => {
+    const checksFailed = checksFailedOf(link);
+    return {
+      id: link.id,
+      kind: link.kind,
+      label: link.title,
+      detail: detailOf(link),
+      stateLabel: checksFailed ? t("devState.checksFailed") : t(`devState.${link.state}` as "devState.open"),
+      stateTone: checksFailed ? "danger" : STATE_TONE[link.state],
+      href: link.url ?? undefined,
+      time: formatDateTime(link.lastSeenAt, locale),
+    };
+  });
   return <DevelopmentPanel links={panelLinks} />;
 }

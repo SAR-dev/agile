@@ -42,6 +42,7 @@ export type SearchPageResult = {
     key: string;
     title: string;
     snippet: string;
+    snippetParts: import("@/lib/search/snippet").SnippetPart[];
     status: string;
     statusName: string;
     category: import("@/lib/workspaces/statuses").StatusCategory;
@@ -73,6 +74,7 @@ export async function searchIssuesPageAction(input: unknown): Promise<ActionResu
         key: issue.key,
         title: issue.title,
         snippet: issue.snippet,
+        snippetParts: issue.snippetParts,
         status: issue.status,
         statusName: issue.statusName,
         category: issue.category,

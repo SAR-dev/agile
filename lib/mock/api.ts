@@ -88,6 +88,7 @@ export { formatDate, formatDateTime } from "@/lib/format/date";
 export type { Comment, CommentPage, CommentRepliesPage, Issue, Person, Project, Space, WikiPage, Workspace } from "@/lib/mock/types";
 export { parseIssueKey } from "@/lib/utils";
 
+import { highlightTerms, snippetPartsOf } from "@/lib/search/snippet";
 import { parseIssueKey } from "@/lib/utils";
 
 function byWorkspace<T extends { workspaceId: string }>(items: T[], workspaceId: string) {
@@ -450,7 +451,13 @@ export const mockApi = {
     const pages = needle
       ? byWorkspace(PAGES, workspaceId).filter((page) => `${page.title} ${page.snippet}`.toLowerCase().includes(needle))
       : byWorkspace(PAGES, workspaceId);
-    return { issues, pages, issueTotal: issues.length, pageTotal: pages.length };
+    const terms = highlightTerms(q.trim());
+    return {
+      issues: issues.map((issue) => ({ ...issue, snippetParts: snippetPartsOf(issue.description, terms) })),
+      pages: pages.map((page) => ({ ...page, snippetParts: snippetPartsOf(page.snippet, terms) })),
+      issueTotal: issues.length,
+      pageTotal: pages.length,
+    };
   },
 };
 
