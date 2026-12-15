@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { getVersionAction, restoreVersionAction } from "@/app/actions/wiki-pages";
+import { getVersionAction, publishDraftAction, restoreVersionAction } from "@/app/actions/wiki-pages";
 import { PageHeader } from "@/components/shell/page-header";
 import {
   AlertDialog,
@@ -18,6 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -47,6 +48,7 @@ type HistoryClientProps = {
   initialVersionId?: string;
   currentContentJson: Record<string, unknown> | null;
   versions: HistoryVersion[];
+  drafts?: { authorId: string; author: string; title: string | null; updatedAt: string }[];
 };
 
 export function HistoryClient({
@@ -59,6 +61,7 @@ export function HistoryClient({
   initialVersionId,
   currentContentJson,
   versions,
+  drafts = [],
 }: HistoryClientProps) {
   const router = useRouter();
   const t = useTranslations("wikiPage");
@@ -72,6 +75,8 @@ export function HistoryClient({
     return linked?.id ?? versions[1]?.id ?? versions[0]?.id ?? "";
   });
   const [restoreNumber, setRestoreNumber] = React.useState<number | null>(null);
+  const [publishDraftTarget, setPublishDraftTarget] = React.useState<{ authorId: string; author: string } | null>(null);
+  const [publishingDraft, setPublishingDraft] = React.useState(false);
   const [restoring, setRestoring] = React.useState(false);
   const [selectedText, setSelectedText] = React.useState<string | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -100,6 +105,25 @@ export function HistoryClient({
     })();
   }, [selected, workspaceId, spaceKey, pageId, t, retryNonce]);
 
+  const publishDraft = async () => {
+    if (!publishDraftTarget || publishingDraft) return;
+    setPublishingDraft(true);
+    try {
+      const result = await publishDraftAction({ workspaceId, spaceKey, pageId, authorId: publishDraftTarget.authorId });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      setPublishDraftTarget(null);
+      toast.success(result.data.conflict ? t("draftMergedConflict") : t("draftPublished", { version: result.data.versionNumber }));
+      router.refresh();
+    } catch {
+      toast.error(terr("unexpected"));
+    } finally {
+      setPublishingDraft(false);
+    }
+  };
+
   const restore = async () => {
     if (restoreNumber === null || restoring) return;
     setRestoring(true);
@@ -127,6 +151,11 @@ export function HistoryClient({
               </Link>
             </Button>
             <CopyButton value={`${base}/${pageId}/history${selected ? `?v=${selected.id}` : ""}`} label={t("copyLinkToVersion")} />
+            {canEdit && versions[1] ? (
+              <Button type="button" variant="secondary" onClick={() => setRestoreNumber(versions[1].versionNumber)}>
+                <RotateCcw className="size-4" /> {t("rollback")}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -169,6 +198,58 @@ export function HistoryClient({
       ) : (
         <EmptyState title={t("noVersions")} />
       )}
+
+      {canEdit && drafts.length > 0 ? (
+        <section aria-labelledby="page-drafts-title" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+          <h2 id="page-drafts-title" className="text-base font-semibold">
+            {t("drafts")}
+          </h2>
+          <ul className="flex flex-col divide-y divide-border">
+            {drafts.map((draft) => (
+              <li key={draft.authorId} className="flex items-center gap-3 py-2">
+                <UserAvatar id={draft.authorId} name={draft.author} className="size-6 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{draft.title || draft.author}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {draft.author} · {draft.updatedAt}
+                  </span>
+                </span>
+                <Button type="button" size="sm" variant="secondary" onClick={() => setPublishDraftTarget(draft)}>
+                  {t("publishDraft")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <AlertDialog
+        open={publishDraftTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && publishingDraft) return;
+          if (!open) setPublishDraftTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("publishDraftTitle", { author: publishDraftTarget?.author ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("publishDraftBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={publishingDraft}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={publishingDraft}
+              aria-busy={publishingDraft || undefined}
+              onClick={(event) => {
+                event.preventDefault();
+                void publishDraft();
+              }}
+            >
+              {t("publishDraft")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={restoreNumber !== null}

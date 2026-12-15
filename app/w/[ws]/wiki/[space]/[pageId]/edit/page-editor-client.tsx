@@ -113,6 +113,9 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const [savingTemplate, setSavingTemplate] = React.useState(false);
   const [versionMessage, setVersionMessage] = React.useState("");
   const editorRef = React.useRef<Editor | null>(null);
+  // My pre-merge document, kept so the banner's Overwrite republishes MY
+  // version wholesale instead of the merged doc the refresh loaded.
+  const preMergeDocRef = React.useRef<EditorJson | null>(null);
   const titleAreaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const timer = React.useRef<number | undefined>(undefined);
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
@@ -212,6 +215,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         contentJson: plainEditorJson(current),
         message: versionMessage.trim() || null,
         baseVersionId: props.baseVersionId,
+        force: overwrite,
       });
       if (!result.ok) {
         // Keep the dialog and the typed version message so the user can retry.
@@ -222,6 +226,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
       window.clearTimeout(timer.current);
       setSaveState("saved");
       if (result.data.conflict && !overwrite) {
+        preMergeDocRef.current = plainEditorJson(current);
         setPublishing(false);
         setPublishOpen(false);
         // Keep the message: an overwrite retry from the banner reuses it.
@@ -230,6 +235,7 @@ export function PageEditorClient(props: PageEditorClientProps) {
         router.refresh();
         return;
       }
+      preMergeDocRef.current = null;
       setPublishOpen(false);
       setVersionMessage("");
       setConflict(false);
@@ -395,7 +401,11 @@ export function PageEditorClient(props: PageEditorClientProps) {
                 toast.error(tc("copyFailed"));
               }
             }}
-            onOverwrite={() => void publish(true)}
+            onOverwrite={() => {
+              const stash = preMergeDocRef.current;
+              if (stash) editorRef.current?.commands.setContent(stash, { emitUpdate: false });
+              void publish(true);
+            }}
           />
         ) : null}
 

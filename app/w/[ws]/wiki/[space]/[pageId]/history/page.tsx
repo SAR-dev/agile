@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { formatDateTime } from "@/lib/format/date";
 import { getCtx } from "@/lib/permissions/ctx";
+import { listDrafts } from "@/lib/wiki/drafts";
 import { getPage } from "@/lib/wiki/read-model";
 import { getSpace } from "@/lib/wiki/spaces";
 import type { VersionView } from "@/lib/wiki/types";
@@ -43,6 +44,13 @@ export default async function WikiPageHistory({
     current: index === 0,
   }));
 
+  const drafts = page.canEdit
+    ? (await listDrafts(ctx, workspace.id, space.key, page.id).catch(() => [])).map((draft) => ({
+        ...draft,
+        updatedAt: formatDateTime(draft.updatedAt, locale),
+      }))
+    : [];
+
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, nav("wiki"), space.name, page.title, t("history")]} />
@@ -56,6 +64,7 @@ export default async function WikiPageHistory({
         initialVersionId={versionParam ?? undefined}
         currentContentJson={page.contentJson}
         versions={history}
+        drafts={drafts}
       />
     </>
   );
