@@ -192,7 +192,7 @@ export function GanttShowcase() {
   };
 
   return (
-    <Section title={t("ganttTitle")} nav={t("ganttNav")}>
+    <Section title={t("ganttTitle")} nav={t("ganttNav")} group="board">
       <div className="flex flex-col gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">{t("ganttHint")}</p>
         <div className="flex flex-wrap items-center gap-2">

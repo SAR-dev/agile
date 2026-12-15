@@ -235,7 +235,7 @@ export default function SharedUiShowcase2() {
 
   return (
     <>
-      <Section title={t("showcase.checklistMapping")}>
+      <Section title={t("showcase.checklistMapping")} group="workflow">
         <div className="grid grid-cols-1 max-w-xl gap-4">
           <Checklist
             items={checklist}
@@ -275,7 +275,7 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
-      <Section title={t("showcase.transitionCondition")} nav={t("showcase.transitionConditionNav")}>
+      <Section title={t("showcase.transitionCondition")} nav={t("showcase.transitionConditionNav")} group="workflow">
         <div className="grid grid-cols-1 max-w-2xl gap-4">
           <TransitionMatrix
             statuses={statuses}
@@ -315,7 +315,7 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
-      <Section title={t("showcase.blockedTransitionTitle")} nav={t("showcase.blockedTransitionTitle")}>
+      <Section title={t("showcase.blockedTransitionTitle")} nav={t("showcase.blockedTransitionTitle")} group="workflow">
         <div className="flex max-w-2xl flex-col gap-3">
           <p className="text-sm text-muted-foreground">{t("showcase.blockedTransitionBody")}</p>
           <div className="flex flex-wrap gap-2">
@@ -374,7 +374,7 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
-      <Section title={t("showcase.workflowRulesTitle")} nav={t("showcase.workflowRulesTitle")}>
+      <Section title={t("showcase.workflowRulesTitle")} nav={t("showcase.workflowRulesTitle")} group="workflow">
         <div className="grid grid-cols-1 max-w-2xl gap-4">
           <fieldset className="m-0 flex flex-wrap items-center gap-1 border-0 p-0">
             <legend className="sr-only">{t("showcase.workflowRulesTitle")}</legend>
@@ -449,7 +449,7 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
-      <Section title={t("showcase.calendarTitle")} nav={t("showcase.calendarNav")}>
+      <Section title={t("showcase.calendarTitle")} nav={t("showcase.calendarNav")} group="board">
         <div className="flex max-w-3xl flex-col gap-3">
           <p className="text-sm text-muted-foreground">{t("showcase.calendarBody")}</p>
           <CalendarToolbar
@@ -482,7 +482,7 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
-      <Section title={t("showcase.diffVerificationDev")} nav={t("showcase.diffVerificationDevNav")}>
+      <Section title={t("showcase.diffVerificationDev")} nav={t("showcase.diffVerificationDevNav")} group="workflow">
         <div className="grid grid-cols-1 max-w-3xl gap-4">
           <SetDiff added={diff.added.map(toEntry)} removed={diff.removed.map(toEntry)} changed={diff.changed.map(toEntry)} />
           <SetDiff added={[]} removed={[]} changed={[]} />

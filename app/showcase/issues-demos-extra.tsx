@@ -250,7 +250,7 @@ export function IssuesShowcaseExtra() {
 
   return (
     <>
-      <Section title={t("sectionComments")}>
+      <Section title={t("sectionComments")} group="issues">
         <div className="max-w-2xl">
           <CommentComposer
             onSubmit={(body) => toast.success(t("commentAdded"), { description: body.slice(0, 60) })}
@@ -275,13 +275,13 @@ export function IssuesShowcaseExtra() {
           </MentionPopover>
         </div>
       </Section>
-      <Section title={t("sectionActivity")}>
+      <Section title={t("sectionActivity")} group="issues">
         <div className="max-w-2xl">
           <ActivityLogItem event={demoEvents[0]} />
           <ActivityLog events={demoEvents} />
         </div>
       </Section>
-      <Section title={t("sectionAttachments")}>
+      <Section title={t("sectionAttachments")} group="issues">
         <div className="flex max-w-2xl flex-col gap-3">
           <AttachmentDropzone onFiles={addFiles} />
           <p className="text-xs text-muted-foreground">{t("pickHint")}</p>
@@ -329,7 +329,7 @@ export function IssuesShowcaseExtra() {
           </Button>
         </div>
       </Section>
-      <Section title={t("sectionDevActivity")} nav={t("sectionDevActivityNav")}>
+      <Section title={t("sectionDevActivity")} nav={t("sectionDevActivityNav")} group="issues">
         <div className="grid max-w-2xl gap-4 [&>*]:min-w-0">
           <div className="rounded-lg border border-border bg-card px-3 py-1">
             <DevActivityTimeline

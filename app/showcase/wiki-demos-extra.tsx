@@ -58,7 +58,7 @@ export function WikiDemosExtra() {
 
   return (
     <>
-      <Section title={t("sectionDraftConflicts")}>
+      <Section title={t("sectionDraftConflicts")} group="wiki">
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-3">
           <DraftSavedIndicator state="saved" savedAt="10:42" />
           <DraftSavedIndicator state="saving" />
@@ -73,7 +73,7 @@ export function WikiDemosExtra() {
         />
       </Section>
 
-      <Section title={t("sectionTemplatePicker")}>
+      <Section title={t("sectionTemplatePicker")} group="wiki">
         <TemplatePicker
           templates={TEMPLATES}
           selectedId={selectedTemplate}
@@ -84,7 +84,7 @@ export function WikiDemosExtra() {
         />
       </Section>
 
-      <Section title={t("sectionVersions")}>
+      <Section title={t("sectionVersions")} group="wiki">
         <VersionList
           versions={VERSIONS}
           onRestore={(id) => toast.success(t("restored", { id }))}
@@ -93,7 +93,7 @@ export function WikiDemosExtra() {
         <DiffViewer before={BEFORE} after={AFTER} title={t("diffTitle")} />
       </Section>
 
-      <Section title={t("sectionSpaceAccess")}>
+      <Section title={t("sectionSpaceAccess")} group="wiki">
         <SpaceAccessTable
           members={members}
           onChange={(id: string, role: AccessRole) => {

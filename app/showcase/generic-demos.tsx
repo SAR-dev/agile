@@ -166,7 +166,7 @@ export default function GenericShowcase() {
 
   return (
     <>
-      <Section title={t("alertsConfirm")}>
+      <Section title={t("alertsConfirm")} group="foundations">
         <div className="grid max-w-2xl gap-2">
           <Alert>
             <Info />
@@ -202,7 +202,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("switchesToggles")} nav={t("switchesTogglesNav")}>
+      <Section title={t("switchesToggles")} nav={t("switchesTogglesNav")} group="foundations">
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-2 text-sm">
             <Switch aria-label={t("notifications")} checked={switchOn} onCheckedChange={setSwitchOn} /> {t("notifications")}
@@ -218,7 +218,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("cursors")} nav={t("cursorsNav")}>
+      <Section title={t("cursors")} nav={t("cursorsNav")} group="foundations">
         <div className="flex flex-wrap items-center gap-3">
           <Button>{t("save")}</Button>
           <Button disabled>{t("save")}</Button>
@@ -227,7 +227,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("charts")}>
+      <Section title={t("charts")} group="foundations">
         <div className="grid gap-4 md:grid-cols-2">
           <LineChartCard
             data={chartData}
@@ -240,7 +240,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("copyPagingSteps")} nav={t("copyPagingStepsNav")}>
+      <Section title={t("copyPagingSteps")} nav={t("copyPagingStepsNav")} group="foundations">
         <div className="flex max-w-md flex-col gap-4">
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{t("copyExample")}</span>
@@ -273,7 +273,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("commandPalette")}>
+      <Section title={t("commandPalette")} group="foundations">
         <MountWhenVisible className="h-56 max-w-md">
           <Command className="h-full rounded-xl border border-border">
             <CommandInput placeholder={t("commandPlaceholder")} />
@@ -296,7 +296,7 @@ export default function GenericShowcase() {
         </MountWhenVisible>
       </Section>
 
-      <Section title={t("semanticTitle")} nav={t("semanticNav")}>
+      <Section title={t("semanticTitle")} nav={t("semanticNav")} group="misc">
         <div className="grid max-w-2xl gap-4">
           <ExpandedQueryChips
             terms={expandedTerms}

@@ -137,11 +137,11 @@ export default function WikiShowcase() {
 
   return (
     <>
-      <Section title={t("sectionTree")}>
+      <Section title={t("sectionTree")} group="wiki">
         <TreeDemo />
       </Section>
 
-      <Section title={t("sectionSpacesPages")}>
+      <Section title={t("sectionSpacesPages")} group="wiki">
         <div className="grid gap-3 sm:grid-cols-2">
           <SpaceCard
             name="Product"
@@ -176,7 +176,7 @@ export default function WikiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionEditor")}>
+      <Section title={t("sectionEditor")} group="wiki">
         <EditorShell content={EDITOR_CONTENT} onReady={setEditor} onChange={() => undefined} />
         <EditorNodes editor={editor} />
         <PageEditor
@@ -194,7 +194,7 @@ export default function WikiShowcase() {
         </PageEditor>
       </Section>
 
-      <Section title={t("sectionPanels")}>
+      <Section title={t("sectionPanels")} group="wiki">
         <div className="wiki-prose flex max-w-[760px] flex-col">
           <div data-panel="info" className="wiki-panel">
             <p>{t("panelInfo")}</p>
@@ -214,7 +214,7 @@ export default function WikiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionOutline")}>
+      <Section title={t("sectionOutline")} group="wiki">
         <div className="flex flex-wrap gap-6">
           <Outline items={OUTLINE} activeId={outlineActive} onSelect={setOutlineActive} className="w-48" />
           <ReadingColumn className="rounded-lg border border-border bg-card">
@@ -224,7 +224,7 @@ export default function WikiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionInlineComments")}>
+      <Section title={t("sectionInlineComments")} group="wiki">
         <p className="text-sm">
           {t("pageListAvailable")} <InlineCommentMarker count={2} /> {t("markerHint")}
         </p>
@@ -233,7 +233,7 @@ export default function WikiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("diagramSectionTitle")} nav={t("diagramNav")}>
+      <Section title={t("diagramSectionTitle")} nav={t("diagramNav")} group="wiki">
         <div className="flex max-w-2xl flex-col gap-4">
           <DiagramBlock onEdit={() => setDiagramOpen(true)} />
           <DiagramErrorState kind="unconfigured" />
