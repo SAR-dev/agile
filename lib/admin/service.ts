@@ -10,6 +10,13 @@ import { issues } from "@/db/schema/issues";
 import { projects } from "@/db/schema/projects";
 import { instanceSettings } from "@/db/schema/settings";
 import { invites, memberships, workspaces } from "@/db/schema/workspaces";
+import {
+  invalidateVirusScanCache,
+  getVirusScanSettings as readVirusScanSettings,
+  VIRUS_SCAN_KEY,
+  type VirusScanSettings,
+  virusScanSettingsSchema,
+} from "@/lib/attachments/virus-scan";
 import { newToken, sha256Hex } from "@/lib/auth/crypto";
 import { revokeAllExcept } from "@/lib/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -306,6 +313,32 @@ export async function getImageSettings(ctx: Ctx): Promise<ImageProcessingSetting
 }
 
 /** Validate and persist image processing policies; cached copies refresh immediately. */
+/** Stored virus-scan policy (defaults when never set). */
+export async function getVirusScanSettings(ctx: Ctx): Promise<VirusScanSettings> {
+  requireAdmin(ctx);
+  return readVirusScanSettings();
+}
+
+/** Validate and persist virus-scan policy; cached copies refresh immediately. */
+export async function setVirusScanSettings(ctx: Ctx, input: VirusScanSettings): Promise<VirusScanSettings> {
+  requireAdmin(ctx);
+  const settings = virusScanSettingsSchema.parse(input);
+  await db
+    .insert(instanceSettings)
+    .values({ key: VIRUS_SCAN_KEY, value: settings, updatedBy: ctx.userId })
+    .onConflictDoUpdate({
+      target: instanceSettings.key,
+      set: { value: settings, updatedBy: ctx.userId, updatedAt: now() },
+    });
+  invalidateVirusScanCache();
+  await logAdminAction(ctx, "settings:virus-scan", "instance_settings", null, {
+    enabled: settings.enabled,
+    failClosed: settings.failClosed,
+    timeoutMs: settings.timeoutMs,
+  });
+  return settings;
+}
+
 export async function setImageSettings(ctx: Ctx, input: ImageProcessingSettings): Promise<ImageProcessingSettings> {
   requireAdmin(ctx);
   const settings = imageProcessingSettingsSchema.parse(input);

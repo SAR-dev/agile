@@ -51,3 +51,14 @@ test("saves per-context upload limits and they survive a reload", async ({ page 
   await expect(reloaded.getByLabel("Max file size (MB)")).toHaveValue("5");
   await expect(reloaded.getByLabel("Max files per target")).toHaveValue("1");
 });
+
+test("virus scanning section saves admin toggles", async ({ page }) => {
+  await page.goto("/admin/settings/images");
+  await page.waitForLoadState("networkidle");
+
+  const section = page.locator("section", { has: page.getByRole("heading", { name: "Virus scanning" }) });
+  await expect(section).toBeVisible();
+  await section.getByLabel("Scan uploads").click();
+  await section.getByRole("button", { name: "Save virus scanning settings" }).click();
+  await expect(page.getByText("Virus scanning settings saved")).toBeVisible();
+});

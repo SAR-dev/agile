@@ -536,7 +536,9 @@
     "tooManyFiles": "この対象に添付できるファイルは最大{limit}個です。",
     "invalidCursor": "このページへのリンクは期限切れです。再読み込みしてください。",
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
-    "commentTooLong": "コメントは最大{max}文字です。"
+    "commentTooLong": "コメントは最大{max}文字です。",
+    "virusDetected": "ウイルスが検出されました（{name}）。アップロードを拒否しました。",
+    "virusScanUnavailable": "ウイルススキャナに接続できません — アップロードを拒否しました。後でもう一度お試しください。"
   },
   "workspace": {
     "workspaceIcon": "ワークスペースのアイコン",
@@ -1200,7 +1202,17 @@
     "imageTestAfter": "処理後",
     "imageTestUnchanged": "変更なし — 処理がオフ、対象外の形式、または小さくなりませんでした",
     "imageTestChoose": "サンプル画像を選択",
-    "testContext": "コンテキスト"
+    "testContext": "コンテキスト",
+    "virusScanTitle": "ウイルススキャン",
+    "virusScanHint": "アップロードされたすべてのファイルは、表示される前に確認時に ClamAV でスキャンされます。スキャナサービス自体は運用者がデプロイします（環境設定を参照）。ここではスキャンを実行するか、利用できない場合の動作を設定します。",
+    "virusScanEnabled": "アップロードをスキャンする",
+    "virusScanFailClosed": "スキャナが利用できない場合はアップロードを拒否する",
+    "virusScanTimeoutS": "スキャンのタイムアウト（秒）",
+    "virusScanSaved": "ウイルススキャン設定を保存しました",
+    "virusScanReachable": "スキャナに接続できます",
+    "virusScanUnreachable": "スキャナに接続できません — アップロードは上記の失敗ポリシーに従います",
+    "virusScanEnvDisabled": "サーバー環境（VIRUS_SCAN_ENABLED=0）でスキャンが無効化されているため、有効化されるまでこれらの設定は反映されません。",
+    "virusScanSave": "ウイルススキャン設定を保存"
   },
   "wiki": {
     "saved": "保存しました",
@@ -1914,7 +1926,8 @@
         "roles": "プロジェクトごとのロールと、ページごとの権限。",
         "signIn": "公開サインアップなし。招待された人がメールのコードでサインイン。",
         "sso": "シングルサインオン(OIDC)と二要素認証に任意で対応。",
-        "audit": "管理者の特権操作は監査ログに記録。"
+        "audit": "管理者の特権操作は監査ログに記録。",
+        "virusScan": "すべてのアップロードでウイルススキャン（管理者が設定可能）。"
       },
       "demo": {
         "restricted": "制限あり",
@@ -1960,14 +1973,7 @@
     },
     "tryEditorEyebrow": "インタラクティブデモ",
     "tryEditorTitle": "説明エディタを試す",
-    "tryEditorHint": "課題の説明に使う実際のエディタです。入力、書式設定、画像の貼り付けができます — すべてブラウザ内で行われます。",
-    "tryEditorUploadTitle": "仮の画像アップローダー",
-    "tryEditorUploadHint": "ファイルをドロップ、貼り付け、または選択して、ここでプレビューし、ライトボックスで開けます。",
-    "tryEditorDropHint": "ここにファイルをドロップ、貼り付け、またはクリックして選択",
-    "tryEditorAttachAria": "デモ用にファイルを選択",
-    "tryEditorRemove": "{name}を削除",
-    "tryEditorEmpty": "まだファイルがありません — 選んだ画像がここにプレビュー表示されます。",
-    "tryEditorLocalOnly": "デモ専用です。ファイルがブラウザから外に出ることはありません。"
+    "tryEditorHint": "課題の説明に使う実際のエディタです。入力、書式設定、画像の貼り付けができます — すべてブラウザ内で行われます。"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
