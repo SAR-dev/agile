@@ -34,8 +34,19 @@ const PUBLIC_ONLY_NAMESPACES = ["showcase", "dockerDocs", "keyboard", "platform"
 /** Every top-level namespace except the public/showcase-only ones (workspace, account, admin segments). */
 export const APP_NAMESPACES: string[] = Object.keys(en).filter((ns) => !PUBLIC_ONLY_NAMESPACES.includes(ns));
 
-/** Landing page: base chrome plus the marketing sections' namespaces. */
-export const MARKETING_NAMESPACES = [...BASE_NAMESPACES, "keyboard", "platform", "preview", "sample", "security", "selfHosting"];
+/** Landing page: base chrome plus the marketing sections' namespaces (`editor`/`issues` power the try-the-editor demo and its lightbox). */
+export const MARKETING_NAMESPACES = [
+  ...BASE_NAMESPACES,
+  "ai",
+  "editor",
+  "issues",
+  "keyboard",
+  "platform",
+  "preview",
+  "sample",
+  "security",
+  "selfHosting",
+];
 
 /** Login / auth pages (plus the account-namespace auth panels they render). */
 export const AUTH_NAMESPACES = [...BASE_NAMESPACES, "account"];

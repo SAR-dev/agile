@@ -1957,7 +1957,17 @@
     "triage": {
       "accept": "受け入れ",
       "accepted": "受け入れ済み"
-    }
+    },
+    "tryEditorEyebrow": "インタラクティブデモ",
+    "tryEditorTitle": "説明エディタを試す",
+    "tryEditorHint": "課題の説明に使う実際のエディタです。入力、書式設定、画像の貼り付けができます — すべてブラウザ内で行われます。",
+    "tryEditorUploadTitle": "仮の画像アップローダー",
+    "tryEditorUploadHint": "ファイルをドロップ、貼り付け、または選択して、ここでプレビューし、ライトボックスで開けます。",
+    "tryEditorDropHint": "ここにファイルをドロップ、貼り付け、またはクリックして選択",
+    "tryEditorAttachAria": "デモ用にファイルを選択",
+    "tryEditorRemove": "{name}を削除",
+    "tryEditorEmpty": "まだファイルがありません — 選んだ画像がここにプレビュー表示されます。",
+    "tryEditorLocalOnly": "デモ専用です。ファイルがブラウザから外に出ることはありません。"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",

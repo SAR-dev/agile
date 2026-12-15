@@ -17,6 +17,11 @@ const Keyboard = dynamic(() => import("./keyboard").then((mod) => mod.Keyboard),
   loading: () => <div aria-hidden="true" className="h-40" />,
 });
 
+// The try-the-editor demo pulls in TipTap; load it lazily like the keyboard demo.
+const TryEditor = dynamic(() => import("./try-editor").then((mod) => mod.TryEditor), {
+  loading: () => <div aria-hidden="true" className="h-[480px]" />,
+});
+
 function SiteHeader() {
   const t = useTranslations("landing");
   const ta = useTranslations("auth");
@@ -135,6 +140,7 @@ export function LandingPage() {
         <Hero />
         <Glance />
         <Features />
+        <TryEditor />
         <Plan />
         <Keyboard />
         <Wiki />
