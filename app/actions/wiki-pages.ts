@@ -3,7 +3,7 @@
 import type { ActionResult } from "@/lib/action-result";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { fetchLinkEmbed, type LinkEmbedData } from "@/lib/editor/link-embed";
-import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
+import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import type { PagePermissionView } from "@/lib/wiki/page-acl";
 import { setPagePermissions } from "@/lib/wiki/page-acl";
 import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
@@ -156,6 +156,24 @@ export async function restoreVersionAction(input: unknown): Promise<ActionResult
     const data = schemas.restoreVersionSchema.parse(input);
     const ctx = await requireCtx();
     const result = await restoreVersion(ctx, data.workspaceId, data.spaceKey, data.pageId, data.versionNumber);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+export async function listDraftsAction(input: unknown) {
+  return runAction(async () => {
+    const data = schemas.discardDraftSchema.parse(input);
+    const ctx = await requireCtx();
+    return listDrafts(ctx, data.workspaceId, data.spaceKey, data.pageId);
+  });
+}
+
+export async function publishDraftAction(input: unknown): Promise<ActionResult<PublishResult>> {
+  return runAction(async () => {
+    const data = schemas.publishDraftSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await publishDraft(ctx, data.workspaceId, data.spaceKey, data.pageId, data.authorId);
     refreshWorkspacePages();
     return result;
   });

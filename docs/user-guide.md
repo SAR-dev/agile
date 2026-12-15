@@ -267,10 +267,12 @@ For owners who connect other tools (all under **Settings**, owners only):
   admin). Owners can create spaces, change access and manage members.
 - The page tree supports nesting and drag-to-reorder within a space. Pages
   have a 760px reading column and a table of contents.
-- The editor autosaves drafts; **Publish** creates a new version. If someone
-  else published while you were editing, you get a conflict warning and can
-  compare versions before overwriting. Version history supports diff and
-  restore.
+- The editor autosaves drafts; **Publish** creates a new version. Publishing
+  is Git-like: your draft merges three-way into the current page, so edits to
+  different paragraphs combine automatically and only paragraphs edited on
+  both sides become conflict blocks to resolve in the editor. Version
+  history supports diff, publishing any older version, rolling back to the
+  previous version, and publishing another editor's draft by merging it.
 - Editing feels like the published page: the same 760px column and styles, a
   borderless title, and the toolbar (**Publish** on the right) stays pinned
   while you scroll. The page tree starts collapsed (use the panel button to

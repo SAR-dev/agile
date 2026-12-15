@@ -16,7 +16,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Ctx } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
 import { issueRefsFromJson, textFromJson } from "@/lib/wiki/content";
-import { discardDraft, getDraft, publish, saveDraft } from "@/lib/wiki/drafts";
+import { discardDraft, getDraft, listDrafts, publish, publishDraft, saveDraft } from "@/lib/wiki/drafts";
 import { addPageComment, deletePageComment, listPageComments, resolvePageComment, updatePageComment } from "@/lib/wiki/page-comments";
 import { archivePage, createPage, duplicatePage, listTree, movePage, renamePage, restorePage } from "@/lib/wiki/pages";
 import { getPage, issueBacklinks, listMyDrafts, recentPages, starredSpaceIds } from "@/lib/wiki/read-model";
@@ -295,7 +295,7 @@ describe("drafts, publish and versions", () => {
     expect(await getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
   });
 
-  it("publish creates versions and flags conflicts against the base version (LWW)", async () => {
+  it("publish creates versions, merges stale bases, and flags same-block conflicts", async () => {
     const { owner, member, workspace, space, ctx } = await setup();
     const ownerCtx = ctx(owner, "owner");
     const memberCtx = ctx(member, "member");
@@ -306,7 +306,7 @@ describe("drafts, publish and versions", () => {
       contentJson: doc("v1"),
       baseVersionId: null,
     });
-    expect(first).toEqual({ versionNumber: 1, conflict: false });
+    expect(first).toMatchObject({ versionNumber: 1, conflict: false });
     const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
 
     // Member publishes on top of v1: no conflict.
@@ -316,16 +316,86 @@ describe("drafts, publish and versions", () => {
       message: "member change",
       baseVersionId: v1.id,
     });
-    expect(second).toEqual({ versionNumber: 2, conflict: false });
+    expect(second).toMatchObject({ versionNumber: 2, conflict: false });
 
-    // Owner still based on v1: last write wins, but the conflict is flagged.
+    // Owner still based on v1 and edited the same paragraph: three-way merge
+    // keeps both versions inside a conflict panel instead of overwriting.
     const third = await publish(ownerCtx, workspace.id, space.key, page.id, {
       title: "Doc",
       contentJson: doc("v3 by owner"),
       baseVersionId: v1.id,
     });
-    expect(third).toEqual({ versionNumber: 3, conflict: true });
-    expect((await getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson).toEqual(doc("v3 by owner"));
+    expect(third).toMatchObject({ versionNumber: 3, conflict: true, conflictBlocks: 1 });
+    const merged = (await getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson as {
+      content: { type: string }[];
+    };
+    expect(merged.content[0]?.type).toBe("panel");
+    const mergedText = JSON.stringify(merged);
+    expect(mergedText).toContain("v2 by member");
+    expect(mergedText).toContain("v3 by owner");
+  });
+
+  it("merges non-overlapping stale edits cleanly (git-like publish)", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const multi = (...texts: string[]) => ({ type: "doc", content: texts.map(para) });
+    await publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: multi("alpha", "beta", "gamma"),
+      baseVersionId: null,
+    });
+    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+
+    await publish(memberCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: multi("alpha member", "beta", "gamma"),
+      baseVersionId: v1?.id,
+    });
+    const merged = await publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: multi("alpha", "beta", "gamma owner"),
+      baseVersionId: v1?.id,
+    });
+    expect(merged).toMatchObject({ versionNumber: 3, conflict: false, conflictBlocks: 0 });
+    const stored = JSON.stringify((await getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson);
+    expect(stored).toContain("alpha member");
+    expect(stored).toContain("gamma owner");
+  });
+
+  it("publishes another user's draft by merging it into the current version", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const multi = (...texts: string[]) => ({ type: "doc", content: texts.map(para) });
+    await publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: multi("alpha", "beta"), baseVersionId: null });
+    const v1 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+
+    await saveDraft(memberCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: multi("alpha", "beta from member draft"),
+      baseVersionId: v1?.id,
+    });
+    // Owner publishes a different paragraph meanwhile.
+    await publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: multi("alpha owner", "beta"),
+      baseVersionId: v1?.id,
+    });
+
+    const drafts = await listDrafts(ownerCtx, workspace.id, space.key, page.id);
+    expect(drafts.map((draft) => draft.authorId)).toEqual([member.id]);
+
+    const published = await publishDraft(ownerCtx, workspace.id, space.key, page.id, member.id);
+    expect(published).toMatchObject({ versionNumber: 3, conflict: false });
+    const stored = JSON.stringify((await getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson);
+    expect(stored).toContain("alpha owner");
+    expect(stored).toContain("beta from member draft");
+    expect(await listDrafts(ownerCtx, workspace.id, space.key, page.id)).toHaveLength(0);
   });
 
   it("publish clears the author's draft and stores searchable text", async () => {

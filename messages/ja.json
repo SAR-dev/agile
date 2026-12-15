@@ -1973,7 +1973,16 @@
     },
     "tryEditorEyebrow": "インタラクティブデモ",
     "tryEditorTitle": "説明エディタを試す",
-    "tryEditorHint": "課題の説明に使う実際のエディタです。入力、書式設定、画像の貼り付けができます — すべてブラウザ内で行われます。"
+    "tryEditorHint": "課題の説明に使う実際のエディタです。入力、書式設定、画像の貼り付けができます — すべてブラウザ内で行われます。",
+    "gitWikiTitle": "GitのようなWikiバージョン管理",
+    "gitWikiHint": "公開するたびにコミットされます。下書きは公開中のページから分岐し、公開時にマージされます — 競合は黙って上書きされず、解決すべきブロックとして表面化します。",
+    "gitWikiPointMerge": "公開すると3方向マージされ、異なる段落への変更は自動で結合します。",
+    "gitWikiPointConflict": "同じ段落を両者が編集すると、両方のバージョンを含む競合ブロックが作成されます。",
+    "gitWikiPointRollback": "過去の任意のバージョンをワンクリックで公開・ロールバックできます。",
+    "gitWikiPointHistory": "追記専用の履歴 — すべてのバージョンを復元でき、何も失われません。",
+    "gitWikiMerged": "マージ公開",
+    "gitWikiPublished": "公開済み",
+    "gitWikiCreated": "作成"
   },
   "workspaces": {
     "pickerMetaAdmin": "システム管理者: 参加中のワークスペース",
@@ -2689,7 +2698,14 @@
     "watchingPage": "このページを見守っています",
     "stoppedWatchingPage": "このページの見守りを停止しました",
     "watchingSpace": "このスペースを見守っています",
-    "stoppedWatchingSpace": "このスペースの見守りを停止しました"
+    "stoppedWatchingSpace": "このスペースの見守りを停止しました",
+    "rollback": "前のバージョンに戻す",
+    "drafts": "編集中の下書き",
+    "publishDraft": "公開",
+    "publishDraftTitle": "{author}の下書きを公開しますか？",
+    "publishDraftBody": "その下書きは現在のページにマージされます。重ならない編集は自動で結合され、競合する段落はエディタで解決すべき競合ブロックになります。",
+    "draftPublished": "下書きをバージョン{version}として公開しました",
+    "draftMergedConflict": "競合ブロックを含む形で下書きをマージしました — エディタで解決してください"
   },
   "spaceSettings": {
     "title": "スペース設定",

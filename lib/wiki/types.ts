@@ -123,7 +123,22 @@ export type DraftView = {
   updatedAt: string;
 };
 
-export type PublishResult = { versionNumber: number; conflict: boolean };
+export type PublishResult = {
+  versionNumber: number;
+  conflict: boolean;
+  /** Conflict blocks present in the published merge (0 when clean). */
+  conflictBlocks?: number;
+  /** The merged document when it carries conflict blocks for manual resolution. */
+  mergedDoc?: import("@/lib/editor/validate-content").EditorJson | null;
+};
+
+export type DraftListItem = {
+  authorId: string;
+  author: string;
+  title: string | null;
+  updatedAt: string;
+  baseVersionId: string | null;
+};
 
 export type VersionView = {
   id: string;

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { Client } from "pg";
 import type { BrowserContext } from "playwright/test";
+import { SEED_IDS } from "../db/seed-ids";
 import { codeHash, newToken, sha256Hex } from "../lib/auth/crypto";
 import { generateTotpCode } from "../lib/auth/totp";
 import { now } from "../lib/time";
@@ -128,9 +129,9 @@ export async function setWikiAccess(email: string, access: "none" | "view" | "ed
   try {
     await client.query(
       `INSERT INTO space_members (space_id, user_id, access)
-       SELECT SEED_IDS.space, id, $2 FROM users WHERE email = $1
+       SELECT $3::uuid, id, $2 FROM users WHERE email = $1
        ON CONFLICT (space_id, user_id) DO UPDATE SET access = EXCLUDED.access`,
-      [email, access],
+      [email, access, SEED_IDS.space],
     );
   } finally {
     await client.end();

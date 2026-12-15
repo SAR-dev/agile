@@ -1973,7 +1973,16 @@
     },
     "tryEditorEyebrow": "Interactive demo",
     "tryEditorTitle": "Try the description editor",
-    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser."
+    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser.",
+    "gitWikiTitle": "Git-like wiki versioning",
+    "gitWikiHint": "Every publish is a commit. Drafts branch from the published page and merge back on publish — conflicts surface as blocks to resolve, never silent overwrites.",
+    "gitWikiPointMerge": "Publish merges your edits three-way — changes to different paragraphs combine automatically.",
+    "gitWikiPointConflict": "Editing the same paragraph twice creates a conflict block holding both versions to resolve in the editor.",
+    "gitWikiPointRollback": "Publish or roll back to any previous version in one click.",
+    "gitWikiPointHistory": "Append-only history — every version stays restorable, nothing is lost.",
+    "gitWikiMerged": "Merged publish",
+    "gitWikiPublished": "Published",
+    "gitWikiCreated": "Created"
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
@@ -2689,7 +2698,14 @@
     "watchingPage": "Watching this page",
     "stoppedWatchingPage": "Stopped watching this page",
     "watchingSpace": "Watching this space",
-    "stoppedWatchingSpace": "Stopped watching this space"
+    "stoppedWatchingSpace": "Stopped watching this space",
+    "rollback": "Roll back to previous version",
+    "drafts": "Drafts in progress",
+    "publishDraft": "Publish",
+    "publishDraftTitle": "Publish {author}'s draft?",
+    "publishDraftBody": "Their draft merges into the current page. Non-overlapping edits combine automatically; conflicting paragraphs become conflict blocks to resolve in the editor.",
+    "draftPublished": "Draft published as version {version}",
+    "draftMergedConflict": "Draft merged with conflict blocks — open the editor to resolve them"
   },
   "spaceSettings": {
     "title": "Space settings",
