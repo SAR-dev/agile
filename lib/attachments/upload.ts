@@ -11,12 +11,13 @@ import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimitsSafe, resolveConte
 import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
-import { deleteObject, fetchObject, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
+import { deleteObject, fetchObject, fetchObjectStream, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
 import { extension, replaceExtension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
 import { assertQuotaFits, assertTargetFileCount, findOwned, formatMegabytes, resolveUploadTarget, toView, validateUpload } from "./shared";
 import { isThumbnailableMime, makeThumbnail, thumbKeyFor } from "./thumbnail";
 import type { AttachmentView, RequestUploadResult } from "./types";
+import { scanStream, virusScanEffective, virusScanTarget } from "./virus-scan";
 
 const UPLOAD_TTL = 600;
 
@@ -112,6 +113,31 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
 
   const resolvedMime = sniffed?.mime ?? EXTENSION_MIME[extension(row.filename)] ?? row.mimeType;
   const originalSizeBytes = head.contentLength;
+
+  // Virus scan before any derived copy (processing/thumbnail) is produced.
+  // Detection deletes the object and row; scanner errors follow the admin
+  // fail-closed/fail-open policy.
+  const scanSettings = await virusScanEffective();
+  if (scanSettings.active) {
+    const scan = await scanStream(await fetchObjectStream(row.storageKey), {
+      ...virusScanTarget(),
+      timeoutMs: scanSettings.timeoutMs,
+    });
+    if (scan.status === "infected") {
+      logger.warn({ attachmentId: row.id, filename: row.filename, detection: scan.detection }, "virus detected in upload");
+      await deleteObject(row.storageKey);
+      await db.delete(A).where(eq(A.id, row.id));
+      throw new ValidationError({ key: "virusDetected", values: { name: scan.detection } }, { file: "infected" });
+    }
+    if (scan.status === "error") {
+      logger.warn({ attachmentId: row.id, error: scan.message, failClosed: scanSettings.failClosed }, "virus scan failed");
+      if (scanSettings.failClosed) {
+        await deleteObject(row.storageKey);
+        await db.delete(A).where(eq(A.id, row.id));
+        throw new ValidationError({ key: "virusScanUnavailable" }, { file: "scannerUnavailable" });
+      }
+    }
+  }
 
   // Per-context server-side image processing (admin-configured; defaults
   // off). Runs after sniffing and before the quota check, so quota is

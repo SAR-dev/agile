@@ -1,5 +1,6 @@
+import * as net from "node:net";
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmUploadAction, deleteAttachmentAction, linkCommentAttachmentsAction, requestUploadAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
 import { GET as downloadGet } from "@/app/api/attachments/[id]/download/route";
@@ -10,6 +11,7 @@ import { issueEvents, issues } from "@/db/schema/issues";
 import { projectMembers } from "@/db/schema/projects";
 import { instanceSettings } from "@/db/schema/settings";
 import { listForComments, listForPage, listForWorkspace, listForIssue as listIssueAttachments } from "@/lib/attachments/list";
+import { invalidateVirusScanCache } from "@/lib/attachments/virus-scan";
 import { createSession, SESSION_COOKIE } from "@/lib/auth/session";
 import { listForIssue } from "@/lib/comments/read-model";
 import { invalidateImagePolicyCache } from "@/lib/images/policy";
@@ -510,6 +512,103 @@ describe("per-context upload limits", () => {
     if (!both.ok) expect(both.error.fields).toHaveProperty("files");
     const one = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: [first.id] });
     expect(one.ok).toBe(true);
+  });
+});
+
+describe("virus scanning at confirm", () => {
+  let server: net.Server;
+  let port = 0;
+
+  beforeAll(async () => {
+    server = net.createServer((socket) => {
+      let buffer = Buffer.alloc(0);
+      let payload = Buffer.alloc(0);
+      let instream = false;
+      socket.on("data", (chunk: Buffer) => {
+        buffer = Buffer.concat([buffer, chunk]);
+        if (!instream) {
+          const at = buffer.indexOf("INSTREAM");
+          if (at < 0) return;
+          instream = true;
+          buffer = buffer.subarray(at + "INSTREAM".length + 1);
+        }
+        for (;;) {
+          if (buffer.length < 4) break;
+          const len = buffer.readUInt32BE(0);
+          if (len === 0) {
+            socket.end(payload.includes("EVIL") ? "stream: Win32.Evil.Gen-1 FOUND\0" : "stream: OK\0");
+            return;
+          }
+          if (buffer.length < 4 + len) break;
+          payload = Buffer.concat([payload, buffer.subarray(4, 4 + len)]);
+          buffer = buffer.subarray(4 + len);
+        }
+      });
+      socket.on("error", () => undefined);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    port = typeof address === "object" && address ? address.port : 0;
+    vi.stubEnv("VIRUS_SCAN_HOST", "127.0.0.1");
+    vi.stubEnv("VIRUS_SCAN_PORT", String(port));
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  async function enableScan(failClosed: boolean) {
+    await db
+      .insert(instanceSettings)
+      .values({ key: "virus_scan", value: { enabled: true, failClosed, timeoutMs: 5000 } })
+      .onConflictDoUpdate({
+        target: instanceSettings.key,
+        set: { value: { enabled: true, failClosed, timeoutMs: 5000 } },
+      });
+    invalidateVirusScanCache();
+  }
+
+  it("confirms clean files when scanning is enabled", async () => {
+    const s = await setup();
+    await enableScan(true);
+    const confirmed = await uploadReadyBytes(s.member, s.issueId, "clean.png", PNG_1x1, "image/png");
+    expect(confirmed.id).toBeTruthy();
+  });
+
+  it("rejects and deletes infected files at confirm", async () => {
+    const s = await setup();
+    await enableScan(true);
+    const requested = await uploadBytes(s.member, s.issueId, "evil.png", Buffer.concat([PNG_1x1, Buffer.from("EVIL")]), "image/png");
+    await login(s.member);
+    const confirmed = await confirmUploadAction({ attachmentId: requested.attachmentId });
+    expect(confirmed.ok).toBe(false);
+    if (!confirmed.ok) {
+      expect(confirmed.error.code).toBe("validation");
+      expect(confirmed.error.fields).toHaveProperty("file");
+    }
+    expect(await db.select().from(attachments)).toHaveLength(0);
+  });
+
+  it("refuses uploads when the scanner is down and fail-closed is on", async () => {
+    const s = await setup();
+    await enableScan(true);
+    vi.stubEnv("VIRUS_SCAN_PORT", "1");
+    const requested = await uploadBytes(s.member, s.issueId, "clean.png", PNG_1x1, "image/png");
+    await login(s.member);
+    const confirmed = await confirmUploadAction({ attachmentId: requested.attachmentId });
+    expect(confirmed.ok).toBe(false);
+    if (!confirmed.ok) expect(confirmed.error.fields).toHaveProperty("file");
+    vi.stubEnv("VIRUS_SCAN_PORT", String(port));
+    expect(await db.select().from(attachments)).toHaveLength(0);
+  });
+
+  it("allows uploads when the scanner is down and fail-closed is off", async () => {
+    const s = await setup();
+    await enableScan(false);
+    vi.stubEnv("VIRUS_SCAN_PORT", "1");
+    const confirmed = await uploadReadyBytes(s.member, s.issueId, "clean.png", PNG_1x1, "image/png");
+    expect(confirmed.id).toBeTruthy();
+    vi.stubEnv("VIRUS_SCAN_PORT", String(port));
   });
 });
 

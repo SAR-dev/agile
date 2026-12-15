@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import { db } from "@/db/index";
 import { projects } from "@/db/schema/projects";
+import { scanBuffer, virusScanEffective, virusScanTarget } from "@/lib/attachments/virus-scan";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimitsSafe, resolveContextPolicy } from "@/lib/images/policy";
 import { processImage } from "@/lib/images/process";
@@ -91,6 +92,23 @@ export async function confirmIconUpload(ctx: Ctx, workspaceId: string, key: stri
   if (!extension || head.contentType !== sniffed?.mime || !storageKey.endsWith(`.${extension}`)) {
     await discard(storageKey);
     throw new ValidationError({ key: "projectIconType" });
+  }
+
+  const scanSettings = await virusScanEffective();
+  if (scanSettings.active) {
+    const scan = await scanBuffer(await fetchObject(storageKey), { ...virusScanTarget(), timeoutMs: scanSettings.timeoutMs });
+    if (scan.status === "infected") {
+      logger.warn({ projectId: project.id, detection: scan.detection }, "virus detected in project icon upload");
+      await discard(storageKey);
+      throw new ValidationError({ key: "virusDetected", values: { name: scan.detection } }, { file: "infected" });
+    }
+    if (scan.status === "error") {
+      logger.warn({ projectId: project.id, error: scan.message, failClosed: scanSettings.failClosed }, "project icon virus scan failed");
+      if (scanSettings.failClosed) {
+        await discard(storageKey);
+        throw new ValidationError({ key: "virusScanUnavailable" }, { file: "scannerUnavailable" });
+      }
+    }
   }
 
   // Server-side image policy for the project_icon context (admin-set,
