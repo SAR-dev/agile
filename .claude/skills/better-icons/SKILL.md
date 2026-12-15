@@ -1,4 +1,5 @@
 ---
+
 name: better-icons
 description: Find icons for this project. Search 200+ icon libraries (Iconify) with the `better-icons` CLI, then implement with `lucide-react` following the Warm Paper design rules. Use whenever choosing, replacing or auditing an icon in this repo, or when the user asks "what icon should I use for X?".
 ---
