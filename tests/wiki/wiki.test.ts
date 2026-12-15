@@ -333,6 +333,25 @@ describe("drafts, publish and versions", () => {
     const mergedText = JSON.stringify(merged);
     expect(mergedText).toContain("v2 by member");
     expect(mergedText).toContain("v3 by owner");
+
+    // The publisher keeps a draft seeded with the merge and a backup of their
+    // own pre-merge document, so "Overwrite" works even after a reload.
+    const kept = await getDraft(ownerCtx, workspace.id, space.key, page.id);
+    expect(kept?.premergeContentJson).toEqual(doc("v3 by owner"));
+    expect(JSON.stringify(kept?.contentJson)).toContain("v2 by member");
+    const v3 = (await listVersions(ownerCtx, workspace.id, space.key, page.id))[0];
+    expect(kept?.baseVersionId).toBe(v3?.id);
+
+    // Overwrite republishes the original document and clears the draft.
+    const forced = await publish(ownerCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: kept?.premergeContentJson as Record<string, unknown>,
+      baseVersionId: kept?.baseVersionId ?? null,
+      force: true,
+    });
+    expect(forced).toMatchObject({ versionNumber: 4 });
+    expect((await getVersion(ownerCtx, workspace.id, space.key, page.id, 4)).contentJson).toEqual(doc("v3 by owner"));
+    expect(await getDraft(ownerCtx, workspace.id, space.key, page.id)).toBeNull();
   });
 
   it("merges non-overlapping stale edits cleanly (git-like publish)", async () => {
@@ -363,6 +382,20 @@ describe("drafts, publish and versions", () => {
     const stored = JSON.stringify((await getVersion(ownerCtx, workspace.id, space.key, page.id, 3)).contentJson);
     expect(stored).toContain("alpha member");
     expect(stored).toContain("gamma owner");
+  });
+
+  it("never silently overwrites when the incoming publish has no base but the page already has a version", async () => {
+    const { owner, member, workspace, space, ctx } = await setup();
+    const ownerCtx = ctx(owner, "owner");
+    const memberCtx = ctx(member, "member");
+    const page = await createPage(ownerCtx, workspace.id, space.key, { title: "Doc" });
+    await publish(ownerCtx, workspace.id, space.key, page.id, { title: "Doc", contentJson: doc("v1"), baseVersionId: null });
+    const stale = await publish(memberCtx, workspace.id, space.key, page.id, {
+      title: "Doc",
+      contentJson: doc("member without base"),
+      baseVersionId: null,
+    });
+    expect(stale).toMatchObject({ versionNumber: 2, conflict: true });
   });
 
   it("publishes another user's draft by merging it into the current version", async () => {
@@ -396,6 +429,9 @@ describe("drafts, publish and versions", () => {
     expect(stored).toContain("alpha owner");
     expect(stored).toContain("beta from member draft");
     expect(await listDrafts(ownerCtx, workspace.id, space.key, page.id)).toHaveLength(0);
+    const version3 = await getVersion(ownerCtx, workspace.id, space.key, page.id, 3);
+    expect(version3.authorId).toBe(member.id);
+    expect(version3.message).toContain("published by");
   });
 
   it("publish clears the author's draft and stores searchable text", async () => {

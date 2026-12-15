@@ -28,8 +28,15 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+const keyCache = new WeakMap<object, string>();
+
+/** Memoised per block object: every comparison below reuses the key instead of re-serialising the block. */
 function keyOf(block: Block): string {
-  return stableStringify(block);
+  const cached = keyCache.get(block);
+  if (cached !== undefined) return cached;
+  const key = stableStringify(block);
+  keyCache.set(block, key);
+  return key;
 }
 
 function sameBlocks(a: Block[], b: Block[]): boolean {
@@ -66,9 +73,23 @@ function lcsMatches(baseKeys: string[], otherKeys: string[]): Map<number, number
   return matches;
 }
 
+const label = (text: string): Block => ({ type: "paragraph", content: [{ type: "text", text, marks: [{ type: "bold" }] }] });
+
+/** Warning panel holding both sides, each introduced by a bold label so the resolver can tell them apart. */
 function conflictPanel(current: Block[], yours: Block[]): Block {
-  return { type: "panel", attrs: { kind: "warning" }, content: [...current, ...yours] };
+  return {
+    type: "panel",
+    attrs: { kind: "warning" },
+    content: [
+      label(CONFLICT_LABELS.current),
+      ...(current.length > 0 ? current : [label(CONFLICT_LABELS.deleted)]),
+      label(CONFLICT_LABELS.yours),
+      ...(yours.length > 0 ? yours : [label(CONFLICT_LABELS.deleted)]),
+    ],
+  };
 }
+
+export const CONFLICT_LABELS = { current: "Current version", yours: "Your version", deleted: "(deleted)" } as const;
 
 export type MergeResult = { doc: EditorJson; conflictBlocks: number };
 

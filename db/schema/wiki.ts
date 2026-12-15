@@ -200,6 +200,8 @@ export const pageDrafts = pgTable(
     baseVersionId: uuid("base_version_id").references(() => pageVersions.id, { onDelete: "set null" }),
     title: text("title"),
     contentJson: jsonb("content_json").$type<Record<string, unknown>>(),
+    /** The author's own document from before a conflicting publish was merged; lets "Overwrite" survive a reload. */
+    premergeContentJson: jsonb("premerge_content_json").$type<Record<string, unknown>>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

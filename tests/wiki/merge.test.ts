@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditorJson } from "@/lib/editor/validate-content";
-import { mergeWikiDocs } from "@/lib/wiki/merge";
+import { CONFLICT_LABELS, mergeWikiDocs } from "@/lib/wiki/merge";
 
 const p = (text: string): EditorJson => ({ type: "paragraph", content: [{ type: "text", text }] });
 const doc = (...texts: string[]): EditorJson => ({ type: "doc", content: texts.map(p) });
@@ -43,7 +43,7 @@ describe("mergeWikiDocs", () => {
     expect(result.doc.content?.[0]?.type).toBe("panel");
     expect(JSON.stringify(result.doc)).toContain("a current");
     expect(JSON.stringify(result.doc)).toContain("a yours");
-    expect(texts(result.doc)).toEqual(["a current", "a yours", "b"]);
+    expect(texts(result.doc)).toEqual([CONFLICT_LABELS.current, "a current", CONFLICT_LABELS.yours, "a yours", "b"]);
   });
 
   it("keeps insertions from both sides at the same anchor", () => {
@@ -58,5 +58,42 @@ describe("mergeWikiDocs", () => {
     const conflicted = mergeWikiDocs(doc("a", "b"), doc("a"), doc("a", "b edited"));
     expect(conflicted.conflictBlocks).toBe(1);
     expect(JSON.stringify(conflicted.doc)).toContain("b edited");
+  });
+});
+
+describe("mergeWikiDocs edge cases", () => {
+  it("handles empty documents on every side", () => {
+    expect(mergeWikiDocs(doc(), doc(), doc())).toEqual({ doc: doc(), conflictBlocks: 0 });
+    expect(texts(mergeWikiDocs(doc(), doc(), doc("new")).doc)).toEqual(["new"]);
+    expect(texts(mergeWikiDocs(doc(), doc("theirs"), doc()).doc)).toEqual(["theirs"]);
+  });
+
+  it("collapses a block deleted on both sides", () => {
+    const result = mergeWikiDocs(doc("a", "b", "c"), doc("a", "c"), doc("a", "c"));
+    expect(texts(result.doc)).toEqual(["a", "c"]);
+    expect(result.conflictBlocks).toBe(0);
+  });
+
+  it("is insensitive to object key order (jsonb reorders keys)", () => {
+    const reordered: EditorJson = { content: [{ content: [{ text: "a", type: "text" }], type: "paragraph" }], type: "doc" };
+    const result = mergeWikiDocs(doc("a"), reordered, doc("a", "added"));
+    expect(texts(result.doc)).toEqual(["a", "added"]);
+    expect(result.conflictBlocks).toBe(0);
+  });
+
+  it("does not mutate its inputs", () => {
+    const base = doc("a", "b");
+    const current = doc("a current", "b");
+    const yours = doc("a", "b yours");
+    const snapshot = JSON.stringify([base, current, yours]);
+    mergeWikiDocs(base, current, yours);
+    expect(JSON.stringify([base, current, yours])).toBe(snapshot);
+  });
+});
+
+describe("conflict panel labels", () => {
+  it("marks a side that deleted the block", () => {
+    const result = mergeWikiDocs(doc("a", "b"), doc("a"), doc("a", "b edited"));
+    expect(texts(result.doc)).toEqual(["a", CONFLICT_LABELS.current, CONFLICT_LABELS.deleted, CONFLICT_LABELS.yours, "b edited"]);
   });
 });

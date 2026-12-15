@@ -1,0 +1,1 @@
+ALTER TABLE "page_drafts" ADD COLUMN "premerge_content_json" jsonb;
