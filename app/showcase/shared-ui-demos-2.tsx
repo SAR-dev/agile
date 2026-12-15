@@ -126,7 +126,7 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
-      <Section title={t("showcase.transitionCondition")}>
+      <Section title={t("showcase.transitionCondition")} nav={t("showcase.transitionConditionNav")}>
         <div className="grid grid-cols-1 max-w-2xl gap-4">
           <TransitionMatrix
             statuses={statuses}
@@ -166,7 +166,7 @@ export default function SharedUiShowcase2() {
         </div>
       </Section>
 
-      <Section title={t("showcase.diffVerificationDev")}>
+      <Section title={t("showcase.diffVerificationDev")} nav={t("showcase.diffVerificationDevNav")}>
         <div className="grid grid-cols-1 max-w-3xl gap-4">
           <SetDiff added={diff.added.map(toEntry)} removed={diff.removed.map(toEntry)} changed={diff.changed.map(toEntry)} />
           <SetDiff added={[]} removed={[]} changed={[]} />

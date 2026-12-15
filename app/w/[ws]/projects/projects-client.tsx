@@ -361,9 +361,11 @@ export function ProjectsClient({
                         <Star className={cn("size-4", starred[row.id] && "fill-current text-primary")} aria-hidden="true" />
                       </Button>
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{row.key}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      <Link href={`${base}/p/${row.key}/board`}>{row.key}</Link>
+                    </TableCell>
                     <TableCell>
-                      <Link href={`${base}/p/${row.key}/board`} className="flex items-center gap-2 font-medium hover:underline">
+                      <Link href={`${base}/p/${row.key}/board`} className="flex items-center gap-2 font-medium">
                         <ProjectIcon projectId={row.id} projectKey={row.key} iconKey={row.iconKey} />
                         {row.name}
                         {row.archived ? <Lozenge className="ml-2">{t("archived")}</Lozenge> : null}

@@ -1,5 +1,5 @@
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import * as React from "react";
 import { ShellSkeleton } from "@/components/shell/shell-skeleton";
 import { WorkspaceShell } from "@/components/shell/workspace-shell";
@@ -27,6 +27,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
 
 async function AccountShellLoader({ children }: { children: React.ReactNode }) {
   const ctx = await getCtx();
+  const [locale, nav] = await Promise.all([getLocale(), getTranslations("nav")]);
   const [user, workspaces] = await Promise.all([
     ctx ? findUserById(ctx.userId) : Promise.resolve(null),
     ctx ? workspaceService.listForUser(ctx) : Promise.resolve([]),
@@ -34,12 +35,11 @@ async function AccountShellLoader({ children }: { children: React.ReactNode }) {
   const first = workspaces[0];
   const workspace = first
     ? { slug: first.slug, name: first.name, initials: first.name.slice(0, 2).toUpperCase() }
-    : { slug: "", name: "Account", initials: user?.name.slice(0, 2).toUpperCase() ?? "··" };
+    : { slug: "", name: nav("account"), initials: user?.name.slice(0, 2).toUpperCase() ?? "··" };
 
-  const locale = await getLocale();
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
-      <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? "Guest" }} signedIn={Boolean(ctx)}>
+      <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? nav("guest") }} signedIn={Boolean(ctx)}>
         {children}
       </WorkspaceShell>
     </NextIntlClientProvider>

@@ -68,12 +68,15 @@
     "search": "検索",
     "notifications": "通知",
     "settings": "設定",
+    "backToWorkspace": "ワークスペース",
     "workspaces": "ワークスペース",
     "yourWorkspaces": "あなたのワークスペース",
     "skipToContent": "コンテンツへスキップ",
     "systemAdmin": "システム管理者",
+    "systemAdminInitials": "管理",
     "project": "プロジェクト",
     "account": "アカウント",
+    "guest": "ゲスト",
     "overview": "概要",
     "users": "ユーザー",
     "health": "ヘルス",
@@ -83,6 +86,7 @@
     "imageSettings": "画像処理",
     "board": "ボード",
     "backlog": "バックログ",
+    "triage": "トリアージ",
     "epics": "エピック",
     "sprints": "スプリント",
     "projectSettings": "プロジェクト設定",
@@ -102,7 +106,6 @@
     "webhooks": "Webhook",
     "automations": "自動化",
     "areas": "エリア",
-    "switchWorkspace": "ワークスペースを切り替え",
     "accountNamed": "アカウント: {name}",
     "breadcrumb": "パンくずリスト",
     "searchOrJump": "検索またはジャンプ…",
@@ -659,6 +662,8 @@
     "storage": "ストレージ",
     "statusesTitle": "課題ステータス",
     "statusesHint": "ステータスはボードの列を構成します。各ワークスペースには「未着手」「進行中」「完了」の各カテゴリに少なくとも1つのステータスが必要です。",
+    "status": "ステータス",
+    "statusOrder": "順序",
     "statusName": "名前",
     "statusCategory": "カテゴリ",
     "statusColor": "色",
@@ -677,6 +682,8 @@
     "statusRestored": "ステータスを復元しました",
     "typesTitle": "課題タイプ",
     "typesHint": "タイプは作業の種類を表します。親ルールが階層を決めます。親なしタイプは最上位にあり、子タイプはその下に、サブタスクには親が必要です。",
+    "type": "タイプ",
+    "order": "順序",
     "parentRule": "親ルール",
     "parentRuleNone": "親なし（最上位）",
     "parentRuleEpicChild": "最上位タイプの子",
@@ -2886,7 +2893,10 @@
       "stepSave": "コードを保存",
       "toastSaved": "保存しました",
       "toastFailed": "エラーが発生しました",
-      "showToasts": "トーストを表示"
+      "showToasts": "トーストを表示",
+      "switchesTogglesNav": "スイッチとトグル",
+      "cursorsNav": "カーソル",
+      "copyPagingStepsNav": "コピー・ページ送り・ステップ"
     },
     "auth": {
       "codeAccepted": "コードを確認しました",
@@ -2914,7 +2924,9 @@
       "justNow": "たった今",
       "hoursAgo": "{count}時間前",
       "daysAgo": "{count}日前",
-      "serverRejectedImage": "サーバーがこの画像を拒否しました。"
+      "serverRejectedImage": "サーバーがこの画像を拒否しました。",
+      "sectionCodeNav": "コードページ",
+      "sectionTwoFactorNav": "二段階ウィザード"
     },
     "notifications": {
       "actionMentioned": "であなたをメンションしました",
@@ -2946,7 +2958,11 @@
       "matrixAssigned": "割り当て",
       "matrixAssignedHint": "課題があなたに割り当てられたとき",
       "matrixComments": "コメント",
-      "matrixCommentsHint": "ウォッチ中の課題に返信があったとき"
+      "matrixCommentsHint": "ウォッチ中の課題に返信があったとき",
+      "sectionInboxNav": "受信トレイ",
+      "sectionDayGroupsNav": "日付グループ",
+      "sectionMatrixNav": "設定マトリクス",
+      "sectionHomeSprintNav": "ホーム: スプリント"
     },
     "board": {
       "sectionColumns": "ボードの列と並べ替え可能なカード",
@@ -2966,7 +2982,8 @@
       "sectionBurndown": "バーンダウン",
       "sectionVelocity": "ベロシティ",
       "sectionCumulativeFlow": "累積フロー",
-      "sectionScopeChanges": "スコープの変更"
+      "sectionScopeChanges": "スコープの変更",
+      "sectionColumnsNav": "列とカード"
     },
     "issues": {
       "sectionPanel": "課題パネル、インラインタイトル、フィールド行",
@@ -2989,7 +3006,10 @@
       "deleteSelected": "選択した項目を削除",
       "toggle": "{id}を切り替え",
       "chipSixBox": "6桁のコード入力",
-      "chipRecoveryCodes": "リカバリーコードのダウンロード"
+      "chipRecoveryCodes": "リカバリーコードのダウンロード",
+      "sectionPanelNav": "課題パネル",
+      "sectionReferencesNav": "参照とウォッチ",
+      "sectionCreateFilterBulkNav": "作成と一括"
     },
     "wiki": {
       "untitledPage": "無題のページ",
@@ -3100,7 +3120,8 @@
       "details": "詳細"
     },
     "onThisPage": "このページの内容",
-    "jumpToSection": "セクションへ移動"
+    "jumpToSection": "セクションへ移動",
+    "lozengesNav": "ロゼンジとメタ"
   },
   "emails": {
     "loginCode": {
@@ -3509,7 +3530,12 @@
       "stepProject": "最初のプロジェクトを作成",
       "stepInvite": "チームメイトを招待",
       "stepIssue": "最初の課題を作成",
-      "stepWiki": "Wikiページを公開"
+      "stepWiki": "Wikiページを公開",
+      "secretLogCountsNav": "シークレットとログ",
+      "optionsScheduleCapacityNav": "カードとスケジューリング",
+      "transitionConditionNav": "遷移マトリクス",
+      "diffVerificationDevNav": "差分と開発リンク",
+      "extensionsNav": "拡張"
     }
   },
   "triage": {

@@ -196,7 +196,7 @@ export function AuthShowcase() {
   const ta = useTranslations("auth");
   return (
     <>
-      <Section title={t("sectionCode")}>
+      <Section title={t("sectionCode")} nav={t("sectionCodeNav")}>
         <LoginCodeDemo />
       </Section>
 
@@ -235,7 +235,7 @@ export function AuthShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionTwoFactor")}>
+      <Section title={t("sectionTwoFactor")} nav={t("sectionTwoFactorNav")}>
         <TwoFactorDemo />
       </Section>
 

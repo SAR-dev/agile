@@ -34,3 +34,11 @@ describe("admin navigation", () => {
     expect(adminPageFromPath("/w/acme")).toBe("overview");
   });
 });
+
+describe("sectionFromPath (project pages)", () => {
+  it("gives the triage page its own section instead of falling back to board", () => {
+    expect(sectionFromPath("/w/acme/p/ENG/triage")).toBe("triage");
+    expect(sectionFromPath("/w/acme/p/ENG/issues")).toBe("issues");
+    expect(sectionFromPath("/w/acme/p/ENG/board")).toBe("board");
+  });
+});

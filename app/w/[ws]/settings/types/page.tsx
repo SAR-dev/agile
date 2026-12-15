@@ -24,7 +24,7 @@ export default async function TypesSettingsPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <ShellBreadcrumb items={[nav("settings"), nav("types")]} />
+      <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("types")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("types")} meta={t("typesHint")} />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}

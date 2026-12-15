@@ -143,12 +143,12 @@ export default function NotificationsHomeShowcase() {
   const t = useTranslations("showcase.notifications");
   return (
     <>
-      <Section title={t("sectionInbox")}>
+      <Section title={t("sectionInbox")} nav={t("sectionInboxNav")}>
         <NotificationsDemo />
         <p className="text-xs text-muted-foreground">{t("inboxHint")}</p>
       </Section>
 
-      <Section title={t("sectionDayGroups")}>
+      <Section title={t("sectionDayGroups")} nav={t("sectionDayGroupsNav")}>
         <div className="max-w-2xl divide-y divide-border rounded-lg border border-border bg-card">
           <DayGroupHeader label={t("today")} />
           <DayGroupHeader label={t("yesterday")} count={4} />
@@ -164,13 +164,13 @@ export default function NotificationsHomeShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionMatrix")}>
+      <Section title={t("sectionMatrix")} nav={t("sectionMatrixNav")}>
         <div className="rounded-lg border border-border bg-card px-3 py-2">
           <MatrixDemo />
         </div>
       </Section>
 
-      <Section title={t("sectionHomeSprint")}>
+      <Section title={t("sectionHomeSprint")} nav={t("sectionHomeSprintNav")}>
         <div className="grid gap-3 md:grid-cols-2">
           <HomeSectionCard
             title={t("activeSprint")}

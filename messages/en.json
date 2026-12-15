@@ -68,12 +68,15 @@
     "search": "Search",
     "notifications": "Notifications",
     "settings": "Settings",
+    "backToWorkspace": "Workspace",
     "workspaces": "Workspaces",
     "yourWorkspaces": "Your workspaces",
     "skipToContent": "Skip to content",
     "systemAdmin": "System admin",
+    "systemAdminInitials": "SA",
     "project": "Project",
     "account": "Account",
+    "guest": "Guest",
     "overview": "Overview",
     "users": "Users",
     "health": "Health",
@@ -83,6 +86,7 @@
     "imageSettings": "Image processing",
     "board": "Board",
     "backlog": "Backlog",
+    "triage": "Triage",
     "epics": "Epics",
     "sprints": "Sprints",
     "projectSettings": "Project settings",
@@ -102,7 +106,6 @@
     "webhooks": "Webhooks",
     "automations": "Automations",
     "areas": "Areas",
-    "switchWorkspace": "Switch workspace",
     "accountNamed": "Account: {name}",
     "breadcrumb": "Breadcrumb",
     "searchOrJump": "Search or jump to…",
@@ -659,6 +662,8 @@
     "storage": "Storage",
     "statusesTitle": "Issue statuses",
     "statusesHint": "Statuses group the board columns. Every workspace needs at least one status in each category: to do, doing, and done.",
+    "status": "Status",
+    "statusOrder": "Order",
     "statusName": "Name",
     "statusCategory": "Category",
     "statusColor": "Colour",
@@ -677,6 +682,8 @@
     "statusRestored": "Status restored",
     "typesTitle": "Issue types",
     "typesHint": "Types describe the kind of work. The parent rule controls nesting: no-parent types sit at the top, child types go under them, and subtasks must have a parent.",
+    "type": "Type",
+    "order": "Order",
     "parentRule": "Parent rule",
     "parentRuleNone": "No parent (top-level)",
     "parentRuleEpicChild": "Child of a top-level type",
@@ -2886,7 +2893,10 @@
       "stepSave": "Save codes",
       "toastSaved": "Saved",
       "toastFailed": "Something went wrong",
-      "showToasts": "Show toasts"
+      "showToasts": "Show toasts",
+      "switchesTogglesNav": "Switches & toggles",
+      "cursorsNav": "Cursors",
+      "copyPagingStepsNav": "Copy, paging, stepper"
     },
     "auth": {
       "codeAccepted": "Code accepted",
@@ -2914,7 +2924,9 @@
       "justNow": "Just now",
       "hoursAgo": "{count, plural, one {# hour ago} other {# hours ago}}",
       "daysAgo": "{count, plural, one {# day ago} other {# days ago}}",
-      "serverRejectedImage": "The server rejected this image."
+      "serverRejectedImage": "The server rejected this image.",
+      "sectionCodeNav": "Code page",
+      "sectionTwoFactorNav": "Two-factor wizard"
     },
     "notifications": {
       "actionMentioned": "mentioned you in",
@@ -2946,7 +2958,11 @@
       "matrixAssigned": "Assignments",
       "matrixAssignedHint": "When an issue is assigned to you",
       "matrixComments": "Comments",
-      "matrixCommentsHint": "Replies on issues you watch"
+      "matrixCommentsHint": "Replies on issues you watch",
+      "sectionInboxNav": "Inbox",
+      "sectionDayGroupsNav": "Day groups",
+      "sectionMatrixNav": "Settings matrix",
+      "sectionHomeSprintNav": "Home: sprint card"
     },
     "board": {
       "sectionColumns": "Board columns and sortable cards",
@@ -2966,7 +2982,8 @@
       "sectionBurndown": "Burndown",
       "sectionVelocity": "Velocity",
       "sectionCumulativeFlow": "Cumulative flow",
-      "sectionScopeChanges": "Scope changes"
+      "sectionScopeChanges": "Scope changes",
+      "sectionColumnsNav": "Columns & cards"
     },
     "issues": {
       "sectionPanel": "Issue panel, inline title and field row",
@@ -2989,7 +3006,10 @@
       "deleteSelected": "Delete selected",
       "toggle": "Toggle {id}",
       "chipSixBox": "Six-box code input",
-      "chipRecoveryCodes": "Recovery codes download"
+      "chipRecoveryCodes": "Recovery codes download",
+      "sectionPanelNav": "Issue panel",
+      "sectionReferencesNav": "References & watch",
+      "sectionCreateFilterBulkNav": "Create & bulk"
     },
     "wiki": {
       "untitledPage": "Untitled page",
@@ -3100,7 +3120,8 @@
       "details": "Details"
     },
     "onThisPage": "On this page",
-    "jumpToSection": "Jump to section"
+    "jumpToSection": "Jump to section",
+    "lozengesNav": "Lozenges & meta"
   },
   "emails": {
     "loginCode": {
@@ -3509,7 +3530,12 @@
       "stepProject": "Create your first project",
       "stepInvite": "Invite a teammate",
       "stepIssue": "Create your first issue",
-      "stepWiki": "Publish a wiki page"
+      "stepWiki": "Publish a wiki page",
+      "secretLogCountsNav": "Secrets & log",
+      "optionsScheduleCapacityNav": "Options & schedule",
+      "transitionConditionNav": "Transition matrix",
+      "diffVerificationDevNav": "Set diff & dev links",
+      "extensionsNav": "Extensions"
     }
   },
   "triage": {

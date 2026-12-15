@@ -31,7 +31,7 @@ export default function SharedUiExtensionsShowcase() {
   const [extraWatchers, setExtraWatchers] = React.useState<string[]>(["ana"]);
 
   return (
-    <Section title={t("showcase.extensions")}>
+    <Section title={t("showcase.extensions")} nav={t("showcase.extensionsNav")}>
       <div className="grid grid-cols-1 max-w-3xl gap-5">
         <div className="flex flex-wrap items-center gap-2">
           <WatchButton

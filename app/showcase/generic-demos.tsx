@@ -114,7 +114,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("switchesToggles")}>
+      <Section title={t("switchesToggles")} nav={t("switchesTogglesNav")}>
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-2 text-sm">
             <Switch aria-label={t("notifications")} checked={switchOn} onCheckedChange={setSwitchOn} /> {t("notifications")}
@@ -130,7 +130,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("cursors")}>
+      <Section title={t("cursors")} nav={t("cursorsNav")}>
         <div className="flex flex-wrap items-center gap-3">
           <Button>{t("save")}</Button>
           <Button disabled>{t("save")}</Button>
@@ -152,7 +152,7 @@ export default function GenericShowcase() {
         </div>
       </Section>
 
-      <Section title={t("copyPagingSteps")}>
+      <Section title={t("copyPagingSteps")} nav={t("copyPagingStepsNav")}>
         <div className="flex max-w-md flex-col gap-4">
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{t("copyExample")}</span>

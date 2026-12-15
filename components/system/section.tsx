@@ -11,6 +11,8 @@ type SectionProps = {
   titleClassName?: string;
   /** Showcase sections are discovered by `data-showcase-section` for the demo nav. */
   showcase?: boolean;
+  /** Short label for the showcase side nav, when the full heading is too long for the 200px sidebar. */
+  navLabel?: string;
 };
 
 /**
@@ -18,7 +20,7 @@ type SectionProps = {
  * heading (+ optional description), then content. Visual variants are
  * passed in via className/titleClassName by the caller.
  */
-function Section({ id, title, description, children, className, titleClassName, showcase }: SectionProps) {
+function Section({ id, title, description, children, className, titleClassName, showcase, navLabel }: SectionProps) {
   const autoId = React.useId();
   const sectionId = id ?? autoId;
   const titleId = id ? `${id}-title` : undefined;
@@ -26,6 +28,7 @@ function Section({ id, title, description, children, className, titleClassName, 
     <section
       id={sectionId}
       {...(showcase ? { "data-showcase-section": true } : {})}
+      {...(navLabel ? { "data-showcase-nav": navLabel } : {})}
       {...(titleId ? { "aria-labelledby": titleId } : {})}
       className={cn("flex min-w-0 flex-col", className)}
     >

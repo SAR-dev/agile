@@ -147,7 +147,7 @@ export default function IssuesShowcase() {
 
   return (
     <div className="flex flex-col">
-      <Section title={t("sectionPanel")}>
+      <Section title={t("sectionPanel")} nav={t("sectionPanelNav")}>
         <div className="flex flex-wrap items-center gap-2">
           <IssuePanel
             issue={issue}
@@ -332,7 +332,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionReferences")}>
+      <Section title={t("sectionReferences")} nav={t("sectionReferencesNav")}>
         <div className="flex flex-wrap items-center gap-3">
           <IssueChip
             projectKey="ENG"
@@ -340,12 +340,25 @@ export default function IssuesShowcase() {
             title={t("chipSixBox")}
             category="doing"
             statusName="In progress"
+            className="transition-none hover:bg-card"
             onClick={() => toast.success(t("openKey", { key: formatIssueKey("ENG", 38) }))}
           />
-          <IssueChip projectKey="ENG" number={44} title={t("chipRecoveryCodes")} category="done" statusName="Done" />
-          <BlockedBadge count={1} onOpen={() => toast.success(t("openBlockers"))} />
-          <BlockedBadge count={2} />
-          <WatchButton watching={watching} count={3} onToggle={setWatching} />
+          <IssueChip
+            projectKey="ENG"
+            number={44}
+            title={t("chipRecoveryCodes")}
+            category="done"
+            statusName="Done"
+            className="transition-none hover:bg-card"
+          />
+          <BlockedBadge count={1} className="transition-none hover:bg-transparent" onOpen={() => toast.success(t("openBlockers"))} />
+          <BlockedBadge count={2} className="transition-none hover:bg-transparent" />
+          <WatchButton
+            watching={watching}
+            count={3}
+            onToggle={setWatching}
+            className={watching ? "transition-none hover:bg-primary-subtle" : "transition-none hover:bg-card"}
+          />
           <WatcherAvatars watchers={[rafi, ana, kenji]} />
         </div>
       </Section>
@@ -370,7 +383,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionCreateFilterBulk")}>
+      <Section title={t("sectionCreateFilterBulk")} nav={t("sectionCreateFilterBulkNav")}>
         <div className="flex flex-wrap items-center gap-2">
           <CreateIssueDialog onCreate={(draft) => toast.success(t("issueCreated"), { description: draft.title })}>
             <Button type="button">

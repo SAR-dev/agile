@@ -9,11 +9,14 @@ type NavItem = { id: string; title: string };
 
 const SECTION_SELECTOR = "[data-showcase-section]";
 
-/** Finds every `Section` under the container and returns them in page order (each `Section` renders its own id). */
+/**
+ * Finds every `Section` under the container and returns them in page order (each `Section` renders its own id).
+ * The nav label is the short `data-showcase-nav` attribute when present, else the section's heading.
+ */
 function collectSections(container: HTMLElement): NavItem[] {
   const items: NavItem[] = [];
   for (const element of container.querySelectorAll<HTMLElement>(SECTION_SELECTOR)) {
-    const title = element.querySelector("h2")?.textContent?.trim();
+    const title = element.dataset.showcaseNav?.trim() || element.querySelector("h2")?.textContent?.trim();
     if (!title || !element.id) continue;
     items.push({ id: element.id, title });
   }
@@ -116,7 +119,7 @@ export function ShowcaseNav({ contentId }: { contentId: string }) {
                       setActiveId(item.id);
                     }}
                     className={cn(
-                      "-ml-px block border-l-2 py-1 pr-1 pl-3 text-xs leading-snug outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/30",
+                      "-ml-px block border-l-2 py-1 pr-1 pl-3 text-xs leading-snug outline-none transition-colors hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30",
                       active
                         ? "border-primary font-medium text-foreground"
                         : "border-transparent text-muted-foreground hover:border-border-strong hover:text-foreground",

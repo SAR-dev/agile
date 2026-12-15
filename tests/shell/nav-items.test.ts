@@ -1,0 +1,184 @@
+import { describe, expect, it } from "vitest";
+import { isProjectSection, railItems, type SidebarInput, sidebarFor } from "@/components/shell/nav-items";
+import type { AdminPage, FrameSection } from "@/components/shell/shell-nav";
+import en from "@/messages/en.json";
+import ja from "@/messages/ja.json";
+
+const SECTIONS: FrameSection[] = [
+  "home",
+  "dashboard",
+  "projects",
+  "search",
+  "notifications",
+  "board",
+  "backlog",
+  "issues",
+  "triage",
+  "epics",
+  "sprints",
+  "sprint-report",
+  "roadmap",
+  "baselines",
+  "project-settings",
+  "issue",
+  "wiki",
+  "wiki-space",
+  "settings",
+  "account",
+  "admin",
+];
+
+/** Throws on a missing key, so a typo or a catalog gap fails the test instead of rendering the key. */
+const tFor = (messages: { nav: Record<string, string> }) => (key: string) => {
+  const value = messages.nav[key];
+  if (value === undefined) throw new Error(`missing nav.${key}`);
+  return value;
+};
+const t = tFor(en);
+
+const workspace = { slug: "acme", name: "Acme", initials: "AC" };
+
+function sidebar(section: FrameSection, extra: Partial<SidebarInput> = {}) {
+  return sidebarFor({
+    t,
+    workspace,
+    section,
+    projectKey: "ENG",
+    spaceKey: "DOCS",
+    accountPage: "profile",
+    settingsItem: "general",
+    adminPage: "overview" as AdminPage,
+    ...extra,
+  });
+}
+
+describe("railItems", () => {
+  it("marks exactly one item active in every section except account", () => {
+    for (const section of SECTIONS.filter((s) => s !== "account")) {
+      const active = railItems(t, workspace, section, false).filter((item) => item.active);
+      expect(active, section).toHaveLength(1);
+    }
+  });
+
+  it("puts dashboard under Home and settings under Settings", () => {
+    const activeId = (section: FrameSection) => railItems(t, workspace, section, false).find((item) => item.active)?.id;
+    expect(activeId("dashboard")).toBe("home");
+    expect(activeId("settings")).toBe("settings");
+    expect(activeId("board")).toBe("projects");
+    expect(activeId("issue")).toBe("projects");
+  });
+
+  it("calls the projects destination Projects, not Issues", () => {
+    const item = railItems(t, workspace, "home", false).find((entry) => entry.href === "/w/acme/projects");
+    expect(item?.label).toBe("Projects");
+  });
+
+  it("never builds /w// links when there is no workspace", () => {
+    const empty = { slug: "", name: "Account", initials: "AC" };
+    for (const section of SECTIONS) {
+      for (const signedIn of [true, false]) {
+        for (const item of railItems(t, empty, section, false, signedIn)) {
+          expect(item.href, `${section}/${item.id}`).not.toContain("/w//");
+        }
+      }
+    }
+    expect(railItems(t, empty, "account", false, false)).toEqual([]);
+    expect(railItems(t, empty, "account", false, true).map((item) => item.id)).toEqual(["workspaces"]);
+  });
+
+  it("shows the unread dot only on notifications", () => {
+    const dots = railItems(t, workspace, "home", true).filter((item) => item.dot);
+    expect(dots.map((item) => item.id)).toEqual(["notifications"]);
+  });
+
+  it("uses the workspace-list icon, not Home, for the admin rail's workspace link", () => {
+    const [list] = railItems(t, workspace, "admin", false);
+    const home = railItems(t, workspace, "home", false).find((item) => item.id === "home");
+    expect(list?.icon).not.toBe(home?.icon);
+  });
+});
+
+describe("sidebarFor", () => {
+  it("gives every item an icon (no first-letter fallback) and a unique id", () => {
+    for (const section of SECTIONS) {
+      const { items } = sidebar(section);
+      expect(items.length, section).toBeGreaterThan(0);
+      for (const item of items) expect(item.icon, `${section}/${item.id}`).toBeDefined();
+      expect(new Set(items.map((item) => item.id)).size, section).toBe(items.length);
+    }
+  });
+
+  it("never reuses one icon for two entries of the same sidebar", () => {
+    for (const section of SECTIONS) {
+      const icons = sidebar(section).items.map((item) => item.icon);
+      expect(new Set(icons).size, section).toBe(icons.length);
+    }
+    for (const settingsItem of ["general", "members", "tokens", "automations"]) {
+      const icons = sidebar("settings", { settingsItem }).items.map((item) => item.icon);
+      expect(new Set(icons).size).toBe(icons.length);
+    }
+  });
+
+  it("resolves every label in both catalogs", () => {
+    for (const messages of [en, ja]) {
+      const tl = tFor(messages);
+      for (const section of SECTIONS) {
+        expect(() => railItems(tl, workspace, section, false), section).not.toThrow();
+        expect(() => sidebarFor({ t: tl, workspace, section, settingsItem: "general", adminPage: "overview" }), section).not.toThrow();
+      }
+    }
+  });
+
+  it("keeps the back arrow out of the translated label", () => {
+    for (const messages of [en, ja]) expect(messages.nav.backToWorkspace).not.toMatch(/[←→]/);
+  });
+
+  it("lists the full project and settings navigation", () => {
+    expect(sidebar("board").items.map((item) => item.id)).toEqual([
+      "board",
+      "backlog",
+      "issues",
+      "triage",
+      "epics",
+      "sprints",
+      "roadmap",
+      "baselines",
+      "project-settings",
+    ]);
+    expect(sidebar("settings").items.map((item) => item.id)).toEqual([
+      "workspace",
+      "general",
+      "members",
+      "invites",
+      "statuses",
+      "types",
+      "tokens",
+      "webhooks",
+      "automations",
+      "storage",
+      "ai",
+    ]);
+  });
+
+  it("does not repeat search, notifications or settings in the workspace sidebar", () => {
+    const ids = sidebar("home").items.map((item) => item.id);
+    expect(ids).toEqual(["home", "dashboard", "projects"]);
+  });
+
+  it("does not add a wiki search link that points at the global search page", () => {
+    expect(sidebar("wiki-space").items.map((item) => item.id)).toEqual(["all", "space"]);
+  });
+
+  it("highlights Issues on an issue page", () => {
+    expect(sidebar("issue").items.find((item) => item.active)?.id).toBe("issues");
+  });
+
+  it("has an active item for each project, settings and admin page", () => {
+    for (const section of SECTIONS.filter(isProjectSection)) {
+      const active = sidebar(section).items.filter((item) => item.active);
+      expect(active, section).toHaveLength(1);
+    }
+    expect(sidebar("settings", { settingsItem: "tokens" }).items.find((item) => item.active)?.id).toBe("tokens");
+    expect(sidebar("admin", { adminPage: "audit" }).items.find((item) => item.active)?.id).toBe("audit");
+  });
+});

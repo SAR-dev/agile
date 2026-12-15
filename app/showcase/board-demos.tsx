@@ -203,7 +203,7 @@ export default function BoardShowcase() {
 
   return (
     <div className="flex flex-col">
-      <Section title={t("sectionColumns")}>
+      <Section title={t("sectionColumns")} nav={t("sectionColumnsNav")}>
         <BoardDragDemo />
       </Section>
 

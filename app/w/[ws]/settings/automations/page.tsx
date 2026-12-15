@@ -29,7 +29,7 @@ export default async function AutomationsSettingsPage({ params }: { params: Prom
 
   return (
     <>
-      <ShellBreadcrumb items={[nav("settings"), nav("automations")]} />
+      <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("automations")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("automations")} meta={t("automationsHint")} />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
