@@ -33,6 +33,7 @@ export function commentDataFrom(node: CommentNode, viewerId: string): CommentDat
       downloadUrl: file.downloadUrl,
       previewUrl: file.previewUrl,
     })),
+    ...(node.bodyJson && Object.keys(node.bodyJson).length > 0 ? { bodyJson: node.bodyJson } : {}),
     replies: node.replies.map((reply) => commentDataFrom(reply, viewerId)),
     replyCount: node.replyCount ?? node.replies.length,
     repliesNextCursor: node.repliesNextCursor ?? null,

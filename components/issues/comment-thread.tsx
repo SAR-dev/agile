@@ -114,7 +114,7 @@ export function CommentThread({
     scrolledFocusRef.current = focus;
   }, [focus, expandedRoots]);
 
-  const context = { workspaceId, issueKey, members, reactionEmojis };
+  const context = { workspaceId, issueKey, issueId, members, reactionEmojis };
 
   /** Patch one comment's mutable fields after a write, keeping loaded pages intact. */
   const patchComment = React.useCallback((id: string, patch: Partial<CommentData>) => {
@@ -143,7 +143,13 @@ export function CommentThread({
     () => ({
       applyNode: (node: CommentNode) => {
         const data = commentDataFrom(node, viewerId ?? "");
-        patchComment(node.id, { body: data.body, editedAt: data.editedAt, deletedAt: data.deletedAt, reactions: data.reactions });
+        patchComment(node.id, {
+          body: data.body,
+          bodyJson: data.bodyJson,
+          editedAt: data.editedAt,
+          deletedAt: data.deletedAt,
+          reactions: data.reactions,
+        });
       },
       markDeleted: (id: string) => patchComment(id, { deletedAt: new Date().toISOString(), body: "", reactions: [] }),
     }),

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Editor } from "@tiptap/react";
 import { AtSign, Paperclip, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -7,14 +8,16 @@ import { toast } from "sonner";
 import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { createCommentAction } from "@/app/actions/comments";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
 import { uploadIssueFile } from "@/lib/attachments/upload-client";
 import type { CommentNode } from "@/lib/comments/read-model";
+import { hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import { commentDataFrom } from "@/lib/comments/to-data";
 import type { CommentData } from "@/lib/comments/types";
+import type { EditorJson } from "@/lib/editor/validate-content";
 import { cn } from "@/lib/utils";
+import { CommentEditor, type MentionRange } from "./comment-editor";
 import { CHIP, InlineError, ToolButton } from "./comment-primitives";
 import { type MentionMember, MentionPopover } from "./mention-popover";
 
@@ -46,7 +49,6 @@ type CommentComposerProps = {
   className?: string;
 };
 
-type Range = { start: number; end: number };
 type PendingFile = { id: number; file: File };
 /** Comment and reply editor with caret-aware @mentions and inline validation. */
 function CommentComposer({
@@ -69,7 +71,8 @@ function CommentComposer({
   const t = useTranslations("issues");
   const validateFile = useValidateFile();
   const placeholderText = placeholder ?? t("leaveComment");
-  const [text, setText] = React.useState("");
+  const [doc, setDoc] = React.useState<EditorJson>({ type: "doc", content: [{ type: "paragraph" }] });
+  const [resetNonce, setResetNonce] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
   const [sending, setSending] = React.useState(false);
   const [files, setFiles] = React.useState<PendingFile[]>([]);
@@ -83,54 +86,41 @@ function CommentComposer({
   const nextFileId = React.useRef(0);
   const [mentionOpen, setMentionOpen] = React.useState(false);
   const [mentionQuery, setMentionQuery] = React.useState("");
-  const [mentionRange, setMentionRange] = React.useState<Range | null>(null);
-  const [caret, setCaret] = React.useState<number | null>(null);
-  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const [mentionRange, setMentionRange] = React.useState<MentionRange | null>(null);
+  const editorRef = React.useRef<Editor | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  React.useEffect(() => {
-    if (caret === null) return;
-    const element = textareaRef.current;
-    if (element) {
-      element.focus();
-      element.setSelectionRange(caret, caret);
-    }
-    setCaret(null);
-  }, [caret]);
-
-  const currentRange = (): Range => {
-    const element = textareaRef.current;
-    return element ? { start: element.selectionStart, end: element.selectionEnd } : { start: text.length, end: text.length };
-  };
   const insertMention = (member: MentionMember) => {
-    const range = mentionRange ?? currentRange();
     // The backend resolves mention tokens by member email (or a single-word name).
     const value = `@${member.email ?? member.name.replace(/\s+/g, ".")} `;
-    setText(`${text.slice(0, range.start)}${value}${text.slice(range.end)}`);
-    setCaret(range.start + value.length);
+    const editor = editorRef.current;
+    const range = mentionRange ?? (editor ? { from: editor.state.selection.from, to: editor.state.selection.to } : null);
+    if (editor && range) {
+      editor.chain().focus().deleteRange(range).insertContent(value).run();
+    }
     setMentionRange(null);
     setMentionOpen(false);
     setMentionQuery("");
     setError(null);
   };
-  const onChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const value = event.target.value;
+  const handleDocChange = (nextDoc: EditorJson) => {
+    setDoc(nextDoc);
     // Editing the text after a link-only failure means a fresh comment on
     // the next submit, not a re-link of the edited body to the old one.
-    if (createdIdRef.current && value.trim() !== submittedBodyRef.current) {
+    const derived = plainTextFromCommentJson(nextDoc);
+    if (createdIdRef.current && derived.trim() !== submittedBodyRef.current) {
       createdIdRef.current = null;
       createdNodeRef.current = null;
     }
-    setText(value);
-    const position = event.target.selectionStart;
-    const match = /(^|\s)@([^\s]*)$/.exec(value.slice(0, position));
-    if (match?.index !== undefined) {
-      setMentionRange({ start: match.index + (match[1]?.length ?? 0), end: position });
-      setMentionQuery(match[2] ?? "");
-      setMentionOpen(true);
-    } else {
-      setMentionRange(null);
-      setMentionOpen(false);
+  };
+  const uploadCommentImage = async (file: File): Promise<string | null> => {
+    if (!issueId) return null;
+    try {
+      const view = await uploadIssueFile(issueId, file, undefined, "comment");
+      return view.downloadUrl;
+    } catch (uploadError) {
+      toast.error(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));
+      return null;
     }
   };
   const addFiles = (picked: File[]) => {
@@ -159,7 +149,8 @@ function CommentComposer({
   };
   const removeFile = (id: number) => setFiles((current) => current.filter((pending) => pending.id !== id));
   const cancel = () => {
-    setText("");
+    setDoc({ type: "doc", content: [{ type: "paragraph" }] });
+    setResetNonce((count) => count + 1);
     setFiles([]);
     uploadedRef.current.clear();
     createdIdRef.current = null;
@@ -169,8 +160,8 @@ function CommentComposer({
     onCancel?.();
   };
   const submit = async () => {
-    const body = text.trim();
-    if (!body) {
+    const body = plainTextFromCommentJson(doc).trim();
+    if (!hasCommentContent(doc)) {
       setError(t("commentEmpty"));
       return;
     }
@@ -180,7 +171,8 @@ function CommentComposer({
     }
     if (!workspaceId || !issueKey) {
       onSubmit?.(body);
-      setText("");
+      setDoc({ type: "doc", content: [{ type: "paragraph" }] });
+      setResetNonce((count) => count + 1);
       return;
     }
     setSending(true);
@@ -214,9 +206,13 @@ function CommentComposer({
           return;
         }
       }
+      // Inline images were uploaded as they were pasted/dropped; link them
+      // together with the paperclip files once the comment exists.
+      const inlineIds = [...inlineImageAttachmentIds(doc)].filter((id) => !attachmentIds.includes(id));
+      const linkIds = [...attachmentIds, ...inlineIds];
       let commentId = createdIdRef.current;
       if (!commentId) {
-        const result = await createCommentAction({ workspaceId, key: issueKey, body, ...(parentId ? { parentId } : {}) });
+        const result = await createCommentAction({ workspaceId, key: issueKey, body, bodyJson: doc, ...(parentId ? { parentId } : {}) });
         if (!result.ok) {
           setError(result.error.fields?.body ?? result.error.message);
           return;
@@ -226,11 +222,11 @@ function CommentComposer({
         createdNodeRef.current = result.data;
         submittedBodyRef.current = body;
         // The comment is real from here on: show it now, even if linking its files fails below.
-        if (attachmentIds.length > 0) onCreated?.(commentDataFrom(result.data, ""));
+        if (linkIds.length > 0) onCreated?.(commentDataFrom(result.data, ""));
       }
       let createdNode = createdNodeRef.current;
-      if (attachmentIds.length > 0) {
-        const linked = await linkCommentAttachmentsAction({ commentId, attachmentIds });
+      if (linkIds.length > 0) {
+        const linked = await linkCommentAttachmentsAction({ commentId, attachmentIds: linkIds });
         if (!linked.ok) {
           // The comment exists; keep text/files so a retry only re-links.
           setError(linked.error.message);
@@ -240,7 +236,8 @@ function CommentComposer({
       }
       createdIdRef.current = null;
       createdNodeRef.current = null;
-      setText("");
+      setDoc({ type: "doc", content: [{ type: "paragraph" }] });
+      setResetNonce((count) => count + 1);
       setFiles([]);
       uploadedRef.current.clear();
       if (createdNode) onSuccess?.(commentDataFrom(createdNode, ""));
@@ -251,29 +248,29 @@ function CommentComposer({
       setSending(false);
     }
   };
-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey || (compact && !event.shiftKey))) {
-      event.preventDefault();
-      void submit();
-    }
-  };
-
   return (
     <div
       data-slot="comment-composer"
       className={cn("flex flex-col gap-2 rounded-lg border border-border bg-card", compact ? "p-1.5" : "p-2", className)}
     >
-      <Textarea
-        ref={textareaRef}
-        disabled={sending}
-        aria-label={parentId ? t("writeReplyAria") : t("writeCommentAria")}
-        aria-invalid={Boolean(error)}
-        autoFocus={autoFocus}
+      <CommentEditor
+        key={resetNonce}
         placeholder={placeholderText}
-        value={text}
-        onChange={onChange}
-        onKeyDown={onKeyDown}
-        className={cn("resize-y border-0 px-1 focus-visible:ring-0", compact ? "min-h-8" : "min-h-16")}
+        ariaLabel={parentId ? t("writeReplyAria") : t("writeCommentAria")}
+        compact={compact}
+        disabled={sending}
+        autoFocus={autoFocus}
+        onDocChange={handleDocChange}
+        onMentionChange={(query, range) => {
+          setMentionOpen(query !== null);
+          setMentionQuery(query ?? "");
+          setMentionRange(range);
+        }}
+        onReady={(ed) => {
+          editorRef.current = ed;
+        }}
+        onSubmitShortcut={() => void submit()}
+        onUploadImage={uploadCommentImage}
       />
       <InlineError message={error} />
       {files.length > 0 ? (
@@ -321,12 +318,12 @@ function CommentComposer({
           </span>
         ) : null}
         <div className="flex-1" />
-        {onCancel || text ? (
+        {onCancel || hasCommentContent(doc) || files.length > 0 ? (
           <Button type="button" size="sm" variant="ghost" disabled={sending} onClick={cancel}>
             {t("cancel")}
           </Button>
         ) : null}
-        <Button type="button" size="sm" disabled={!text.trim() || sending} onClick={() => void submit()}>
+        <Button type="button" size="sm" disabled={!hasCommentContent(doc) || sending} onClick={() => void submit()}>
           {parentId ? t("reply") : t("comment")}
         </Button>
       </div>
