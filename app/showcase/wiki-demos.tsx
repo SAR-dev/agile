@@ -1,7 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { AlignLeft, GitBranch, Image as ImageIcon, Pencil, Plus, Table as TableIcon } from "lucide-react";
+import { AlignLeft, Download, GitBranch, Image as ImageIcon, Maximize2, Pencil, Plus, Table as TableIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { EditorNodes } from "@/components/wiki/editor-nodes";
 import { EditorShell } from "@/components/wiki/editor-shell";
@@ -232,13 +233,11 @@ export default function WikiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("diagramSectionTitle")}>
+      <Section title={t("diagramSectionTitle")} nav={t("diagramNav")}>
         <div className="flex max-w-2xl flex-col gap-4">
           <DiagramBlock onEdit={() => setDiagramOpen(true)} />
-          <Alert variant="destructive">
-            <AlertTitle>{t("diagramErrorTitle")}</AlertTitle>
-            <AlertDescription>{t("diagramErrorBody")}</AlertDescription>
-          </Alert>
+          <DiagramErrorState kind="unconfigured" />
+          <DiagramErrorState kind="blocked" origin="https://embed.diagrams.net" />
           <div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -271,7 +270,9 @@ export default function WikiShowcase() {
   );
 }
 
-const DIAGRAM_SAMPLE = "/showcase/sample-upload.svg";
+const DIAGRAM_SAMPLE = "/showcase/sample-diagram.svg";
+/** Mocked editor start-up delay, so the loading state is visible. */
+const EDITOR_LOAD_MS = 900;
 
 /** Diagram block as it renders in wiki, description and comment contexts: a stored diagram image with an edit action. */
 function DiagramBlock({ onEdit }: { onEdit: () => void }) {
@@ -279,7 +280,7 @@ function DiagramBlock({ onEdit }: { onEdit: () => void }) {
   return (
     <figure className="overflow-hidden rounded-lg border border-border bg-card">
       {/* biome-ignore lint/performance/noImgElement: bundled sample asset, no optimization needed */}
-      <img src={DIAGRAM_SAMPLE} alt="" className="h-44 w-full object-cover" />
+      <img src={DIAGRAM_SAMPLE} alt={t("diagramBlockAlt")} className="h-44 w-full object-contain bg-muted/30" />
       <figcaption className="flex items-center gap-2 px-3 py-2">
         <span className="flex size-6 items-center justify-center rounded-md bg-primary-subtle text-primary-strong">
           <GitBranch className="size-3.5" aria-hidden="true" />
@@ -293,33 +294,82 @@ function DiagramBlock({ onEdit }: { onEdit: () => void }) {
   );
 }
 
-/** Mocked embed-mode editor frame (no real iframe): shows the shape of the draw.io editing overlay. */
-function DiagramEditorFrame({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/** Inline error for an unconfigured service or an origin the CSP does not allow; the stored diagram is never touched. */
+function DiagramErrorState({ kind, origin }: { kind: "unconfigured" | "blocked"; origin?: string }) {
   const t = useTranslations("showcase.wiki");
   return (
+    <Alert variant="destructive" data-diagram-error={kind}>
+      <AlertTitle>{t(kind === "blocked" ? "diagramBlockedTitle" : "diagramUnconfiguredTitle")}</AlertTitle>
+      <AlertDescription>
+        {kind === "blocked" ? t("diagramBlockedBody", { origin: origin ?? "" }) : t("diagramUnconfiguredBody")}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Mocked embed-mode editor frame (no real iframe): shows a loading state, then the editor canvas. */
+function DiagramEditorFrame({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useTranslations("showcase.wiki");
+  const [loading, setLoading] = React.useState(true);
+  React.useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    const timer = window.setTimeout(() => setLoading(false), EDITOR_LOAD_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+  const tools = [
+    { Icon: Plus, label: t("diagramToolAdd") },
+    { Icon: Maximize2, label: t("diagramToolFit") },
+    { Icon: Download, label: t("diagramToolExport") },
+  ];
+  return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[80dvh] max-w-5xl flex-col gap-3 p-0" data-slot="diagram-editor-frame">
-        <DialogHeader className="border-b border-border px-4 pt-4">
+      <DialogContent
+        className="flex h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col gap-3 p-0 sm:max-w-5xl"
+        data-slot="diagram-editor-frame"
+      >
+        <DialogHeader className="border-b border-border px-4 pt-4 pr-12">
           <DialogTitle>{t("diagramBlockCaption")}</DialogTitle>
           <DialogDescription>{t("diagramMockNote")}</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-1 px-4" aria-hidden="true">
-          {["+", "⤢", "⎙"].map((glyph) => (
+          {tools.map(({ Icon, label }) => (
             <span
-              key={glyph}
-              className="flex size-7 items-center justify-center rounded-md border border-border bg-muted text-xs text-muted-foreground"
+              key={label}
+              className="flex size-7 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground"
             >
-              {glyph}
+              <Icon className="size-3.5" />
             </span>
           ))}
         </div>
         <div className="flex min-h-0 flex-1 items-center justify-center border-y border-dashed border-border bg-muted/40 px-4">
-          {/* biome-ignore lint/performance/noImgElement: bundled sample asset, no optimization needed */}
-          <img src={DIAGRAM_SAMPLE} alt="" className="max-h-full max-w-full rounded-md border border-border object-contain" />
+          {loading ? (
+            <div role="status" aria-busy="true" className="flex w-full max-w-md flex-col items-center gap-3">
+              <Skeleton className="h-32 w-full" />
+              <span className="text-sm text-muted-foreground">{t("diagramLoading")}</span>
+            </div>
+          ) : (
+            // biome-ignore lint/performance/noImgElement: bundled sample asset, no optimization needed
+            <img
+              src={DIAGRAM_SAMPLE}
+              alt={t("diagramBlockAlt")}
+              className="max-h-full max-w-full rounded-md border border-border object-contain"
+            />
+          )}
         </div>
         <DialogFooter className="px-4 pb-4">
           <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-            {t("diagramEdit")}
+            {t("diagramCancel")}
+          </Button>
+          <Button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              toast.success(t("diagramSaved"));
+              onOpenChange(false);
+            }}
+          >
+            {t("diagramSave")}
           </Button>
         </DialogFooter>
       </DialogContent>
