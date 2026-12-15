@@ -51,116 +51,6 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   div: ["data-panel", "class"],
 };
 
-/**
- * Client-rendered diagrams (Mermaid) arrive as inline SVG. A safe subset is
- * kept — geometry/text/markers/gradients only — while script, style,
- * foreignObject, animation and link/image elements (the XSS/active-content
- * vectors in SVG) are removed with their subtree. Attribute values are
- * allowlisted too: no event handlers, no `style`, no `class` (a class such as
- * "fixed" would pull page utilities onto diagram elements), and paint/href
- * references may only point at same-document fragments (`url(#id)`, `#id`).
- */
-const SVG_TAGS = new Set([
-  "svg",
-  "g",
-  "defs",
-  "path",
-  "rect",
-  "circle",
-  "ellipse",
-  "line",
-  "polyline",
-  "polygon",
-  "text",
-  "tspan",
-  "title",
-  "desc",
-  "marker",
-  "clippath",
-  "use",
-  "lineargradient",
-  "radialgradient",
-  "stop",
-]);
-const SVG_DROP_TAGS = new Set(["script", "style", "foreignobject", "animate", "set", "animatemotion", "animatetransform", "image", "a"]);
-const SVG_ATTRS = new Set([
-  "viewbox",
-  "fill",
-  "stroke",
-  "stroke-width",
-  "stroke-dasharray",
-  "stroke-linecap",
-  "stroke-linejoin",
-  "opacity",
-  "fill-opacity",
-  "stroke-opacity",
-  "transform",
-  "d",
-  "x",
-  "y",
-  "width",
-  "height",
-  "cx",
-  "cy",
-  "r",
-  "rx",
-  "ry",
-  "x1",
-  "y1",
-  "x2",
-  "y2",
-  "points",
-  "text-anchor",
-  "dominant-baseline",
-  "dy",
-  "dx",
-  "id",
-  "offset",
-  "stop-color",
-  "stop-opacity",
-  "marker-start",
-  "marker-mid",
-  "marker-end",
-  "refx",
-  "refy",
-  "markerwidth",
-  "markerheight",
-  "orient",
-  "clip-path",
-  "href",
-  "role",
-  "aria-label",
-  "font-size",
-  "font-family",
-  "font-weight",
-  "textLength",
-  "lengthAdjust",
-  "preserveaspectratio",
-  "xmlns",
-]);
-
-function isSafePaint(value: string): boolean {
-  const v = value.trim();
-  if (/javascript:|expression|url\s*\(/i.test(v)) return /^url\(#[-\w]+\)$/i.test(v);
-  return true;
-}
-
-function sanitizeSvgElement(element: Element, document: Document): void {
-  for (const attr of Array.from(element.attributes)) {
-    const name = attr.name.toLowerCase();
-    const value = attr.value;
-    if (!SVG_ATTRS.has(name) && !SVG_ATTRS.has(attr.name)) {
-      element.removeAttribute(attr.name);
-      continue;
-    }
-    if (name === "href" && !/^#[-\w.:]*$/.test(value.trim())) element.removeAttribute(attr.name);
-    else if ((name === "fill" || name === "stroke" || name === "clip-path" || name.startsWith("marker-")) && !isSafePaint(value))
-      element.removeAttribute(attr.name);
-    else if (name === "id" && !/^[A-Za-z][-\w.:]*$/.test(value)) element.removeAttribute(attr.name);
-  }
-  sanitizeElementChildren(element, document);
-}
-
 /** http(s), mailto, or same-site relative references only. */
 const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
 
@@ -176,21 +66,6 @@ function isSafeUrl(value: string): boolean {
 
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
-  // SVG branch is namespace-scoped: an HTML `<a>`/`<title>` must not be treated as SVG.
-  if (element.namespaceURI?.includes("svg")) {
-    if (SVG_DROP_TAGS.has(tag)) {
-      element.remove();
-      return;
-    }
-    if (SVG_TAGS.has(tag)) {
-      sanitizeSvgElement(element, document);
-      return;
-    }
-    // Unknown SVG container: unwrap, keeping sanitized children.
-    sanitizeElementChildren(element, document);
-    element.replaceWith(...Array.from(element.childNodes));
-    return;
-  }
   if (tag === "div") {
     if (element.hasAttribute("data-link-embed")) {
       // Link embed cards are the other allowed divs: keep only the validated

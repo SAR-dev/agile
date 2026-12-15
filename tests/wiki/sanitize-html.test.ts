@@ -64,7 +64,7 @@ describe("sanitizeHtml", () => {
     expect(out).toContain('src="/api/attachments/abc/download"');
   });
 
-  it("unwraps math/iframe/form vectors and strips active SVG content", () => {
+  it("unwraps math/iframe/form vectors and strips SVG entirely", () => {
     const out = sanitizeHtml(
       `<svg><animate onbegin="alert(1)"></animate></svg><math><annotation-xml encoding="text/html"><style>x</style></annotation-xml></math><iframe srcdoc="<script>alert(1)</script>"></iframe><form><button formaction="javascript:alert(1)">x</button></form>`,
     );
@@ -73,17 +73,12 @@ describe("sanitizeHtml", () => {
     expect(out).not.toContain("onbegin");
   });
 
-  it("keeps a safe SVG subset (mermaid output) with handlers, scripts and external refs removed", () => {
+  it("strips inline SVG entirely (no diagram markup reaches the page)", () => {
     const out = sanitizeHtml(
       `<svg viewBox="0 0 100 40" onclick="alert(1)"><style>.x{fill:red}</style><script>alert(2)</script><path class="fixed inset-0" d="M0 0L10 10" fill="url(#grad)" stroke="#000" style="fill:url(javascript:alert(3))"/><foreignObject><div>html</div></foreignObject><use href="https://evil.example/x.svg#y"/><use href="#marker"/><text x="1" y="2">Label</text></svg>`,
     );
-    expect(out).toContain("<svg");
-    expect(out).toContain('viewBox="0 0 100 40"');
-    expect(out).toContain("<path");
-    expect(out).toContain('fill="url(#grad)"');
-    expect(out).toContain("Label");
-    expect(out).not.toMatch(/onclick|<script|<style|<foreignObject|evil\.example|javascript:|class="fixed"/i);
-    expect(out).toContain('href="#marker"');
+    expect(out).not.toMatch(/<svg|<path|<use|<foreignObject|<script|<style/i);
+    expect(out).not.toMatch(/onclick|evil\.example|javascript:|class="fixed"|viewBox/i);
   });
 
   it("strips style/class injection on plain elements and unwraps stray divs/spans", () => {

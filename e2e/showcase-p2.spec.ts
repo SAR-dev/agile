@@ -1,7 +1,7 @@
 import { expect, test } from "playwright/test";
 
 /**
- * P2/P3 showcase sections (docs/roadmap.md): calendar, mermaid, git activity,
+ * P2/P3 showcase sections (docs/roadmap.md): calendar, git activity,
  * chat presets, meetings and AI search. Sections load lazily, so each test
  * scrolls its section into view before asserting.
  */
@@ -24,15 +24,6 @@ test("calendar: +N more popover lists the hidden entries and filters apply", asy
 
   await calendar.getByRole("button", { name: "In progress" }).click();
   await expect(calendar.getByRole("button", { name: "In progress" })).toHaveAttribute("aria-pressed", "true");
-});
-
-test("mermaid: valid source renders an svg, broken source shows the inline error, source is editable", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
-  const mermaid = await openSection(page, "Mermaid");
-  await expect(mermaid.locator("[data-slot='mermaid-block'] img").first()).toBeVisible();
-  await expect(mermaid.locator("[data-slot='mermaid-error']")).toBeVisible();
-  await mermaid.getByRole("button", { name: "Edit source" }).first().click();
-  await expect(mermaid.getByLabel("Diagram source")).toBeVisible();
 });
 
 test("meetings: one-click create flips the action item to its created issue", async ({ page }) => {
