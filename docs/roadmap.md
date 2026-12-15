@@ -38,8 +38,6 @@ Evaluated against OpenProject's feature set on 2026-12-15 (yes/no per item). Eff
 | Semantic search, phase 1 (AI expansion over FTS)                               | P3       | M      | Query expansion + highlighting/summarization via the workspace AI provider over the existing `tsvector` search.                                                                                                                                                                                                                                                                                                                                                      |
 | Semantic search, phase 2 (vector embeddings)                                   | Deferred | XL     | pgvector-backed embeddings over issues/wiki/comments; only if phase 1 proves insufficient.                                                                                                                                                                                                                                                                                                                                                                           |
 
-Evaluated and rejected for now (revisit only on explicit demand): workload/team planner, date alerts, timesheet reporting, CSV import, internal notes, guest/share links, generalized baseline comparison, Nextcloud file linking, time-tracker sync, portfolio/lifecycle/resource/cost management, and real-time co-editing (remains Bulk A above).
-
 ## Explicitly not planned
 
 These are recorded here so they are not re-litigated per phase (see `docs/decisions.md`):
