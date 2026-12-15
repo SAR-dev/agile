@@ -1957,7 +1957,17 @@
     "triage": {
       "accept": "Accept",
       "accepted": "Accepted"
-    }
+    },
+    "tryEditorEyebrow": "Interactive demo",
+    "tryEditorTitle": "Try the description editor",
+    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser.",
+    "tryEditorUploadTitle": "Fake image uploader",
+    "tryEditorUploadHint": "Drop, paste or pick files to preview them here and open them in the lightbox.",
+    "tryEditorDropHint": "Drop files here, paste, or click to pick",
+    "tryEditorAttachAria": "Pick files for the demo uploader",
+    "tryEditorRemove": "Remove {name}",
+    "tryEditorEmpty": "No files yet — picked images will appear here as previews.",
+    "tryEditorLocalOnly": "Demo only: files never leave your browser."
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",
