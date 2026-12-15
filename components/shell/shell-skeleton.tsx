@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { RowSkeleton } from "@/components/system/skeleton-variants";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const RAIL_ITEMS = ["a", "b", "c", "d", "e"];
+const RAIL_ITEMS = ["a", "b", "c", "d", "e", "f", "g"];
 const SIDEBAR_ITEMS = ["a", "b", "c", "d", "e", "f"];
 
 /**

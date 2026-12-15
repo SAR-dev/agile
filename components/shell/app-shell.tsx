@@ -1,48 +1,23 @@
 "use client";
 
-import {
-  Activity,
-  ArrowLeft,
-  Bell,
-  Building2,
-  CircleDot,
-  Columns3,
-  FileText,
-  Folder,
-  FolderKanban,
-  HardDrive,
-  Home,
-  LayoutDashboard,
-  LayoutGrid,
-  ListTodo,
-  Mail,
-  Megaphone,
-  Plus,
-  Search,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Timer,
-  User,
-  Users,
-  Zap,
-} from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { ProjectIcon } from "@/components/projects/project-icon";
+import type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import type { ProjectIconData } from "@/lib/projects/icons";
 import { cn } from "@/lib/utils";
 
-export type RailItem = { id: string; label: string; href: string; icon: React.ReactNode; active?: boolean; dot?: boolean };
+export type { RailItem, SidebarItem } from "@/components/shell/nav-items";
 
 /** 52px light rail: workspace switcher on top, areas, account at the bottom. */
 export function Rail({
   workspaceInitials,
+  workspaceName,
   items,
   user,
   accountHref = "/account/profile",
@@ -50,6 +25,8 @@ export function Rail({
   workspaceHref = "/",
 }: {
   workspaceInitials: string;
+  /** Accessible name of the tile; Home is its own rail item, so the tile is named after the workspace. */
+  workspaceName: string;
   items: RailItem[];
   user: { id: string; name: string };
   accountHref?: string;
@@ -61,8 +38,8 @@ export function Rail({
     <nav aria-label={t("areas")} className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-border bg-rail py-2.5">
       <Link
         href={workspaceHref}
-        aria-label={t("home")}
-        title={t("home")}
+        aria-label={workspaceName}
+        title={workspaceName}
         className="mb-2.5 flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
       >
         {workspaceInitials}
@@ -80,7 +57,7 @@ export function Rail({
           )}
         >
           <NavProgress />
-          {item.icon}
+          <item.icon aria-hidden="true" strokeWidth={1.5} />
           {item.dot ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-priority-high ring-2 ring-rail" /> : null}
         </Link>
       ))}
@@ -100,38 +77,6 @@ export function Rail({
   );
 }
 
-export type SidebarItem = { id: string; label: string; href: string; active?: boolean; project?: ProjectIconData };
-
-/** Icons shown when the sidebar collapses (768 to 1279px). Unknown ids fall back to the label's first letter. */
-const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  home: Home,
-  workspace: ArrowLeft,
-  projects: FolderKanban,
-  search: Search,
-  notifications: Bell,
-  settings: Settings,
-  board: Columns3,
-  backlog: ListTodo,
-  issues: CircleDot,
-  epics: Zap,
-  sprints: Timer,
-  wiki: FileText,
-  all: LayoutGrid,
-  space: Folder,
-  general: SlidersHorizontal,
-  members: Users,
-  invites: Mail,
-  storage: HardDrive,
-  ai: Sparkles,
-  profile: User,
-  security: ShieldCheck,
-  overview: LayoutDashboard,
-  users: Users,
-  workspaces: Building2,
-  health: Activity,
-  announcements: Megaphone,
-};
-
 /** Context sidebar: 220px from 1280px up, a 52px icon strip from 768px. Content changes by area (issues, wiki, settings). */
 export function Sidebar({
   title,
@@ -148,7 +93,7 @@ export function Sidebar({
 }) {
   const t = useTranslations("nav");
   const link = (item: SidebarItem) => {
-    const Icon = SIDEBAR_ICONS[item.id];
+    const Icon = item.icon;
     return (
       <Link
         key={item.id}
@@ -156,21 +101,26 @@ export function Sidebar({
         title={item.label}
         aria-current={item.active ? "page" : undefined}
         className={cn(
-          "flex h-[30px] items-center rounded-md px-2.5 text-sm transition-colors hover:bg-accent max-xl:size-8 max-xl:justify-center max-xl:px-0",
+          "flex h-[30px] items-center gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-accent max-xl:size-8 max-xl:justify-center max-xl:gap-0 max-xl:px-0",
           item.active && "bg-primary-subtle font-semibold text-primary-strong hover:bg-primary-subtle",
         )}
       >
-        <span aria-hidden="true" className="flex size-4 items-center justify-center text-xs font-semibold xl:hidden">
-          {item.project ? null : Icon ? <Icon className="size-4" /> : item.label.charAt(0).toUpperCase()}
-        </span>
-        {item.project ? <ProjectIcon {...item.project} className="size-4 xl:mr-2" /> : null}
+        {/* Icons show at every width, so an item looks the same expanded and collapsed. */}
+        {item.project ? (
+          <ProjectIcon {...item.project} className="size-4 shrink-0" />
+        ) : Icon ? (
+          <Icon aria-hidden="true" className="size-4 shrink-0" />
+        ) : null}
         <span className="truncate max-xl:sr-only">{item.label}</span>
         <NavProgress />
       </Link>
     );
   };
   return (
-    <aside className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5">
+    <aside
+      aria-label={title}
+      className="flex w-[52px] shrink-0 flex-col items-center gap-0.5 border-r border-border bg-sidebar px-2 py-3.5 xl:w-[220px] xl:items-stretch xl:px-2.5"
+    >
       <div className="hidden px-2 pb-2.5 text-base font-semibold xl:block">
         {titleIcon ? <span className="mr-2 inline-flex align-middle">{titleIcon}</span> : null}
         {title}

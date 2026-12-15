@@ -75,12 +75,18 @@ deliberately does not reveal who has an account.
 
 ## Finding your way around
 
-The left rail switches between Home, Issues (projects), Wiki and
-Notifications, with a **System admin** section shown only to admins. The
-second sidebar changes with the area and shows starred projects/spaces,
-project sections (Board, Backlog, Issues, Epics, Sprints, Settings) or the
-wiki page tree. The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the
-notification bell and your avatar.
+The left rail holds the global areas: Workspaces, Home (which includes the
+Dashboard), Projects, Wiki, Notifications, Search and Settings, plus your
+avatar at the bottom (account). Admins also reach **System admin**. Exactly one
+rail item is highlighted for the page you are on. The second sidebar is
+specific to the area: Home, Dashboard and Projects for the workspace; Board,
+Backlog, Issues, Triage, Epics, Sprints, Roadmap, Baselines and Settings inside a
+project; All spaces and the current space in the wiki; the settings, account
+and admin pages in those areas. Starred projects and spaces appear under it
+(and as tabs on phones), and the entry for the page you are on is highlighted.
+Every sidebar entry has an icon, also when the sidebar is collapsed to icons
+(768 to 1279px). The top bar has breadcrumbs, search (`⌘K`), **+ Create**, the
+notification bell and **Sign out**.
 
 Useful keys: `C` create an issue, `/` or `⌘K` search, `G B` board, `G I`
 issues, `G W` wiki, `G H` home, `G D` dashboard, `G E` epics, `G S` sprints,
