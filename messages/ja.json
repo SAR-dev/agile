@@ -3040,7 +3040,19 @@
       "pageQ4": "Q4計画メモ",
       "pageListAvailable": "ページ一覧はスペースのすべてのメンバーが利用できます。",
       "pageTitleAria": "ページタイトル",
-      "pageTitlePlaceholder": "ページのタイトルを入力"
+      "pageTitlePlaceholder": "ページのタイトルを入力",
+      "diagramSectionTitle": "図表",
+      "diagramBlockTitle": "図表",
+      "diagramEdit": "図表を編集",
+      "diagramMockNote": "デモ枠 — 製品版では draw.io の埋め込みエディタが開きます。",
+      "diagramErrorTitle": "図表エディタを利用できません",
+      "diagramErrorBody": "設定された図表サービスに接続できませんでした。保存された図表は変更されていません。",
+      "diagramInsert": "挿入",
+      "diagramInsertItem": "図表",
+      "diagramInsertText": "テキスト",
+      "diagramInsertImage": "画像",
+      "diagramInsertTable": "表",
+      "diagramBlockCaption": "図表 · checkout-flow.drawio"
     },
     "wikiExtra": {
       "sectionDraftConflicts": "下書きの状態と競合",
@@ -3121,7 +3133,28 @@
     },
     "onThisPage": "このページの内容",
     "jumpToSection": "セクションへ移動",
-    "lozengesNav": "ロゼンジとメタ"
+    "lozengesNav": "ロゼンジとメタ",
+    "ganttTitle": "ガントロードマップ",
+    "ganttNav": "ガント",
+    "ganttHint": "バーをドラッグすると後続も含めて日程を変更できます。端をドラッグすると期間を変更できます。後続が前提より早く始まると依存関係の矢印が赤くなります。",
+    "ganttZoom": "タイムラインのズーム",
+    "ganttZoom_day": "日",
+    "ganttZoom_week": "週",
+    "ganttZoom_month": "月",
+    "ganttZoom_quarter": "四半期",
+    "ganttState_full": "通常",
+    "ganttState_empty": "空",
+    "ganttState_loading": "読み込み中",
+    "ganttEmpty": "日付のある課題はまだありません。開始日と期日を設定すると計画が表示されます。",
+    "ganttIssueColumn": "課題",
+    "ganttStartDate": "開始日",
+    "ganttDueDate": "期日",
+    "ganttStartAfterDue": "開始日（{start}）は期日（{due}）以前にしてください。",
+    "ganttRescheduleTitle": "後続も日程変更しますか？",
+    "ganttRescheduleBody": "このバーを移動すると、依存関係を保つために後続もシフトします：",
+    "ganttShiftRow": "{label}：{from} → {to}",
+    "ganttConfirmReschedule": "日程変更する",
+    "ganttBarAria": "{key} {label}：{from}～{to}"
   },
   "emails": {
     "loginCode": {
@@ -3535,7 +3568,20 @@
       "optionsScheduleCapacityNav": "カードとスケジューリング",
       "transitionConditionNav": "遷移マトリクス",
       "diffVerificationDevNav": "差分と開発リンク",
-      "extensionsNav": "拡張"
+      "extensionsNav": "拡張",
+      "blockedTransitionTitle": "ブロックされた遷移",
+      "blockedTransitionBody": "ブロッカーが開いている間、この課題は完了に移動できません。",
+      "blockedByHeading": "ブロッカー",
+      "overrideTransition": "それでも上書きする",
+      "transitionOverridden": "遷移を上書きしました",
+      "tryBlockedOverride": "ブロックされた遷移を試す（上書き可）",
+      "tryBlockedRefused": "ブロックされた遷移を試す（上書き不可）",
+      "blockedRefusedBody": "あなたのロールではブロック中の課題を上書きできません。プロジェクトリードに解除または上書きを依頼してください。",
+      "workflowRulesTitle": "ワークフロー遷移ルール",
+      "workflowRulesBody": "課題タイプごとに許可される遷移。必須フィールドは遷移時にチェックされます。",
+      "requiredFieldsLabel": "遷移時に必須",
+      "transitionBlockedTitle": "進行中に移動できません",
+      "transitionBlockedBody": "不足している必須フィールド：{fields}。"
     }
   },
   "triage": {

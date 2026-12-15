@@ -37,6 +37,7 @@ import { ShowcaseLayout } from "./section-nav";
 const demoLoading = () => <Skeleton className="h-64 w-full rounded-lg border border-border" />;
 const AuthShowcase = dynamic(() => import("./auth-demos").then((m) => m.AuthShowcase), { ssr: false, loading: demoLoading });
 const BoardShowcase = dynamic(() => import("./board-demos"), { ssr: false, loading: demoLoading });
+const GanttShowcase = dynamic(() => import("./gantt-demos").then((m) => m.GanttShowcase), { ssr: false, loading: demoLoading });
 const GenericShowcase = dynamic(() => import("./generic-demos"), { ssr: false, loading: demoLoading });
 const IssuesShowcase = dynamic(() => import("./issues-demos"), { ssr: false, loading: demoLoading });
 const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
@@ -265,6 +266,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
         <GenericShowcase />
         <IssuesShowcase />
         <BoardShowcase />
+        <GanttShowcase />
         <Suspense fallback={<p className="text-sm text-muted-foreground">{t("loadingWikiDemos")}</p>}>
           <WikiShowcase />
         </Suspense>

@@ -1,24 +1,106 @@
 # Roadmap: closing the Jira/Confluence gaps, phase by phase
 
-Everything on the original gap list has shipped except real-time co-editing. The appendix records what landed, phase by phase. What remains is one bulk:
+Everything on the original gap list has shipped. The appendix records what landed, phase by phase. What remains is the set of OpenProject-inspired additions approved below, with the UI work for each staged in `/showcase` first.
 
-## Bulk A — real-time co-editing (Phase 13, spike-gated)
+## OpenProject-inspired additions (approved 2026-12-15)
 
-### Phase 13 — Real-time co-editing (XL, spike first)
+Evaluated against OpenProject's feature set on 2026-12-15 (yes/no per item). Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spike. Priority: **P1** build first, **P2** next, **P3** when time allows.
 
-This is the largest item on the list. Start with a time-boxed spike behind an env flag, not a big-bang migration. Its prerequisites have shipped: the wiki macro/embed nodes (Phase 9) are in the shared extension list, and per-page ACLs (Phase 10) can authorize socket joins.
+| Feature                                                                        | Priority | Effort | Shape                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------ | -------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interactive Gantt roadmap (start dates, dependency arrows, drag-to-reschedule) | P1       | L      | `issues.start_date` migration; roadmap becomes a timeline over epics/issues/releases using existing relations; dragging a bar shifts successors. Foundation for the calendar below.                                                                                                                                                                                                                                                                                  |
+| Enforced blocking                                                              | P1       | S      | Refuse/hand-confirm transitions to Done-category statuses while blockers are open, inside the status-update path. Relations already exist.                                                                                                                                                                                                                                                                                                                           |
+| Workflow transition rules (per type × role matrix + required-field validators) | P1       | L      | Admin matrix over existing statuses/types; enforced in the same status-update engine as enforced blocking, which becomes a built-in validator.                                                                                                                                                                                                                                                                                                                       |
+| draw.io embed (diagrams in wiki, descriptions, comments)                       | P1       | M–L    | New `diagram` editor block; storage is a PNG/SVG attachment with embedded XML (inherits permissions, thumbnails, lightbox, versions). Double-click opens embed-mode editor (postMessage, origin-checked) at `embed.diagrams.net` or a self-hosted sidecar (env `DIAGRAMS_URL`, Compose `security`-style profile); save writes back to the same attachment. Narrow CSP `frame-src` for the configured origin; exports render via `<img>` only, never injected markup. |
+| Calendar view (month by start/due date)                                        | P2       | S–M    | Project calendar page over the dates Gantt introduces; personal iCal feed already exists.                                                                                                                                                                                                                                                                                                                                                                            |
+| Mermaid block (client-rendered diagrams from text)                             | P2       | S–M    | New dependency (`mermaid`); rendered SVG sanitized through the existing content pipeline; stored as code text in the doc.                                                                                                                                                                                                                                                                                                                                            |
+| GitHub/GitLab deepening (webhook auto-linking + dev activity on issues)        | P2       | L      | Signed webhook ingestion matching issue keys in branches/PRs/MRs/commits; status surfaced in the existing dev-links/activity surface.                                                                                                                                                                                                                                                                                                                                |
+| Chat webhook presets (Slack/Discord/Teams)                                     | P3       | S      | UI presets over generic webhooks; transport already works. Quick win, can land any time.                                                                                                                                                                                                                                                                                                                                                                             |
+| Meetings (lightweight)                                                         | P3       | M      | Meeting records per project: agenda as a wiki page, outcomes, one-click action-item → issue creation. No separate meetings module.                                                                                                                                                                                                                                                                                                                                   |
+| Semantic search, phase 1 (AI expansion over FTS)                               | P3       | M      | Query expansion + highlighting/summarization via the workspace AI provider over the existing `tsvector` search.                                                                                                                                                                                                                                                                                                                                                      |
+| Semantic search, phase 2 (vector embeddings)                                   | Deferred | XL     | pgvector-backed embeddings over issues/wiki/comments; only if phase 1 proves insufficient.                                                                                                                                                                                                                                                                                                                                                                           |
 
-- Yjs documents per wiki page served by a Hocuspocus-style WebSocket service added to
-  `docker/docker-compose.yml` (new public path through Caddy; updates `decisions.md`'s
-  one-entry-point rule). Document state persists in Postgres; **Publish** snapshots the Yjs doc
-  to TipTap JSON and creates a version through the existing publish path, so versions, diff,
-  restore and conflict semantics survive.
-- Presence (cursors/selections) in v1; issue descriptions stay explicit-save (the shared
-  `IssueView` draft model is unchanged). `localStorage` wiki drafts are replaced by the shared
-  doc for pages opened in co-editing mode.
-- Gate: the spike must prove (a) Caddy WS routing + auth handshake with the session cookie,
-  (b) permission checks on join (page ACL from Phase 10), and (c) snapshot fidelity for panels/
-  tables/embeds, before any production rollout.
+## UI components: `/showcase` first
+
+Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/showcase/`) with demo data, before any route uses them. Each item below lists the new demos to add, in priority order, and the showcase file they belong in. Reused primitives (`MonthCalendar`, `TransitionMatrix`, `SecretReveal`, `EventLog`, `IssueChip`, `BlockedBadge`, the due-date picker) are named where they apply rather than rebuilt.
+
+**Every showcase section must:**
+
+- Add strings to both `messages/en.json` and `messages/ja.json`, and make sure the namespace is in `SHOWCASE_NAMESPACES`.
+- Use the `Section` wrapper with a short `nav` label so the side nav stays readable.
+- Pass the no-horizontal-overflow check at 390px and 1280px (see `e2e/showcase-overflow.spec.ts`; wide content scrolls inside its own container).
+
+### P1
+
+**Interactive Gantt roadmap** — new file `gantt-demos.tsx`
+
+- `GanttTimeline`: scale header, today marker, grouped rows over epics, issues and releases.
+- `GanttBar`: default, hover, dragging, resizing and progress states.
+- `GanttDependencyArrow`: normal and violated links, drawn from existing relations.
+- `GanttRowTree`: expandable left-hand list with expanded and collapsed groups.
+- `GanttZoomControls`: day, week, month and quarter.
+- `RescheduleConfirmDialog`: previews which successors shift when a bar is dragged.
+- `StartDatePicker`: shown beside the existing due-date picker.
+- Demo states: empty, loading skeleton, and a wide timeline scrolling inside its own container.
+
+**Enforced blocking** — `shared-ui-demos-2.tsx`, next to the transition-condition section
+
+- `BlockedTransitionDialog`: blocker list plus a hand-confirm override.
+- Refused variant with no override, for roles that cannot override.
+
+**Workflow transition rules** — extend the existing transition-matrix section
+
+- `WorkflowMatrixEditor`: wraps `TransitionMatrix` and adds the type × role dimension.
+- `TransitionRuleCell`: a single allow/deny cell.
+- `RequiredFieldValidatorPicker`: chooses which fields a transition requires.
+- `TransitionBlockedNotice`: inline error naming the missing required fields.
+
+**draw.io embed** — `wiki-demos.tsx`, with the editor and panels sections
+
+- `DiagramBlock`: thumbnail in wiki, description and comment contexts (reuses lightbox and attachments).
+- `DiagramEditorFrame`: full-screen overlay with a loading state (mocked, no real iframe).
+- `DiagramErrorState`: unconfigured or blocked origin.
+- `DiagramInsertMenuItem`: slash-menu and toolbar entry.
+
+### P2
+
+**Calendar view** — extend the existing `MonthCalendar` demo
+
+- `CalendarToolbar`: month navigation and filters.
+- `CalendarIssueChip`: start-to-due span, built on `IssueChip`.
+- `CalendarDayOverflowPopover`: the "+N more" popover.
+
+**Mermaid block** — `wiki-demos-extra.tsx`
+
+- `MermaidBlock`: preview mode and source-edit mode.
+- `MermaidErrorState`: parse error shown inline.
+
+**GitHub/GitLab deepening** — `issues-demos-extra.tsx`
+
+- `DevActivityTimeline`: branch, PR/MR and commit entries (extends `dev-link-panel`).
+- `PullRequestStatusBadge`: open, merged, checks failed.
+- `GitIntegrationSettings`: webhook URL, secret reveal (`SecretReveal`) and delivery log (`EventLog`).
+
+### P3
+
+**Chat webhook presets** — `settings-demos.tsx`
+
+- `WebhookPresetPicker`: Slack, Discord and Teams tiles.
+- `PresetPayloadPreview`: sample message preview.
+
+**Meetings** — `wiki-demos-extra.tsx` or `issues-demos-extra.tsx`
+
+- `MeetingList` and `MeetingCreateDialog`.
+- `MeetingDetail`: agenda (embedded wiki page), outcomes and attendees.
+- `ActionItemRow`: one-click "Create issue" action with a created state.
+
+**Semantic search, phase 1** — `generic-demos.tsx`, beside the command-palette section
+
+- `ExpandedQueryChips`: AI-expanded terms the user can remove.
+- `SearchResultSnippet`: highlighted excerpts.
+- `AiSearchSummaryCard`: loading and provider-not-configured states.
+
+Semantic search phase 2 (vector embeddings) is deferred and needs no UI.
 
 ## Explicitly not planned
 
@@ -27,6 +109,7 @@ These are recorded here so they are not re-litigated per phase (see `docs/decisi
 - **Public signup** — invite-only stays.
 - **Dark mode** — light Warm Paper stays the only theme.
 - **Offline editing** — the PWA stays online-only; offline work needs its own design.
+- **Real-time co-editing** — wiki pages stay explicit-save with drafts and versions; no Yjs/WebSocket service.
 - **AI chat assistant** — BYO AI drafting stays the only AI surface.
 - **Native mobile apps** — the installable PWA is the mobile story.
 - **Third-party plugin marketplace** — Phases 7–8 (API/webhooks) are the extension points.

@@ -3040,7 +3040,19 @@
       "pageQ4": "Q4 planning notes",
       "pageListAvailable": "The page list is available to every member of the space.",
       "pageTitleAria": "Page title",
-      "pageTitlePlaceholder": "Give this page a title"
+      "pageTitlePlaceholder": "Give this page a title",
+      "diagramSectionTitle": "Diagrams",
+      "diagramBlockTitle": "Diagram",
+      "diagramEdit": "Edit diagram",
+      "diagramMockNote": "Demo frame — in the product this opens the draw.io embed editor.",
+      "diagramErrorTitle": "Diagram editor unavailable",
+      "diagramErrorBody": "The configured diagram service could not be reached. The stored diagram is unchanged.",
+      "diagramInsert": "Insert",
+      "diagramInsertItem": "Diagram",
+      "diagramInsertText": "Text",
+      "diagramInsertImage": "Image",
+      "diagramInsertTable": "Table",
+      "diagramBlockCaption": "Diagram · checkout-flow.drawio"
     },
     "wikiExtra": {
       "sectionDraftConflicts": "Draft state and conflicts",
@@ -3121,7 +3133,28 @@
     },
     "onThisPage": "On this page",
     "jumpToSection": "Jump to section",
-    "lozengesNav": "Lozenges & meta"
+    "lozengesNav": "Lozenges & meta",
+    "ganttTitle": "Gantt roadmap",
+    "ganttNav": "Gantt",
+    "ganttHint": "Drag a bar to reschedule it and its successors; drag its edges to resize. Dependency arrows turn red when a successor starts before its predecessor ends.",
+    "ganttZoom": "Timeline zoom",
+    "ganttZoom_day": "Day",
+    "ganttZoom_week": "Week",
+    "ganttZoom_month": "Month",
+    "ganttZoom_quarter": "Quarter",
+    "ganttState_full": "Full",
+    "ganttState_empty": "Empty",
+    "ganttState_loading": "Loading",
+    "ganttEmpty": "No dated issues yet. Add start and due dates to see a plan.",
+    "ganttIssueColumn": "Issue",
+    "ganttStartDate": "Start date",
+    "ganttDueDate": "Due date",
+    "ganttStartAfterDue": "Start ({start}) must be on or before the due date ({due}).",
+    "ganttRescheduleTitle": "Reschedule successors?",
+    "ganttRescheduleBody": "Moving this bar shifts its dependents so dependencies stay intact:",
+    "ganttShiftRow": "{label}: {from} → {to}",
+    "ganttConfirmReschedule": "Reschedule",
+    "ganttBarAria": "{key} {label}: {from} – {to}"
   },
   "emails": {
     "loginCode": {
@@ -3535,7 +3568,20 @@
       "optionsScheduleCapacityNav": "Options & schedule",
       "transitionConditionNav": "Transition matrix",
       "diffVerificationDevNav": "Set diff & dev links",
-      "extensionsNav": "Extensions"
+      "extensionsNav": "Extensions",
+      "blockedTransitionTitle": "Blocked transition",
+      "blockedTransitionBody": "This issue cannot move to Done while its blockers are open.",
+      "blockedByHeading": "Blocked by",
+      "overrideTransition": "Override anyway",
+      "transitionOverridden": "Transition overridden",
+      "tryBlockedOverride": "Try blocked transition (override)",
+      "tryBlockedRefused": "Try blocked transition (no override)",
+      "blockedRefusedBody": "Your role cannot override blocking issues. Ask a project lead to unblock or override this transition.",
+      "workflowRulesTitle": "Workflow transition rules",
+      "workflowRulesBody": "Allowed transitions per issue type. Required fields are checked when a transition runs.",
+      "requiredFieldsLabel": "Required on transition",
+      "transitionBlockedTitle": "Cannot move to In progress",
+      "transitionBlockedBody": "Missing required fields: {fields}."
     }
   },
   "triage": {
