@@ -21,6 +21,8 @@ export type LightboxItem = {
   /** Forced-download URL of the stored (full-size) file, used by the download button. */
   downloadUrl?: string;
   size?: number;
+  /** True when the stored file is a server-processed copy, not the uploaded original. */
+  processed?: boolean;
   uploadedByName?: string;
   uploadedAt?: string;
 };
@@ -35,6 +37,7 @@ export function toLightboxItem(file: {
   name: string;
   kind: "image" | "file";
   size?: number;
+  processed?: boolean;
   previewUrl?: string;
   downloadUrl?: string;
   uploadedBy?: { name: string };
@@ -49,6 +52,7 @@ export function toLightboxItem(file: {
     previewUrl: file.downloadUrl ?? file.previewUrl,
     thumbUrl: file.previewUrl,
     downloadUrl: file.downloadUrl ? forceDownloadUrl(file.downloadUrl) : undefined,
+    processed: file.processed,
     uploadedByName: file.uploadedByName ?? file.uploadedBy?.name,
     uploadedAt: file.uploadedAt,
   };
@@ -160,7 +164,7 @@ function Lightbox({ items, open, onOpenChange, index, onIndexChange, trigger, on
   }, [isOpen, previousUrl, nextUrl]);
 
   const isImage = item?.kind === "image";
-  const downloadLabel = isImage ? t("downloadOriginal") : t("download");
+  const downloadLabel = isImage && !item?.processed ? t("downloadOriginal") : t("download");
   const downloadHref = item?.downloadUrl;
   const zoomed = zoom > 1;
 

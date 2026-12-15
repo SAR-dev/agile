@@ -3,22 +3,32 @@ import { z } from "zod";
 const scope = z.object({ workspaceId: z.uuid() });
 const key = z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/);
 const bodyFields = {
-  body: z.string().min(1).max(10000),
+  // May be empty for an image-only comment; see `hasBody`.
+  body: z.string().max(10000),
   bodyJson: z.record(z.string(), z.unknown()).optional(),
 };
+
+/** Plain text, or a rich document whose content the mutation then validates. */
+const hasBody = (data: { body: string; bodyJson?: Record<string, unknown> }) =>
+  data.body.length > 0 || Object.keys(data.bodyJson ?? {}).length > 0;
+const bodyRequired = { path: ["body"], message: "Comment is empty" };
 const commentId = z.uuid();
 
-export const createCommentSchema = scope.extend({
-  key,
-  ...bodyFields,
-  parentId: commentId.optional(),
-});
+export const createCommentSchema = scope
+  .extend({
+    key,
+    ...bodyFields,
+    parentId: commentId.optional(),
+  })
+  .refine(hasBody, bodyRequired);
 
-export const updateCommentSchema = scope.extend({
-  key,
-  commentId,
-  ...bodyFields,
-});
+export const updateCommentSchema = scope
+  .extend({
+    key,
+    commentId,
+    ...bodyFields,
+  })
+  .refine(hasBody, bodyRequired);
 
 export const deleteCommentSchema = scope.extend({ key, commentId });
 

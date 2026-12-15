@@ -9,7 +9,7 @@ import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { UserAvatar } from "@/components/ui/avatar";
-import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { formatDateTime } from "@/lib/format/date";
@@ -164,7 +164,7 @@ function CommentItem({
   const uploadEditImage = async (file: File): Promise<string | null> => {
     if (!issueId) return null;
     try {
-      const view = await uploadIssueFile(issueId, file, undefined, "comment");
+      const view = await uploadIssueFile(issueId, namedCopy(file, screenshotFileName(new Date())), undefined, "comment");
       return view.downloadUrl;
     } catch (uploadError) {
       toast.error(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));
@@ -195,19 +195,21 @@ function CommentItem({
       // Link only the inline images added during this edit; a link failure
       // keeps the editor open so a retry re-links without duplicating.
       const newInlineIds = [...inlineImageAttachmentIds(doc)].filter((id) => !originalInlineIdsRef.current.has(id));
+      let node = result.data;
       if (newInlineIds.length > 0) {
         const linked = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: newInlineIds });
         if (!linked.ok) {
           setError(linked.error.message);
           return;
         }
+        node = { ...node, attachments: linked.data.attachments };
       }
       setBody(value);
       setBodyJson(doc);
       setEdited(true);
       setEditOpen(false);
       toast.success(t("commentUpdated"));
-      mutation?.applyNode(result.data);
+      mutation?.applyNode(node);
     } catch {
       setError(terr("unexpected"));
     } finally {
@@ -222,13 +224,19 @@ function CommentItem({
     for (const reply of comment.replies ?? []) {
       for (const file of reply.attachments ?? []) if (file.kind === "image") byId.set(file.id, file);
     }
+    // Inline images missing from the attachment lists (added by an edit, or a failed
+    // link) still open in the lightbox, built from their download path.
+    for (const doc of [bodyJson, ...(comment.replies ?? []).map((reply) => reply.bodyJson)]) {
+      for (const id of inlineImageAttachmentIds(doc)) {
+        if (!byId.has(id)) byId.set(id, { id, name: t("preview"), size: 0, kind: "image", downloadUrl: `/api/attachments/${id}/download` });
+      }
+    }
     return [...byId.values()].map(toLightboxItem);
-  }, [comment.attachments, comment.replies]);
+  }, [comment.attachments, comment.replies, bodyJson, t]);
   const openInlineImage = (src: string) => {
     const id = /\/api\/attachments\/([0-9a-fA-F-]{36})\//.exec(src)?.[1];
     const index = id ? allImageItems.findIndex((item) => item.id === id) : -1;
     if (index >= 0) setInlineLightboxIndex(index);
-    else window.open(src, "_blank", "noopener");
   };
   const remove = async () => {
     if (busy) return;
@@ -341,6 +349,7 @@ function CommentItem({
                   compact
                   workspaceId={workspaceId}
                   issueKey={issueKey}
+                  issueId={issueId}
                   members={members}
                   parentId={comment.id}
                   autoFocus

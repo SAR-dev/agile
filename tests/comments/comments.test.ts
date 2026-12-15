@@ -154,6 +154,18 @@ describe("comment actions: five cases", () => {
     if (!result.ok) expect(result.error.fields?.body).toBeDefined();
     expect(await commentCount()).toBe(0);
   });
+
+  it("accepts an image-only comment but not an empty document", async () => {
+    const { workspace, key, owner } = await setup();
+    await login(owner);
+    const image = { type: "image", attrs: { src: "/api/attachments/00000000-0000-4000-8000-000000000001/download" } };
+    const posted = await createCommentAction({ workspaceId: workspace.id, key, body: "", bodyJson: { type: "doc", content: [image] } });
+    expect(posted.ok).toBe(true);
+    const empty = { type: "doc", content: [{ type: "paragraph" }] };
+    const rejected = await createCommentAction({ workspaceId: workspace.id, key, body: "", bodyJson: empty });
+    expect(rejected).toMatchObject({ ok: false, error: { code: "validation" } });
+    expect(await commentCount()).toBe(1);
+  });
 });
 
 describe("comment invariants", () => {

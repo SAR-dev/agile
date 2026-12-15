@@ -10,6 +10,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
+import { plainEditorJson } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/editor/validate-content";
 import { cn } from "@/lib/utils";
 
@@ -97,7 +98,7 @@ export function CommentEditor({
         attributes: {
           "aria-label": ariaLabel,
           class: cn(
-            "tiptap-comment px-1 text-sm outline-none [&_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.is-editor-empty:first-child::before]:float-left [&_.is-editor-empty:first-child::before]:text-muted-foreground [&_.is-editor-empty:first-child::before]:pointer-events-none",
+            "tiptap-comment px-1 text-sm outline-none [&_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_.is-editor-empty:first-child::before]:float-left [&_.is-editor-empty:first-child::before]:h-0 [&_.is-editor-empty:first-child::before]:text-muted-foreground [&_.is-editor-empty:first-child::before]:pointer-events-none",
             compact ? "min-h-8" : "min-h-16",
           ),
         },
@@ -113,7 +114,8 @@ export function CommentEditor({
         },
       },
       onUpdate: ({ editor: updated }) => {
-        docChangeRef.current(updated.getJSON());
+        // Server actions cannot encode ProseMirror's null-prototype `attrs` (image src, link href).
+        docChangeRef.current(plainEditorJson(updated));
         detectMention(updated);
       },
       onSelectionUpdate: ({ editor: updated }) => detectMention(updated),

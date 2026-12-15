@@ -149,6 +149,8 @@ export function CommentThread({
           editedAt: data.editedAt,
           deletedAt: data.deletedAt,
           reactions: data.reactions,
+          // Only when present: an edit that adds images returns the full list.
+          ...(node.attachments?.length ? { attachments: data.attachments } : {}),
         });
       },
       markDeleted: (id: string) => patchComment(id, { deletedAt: new Date().toISOString(), body: "", reactions: [] }),
