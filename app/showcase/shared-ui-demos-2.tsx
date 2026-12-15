@@ -2,10 +2,26 @@
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { toast } from "sonner";
 import { type ActionRow, ConditionBuilder, type ConditionRow } from "@/components/automations/condition-builder";
 import { Checklist, type ChecklistItem, ChecklistProgressChip } from "@/components/issues/checklist";
 import { DevelopmentPanel, DevLinkItem } from "@/components/issues/dev-link-panel";
+import { IssueChip } from "@/components/issues/issue-chip";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { type FieldMappingRow, FieldMappingTable } from "@/components/ui/field-mapping-table";
+import { Label } from "@/components/ui/label";
 import type { MonthCalendarDay } from "@/components/ui/month-calendar";
 import { SetDiff } from "@/components/ui/set-diff";
 import type { SetupStep } from "@/components/ui/setup-checklist";
@@ -20,6 +36,18 @@ export default function SharedUiShowcase2() {
   const t = useTranslations("sharedUi");
   const te = useTranslations("enums");
   const ti = useTranslations("issues");
+  const tc = useTranslations("common");
+  const [blockedVariant, setBlockedVariant] = React.useState<"override" | "refused" | null>(null);
+  const [workflowType, setWorkflowType] = React.useState("story");
+  const [workflowTransitions, setWorkflowTransitions] = React.useState<Record<string, Transition[]>>({
+    story: [
+      { from: "todo", to: "in_progress" },
+      { from: "in_progress", to: "done", requiredField: "assignee" },
+    ],
+    task: [{ from: "todo", to: "in_progress" }],
+    bug: [{ from: "todo", to: "done" }],
+  });
+  const [requiredFields, setRequiredFields] = React.useState<ReadonlySet<string>>(new Set(["assignee"]));
 
   const [checklist, setChecklist] = React.useState<ChecklistItem[]>([
     { id: "c1", label: t("samples.checklistOne"), done: true },
@@ -163,6 +191,140 @@ export default function SharedUiShowcase2() {
             onDryRun={() => setDryResult({ matched: 12, total: 40 })}
             dryRunResult={dryResult}
           />
+        </div>
+      </Section>
+
+      <Section title={t("showcase.blockedTransitionTitle")} nav={t("showcase.blockedTransitionTitle")}>
+        <div className="flex max-w-2xl flex-col gap-3">
+          <p className="text-sm text-muted-foreground">{t("showcase.blockedTransitionBody")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setBlockedVariant("override")}>
+              {t("showcase.tryBlockedOverride")}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setBlockedVariant("refused")}>
+              {t("showcase.tryBlockedRefused")}
+            </Button>
+          </div>
+          <AlertDialog
+            open={blockedVariant !== null}
+            onOpenChange={(open) => {
+              if (!open) setBlockedVariant(null);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("showcase.blockedTransitionTitle")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {blockedVariant === "refused" ? t("showcase.blockedRefusedBody") : t("showcase.blockedTransitionBody")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="flex flex-col gap-2">
+                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("showcase.blockedByHeading")}</p>
+                <IssueChip
+                  projectKey="ENG"
+                  number={38}
+                  title={t("samples.issueOne")}
+                  category="doing"
+                  statusName={te("issueStatus.in_progress")}
+                />
+                <IssueChip
+                  projectKey="ENG"
+                  number={44}
+                  title={t("samples.issueThree")}
+                  category="todo"
+                  statusName={te("issueStatus.todo")}
+                />
+              </div>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{blockedVariant === "refused" ? tc("close") : tc("cancel")}</AlertDialogCancel>
+                {blockedVariant === "override" ? (
+                  <AlertDialogAction
+                    onClick={() => {
+                      setBlockedVariant(null);
+                      toast.success(t("showcase.transitionOverridden"));
+                    }}
+                  >
+                    {t("showcase.overrideTransition")}
+                  </AlertDialogAction>
+                ) : null}
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      </Section>
+
+      <Section title={t("showcase.workflowRulesTitle")} nav={t("showcase.workflowRulesTitle")}>
+        <div className="grid grid-cols-1 max-w-2xl gap-4">
+          <fieldset className="m-0 flex flex-wrap items-center gap-1 border-0 p-0">
+            <legend className="sr-only">{t("showcase.workflowRulesTitle")}</legend>
+            {(["story", "task", "bug"] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={workflowType === type}
+                onClick={() => setWorkflowType(type)}
+                className={
+                  workflowType === type
+                    ? "rounded-md bg-primary-subtle px-2.5 py-1 text-xs font-medium text-primary-strong outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    : "rounded-md px-2.5 py-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+                }
+              >
+                {te(`issueType.${type}`)}
+              </button>
+            ))}
+          </fieldset>
+          <TransitionMatrix
+            statuses={statuses}
+            labelFor={(status) => te(`issueStatus.${status}`)}
+            transitions={workflowTransitions[workflowType] ?? []}
+            onToggle={(from, to, allowed) =>
+              setWorkflowTransitions((current) => {
+                const list = current[workflowType] ?? [];
+                return {
+                  ...current,
+                  [workflowType]: allowed ? [...list, { from, to }] : list.filter((tr) => !(tr.from === from && tr.to === to)),
+                };
+              })
+            }
+          />
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("showcase.requiredFieldsLabel")}</p>
+            <div className="flex flex-wrap gap-4">
+              {[
+                { value: "assignee", label: ti("assignee") },
+                { value: "dueDate", label: ti("dueDate") },
+                { value: "estimate", label: ti("estimate") },
+              ].map((field) => (
+                <span key={field.value} className="flex items-center gap-1.5">
+                  <Checkbox
+                    id={`wf-req-${field.value}`}
+                    checked={requiredFields.has(field.value)}
+                    onCheckedChange={(checked) =>
+                      setRequiredFields((current) => {
+                        const next = new Set(current);
+                        if (checked === true) next.add(field.value);
+                        else next.delete(field.value);
+                        return next;
+                      })
+                    }
+                  />
+                  <Label htmlFor={`wf-req-${field.value}`} className="text-xs font-medium">
+                    {field.label}
+                  </Label>
+                </span>
+              ))}
+            </div>
+          </div>
+          {requiredFields.size > 0 ? (
+            <Alert variant="destructive">
+              <AlertTitle>{t("showcase.transitionBlockedTitle")}</AlertTitle>
+              <AlertDescription>
+                {t("showcase.transitionBlockedBody", {
+                  fields: [...requiredFields].map((value) => ti(value === "dueDate" ? "dueDate" : value)).join(", "),
+                })}
+              </AlertDescription>
+            </Alert>
+          ) : null}
         </div>
       </Section>
 

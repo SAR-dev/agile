@@ -1,9 +1,14 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
+import { AlignLeft, GitBranch, Image as ImageIcon, Pencil, Plus, Table as TableIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PageEditor } from "@/components/wiki/editor/page-editor";
 import { EditorNodes } from "@/components/wiki/editor-nodes";
 import { EditorShell } from "@/components/wiki/editor-shell";
@@ -127,6 +132,7 @@ export default function WikiShowcase() {
   const t = useTranslations("showcase.wiki");
   const [editor, setEditor] = React.useState<Editor | null>(null);
   const [outlineActive, setOutlineActive] = React.useState("summary");
+  const [diagramOpen, setDiagramOpen] = React.useState(false);
 
   return (
     <>
@@ -226,7 +232,97 @@ export default function WikiShowcase() {
         </div>
       </Section>
 
+      <Section title={t("diagramSectionTitle")}>
+        <div className="flex max-w-2xl flex-col gap-4">
+          <DiagramBlock onEdit={() => setDiagramOpen(true)} />
+          <Alert variant="destructive">
+            <AlertTitle>{t("diagramErrorTitle")}</AlertTitle>
+            <AlertDescription>{t("diagramErrorBody")}</AlertDescription>
+          </Alert>
+          <div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="secondary" size="sm">
+                  <Plus className="size-4" /> {t("diagramInsert")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={() => toast.success(t("diagramInsertText"))}>
+                  <AlignLeft className="size-4" /> {t("diagramInsertText")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => toast.success(t("diagramInsertImage"))}>
+                  <ImageIcon className="size-4" /> {t("diagramInsertImage")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setDiagramOpen(true)}>
+                  <GitBranch className="size-4" /> {t("diagramInsertItem")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => toast.success(t("diagramInsertTable"))}>
+                  <TableIcon className="size-4" /> {t("diagramInsertTable")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+        <DiagramEditorFrame open={diagramOpen} onOpenChange={setDiagramOpen} />
+      </Section>
+
       <WikiDemosExtra />
     </>
+  );
+}
+
+const DIAGRAM_SAMPLE = "/showcase/sample-upload.svg";
+
+/** Diagram block as it renders in wiki, description and comment contexts: a stored diagram image with an edit action. */
+function DiagramBlock({ onEdit }: { onEdit: () => void }) {
+  const t = useTranslations("showcase.wiki");
+  return (
+    <figure className="overflow-hidden rounded-lg border border-border bg-card">
+      {/* biome-ignore lint/performance/noImgElement: bundled sample asset, no optimization needed */}
+      <img src={DIAGRAM_SAMPLE} alt="" className="h-44 w-full object-cover" />
+      <figcaption className="flex items-center gap-2 px-3 py-2">
+        <span className="flex size-6 items-center justify-center rounded-md bg-primary-subtle text-primary-strong">
+          <GitBranch className="size-3.5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{t("diagramBlockCaption")}</span>
+        <Button type="button" variant="secondary" size="sm" onClick={onEdit}>
+          <Pencil className="size-4" /> {t("diagramEdit")}
+        </Button>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Mocked embed-mode editor frame (no real iframe): shows the shape of the draw.io editing overlay. */
+function DiagramEditorFrame({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useTranslations("showcase.wiki");
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex h-[80dvh] max-w-5xl flex-col gap-3 p-0" data-slot="diagram-editor-frame">
+        <DialogHeader className="border-b border-border px-4 pt-4">
+          <DialogTitle>{t("diagramBlockCaption")}</DialogTitle>
+          <DialogDescription>{t("diagramMockNote")}</DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center gap-1 px-4" aria-hidden="true">
+          {["+", "⤢", "⎙"].map((glyph) => (
+            <span
+              key={glyph}
+              className="flex size-7 items-center justify-center rounded-md border border-border bg-muted text-xs text-muted-foreground"
+            >
+              {glyph}
+            </span>
+          ))}
+        </div>
+        <div className="flex min-h-0 flex-1 items-center justify-center border-y border-dashed border-border bg-muted/40 px-4">
+          {/* biome-ignore lint/performance/noImgElement: bundled sample asset, no optimization needed */}
+          <img src={DIAGRAM_SAMPLE} alt="" className="max-h-full max-w-full rounded-md border border-border object-contain" />
+        </div>
+        <DialogFooter className="px-4 pb-4">
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+            {t("diagramEdit")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

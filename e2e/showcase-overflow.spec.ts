@@ -1,26 +1,21 @@
 import { expect, test } from "playwright/test";
 
 /**
- * Regression guard for the Wave 0 showcase sections (see
+ * Regression guard for showcase sections (see
  * docs/management-features.md): at phone and desktop widths the page must not
- * scroll horizontally, and no Wave 0 section may contain an element wider
+ * scroll horizontally, and no section may contain an element wider
  * than the section itself (descendants inside an overflow-x container are
  * allowed — they scroll within their own box).
  */
 async function expectNoOverflow(page: import("playwright/test").Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/showcase");
-  await page
-    .getByRole("heading", { name: /Wave 0/ })
-    .first()
-    .waitFor();
+  await page.getByRole("heading", { name: "Component showcase" }).waitFor();
 
   const report = await page.evaluate(() => {
     const doc = document.documentElement;
     const offenders: string[] = [];
-    const sections = [...document.querySelectorAll("[data-showcase-section]")].filter((s) =>
-      (s.querySelector("h2")?.textContent ?? "").startsWith("Wave 0"),
-    );
+    const sections = [...document.querySelectorAll("[data-showcase-section]")];
     const insideOverflowX = (el: Element) => {
       let node: HTMLElement | null = el.parentElement;
       while (node && node !== document.body) {
@@ -47,7 +42,7 @@ async function expectNoOverflow(page: import("playwright/test").Page, width: num
   });
 
   expect(report.pageOverflow, `horizontal page scroll at ${width}px`).toBeLessThanOrEqual(0);
-  expect(report.offenders, `Wave 0 elements wider than their section at ${width}px`).toEqual([]);
+  expect(report.offenders, `showcase elements wider than their section at ${width}px`).toEqual([]);
 }
 
 test("showcase has no horizontal overflow at 360px", async ({ page }) => {
