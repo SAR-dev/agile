@@ -10,7 +10,7 @@ import { createCommentAction } from "@/app/actions/comments";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { useValidateFile } from "@/components/uploads/upload-queue";
-import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import type { CommentNode } from "@/lib/comments/read-model";
 import { hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import { commentDataFrom } from "@/lib/comments/to-data";
@@ -116,7 +116,7 @@ function CommentComposer({
   const uploadCommentImage = async (file: File): Promise<string | null> => {
     if (!issueId) return null;
     try {
-      const view = await uploadIssueFile(issueId, file, undefined, "comment");
+      const view = await uploadIssueFile(issueId, namedCopy(file, screenshotFileName(new Date())), undefined, "comment");
       return view.downloadUrl;
     } catch (uploadError) {
       toast.error(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));

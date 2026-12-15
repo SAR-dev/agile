@@ -30,6 +30,7 @@ export function commentDataFrom(node: CommentNode, viewerId: string): CommentDat
       name: file.name,
       size: file.sizeBytes,
       kind: file.kind,
+      processed: file.processed,
       downloadUrl: file.downloadUrl,
       previewUrl: file.previewUrl,
     })),

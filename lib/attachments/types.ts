@@ -5,6 +5,8 @@ export type AttachmentView = {
   sizeBytes: number;
   mimeType: string;
   kind: "image" | "file";
+  /** True when server-side processing produced the stored file (the uploaded original may differ or no longer exist). */
+  processed?: boolean;
   downloadUrl: string;
   /** Thumbnail URL for images (falls back to the original when no thumbnail exists). */
   previewUrl?: string;

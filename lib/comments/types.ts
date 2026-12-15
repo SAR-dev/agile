@@ -7,6 +7,7 @@ export type CommentAttachment = {
   name: string;
   size: number;
   kind: "image" | "file";
+  processed?: boolean;
   downloadUrl: string /** Thumbnail for images. */;
   previewUrl?: string;
 };

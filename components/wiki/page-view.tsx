@@ -9,6 +9,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { addPageCommentAction } from "@/app/actions/wiki-comments";
 import { restorePageAction } from "@/app/actions/wiki-pages";
+import { Lightbox, type LightboxItem, toLightboxItem } from "@/components/issues/lightbox";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -136,6 +137,25 @@ export function PageViewClient(props: PageViewClientProps) {
   const { html, outline, contentRefCallback, anchor, setAnchor, anchorOpen, setAnchorOpen, anchorDraft, setAnchorDraft } =
     useWikiPageContent(issueLookup, initialHtml);
   const [activeHeading, setActiveHeading] = React.useState<string | undefined>(undefined);
+  const [lightbox, setLightbox] = React.useState<{ items: LightboxItem[]; index: number } | null>(null);
+  const onContentClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target;
+    // A linked image keeps behaving as a link.
+    if (!(target instanceof HTMLImageElement) || target.closest("a")) return;
+    const found = new Map<string, LightboxItem>();
+    let clickedId: string | undefined;
+    for (const img of event.currentTarget.querySelectorAll("img")) {
+      const src = img.getAttribute("src") ?? "";
+      const id = /^\/api\/attachments\/([0-9a-fA-F-]{36})\/download$/.exec(src)?.[1];
+      if (!id) continue;
+      if (img === target) clickedId = id;
+      const file = attachments.find((attachment) => attachment.id === id);
+      found.set(id, toLightboxItem({ id, name: file?.name || img.alt || ti("preview"), kind: "image", downloadUrl: src }));
+    }
+    const items = [...found.values()];
+    const index = items.findIndex((item) => item.id === clickedId);
+    if (index >= 0) setLightbox({ items, index });
+  };
 
   // Highlight the heading currently being read in the TOC (C4).
   React.useEffect(() => {
@@ -331,8 +351,11 @@ export function PageViewClient(props: PageViewClientProps) {
           ) : null}
           <section className="flex flex-col gap-3">
             {html ? (
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above
-              <div ref={contentRefCallback} className="wiki-prose" dangerouslySetInnerHTML={{ __html: html }} />
+              // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated click on images inside server HTML
+              <div className="[&_img]:cursor-zoom-in" onClick={onContentClick}>
+                {/* biome-ignore lint/security/noDangerouslySetInnerHtml: html is TipTap-generated and passed through sanitizeHtml() above */}
+                <div ref={contentRefCallback} className="wiki-prose" dangerouslySetInnerHTML={{ __html: html }} />
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">{t("noContent")}</p>
             )}
@@ -367,6 +390,15 @@ export function PageViewClient(props: PageViewClientProps) {
           </section>
 
           <PageAttachments attachments={attachments} canEdit={canEdit} uploading={uploading} onAddFile={addAttachment} />
+          {lightbox ? (
+            <Lightbox
+              items={lightbox.items}
+              index={lightbox.index}
+              onIndexChange={(index) => setLightbox({ ...lightbox, index })}
+              open
+              onOpenChange={(open) => !open && setLightbox(null)}
+            />
+          ) : null}
 
           <PageReactions workspaceId={workspaceId} spaceKey={spaceKey} pageId={pageId} reactions={reactions} />
 
