@@ -40,7 +40,7 @@ export default function SharedUiShowcase() {
 
   return (
     <>
-      <Section title={t("showcase.secretLogCounts")}>
+      <Section title={t("showcase.secretLogCounts")} nav={t("showcase.secretLogCountsNav")}>
         <div className="grid grid-cols-1 max-w-xl gap-4">
           <SecretReveal
             value="whsec_demo_9f8e7d6c5b4a39281706fedcba987654"
@@ -102,7 +102,7 @@ export default function SharedUiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("showcase.optionsScheduleCapacity")}>
+      <Section title={t("showcase.optionsScheduleCapacity")} nav={t("showcase.optionsScheduleCapacityNav")}>
         <div className="grid grid-cols-1 max-w-2xl gap-4">
           <OptionCardGrid>
             <OptionCard

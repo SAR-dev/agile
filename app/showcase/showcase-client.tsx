@@ -103,7 +103,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
-        <Section title={t("lozenges")}>
+        <Section title={t("lozenges")} nav={t("lozengesNav")}>
           <div className="flex flex-wrap items-center gap-3">
             <StatusLozenge category="todo" />
             <StatusLozenge category="doing" />

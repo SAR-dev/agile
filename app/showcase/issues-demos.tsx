@@ -147,7 +147,7 @@ export default function IssuesShowcase() {
 
   return (
     <div className="flex flex-col">
-      <Section title={t("sectionPanel")}>
+      <Section title={t("sectionPanel")} nav={t("sectionPanelNav")}>
         <div className="flex flex-wrap items-center gap-2">
           <IssuePanel
             issue={issue}
@@ -332,7 +332,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionReferences")}>
+      <Section title={t("sectionReferences")} nav={t("sectionReferencesNav")}>
         <div className="flex flex-wrap items-center gap-3">
           <IssueChip
             projectKey="ENG"
@@ -370,7 +370,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionCreateFilterBulk")}>
+      <Section title={t("sectionCreateFilterBulk")} nav={t("sectionCreateFilterBulkNav")}>
         <div className="flex flex-wrap items-center gap-2">
           <CreateIssueDialog onCreate={(draft) => toast.success(t("issueCreated"), { description: draft.title })}>
             <Button type="button">
