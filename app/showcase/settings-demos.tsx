@@ -85,7 +85,7 @@ export default function SettingsShowcase() {
   };
   return (
     <>
-      <Section title={t("sectionProjectIcons")}>
+      <Section title={t("sectionProjectIcons")} group="settings">
         <div className="flex items-center gap-2">
           <ProjectIcon projectId="demo-a" projectKey="ENG" iconKey={`preset:${preset}`} className="size-10" />
           <ProjectIcon projectId="demo-b" projectKey="AUTH" iconKey={null} className="size-10" />
@@ -93,7 +93,7 @@ export default function SettingsShowcase() {
         <IconPresetGrid value={preset} onSelect={setPreset} />
       </Section>
 
-      <Section title={t("sectionMembers")}>
+      <Section title={t("sectionMembers")} group="settings">
         <div className="flex justify-start">
           <InviteDialog />
         </div>
@@ -101,16 +101,16 @@ export default function SettingsShowcase() {
         <p className="text-xs text-muted-foreground">{t("membersHint")}</p>
       </Section>
 
-      <Section title={t("sectionInvitations")}>
+      <Section title={t("sectionInvitations")} group="settings">
         <PendingInvitesTable />
       </Section>
 
-      <Section title={t("sectionStorage")}>
+      <Section title={t("sectionStorage")} group="settings">
         <StorageBreakdownBar />
         <LargestFilesList />
       </Section>
 
-      <Section title={t("sectionChatPresets")} nav={t("sectionChatPresetsNav")}>
+      <Section title={t("sectionChatPresets")} nav={t("sectionChatPresetsNav")} group="settings">
         <div className="grid max-w-2xl gap-3 [&>*]:min-w-0">
           <WebhookPresetPicker value={chatPreset} onChange={pickPreset} />
           <p className="text-sm text-muted-foreground">

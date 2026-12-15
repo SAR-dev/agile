@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { IssueCard } from "@/components/issues/issue-card";
 import { SiteNavbar } from "@/components/shell/site-navbar";
@@ -29,6 +29,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { GroupChips } from "./group-chips";
+import { type ShowcaseGroupChoice, ShowcaseGroupContext } from "./groups";
 import { Section } from "./section";
 import { ShowcaseLayout } from "./section-nav";
 
@@ -53,14 +55,16 @@ const PRIORITIES: Priority[] = ["highest", "high", "medium", "low"];
 export function Showcase({ signedIn }: { signedIn: boolean }) {
   const t = useTranslations("showcase");
   const te = useTranslations("enums");
+  const [group, setGroup] = useState<ShowcaseGroupChoice>("all");
   return (
-    <>
+    <ShowcaseGroupContext.Provider value={group}>
       <SiteNavbar languageSwitcher={!signedIn} />
       <ShowcaseLayout>
         <h1 className="text-2xl font-semibold text-balance">{t("title")}</h1>
         <p className="text-muted-foreground">{t("subtitle")}</p>
+        <GroupChips value={group} onChange={setGroup} />
 
-        <Section title={t("buttons")}>
+        <Section title={t("buttons")} group="foundations">
           <div className="flex flex-wrap items-center gap-2">
             <Button>{t("create")}</Button>
             <Button variant="secondary">{t("secondary")}</Button>
@@ -76,7 +80,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
-        <Section title={t("fields")}>
+        <Section title={t("fields")} group="foundations">
           <div className="grid max-w-md gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="name">{t("name")}</Label>
@@ -104,7 +108,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
-        <Section title={t("lozenges")} nav={t("lozengesNav")}>
+        <Section title={t("lozenges")} nav={t("lozengesNav")} group="foundations">
           <div className="flex flex-wrap items-center gap-3">
             <StatusLozenge category="todo" />
             <StatusLozenge category="doing" />
@@ -130,7 +134,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
-        <Section title={t("issueCard")}>
+        <Section title={t("issueCard")} group="issues">
           <div className="max-w-xs">
             <IssueCard
               projectKey="ENG"
@@ -145,7 +149,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
-        <Section title={t("table")}>
+        <Section title={t("table")} group="foundations">
           <Table containerClassName="rounded-lg border border-border bg-card px-1">
             <TableHeader>
               <TableRow>
@@ -184,7 +188,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </Table>
         </Section>
 
-        <Section title={t("tabs")}>
+        <Section title={t("tabs")} group="foundations">
           <Tabs defaultValue="comments">
             <TabsList>
               <TabsTrigger value="comments">{t("comments")}</TabsTrigger>
@@ -199,7 +203,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </Tabs>
         </Section>
 
-        <Section title={t("overlays")}>
+        <Section title={t("overlays")} group="foundations">
           <div className="flex flex-wrap items-center gap-2">
             <Dialog>
               <DialogTrigger asChild>
@@ -254,7 +258,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
-        <Section title={t("emptyAndLoading")}>
+        <Section title={t("emptyAndLoading")} group="foundations">
           <EmptyState title={t("noIssuesMatch")} action={<Button variant="secondary">{t("clearFilters")}</Button>} />
           <div className="grid grid-cols-1 gap-2">
             <Skeleton className="h-8" />
@@ -278,6 +282,6 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
         <SystemShowcase />
         <AuthShowcase />
       </ShowcaseLayout>
-    </>
+    </ShowcaseGroupContext.Provider>
   );
 }

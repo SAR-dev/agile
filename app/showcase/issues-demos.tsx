@@ -147,7 +147,7 @@ export default function IssuesShowcase() {
 
   return (
     <div className="flex flex-col">
-      <Section title={t("sectionPanel")} nav={t("sectionPanelNav")}>
+      <Section title={t("sectionPanel")} nav={t("sectionPanelNav")} group="issues">
         <div className="flex flex-wrap items-center gap-2">
           <IssuePanel
             issue={issue}
@@ -180,7 +180,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionPickers")}>
+      <Section title={t("sectionPickers")} group="issues">
         <div className="flex max-w-lg flex-col gap-2">
           <PickerRow name={ti("status")}>
             <StatusPicker defaultValue="in_progress" />
@@ -332,7 +332,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionReferences")} nav={t("sectionReferencesNav")}>
+      <Section title={t("sectionReferences")} nav={t("sectionReferencesNav")} group="issues">
         <div className="flex flex-wrap items-center gap-3">
           <IssueChip
             projectKey="ENG"
@@ -363,7 +363,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionRelations")}>
+      <Section title={t("sectionRelations")} group="issues">
         <div className="flex max-w-2xl flex-col gap-5">
           <ChildIssues issues={childIssues} onAdd={() => toast.success(t("addChild"))} />
           <LinkedIssues groups={linkGroups} onAdd={() => toast.success(t("linkIssue"))} />
@@ -383,7 +383,7 @@ export default function IssuesShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionCreateFilterBulk")} nav={t("sectionCreateFilterBulkNav")}>
+      <Section title={t("sectionCreateFilterBulk")} nav={t("sectionCreateFilterBulkNav")} group="issues">
         <div className="flex flex-wrap items-center gap-2">
           <CreateIssueDialog onCreate={(draft) => toast.success(t("issueCreated"), { description: draft.title })}>
             <Button type="button">

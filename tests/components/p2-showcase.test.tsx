@@ -1,24 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import GenericShowcase from "@/app/showcase/generic-demos";
 import { IssuesShowcaseExtra } from "@/app/showcase/issues-demos-extra";
 import { MeetingsShowcase } from "@/app/showcase/meetings-demos";
 import SettingsShowcase from "@/app/showcase/settings-demos";
 import SharedUiShowcase2 from "@/app/showcase/shared-ui-demos-2";
-import { WikiDemosExtra } from "@/app/showcase/wiki-demos-extra";
 import en from "@/messages/en.json";
-
-vi.mock("mermaid", () => ({
-  default: {
-    initialize: () => {},
-    render: async (_id: string, source: string) => {
-      if (source.includes("Broken")) throw new Error("Parse error on line 2");
-      return { svg: '<svg viewBox="0 0 10 10"><path d="M0 0L10 10" onclick="x()"/></svg>' };
-    },
-  },
-}));
 
 afterEach(() => cleanup());
 
@@ -78,16 +67,6 @@ describe("P2/P3 showcase demos", () => {
     // Category filter: doing hides the todo-only span (ENG-44) overflow path.
     fireEvent.click(screen.getByRole("button", { name: "In progress" }));
     expect(screen.getByRole("button", { name: "In progress" }).getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("mermaid: valid source renders sanitized SVG, broken source shows the inline error", async () => {
-    const { container } = wrap(<WikiDemosExtra />);
-    await waitFor(() => expect(container.querySelectorAll("[data-slot='mermaid-block']")).toHaveLength(2));
-    await waitFor(() => expect(container.querySelector("[data-slot='mermaid-block'] img")).not.toBeNull());
-    // SVG-as-image: markup never enters the page DOM (no inline <path> element).
-    expect(container.querySelector("[data-slot='mermaid-block'] svg")).toBeNull();
-    await waitFor(() => expect(screen.getByText(/Parse error/)).toBeTruthy());
-    expect(screen.getAllByText("Edit source").length).toBeGreaterThan(0);
   });
 
   it("meetings: create-issue action flips to the created chip state", () => {

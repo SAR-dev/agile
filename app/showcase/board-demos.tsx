@@ -203,11 +203,11 @@ export default function BoardShowcase() {
 
   return (
     <div className="flex flex-col">
-      <Section title={t("sectionColumns")} nav={t("sectionColumnsNav")}>
+      <Section title={t("sectionColumns")} nav={t("sectionColumnsNav")} group="board">
         <BoardDragDemo />
       </Section>
 
-      <Section title={t("sectionSwimlanes")}>
+      <Section title={t("sectionSwimlanes")} group="board">
         <SwimlaneHeader
           groupBy="assignee"
           label="Rafi Sayed"
@@ -221,11 +221,11 @@ export default function BoardShowcase() {
         <SwimlaneHeader groupBy="epic" label="Authentication hardening" count={4} points={13} />
       </Section>
 
-      <Section title={t("sectionBacklog")}>
+      <Section title={t("sectionBacklog")} group="board">
         <BacklogDemo />
       </Section>
 
-      <Section title={t("sectionSprintDialogs")}>
+      <Section title={t("sectionSprintDialogs")} group="board">
         <SprintSectionHeader
           name="Sprint 14"
           startDate="Nov 30"
@@ -255,7 +255,7 @@ export default function BoardShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionEpics")}>
+      <Section title={t("sectionEpics")} group="board">
         <EpicRow projectKey="ENG" number={12} title={t("epicAuth")} issueCount={4} points={13} completedPoints={8} defaultExpanded>
           <div className="flex h-8 items-center gap-2 text-sm">
             <IssueKey projectKey="ENG" number={41} /> {t("issueRateLimit")}
@@ -267,19 +267,19 @@ export default function BoardShowcase() {
         <EpicRow projectKey="ENG" number={15} title={t("epicInvites")} issueCount={3} points={9} completedPoints={2} />
       </Section>
 
-      <Section title={t("sectionBurndown")}>
+      <Section title={t("sectionBurndown")} group="board">
         <BurndownChart />
       </Section>
 
-      <Section title={t("sectionVelocity")}>
+      <Section title={t("sectionVelocity")} group="board">
         <VelocityChart />
       </Section>
 
-      <Section title={t("sectionCumulativeFlow")}>
+      <Section title={t("sectionCumulativeFlow")} group="board">
         <CumulativeFlowChart />
       </Section>
 
-      <Section title={t("sectionScopeChanges")}>
+      <Section title={t("sectionScopeChanges")} group="board">
         <ScopeChangeList />
       </Section>
     </div>

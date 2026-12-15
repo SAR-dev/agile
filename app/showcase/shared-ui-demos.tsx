@@ -40,7 +40,7 @@ export default function SharedUiShowcase() {
 
   return (
     <>
-      <Section title={t("showcase.secretLogCounts")} nav={t("showcase.secretLogCountsNav")}>
+      <Section title={t("showcase.secretLogCounts")} nav={t("showcase.secretLogCountsNav")} group="settings">
         <div className="grid grid-cols-1 max-w-xl gap-4">
           <SecretReveal
             value="whsec_demo_9f8e7d6c5b4a39281706fedcba987654"
@@ -80,7 +80,7 @@ export default function SharedUiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("showcase.watchersLabels")}>
+      <Section title={t("showcase.watchersLabels")} group="misc">
         <div className="grid grid-cols-1 max-w-xl gap-4">
           <WatcherList
             watchers={watchers}
@@ -102,7 +102,7 @@ export default function SharedUiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("showcase.optionsScheduleCapacity")} nav={t("showcase.optionsScheduleCapacityNav")}>
+      <Section title={t("showcase.optionsScheduleCapacity")} nav={t("showcase.optionsScheduleCapacityNav")} group="misc">
         <div className="grid grid-cols-1 max-w-2xl gap-4">
           <OptionCardGrid>
             <OptionCard
@@ -132,7 +132,7 @@ export default function SharedUiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("showcase.headingRowTone")}>
+      <Section title={t("showcase.headingRowTone")} group="misc">
         <div className="flex max-w-xl flex-col gap-4">
           <RowToneLegend />
           <ul className="flex flex-col overflow-hidden rounded-lg border border-border">
@@ -146,7 +146,7 @@ export default function SharedUiShowcase() {
         </div>
       </Section>
 
-      <Section title={t("showcase.resultsSnooze")}>
+      <Section title={t("showcase.resultsSnooze")} group="misc">
         <div className="grid grid-cols-1 max-w-xl gap-4">
           <PerItemResults
             results={[

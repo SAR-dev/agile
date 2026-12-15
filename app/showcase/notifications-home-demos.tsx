@@ -143,12 +143,12 @@ export default function NotificationsHomeShowcase() {
   const t = useTranslations("showcase.notifications");
   return (
     <>
-      <Section title={t("sectionInbox")} nav={t("sectionInboxNav")}>
+      <Section title={t("sectionInbox")} nav={t("sectionInboxNav")} group="home">
         <NotificationsDemo />
         <p className="text-xs text-muted-foreground">{t("inboxHint")}</p>
       </Section>
 
-      <Section title={t("sectionDayGroups")} nav={t("sectionDayGroupsNav")}>
+      <Section title={t("sectionDayGroups")} nav={t("sectionDayGroupsNav")} group="home">
         <div className="max-w-2xl divide-y divide-border rounded-lg border border-border bg-card">
           <DayGroupHeader label={t("today")} />
           <DayGroupHeader label={t("yesterday")} count={4} />
@@ -164,13 +164,13 @@ export default function NotificationsHomeShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionMatrix")} nav={t("sectionMatrixNav")}>
+      <Section title={t("sectionMatrix")} nav={t("sectionMatrixNav")} group="settings">
         <div className="rounded-lg border border-border bg-card px-3 py-2">
           <MatrixDemo />
         </div>
       </Section>
 
-      <Section title={t("sectionHomeSprint")} nav={t("sectionHomeSprintNav")}>
+      <Section title={t("sectionHomeSprint")} nav={t("sectionHomeSprintNav")} group="home">
         <div className="grid gap-3 md:grid-cols-2">
           <HomeSectionCard
             title={t("activeSprint")}
@@ -197,7 +197,7 @@ export default function NotificationsHomeShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionHomeRows")}>
+      <Section title={t("sectionHomeRows")} group="home">
         <div className="grid gap-3 md:grid-cols-2">
           <HomeSectionCard
             title={t("recent")}
@@ -224,7 +224,7 @@ export default function NotificationsHomeShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionHomeEmpty")}>
+      <Section title={t("sectionHomeEmpty")} group="home">
         <div className="grid gap-3 md:grid-cols-2">
           <HomeSectionCard title={t("recent")}>
             <RecentRows items={[]} />

@@ -196,11 +196,11 @@ export function AuthShowcase() {
   const ta = useTranslations("auth");
   return (
     <>
-      <Section title={t("sectionCode")} nav={t("sectionCodeNav")}>
+      <Section title={t("sectionCode")} nav={t("sectionCodeNav")} group="auth">
         <LoginCodeDemo />
       </Section>
 
-      <Section title={t("sectionOtp")}>
+      <Section title={t("sectionOtp")} group="auth">
         <div className="flex max-w-sm flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label>{t("default")}</Label>
@@ -221,7 +221,7 @@ export function AuthShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionSignIn")}>
+      <Section title={t("sectionSignIn")} group="auth">
         <div className="flex justify-center rounded-lg border border-dashed border-border-strong bg-background p-6">
           <AuthCard appName={ta("appName")} title={ta("signIn")} footer={ta("inviteOnly")}>
             <div className="flex flex-col gap-3">
@@ -235,11 +235,11 @@ export function AuthShowcase() {
         </div>
       </Section>
 
-      <Section title={t("sectionTwoFactor")} nav={t("sectionTwoFactorNav")}>
+      <Section title={t("sectionTwoFactor")} nav={t("sectionTwoFactorNav")} group="auth">
         <TwoFactorDemo />
       </Section>
 
-      <Section title={t("sectionSessions")}>
+      <Section title={t("sectionSessions")} group="auth">
         <SessionsDemo />
       </Section>
     </>

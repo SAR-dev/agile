@@ -165,7 +165,7 @@ export function MeetingsShowcase() {
   };
 
   return (
-    <Section title={t("sectionMeetings")} nav={t("sectionMeetingsNav")}>
+    <Section title={t("sectionMeetings")} nav={t("sectionMeetingsNav")} group="home">
       <div className="grid max-w-2xl gap-3">
         <div className="flex items-center gap-2">
           <span className="flex-1" />
