@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import "server-only";
 
 import {
@@ -114,6 +115,15 @@ export async function fetchPrefix(key: string, maxBytes = 4096): Promise<Buffer>
   const result = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key, Range: `bytes=0-${maxBytes - 1}` }));
   const bytes = await result.Body?.transformToByteArray();
   return bytes ? Buffer.from(bytes) : Buffer.alloc(0);
+}
+
+/** Streaming object body (virus scanning large files without buffering). */
+export async function fetchObjectStream(key: string): Promise<Readable> {
+  const result = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+  const body = result.Body as unknown as { transformToNodeStream?: () => Readable } | undefined;
+  if (typeof body?.transformToNodeStream === "function") return body.transformToNodeStream();
+  const bytes = await result.Body?.transformToByteArray();
+  return Readable.from([Buffer.from(bytes ?? new Uint8Array(0))]);
 }
 
 /** Full object bytes (thumbnail generation on confirm). */

@@ -536,7 +536,9 @@
     "tooManyFiles": "This can have at most {limit} files.",
     "invalidCursor": "This page link has expired. Reload to continue.",
     "commentInvalidFormat": "This comment contains unsupported formatting.",
-    "commentTooLong": "Comments can be at most {max} characters."
+    "commentTooLong": "Comments can be at most {max} characters.",
+    "virusDetected": "Virus detected ({name}). Upload refused.",
+    "virusScanUnavailable": "Virus scanner unavailable — upload refused. Try again later."
   },
   "workspace": {
     "workspaceIcon": "Workspace icon",
@@ -1200,7 +1202,17 @@
     "imageTestAfter": "Processed",
     "imageTestUnchanged": "Unchanged — processing is off, the type is skipped, or nothing smaller came out",
     "imageTestChoose": "Choose a sample image",
-    "testContext": "Context"
+    "testContext": "Context",
+    "virusScanTitle": "Virus scanning",
+    "virusScanHint": "Every uploaded file is scanned with ClamAV at confirm time, before it becomes visible. The scanner service itself is deployed by operators (see the env settings); these controls decide whether scanning runs and what happens when it cannot.",
+    "virusScanEnabled": "Scan uploads",
+    "virusScanFailClosed": "Refuse uploads when the scanner is unavailable",
+    "virusScanTimeoutS": "Scan timeout (seconds)",
+    "virusScanSaved": "Virus scanning settings saved",
+    "virusScanReachable": "Scanner reachable",
+    "virusScanUnreachable": "Scanner unreachable — uploads follow the fail policy above",
+    "virusScanEnvDisabled": "Scanning is disabled by the server environment (VIRUS_SCAN_ENABLED=0); these controls have no effect until it is switched on.",
+    "virusScanSave": "Save virus scanning settings"
   },
   "wiki": {
     "saved": "Saved",
@@ -1914,7 +1926,8 @@
         "roles": "Per-project roles and per-page permissions.",
         "signIn": "No public signup. Invited people sign in with emailed codes.",
         "sso": "Optional single sign-on (OIDC) and two-factor authentication.",
-        "audit": "An audit log of privileged admin actions."
+        "audit": "An audit log of privileged admin actions.",
+        "virusScan": "Virus scanning on every upload, configurable by admins."
       },
       "demo": {
         "restricted": "Restricted",
@@ -1960,14 +1973,7 @@
     },
     "tryEditorEyebrow": "Interactive demo",
     "tryEditorTitle": "Try the description editor",
-    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser.",
-    "tryEditorUploadTitle": "Fake image uploader",
-    "tryEditorUploadHint": "Drop, paste or pick files to preview them here and open them in the lightbox.",
-    "tryEditorDropHint": "Drop files here, paste, or click to pick",
-    "tryEditorAttachAria": "Pick files for the demo uploader",
-    "tryEditorRemove": "Remove {name}",
-    "tryEditorEmpty": "No files yet — picked images will appear here as previews.",
-    "tryEditorLocalOnly": "Demo only: files never leave your browser."
+    "tryEditorHint": "This is the real editor from issue descriptions. Type, format, paste or drop an image — everything happens in your browser."
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",

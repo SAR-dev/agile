@@ -42,6 +42,15 @@ const schema = z.object({
     .default("0")
     .transform((value) => value === "1" || value.toLowerCase() === "true"),
   TEST_DATABASE_URL: z.string().url().default("postgres://postgres:dev@localhost:55432/app_test"),
+  // Virus scanning transport (ClamAV). The on/off policy itself is an
+  // instance setting edited by system admins; this env is the master
+  // kill-switch plus where clamd listens (Compose service name by default).
+  VIRUS_SCAN_ENABLED: z
+    .string()
+    .default("1")
+    .transform((value) => value === "1" || value.toLowerCase() === "true"),
+  VIRUS_SCAN_HOST: z.string().default("clamav"),
+  VIRUS_SCAN_PORT: z.coerce.number().int().positive().default(3310),
   AUTH_SECRET: z.string().min(16).default(DEV_AUTH_SECRET),
   TOTP_ENC_KEY: z.string().min(32).default(DEV_TOTP_ENC_KEY),
   AI_ENC_KEY: z.string().min(32).default(DEV_AI_ENC_KEY),

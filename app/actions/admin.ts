@@ -12,6 +12,7 @@ import {
   targetUserSchema,
 } from "@/lib/admin/schemas";
 import * as service from "@/lib/admin/service";
+import { virusScanSettingsSchema } from "@/lib/attachments/virus-scan";
 import { findUserById } from "@/lib/auth/user";
 import { sendInviteEmail } from "@/lib/email";
 import { env } from "@/lib/env";
@@ -107,6 +108,16 @@ export async function adminSetImageSettingsAction(input: unknown) {
     const data = imageSettingsSchema.parse(input);
     const ctx = await requireCtx();
     const result = await service.setImageSettings(ctx, data);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+export async function adminSetVirusScanSettingsAction(input: unknown) {
+  return runAction(async () => {
+    const data = virusScanSettingsSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.setVirusScanSettings(ctx, data);
     refreshWorkspacePages();
     return result;
   });

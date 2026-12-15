@@ -147,7 +147,13 @@ export function Security() {
     <Split
       id="security"
       muted
-      points={[t("security.points.roles"), t("security.points.signIn"), t("security.points.sso"), t("security.points.audit")]}
+      points={[
+        t("security.points.roles"),
+        t("security.points.signIn"),
+        t("security.points.sso"),
+        t("security.points.audit"),
+        t("security.points.virusScan"),
+      ]}
     >
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <div className="flex items-center gap-2">
