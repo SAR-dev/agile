@@ -163,7 +163,7 @@ export async function restoreVersionAction(input: unknown): Promise<ActionResult
 
 export async function listDraftsAction(input: unknown) {
   return runAction(async () => {
-    const data = schemas.discardDraftSchema.parse(input);
+    const data = schemas.listDraftsSchema.parse(input);
     const ctx = await requireCtx();
     return listDrafts(ctx, data.workspaceId, data.spaceKey, data.pageId);
   });

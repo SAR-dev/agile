@@ -11,6 +11,7 @@ import {
   createTemplateFromPageAction,
   discardDraftAction,
   fetchLinkEmbedAction,
+  getDraftAction,
   publishAction,
   saveDraftAction,
 } from "@/app/actions/wiki-pages";
@@ -113,9 +114,6 @@ export function PageEditorClient(props: PageEditorClientProps) {
   const [savingTemplate, setSavingTemplate] = React.useState(false);
   const [versionMessage, setVersionMessage] = React.useState("");
   const editorRef = React.useRef<Editor | null>(null);
-  // My pre-merge document, kept so the banner's Overwrite republishes MY
-  // version wholesale instead of the merged doc the refresh loaded.
-  const preMergeDocRef = React.useRef<EditorJson | null>(null);
   const titleAreaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const timer = React.useRef<number | undefined>(undefined);
   const base = `/w/${workspaceSlug}/wiki/${spaceKey}`;
@@ -226,7 +224,6 @@ export function PageEditorClient(props: PageEditorClientProps) {
       window.clearTimeout(timer.current);
       setSaveState("saved");
       if (result.data.conflict && !overwrite) {
-        preMergeDocRef.current = plainEditorJson(current);
         setPublishing(false);
         setPublishOpen(false);
         // Keep the message: an overwrite retry from the banner reuses it.
@@ -235,7 +232,6 @@ export function PageEditorClient(props: PageEditorClientProps) {
         router.refresh();
         return;
       }
-      preMergeDocRef.current = null;
       setPublishOpen(false);
       setVersionMessage("");
       setConflict(false);
@@ -402,9 +398,14 @@ export function PageEditorClient(props: PageEditorClientProps) {
               }
             }}
             onOverwrite={() => {
-              const stash = preMergeDocRef.current;
-              if (stash) editorRef.current?.commands.setContent(stash, { emitUpdate: false });
-              void publish(true);
+              void (async () => {
+                // The server keeps my pre-merge document, so Overwrite also
+                // works after a reload; it republishes MY version, not the merge.
+                const draft = await getDraftAction({ workspaceId, spaceKey, pageId }).catch(() => null);
+                const stash = draft?.ok ? draft.data?.premergeContentJson : null;
+                if (stash) editorRef.current?.commands.setContent(stash as EditorJson, { emitUpdate: false });
+                await publish(true);
+              })();
             }}
           />
         ) : null}

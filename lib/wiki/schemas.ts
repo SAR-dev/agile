@@ -96,6 +96,7 @@ export const restorePageSchema = pageScope;
 
 export const saveDraftSchema = pageScope.extend(saveDraftFields.shape);
 export const discardDraftSchema = pageScope;
+export const listDraftsSchema = pageScope;
 export const publishSchema = pageScope.extend(publishFields.shape);
 export const restoreVersionSchema = pageScope.extend({ versionNumber: z.number().int().min(1).max(100000) });
 export const publishDraftSchema = pageScope.extend({ authorId: z.uuid() });

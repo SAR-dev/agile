@@ -23,7 +23,13 @@ export async function getDraft(ctx: Ctx, workspaceId: string, spaceKey: string, 
     .from(pageDrafts)
     .where(and(eq(pageDrafts.pageId, pageId), eq(pageDrafts.userId, ctx.userId)));
   if (!row) return null;
-  return { title: row.title, contentJson: row.contentJson, baseVersionId: row.baseVersionId, updatedAt: row.updatedAt.toISOString() };
+  return {
+    title: row.title,
+    contentJson: row.contentJson,
+    baseVersionId: row.baseVersionId,
+    premergeContentJson: row.premergeContentJson,
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }
 
 async function assertBaseVersion(pageId: string, baseVersionId?: string | null): Promise<void> {
@@ -78,7 +84,14 @@ async function commitVersion(
   return { versionNumber, versionId: version.id };
 }
 
-type MergeOutcome = { content: EditorJson; title: string; conflictBlocks: number; titleConflict: boolean; stale: boolean };
+type MergeOutcome = {
+  content: EditorJson;
+  title: string;
+  conflictBlocks: number;
+  titleConflict: boolean;
+  /** The base could not be used for a merge although the page moved on: incoming content is kept wholesale and flagged as a conflict. */
+  unmerged: boolean;
+};
 
 /** Three-way merge for a publish whose base is no longer current. Caller holds the page lock. */
 async function mergeStalePublish(
@@ -87,21 +100,22 @@ async function mergeStalePublish(
   fresh: { currentVersionId: string | null; title: string },
   input: { title: string; contentJson: EditorJson; baseVersionId?: string | null },
 ): Promise<MergeOutcome> {
-  const yours = { content: input.contentJson, title: input.title };
-  if (!input.baseVersionId || fresh.currentVersionId === input.baseVersionId) {
-    return { ...yours, conflictBlocks: 0, titleConflict: false, stale: false };
-  }
-  const [base] = await tx
-    .select({ title: pageVersions.title, contentJson: pageVersions.contentJson })
-    .from(pageVersions)
-    .where(and(eq(pageVersions.id, input.baseVersionId), eq(pageVersions.pageId, pageId)))
-    .limit(1);
-  const [current] = await tx
-    .select({ title: pageVersions.title, contentJson: pageVersions.contentJson })
-    .from(pageVersions)
-    .where(and(eq(pageVersions.id, fresh.currentVersionId ?? ""), eq(pageVersions.pageId, pageId)))
-    .limit(1);
-  if (!base || !current) return { ...yours, conflictBlocks: 0, titleConflict: false, stale: true };
+  const yours = { content: input.contentJson, title: input.title, conflictBlocks: 0, titleConflict: false };
+  const baseId = input.baseVersionId ?? null;
+  if (fresh.currentVersionId === baseId) return { ...yours, unmerged: false };
+  // The page moved on but there is no base (or no current) to merge against:
+  // never overwrite silently, keep the legacy "flag the conflict" behaviour.
+  if (!baseId || !fresh.currentVersionId) return { ...yours, unmerged: true };
+  const load = async (id: string) =>
+    (
+      await tx
+        .select({ title: pageVersions.title, contentJson: pageVersions.contentJson })
+        .from(pageVersions)
+        .where(and(eq(pageVersions.id, id), eq(pageVersions.pageId, pageId)))
+        .limit(1)
+    )[0];
+  const [base, current] = await Promise.all([load(baseId), load(fresh.currentVersionId)]);
+  if (!base || !current) return { ...yours, unmerged: true };
   const merged = mergeWikiDocs(base.contentJson as EditorJson, current.contentJson as EditorJson, input.contentJson);
   let title = input.title;
   let titleConflict = false;
@@ -111,7 +125,95 @@ async function mergeStalePublish(
     title = fresh.title;
     titleConflict = true;
   }
-  return { content: merged.doc, title, conflictBlocks: merged.conflictBlocks, titleConflict, stale: true };
+  return { content: merged.doc, title, conflictBlocks: merged.conflictBlocks, titleConflict, unmerged: false };
+}
+
+type PageRow = Awaited<ReturnType<typeof pageWithSpace>>;
+
+/**
+ * Shared publish pipeline: under the page lock, merge (unless `force`), commit
+ * the next version, clear the draft of `draftOwnerId`, sync issue refs, then
+ * fire automations and notify watchers.
+ */
+async function mergeAndCommit(
+  ctx: Ctx,
+  workspaceId: string,
+  spaceKey: string,
+  page: PageRow,
+  input: {
+    title: string;
+    contentJson: EditorJson;
+    baseVersionId: string | null;
+    force: boolean;
+    message: string | null;
+    versionAuthorId: string;
+    draftOwnerId: string;
+    /** Keep the publisher's draft (merged content + pre-merge backup) when the merge conflicts, so they can resolve or Overwrite. */
+    keepDraftOnConflict: boolean;
+  },
+): Promise<PublishResult> {
+  let conflict = false;
+  let conflictBlocks = 0;
+  let mergedDoc: EditorJson | null = null;
+  let resolvedTitle = input.title;
+  const versionNumber = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
+    const [fresh] = await tx
+      .select({ currentVersionId: pages.currentVersionId, title: pages.title })
+      .from(pages)
+      .where(eq(pages.id, page.id))
+      .limit(1);
+    let content = input.contentJson;
+    if (fresh && !input.force) {
+      const outcome = await mergeStalePublish(tx, page.id, fresh, input);
+      content = outcome.content;
+      resolvedTitle = outcome.title;
+      conflictBlocks = outcome.conflictBlocks;
+      conflict = outcome.unmerged || outcome.conflictBlocks > 0 || outcome.titleConflict;
+      mergedDoc = conflict ? content : null;
+    } else if (fresh) {
+      conflict = fresh.currentVersionId !== input.baseVersionId;
+    }
+    const committed = await commitVersion(tx, page.id, {
+      title: resolvedTitle,
+      contentJson: content,
+      authorId: input.versionAuthorId,
+      message: input.message,
+    });
+    await tx
+      .update(pages)
+      .set({ title: resolvedTitle, currentVersionId: committed.versionId, contentText: textFromJson(content), updatedAt: now() })
+      .where(eq(pages.id, page.id));
+    if (conflict && !input.force && input.keepDraftOnConflict) {
+      const values = {
+        title: resolvedTitle,
+        contentJson: content,
+        baseVersionId: committed.versionId,
+        premergeContentJson: input.contentJson,
+        updatedAt: now(),
+      };
+      await tx
+        .insert(pageDrafts)
+        .values({ pageId: page.id, userId: input.draftOwnerId, ...values })
+        .onConflictDoUpdate({ target: [pageDrafts.pageId, pageDrafts.userId], set: values });
+    } else {
+      await tx.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, input.draftOwnerId)));
+    }
+    await syncIssueRefs(tx, workspaceId, page.id, issueRefsFromJson(content));
+    return committed.versionNumber;
+  });
+  await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: resolvedTitle, versionNumber });
+  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
+  if (space) {
+    await notifyPageWatchers({
+      workspaceId,
+      space,
+      page: { ...page, title: resolvedTitle },
+      actorId: ctx.userId,
+      type: versionNumber === 1 ? "page_published" : "page_updated",
+    });
+  }
+  return { versionNumber, conflict, conflictBlocks, mergedDoc };
 }
 
 /**
@@ -129,55 +231,16 @@ export async function publish(
 ): Promise<PublishResult> {
   const page = await pageWithSpace(ctx, workspaceId, spaceKey, pageId, "page:edit");
   await assertBaseVersion(pageId, input.baseVersionId);
-
-  let conflict = page.currentVersionId !== input.baseVersionId;
-  let conflictBlocks = 0;
-  let mergedDoc: EditorJson | null = null;
-  let resolvedTitle = input.title;
-  const versionNumber = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
-    const [fresh] = await tx
-      .select({ currentVersionId: pages.currentVersionId, title: pages.title })
-      .from(pages)
-      .where(eq(pages.id, page.id))
-      .limit(1);
-    let content: EditorJson = input.contentJson;
-    if (fresh && !input.force) {
-      const outcome = await mergeStalePublish(tx, page.id, fresh, input);
-      content = outcome.content;
-      resolvedTitle = outcome.title;
-      conflictBlocks = outcome.conflictBlocks;
-      conflict = outcome.conflictBlocks > 0 || outcome.titleConflict;
-      if (conflict) mergedDoc = outcome.content;
-    } else if (fresh) {
-      conflict = fresh.currentVersionId !== input.baseVersionId;
-    }
-    const committed = await commitVersion(tx, page.id, {
-      title: resolvedTitle,
-      contentJson: content,
-      authorId: ctx.userId,
-      message: input.message,
-    });
-    await tx
-      .update(pages)
-      .set({ title: resolvedTitle, currentVersionId: committed.versionId, contentText: textFromJson(content), updatedAt: now() })
-      .where(eq(pages.id, page.id));
-    await tx.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, ctx.userId)));
-    await syncIssueRefs(tx, workspaceId, page.id, issueRefsFromJson(content));
-    return committed.versionNumber;
+  return mergeAndCommit(ctx, workspaceId, spaceKey, page, {
+    title: input.title,
+    contentJson: input.contentJson,
+    baseVersionId: input.baseVersionId ?? null,
+    force: input.force ?? false,
+    message: input.message ?? null,
+    versionAuthorId: ctx.userId,
+    draftOwnerId: ctx.userId,
+    keepDraftOnConflict: true,
   });
-  await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: resolvedTitle, versionNumber });
-  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
-  if (space) {
-    await notifyPageWatchers({
-      workspaceId,
-      space,
-      page: { ...page, title: resolvedTitle },
-      actorId: ctx.userId,
-      type: versionNumber === 1 ? "page_published" : "page_updated",
-    });
-  }
-  return { versionNumber, conflict, conflictBlocks, mergedDoc };
 }
 
 /** All users' drafts on a page (editors only), newest first. */
@@ -219,58 +282,21 @@ export async function publishDraft(
     .where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, draftAuthorId)))
     .limit(1);
   if (!draft) throw new ValidationError("Draft not found", { authorId: "invalid" });
-  const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, draftAuthorId)).limit(1);
-
-  let conflict = false;
-  let conflictBlocks = 0;
-  let mergedDoc: EditorJson | null = null;
-  let resolvedTitle = draft.title ?? page.title;
-  const versionNumber = await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
-    const [fresh] = await tx
-      .select({ currentVersionId: pages.currentVersionId, title: pages.title })
-      .from(pages)
-      .where(eq(pages.id, page.id))
-      .limit(1);
-    let content = draft.contentJson as EditorJson;
-    if (fresh) {
-      const outcome = await mergeStalePublish(tx, page.id, fresh, {
-        title: draft.title ?? fresh.title,
-        contentJson: draft.contentJson as EditorJson,
-        baseVersionId: draft.baseVersionId,
-      });
-      content = outcome.content;
-      resolvedTitle = outcome.title;
-      conflictBlocks = outcome.conflictBlocks;
-      conflict = outcome.conflictBlocks > 0 || outcome.titleConflict;
-      if (conflict) mergedDoc = outcome.content;
-    }
-    const committed = await commitVersion(tx, page.id, {
-      title: resolvedTitle,
-      contentJson: content,
-      authorId: draftAuthorId,
-      message: `Published ${author?.name ?? "a"}'s draft`,
-    });
-    await tx
-      .update(pages)
-      .set({ title: resolvedTitle, currentVersionId: committed.versionId, contentText: textFromJson(content), updatedAt: now() })
-      .where(eq(pages.id, page.id));
-    await tx.delete(pageDrafts).where(and(eq(pageDrafts.pageId, page.id), eq(pageDrafts.userId, draftAuthorId)));
-    await syncIssueRefs(tx, workspaceId, page.id, issueRefsFromJson(content));
-    return committed.versionNumber;
+  const nameOf = async (id: string) => (await db.select({ name: users.name }).from(users).where(eq(users.id, id)).limit(1))[0]?.name;
+  const [authorName, publisherName] = await Promise.all([nameOf(draftAuthorId), nameOf(ctx.userId)]);
+  return mergeAndCommit(ctx, workspaceId, spaceKey, page, {
+    title: draft.title ?? page.title,
+    contentJson: draft.contentJson as EditorJson,
+    baseVersionId: draft.baseVersionId,
+    force: false,
+    message:
+      draftAuthorId === ctx.userId
+        ? `Published ${authorName ?? "a"}'s draft`
+        : `Published ${authorName ?? "a"}'s draft (published by ${publisherName ?? "an editor"})`,
+    versionAuthorId: draftAuthorId,
+    draftOwnerId: draftAuthorId,
+    keepDraftOnConflict: false,
   });
-  await firePagePublished(workspaceId, { pageId: page.id, spaceKey, title: resolvedTitle, versionNumber });
-  const { s: space } = await loadSpace(ctx, workspaceId, spaceKey).catch(() => ({ s: null, memberAccess: null }));
-  if (space) {
-    await notifyPageWatchers({
-      workspaceId,
-      space,
-      page: { ...page, title: resolvedTitle },
-      actorId: ctx.userId,
-      type: "page_updated",
-    });
-  }
-  return { versionNumber, conflict, conflictBlocks, mergedDoc };
 }
 
 /** Replaces the page's issue refs with the ones found in the new content (inside the publish transaction). */

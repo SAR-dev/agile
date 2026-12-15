@@ -120,6 +120,8 @@ export type DraftView = {
   title: string | null;
   contentJson: Record<string, unknown> | null;
   baseVersionId: string | null;
+  /** The author's pre-merge document after a conflicting publish (null otherwise). */
+  premergeContentJson: Record<string, unknown> | null;
   updatedAt: string;
 };
 
