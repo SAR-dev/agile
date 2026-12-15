@@ -14,7 +14,8 @@ export type NormalizedDevLink = {
   issueKey: string;
   title: string;
   url: string | null;
-  state: DevLinkState;
+  /** Null = detail-only update: keep the existing link state (checks-failed events carry no PR state). */
+  state: DevLinkState | null;
   detail: Record<string, unknown>;
 };
 
@@ -86,7 +87,14 @@ function githubStylePr(provider: IntegrationProvider, payload: Rec): NormalizedE
         title: str(pr.title) ?? `PR #${number ?? ""}`,
         url: str(pr.html_url),
         state,
-        detail: { number: number ?? undefined, branch: str(head.ref) ?? undefined, author: str(user.login) ?? undefined },
+        // A fresh PR event supersedes any earlier checks-failed detail (the
+        // upsert merges detail, so an explicit "pending" clears the badge).
+        detail: {
+          number: number ?? undefined,
+          branch: str(head.ref) ?? undefined,
+          author: str(user.login) ?? undefined,
+          checks: "pending",
+        },
       },
       trail,
     ),
@@ -220,7 +228,12 @@ function gitlabMr(payload: Rec): NormalizedEvent | null {
         title,
         url: webUrl,
         state,
-        detail: { number: iid, branch: str(attrs.source_branch) ?? undefined, author: str(user.username) ?? undefined },
+        detail: {
+          number: iid,
+          branch: str(attrs.source_branch) ?? undefined,
+          author: str(user.username) ?? undefined,
+          checks: "pending",
+        },
       },
       trail,
     ),
@@ -242,12 +255,40 @@ function checkRunFailed(provider: IntegrationProvider, payload: Rec): Normalized
   if (str(payload.action) !== "completed" || str(check.conclusion) !== "failure") return null;
   const branches: (string | null)[] = [];
   const texts: (string | null)[] = [];
+  const repository = rec(payload.repository);
+  const repoName = str(repository.full_name) ?? provider;
+  const devLinks: NormalizedDevLink[] = [];
   for (const pr of arr(check.pull_requests)) {
-    branches.push(str(rec(pr.head).ref));
+    const head = rec(pr.head);
+    branches.push(str(head.ref));
     texts.push(str(pr.title), str(pr.body));
+    // A failed suite says nothing about the PR's own state, so this is a
+    // detail-only update (state: null): the existing open/merged state and
+    // title survive, and the panel derives its "Checks failed" badge from
+    // `detail.checks`. PRs without an id/number cannot be matched to the
+    // link a `pull_request` event created, so they only contribute keys.
+    const number = num(pr.number);
+    const externalId = num(pr.id) !== null ? String(num(pr.id)) : number !== null ? `${repoName}#${number}` : null;
+    if (!externalId) continue;
+    const trail: Trail = { branches: [str(head.ref)], texts: [str(pr.title), str(pr.body)] };
+    devLinks.push(
+      ...linksForKeys(
+        {
+          kind: "pr",
+          externalId,
+          title: str(pr.title) ?? (number !== null ? `PR #${number}` : externalId),
+          url: str(pr.html_url),
+          state: null,
+          detail: { number: number ?? undefined, branch: str(head.ref) ?? undefined, checks: "failed" },
+        },
+        trail,
+      ),
+    );
   }
   branches.push(str(rec(check.check_suite).head_branch));
-  return failedChecks(provider, { branches, texts });
+  const base = failedChecks(provider, { branches, texts });
+  if (!base) return null;
+  return { ...base, devLinks };
 }
 
 /** GitHub commit `status` failures: keys come from the branches the commit heads and its message. */

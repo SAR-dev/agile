@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" width="640" height="240" role="img" aria-label="Sample checkout flow diagram">
+  <rect width="640" height="240" fill="#f6f1e7"/>
+  <g fill="#ffffff" stroke="#c9b98f" stroke-width="2">
+    <rect x="24" y="88" width="120" height="64" rx="10"/>
+    <rect x="260" y="88" width="120" height="64" rx="10"/>
+    <rect x="496" y="24" width="120" height="64" rx="10"/>
+    <rect x="496" y="152" width="120" height="64" rx="10"/>
+  </g>
+  <g fill="none" stroke="#8a7a52" stroke-width="2">
+    <path d="M144 120 H260"/>
+    <path d="M380 120 H438 V56 H496"/>
+    <path d="M380 120 H438 V184 H496"/>
+  </g>
+  <g fill="#8a7a52">
+    <path d="M252 114 L262 120 L252 126 Z"/>
+    <path d="M488 50 L498 56 L488 62 Z"/>
+    <path d="M488 178 L498 184 L488 190 Z"/>
+  </g>
+  <g font-family="sans-serif" font-size="14" fill="#3b3320" text-anchor="middle">
+    <text x="84" y="125">Cart</text>
+    <text x="320" y="125">Payment</text>
+    <text x="556" y="61">Confirmed</text>
+    <text x="556" y="189">Retry</text>
+  </g>
+</svg>

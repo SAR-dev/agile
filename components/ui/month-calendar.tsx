@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { IssueKey } from "@/components/ui/issue-meta";
+import type { StatusCategory } from "@/components/ui/lozenge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { monthGrid, toISODate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +15,18 @@ export type MonthCalendarEntry = {
   label: string;
   projectKey?: string;
   number?: number;
+  /** Status bucket, shown as a dot on the chip (full label on the start-day chip). */
+  category?: StatusCategory;
+  statusName?: string;
+  /** ISO start date of a start-to-due span; the entry repeats (as a continuation bar) until `endDate`. */
+  startDate?: string;
+  endDate?: string;
+};
+
+const CATEGORY_DOT: Record<StatusCategory, string> = {
+  todo: "bg-status-todo-bar",
+  doing: "bg-status-progress-bar",
+  done: "bg-status-done-bar",
 };
 
 export type MonthCalendarDay = {
@@ -30,10 +44,67 @@ type MonthCalendarProps = {
   onSelectEntry?: (id: string) => void;
   maxChipsPerDay?: number;
   disabled?: boolean;
+  /** Hide the built-in month header (render your own toolbar above, e.g. with filters). */
+  hideToolbar?: boolean;
   className?: string;
 };
 
 const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
+/** The "+N more" trigger/popover for a crowded day: lists every hidden entry as a selectable row. */
+function CalendarDayOverflowPopover({
+  entries,
+  countLabel,
+  disabled,
+  onSelect,
+}: {
+  entries: MonthCalendarEntry[];
+  countLabel: string;
+  disabled?: boolean;
+  onSelect?: (id: string) => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (entries.length === 0) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={countLabel}
+          className="relative z-10 hidden w-fit px-0.5 text-left text-[11px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 sm:block"
+        >
+          +{entries.length}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent data-slot="calendar-day-overflow-popover" className="w-60 p-1" align="start">
+        <ul className="flex flex-col">
+          {entries.map((entry) => (
+            <li key={entry.id}>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  onSelect?.(entry.id);
+                  setOpen(false);
+                }}
+                className="flex min-h-8 w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-left text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                {entry.projectKey && entry.number != null ? (
+                  <IssueKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
+                ) : null}
+                {entry.category ? (
+                  <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                ) : null}
+                <span className="min-w-0 truncate">{entry.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /** Month grid with issue chips per day, overflow "+n" and a drag/select target per day (Wave 0). */
 function MonthCalendar({
@@ -44,6 +115,7 @@ function MonthCalendar({
   onSelectEntry,
   maxChipsPerDay = 2,
   disabled,
+  hideToolbar,
   className,
 }: MonthCalendarProps) {
   const t = useTranslations("sharedUi.calendar");
@@ -51,6 +123,11 @@ function MonthCalendar({
   const locale = useLocale();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const [internalMonth, setInternalMonth] = React.useState(() => new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1)));
+  // Uncontrolled callers may still move the month from outside via the `month` prop.
+  React.useEffect(() => {
+    const next = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+    setInternalMonth((current) => (current.getTime() === next.getTime() ? current : next));
+  }, [month]);
   const [selected, setSelected] = React.useState<string | null>(null);
   const [focusISO, setFocusISO] = React.useState<string | null>(null);
   const pendingFocus = React.useRef<string | null>(null);
@@ -123,18 +200,27 @@ function MonthCalendar({
       data-slot="month-calendar"
       className={cn("flex flex-col gap-2 rounded-lg border border-border bg-card p-2", className)}
     >
-      <div className="flex items-center gap-1 px-1">
-        <span className="text-sm font-semibold" aria-live="polite">
-          {monthFormat.format(shown)}
-        </span>
-        <div className="flex-1" />
-        <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label={tc("previousMonth")} onClick={() => shift(-1)}>
-          <ChevronLeft className="size-4" />
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label={tc("nextMonth")} onClick={() => shift(1)}>
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
+      {hideToolbar ? null : (
+        <div className="flex items-center gap-1 px-1">
+          <span className="text-sm font-semibold" aria-live="polite">
+            {monthFormat.format(shown)}
+          </span>
+          <div className="flex-1" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={disabled}
+            aria-label={tc("previousMonth")}
+            onClick={() => shift(-1)}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} aria-label={tc("nextMonth")} onClick={() => shift(1)}>
+            <ChevronRight className="size-4" />
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-7 gap-1">
         {WEEKDAY_KEYS.map((key) => (
           <span key={key} className="px-1 text-center text-[11px] font-semibold text-muted-foreground sm:text-left">
@@ -193,28 +279,42 @@ function MonthCalendar({
                   {entries.length > 1 ? entries.length : null}
                 </span>
               ) : null}
-              {shownEntries.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onSelectEntry?.(entry.id)}
-                  className="relative z-10 hidden min-h-6 min-w-0 items-center gap-1 truncate rounded bg-secondary px-1 py-0.5 text-left text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 sm:flex"
-                >
-                  {entry.projectKey && entry.number != null ? (
-                    <IssueKey projectKey={entry.projectKey} number={entry.number} className="text-[11px]" />
-                  ) : null}
-                  <span className="min-w-0 truncate">{entry.label}</span>
-                </button>
-              ))}
+              {shownEntries.map((entry) => {
+                const isSpan = Boolean(entry.startDate && entry.endDate && entry.startDate !== entry.endDate);
+                const isContinuation = Boolean(entry.startDate && entry.startDate < iso);
+                const entryLabel = isSpan
+                  ? `${entry.label} (${entry.projectKey && entry.number != null ? `${entry.projectKey}-${entry.number} · ` : ""}${entry.startDate} → ${entry.endDate})`
+                  : entry.label;
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    disabled={disabled}
+                    aria-label={entryLabel}
+                    title={isSpan ? entryLabel : undefined}
+                    onClick={() => onSelectEntry?.(entry.id)}
+                    className={cn(
+                      "relative z-10 hidden min-h-6 min-w-0 items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[11px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 sm:flex",
+                      isContinuation ? "bg-primary-subtle text-primary-strong" : "bg-secondary",
+                    )}
+                  >
+                    {entry.projectKey && entry.number != null && !isContinuation ? (
+                      <IssueKey projectKey={entry.projectKey} number={entry.number} className="shrink-0 text-[11px]" />
+                    ) : null}
+                    {entry.category ? (
+                      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                    ) : null}
+                    <span className="min-w-0 truncate">{entry.label}</span>
+                  </button>
+                );
+              })}
               {extra > 0 ? (
-                <span
-                  role="img"
-                  className="hidden px-0.5 text-[11px] text-muted-foreground sm:inline"
-                  aria-label={t("more", { count: extra })}
-                >
-                  +{extra}
-                </span>
+                <CalendarDayOverflowPopover
+                  entries={entries.slice(maxChipsPerDay)}
+                  countLabel={t("more", { count: extra })}
+                  disabled={disabled}
+                  onSelect={onSelectEntry}
+                />
               ) : null}
             </div>
           );
@@ -247,4 +347,4 @@ function MonthCalendar({
 }
 
 export type { MonthCalendarProps };
-export { MonthCalendar };
+export { CalendarDayOverflowPopover, MonthCalendar };

@@ -22,7 +22,8 @@ function plausibleIsoDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-export function DueDatePicker(props: PickerProps<string>) {
+/** `field` picks the wording (and nothing else): the same draft/Apply behaviour serves the start date. */
+export function DueDatePicker(props: PickerProps<string> & { field?: "due" | "start" }) {
   const t = useTranslations("issues");
   const [internal, setInternal] = React.useState(props.defaultValue ?? "");
   const [open, setOpen] = React.useState(false);
@@ -38,7 +39,8 @@ export function DueDatePicker(props: PickerProps<string>) {
     commit(draft);
     setOpen(false);
   };
-  const label = current || t("setDueDate");
+  const isStart = props.field === "start";
+  const label = current || t(isStart ? "setStartDate" : "setDueDate");
   return (
     <Popover
       open={open}
@@ -52,7 +54,10 @@ export function DueDatePicker(props: PickerProps<string>) {
         <button
           type="button"
           data-slot="picker"
-          aria-label={t("dueDateAria", { value: current || t("none") })}
+          id={props.id}
+          aria-invalid={props.ariaInvalid || undefined}
+          aria-describedby={props.ariaDescribedBy}
+          aria-label={t(isStart ? "startDateAria" : "dueDateAria", { value: current || t("none") })}
           className={cn(
             "inline-flex h-8 items-center gap-1.5 rounded-lg px-1.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30",
             props.className,
@@ -65,7 +70,7 @@ export function DueDatePicker(props: PickerProps<string>) {
       <PopoverContent align="start" className="w-60 p-2">
         <Input
           type="date"
-          aria-label={t("dueDate")}
+          aria-label={t(isStart ? "startDate" : "dueDate")}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

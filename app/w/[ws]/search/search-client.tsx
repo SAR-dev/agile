@@ -45,6 +45,7 @@ type IssueResult = {
   key: string;
   title: string;
   snippet: string;
+  snippetParts?: import("@/lib/search/snippet").SnippetPart[];
   status: string;
   statusName: string;
   category: StatusCategory;
@@ -58,10 +59,29 @@ type PageResult = {
   spaceName: string;
   path: string;
   snippet: string;
+  snippetParts?: import("@/lib/search/snippet").SnippetPart[];
   editor: string;
   date: string;
   verificationState?: import("@/lib/wiki/verification-state").VerificationState;
 };
+
+/** Snippet with query terms highlighted as plain-text parts (never raw HTML). */
+function SearchResultSnippet({ snippet, snippetParts }: { snippet: string; snippetParts?: IssueResult["snippetParts"] }) {
+  const parts = snippetParts && snippetParts.length > 0 ? snippetParts : [{ text: snippet, highlight: false, offset: 0 }];
+  return (
+    <p className="truncate text-xs text-muted-foreground">
+      {parts.map((part) =>
+        part.highlight ? (
+          <mark key={part.offset} className="rounded-sm bg-primary-subtle px-0.5 text-primary-strong">
+            {part.text}
+          </mark>
+        ) : (
+          <span key={part.offset}>{part.text}</span>
+        ),
+      )}
+    </p>
+  );
+}
 
 function IssueResults({ results, base }: { results: IssueResult[]; base: string }) {
   return (
@@ -75,7 +95,7 @@ function IssueResults({ results, base }: { results: IssueResult[]; base: string 
           <IssueKey projectKey={result.projectKey} number={result.number} className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm">{result.title}</p>
-            <p className="truncate text-xs text-muted-foreground">{result.snippet}</p>
+            <SearchResultSnippet snippet={result.snippet} snippetParts={result.snippetParts} />
           </div>
           <StatusLozenge category={result.category} label={result.statusName} />
           {result.assignee ? (
@@ -106,7 +126,7 @@ function PageResults({ results, base }: { results: PageResult[]; base: string })
               {result.verificationState ? <VerificationBadge state={result.verificationState} /> : null}
             </p>
             <p className="truncate text-xs text-muted-foreground">{result.path}</p>
-            <p className="truncate text-xs text-muted-foreground">{result.snippet}</p>
+            <SearchResultSnippet snippet={result.snippet} snippetParts={result.snippetParts} />
           </div>
           <span className="w-24 shrink-0 truncate text-right text-xs text-muted-foreground">{result.spaceName}</span>
           <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">{result.editor}</span>
