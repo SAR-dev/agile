@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusLozenge } from "@/components/ui/lozenge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActionResult } from "@/lib/action-result";
 import { useActionFeedback } from "@/lib/client/use-action-feedback";
 import { cn } from "@/lib/utils";
@@ -92,94 +93,118 @@ export function StatusesClient({ slug, initial, canManage }: { slug: string; ini
   const archivedRows = rows.filter((row) => row.archived);
 
   const rowLine = (row: StatusView, activeIndex: number | null) => (
-    <div key={row.id} className={cn("flex flex-wrap items-center gap-2 px-3 py-2", row.archived && "opacity-60")}>
-      <StatusLozenge category={row.category} label={row.name} />
-      <Input
-        aria-label={t("statusName")}
-        defaultValue={row.name}
-        disabled={!canManage || busy || row.archived}
-        className="h-8 w-44"
-        onBlur={async (event) => {
-          const input = event.currentTarget;
-          const value = input.value.trim();
-          if (value && value !== row.name) {
-            const saved = await saveField(row, { name: value });
-            if (!saved) input.value = row.name;
-          }
-        }}
-      />
-      <Select
-        value={row.category}
-        disabled={!canManage || busy || row.archived}
-        onValueChange={(value) => saveField(row, { category: value as StatusCategory })}
-      >
-        <SelectTrigger aria-label={t("statusCategory")} className="w-36">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {CATEGORIES.map((value) => (
-            <SelectItem key={value} value={value}>
-              {categoryLabel(value)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select
-        value={row.color}
-        disabled={!canManage || busy || row.archived}
-        onValueChange={(value) => saveField(row, { color: value as StatusColor })}
-      >
-        <SelectTrigger aria-label={t("statusColor")} className="w-32">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {COLORS.map((value) => (
-            <SelectItem key={value} value={value}>
-              {colorLabel(value)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {activeIndex !== null ? (
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("moveUp")}
-            disabled={!canManage || busy || activeIndex === 0}
-            onClick={() => move(activeIndex, -1)}
-          >
-            <ChevronUp className="size-4" />
+    <TableRow key={row.id} className={cn("h-11", row.archived && "opacity-60")}>
+      <TableCell>
+        <StatusLozenge category={row.category} label={row.name} />
+      </TableCell>
+      <TableCell>
+        <Input
+          aria-label={t("statusName")}
+          defaultValue={row.name}
+          disabled={!canManage || busy || row.archived}
+          className="h-8 w-44"
+          onBlur={async (event) => {
+            const input = event.currentTarget;
+            const value = input.value.trim();
+            if (value && value !== row.name) {
+              const saved = await saveField(row, { name: value });
+              if (!saved) input.value = row.name;
+            }
+          }}
+        />
+      </TableCell>
+      <TableCell>
+        <Select
+          value={row.category}
+          disabled={!canManage || busy || row.archived}
+          onValueChange={(value) => saveField(row, { category: value as StatusCategory })}
+        >
+          <SelectTrigger aria-label={t("statusCategory")} className="w-36">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CATEGORIES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {categoryLabel(value)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell>
+        <Select
+          value={row.color}
+          disabled={!canManage || busy || row.archived}
+          onValueChange={(value) => saveField(row, { color: value as StatusColor })}
+        >
+          <SelectTrigger aria-label={t("statusColor")} className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {COLORS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {colorLabel(value)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell>
+        {activeIndex !== null ? (
+          <div className="flex items-center gap-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("moveUp")}
+              disabled={!canManage || busy || activeIndex === 0}
+              onClick={() => move(activeIndex, -1)}
+            >
+              <ChevronUp className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("moveDown")}
+              disabled={!canManage || busy || activeIndex === activeRows.length - 1}
+              onClick={() => move(activeIndex, 1)}
+            >
+              <ChevronDown className="size-4" />
+            </Button>
+          </div>
+        ) : null}
+      </TableCell>
+      <TableCell>
+        {canManage ? (
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => toggleArchive(row)}>
+            {row.archived ? t("restoreStatus") : t("archiveStatus")}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("moveDown")}
-            disabled={!canManage || busy || activeIndex === activeRows.length - 1}
-            onClick={() => move(activeIndex, 1)}
-          >
-            <ChevronDown className="size-4" />
-          </Button>
-        </>
-      ) : null}
-      {canManage ? (
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => toggleArchive(row)} className="ml-auto">
-          {row.archived ? t("restoreStatus") : t("archiveStatus")}
-        </Button>
-      ) : null}
-    </div>
+        ) : null}
+      </TableCell>
+    </TableRow>
   );
 
   return (
     <div className="flex flex-col gap-4">
       <section className="rounded-lg border border-border bg-card p-4">
         <h2 className="mb-3 text-base font-semibold">{t("statusesTitle")}</h2>
-        <div className="divide-y divide-border rounded-lg border border-border">
-          {activeRows.map((row, index) => rowLine(row, index))}
-          {archivedRows.map((row) => rowLine(row, null))}
-        </div>
+        <Table containerClassName="rounded-lg border border-border">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t("status")}</TableHead>
+              <TableHead>{t("statusName")}</TableHead>
+              <TableHead>{t("statusCategory")}</TableHead>
+              <TableHead>{t("statusColor")}</TableHead>
+              <TableHead>{t("statusOrder")}</TableHead>
+              <TableHead>{t("actions")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {activeRows.map((row, index) => rowLine(row, index))}
+            {archivedRows.map((row) => rowLine(row, null))}
+          </TableBody>
+        </Table>
         {canManage ? (
           <form
             onSubmit={(event) => {

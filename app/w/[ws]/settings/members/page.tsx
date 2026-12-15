@@ -32,7 +32,7 @@ export default async function MembersSettingsPage({ params }: { params: Promise<
 
   return (
     <>
-      <ShellBreadcrumb items={[nav("settings"), nav("members")]} />
+      <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("members")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("members")} meta={t("peopleCount", { count: members.length })} />
         {!isOwner ? <ReadOnlyNotice /> : null}

@@ -2,6 +2,7 @@
 
 import {
   Activity,
+  ArrowLeft,
   Bell,
   Building2,
   CircleDot,
@@ -104,6 +105,7 @@ export type SidebarItem = { id: string; label: string; href: string; active?: bo
 /** Icons shown when the sidebar collapses (768 to 1279px). Unknown ids fall back to the label's first letter. */
 const SIDEBAR_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   home: Home,
+  workspace: ArrowLeft,
   projects: FolderKanban,
   search: Search,
   notifications: Bell,

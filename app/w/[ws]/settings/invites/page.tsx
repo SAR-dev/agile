@@ -41,7 +41,7 @@ export default async function InvitesSettingsPage({ params }: { params: Promise<
 
   return (
     <>
-      <ShellBreadcrumb items={[nav("settings"), nav("invites")]} />
+      <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("invites")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("invites")} meta={t("pendingCount", { count: pendingRows.length })} />
         {!isOwner ? <ReadOnlyNotice /> : null}

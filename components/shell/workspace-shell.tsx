@@ -174,6 +174,7 @@ function sidebarFor({
     return {
       title: t("settings"),
       items: [
+        item("workspace", t("backToWorkspace"), base),
         item("general", t("general"), `${base}/settings`),
         item("members", t("members"), `${base}/settings/members`),
         item("invites", t("invites"), `${base}/settings/invites`),

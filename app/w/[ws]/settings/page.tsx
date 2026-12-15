@@ -18,7 +18,7 @@ export default async function GeneralSettingsPage({ params }: { params: Promise<
 
   return (
     <>
-      <ShellBreadcrumb items={[nav("settings"), nav("general")]} />
+      <ShellBreadcrumb items={[workspace.name, nav("settings"), nav("general")]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("general")} meta={workspace.name} />
         {workspace.role === "member" ? <ReadOnlyNotice /> : null}
