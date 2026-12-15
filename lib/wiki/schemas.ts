@@ -55,8 +55,10 @@ export const publishFields = z.object({
   title: z.string().min(1).max(255),
   contentJson: wikiContentJsonSchema,
   message: z.string().max(500).nullable().default(null),
-  /** Version the draft started from; used for the conflict warning. */
+  /** Version the draft started from; used as the three-way merge base. */
   baseVersionId: z.uuid().nullable().default(null),
+  /** Atomically take the incoming content wholesale instead of merging with the current version. */
+  force: z.boolean().default(false),
 });
 export const anchorSchema = z.object({ from: z.number().int().min(0), to: z.number().int().min(0), quote: z.string().max(1000) });
 export const pageCommentFields = z.object({
@@ -96,6 +98,7 @@ export const saveDraftSchema = pageScope.extend(saveDraftFields.shape);
 export const discardDraftSchema = pageScope;
 export const publishSchema = pageScope.extend(publishFields.shape);
 export const restoreVersionSchema = pageScope.extend({ versionNumber: z.number().int().min(1).max(100000) });
+export const publishDraftSchema = pageScope.extend({ authorId: z.uuid() });
 
 export const pageCommentSchema = pageScope.extend(pageCommentFields.shape);
 export const updatePageCommentSchema = pageScope.extend({
