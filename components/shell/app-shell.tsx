@@ -194,6 +194,7 @@ export function Sidebar({
 export function Topbar({
   breadcrumb,
   breadcrumbProject,
+  homeHref,
   onSearch,
   onCreate,
   actions,
@@ -201,6 +202,8 @@ export function Topbar({
   breadcrumb: string[];
   /** Its icon is drawn before the breadcrumb part that equals the project key. */
   breadcrumbProject?: ProjectIconData;
+  /** Target of the first crumb (workspace name). Defaults to the workspace list. */
+  homeHref?: string;
   onSearch?: () => void;
   onCreate?: () => void;
   actions?: React.ReactNode;
@@ -220,7 +223,7 @@ export function Topbar({
             ) : null}
             {i === 0 ? (
               <Link
-                href="/"
+                href={homeHref ?? "/"}
                 title={t("home")}
                 className={cn("truncate rounded-sm hover:text-primary hover:underline", i < last && "max-w-48")}
               >

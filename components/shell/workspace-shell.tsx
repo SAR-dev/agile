@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, FileText, Home, KanbanSquare, Search, ShieldCheck } from "lucide-react";
+import { Bell, Building2, FileText, Home, KanbanSquare, Search, ShieldCheck } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -76,6 +76,7 @@ function railItems(t: NavT, workspace: ShellWorkspace, section: FrameSection, un
     "issue",
   ].includes(section);
   return [
+    { id: "workspaces", label: t("workspaces"), href: "/w", icon: <Building2 />, active: false },
     { id: "home", label: t("home"), href: base, icon: <Home />, active: section === "home" },
     { id: "issues", label: t("issues"), href: `${base}/projects`, icon: <KanbanSquare />, active: isProject || section === "projects" },
     { id: "wiki", label: t("wiki"), href: `${base}/wiki`, icon: <FileText />, active: section === "wiki" || section === "wiki-space" },
@@ -291,6 +292,7 @@ export function WorkspaceShell({
             items={railItems(t, workspace, section, unread)}
             user={user}
             accountActive={section === "account"}
+            workspaceHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
           />
         }
         sidebar={
@@ -307,6 +309,7 @@ export function WorkspaceShell({
           <Topbar
             breadcrumb={breadcrumb}
             breadcrumbProject={currentProject}
+            homeHref={workspace.slug ? `/w/${workspace.slug}` : undefined}
             onSearch={workspace.slug ? openPalette : undefined}
             onCreate={workspace.slug ? openCreate : undefined}
             actions={
