@@ -340,12 +340,25 @@ export default function IssuesShowcase() {
             title={t("chipSixBox")}
             category="doing"
             statusName="In progress"
+            className="transition-none hover:bg-card"
             onClick={() => toast.success(t("openKey", { key: formatIssueKey("ENG", 38) }))}
           />
-          <IssueChip projectKey="ENG" number={44} title={t("chipRecoveryCodes")} category="done" statusName="Done" />
-          <BlockedBadge count={1} onOpen={() => toast.success(t("openBlockers"))} />
-          <BlockedBadge count={2} />
-          <WatchButton watching={watching} count={3} onToggle={setWatching} />
+          <IssueChip
+            projectKey="ENG"
+            number={44}
+            title={t("chipRecoveryCodes")}
+            category="done"
+            statusName="Done"
+            className="transition-none hover:bg-card"
+          />
+          <BlockedBadge count={1} className="transition-none hover:bg-transparent" onOpen={() => toast.success(t("openBlockers"))} />
+          <BlockedBadge count={2} className="transition-none hover:bg-transparent" />
+          <WatchButton
+            watching={watching}
+            count={3}
+            onToggle={setWatching}
+            className={watching ? "transition-none hover:bg-primary-subtle" : "transition-none hover:bg-card"}
+          />
           <WatcherAvatars watchers={[rafi, ana, kenji]} />
         </div>
       </Section>
