@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runCustomActionAction } from "@/app/actions/automations";
 import { toggleWatcherAction, updateIssueAction } from "@/app/actions/issues";
@@ -16,6 +16,7 @@ import { IssueHeader } from "@/components/issues/issue-header";
 import { IssueMentionedIn } from "@/components/issues/issue-mentioned-in";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
 import { IssueRelationsSection } from "@/components/issues/issue-relations-section";
+import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import type { MentionMember } from "@/components/issues/mention-popover";
 import type { IssuePerson, LabelOption, ParentOption, SprintOption } from "@/components/issues/pickers/types";
 import { useIssueDescriptionDraft } from "@/components/issues/use-issue-description-draft";
@@ -109,6 +110,19 @@ export function IssueView({
   const key = formatIssueKey(issue.projectKey, issue.number);
   const branchCommand = createBranchCommand(members.find((member) => member.id === viewerId) ?? null, key, issue.title);
   const description = useIssueDescriptionDraft({ issue, descriptionContent, workspaceId, issueKey: key });
+  const [descLightboxIndex, setDescLightboxIndex] = useState<number | null>(null);
+  const descImageItems = attachments.filter((file) => file.kind === "image").map(toLightboxItem);
+  const onDescriptionImageClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (description.editing) return;
+    const img = (event.target as HTMLElement).closest("img");
+    if (!img) return;
+    const id = /\/api\/attachments\/([0-9a-fA-F-]{36})\//.exec(img.src)?.[1];
+    const index = id ? descImageItems.findIndex((item) => item.id === id) : -1;
+    if (index >= 0) {
+      event.preventDefault();
+      setDescLightboxIndex(index);
+    }
+  };
   const { uploads, dropActive, onDragEnter, onDragOver, onDragLeave, onDrop } = useIssueFileDrop(issue.id);
   const events = activityFrom(issue.events, people, locale, t, te);
 
@@ -216,26 +230,28 @@ export function IssueView({
               <span className="text-sm font-medium text-primary-strong">{t("dropToAttach", { key })}</span>
             </div>
           ) : null}
-          <IssueDescriptionSection
-            workspaceId={workspaceId}
-            issueKey={key}
-            descriptionContent={descriptionContent}
-            currentDescription={issue.description}
-            editing={description.editing}
-            dirty={description.dirty}
-            saving={description.saving}
-            draftStale={description.draftStale}
-            aiEnabled={aiEnabled}
-            onEdit={description.startEditing}
-            onCancel={description.cancelDescription}
-            onSave={description.saveDescription}
-            onOverwriteDraft={description.overwriteDraft}
-            onReady={description.handleEditorReady}
-            onChange={description.handleEditorChange}
-            onUploadImage={description.uploadDescriptionImage}
-            onInsertAiDraft={description.insertAiDraft}
-            onReplaceAiDraft={description.replaceAiDraft}
-          />
+          <div onClickCapture={onDescriptionImageClick}>
+            <IssueDescriptionSection
+              workspaceId={workspaceId}
+              issueKey={key}
+              descriptionContent={descriptionContent}
+              currentDescription={issue.description}
+              editing={description.editing}
+              dirty={description.dirty}
+              saving={description.saving}
+              draftStale={description.draftStale}
+              aiEnabled={aiEnabled}
+              onEdit={description.startEditing}
+              onCancel={description.cancelDescription}
+              onSave={description.saveDescription}
+              onOverwriteDraft={description.overwriteDraft}
+              onReady={description.handleEditorReady}
+              onChange={description.handleEditorChange}
+              onUploadImage={description.uploadDescriptionImage}
+              onInsertAiDraft={description.insertAiDraft}
+              onReplaceAiDraft={description.replaceAiDraft}
+            />
+          </div>
           <IssueChecklistSection workspaceId={workspaceId} issueKey={key} items={issue.checklist} canEdit={canEditChecklist} />
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueDevSection links={devLinks} />
@@ -271,6 +287,15 @@ export function IssueView({
           parents={parents}
         />
       </div>
+      {descImageItems.length > 0 ? (
+        <Lightbox
+          items={descImageItems}
+          index={descLightboxIndex ?? 0}
+          onIndexChange={setDescLightboxIndex}
+          open={descLightboxIndex !== null}
+          onOpenChange={(open) => !open && setDescLightboxIndex(null)}
+        />
+      ) : null}
     </div>
   );
 }

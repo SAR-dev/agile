@@ -60,13 +60,24 @@ const demoComments: CommentData[] = [
     id: "c1",
     author: rafi,
     body: "I can reproduce this on the staged build. The paste handler advances only one box, so the remaining digits are dropped.",
+    bodyJson: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "I can reproduce this on the staged build. ", marks: [] },
+            { type: "text", text: "The paste handler advances only one box", marks: [{ type: "bold" }] },
+            { type: "text", text: ", so the remaining digits are dropped." },
+          ],
+        },
+        { type: "image", attrs: { src: SAMPLE_IMAGE_URL, alt: "paste-bug.png" } },
+      ],
+    },
     createdAt: "2 hours ago",
     edited: true,
     reactions: [{ emoji: "👍", count: 2, reacted: true }],
-    attachments: [
-      { id: "ca1", name: "paste-bug.png", size: 184320, kind: "image", downloadUrl: SAMPLE_IMAGE_URL, previewUrl: SAMPLE_IMAGE_URL },
-      { id: "ca2", name: "console.log", size: 2048, kind: "file", downloadUrl: "/showcase/console.log" },
-    ],
+    attachments: [{ id: "ca2", name: "console.log", size: 2048, kind: "file", downloadUrl: "/showcase/console.log" }],
     replies: [{ id: "r1", author: ana, body: "Good catch — I'll add a regression test with a six-digit paste.", createdAt: "1 hour ago" }],
   },
   {

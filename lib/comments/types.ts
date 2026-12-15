@@ -12,6 +12,8 @@ export type CommentAttachment = {
 };
 
 export type CommentData = CommentReply & {
+  /** Rich-text document when the comment was written rich; absent/empty = plain text. */
+  bodyJson?: Record<string, unknown>;
   editedAt?: string | null;
   deletedAt?: string | null;
   reactions?: CommentReaction[];

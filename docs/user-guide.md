@@ -114,7 +114,7 @@ menu instead of search.
   failed uploads can be retried or cancelled. Image attachments have a
   preview and a delete button.
 - **Comments** support one level of replies, `@mentions`, reactions and
-  attached files. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
+  attached files, with light formatting (bold, italic, links, lists, quotes, code) and inline images. `Ctrl/⌘+Enter` submits. Mentions notify the mentioned person
   and add them as a watcher. The newest threads come first (20 at a time —
   use **Show older comments** for the rest); long threads start collapsed to
   their latest replies with a **View all replies** expander, then **Show older
