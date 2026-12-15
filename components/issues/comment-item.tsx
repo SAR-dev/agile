@@ -1,17 +1,23 @@
 "use client";
 
 import { CornerUpLeft, FileImage, FileText, Link2, Pencil, Trash2 } from "lucide-react";
+import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { UserAvatar } from "@/components/ui/avatar";
-import { Textarea } from "@/components/ui/input";
+import { uploadIssueFile } from "@/lib/attachments/upload-client";
+import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
+import type { EditorJson } from "@/lib/editor/validate-content";
 import { formatDateTime } from "@/lib/format/date";
 import { DEFAULT_REACTION_EMOJIS } from "@/lib/projects/reaction-emojis";
 import { cn } from "@/lib/utils";
+import { CommentBody } from "./comment-body";
 import { CommentComposer } from "./comment-composer";
+import { CommentEditor } from "./comment-editor";
 import { useCommentMutation } from "./comment-mutation-context";
 import { DeleteConfirm, InlineError, ReactionChip, ReactionEmojiPicker, SmallButton, ToolButton } from "./comment-primitives";
 import type { MentionMember } from "./mention-popover";
@@ -27,6 +33,8 @@ type CommentItemProps = {
   comment: CommentData;
   workspaceId?: string;
   issueKey?: string;
+  /** Real issue id for uploads while editing (inline images). */
+  issueId?: string;
   members?: MentionMember[];
   canEdit?: boolean;
   canDelete?: boolean;
@@ -71,7 +79,11 @@ function CommentFiles({ files, className }: { files: CommentAttachment[]; classN
             onClick={() => setOpenIndex(Math.max(images.indexOf(file), 0))}
             className={CHIP}
           >
-            <FileImage className="size-3.5 shrink-0" />
+            {file.previewUrl ? (
+              <Image src={file.previewUrl} alt="" width={28} height={28} unoptimized className="size-7 shrink-0 rounded-md object-cover" />
+            ) : (
+              <FileImage className="size-3.5 shrink-0" />
+            )}
             <span className="truncate">{file.name}</span>
           </button>
         ) : (
@@ -99,6 +111,7 @@ function CommentItem({
   comment,
   workspaceId,
   issueKey,
+  issueId,
   members = [],
   canEdit = true,
   canDelete = true,
@@ -120,15 +133,19 @@ function CommentItem({
   const locale = useLocale();
   const mutation = useCommentMutation();
   const [body, setBody] = React.useState(comment.body);
+  const [bodyJson, setBodyJson] = React.useState<Record<string, unknown> | undefined>(comment.bodyJson);
+  const [editDoc, setEditDoc] = React.useState<EditorJson | null>(null);
+  const originalInlineIdsRef = React.useRef<Set<string>>(new Set());
+  const [inlineLightboxIndex, setInlineLightboxIndex] = React.useState<number | null>(null);
   const [removed, setRemoved] = React.useState(false);
   const [edited, setEdited] = React.useState(false);
   const [replyOpen, setReplyOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
-  const [editText, setEditText] = React.useState(comment.body);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => setBody(comment.body), [comment.body]);
+  React.useEffect(() => setBodyJson(comment.bodyJson), [comment.bodyJson]);
   const isDeleted = removed || Boolean(comment.deleted || comment.deletedAt);
   const isEdited = edited || Boolean(comment.edited || comment.editedAt);
   const live = Boolean(workspaceId && issueKey);
@@ -138,15 +155,30 @@ function CommentItem({
     setError(null);
   };
   const startEdit = () => {
-    setEditText(body);
+    const doc = bodyJson && Object.keys(bodyJson).length > 0 ? (bodyJson as EditorJson) : commentDocFromText(body);
+    originalInlineIdsRef.current = inlineImageAttachmentIds(doc);
+    setEditDoc(doc);
     setError(null);
     setEditOpen(true);
   };
+  const uploadEditImage = async (file: File): Promise<string | null> => {
+    if (!issueId) return null;
+    try {
+      const view = await uploadIssueFile(issueId, file, undefined, "comment");
+      return view.downloadUrl;
+    } catch (uploadError) {
+      toast.error(uploadError instanceof Error ? uploadError.message : t("uploadFailed"));
+      return null;
+    }
+  };
+
   const saveEdit = async () => {
-    const value = editText.trim();
-    if (!value) return setError(t("commentEmpty"));
+    const doc = editDoc;
+    if (!doc || !hasCommentContent(doc)) return setError(t("commentEmpty"));
+    const value = plainTextFromCommentJson(doc).trim();
     if (!live || !workspaceId || !issueKey) {
       setBody(value);
+      setBodyJson(doc);
       setEdited(true);
       setEditOpen(false);
       onEdit?.();
@@ -154,14 +186,49 @@ function CommentItem({
     }
     setBusy(true);
     setError(null);
-    const result = await updateCommentAction({ workspaceId, key: issueKey, commentId: comment.id, body: value });
-    setBusy(false);
-    if (!result.ok) return setError(result.error.fields?.body ?? result.error.message);
-    setBody(value);
-    setEdited(true);
-    setEditOpen(false);
-    toast.success(t("commentUpdated"));
-    mutation?.applyNode(result.data);
+    try {
+      const result = await updateCommentAction({ workspaceId, key: issueKey, commentId: comment.id, body: value, bodyJson: doc });
+      if (!result.ok) {
+        setError(result.error.fields?.body ?? result.error.message);
+        return;
+      }
+      // Link only the inline images added during this edit; a link failure
+      // keeps the editor open so a retry re-links without duplicating.
+      const newInlineIds = [...inlineImageAttachmentIds(doc)].filter((id) => !originalInlineIdsRef.current.has(id));
+      if (newInlineIds.length > 0) {
+        const linked = await linkCommentAttachmentsAction({ commentId: comment.id, attachmentIds: newInlineIds });
+        if (!linked.ok) {
+          setError(linked.error.message);
+          return;
+        }
+      }
+      setBody(value);
+      setBodyJson(doc);
+      setEdited(true);
+      setEditOpen(false);
+      toast.success(t("commentUpdated"));
+      mutation?.applyNode(result.data);
+    } catch {
+      setError(terr("unexpected"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inlineIds = inlineImageAttachmentIds(bodyJson);
+  const allImageItems = React.useMemo(() => {
+    const byId = new Map<string, CommentAttachment>();
+    for (const file of comment.attachments ?? []) if (file.kind === "image") byId.set(file.id, file);
+    for (const reply of comment.replies ?? []) {
+      for (const file of reply.attachments ?? []) if (file.kind === "image") byId.set(file.id, file);
+    }
+    return [...byId.values()].map(toLightboxItem);
+  }, [comment.attachments, comment.replies]);
+  const openInlineImage = (src: string) => {
+    const id = /\/api\/attachments\/([0-9a-fA-F-]{36})\//.exec(src)?.[1];
+    const index = id ? allImageItems.findIndex((item) => item.id === id) : -1;
+    if (index >= 0) setInlineLightboxIndex(index);
+    else window.open(src, "_blank", "noopener");
   };
   const remove = async () => {
     if (busy) return;
@@ -237,25 +304,30 @@ function CommentItem({
           <p className="mt-1 text-sm text-muted-foreground italic">{t("commentDeleted")}</p>
         ) : (
           <>
-            {editOpen ? (
-              <div className="mt-1 flex flex-col gap-1.5">
-                <Textarea
-                  aria-label={t("editComment")}
-                  value={editText}
+            {editOpen && editDoc ? (
+              <div className="mt-1 flex flex-col gap-1.5 rounded-lg border border-border p-1.5">
+                <CommentEditor
+                  initialDoc={editDoc}
+                  placeholder={t("leaveComment")}
+                  ariaLabel={t("editComment")}
                   disabled={busy}
-                  onChange={(event) => setEditText(event.target.value)}
-                  className="min-h-16"
+                  autoFocus
+                  onDocChange={setEditDoc}
+                  onSubmitShortcut={() => void saveEdit()}
+                  onUploadImage={uploadEditImage}
                 />
                 <InlineError message={error} />
                 <div className="flex justify-end gap-1">
                   <SmallButton label={t("cancel")} disabled={busy} onClick={cancelEdit} />
-                  <SmallButton label={t("save")} primary disabled={busy || !editText.trim()} onClick={() => void saveEdit()} />
+                  <SmallButton label={t("save")} primary disabled={busy || !hasCommentContent(editDoc)} onClick={() => void saveEdit()} />
                 </div>
               </div>
             ) : (
-              <p className="mt-1 text-sm break-words whitespace-pre-wrap">{body}</p>
+              <CommentBody doc={bodyJson} text={body} onImageClick={openInlineImage} />
             )}
-            {comment.attachments?.length ? <CommentFiles files={comment.attachments} className="mt-2" /> : null}
+            {comment.attachments?.filter((file) => !inlineIds.has(file.id))?.length ? (
+              <CommentFiles files={comment.attachments.filter((file) => !inlineIds.has(file.id))} className="mt-2" />
+            ) : null}
             {comment.reactions?.length ? (
               <div className="mt-2 flex flex-wrap gap-1">
                 {comment.reactions.map((reaction) => (
@@ -349,8 +421,17 @@ function CommentItem({
                               <span className="text-xs text-muted-foreground">{t("editedMarker")}</span>
                             ) : null}
                           </div>
-                          <p className={cn("text-sm", gone && "text-muted-foreground italic")}>{gone ? t("replyDeleted") : reply.body}</p>
-                          {reply.attachments?.length ? <CommentFiles files={reply.attachments} className="mt-1.5" /> : null}
+                          {gone ? (
+                            <p className="text-sm text-muted-foreground italic">{t("replyDeleted")}</p>
+                          ) : (
+                            <CommentBody doc={reply.bodyJson} text={reply.body} onImageClick={openInlineImage} />
+                          )}
+                          {reply.attachments?.filter((file) => !inlineImageAttachmentIds(reply.bodyJson).has(file.id))?.length ? (
+                            <CommentFiles
+                              files={reply.attachments.filter((file) => !inlineImageAttachmentIds(reply.bodyJson).has(file.id))}
+                              className="mt-1.5"
+                            />
+                          ) : null}
                         </div>
                       </div>
                     );
@@ -369,6 +450,15 @@ function CommentItem({
           <ToolButton label={t("copyCommentLink")} icon={Link2} onClick={() => void copyLink()} />
           {canDelete ? <ToolButton label={t("deleteComment")} icon={Trash2} onClick={() => setConfirmOpen(true)} danger /> : null}
         </div>
+      ) : null}
+      {allImageItems.length > 0 ? (
+        <Lightbox
+          items={allImageItems}
+          index={inlineLightboxIndex ?? 0}
+          onIndexChange={setInlineLightboxIndex}
+          open={inlineLightboxIndex !== null}
+          onOpenChange={(open) => !open && setInlineLightboxIndex(null)}
+        />
       ) : null}
       <DeleteConfirm open={confirmOpen} onOpenChange={setConfirmOpen} busy={busy} onConfirm={() => void remove()} />
     </article>

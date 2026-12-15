@@ -14,8 +14,31 @@ import { normalizeReactionEmojis } from "@/lib/projects/reaction-emojis";
 import { now } from "@/lib/time";
 import { diffMentions, parseMentions } from "./mentions";
 import { type CommentNode, singleNode } from "./read-model";
+import { checkCommentJson, hasCommentContent, plainTextFromCommentJson } from "./rich-text";
 import type { CreateCommentInput, UpdateCommentInput } from "./schemas";
 import { assertAuthor, commentInIssue, issueByKey, type Notice, notifyAll } from "./shared";
+
+const MAX_COMMENT_TEXT = 10000;
+
+/**
+ * Resolves the trusted body text for a write: when a rich document is
+ * supplied it is validated against the comment subset and the stored text
+ * is derived from it (the client's own copy is ignored); otherwise the
+ * legacy plain-text body is used as-is.
+ */
+function resolveBody(input: { body: string; bodyJson?: Record<string, unknown> }): { bodyText: string; bodyJson: Record<string, unknown> } {
+  if (input.bodyJson && Object.keys(input.bodyJson).length > 0) {
+    if (checkCommentJson(input.bodyJson) || !hasCommentContent(input.bodyJson)) {
+      throw new ValidationError({ key: "commentInvalidFormat" }, { body: "invalid" });
+    }
+    const bodyText = plainTextFromCommentJson(input.bodyJson);
+    if (bodyText.length > MAX_COMMENT_TEXT) {
+      throw new ValidationError({ key: "commentTooLong", values: { max: MAX_COMMENT_TEXT } }, { body: "tooLong" });
+    }
+    return { bodyText: bodyText === "" ? input.body : bodyText, bodyJson: input.bodyJson };
+  }
+  return { bodyText: input.body, bodyJson: {} };
+}
 
 export async function create(
   ctx: Ctx,
@@ -24,7 +47,8 @@ export async function create(
   input: Omit<CreateCommentInput, "workspaceId" | "key">,
 ): Promise<CommentNode> {
   const issue = await issueByKey(ctx, workspaceId, key, "issue:comment");
-  const mentioned = (await parseMentions(input.body, workspaceId)).filter((id) => id !== ctx.userId);
+  const resolved = resolveBody(input);
+  const mentioned = (await parseMentions(resolved.bodyText, workspaceId)).filter((id) => id !== ctx.userId);
   const written = await db.transaction(async (tx) => {
     let parentAuthor: string | null = null;
     if (input.parentId) {
@@ -51,8 +75,8 @@ export async function create(
         issueId: issue.id,
         authorId: ctx.userId,
         parentCommentId: input.parentId ?? null,
-        bodyText: input.body,
-        bodyJson: input.bodyJson ?? {},
+        bodyText: resolved.bodyText,
+        bodyJson: resolved.bodyJson,
       })
       .returning({ id: comments.id });
     if (!row) throw new NotFoundError("Comment could not be created");
@@ -85,7 +109,7 @@ export async function create(
   const notices: Notice[] = written.mentioned.map((userId) => ({ userId, type: "mentioned" }));
   if (written.parentAuthor) notices.push({ userId: written.parentAuthor, type: "replied" });
   for (const userId of written.watchers) if (!notified.has(userId)) notices.push({ userId, type: "commented" });
-  await notifyAll(workspaceId, ctx.userId, issue.id, written.id, input.body, notices);
+  await notifyAll(workspaceId, ctx.userId, issue.id, written.id, resolved.bodyText, notices);
   await fireCommentAdded(workspaceId, { issueKey: key, commentId: written.id, authorId: ctx.userId });
   return singleNode(written.id);
 }
@@ -101,7 +125,8 @@ export async function update(
   const current = await commentInIssue(issue.id, commentId);
   assertAuthor(ctx, workspaceId, current.authorId, "comment:edit");
   if (current.deletedAt) throw new NotFoundError("Comment not found");
-  const mentioned = (await parseMentions(input.body, workspaceId)).filter((id) => id !== ctx.userId);
+  const resolved = resolveBody(input);
+  const mentioned = (await parseMentions(resolved.bodyText, workspaceId)).filter((id) => id !== ctx.userId);
   const added = await db.transaction(async (tx) => {
     const scope = and(eq(mentions.sourceType, "comment"), eq(mentions.sourceId, commentId));
     const previous = (await tx.select({ userId: mentions.userId }).from(mentions).where(scope)).map((row) => row.userId);
@@ -127,12 +152,12 @@ export async function update(
     }
     await tx
       .update(comments)
-      .set({ bodyText: input.body, bodyJson: input.bodyJson ?? {}, editedAt: now() })
+      .set({ bodyText: resolved.bodyText, bodyJson: resolved.bodyJson, editedAt: now() })
       .where(eq(comments.id, commentId));
     return visibleAdded;
   });
   const notices: Notice[] = added.filter((id) => id !== ctx.userId).map((userId) => ({ userId, type: "mentioned" }));
-  await notifyAll(workspaceId, ctx.userId, issue.id, commentId, input.body, notices);
+  await notifyAll(workspaceId, ctx.userId, issue.id, commentId, resolved.bodyText, notices);
   return singleNode(commentId);
 }
 

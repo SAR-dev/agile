@@ -240,6 +240,53 @@ describe("comment invariants", () => {
   });
 });
 
+describe("rich-text comments", () => {
+  const richDoc = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "bold ", marks: [{ type: "bold" }] },
+          { type: "text", text: "plain" },
+        ],
+      },
+    ],
+  };
+
+  it("stores derived text and the document, ignoring the client's body copy", async () => {
+    const { workspace, key, memberCtx } = await setup();
+    const created = await create(memberCtx, workspace.id, key, { body: "client copy must not win", bodyJson: richDoc });
+    expect(created.body).toBe("bold plain");
+    expect(created.bodyJson).toEqual(richDoc);
+    const [node] = await listForIssue(memberCtx, workspace.id, key);
+    expect(node?.body).toBe("bold plain");
+  });
+
+  it("rejects documents outside the comment subset without writing", async () => {
+    const { workspace, key, memberCtx } = await setup();
+    const headingDoc = { type: "doc", content: [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "h" }] }] };
+    await expect(create(memberCtx, workspace.id, key, { body: "h", bodyJson: headingDoc })).rejects.toThrow(ValidationError);
+    const [stored] = await db.select().from(comments);
+    expect(stored).toBeUndefined();
+  });
+
+  it("updates bodyJson on edit and derives the new text", async () => {
+    const { workspace, key, memberCtx } = await setup();
+    const created = await create(memberCtx, workspace.id, key, { body: "before" });
+    const updated = await update(memberCtx, workspace.id, key, created.id, { body: "ignored", bodyJson: richDoc });
+    expect(updated.body).toBe("bold plain");
+    expect(updated.bodyJson).toEqual(richDoc);
+  });
+
+  it("keeps plain-text writes working when no document is sent", async () => {
+    const { workspace, key, memberCtx } = await setup();
+    const created = await create(memberCtx, workspace.id, key, { body: "legacy plain" });
+    expect(created.body).toBe("legacy plain");
+    expect(created.bodyJson).toEqual({});
+  });
+});
+
 describe("comment pagination", () => {
   async function insertComment(
     issueId: string,
