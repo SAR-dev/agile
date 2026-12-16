@@ -28,6 +28,7 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 | Figma embed           | P2 (last) | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
 | ✅ Excalidraw         | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
 | Screen recording      | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
+| Audio record, upload and play | P2 | M | Record from the microphone, upload or paste an audio file, and play it inline with a waveform, seek and speed controls; unsupported formats keep a download link. Recordings count against the workspace storage quota. |
 
 - Every new editor block passes the content validator and sanitizer.
 - Check the content security policy before adding external frames.
@@ -101,6 +102,7 @@ Semantic search phase 2 (vector embeddings) needs no UI.
 
 - `FigmaEmbed`: including unsupported and failed-load states.
 - `ScreenRecorder`: including the unsupported-browser state.
+- `AudioPlayer`, `AudioRecorder`: uploaded, recording and unsupported-format states.
 
 **Analytics** — `shared-ui-demos-extra.tsx`
 
