@@ -40,6 +40,10 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   uploads to S3-compatible storage; permission-gated short-lived download URLs.
 - **Links** — related-issue links, plus dev links to pull requests/branches
   from GitHub, GitLab, Gitea or Forgejo (external title/state sync).
+- **Workflow rules and enforced blocking** — per-type status transition
+  matrices with required-field validators (workspace settings); moving to a
+  Done-category status is refused while blockers are open, with a lead-only
+  hand-confirm override recorded in the issue history.
 - **Worklogs** — log and delete time entries per issue with totals.
 - **Issue templates** — per-project templates for repeatable issue shapes.
 - **CSV export** — of the issues list and of sprint reports.
