@@ -233,6 +233,11 @@ history, see the GitHub releases.
   server-side resize and compression of uploaded videos with ffmpeg, off by
   default; the compressed file replaces the original, which is deleted.
   Settings live on their own admin page, separate from image processing.
+  The result is an MP4 with even dimensions, the first video and first audio
+  track only, and no container metadata (GPS, device and title tags are
+  dropped). Files without a video track, such as audio recordings, are left
+  as uploaded, and at most half the server's cores (1 to 4) encode at once;
+  further uploads wait their turn.
 - **Two-plane model** — the system role alone grants no workspace access;
   tenant access always comes from real membership.
 
