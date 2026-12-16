@@ -4,7 +4,7 @@ What is still planned. For what already exists, see `docs/features.md` and the G
 
 ## Remaining additions
 
-Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spike. Priority: **P1** build first, **P2** next, **P3** when time allows.
+Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spike. Priority: **P1** build first, **P2** next, **P3** when time allows. **(last)** marks items to implement after everything else.
 
 | Feature                                          | Priority | Effort | Shape                                                                                                           |
 | ------------------------------------------------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 | ✅ Video attachments | P2       | M      | Drag-and-drop upload and in-ticket player with seek and full screen; download link for unsupported formats.                  |
 | ✅ Collapsible sections | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
 | Video resize and compression | P2       | M      | Re-encode uploaded videos to a per-context max width/height and quality set by an admin in separate video-processing settings (its own section, not the image-processing page). Use an ffmpeg package (e.g. `ffmpeg-static` with a thin wrapper); the compressed file replaces the original, which is deleted. |
-| Figma embed           | P2       | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
+| Figma embed           | P2 (last) | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
 | Excalidraw            | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
 | Screen recording      | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
 
@@ -66,8 +66,8 @@ The toolbar, bubble menu, `/` menu, image paste and drop, and draw.io already ex
 | More `/` commands                   | P1       | S      | Headings, lists, checklists, tables, code blocks and panels, searchable and keyboard-driven.     |
 | @mentions in descriptions and pages | P1       | M      | Member search while typing; notify only newly mentioned people who can view the content.         |
 | `#` issue shortcut                  | P2       | M      | Search by key or title and insert a live issue chip.                                             |
-| Table of contents                   | P2       | M      | Built from headings, updates as they change, click to jump.                                      |
-| Drag handle                         | P2       | M      | Move paragraphs, lists, tables and other blocks, with a visible drop position and undo.          |
+| Table of contents                   | P2 (last) | M      | Built from headings, updates as they change, click to jump.                                      |
+| Drag handle                         | P2 (last) | M      | Move paragraphs, lists, tables and other blocks, with a visible drop position and undo.          |
 | Highlight and text alignment        | P3       | S      | A small set of highlight colors; left, center and right alignment.                               |
 | Emoji picker                        | P3       | S      | Type `:` and a name; choose by keyboard or mouse.                                                |
 
