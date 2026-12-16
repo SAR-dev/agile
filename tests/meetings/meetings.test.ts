@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { listIssues } from "@/lib/issues/read-model";
 import {
   addActionItem,
   createIssueFromActionItem,
   createMeeting,
+  deleteActionItem,
   getMeeting,
   listMeetings,
   recreateAgendaPage,
+  updateActionItem,
   updateMeeting,
 } from "@/lib/meetings/service";
 import type { Ctx, ProjectRole } from "@/lib/permissions/can";
@@ -333,5 +335,177 @@ describe("meetings", () => {
     expect(text).toContain("議題");
     expect(text).toContain("決定事項");
     expect(text).not.toContain("Agenda");
+  });
+  it("only resolves a meeting under its own project", async () => {
+    const s = await setup();
+    await docSpace(s);
+    await createProject({ workspaceId: s.workspace.id, key: "OPS" });
+    const meeting = await createOne(s);
+
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id, { projectKey: "ENG" })).projectKey).toBe("ENG");
+    await expect(getMeeting(s.ownerCtx, s.workspace.id, meeting.id, { projectKey: "OPS" })).rejects.toBeInstanceOf(NotFoundError);
+    // Without a pinned project the lookup still works (actions address meetings by id).
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).id).toBe(meeting.id);
+  });
+
+  it("refuses a stale save instead of overwriting someone else's edit", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const seen = meeting.updatedAt;
+
+    const first = await updateMeeting(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      outcomes: "Owner's outcome",
+      expectedUpdatedAt: seen,
+    });
+    expect(first.updatedAt).not.toBe(seen);
+
+    await expect(
+      updateMeeting(s.memberCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "Member's outcome", expectedUpdatedAt: seen }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).outcomes).toBe("Owner's outcome");
+
+    // Saving against the marker the editor last received works.
+    const retried = await updateMeeting(s.memberCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      outcomes: "Member's outcome",
+      expectedUpdatedAt: first.updatedAt,
+    });
+    expect(retried.outcomes).toBe("Member's outcome");
+  });
+
+  it("lets exactly one of two concurrent saves with the same marker win", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const results = await Promise.allSettled([
+      updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "A", expectedUpdatedAt: meeting.updatedAt }),
+      updateMeeting(s.memberCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "B", expectedUpdatedAt: meeting.updatedAt }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const lost = results.find((r) => r.status === "rejected");
+    expect(lost?.status === "rejected" && lost.reason).toBeInstanceOf(ConflictError);
+  });
+
+  it("applies attendee changes as a difference and bumps the save marker", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    expect(meeting.attendees.map((a) => a.id)).toEqual([s.member.id]);
+
+    const both = await updateMeeting(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      attendeeIds: [s.member.id, s.owner.id],
+      expectedUpdatedAt: meeting.updatedAt,
+    });
+    expect(both.attendees.map((a) => a.id).sort()).toEqual([s.member.id, s.owner.id].sort());
+    // An attendee-only change touches no meetings column, yet must still move the marker.
+    expect(both.updatedAt).not.toBe(meeting.updatedAt);
+
+    const onlyOwner = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, attendeeIds: [s.owner.id] });
+    expect(onlyOwner.attendees.map((a) => a.id)).toEqual([s.owner.id]);
+    // Re-sending the same list changes nothing.
+    const same = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, attendeeIds: [s.owner.id] });
+    expect(same.updatedAt).toBe(onlyOwner.updatedAt);
+  });
+
+  it("edits and deletes open action items, and keeps converted ones", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    await addActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, label: "Drft notes" });
+    const withItems = await addActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, label: "Book room" });
+    const typoId = withItems.actionItems.find((i) => i.label === "Drft notes")?.id;
+    const bookId = withItems.actionItems.find((i) => i.label === "Book room")?.id;
+    if (!typoId || !bookId) throw new Error("action items missing");
+
+    const fixed = await updateActionItem(s.memberCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      actionItemId: typoId,
+      label: "  Draft notes  ",
+    });
+    expect(fixed.actionItems.find((i) => i.id === typoId)?.label).toBe("Draft notes");
+
+    const afterDelete = await deleteActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: bookId });
+    expect(afterDelete.actionItems.map((i) => i.label)).toEqual(["Draft notes"]);
+    expect(afterDelete.actionItemCount).toBe(1);
+
+    // Once converted the item is the record of its issue: it can no longer change or disappear.
+    await createIssueFromActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: typoId });
+    await expect(
+      updateActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: typoId, label: "Other" }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(deleteActionItem(s.memberCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: typoId })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).actionItems[0]?.issue).not.toBeNull();
+  });
+
+  it("rejects action-item edits by viewers and for items of another meeting", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const other = await createMeeting(s.ownerCtx, s.workspace.id, {
+      projectKey: "ENG",
+      spaceKey: "DOCS",
+      title: "Retro",
+      meetingDate: "2026-12-17",
+      attendeeIds: [],
+    });
+    const item = (await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "Follow up" })).actionItems[0];
+    if (!item) throw new Error("action item missing");
+
+    await expect(
+      updateActionItem(s.viewerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id, label: "x" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(deleteActionItem(s.viewerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    // The item belongs to `meeting`, so addressing it through `other` is a miss, not a write.
+    await expect(deleteActionItem(s.ownerCtx, s.workspace.id, { meetingId: other.id, actionItemId: item.id })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).actionItems).toHaveLength(1);
+  });
+
+  it("resolves agenda states per meeting in one list (ok and missing side by side)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const live = await createOne(s);
+    const gone = await createMeeting(s.ownerCtx, s.workspace.id, {
+      projectKey: "ENG",
+      spaceKey: "DOCS",
+      title: "Old sync",
+      meetingDate: "2026-12-01",
+      attendeeIds: [],
+    });
+    const { archivePage } = await import("@/lib/wiki/pages");
+    await archivePage(s.ownerCtx, s.workspace.id, "DOCS", gone.agenda?.pageId ?? "");
+
+    const list = await listMeetings(s.memberCtx, s.workspace.id, "ENG");
+    expect(list.find((m) => m.id === live.id)?.agendaState).toBe("ok");
+    expect(list.find((m) => m.id === live.id)?.agenda?.title).toBe("Sprint planning");
+    expect(list.find((m) => m.id === gone.id)?.agendaState).toBe("missing");
+    expect(list.find((m) => m.id === gone.id)?.agenda).toBeNull();
+  });
+
+  it("never forks the agenda when two recreations race", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const { archivePage } = await import("@/lib/wiki/pages");
+    await archivePage(s.ownerCtx, s.workspace.id, "DOCS", meeting.agenda?.pageId ?? "");
+
+    const results = await Promise.allSettled([
+      recreateAgendaPage(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, spaceKey: "DOCS" }),
+      recreateAgendaPage(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, spaceKey: "DOCS" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    for (const r of results) {
+      if (r.status === "rejected") expect([ConflictError, ValidationError].some((E) => r.reason instanceof E)).toBe(true);
+    }
+    const after = await getMeeting(s.ownerCtx, s.workspace.id, meeting.id);
+    expect(after.agendaState).toBe("ok");
   });
 });

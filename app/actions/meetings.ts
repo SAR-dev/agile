@@ -6,10 +6,20 @@ import {
   addActionItemSchema,
   createIssueFromActionItemSchema,
   createMeetingSchema,
+  deleteActionItemSchema,
   recreateAgendaSchema,
+  updateActionItemSchema,
   updateMeetingSchema,
 } from "@/lib/meetings/schemas";
-import { addActionItem, createIssueFromActionItem, createMeeting, recreateAgendaPage, updateMeeting } from "@/lib/meetings/service";
+import {
+  addActionItem,
+  createIssueFromActionItem,
+  createMeeting,
+  deleteActionItem,
+  recreateAgendaPage,
+  updateActionItem,
+  updateMeeting,
+} from "@/lib/meetings/service";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -42,6 +52,28 @@ export async function addActionItemAction(input: unknown): Promise<ActionResult<
     const data = addActionItemSchema.parse(input);
     const ctx = await requireCtx();
     const updated = await addActionItem(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Edit the label of an open (not yet converted) action item. */
+export async function updateActionItemAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = updateActionItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await updateActionItem(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Remove an open (not yet converted) action item. */
+export async function deleteActionItemAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = deleteActionItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await deleteActionItem(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return updated;
   });

@@ -1,11 +1,19 @@
 "use client";
 
+import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { addActionItemAction, createIssueFromActionItemAction, recreateAgendaAction, updateMeetingAction } from "@/app/actions/meetings";
+import {
+  addActionItemAction,
+  createIssueFromActionItemAction,
+  deleteActionItemAction,
+  recreateAgendaAction,
+  updateActionItemAction,
+  updateMeetingAction,
+} from "@/app/actions/meetings";
 import { IssueChip } from "@/components/issues/issue-chip";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
 import { MultiSelect } from "@/components/ui/multi-select";
+import type { ActionError } from "@/lib/action-result";
 import { formatDate } from "@/lib/format/date";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 
@@ -43,16 +52,49 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
   const [newItem, setNewItem] = React.useState("");
   const [adding, setAdding] = React.useState(false);
   const [creatingId, setCreatingId] = React.useState<string | null>(null);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editLabel, setEditLabel] = React.useState("");
+  const [itemBusyId, setItemBusyId] = React.useState<string | null>(null);
+  // The save marker: taken from this page's own successful saves, never from a background
+  // refresh, so a change made by someone else while we were editing is always detected.
+  const [marker, setMarker] = React.useState(meeting.updatedAt);
+
+  const meetingDirty =
+    editTitle !== meeting.title ||
+    editDate !== meeting.meetingDate ||
+    editAttendees.length !== meeting.attendees.length ||
+    editAttendees.some((id) => !meeting.attendees.some((a) => a.id === id));
+  const hasUnsaved = outcomesDirty || meetingDirty;
+  React.useEffect(() => {
+    if (!hasUnsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsaved]);
+
+  const showError = (error: ActionError) => {
+    if (error.code === "conflict") {
+      toast.error(t("conflict"), { action: { label: t("reload"), onClick: () => window.location.reload() } });
+      return;
+    }
+    toast.error(error.message);
+  };
 
   const saveOutcomes = async () => {
     if (savingOutcomes) return;
     setSavingOutcomes(true);
     try {
-      const result = await updateMeetingAction({ workspaceId, meetingId: meeting.id, outcomes: outcomes.trim() ? outcomes : null });
+      const result = await updateMeetingAction({
+        workspaceId,
+        meetingId: meeting.id,
+        outcomes: outcomes.trim() ? outcomes : null,
+        expectedUpdatedAt: marker,
+      });
       if (!result.ok) {
-        toast.error(result.error.message);
+        showError(result.error);
         return;
       }
+      setMarker(result.data.updatedAt);
       toast.success(t("outcomesSaved"));
       router.refresh();
     } catch {
@@ -72,11 +114,13 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
         title: editTitle.trim(),
         meetingDate: editDate,
         attendeeIds: editAttendees,
+        expectedUpdatedAt: marker,
       });
       if (!result.ok) {
-        toast.error(result.error.message);
+        showError(result.error);
         return;
       }
+      setMarker(result.data.updatedAt);
       toast.success(t("meetingUpdated"));
       router.refresh();
     } catch {
@@ -138,6 +182,49 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
       toast.error(t("saveFailed"));
     } finally {
       setCreatingId(null);
+    }
+  };
+
+  const startEdit = (id: string, label: string) => {
+    setEditingId(id);
+    setEditLabel(label);
+  };
+
+  const saveItem = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editingId || itemBusyId || !editLabel.trim()) return;
+    setItemBusyId(editingId);
+    try {
+      const result = await updateActionItemAction({ workspaceId, meetingId: meeting.id, actionItemId: editingId, label: editLabel.trim() });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("itemUpdated"));
+      setEditingId(null);
+      router.refresh();
+    } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setItemBusyId(null);
+    }
+  };
+
+  const removeItem = async (actionItemId: string) => {
+    if (itemBusyId) return;
+    setItemBusyId(actionItemId);
+    try {
+      const result = await deleteActionItemAction({ workspaceId, meetingId: meeting.id, actionItemId });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("itemDeleted"));
+      router.refresh();
+    } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setItemBusyId(null);
     }
   };
 
@@ -308,7 +395,29 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
           <ul className="mt-1 divide-y divide-border">
             {meeting.actionItems.map((item) => (
               <li key={item.id} className="flex min-h-8 flex-wrap items-center gap-2 py-1" data-slot="action-item-row">
-                <span className="min-w-0 flex-1 text-sm">{item.label}</span>
+                {editingId === item.id ? (
+                  <form onSubmit={saveItem} className="flex min-w-0 flex-1 items-center gap-2">
+                    <Label htmlFor={`action-item-edit-${item.id}`} className="sr-only">
+                      {t("editItem")}
+                    </Label>
+                    <Input
+                      id={`action-item-edit-${item.id}`}
+                      value={editLabel}
+                      onChange={(e) => setEditLabel(e.target.value)}
+                      maxLength={255}
+                      className="flex-1"
+                      autoFocus
+                    />
+                    <Button type="submit" variant="secondary" size="sm" disabled={itemBusyId !== null || !editLabel.trim()}>
+                      {t("saveItem")}
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" disabled={itemBusyId !== null} onClick={() => setEditingId(null)}>
+                      {t("cancelEdit")}
+                    </Button>
+                  </form>
+                ) : (
+                  <span className="min-w-0 flex-1 text-sm">{item.label}</span>
+                )}
                 {item.issue ? (
                   <>
                     <Lozenge tone="done">{t("actionCreated")}</Lozenge>
@@ -319,17 +428,41 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
                       category={item.issue.category}
                     />
                   </>
-                ) : canEdit ? (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={creatingId !== null}
-                    aria-busy={creatingId === item.id || undefined}
-                    onClick={() => void createIssue(item.id)}
-                  >
-                    {t("createIssue")}
-                  </Button>
+                ) : canEdit && editingId !== item.id ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("editItem")}
+                      title={t("editItem")}
+                      disabled={itemBusyId !== null}
+                      onClick={() => startEdit(item.id, item.label)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("deleteItem")}
+                      title={t("deleteItem")}
+                      disabled={itemBusyId !== null}
+                      onClick={() => void removeItem(item.id)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={creatingId !== null || itemBusyId !== null}
+                      aria-busy={creatingId === item.id || undefined}
+                      onClick={() => void createIssue(item.id)}
+                    >
+                      {t("createIssue")}
+                    </Button>
+                  </>
                 ) : null}
               </li>
             ))}

@@ -2519,7 +2519,15 @@
     "noEditableSpace": "You need edit access to a wiki space to create or recreate an agenda page.",
     "unsavedChanges": "Unsaved changes",
     "upcoming": "Upcoming",
-    "past": "Past"
+    "past": "Past",
+    "conflict": "This meeting was changed by someone else. Your text is still here — reload the page to see their changes, then save again.",
+    "reload": "Reload",
+    "editItem": "Edit action item",
+    "deleteItem": "Delete action item",
+    "saveItem": "Save",
+    "cancelEdit": "Cancel",
+    "itemUpdated": "Action item updated",
+    "itemDeleted": "Action item deleted"
   },
   "roadmap": {
     "title": "Roadmap",

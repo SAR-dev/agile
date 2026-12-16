@@ -28,6 +28,8 @@ export type MeetingListItemView = {
 };
 
 export type MeetingDetailView = MeetingListItemView & {
+  /** Key of the project the meeting belongs to (routes use it to reject mismatched URLs). */
+  projectKey: string;
   outcomes: string | null;
   actionItems: MeetingActionItemView[];
   createdBy: { id: string; name: string };

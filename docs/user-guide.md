@@ -248,7 +248,9 @@ Workspaces and projects adapt without code changes:
 - **Meetings** (project sidebar): lightweight meeting records with attendees
   and outcomes. Creating a meeting also creates its agenda as a wiki page in
   a space you choose — edit it there like any page. Action items can be
-  turned into issues in the project with one click.
+  turned into issues in the project with one click; until then an action item
+  can be renamed or removed. If someone else changed the meeting while you were
+  editing, saving is refused and your text stays so you can reload and retry.
 - **Dashboard** (workspace sidebar): your open assigned issues, active sprint
   progress per project, recent activity across the workspace, and your saved
   views (including ones teammates shared).

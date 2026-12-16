@@ -255,3 +255,19 @@ _Shipped on the `roadmap` branch and merged to `main`; release tag recorded once
   edits title/date/attendees; restricted vs missing agendas are distinguished, with agenda
   recreation for missing ones; attendees re-validate membership on read; the list splits
   upcoming/past and the create dialog defaults the date to today.
+
+  Second follow-up pass (2026-12-16, no migration): the detail page pins the meeting to the
+  project in the URL (`getMeeting(..., { projectKey })`, a mismatch is a 404 rather than one
+  project's meeting under another project's breadcrumb and edit rights); `updateMeeting` takes an
+  optional `expectedUpdatedAt` save marker compared under a row lock (a stale save is a
+  `ConflictError`, the editor keeps its text), attendee edits apply as a difference and still
+  move the marker; `createMeeting` rolls back its agenda page only for failures before the meeting
+  committed (a failing read-back no longer archives a live agenda); `recreateAgendaPage` relinks
+  only while the meeting still points at the missing agenda, so racing recreations cannot fork
+  it; open action items can be edited and deleted (converted ones are kept as the record of
+  their issue); the list resolves agenda access in one batch (one lookup per space, checks in
+  parallel) instead of two sequential round trips per meeting; the detail page warns before
+  leaving with unsaved edits. Still open: meeting delete/archive and action-item reordering
+  (need approval/a migration), pagination of the list, and conversion is not atomic with issue
+  creation (`create()` owns its own transaction), so a crash between the two can leave an
+  unlinked issue.

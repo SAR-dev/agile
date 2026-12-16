@@ -24,7 +24,7 @@ export default async function MeetingPage({ params }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const [nav] = await Promise.all([getTranslations("nav")]);
 
-  const meeting = await getMeeting(ctx, workspace.id, meetingId).catch((error: unknown) => {
+  const meeting = await getMeeting(ctx, workspace.id, meetingId, { projectKey: project.key }).catch((error: unknown) => {
     if (error instanceof NotFoundError) notFound();
     throw error;
   });
