@@ -4,8 +4,10 @@ import { type Editor, type Extensions, useEditor } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { attachmentIdFromDownloadUrl } from "@/lib/attachments/urls";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import type { EditorJson } from "@/lib/issues/description";
+import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
 import { editorExtensions } from "./extensions";
 
 export type UseWikiEditorOptions = {
@@ -66,7 +68,7 @@ export function useWikiEditor({
   const editor: Editor | null = useEditor(
     {
       editable,
-      extensions: [...editorExtensions(placeholder ?? te("placeholder")), ...(extraExtensionsRef.current ?? [])],
+      extensions: [...editorExtensions(placeholder ?? te("placeholder")), DiagramStorageExtension, ...(extraExtensionsRef.current ?? [])],
       content: content ?? "",
       editorProps: {
         // Name the contenteditable itself: its wrapper's aria-label is not used
@@ -110,6 +112,19 @@ export function useWikiEditor({
     [],
   );
   editorRef.current = editor;
+
+  // Diagram saves reuse this surface's image upload (already parent-scoped by
+  // the caller: wiki page or issue), deriving the new attachment id from the
+  // returned download URL. See diagram-node.tsx.
+  React.useEffect(() => {
+    if (!editor) return;
+    const storage = (editor.storage as unknown as Record<string, unknown>).diagramStorage as DiagramStorage | undefined;
+    if (!storage) return;
+    storage.uploadDiagramFile = async (file) => {
+      const url = await uploadImageRef.current?.(file);
+      return attachmentIdFromDownloadUrl(url);
+    };
+  }, [editor]);
 
   // Read/edit toggle. Only call setEditable when the value actually changes:
   // TipTap emits an "update" event from setEditable even when unchanged, which

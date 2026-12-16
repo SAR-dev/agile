@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { proxy } from "@/proxy";
 
 class FakeNextUrl extends URL {
@@ -35,6 +35,27 @@ describe("proxy CSP", () => {
   it("redirects signed-out visitors from guarded areas to sign-in with a return path", async () => {
     const response = proxy(fakeRequest("https://example.test/w/demo/issues?status=open"));
     expect(response.headers.get("location")).toBe("https://example.test/login?next=%2Fw%2Fdemo%2Fissues%3Fstatus%3Dopen");
+  });
+
+  it("adds no frame-src while DIAGRAMS_URL is unset (default unchanged)", async () => {
+    const response = proxy(fakeRequest("https://example.test/"));
+    const csp = response.headers.get("Content-Security-Policy") ?? "";
+    expect(csp).not.toContain("frame-src");
+  });
+
+  it("allows framing only the configured diagrams origin when DIAGRAMS_URL is set", async () => {
+    process.env.DIAGRAMS_URL = "https://diagrams.example.test/some/path?embed=1";
+    vi.resetModules();
+    try {
+      const fresh = await import("@/proxy");
+      const response = fresh.proxy(fakeRequest("https://example.test/"));
+      const csp = response.headers.get("Content-Security-Policy") ?? "";
+      expect(csp).toContain("frame-src 'self' https://diagrams.example.test");
+      expect(csp).not.toContain("diagrams.example.test/some/path");
+      expect(csp).toContain("frame-ancestors 'none'");
+    } finally {
+      delete process.env.DIAGRAMS_URL;
+    }
   });
 
   it("sets the security headers on non-guarded responses", async () => {

@@ -24,6 +24,10 @@ function contentSecurityPolicy(): string {
   const dev = process.env.NODE_ENV === "development";
   const fileOrigin = originOf(env.RUSTFS_PUBLIC_ENDPOINT);
   const sources = fileOrigin && fileOrigin !== env.APP_URL ? ` ${fileOrigin}` : "";
+  // draw.io embed: only the single configured diagrams origin may be framed,
+  // and only when DIAGRAMS_URL is set (unset keeps the default-src fallback).
+  const diagramsOrigin = originOf(env.DIAGRAMS_URL ?? "");
+  const frameSrc = diagramsOrigin ? [`frame-src 'self' ${diagramsOrigin}`] : [];
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
@@ -36,6 +40,7 @@ function contentSecurityPolicy(): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    ...frameSrc,
     "frame-ancestors 'none'",
     ...(dev ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");

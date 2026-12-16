@@ -189,6 +189,8 @@ export interface Issue {
   labels: string[];
   epic?: string;
   sprintId?: string;
+  /** Planned start (ISO date), mirroring `IssueSummary.startDate` in lib/issues/types. */
+  startDate?: string;
   dueDate?: string;
   createdAt: string;
   updatedAt: string;

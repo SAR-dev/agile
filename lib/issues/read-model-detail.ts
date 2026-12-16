@@ -96,6 +96,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     resolvedAt: issue.resolvedAt ? issue.resolvedAt.toISOString() : null,
     triagedAt: issue.triagedAt ? issue.triagedAt.toISOString() : null,
     dueDate: issue.dueDate,
+    startDate: issue.startDate,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
     watchers: watchers.map((row) => ({ id: row.id, name: row.name, reason: row.reason })),
     watching: watching.length > 0,

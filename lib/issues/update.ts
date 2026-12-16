@@ -33,6 +33,13 @@ export async function update(
   const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
   if (expected && Number.isNaN(expected.getTime())) throw new ValidationError("Invalid save marker");
+  // Start ≤ due is judged on the post-update merged values: changing only
+  // one side must still clear the other side already stored.
+  const mergedStartDate = input.startDate !== undefined ? input.startDate : issue.startDate;
+  const mergedDueDate = input.dueDate !== undefined ? input.dueDate : issue.dueDate;
+  if (mergedStartDate && mergedDueDate && mergedStartDate > mergedDueDate) {
+    throw new ValidationError("Start date must be on or before the due date", { startDate: "start_after_due" });
+  }
   const [currentStatus] = await db
     .select()
     .from(ST)
@@ -117,7 +124,8 @@ export async function update(
               title: (input.title ?? issue.title).trim().length > 0,
               description: Boolean(description?.trim()),
               assigneeId: (input.assigneeId !== undefined ? input.assigneeId : issue.assigneeId) != null,
-              dueDate: (input.dueDate !== undefined ? input.dueDate : issue.dueDate) != null,
+              startDate: mergedStartDate != null,
+              dueDate: mergedDueDate != null,
               estimate: (input.estimate !== undefined ? input.estimate : issue.estimate === null ? null : Number(issue.estimate)) != null,
               labels: labelCount > 0,
             };
@@ -204,6 +212,10 @@ export async function update(
     if (input.dueDate !== undefined && input.dueDate !== issue.dueDate) {
       changes.dueDate = input.dueDate;
       field("dueDate", issue.dueDate, input.dueDate);
+    }
+    if (input.startDate !== undefined && input.startDate !== issue.startDate) {
+      changes.startDate = input.startDate;
+      field("startDate", issue.startDate, input.startDate);
     }
     if (input.customFields !== undefined) {
       const normalized = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: false });

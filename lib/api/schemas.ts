@@ -24,6 +24,7 @@ const issueBodyFields = {
   labelIds: z.array(z.uuid()),
   estimate: z.number().finite().min(0).max(99999),
   rank: z.string().min(1).max(64),
+  startDate: dateField,
   dueDate: dateField,
   customFields: z.record(z.uuid(), z.unknown()),
   description: z.string().max(20000).nullable(),

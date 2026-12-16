@@ -38,6 +38,7 @@ export function useCreateIssueForm({
   const [parentId, setParentId] = React.useState("");
   const [labelIds, setLabelIds] = React.useState<string[]>([]);
   const [status, setStatus] = React.useState<string>(defaultStatus ?? "");
+  const [startDate, setStartDate] = React.useState("");
   const [dueDate, setDueDate] = React.useState("");
   const [releaseId, setReleaseId] = React.useState("");
   const [componentId, setComponentId] = React.useState("");
@@ -69,6 +70,7 @@ export function useCreateIssueForm({
     setParentId(defaultParentId ?? draft.parentId);
     setLabelIds(draft.labelIds);
     setStatus(defaultStatus ?? draft.status);
+    setStartDate(draft.startDate);
     setDueDate(draft.dueDate);
     setReleaseId(draft.releaseId);
     setComponentId(draft.componentId);
@@ -99,6 +101,7 @@ export function useCreateIssueForm({
         estimate,
         customFields,
         status,
+        startDate,
         dueDate,
         releaseId,
         componentId,
@@ -122,6 +125,7 @@ export function useCreateIssueForm({
     estimate,
     customFields,
     status,
+    startDate,
     dueDate,
     releaseId,
     componentId,
@@ -142,6 +146,7 @@ export function useCreateIssueForm({
         estimate,
         customFields,
         status,
+        startDate,
         dueDate,
         releaseId,
         componentId,
@@ -165,6 +170,7 @@ export function useCreateIssueForm({
     setParentId("");
     setLabelIds([]);
     setStatus(defaultStatus ?? "");
+    setStartDate("");
     setDueDate("");
     setReleaseId("");
     setComponentId("");
@@ -196,6 +202,8 @@ export function useCreateIssueForm({
     setLabelIds,
     status,
     setStatus,
+    startDate,
+    setStartDate,
     dueDate,
     setDueDate,
     releaseId,

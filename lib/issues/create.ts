@@ -23,6 +23,9 @@ import { descriptionValues, validateLabels, validateParent, validateRefs } from 
 
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  if (input.startDate && input.dueDate && input.startDate > input.dueDate) {
+    throw new ValidationError("Start date must be on or before the due date", { startDate: "start_after_due" });
+  }
   // Issue templates (B3): the template fills type/description/checklist/custom
   // values underneath anything the caller supplied explicitly (per-key for
   // custom fields); subtasks are created once the parent exists.
@@ -117,6 +120,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
           releaseId: input.releaseId ?? null,
           componentId: input.componentId ?? null,
           estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
+          startDate: input.startDate ?? null,
           dueDate: input.dueDate ?? null,
           inTriage: triageIntake,
           rank: rankBetween(last?.rank ?? null, null),

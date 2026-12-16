@@ -4,6 +4,7 @@ import { TableKit } from "@tiptap/extension-table";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import StarterKit from "@tiptap/starter-kit";
+import { DiagramNodeBase } from "./diagram-node-base";
 import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
 import { Panel } from "./panel";
@@ -24,4 +25,5 @@ export const contentExtensions: Extensions = [
   Panel,
   IssueNodeBase,
   LinkEmbedNodeBase,
+  DiagramNodeBase,
 ];

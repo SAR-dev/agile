@@ -13,6 +13,7 @@ export type NewIssueDraft = {
   estimate?: number | null;
   customFields?: Record<string, unknown>;
   status?: string | null;
+  startDate?: string | null;
   dueDate?: string | null;
   releaseId?: string | null;
   componentId?: string | null;
@@ -32,6 +33,7 @@ export type StoredDraft = {
   estimate: number | null;
   customFields: Record<string, unknown>;
   status: string;
+  startDate: string;
   dueDate: string;
   releaseId: string;
   componentId: string;
@@ -50,6 +52,7 @@ export const EMPTY_DRAFT: StoredDraft = {
   estimate: null,
   customFields: {},
   status: "",
+  startDate: "",
   dueDate: "",
   releaseId: "",
   componentId: "",

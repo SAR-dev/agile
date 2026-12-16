@@ -30,6 +30,7 @@ export async function createIssue(input: {
   componentId?: string | null;
   estimate?: number | null;
   dueDate?: string | null;
+  startDate?: string | null;
   rank?: string;
 }) {
   const reporterId = input.reporterId ?? (await createUser()).id;
@@ -79,6 +80,7 @@ export async function createIssue(input: {
       componentId: input.componentId ?? null,
       estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
       dueDate: input.dueDate ?? null,
+      startDate: input.startDate ?? null,
       rank,
     })
     .returning();

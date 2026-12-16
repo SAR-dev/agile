@@ -106,6 +106,26 @@ const schema = z.object({
   // Optional single OIDC provider for SSO (Phase 12). All three must be set
   // or SSO is disabled; linking/JIT rules live in lib/auth/oidc.ts.
   OIDC_ISSUER_URL: z.string().url().optional(),
+  // draw.io embed (Step 4): base URL of the diagrams.net embed editor
+  // (https://embed.diagrams.net or a self-hosted sidecar). Unset/empty =
+  // feature unconfigured: no iframe is rendered and the CSP gains no
+  // frame-src. Must be https; http is allowed only in development (local
+  // sidecar). The browser learns the value at runtime from
+  // /api/diagrams/config, mirroring the branding precedent (build-time
+  // NEXT_PUBLIC_ would freeze the prebuilt image's value).
+  DIAGRAMS_URL: optionalText(
+    z
+      .string()
+      .trim()
+      .url()
+      .refine(
+        (value) => {
+          const url = new URL(value);
+          return url.protocol === "https:" || (url.protocol === "http:" && process.env.NODE_ENV === "development");
+        },
+        { message: "DIAGRAMS_URL must be https (http is allowed only in development)" },
+      ),
+  ),
   OIDC_CLIENT_ID: z.string().min(1).optional(),
   OIDC_CLIENT_SECRET: z.string().min(1).optional(),
   // Storage endpoint/credentials: RUSTFS_* names win, with AWS_* fallbacks so

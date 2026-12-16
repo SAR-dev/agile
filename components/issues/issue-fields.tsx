@@ -14,6 +14,7 @@ import { DueDatePicker } from "@/components/issues/pickers/due-date-picker";
 import { AssigneePicker, ComponentPicker, ParentPicker, ReleasePicker, SprintPicker } from "@/components/issues/pickers/entity-pickers";
 import { EstimatePicker, PriorityPicker, StatusPicker, TypePicker } from "@/components/issues/pickers/enum-pickers";
 import { LabelsPicker } from "@/components/issues/pickers/labels-picker";
+import { StartDatePicker } from "@/components/issues/pickers/start-date-picker";
 import {
   type ComponentOption,
   type IssuePerson,
@@ -331,6 +332,9 @@ export function IssueFieldsClient({
       </FieldRow>
       <FieldRow label={t("labelsField")} busy={pendingFields.has("labelIds")} disabled={pendingFields.has("labelIds")}>
         <LabelsPicker labels={labels} value={pick("labelIds", labelIds)} onValueChange={changeLabels} onCreate={createLabel} />
+      </FieldRow>
+      <FieldRow label={t("startDate")} busy={pendingFields.has("startDate")} disabled={pendingFields.has("startDate")}>
+        <StartDatePicker value={pick("startDate", issue.startDate ?? "")} onValueChange={(value) => change("startDate", value || null)} />
       </FieldRow>
       <FieldRow label={t("dueDate")} busy={pendingFields.has("dueDate")} disabled={pendingFields.has("dueDate")}>
         <DueDatePicker value={pick("dueDate", issue.dueDate ?? "")} onValueChange={(value) => change("dueDate", value || null)} />

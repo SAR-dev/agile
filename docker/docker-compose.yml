@@ -133,6 +133,20 @@ services:
         limits:
           memory: 2G
 
+  # Optional draw.io editor sidecar (profile-gated; never runs by default).
+  # Start with: docker compose --profile diagrams up -d diagrams
+  # then set DIAGRAMS_URL to the public https URL that reaches it (route a
+  # subdomain such as diagrams.<domain> to this service in Caddy); for local
+  # development DIAGRAMS_URL=http://localhost:8081 works (http is accepted in
+  # development only, see lib/env.ts). Pin the image tag/digest for production.
+  diagrams:
+    image: jgraph/drawio
+    profiles: ["diagrams"]
+    ports:
+      - "127.0.0.1:${DIAGRAMS_PORT:-8081}:8080"
+    restart: unless-stopped
+    logging: *logging
+
   mailpit:
     image: axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     profiles: [dev]

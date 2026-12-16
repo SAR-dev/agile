@@ -56,6 +56,8 @@ export const issues = pgTable(
     /** The component (sub-area) this issue belongs to (roadmap Phase 3). */
     componentId: uuid("component_id").references(() => projectComponents.id, { onDelete: "set null" }),
     estimate: numeric("estimate", { precision: 5, scale: 1 }),
+    /** Planned start (interactive Gantt roadmap); on or before `dueDate` when both are set. */
+    startDate: date("start_date"),
     dueDate: date("due_date"),
     /** Triage queue (B1): API/integration intake waiting for accept/decline/merge. */
     inTriage: boolean("in_triage").notNull().default(false),
@@ -71,6 +73,7 @@ export const issues = pgTable(
     unique("issues_project_number_uq").on(t.projectId, t.number),
     check("issues_number_positive", sql`${t.number} >= 1`),
     check("issues_estimate_nonneg", sql`${t.estimate} is null or ${t.estimate} >= 0`),
+    check("issues_start_on_or_before_due", sql`${t.startDate} is null or ${t.dueDate} is null or ${t.startDate} <= ${t.dueDate}`),
     index("issues_project_sprint_rank_idx").on(t.projectId, t.sprintId, t.rank),
     index("issues_project_status_idx").on(t.projectId, t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_assignee_idx").on(t.assigneeId).where(sql`${t.deletedAt} is null`),
@@ -81,6 +84,7 @@ export const issues = pgTable(
     index("issues_status_idx").on(t.statusId).where(sql`${t.deletedAt} is null`),
     index("issues_type_idx").on(t.typeId).where(sql`${t.deletedAt} is null`),
     index("issues_due_idx").on(t.dueDate).where(sql`${t.deletedAt} is null and ${t.dueDate} is not null`),
+    index("issues_start_idx").on(t.startDate).where(sql`${t.deletedAt} is null and ${t.startDate} is not null`),
     index("issues_triage_idx").on(t.projectId, t.createdAt).where(sql`${t.deletedAt} is null and ${t.inTriage} = true`),
   ],
 );

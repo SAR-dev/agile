@@ -2,10 +2,31 @@
 
 import { Extension, ReactRenderer } from "@tiptap/react";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
+import { GitBranch } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { insertDiagramBlock } from "./diagram-node";
 import type { InsertCommand } from "./toolbar";
+
+/**
+ * Localized slash label for the diagram insert, set by WikiToolbar on
+ * render (the suggestion factory runs outside React, where useTranslations
+ * is unavailable). Defaults to the proper noun until then.
+ */
+let diagramInsertLabel = "Diagram";
+export function setDiagramInsertLabel(label: string): void {
+  if (label) diagramInsertLabel = label;
+}
+
+const diagramInsertCommand: InsertCommand = {
+  id: "diagram",
+  get title() {
+    return diagramInsertLabel;
+  },
+  icon: GitBranch,
+  run: (editor) => insertDiagramBlock(editor),
+};
 
 type SlashMenuHandle = {
   onKeyDown: (props: { event: KeyboardEvent }) => boolean;
@@ -92,7 +113,7 @@ export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
           char: "/",
           startOfLine: true,
           items: ({ query }) => {
-            const all = getCommands();
+            const all = [...getCommands(), diagramInsertCommand];
             const q = query.trim().toLowerCase();
             return q ? all.filter((command) => command.title.toLowerCase().includes(q)) : all;
           },
