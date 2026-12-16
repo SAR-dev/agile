@@ -5,6 +5,7 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import type { Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { CodeBlockNode } from "./code-block-node";
 import { DiagramNode } from "./diagram-node";
 import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
@@ -20,7 +21,8 @@ import { Panel } from "./panel";
  * out of `contentExtensions`.
  */
 export const contentExtensions: Extensions = [
-  StarterKit,
+  StarterKit.configure({ codeBlock: false }),
+  CodeBlockNode,
   TaskList,
   TaskItem.configure({ nested: true }),
   TableKit,

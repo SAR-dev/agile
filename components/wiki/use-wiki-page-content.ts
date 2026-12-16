@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { decorateCodeBlocks } from "@/components/wiki/editor/code-blocks";
 import type { OutlineItem } from "@/components/wiki/outline";
 import { headingIdsForTitles } from "@/lib/wiki/headings";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
@@ -42,6 +43,7 @@ function selectionOffsets(root: HTMLElement, range: Range): { from: number; to: 
 export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: string; status: string }> | undefined, initialHtml?: string) {
   const copyLinkLabel = useTranslations("sharedUi.headingAnchor")("copyLink");
   const copyFailedLabel = useTranslations("common")("copyFailed");
+  const te = useTranslations("editor");
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [outline, setOutline] = React.useState<OutlineItem[]>([]);
   const [anchor, setAnchor] = React.useState<ContentSelection | null>(null);
@@ -91,6 +93,12 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
       document.getElementById(hash)?.scrollIntoView({ block: "start" });
     }
   }, [html, copyLinkLabel, copyFailedLabel]);
+
+  React.useLayoutEffect(() => {
+    const root = contentRef.current;
+    if (!root || !html) return;
+    decorateCodeBlocks(root, { copy: te("copyCode"), invalid: te("mermaidInvalid"), onCopyError: () => toast.error(copyFailedLabel) });
+  }, [html, te, copyFailedLabel]);
 
   // Refresh issue chips from the page's related-issue data so titles/statuses stay
   // current; chips whose issue is gone or inaccessible turn muted instead of linking.

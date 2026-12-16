@@ -42,6 +42,12 @@ history, see the GitHub releases.
 - **Diagrams** — draw.io embed editor in wiki pages and issue descriptions
   (when `DIAGRAMS_URL` is configured); diagrams are stored as SVG
   attachments with embedded XML and edited in place.
+- **Rich editor blocks** — shared by issue descriptions and wiki pages:
+  syntax-highlighted code blocks with a language picker and copy button,
+  Mermaid diagrams rendered from source (a syntax error is shown instead of a
+  broken diagram), and screenshot annotation on images (arrows, boxes, text,
+  blur, crop, with undo before saving; blur and crop are burned into the saved
+  image and the unredacted original is deleted).
 - **Workflow rules and enforced blocking** — per-type status transition
   matrices with required-field validators (workspace settings); moving to a
   Done-category status is refused while blockers are open, with a lead-only

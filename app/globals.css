@@ -702,3 +702,12 @@
     width: 100%;
   }
 }
+
+/* Code highlighting and Mermaid blocks (shared editor and published wiki). */
+.wiki-prose pre { position: relative; }
+.wiki-prose .code-copy { position: absolute; top: 0.25rem; right: 0.5rem; font-size: 0.75rem; }
+.wiki-prose .code-copy::after { content: attr(data-label); }
+.wiki-prose .mermaid-diagram { overflow-x: auto; }
+.wiki-prose :is(.hljs-comment, .hljs-quote) { color: var(--muted-foreground); font-style: italic; }
+.wiki-prose :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type) { color: var(--primary); }
+.wiki-prose :is(.hljs-string, .hljs-number, .hljs-attr, .hljs-built_in, .hljs-title) { font-weight: 600; }

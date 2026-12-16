@@ -15,11 +15,13 @@ Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spik
 
 Descriptions and wiki pages share one editor, so editor blocks work in both.
 
+✅ implemented. 🟡 partly implemented.
+
 | Feature               | Priority | Effort | Shape                                                                                                                        |
 | --------------------- | -------- | ------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Code highlighting     | P1       | S      | Language picker with plain-text fallback, copy button, horizontal scroll for long lines (TipTap code block with `lowlight`). |
-| Screenshot annotation | P1       | L      | Arrows, boxes, text, crop and blur on a pasted or attached image, with undo before saving.                                   |
-| Mermaid diagrams      | P1       | M      | Flowchart, sequence, state and entity diagrams; source editor with live preview and clear syntax errors.                     |
+| ✅ Code highlighting | P1       | S      | Language picker with plain-text fallback, copy button, horizontal scroll for long lines (TipTap code block with `lowlight`). |
+| ✅ Screenshot annotation | P1       | L      | Arrows, boxes, text, crop and blur on a pasted or attached image, with undo before saving. |
+| ✅ Mermaid diagrams | P1       | M      | Flowchart, sequence, state and entity diagrams; source editor with live preview and clear syntax errors.                     |
 | Video attachments     | P2       | M      | Drag-and-drop upload and in-ticket player with seek and full screen; download link for unsupported formats.                  |
 | Collapsible sections  | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
 | Figma embed           | P2       | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
@@ -87,7 +89,6 @@ Semantic search phase 2 (vector embeddings) needs no UI.
 
 **Richer tickets** — `issues-demos-extra.tsx`
 
-- `CodeBlockHighlight`, `ImageAnnotator`, `MermaidBlock`: including the syntax-error state.
 - `VideoAttachment`, `CollapsibleSection`, `FigmaEmbed`: including unsupported and failed-load states.
 - `SketchBlock`, `ScreenRecorder`: including the unsupported-browser state.
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { AtSign, CircleAlert, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, type LucideIcon } from "lucide-react";
+import { EditorContent } from "@tiptap/react";
+import { AtSign, CircleAlert, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, ImageUp, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -17,6 +18,9 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { SecretReveal } from "@/components/ui/secret-reveal";
 import type { UploadItem } from "@/components/uploads/upload-queue";
 import { UploadList } from "@/components/uploads/upload-queue";
+import { AnnotateDialog } from "@/components/wiki/editor/annotate-dialog";
+import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
+import { EditorShell } from "@/components/wiki/editor-shell";
 import { DEMO_PEOPLE } from "./demo-issue-data";
 import { Section } from "./section";
 
@@ -209,6 +213,82 @@ function GitIntegrationSettings() {
   );
 }
 
+/** Long enough to show the code block's horizontal scroll on a narrow screen. */
+const CODE_SAMPLE = `export function can(actor: Actor, action: Action, resource: Resource): boolean {
+  if (actor.isAdmin) return true;
+  return resource.workspaceId === actor.workspaceId && roleAllows(actor.role, action) && resource.projectId === actor.projectId;
+}`;
+
+const MERMAID_SAMPLE = `flowchart TD
+  A[Sign in] --> B{Code valid?}
+  B -- yes --> C[Session]
+  B -- no --> A`;
+
+const MERMAID_BROKEN = `flowchart TD
+  A[Unclosed --> B`;
+
+const CODE_DEMO_HTML = `<pre><code class="language-typescript">${CODE_SAMPLE}</code></pre>`;
+
+const MERMAID_DEMO_HTML = `<pre><code class="language-mermaid">${MERMAID_SAMPLE}</code></pre>
+<p>The syntax-error state, instead of a diagram:</p>
+<pre><code class="language-mermaid">${MERMAID_BROKEN}</code></pre>`;
+
+const DEMO_ANNOTATION_ATTACHMENT_ID = "00000000-0000-0000-0000-000000000000";
+
+/** Raster copy of the sample: annotation decodes with createImageBitmap, which rejects SVG blobs. */
+const ANNOTATE_IMAGE_URL = "/showcase/sample-upload.png";
+
+/**
+ * The real AnnotateDialog works from an editor instance. The dialog annotates
+ * the sample through a URL with a query suffix, so its save finds no matching
+ * image node and leaves this demo's document untouched; the exported result is
+ * previewed below instead of being stored.
+ */
+function ImageAnnotatorDemo() {
+  const t = useTranslations("showcase.issuesExtra");
+  const [open, setOpen] = React.useState(false);
+  const [result, setResult] = React.useState<string | null>(null);
+  const resultRef = React.useRef<string | null>(null);
+  const editor = useWikiEditor({
+    content: `<p><img src="${ANNOTATE_IMAGE_URL}" alt="${t("annotateSampleAlt")}"></p>`,
+    onUploadImage: async (file) => {
+      if (resultRef.current) URL.revokeObjectURL(resultRef.current);
+      const url = URL.createObjectURL(file);
+      resultRef.current = url;
+      setResult(url);
+      return `/api/attachments/${DEMO_ANNOTATION_ATTACHMENT_ID}/download`;
+    },
+  });
+  // The result preview is a local object URL: release it when the demo unmounts.
+  React.useEffect(
+    () => () => {
+      if (resultRef.current) URL.revokeObjectURL(resultRef.current);
+    },
+    [],
+  );
+  return (
+    <div className="flex max-w-2xl flex-col gap-3">
+      <div className="rounded-lg border border-border bg-card">
+        {editor ? <EditorContent editor={editor} className="wiki-prose px-4 py-3" /> : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="secondary" size="sm" disabled={!editor} onClick={() => setOpen(true)}>
+          <ImageUp className="size-4" /> {t("annotateOpen")}
+        </Button>
+        <span className="text-sm text-muted-foreground">{t("annotateHint")}</span>
+      </div>
+      {result ? (
+        <figure className="w-full max-w-sm overflow-hidden rounded-lg border border-border bg-card" data-demo-result="annotated-image">
+          {/* biome-ignore lint/performance/noImgElement: locally generated preview of the exported canvas */}
+          <img src={result} alt={t("annotateResultAlt")} className="w-full" />
+          <figcaption className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">{t("annotateResult")}</figcaption>
+        </figure>
+      ) : null}
+      {open && editor ? <AnnotateDialog editor={editor} src={`${ANNOTATE_IMAGE_URL}?annotate`} onClose={() => setOpen(false)} /> : null}
+    </div>
+  );
+}
+
 /** Remaining issue demos: discussion, history and attachments. */
 export function IssuesShowcaseExtra() {
   const t = useTranslations("showcase.issuesExtra");
@@ -350,6 +430,22 @@ export function IssuesShowcaseExtra() {
             <PullRequestStatusBadge state="draft" />
           </div>
           <GitIntegrationSettings />
+        </div>
+      </Section>
+      <Section title={t("sectionRichEditor")} nav={t("sectionRichEditorNav")} group="issues">
+        <div className="flex max-w-2xl flex-col gap-5">
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richCodeCaption")}</p>
+            <EditorShell content={CODE_DEMO_HTML} onChange={() => undefined} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richMermaidCaption")}</p>
+            <EditorShell content={MERMAID_DEMO_HTML} onChange={() => undefined} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richAnnotateCaption")}</p>
+            <ImageAnnotatorDemo />
+          </div>
         </div>
       </Section>
     </>

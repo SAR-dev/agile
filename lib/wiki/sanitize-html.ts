@@ -49,6 +49,7 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   th: ["colspan", "rowspan"],
   td: ["colspan", "rowspan"],
   div: ["data-panel", "class"],
+  code: ["class"],
 };
 
 /** http(s), mailto, or same-site relative references only. */
@@ -133,6 +134,10 @@ function sanitizeElement(element: Element, document: Document): void {
     }
     sanitizeElementChildren(element, document);
     return;
+  }
+  // The only class kept on code is its highlight language.
+  if (tag === "code" && !/^language-[\w+#-]{1,30}$/.test(element.getAttribute("class") ?? "")) {
+    element.removeAttribute("class");
   }
   if (!ALLOWED_TAGS.has(tag)) {
     // Unknown container: unwrap it, keeping the (sanitized) children.

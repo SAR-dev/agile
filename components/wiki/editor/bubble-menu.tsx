@@ -2,7 +2,10 @@
 
 import type { Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { Bold, Italic, Link2, Underline } from "lucide-react";
+import { Bold, ImageUp, Italic, Link2, Underline } from "lucide-react";
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { AnnotateDialog } from "./annotate-dialog";
 import { ToolButton } from "./tool-button";
 
 /**
@@ -20,26 +23,36 @@ export function EditorBubbleMenu({
   labels: { bold: string; italic: string; link: string; underline?: string };
   onLink: () => void;
 }) {
+  const te = useTranslations("editor");
+  const [annotating, setAnnotating] = React.useState<string | null>(null);
   return (
-    <BubbleMenu editor={editor} className="z-50 flex gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md">
-      <ToolButton label={labels.bold} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
-        <Bold className="size-4" />
-      </ToolButton>
-      <ToolButton label={labels.italic} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
-        <Italic className="size-4" />
-      </ToolButton>
-      {labels.underline ? (
-        <ToolButton
-          label={labels.underline}
-          active={editor.isActive("underline")}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-        >
-          <Underline className="size-4" />
+    <>
+      <BubbleMenu editor={editor} className="z-50 flex gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md">
+        <ToolButton label={labels.bold} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <Bold className="size-4" />
         </ToolButton>
-      ) : null}
-      <ToolButton label={labels.link} active={editor.isActive("link")} onClick={onLink}>
-        <Link2 className="size-4" />
-      </ToolButton>
-    </BubbleMenu>
+        <ToolButton label={labels.italic} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <Italic className="size-4" />
+        </ToolButton>
+        {labels.underline ? (
+          <ToolButton
+            label={labels.underline}
+            active={editor.isActive("underline")}
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+          >
+            <Underline className="size-4" />
+          </ToolButton>
+        ) : null}
+        <ToolButton label={labels.link} active={editor.isActive("link")} onClick={onLink}>
+          <Link2 className="size-4" />
+        </ToolButton>
+        {editor.isActive("image") ? (
+          <ToolButton label={te("annotate")} onClick={() => setAnnotating(editor.getAttributes("image").src)}>
+            <ImageUp className="size-4" />
+          </ToolButton>
+        ) : null}
+      </BubbleMenu>
+      {annotating ? <AnnotateDialog editor={editor} src={annotating} onClose={() => setAnnotating(null)} /> : null}
+    </>
   );
 }
