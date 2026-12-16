@@ -1,8 +1,7 @@
 import { expect, test } from "playwright/test";
 
 /**
- * Regression guard for showcase sections (see
- * docs/management-features.md): at phone and desktop widths the page must not
+ * Regression guard for showcase sections: at phone and desktop widths the page must not
  * scroll horizontally, and no section may contain an element wider
  * than the section itself (descendants inside an overflow-x container are
  * allowed — they scroll within their own box).
