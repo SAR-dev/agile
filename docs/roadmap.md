@@ -247,3 +247,11 @@ _Shipped on the `roadmap` branch and merged to `main`; release tag recorded once
   (idempotent; stamped with the new issue). Agenda links respect wiki page access — a meeting
   in a restricted space shows no agenda to members who cannot view that page. Meetings are
   exposed read-only through the mock fixture API; mutations are server actions only.
+  Follow-up fixes (2026-12-16): action-item conversion locks the item row across issue
+  creation so concurrent double-submits stamp exactly one issue; `meetings.updated_at` is
+  maintained by trigger (migration 0009); meeting creation is atomic after the agenda page
+  (page archived on failure); agenda page title and the untouched skeleton date line follow
+  meeting renames/reschedules; skeleton headings localize by creator locale; the detail page
+  edits title/date/attendees; restricted vs missing agendas are distinguished, with agenda
+  recreation for missing ones; attendees re-validate membership on read; the list splits
+  upcoming/past and the create dialog defaults the date to today.
