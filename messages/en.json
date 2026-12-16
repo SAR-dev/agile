@@ -540,6 +540,16 @@
     "fileTooLarge": "Files must be {limit} MB or smaller.",
     "tooManyFiles": "This can have at most {limit} files.",
     "invalidCursor": "This page link has expired. Reload to continue.",
+    "meetings": {
+      "notFound": "Meeting not found",
+      "actionItemNotFound": "Action item not found",
+      "attendeesInvalid": "Attendees must be members of this workspace",
+      "createFailed": "The meeting could not be created.",
+      "agendaExists": "This meeting already has an agenda page.",
+      "agendaRecreated": "This meeting's agenda was recreated by someone else. Reload to see it.",
+      "conflict": "This meeting changed while you were editing. Your text is still here — reload to see the other change, then save again.",
+      "actionItemConverted": "Converted action items can't be changed."
+    },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
     "virusDetected": "Virus detected ({name}). Upload refused.",
@@ -2527,7 +2537,10 @@
     "saveItem": "Save",
     "cancelEdit": "Cancel",
     "itemUpdated": "Action item updated",
-    "itemDeleted": "Action item deleted"
+    "itemDeleted": "Action item deleted",
+    "agendaNotSynced": "Saved, but the agenda page wasn't updated — you may not have edit access to it. Rename or adjust it there.",
+    "loadMore": "Load more",
+    "loadMoreFailed": "Couldn't load more meetings. Please try again."
   },
   "roadmap": {
     "title": "Roadmap",
@@ -3230,6 +3243,7 @@
       "sectionMeetings": "Meetings",
       "sectionMeetingsNav": "Meetings",
       "meetingsNew": "New meeting",
+      "meetingsLoadMore": "Load more",
       "meetingTitle": "Meeting title",
       "meetingDate": "Date",
       "meetingCreate": "Create meeting",

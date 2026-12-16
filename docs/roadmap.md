@@ -241,7 +241,7 @@ _Shipped on the `roadmap` branch and merged to `main`; release tag recorded once
 
 - **OpenProject additions — meetings (2026-12-16).** Lightweight meeting records per project
   (`meetings`, `meeting_attendees`, `meeting_action_items`; migration 0008): creating a meeting
-  also creates its agenda as a real wiki page in a chosen space (with an Agenda/Notes/Outcomes
+  also creates its agenda as a real wiki page in a chosen space (with an Agenda/Notes
   skeleton published as v1), attendees are workspace members, outcomes are editable text on the
   meeting, and each action item converts to an issue in the meeting's project in one click
   (idempotent; stamped with the new issue). Agenda links respect wiki page access — a meeting
@@ -267,7 +267,24 @@ _Shipped on the `roadmap` branch and merged to `main`; release tag recorded once
   it; open action items can be edited and deleted (converted ones are kept as the record of
   their issue); the list resolves agenda access in one batch (one lookup per space, checks in
   parallel) instead of two sequential round trips per meeting; the detail page warns before
-  leaving with unsaved edits. Still open: meeting delete/archive and action-item reordering
-  (need approval/a migration), pagination of the list, and conversion is not atomic with issue
-  creation (`create()` owns its own transaction), so a crash between the two can leave an
-  unlinked issue.
+  leaving with unsaved edits.
+
+  Third follow-up pass (2026-12-16, no migration): action-item conversion is atomic with issue
+  creation (`createWithin(tx, ...)` in `lib/issues/create.ts` inserts the issue inside the
+  caller's transaction; `finishCreate` runs the subtasks, read-back and automations after the
+  commit), so a failed stamp can no longer leave an unlinked issue or a duplicate on retry;
+  `create()` itself is unchanged for every other caller. Service errors are catalog keys under
+  `errors.meetings.*` (en and ja) instead of English-only strings. The list is paged with a
+  keyset cursor on `(meeting_date, created_at, id)`, with the upcoming/past split and the order
+  done in the database (`listMeetings(..., { scope, today, limit, cursor })`, 25 per page, "Load
+  more" in the UI; the cursor pins the first page's "today"). `updateMeeting` returns
+  `agendaSynced`, and the detail page tells the user when the agenda page did not follow a
+  rename/reschedule. `createMeeting` takes an injectable read-back so the failed-read-back path
+  is tested. The agenda skeleton no longer has an Outcomes heading: the meeting's own outcomes
+  field is the single place outcomes live (existing agenda pages keep whatever they have). Every
+  meeting write goes through one `assertCanEditMeeting` check (still `issue:edit`, behaviour
+  unchanged) so a future archive/reschedule rule lands in one place. The detail client and the
+  list have component tests (conflict toast, sync warning, unsaved-changes guard, paging), and
+  the e2e spec covers item edit/delete and the leave guard. Still open: meeting delete/archive
+  and action-item reordering (need approval/a migration), and who may reschedule or archive
+  (product decision).

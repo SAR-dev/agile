@@ -25,8 +25,10 @@ export default async function MeetingsPage({ params }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const [nav] = await Promise.all([getTranslations("nav")]);
 
-  const [meetings, spaces, members] = await Promise.all([
-    listMeetings(ctx, workspace.id, project.key),
+  const todayIso = todayISO(await getUserTimeZone(ctx.userId));
+  const [upcoming, past, spaces, members] = await Promise.all([
+    listMeetings(ctx, workspace.id, project.key, { scope: "upcoming", today: todayIso }),
+    listMeetings(ctx, workspace.id, project.key, { scope: "past", today: todayIso }),
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
   ]);
@@ -44,11 +46,11 @@ export default async function MeetingsPage({ params }: Props) {
           ws={workspace.slug}
           workspaceId={workspace.id}
           projectKey={project.key}
-          meetings={meetings}
+          upcoming={upcoming}
+          past={past}
           spaces={editableSpaces}
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
           canCreate={canCreate}
-          todayIso={todayISO(await getUserTimeZone(ctx.userId))}
         />
       </div>
     </>

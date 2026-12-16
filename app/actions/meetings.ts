@@ -2,11 +2,14 @@
 
 import { getLocale } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
+import { getUserTimeZone } from "@/lib/auth/user";
+import { todayISO } from "@/lib/format/date";
 import {
   addActionItemSchema,
   createIssueFromActionItemSchema,
   createMeetingSchema,
   deleteActionItemSchema,
+  listMeetingsSchema,
   recreateAgendaSchema,
   updateActionItemSchema,
   updateMeetingSchema,
@@ -16,12 +19,23 @@ import {
   createIssueFromActionItem,
   createMeeting,
   deleteActionItem,
+  listMeetings,
   recreateAgendaPage,
   updateActionItem,
   updateMeeting,
 } from "@/lib/meetings/service";
-import type { MeetingDetailView } from "@/lib/meetings/types";
+import type { MeetingDetailView, MeetingListPage, MeetingUpdateResult } from "@/lib/meetings/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
+
+/** Load one more page of a project's meetings (the cursor pins the upcoming/past split of the first page). */
+export async function listMeetingsAction(input: unknown): Promise<ActionResult<MeetingListPage>> {
+  return runAction(async () => {
+    const data = listMeetingsSchema.parse(input);
+    const ctx = await requireCtx();
+    const today = todayISO(await getUserTimeZone(ctx.userId));
+    return listMeetings(ctx, data.workspaceId, data.projectKey, { scope: data.scope, today, cursor: data.cursor });
+  });
+}
 
 /** Create a meeting (and its agenda wiki page) in a project. */
 export async function createMeetingAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
@@ -35,8 +49,8 @@ export async function createMeetingAction(input: unknown): Promise<ActionResult<
   });
 }
 
-/** Update a meeting's title/date/outcomes/attendees. */
-export async function updateMeetingAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+/** Update a meeting's title/date/outcomes/attendees; `agendaSynced` is false when the agenda page could not follow a rename/reschedule. */
+export async function updateMeetingAction(input: unknown): Promise<ActionResult<MeetingUpdateResult>> {
   return runAction(async () => {
     const data = updateMeetingSchema.parse(input);
     const ctx = await requireCtx();

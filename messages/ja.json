@@ -540,6 +540,16 @@
     "fileTooLarge": "ファイルは{limit} MB以下にしてください。",
     "tooManyFiles": "この対象に添付できるファイルは最大{limit}個です。",
     "invalidCursor": "このページへのリンクは期限切れです。再読み込みしてください。",
+    "meetings": {
+      "notFound": "会議が見つかりません",
+      "actionItemNotFound": "アクションアイテムが見つかりません",
+      "attendeesInvalid": "参加者はこのワークスペースのメンバーである必要があります",
+      "createFailed": "会議を作成できませんでした。",
+      "agendaExists": "この会議にはすでに議題ページがあります。",
+      "agendaRecreated": "この会議の議題ページは他のユーザーによって再作成されました。再読み込みして確認してください。",
+      "conflict": "編集中にこの会議が変更されました。入力した内容はそのまま残っています。再読み込みして他の変更を確認してから、もう一度保存してください。",
+      "actionItemConverted": "課題に変換済みのアクションアイテムは変更できません。"
+    },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
     "virusDetected": "ウイルスが検出されました（{name}）。アップロードを拒否しました。",
@@ -2527,7 +2537,10 @@
     "saveItem": "保存",
     "cancelEdit": "キャンセル",
     "itemUpdated": "アクションアイテムを更新しました",
-    "itemDeleted": "アクションアイテムを削除しました"
+    "itemDeleted": "アクションアイテムを削除しました",
+    "agendaNotSynced": "保存しましたが、議題ページは更新されませんでした。編集権限がない可能性があります。ページ側で名前などを直してください。",
+    "loadMore": "さらに表示",
+    "loadMoreFailed": "会議を読み込めませんでした。もう一度お試しください。"
   },
   "roadmap": {
     "title": "ロードマップ",
@@ -3230,6 +3243,7 @@
       "sectionMeetings": "会議",
       "sectionMeetingsNav": "会議",
       "meetingsNew": "新しい会議",
+      "meetingsLoadMore": "さらに表示",
       "meetingTitle": "会議名",
       "meetingDate": "日付",
       "meetingCreate": "会議を作成",

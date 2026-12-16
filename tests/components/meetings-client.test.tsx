@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MeetingListItemView } from "@/lib/meetings/types";
+import en from "@/messages/en.json";
+
+const { listMeetingsAction, toast } = vi.hoisted(() => ({
+  listMeetingsAction: vi.fn(),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+}));
+
+vi.mock("@/app/actions/meetings", () => ({
+  createMeetingAction: vi.fn(),
+  listMeetingsAction: (...a: unknown[]) => listMeetingsAction(...a),
+}));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/link", () => ({ default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a> }));
+
+import { MeetingsClient } from "@/components/meetings/meetings-client";
+
+const item = (id: string, title: string, meetingDate: string): MeetingListItemView => ({
+  id,
+  title,
+  meetingDate,
+  agenda: null,
+  agendaState: "ok",
+  attendees: [],
+  actionItemCount: 0,
+  openActionItemCount: 0,
+});
+
+function renderList(
+  upcoming: { items: MeetingListItemView[]; nextCursor: string | null },
+  past = { items: [] as MeetingListItemView[], nextCursor: null as string | null },
+) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common }}>
+      <MeetingsClient
+        ws="demo"
+        workspaceId="33333333-3333-4333-8333-333333333333"
+        projectKey="ENG"
+        upcoming={upcoming}
+        past={past}
+        spaces={[{ key: "DOCS", name: "Docs" }]}
+        members={[]}
+        canCreate
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  listMeetingsAction.mockReset();
+  toast.error.mockReset();
+});
+afterEach(() => cleanup());
+
+describe("MeetingsClient paging", () => {
+  it("renders the pages in server order and loads the next page from the cursor", async () => {
+    listMeetingsAction.mockResolvedValue({ ok: true, data: { items: [item("m3", "Third", "2026-12-20")], nextCursor: null } });
+    renderList({ items: [item("m1", "First", "2026-12-16"), item("m2", "Second", "2026-12-17")], nextCursor: "cursor-1" });
+    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual([
+      expect.stringContaining("First"),
+      expect.stringContaining("Second"),
+    ]);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
+    });
+    expect(listMeetingsAction).toHaveBeenCalledWith({
+      workspaceId: "33333333-3333-4333-8333-333333333333",
+      projectKey: "ENG",
+      scope: "upcoming",
+      cursor: "cursor-1",
+    });
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+    // Last page loaded: the button goes away.
+    expect(screen.queryByRole("button", { name: en.meetings.loadMore })).toBeNull();
+  });
+
+  it("does not repeat a meeting that arrives on two pages", async () => {
+    listMeetingsAction.mockResolvedValue({ ok: true, data: { items: [item("m1", "First", "2026-12-16")], nextCursor: null } });
+    renderList({ items: [item("m1", "First", "2026-12-16")], nextCursor: "cursor-1" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
+    });
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("keeps what is shown and says so when a page fails to load", async () => {
+    listMeetingsAction.mockResolvedValue({
+      ok: false,
+      error: { code: "validation", message: "This page link has expired. Reload to continue." },
+    });
+    renderList({ items: [item("m1", "First", "2026-12-16")], nextCursor: "cursor-1" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
+    });
+    expect(toast.error).toHaveBeenCalledWith("This page link has expired. Reload to continue.");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: en.meetings.loadMore })).toBeTruthy();
+  });
+
+  it("pages the past list independently of the upcoming one", async () => {
+    listMeetingsAction.mockResolvedValue({ ok: true, data: { items: [item("p2", "Older", "2026-11-01")], nextCursor: null } });
+    renderList(
+      { items: [item("m1", "Soon", "2026-12-16")], nextCursor: null },
+      { items: [item("p1", "Recent", "2026-12-01")], nextCursor: "past-cursor" },
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
+    });
+    expect(listMeetingsAction).toHaveBeenCalledWith(expect.objectContaining({ scope: "past", cursor: "past-cursor" }));
+    expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("shows the empty state only when both lists are empty", () => {
+    renderList({ items: [], nextCursor: null });
+    expect(screen.getByText(en.meetings.empty)).toBeTruthy();
+  });
+});

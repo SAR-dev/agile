@@ -249,8 +249,13 @@ Workspaces and projects adapt without code changes:
   and outcomes. Creating a meeting also creates its agenda as a wiki page in
   a space you choose — edit it there like any page. Action items can be
   turned into issues in the project with one click; until then an action item
-  can be renamed or removed. If someone else changed the meeting while you were
-  editing, saving is refused and your text stays so you can reload and retry.
+  can be renamed or removed. Outcomes are recorded on the meeting itself (the
+  agenda page holds the agenda and notes). The list shows upcoming and past
+  meetings separately, 25 at a time, with **Load more**. If someone else
+  changed the meeting while you were editing, saving is refused and your text
+  stays so you can reload and retry. If you rename or reschedule a meeting but
+  cannot edit its agenda page, the meeting still saves and you are told the
+  page wasn't updated.
 - **Dashboard** (workspace sidebar): your open assigned issues, active sprint
   progress per project, recent activity across the workspace, and your saved
   views (including ones teammates shared).

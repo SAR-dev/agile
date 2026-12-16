@@ -5,6 +5,13 @@ import { spaceKeySchema } from "@/lib/wiki/schemas";
 const scope = z.object({ workspaceId: z.uuid() });
 const meetingScope = scope.extend({ meetingId: z.uuid() });
 
+/** One page of the meeting list (`cursor` comes from the previous page; the server owns "today"). */
+export const listMeetingsSchema = scope.extend({
+  projectKey: projectKeySchema,
+  scope: z.enum(["upcoming", "past"]),
+  cursor: z.string().min(1).max(512).nullish(),
+});
+
 export const createMeetingSchema = scope.extend({
   projectKey: projectKeySchema,
   /** Wiki space the agenda page is created in (spaces are workspace-owned). */
@@ -50,6 +57,7 @@ export const recreateAgendaSchema = meetingScope.extend({
   spaceKey: spaceKeySchema,
 });
 
+export type ListMeetingsInput = z.infer<typeof listMeetingsSchema>;
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
 export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 export type AddActionItemInput = z.infer<typeof addActionItemSchema>;

@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
@@ -6,8 +7,9 @@ import { meetingActionItems, meetingAttendees, meetings } from "@/db/schema/meet
 import { projects as P } from "@/db/schema/projects";
 import { pages, pageVersions, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { create } from "@/lib/issues/create";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { createWithin, finishCreate, type StagedIssue } from "@/lib/issues/create";
+import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { assertCan, can } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
@@ -15,7 +17,15 @@ import { publish } from "@/lib/wiki/drafts";
 import { archivePage, createPage, renamePage } from "@/lib/wiki/pages";
 import { loadSpace, resolvePageAccess, spaceResource } from "@/lib/wiki/shared";
 import type { CreateMeetingInput, UpdateActionItemInput, UpdateMeetingInput } from "./schemas";
-import type { MeetingAgendaView, MeetingAttendeeView, MeetingDetailView, MeetingListItemView } from "./types";
+import type {
+  MeetingAgendaView,
+  MeetingAttendeeView,
+  MeetingDetailView,
+  MeetingListItemView,
+  MeetingListPage,
+  MeetingScope,
+  MeetingUpdateResult,
+} from "./types";
 
 type MeetingRow = typeof meetings.$inferSelect;
 
@@ -26,9 +36,19 @@ async function meetingById(ctx: Ctx, workspaceId: string, meetingId: string) {
     .innerJoin(P, eq(meetings.projectId, P.id))
     .where(and(eq(meetings.id, meetingId), eq(P.workspaceId, workspaceId)))
     .limit(1);
-  if (!row) throw new NotFoundError("Meeting not found");
+  if (!row) throw new NotFoundError({ key: "meetings.notFound" });
   assertCan(ctx, "issue:view", { workspaceId, projectId: row.meeting.projectId });
   return row;
+}
+
+/**
+ * The one place that decides who may change a meeting (title, date, attendees,
+ * outcomes, action items, agenda relink). Today that is anyone who can edit
+ * issues in the meeting's project. Archive and reschedule rules (roadmap idea I,
+ * defect R8) belong here, so every write path tightens together.
+ */
+function assertCanEditMeeting(ctx: Ctx, workspaceId: string, meeting: Pick<MeetingRow, "projectId">): void {
+  assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
 }
 
 async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
@@ -155,17 +175,22 @@ async function validateAttendees(workspaceId: string, attendeeIds: readonly stri
     .from(memberships)
     .where(and(eq(memberships.workspaceId, workspaceId), inArray(memberships.userId, unique)));
   if (rows.length !== unique.length) {
-    throw new ValidationError("Attendees must be members of this workspace", { attendeeIds: "invalid" });
+    throw new ValidationError({ key: "meetings.attendeesInvalid" }, { attendeeIds: "invalid" });
   }
   return unique;
 }
 
-const SKELETON_HEADINGS: Record<string, [string, string, string]> = {
-  ja: ["議題", "メモ", "決定事項"],
+/**
+ * The agenda page holds the agenda and the running notes. Outcomes are NOT a
+ * heading here: the meeting's own `outcomes` field is the single place they
+ * are recorded, so there is never a second, diverging copy in the page.
+ */
+const SKELETON_HEADINGS: Record<string, [string, string]> = {
+  ja: ["議題", "メモ"],
 };
 
 function agendaSkeleton(meetingDate: string, locale: string) {
-  const [agenda, notes, outcomes] = SKELETON_HEADINGS[locale] ?? ["Agenda", "Notes", "Outcomes"];
+  const [agenda, notes] = SKELETON_HEADINGS[locale] ?? ["Agenda", "Notes"];
   const heading = (text: string) => ({
     type: "heading",
     attrs: { level: 2 },
@@ -174,15 +199,7 @@ function agendaSkeleton(meetingDate: string, locale: string) {
   const paragraph = { type: "paragraph" };
   return {
     type: "doc",
-    content: [
-      { type: "paragraph", content: [{ type: "text", text: meetingDate }] },
-      heading(agenda),
-      paragraph,
-      heading(notes),
-      paragraph,
-      heading(outcomes),
-      paragraph,
-    ],
+    content: [{ type: "paragraph", content: [{ type: "text", text: meetingDate }] }, heading(agenda), paragraph, heading(notes), paragraph],
   } as { type: string; content: Record<string, unknown>[] } & Record<string, unknown>;
 }
 
@@ -205,14 +222,77 @@ function toListItem(
   };
 }
 
-export async function listMeetings(ctx: Ctx, workspaceId: string, projectKey: string): Promise<MeetingListItemView[]> {
+export const MEETINGS_PAGE_SIZE = 25;
+const MEETINGS_MAX_PAGE_SIZE = 100;
+
+const cursorSchema = z.object({
+  /** Scope the cursor was issued for: a cursor never crosses from one list to the other. */
+  s: z.enum(["upcoming", "past"]),
+  /** The "today" the series started with, so the split cannot shift between pages (midnight). */
+  t: z.iso.date(),
+  d: z.iso.date(),
+  /** `created_at` as Postgres printed it (microseconds): a JS Date would truncate and skip or repeat rows. */
+  c: z.string().min(1).max(64),
+  i: z.uuid(),
+});
+type MeetingCursor = z.infer<typeof cursorSchema>;
+
+function encodeCursor(cursor: MeetingCursor): string {
+  return Buffer.from(JSON.stringify(cursor)).toString("base64url");
+}
+
+function decodeCursor(raw: string, scope: MeetingScope): MeetingCursor {
+  try {
+    const parsed = cursorSchema.parse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
+    if (parsed.s === scope) return parsed;
+  } catch {
+    // Falls through to the same error: a malformed cursor and a foreign one read alike.
+  }
+  throw new ValidationError({ key: "invalidCursor" }, { cursor: "invalid" });
+}
+
+/**
+ * One page of a project's meetings. The upcoming/past split and the order are
+ * done in the database: upcoming runs soonest first, past runs newest first,
+ * ties broken by creation time then id. Paging is keyset-based on
+ * `(meeting_date, created_at, id)`, so a page costs the same however many
+ * meetings the project has and rows added between pages never shift it.
+ */
+export async function listMeetings(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  opts: { scope: MeetingScope; today: string; limit?: number; cursor?: string | null },
+): Promise<MeetingListPage> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
   assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
-  const rows = await db
-    .select()
+  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? MEETINGS_PAGE_SIZE), 1), MEETINGS_MAX_PAGE_SIZE);
+  const upcoming = opts.scope === "upcoming";
+  const after = opts.cursor ? decodeCursor(opts.cursor, opts.scope) : null;
+  const today = after?.t ?? opts.today;
+  const createdAtText = sql<string>`${meetings.createdAt}::text`;
+  const keyset = after
+    ? upcoming
+      ? sql`(${meetings.meetingDate}, ${meetings.createdAt}, ${meetings.id}) > (${after.d}::date, ${after.c}::timestamptz, ${after.i}::uuid)`
+      : sql`(${meetings.meetingDate}, ${meetings.createdAt}, ${meetings.id}) < (${after.d}::date, ${after.c}::timestamptz, ${after.i}::uuid)`
+    : undefined;
+  const found = await db
+    .select({ row: meetings, createdAtText })
     .from(meetings)
-    .where(eq(meetings.projectId, project.id))
-    .orderBy(desc(meetings.meetingDate), desc(meetings.createdAt));
+    .where(and(eq(meetings.projectId, project.id), upcoming ? gte(meetings.meetingDate, today) : lt(meetings.meetingDate, today), keyset))
+    .orderBy(
+      ...(upcoming
+        ? [asc(meetings.meetingDate), asc(meetings.createdAt), asc(meetings.id)]
+        : [desc(meetings.meetingDate), desc(meetings.createdAt), desc(meetings.id)]),
+    )
+    .limit(limit + 1);
+  const hasMore = found.length > limit;
+  const page = hasMore ? found.slice(0, limit) : found;
+  const rows = page.map((entry) => entry.row);
+  const last = page.at(-1);
+  const nextCursor =
+    hasMore && last ? encodeCursor({ s: opts.scope, t: today, d: last.row.meetingDate, c: last.createdAtText, i: last.row.id }) : null;
+
   const attendees = await loadAttendees(
     workspaceId,
     rows.map((r) => r.id),
@@ -243,10 +323,13 @@ export async function listMeetings(ctx: Ctx, workspaceId: string, projectKey: st
     rows.map((r) => r.agendaPageId),
     false,
   );
-  return rows.map((row) => {
-    const resolved = agendas.get(row.agendaPageId) ?? { state: "missing" as const, agenda: null };
-    return toListItem(row, resolved.agenda, resolved.state, attendees.get(row.id) ?? [], counts.get(row.id) ?? { total: 0, open: 0 });
-  });
+  return {
+    items: rows.map((row) => {
+      const resolved = agendas.get(row.agendaPageId) ?? { state: "missing" as const, agenda: null };
+      return toListItem(row, resolved.agenda, resolved.state, attendees.get(row.id) ?? [], counts.get(row.id) ?? { total: 0, open: 0 });
+    }),
+    nextCursor,
+  };
 }
 
 /**
@@ -262,7 +345,7 @@ export async function getMeeting(
   opts: { projectKey?: string } = {},
 ): Promise<MeetingDetailView> {
   const { meeting, projectKey } = await meetingById(ctx, workspaceId, meetingId);
-  if (opts.projectKey !== undefined && opts.projectKey !== projectKey) throw new NotFoundError("Meeting not found");
+  if (opts.projectKey !== undefined && opts.projectKey !== projectKey) throw new NotFoundError({ key: "meetings.notFound" });
   const [attendeesByMeeting, agendaRows] = await Promise.all([
     loadAttendees(workspaceId, [meeting.id]),
     loadAgendaRows([meeting.agendaPageId]),
@@ -317,6 +400,8 @@ export async function createMeeting(
   workspaceId: string,
   input: Omit<CreateMeetingInput, "workspaceId">,
   locale = "en",
+  /** Seams for tests: the read-back can be replaced to prove a failing read never rolls back a committed meeting. */
+  deps: { readBack?: typeof getMeeting } = {},
 ): Promise<MeetingDetailView> {
   const project = await projectService.getScoped(ctx, workspaceId, input.projectKey);
   assertCan(ctx, "issue:create", { workspaceId, projectId: project.id });
@@ -337,7 +422,7 @@ export async function createMeeting(
         .insert(meetings)
         .values({ projectId: project.id, agendaPageId: page.id, title, meetingDate: input.meetingDate, createdBy: ctx.userId })
         .returning();
-      if (!inserted) throw new ValidationError("Meeting could not be created");
+      if (!inserted) throw new ValidationError({ key: "meetings.createFailed" });
       if (attendeeIds.length > 0) {
         await tx.insert(meetingAttendees).values(attendeeIds.map((userId) => ({ meetingId: inserted.id, userId })));
       }
@@ -350,7 +435,7 @@ export async function createMeeting(
   }
   // Read back outside the rollback scope: the meeting now exists, so a failing
   // read must never archive the agenda page it points at.
-  return getMeeting(ctx, workspaceId, row.id);
+  return (deps.readBack ?? getMeeting)(ctx, workspaceId, row.id);
 }
 
 /**
@@ -358,22 +443,36 @@ export async function createMeeting(
  * effort: only when the caller can edit the page, and only the mechanical
  * bits (page title; the skeleton's leading date paragraph when untouched).
  * User-edited agenda content beyond that is never overwritten.
+ *
+ * Returns false when a rename or date update was attempted and failed (for
+ * example the caller cannot edit the page), so the caller can tell the user
+ * the page is out of step. Leaving an edited date paragraph alone, or having
+ * no live agenda to update, is not a failure.
  */
 async function syncAgendaPage(
   ctx: Ctx,
   workspaceId: string,
   meeting: MeetingRow,
   changes: { title?: string; meetingDate?: string },
-): Promise<void> {
+): Promise<boolean> {
   const agendaRows = await loadAgendaRows([meeting.agendaPageId]);
   const row = agendaRows.get(meeting.agendaPageId);
-  if (!row || agendaMissing(row)) return;
+  if (!row || agendaMissing(row)) return true;
+  let synced = true;
+  const failed = (error: unknown) => {
+    synced = false;
+    // Missing access is the expected reason; anything else is worth a log line.
+    if (!(error instanceof ForbiddenError || error instanceof NotFoundError)) {
+      logger.warn({ err: error, meetingId: meeting.id }, "meetings: agenda page sync failed");
+    }
+  };
   try {
     if (changes.title !== undefined && changes.title !== row.title) {
       await renamePage(ctx, workspaceId, row.spaceKey, row.pageId, changes.title);
     }
-  } catch {
-    // No page-edit access: the meeting title still updates; the page keeps its old title.
+  } catch (error) {
+    // The meeting title still updates; the page keeps its old title.
+    failed(error);
   }
   if (changes.meetingDate !== undefined && changes.meetingDate !== meeting.meetingDate) {
     try {
@@ -402,10 +501,12 @@ async function syncAgendaPage(
           baseVersionId: latest.id,
         });
       }
-    } catch {
+    } catch (error) {
       // Best effort only (see above).
+      failed(error);
     }
   }
+  return synced;
 }
 
 /**
@@ -420,10 +521,10 @@ export async function recreateAgendaPage(
   locale = "en",
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
+  assertCanEditMeeting(ctx, workspaceId, meeting);
   const agendaRows = await loadAgendaRows([meeting.agendaPageId]);
   if (!agendaMissing(agendaRows.get(meeting.agendaPageId))) {
-    throw new ValidationError("This meeting already has an agenda page", { agenda: "exists" });
+    throw new ValidationError({ key: "meetings.agendaExists" }, { agenda: "exists" });
   }
   const page = await createPage(ctx, workspaceId, input.spaceKey, { title: meeting.title, parentId: null });
   try {
@@ -442,7 +543,7 @@ export async function recreateAgendaPage(
       .where(and(eq(meetings.id, meeting.id), eq(meetings.agendaPageId, meeting.agendaPageId)))
       .returning({ id: meetings.id });
     if (relinked.length === 0) {
-      throw new ConflictError("This meeting's agenda was recreated by someone else. Reload to see it.");
+      throw new ConflictError({ key: "meetings.agendaRecreated" });
     }
   } catch (error) {
     await archivePage(ctx, workspaceId, input.spaceKey, page.id).catch(() => undefined);
@@ -455,9 +556,9 @@ export async function updateMeeting(
   ctx: Ctx,
   workspaceId: string,
   input: Omit<UpdateMeetingInput, "workspaceId">,
-): Promise<MeetingDetailView> {
+): Promise<MeetingUpdateResult> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
+  assertCanEditMeeting(ctx, workspaceId, meeting);
   const attendeeIds = input.attendeeIds !== undefined ? await validateAttendees(workspaceId, input.attendeeIds) : null;
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
   await db.transaction(async (tx) => {
@@ -468,12 +569,10 @@ export async function updateMeeting(
       .where(eq(meetings.id, meeting.id))
       .limit(1)
       .for("update");
-    if (!locked) throw new NotFoundError("Meeting not found");
+    if (!locked) throw new NotFoundError({ key: "meetings.notFound" });
     // Millisecond precision: the marker round-trips through a JS Date.
     if (expected && locked.updatedAt.getTime() !== expected.getTime()) {
-      throw new ConflictError(
-        "This meeting changed while you were editing. Your text is still here — reload to see the other change, then save again.",
-      );
+      throw new ConflictError({ key: "meetings.conflict" });
     }
     const patch: Partial<MeetingRow> = {};
     if (input.title !== undefined) patch.title = input.title.trim();
@@ -506,10 +605,11 @@ export async function updateMeeting(
         .where(eq(meetings.id, meeting.id));
     }
   });
-  if (input.title !== undefined || input.meetingDate !== undefined) {
-    await syncAgendaPage(ctx, workspaceId, meeting, { title: input.title?.trim(), meetingDate: input.meetingDate });
-  }
-  return getMeeting(ctx, workspaceId, meeting.id);
+  const agendaSynced =
+    input.title !== undefined || input.meetingDate !== undefined
+      ? await syncAgendaPage(ctx, workspaceId, meeting, { title: input.title?.trim(), meetingDate: input.meetingDate })
+      : true;
+  return { ...(await getMeeting(ctx, workspaceId, meeting.id)), agendaSynced };
 }
 
 export async function addActionItem(
@@ -518,7 +618,7 @@ export async function addActionItem(
   input: { meetingId: string; label: string },
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
+  assertCanEditMeeting(ctx, workspaceId, meeting);
   await db.insert(meetingActionItems).values({ meetingId: meeting.id, label: input.label.trim() });
   return getMeeting(ctx, workspaceId, meeting.id);
 }
@@ -535,7 +635,7 @@ export async function updateActionItem(
   input: Omit<UpdateActionItemInput, "workspaceId">,
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
+  assertCanEditMeeting(ctx, workspaceId, meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
     await tx.update(meetingActionItems).set({ label: input.label.trim() }).where(eq(meetingActionItems.id, item.id));
@@ -550,7 +650,7 @@ export async function deleteActionItem(
   input: { meetingId: string; actionItemId: string },
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
-  assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
+  assertCanEditMeeting(ctx, workspaceId, meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
     await tx.delete(meetingActionItems).where(eq(meetingActionItems.id, item.id));
@@ -567,19 +667,23 @@ async function lockOpenActionItem(tx: Tx, meetingId: string, actionItemId: strin
     .where(and(eq(meetingActionItems.id, actionItemId), eq(meetingActionItems.meetingId, meetingId)))
     .limit(1)
     .for("update");
-  if (!item) throw new NotFoundError("Action item not found");
+  if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
   if (item.issueId) {
-    throw new ValidationError("Converted action items can't be changed", { actionItem: "converted" });
+    throw new ValidationError({ key: "meetings.actionItemConverted" }, { actionItem: "converted" });
   }
   return item;
 }
 
 /**
  * One-click conversion: create the issue in the meeting's project and stamp
- * the item. The item row is locked (SELECT ... FOR UPDATE) across the nested
- * create() transaction, so concurrent double-submits serialize: the second
- * caller unblocks only after the first stamps issueId and returns the same
- * issue instead of creating a duplicate.
+ * the item. The item row is locked (SELECT ... FOR UPDATE) and the issue is
+ * inserted inside that same transaction, so the issue and the stamp commit
+ * together or not at all: a crash or a failed stamp can no longer leave an
+ * unlinked issue behind (and a retry can no longer create a second one).
+ * Concurrent double-submits serialize on the row lock: the second caller
+ * unblocks only after the first stamps issueId and returns the same issue.
+ * Template subtasks, the read-back and automations need the committed row, so
+ * they run after the commit; their failure never un-does the conversion.
  */
 export async function createIssueFromActionItem(
   ctx: Ctx,
@@ -587,6 +691,7 @@ export async function createIssueFromActionItem(
   input: { meetingId: string; actionItemId: string },
 ): Promise<MeetingDetailView> {
   const { meeting, projectKey } = await meetingById(ctx, workspaceId, input.meetingId);
+  const staged: { issue?: StagedIssue } = {};
   await db.transaction(async (tx) => {
     const [item] = await tx
       .select()
@@ -594,10 +699,18 @@ export async function createIssueFromActionItem(
       .where(and(eq(meetingActionItems.id, input.actionItemId), eq(meetingActionItems.meetingId, meeting.id)))
       .limit(1)
       .for("update");
-    if (!item) throw new NotFoundError("Action item not found");
+    if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
     if (item.issueId) return;
-    const created = await create(ctx, workspaceId, { projectKey, title: item.label });
-    await tx.update(meetingActionItems).set({ issueId: created.id }).where(eq(meetingActionItems.id, item.id));
+    staged.issue = await createWithin(tx, ctx, workspaceId, { projectKey, title: item.label });
+    await tx.update(meetingActionItems).set({ issueId: staged.issue.id }).where(eq(meetingActionItems.id, item.id));
   });
+  if (staged.issue) {
+    try {
+      await finishCreate(ctx, workspaceId, staged.issue);
+    } catch (error) {
+      // The issue exists and is linked; a failing automation must not make the conversion look failed.
+      logger.warn({ err: error, meetingId: meeting.id }, "meetings: post-create steps failed after conversion");
+    }
+  }
   return getMeeting(ctx, workspaceId, meeting.id);
 }

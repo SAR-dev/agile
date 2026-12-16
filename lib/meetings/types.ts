@@ -35,3 +35,12 @@ export type MeetingDetailView = MeetingListItemView & {
   createdBy: { id: string; name: string };
   updatedAt: string;
 };
+
+/** Which side of "today" a meeting list page covers. */
+export type MeetingScope = "upcoming" | "past";
+
+/** One page of the meeting list; `nextCursor` is null on the last page. */
+export type MeetingListPage = { items: MeetingListItemView[]; nextCursor: string | null };
+
+/** `updateMeeting` result: `agendaSynced` is false when the agenda page could not be brought in step with a rename/reschedule. */
+export type MeetingUpdateResult = MeetingDetailView & { agendaSynced: boolean };

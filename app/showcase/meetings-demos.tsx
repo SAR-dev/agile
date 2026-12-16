@@ -51,6 +51,30 @@ const INITIAL_MEETINGS: Meeting[] = [
   },
 ];
 
+/** Older meetings the list's "Load more" brings in (the real list pages 25 at a time from a cursor). */
+const OLDER_MEETINGS: Meeting[] = [
+  {
+    id: "m0a",
+    title: "Retro",
+    dateLabel: "2026-12-05 · 16:00",
+    attendees: ["Ana Novak", "Kenji Tanaka"],
+    agendaTitle: "Sprint 23 retro",
+    agenda: ["What went well", "What to change"],
+    outcomes: [],
+    actionItems: [],
+  },
+  {
+    id: "m0b",
+    title: "Backlog grooming",
+    dateLabel: "2026-12-01 · 11:00",
+    attendees: ["Rafi Sayed", "Ana Novak"],
+    agendaTitle: "Backlog grooming",
+    agenda: ["Re-rank the top ten"],
+    outcomes: [],
+    actionItems: [],
+  },
+];
+
 /** One action item: a one-click "Create issue" until it has been created, then the new issue chip. */
 function ActionItemRow({ item, onCreate }: { item: ActionItem; onCreate: (id: string) => void }) {
   const t = useTranslations("showcase.wikiExtra");
@@ -130,6 +154,7 @@ export function MeetingsShowcase() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState("");
   const [newDate, setNewDate] = React.useState("");
+  const [olderLoaded, setOlderLoaded] = React.useState(false);
   const nextNumber = React.useRef(107);
 
   const selected = meetings.find((m) => m.id === selectedId) ?? meetings[0];
@@ -195,6 +220,21 @@ export function MeetingsShowcase() {
             </li>
           ))}
         </ul>
+        {olderLoaded ? null : (
+          <div className="flex justify-center">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setMeetings((current) => [...current, ...OLDER_MEETINGS]);
+                setOlderLoaded(true);
+              }}
+            >
+              {t("meetingsLoadMore")}
+            </Button>
+          </div>
+        )}
         {selected ? <MeetingDetail meeting={selected} onCreateActionItem={createActionItem} /> : null}
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogContent data-slot="meeting-create-dialog">

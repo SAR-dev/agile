@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { listIssues } from "@/lib/issues/read-model";
@@ -14,6 +15,8 @@ import {
 } from "@/lib/meetings/service";
 import type { Ctx, ProjectRole } from "@/lib/permissions/can";
 import { createSpace } from "@/lib/wiki/spaces";
+import en from "@/messages/en.json";
+import ja from "@/messages/ja.json";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createProject, createUser, createWorkspace } from "../factories/workspaces";
 
@@ -51,6 +54,13 @@ async function setup() {
 
 type S = Awaited<ReturnType<typeof setup>>;
 
+/** A "today" before every fixture date: the whole project lands in the upcoming list, in one page. */
+const LONG_AGO = "2000-01-01";
+
+async function listAll(ctx: Ctx, workspaceId: string, projectKey = "ENG") {
+  return (await listMeetings(ctx, workspaceId, projectKey, { scope: "upcoming", today: LONG_AGO, limit: 100 })).items;
+}
+
 async function docSpace(s: S) {
   return createSpace(s.ownerCtx, s.workspace.id, { key: "DOCS", name: "Docs" });
 }
@@ -79,7 +89,7 @@ describe("meetings", () => {
     expect(meeting.agenda).toMatchObject({ spaceKey: "DOCS", title: "Sprint planning", canEdit: true });
     expect(meeting.attendees).toEqual([{ id: s.member.id, name: "Member" }]);
 
-    const listed = await listMeetings(s.memberCtx, s.workspace.id, "ENG");
+    const listed = await listAll(s.memberCtx, s.workspace.id);
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject({ id: meeting.id, meetingDate: "2026-12-16", actionItemCount: 0 });
   });
@@ -159,7 +169,7 @@ describe("meetings", () => {
       systemRole: "user",
     };
     await expect(getMeeting(outsiderCtx, s.workspace.id, meeting.id)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(listMeetings(outsiderCtx, s.workspace.id, "ENG")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(listAll(outsiderCtx, s.workspace.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("requires space edit access to create, and hides agendas the caller cannot view", async () => {
@@ -193,7 +203,7 @@ describe("meetings", () => {
     expect(seenByMember.title).toBe("Secret planning");
     expect(seenByMember.agenda).toBeNull();
     expect(seenByMember.agendaState).toBe("restricted");
-    const listed = await listMeetings(s.memberCtx, s.workspace.id, "ENG");
+    const listed = await listAll(s.memberCtx, s.workspace.id);
     expect(listed[0]?.agenda).toBeNull();
     expect(listed[0]?.agendaState).toBe("restricted");
   });
@@ -211,7 +221,7 @@ describe("meetings", () => {
         attendeeIds: [stranger.id],
       }),
     ).rejects.toBeInstanceOf(ValidationError);
-    expect(await listMeetings(s.ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+    expect(await listAll(s.ownerCtx, s.workspace.id)).toEqual([]);
     // Validation runs before any page is created: no orphan agenda pages.
     const { db } = await import("@/db/index");
     const { pages } = await import("@/db/schema/wiki");
@@ -333,7 +343,7 @@ describe("meetings", () => {
       .limit(1);
     const text = JSON.stringify(version?.contentJson);
     expect(text).toContain("議題");
-    expect(text).toContain("決定事項");
+    expect(text).toContain("メモ");
     expect(text).not.toContain("Agenda");
   });
   it("only resolves a meeting under its own project", async () => {
@@ -483,7 +493,7 @@ describe("meetings", () => {
     const { archivePage } = await import("@/lib/wiki/pages");
     await archivePage(s.ownerCtx, s.workspace.id, "DOCS", gone.agenda?.pageId ?? "");
 
-    const list = await listMeetings(s.memberCtx, s.workspace.id, "ENG");
+    const list = await listAll(s.memberCtx, s.workspace.id);
     expect(list.find((m) => m.id === live.id)?.agendaState).toBe("ok");
     expect(list.find((m) => m.id === live.id)?.agenda?.title).toBe("Sprint planning");
     expect(list.find((m) => m.id === gone.id)?.agendaState).toBe("missing");
@@ -507,5 +517,292 @@ describe("meetings", () => {
     }
     const after = await getMeeting(s.ownerCtx, s.workspace.id, meeting.id);
     expect(after.agendaState).toBe("ok");
+  });
+  describe("list pagination", () => {
+    async function seed(s: S) {
+      await docSpace(s);
+      const make = (title: string, meetingDate: string) =>
+        createMeeting(s.ownerCtx, s.workspace.id, { projectKey: "ENG", spaceKey: "DOCS", title, meetingDate, attendeeIds: [] });
+      // Created in this order, so the two 12-16 meetings tie on date and are told apart by creation time.
+      for (const [title, date] of [
+        ["Past 10", "2026-12-10"],
+        ["Past 12", "2026-12-12"],
+        ["Today A", "2026-12-16"],
+        ["Today B", "2026-12-16"],
+        ["Next 20", "2026-12-20"],
+        ["Next 25", "2026-12-25"],
+      ] as const) {
+        await make(title, date);
+      }
+      return make;
+    }
+    const TODAY = "2026-12-16";
+
+    it("splits upcoming and past in the database and orders each the right way round", async () => {
+      const s = await setup();
+      await seed(s);
+      const upcoming = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY });
+      const past = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "past", today: TODAY });
+      expect(upcoming.items.map((m) => m.title)).toEqual(["Today A", "Today B", "Next 20", "Next 25"]);
+      expect(past.items.map((m) => m.title)).toEqual(["Past 12", "Past 10"]);
+      expect(upcoming.nextCursor).toBeNull();
+      expect(past.nextCursor).toBeNull();
+    });
+
+    it("pages through ties across a page boundary without skipping or repeating a row", async () => {
+      const s = await setup();
+      const make = await seed(s);
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      let pages = 0;
+      do {
+        const page: Awaited<ReturnType<typeof listMeetings>> = await listMeetings(s.memberCtx, s.workspace.id, "ENG", {
+          scope: "upcoming",
+          today: TODAY,
+          limit: 1,
+          cursor,
+        });
+        seen.push(...page.items.map((m) => m.title));
+        cursor = page.nextCursor;
+        pages += 1;
+        // A meeting added mid-walk, behind the cursor's position in date order, never shifts later pages.
+        if (pages === 1) await make("Added later", "2026-12-18");
+      } while (cursor && pages < 10);
+      expect(seen).toEqual(["Today A", "Today B", "Added later", "Next 20", "Next 25"]);
+      expect(new Set(seen).size).toBe(seen.length);
+    });
+
+    it("pages the past list newest first", async () => {
+      const s = await setup();
+      await seed(s);
+      const first = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "past", today: TODAY, limit: 1 });
+      expect(first.items.map((m) => m.title)).toEqual(["Past 12"]);
+      expect(first.nextCursor).not.toBeNull();
+      const second = await listMeetings(s.memberCtx, s.workspace.id, "ENG", {
+        scope: "past",
+        today: TODAY,
+        limit: 1,
+        cursor: first.nextCursor,
+      });
+      expect(second.items.map((m) => m.title)).toEqual(["Past 10"]);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it("rejects malformed cursors and cursors issued for the other list", async () => {
+      const s = await setup();
+      await seed(s);
+      await expect(
+        listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, cursor: "not-a-cursor" }),
+      ).rejects.toBeInstanceOf(ValidationError);
+      const upcoming = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, limit: 1 });
+      await expect(
+        listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "past", today: TODAY, cursor: upcoming.nextCursor }),
+      ).rejects.toMatchObject({ key: "invalidCursor" });
+    });
+
+    it("keeps the split the first page used even if the day rolls over between pages", async () => {
+      const s = await setup();
+      await seed(s);
+      const first = await listMeetings(s.memberCtx, s.workspace.id, "ENG", { scope: "upcoming", today: TODAY, limit: 2 });
+      // A later request says it is already the 21st; the cursor still pins the 16th.
+      const second = await listMeetings(s.memberCtx, s.workspace.id, "ENG", {
+        scope: "upcoming",
+        today: "2026-12-21",
+        limit: 2,
+        cursor: first.nextCursor,
+      });
+      expect(second.items.map((m) => m.title)).toEqual(["Next 20", "Next 25"]);
+    });
+  });
+
+  it("creates the issue and stamps the item in one transaction: a failed stamp leaves no issue behind", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const item = (await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "Atomic item" })).actionItems[0];
+    if (!item) throw new Error("action item missing");
+    const { db } = await import("@/db/index");
+
+    const before = (await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length;
+    await db.execute(sql`
+      CREATE FUNCTION meetings_test_fail_stamp() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'stamp failed'; END;
+      $$ LANGUAGE plpgsql`);
+    await db.execute(sql`
+      CREATE TRIGGER meetings_test_fail_stamp BEFORE UPDATE ON meeting_action_items
+      FOR EACH ROW EXECUTE FUNCTION meetings_test_fail_stamp()`);
+    try {
+      await expect(
+        createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
+      ).rejects.toThrow();
+    } finally {
+      await db.execute(sql`DROP TRIGGER meetings_test_fail_stamp ON meeting_action_items`);
+      await db.execute(sql`DROP FUNCTION meetings_test_fail_stamp()`);
+    }
+    // Nothing was created, nothing was linked, and the item still reads as open.
+    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before);
+    expect((await getMeeting(s.ownerCtx, s.workspace.id, meeting.id)).actionItems[0]?.issue).toBeNull();
+
+    // The retry creates exactly one issue (no duplicate from the failed attempt).
+    const retried = await createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id });
+    expect(retried.actionItems[0]?.issue?.title).toBe("Atomic item");
+    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
+  });
+
+  it("throws catalog keys (with English fallback text) so the UI can localize every service error", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const item = (await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "Item" })).actionItems[0];
+    if (!item) throw new Error("action item missing");
+
+    const missing = await getMeeting(s.ownerCtx, s.workspace.id, crypto.randomUUID()).catch((e: unknown) => e);
+    expect(missing).toBeInstanceOf(NotFoundError);
+    expect(missing).toMatchObject({ key: "meetings.notFound", message: en.errors.meetings.notFound });
+
+    const stale = await updateMeeting(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      outcomes: "x",
+      expectedUpdatedAt: "2000-01-01T00:00:00.000Z",
+    }).catch((e: unknown) => e);
+    expect(stale).toBeInstanceOf(ConflictError);
+    expect(stale).toMatchObject({ key: "meetings.conflict" });
+
+    const stranger = await createUser();
+    const badAttendees = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, attendeeIds: [stranger.id] }).catch(
+      (e: unknown) => e,
+    );
+    expect(badAttendees).toMatchObject({ key: "meetings.attendeesInvalid" });
+
+    const noItem = await deleteActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: crypto.randomUUID() }).catch(
+      (e: unknown) => e,
+    );
+    expect(noItem).toMatchObject({ key: "meetings.actionItemNotFound" });
+
+    await createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id });
+    const converted = await updateActionItem(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      actionItemId: item.id,
+      label: "Other",
+    }).catch((e: unknown) => e);
+    expect(converted).toMatchObject({ key: "meetings.actionItemConverted" });
+
+    const exists = await recreateAgendaPage(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, spaceKey: "DOCS" }).catch(
+      (e: unknown) => e,
+    );
+    expect(exists).toMatchObject({ key: "meetings.agendaExists" });
+  });
+
+  it("has an English and a Japanese message for every meetings error key", () => {
+    const keys = Object.keys(en.errors.meetings);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(Object.keys(ja.errors.meetings).sort()).toEqual([...keys].sort());
+    for (const key of keys) {
+      expect(ja.errors.meetings[key as keyof typeof ja.errors.meetings]).not.toBe("");
+      expect(ja.errors.meetings[key as keyof typeof ja.errors.meetings]).not.toBe(
+        en.errors.meetings[key as keyof typeof en.errors.meetings],
+      );
+    }
+  });
+
+  it("keeps a committed meeting and its agenda page when the read-back after create fails", async () => {
+    const s = await setup();
+    await docSpace(s);
+    await expect(
+      createMeeting(
+        s.ownerCtx,
+        s.workspace.id,
+        { projectKey: "ENG", spaceKey: "DOCS", title: "Read-back fails", meetingDate: "2026-12-16", attendeeIds: [s.member.id] },
+        "en",
+        {
+          readBack: async () => {
+            throw new Error("read-back failed");
+          },
+        },
+      ),
+    ).rejects.toThrow("read-back failed");
+
+    // The meeting is there, still points at a live agenda page, and still has its attendees.
+    const [created] = await listAll(s.ownerCtx, s.workspace.id);
+    expect(created).toMatchObject({ title: "Read-back fails", agendaState: "ok" });
+    expect(created?.attendees.map((a) => a.id)).toEqual([s.member.id]);
+    const { db } = await import("@/db/index");
+    const { pages } = await import("@/db/schema/wiki");
+    const rows = await db.select({ archivedAt: pages.archivedAt }).from(pages);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.archivedAt).toBeNull();
+  });
+
+  it("tells the caller when the agenda page could not follow a rename", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+
+    // Editors of the page: in step.
+    const synced = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, title: "Renamed by owner" });
+    expect(synced.agendaSynced).toBe(true);
+
+    // A member who can edit issues but only view the space: the meeting renames, the page cannot.
+    const { db } = await import("@/db/index");
+    const { spaces } = await import("@/db/schema/wiki");
+    const { eq } = await import("drizzle-orm");
+    await db.update(spaces).set({ defaultAccess: "view" }).where(eq(spaces.key, "DOCS"));
+    const blocked = await updateMeeting(s.memberCtx, s.workspace.id, { meetingId: meeting.id, title: "Renamed by member" });
+    expect(blocked.title).toBe("Renamed by member");
+    expect(blocked.agenda?.title).toBe("Renamed by owner");
+    expect(blocked.agendaSynced).toBe(false);
+
+    // Edits that do not touch the title or date have nothing to sync.
+    const outcomesOnly = await updateMeeting(s.memberCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "Done" });
+    expect(outcomesOnly.agendaSynced).toBe(true);
+  });
+
+  it("treats an edited date paragraph as left alone, not as a sync failure", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const pageId = meeting.agenda?.pageId;
+    if (!pageId) throw new Error("agenda missing");
+    const { db } = await import("@/db/index");
+    const { pageVersions } = await import("@/db/schema/wiki");
+    const { eq } = await import("drizzle-orm");
+    await db
+      .update(pageVersions)
+      .set({ contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hand-written intro" }] }] } })
+      .where(eq(pageVersions.pageId, pageId));
+    const moved = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, meetingDate: "2026-12-30" });
+    expect(moved.meetingDate).toBe("2026-12-30");
+    expect(moved.agendaSynced).toBe(true);
+  });
+
+  it("keeps outcomes out of the agenda skeleton: the meeting field is the only place they live", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const pageId = meeting.agenda?.pageId;
+    if (!pageId) throw new Error("agenda missing");
+    const { db } = await import("@/db/index");
+    const { pageVersions } = await import("@/db/schema/wiki");
+    const { eq } = await import("drizzle-orm");
+    const [version] = await db.select({ contentJson: pageVersions.contentJson }).from(pageVersions).where(eq(pageVersions.pageId, pageId));
+    const text = JSON.stringify(version?.contentJson);
+    expect(text).toContain("Agenda");
+    expect(text).toContain("Notes");
+    expect(text).not.toContain("Outcomes");
+  });
+
+  it("pins who may change a meeting: any project editor, never a viewer", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    // The owner created it; a plain member (not the creator) may still reschedule and edit.
+    const moved = await updateMeeting(s.memberCtx, s.workspace.id, { meetingId: meeting.id, meetingDate: "2026-12-19", outcomes: "ok" });
+    expect(moved).toMatchObject({ meetingDate: "2026-12-19", outcomes: "ok" });
+    await expect(updateMeeting(s.viewerCtx, s.workspace.id, { meetingId: meeting.id, title: "Nope" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(recreateAgendaPage(s.viewerCtx, s.workspace.id, { meetingId: meeting.id, spaceKey: "DOCS" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 });

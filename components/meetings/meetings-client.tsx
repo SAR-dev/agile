@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { createMeetingAction } from "@/app/actions/meetings";
+import { createMeetingAction, listMeetingsAction } from "@/app/actions/meetings";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,23 +13,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { formatDate, todayISO } from "@/lib/format/date";
-import type { MeetingListItemView } from "@/lib/meetings/types";
+import type { MeetingListPage, MeetingScope } from "@/lib/meetings/types";
 
 type Props = {
   ws: string;
   workspaceId: string;
   projectKey: string;
-  meetings: MeetingListItemView[];
+  /** First page of each list; "Load more" fetches the rest from the cursor. */
+  upcoming: MeetingListPage;
+  past: MeetingListPage;
   /** Spaces the viewer can create pages in (for the agenda page). */
   spaces: { key: string; name: string }[];
   members: { id: string; name: string }[];
   canCreate: boolean;
-  /** Viewer's today (ISO date) for the upcoming/past split. */
-  todayIso: string;
 };
 
 /** Meeting list for one project, with the create dialog (agenda page auto-created in the chosen space). */
-export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, members, canCreate, todayIso }: Props) {
+export function MeetingsClient({
+  ws,
+  workspaceId,
+  projectKey,
+  upcoming: firstUpcoming,
+  past: firstPast,
+  spaces,
+  members,
+  canCreate,
+}: Props) {
   const t = useTranslations("meetings");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -40,6 +49,38 @@ export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, 
   const [spaceKey, setSpaceKey] = React.useState(spaces[0]?.key ?? "");
   const [attendeeIds, setAttendeeIds] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
+  const [lists, setLists] = React.useState({ upcoming: firstUpcoming, past: firstPast });
+  const [loadingScope, setLoadingScope] = React.useState<MeetingScope | null>(null);
+
+  // A server refresh (for example after creating a meeting) brings new first pages.
+  React.useEffect(() => {
+    setLists({ upcoming: firstUpcoming, past: firstPast });
+  }, [firstUpcoming, firstPast]);
+
+  const loadMore = async (scope: MeetingScope) => {
+    const cursor = lists[scope].nextCursor;
+    if (loadingScope || !cursor) return;
+    setLoadingScope(scope);
+    try {
+      const result = await listMeetingsAction({ workspaceId, projectKey, scope, cursor });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      const page = result.data;
+      setLists((prev) => {
+        const known = new Set(prev[scope].items.map((m) => m.id));
+        return {
+          ...prev,
+          [scope]: { items: [...prev[scope].items, ...page.items.filter((m) => !known.has(m.id))], nextCursor: page.nextCursor },
+        };
+      });
+    } catch {
+      toast.error(t("loadMoreFailed"));
+    } finally {
+      setLoadingScope(null);
+    }
+  };
 
   React.useEffect(() => {
     if (open && !spaceKey) setSpaceKey(spaces[0]?.key ?? "");
@@ -68,13 +109,9 @@ export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, 
     }
   };
 
-  const upcoming = meetings
-    .filter((m) => m.meetingDate >= todayIso)
-    .sort((a, b) => a.meetingDate.localeCompare(b.meetingDate) || b.title.localeCompare(a.title));
-  const past = meetings.filter((m) => m.meetingDate < todayIso).sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
-
-  const renderSection = (label: string, items: MeetingListItemView[]) =>
-    items.length === 0 ? null : (
+  const renderSection = (scope: MeetingScope, label: string) => {
+    const { items, nextCursor } = lists[scope];
+    return items.length === 0 ? null : (
       <section key={label} aria-label={label} className="flex flex-col gap-2">
         <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</h3>
         <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
@@ -103,8 +140,23 @@ export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, 
             </li>
           ))}
         </ul>
+        {nextCursor ? (
+          <div className="flex justify-center">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={loadingScope !== null}
+              aria-busy={loadingScope === scope || undefined}
+              onClick={() => void loadMore(scope)}
+            >
+              {t("loadMore")}
+            </Button>
+          </div>
+        ) : null}
       </section>
     );
+  };
 
   return (
     <div className="flex flex-col gap-3" data-slot="meetings-list-page">
@@ -117,12 +169,12 @@ export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, 
           </Button>
         ) : null}
       </div>
-      {meetings.length === 0 ? (
+      {lists.upcoming.items.length === 0 && lists.past.items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
         <>
-          {renderSection(t("upcoming"), upcoming)}
-          {renderSection(t("past"), past)}
+          {renderSection("upcoming", t("upcoming"))}
+          {renderSection("past", t("past"))}
         </>
       )}
 

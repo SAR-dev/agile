@@ -67,7 +67,11 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
   const hasUnsaved = outcomesDirty || meetingDirty;
   React.useEffect(() => {
     if (!hasUnsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      // Older engines only prompt when returnValue is assigned.
+      event.returnValue = "";
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [hasUnsaved]);
@@ -122,6 +126,8 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
       }
       setMarker(result.data.updatedAt);
       toast.success(t("meetingUpdated"));
+      // The meeting saved, but the agenda page could not follow the rename/reschedule: say so.
+      if (!result.data.agendaSynced) toast.warning(t("agendaNotSynced"));
       router.refresh();
     } catch {
       toast.error(t("saveFailed"));
