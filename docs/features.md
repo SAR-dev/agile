@@ -64,6 +64,8 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
 - **Roadmap** — interactive Gantt timeline over releases, epics and dated
   issues (start dates, dependency arrows, drag/resize to reschedule with
   successor shifting), plus epic child progress.
+- **Calendar** — project month view of issues by start/due date with
+  category filter; undated issues are not shown.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human
   accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).

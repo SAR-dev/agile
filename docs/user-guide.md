@@ -80,7 +80,7 @@ Dashboard), Projects, Wiki, Notifications, Search and Settings, plus your
 avatar at the bottom (account). Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area: Home, Dashboard and Projects for the workspace; Board,
-Backlog, Issues, Triage, Epics, Sprints, Roadmap, Baselines and Settings inside a
+Backlog, Issues, Triage, Epics, Sprints, Roadmap, Calendar, Baselines and Settings inside a
 project; All spaces and the current space in the wiki; the settings, account
 and admin pages in those areas. Starred projects and spaces appear under it
 (and as tabs on phones), and the entry for the page you are on is highlighted.
@@ -237,9 +237,14 @@ Workspaces and projects adapt without code changes:
   archived) and start/release dates; a component is a sub-area of the product
   with an optional lead. Assign them to issues from the fields column — they
   show as columns, filter chips and grouping on the issues list.
-- **Roadmap** (project sidebar): release bars plotted from start to release
-  date with a today marker, issue counts per release, and epic progress
-  (children done). It is read-only; edit releases in project settings.
+- **Roadmap** (project sidebar): an interactive timeline of releases, epics
+  and dated issues with dependency arrows and a today marker. Drag a bar (or
+  its edges, or use the arrow keys) to reschedule it — successors that would
+  start before their blocker ends shift with it, after a confirmation preview.
+  Epic progress (children done) is listed below.
+- **Calendar** (project sidebar): the same dated issues on a month grid by
+  start/due date, with a status filter. Undated issues are not shown; click a
+  chip to open the issue.
 - **Dashboard** (workspace sidebar): your open assigned issues, active sprint
   progress per project, recent activity across the workspace, and your saved
   views (including ones teammates shared).
