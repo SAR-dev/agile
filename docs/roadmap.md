@@ -75,7 +75,7 @@ The toolbar, bubble menu, `/` menu, image paste and drop, and draw.io already ex
 
 | Feature        | Priority | Effort | Shape                                                                                                                                            |
 | -------------- | -------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Avatar upload  | P2       | S      | Upload a picture, circle-crop it (zoom and pan inside a round mask with a live preview), then replace or remove it (PNG/JPEG/WebP); stored as an attachment and shown wherever `UserAvatar` renders, with the initials fallback when none is set. |
+| Avatar upload  | P2       | S      | Upload a picture, circle-crop it, then replace or remove it (PNG/JPEG/WebP); stored as an attachment and shown wherever `UserAvatar` renders, with the initials fallback when none is set. |
 
 ## UI components: `/showcase` first
 
