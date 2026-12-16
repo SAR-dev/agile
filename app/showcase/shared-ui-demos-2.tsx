@@ -357,7 +357,9 @@ export default function SharedUiShowcase2() {
                 />
               </div>
               <AlertDialogFooter>
-                <AlertDialogCancel>{blockedVariant === "refused" ? tc("close") : tc("cancel")}</AlertDialogCancel>
+                <AlertDialogCancel onClick={() => setBlockedVariant(null)}>
+                  {blockedVariant === "refused" ? tc("close") : tc("cancel")}
+                </AlertDialogCancel>
                 {blockedVariant === "override" ? (
                   <AlertDialogAction
                     onClick={() => {

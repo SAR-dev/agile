@@ -59,7 +59,15 @@ export const createIssueSchema = scope.extend({ projectKey: projectKeySchema }).
   }).shape,
 );
 
-export const updateIssueSchema = keyScope.extend(issueFields.partial().shape);
+export const updateIssueSchema = keyScope.extend(issueFields.partial().shape).extend({
+  /**
+   * Hand-confirm a move to a Done-category status past open blockers
+   * (enforced blocking). Honoured only for callers who pass
+   * `issue:overrideBlocked` (project leads / workspace owners); ignored
+   * when there are no open blockers.
+   */
+  confirmBlocked: z.boolean().optional(),
+});
 
 export const createIssueOptionsSchema = scope.extend({
   projectKey: projectKeySchema.nullable().optional(),
@@ -83,7 +91,11 @@ export const bulkUpdateIssuesSchema = z.object({
   }),
 });
 
-export const setStatusSchema = keyScope.extend({ status: issueFields.shape.status });
+export const setStatusSchema = keyScope.extend({
+  status: issueFields.shape.status,
+  /** Same hand-confirm override as `updateIssueSchema.confirmBlocked`. */
+  confirmBlocked: z.boolean().optional(),
+});
 export const moveIssueSchema = keyScope.extend({ targetProjectKey: projectKeySchema });
 export const createBaselineSchema = scope.extend({
   projectKey: projectKeySchema,

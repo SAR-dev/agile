@@ -6,6 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { setIssueStatusAction, setIssueWatcherAction, updateIssueAction } from "@/app/actions/issues";
 import { createLabelAction } from "@/app/actions/projects";
+import { type BlockedTransitionBlocker, BlockedTransitionDialog } from "@/components/issues/blocked-transition-dialog";
 import { CustomFieldInput } from "@/components/issues/custom-field-input";
 import { FieldRow } from "@/components/issues/field-row";
 import { useIssueRefresh } from "@/components/issues/issue-refresh";
@@ -46,6 +47,8 @@ type Props = {
   parents: ParentOption[];
   /** Under the title on narrow screens: only the three fields people reach for most. */
   compact?: boolean;
+  /** May hand-confirm a Done move past open blockers (enforced blocking). */
+  canOverrideBlocked: boolean;
 };
 
 /** Right-hand editable field column shared by the full issue page and panel. */
@@ -62,6 +65,7 @@ export function IssueFieldsClient({
   labels,
   parents,
   compact,
+  canOverrideBlocked,
 }: Props) {
   const refresh = useIssueRefresh();
   const t = useTranslations("issues");
@@ -171,6 +175,74 @@ export function IssueFieldsClient({
   const changeCustom = (fieldId: string, value: unknown) =>
     runField(`custom:${fieldId}`, value, () => updateIssueAction({ workspaceId, key, customFields: { [fieldId]: value } }));
 
+  // Status writes go through setIssueStatusAction; a Done move refused for
+  // open blockers (enforced blocking) opens the override dialog instead of
+  // toasting, after rolling the optimistic pick back.
+  const [blockedTarget, setBlockedTarget] = React.useState<string | null>(null);
+  const [blockedBusy, setBlockedBusy] = React.useState(false);
+  const openBlockers: BlockedTransitionBlocker[] = issue.linked
+    .filter((link) => link.type === "is blocked by" && link.issue.category !== "done")
+    .map((link) => ({
+      projectKey: link.issue.projectKey,
+      number: link.issue.number,
+      title: link.issue.title,
+      statusName: link.issue.statusName,
+      category: link.issue.category,
+    }));
+
+  const changeStatus = async (value: string, confirmBlocked = false): Promise<boolean> => {
+    if (pendingFields.has("status")) return false;
+    setOverrides((current) => ({ ...current, status: value }));
+    markPending("status");
+    try {
+      const result = await setIssueStatusAction({
+        workspaceId,
+        key,
+        status: value,
+        ...(confirmBlocked ? { confirmBlocked: true } : {}),
+      });
+      if (!result.ok) {
+        rollback("status");
+        if (!confirmBlocked && result.error.fields?.status === "blocked_by_open_issues") {
+          setBlockedTarget(value);
+          return false;
+        }
+        toast.error(result.error.message ?? terr("unexpected"));
+        return false;
+      }
+      refresh();
+      return true;
+    } catch {
+      rollback("status");
+      toast.error(terr("unexpected"));
+      return false;
+    } finally {
+      clearPending("status");
+    }
+  };
+
+  const confirmBlockedMove = async () => {
+    if (!blockedTarget || blockedBusy) return;
+    setBlockedBusy(true);
+    const ok = await changeStatus(blockedTarget, true);
+    setBlockedBusy(false);
+    setBlockedTarget(null);
+    if (ok) toast.success(t("statusUpdated"));
+  };
+
+  const blockedDialog = (
+    <BlockedTransitionDialog
+      open={blockedTarget !== null}
+      onOpenChange={(open) => {
+        if (!open && !blockedBusy) setBlockedTarget(null);
+      }}
+      blockers={openBlockers}
+      canOverride={canOverrideBlocked}
+      busy={blockedBusy}
+      onConfirm={() => void confirmBlockedMove()}
+    />
+  );
+
   /** Create a label from the picker; `label:manage` is enforced by the action. Returns false to keep the picker's query. */
   const createLabel = async (name: string, color: LabelColor): Promise<boolean> => {
     try {
@@ -191,11 +263,7 @@ export function IssueFieldsClient({
 
   const statusRow = (
     <FieldRow label={t("status")} busy={pendingFields.has("status")} disabled={pendingFields.has("status")}>
-      <StatusPicker
-        statuses={statuses}
-        value={pick("status", issue.status)}
-        onValueChange={(value) => runField("status", value, () => setIssueStatusAction({ workspaceId, key, status: value }))}
-      />
+      <StatusPicker statuses={statuses} value={pick("status", issue.status)} onValueChange={(value) => void changeStatus(value)} />
     </FieldRow>
   );
   const assigneeRow = (
@@ -218,6 +286,7 @@ export function IssueFieldsClient({
         {statusRow}
         {assigneeRow}
         {priorityRow}
+        {blockedDialog}
       </div>
     );
   }
@@ -345,6 +414,7 @@ export function IssueFieldsClient({
       <FieldRow label={t("resolvedField")} inset>
         <span className="text-xs text-muted-foreground">{issue.resolvedAt ? formatDate(issue.resolvedAt, locale) : "—"}</span>
       </FieldRow>
+      {blockedDialog}
     </aside>
   );
 }

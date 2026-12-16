@@ -36,6 +36,7 @@ type Props = {
   workspaceId: string;
   aiEnabled: boolean;
   canEditChecklist: boolean;
+  canOverrideBlocked: boolean;
   issue: IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
@@ -80,6 +81,7 @@ export function IssueView({
   workspaceId,
   aiEnabled,
   canEditChecklist,
+  canOverrideBlocked,
   issue,
   descriptionContent,
   attachments,
@@ -213,6 +215,7 @@ export function IssueView({
           sprints={sprints}
           labels={labels}
           parents={parents}
+          canOverrideBlocked={canOverrideBlocked}
           compact
         />
       </div>
@@ -285,6 +288,7 @@ export function IssueView({
           sprints={sprints}
           labels={labels}
           parents={parents}
+          canOverrideBlocked={canOverrideBlocked}
         />
       </div>
       {descImageItems.length > 0 ? (

@@ -31,8 +31,15 @@ const issueBodyFields = {
 };
 
 export const createIssueBodySchema = z.object(issueBodyFields).partial().extend({ title: issueBodyFields.title });
-export const updateIssueBodySchema = z.object(issueBodyFields).partial();
-export const setStatusBodySchema = z.object({ status: z.string().min(1).max(64) });
+export const updateIssueBodySchema = z.object(issueBodyFields).partial().extend({
+  /** Hand-confirm a Done move past open blockers; project leads/owners only (enforced blocking). */
+  confirmBlocked: z.boolean().optional(),
+});
+export const setStatusBodySchema = z.object({
+  status: z.string().min(1).max(64),
+  /** Hand-confirm a Done move past open blockers; project leads/owners only (enforced blocking). */
+  confirmBlocked: z.boolean().optional(),
+});
 
 export const createProjectBodySchema = z.object({
   key: projectKeySchema,

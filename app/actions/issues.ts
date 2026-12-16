@@ -217,7 +217,7 @@ export async function setIssueStatusAction(input: unknown): Promise<ActionResult
     const data = setStatusSchema.parse(input);
     const ctx = await requireCtx();
     assertCan(ctx, "issue:view", { workspaceId: data.workspaceId });
-    const updated = await setStatus(ctx, data.workspaceId, data.key, data.status);
+    const updated = await setStatus(ctx, data.workspaceId, data.key, data.status, { confirmBlocked: data.confirmBlocked });
     refreshWorkspacePages();
     return updated;
   });
