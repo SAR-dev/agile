@@ -1,13 +1,17 @@
 import {
   Bell,
   Braces,
+  CalendarDays,
   Container as ContainerIcon,
   DatabaseBackup,
-  Gauge,
+  GitCompare,
+  Hash,
   Inbox,
   KanbanSquare,
   KeyRound,
   Languages,
+  ListChecks,
+  ListFilter,
   ListTodo,
   Plug,
   Search,
@@ -26,18 +30,22 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
 import {
+  BaselinesChipGraphic,
   BoardGraphic,
   BurndownGraphic,
+  CalendarChipGraphic,
   ConfigureChipGraphic,
+  FieldsChipGraphic,
+  FiltersChipGraphic,
   IssuesChipGraphic,
   NotificationsChipGraphic,
   PlanPreview,
   PlatformPreview,
-  ReportsChipGraphic,
   SearchGraphic,
   SprintGraphic,
   StackPreview,
   TriageGraphic,
+  WorklogsChipGraphic,
 } from "./lazy-graphics";
 import { RUN_LINES } from "./run-commands";
 
@@ -69,7 +77,20 @@ export function SectionHeading({
 
 type IconComponent = React.ComponentType<{ className?: string }>;
 
-type FeatureKey = "board" | "backlog" | "burndown" | "triage" | "search" | "issues" | "notifications" | "reports" | "configure";
+type FeatureKey =
+  | "board"
+  | "backlog"
+  | "burndown"
+  | "triage"
+  | "search"
+  | "issues"
+  | "notifications"
+  | "filters"
+  | "configure"
+  | "fields"
+  | "calendar"
+  | "worklogs"
+  | "baselines";
 
 /** Bento cards: a large sketch of the real product above a short title and one line. Widths are columns of a 6-column grid. */
 const FEATURED_FEATURES: { icon: IconComponent; key: FeatureKey; graphic: React.ComponentType; className: string }[] = [
@@ -82,10 +103,14 @@ const FEATURED_FEATURES: { icon: IconComponent; key: FeatureKey; graphic: React.
 
 /** Chips: a tiny graphic and a short title. The one-line description stays available to assistive tech. */
 const FEATURE_CHIPS: { icon: IconComponent; key: FeatureKey; graphic: React.ComponentType }[] = [
-  { icon: Timer, key: "issues", graphic: IssuesChipGraphic },
+  { icon: ListChecks, key: "issues", graphic: IssuesChipGraphic },
   { icon: Bell, key: "notifications", graphic: NotificationsChipGraphic },
   { icon: SlidersHorizontal, key: "configure", graphic: ConfigureChipGraphic },
-  { icon: Gauge, key: "reports", graphic: ReportsChipGraphic },
+  { icon: ListFilter, key: "filters", graphic: FiltersChipGraphic },
+  { icon: Hash, key: "fields", graphic: FieldsChipGraphic },
+  { icon: CalendarDays, key: "calendar", graphic: CalendarChipGraphic },
+  { icon: Timer, key: "worklogs", graphic: WorklogsChipGraphic },
+  { icon: GitCompare, key: "baselines", graphic: BaselinesChipGraphic },
 ];
 
 const GLANCE: { icon: IconComponent; key: "docker" | "languages" | "ai" }[] = [
@@ -229,7 +254,7 @@ export function Platform() {
 export function SelfHosting() {
   const t = useTranslations("landing");
   return (
-    <section id="self-hosting" aria-labelledby="self-hosting-title" className="scroll-mt-4 border-b border-border bg-muted">
+    <section id="self-hosting" aria-labelledby="self-hosting-title" className="scroll-mt-4 border-b border-border">
       <Container className="grid gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
         <div className="flex flex-col gap-6">
           <SectionHeading id="self-hosting-title" eyebrow={t("nav.selfHosting")} title={t("selfHosting.title")}>
@@ -260,7 +285,7 @@ export function SelfHosting() {
 export function RunLocally() {
   const t = useTranslations("landing");
   return (
-    <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border bg-muted">
+    <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border">
       <Container className="flex flex-col gap-6 py-12 md:py-16">
         <SectionHeading id="run-locally-title" eyebrow={t("runLocally.eyebrow")} title={t("runLocally.title")}>
           {t("runLocally.description")}

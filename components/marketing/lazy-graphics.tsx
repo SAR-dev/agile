@@ -10,6 +10,22 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 const loading = () => <Skeleton className="h-48 w-full rounded-lg border border-border" />;
 
+export const BaselinesChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.BaselinesChipGraphic), {
+  ssr: false,
+  loading,
+});
+export const CalendarChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.CalendarChipGraphic), {
+  ssr: false,
+  loading,
+});
+export const FieldsChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.FieldsChipGraphic), {
+  ssr: false,
+  loading,
+});
+export const WorklogsChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.WorklogsChipGraphic), {
+  ssr: false,
+  loading,
+});
 export const BoardGraphic = dynamic(() => import("./feature-graphics").then((m) => m.BoardGraphic), { ssr: false, loading });
 export const BurndownGraphic = dynamic(() => import("./feature-graphics").then((m) => m.BurndownGraphic), {
   ssr: false,
@@ -19,15 +35,15 @@ export const ConfigureChipGraphic = dynamic(() => import("./feature-graphics").t
   ssr: false,
   loading,
 });
+export const FiltersChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.FiltersChipGraphic), {
+  ssr: false,
+  loading,
+});
 export const IssuesChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.IssuesChipGraphic), {
   ssr: false,
   loading,
 });
 export const NotificationsChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.NotificationsChipGraphic), {
-  ssr: false,
-  loading,
-});
-export const ReportsChipGraphic = dynamic(() => import("./feature-graphics").then((m) => m.ReportsChipGraphic), {
   ssr: false,
   loading,
 });

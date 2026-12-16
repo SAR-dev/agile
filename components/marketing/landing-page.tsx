@@ -7,7 +7,7 @@ import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./hero-board";
-import { Ai, Brand, Migrate, Security, Wiki } from "./highlights";
+import { Ai, Brand, Guardrails, Meetings, Migrate, Security, Wiki } from "./highlights";
 import { PauseButton } from "./motion";
 import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
 
@@ -68,7 +68,6 @@ function SiteHeader() {
 
 function Hero() {
   const t = useTranslations("landing");
-  const ta = useTranslations("auth");
   return (
     <section aria-labelledby="hero-title" className="border-b border-border">
       <Container className="flex flex-col gap-10 py-12 md:py-20">
@@ -82,7 +81,7 @@ function Hero() {
           <p className="text-lg text-muted-foreground md:text-xl">{t("hero.description")}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button asChild>
-              <Link href="/login">{ta("signIn")}</Link>
+              <Link href="#run-locally">{t("hero.primaryCta")}</Link>
             </Button>
             <Button asChild variant="secondary">
               <Link href="#features">{t("hero.secondaryCta")}</Link>
@@ -114,6 +113,12 @@ function SiteFooter() {
         </span>
         <span className="flex items-center gap-4">
           <Link
+            href="/docs/docker"
+            className="rounded-md font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            {t("footer.docs")}
+          </Link>
+          <Link
             href="/showcase"
             className="rounded-md font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40"
           >
@@ -142,14 +147,16 @@ export function LandingPage() {
         <Features />
         <TryEditor />
         <Plan />
+        <Meetings />
+        <Guardrails />
         <Keyboard />
         <Wiki />
         <Ai />
         <Security />
+        <Platform />
         <Migrate />
         <SelfHosting />
         <Brand />
-        <Platform />
         <RunLocally />
       </main>
       <SiteFooter />
