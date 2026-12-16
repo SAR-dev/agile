@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AudioInsertButton } from "./audio-node";
 import { insertDiagramBlock } from "./diagram-node";
 import { insertSketchBlock } from "./sketch-node";
 import { setDiagramInsertLabel, setSketchInsertLabel } from "./slash-menu";
@@ -381,6 +382,7 @@ export function WikiToolbar({
             }}
           />
           <VideoInsertButton editor={editor} upload={onUploadImage} />
+          <AudioInsertButton editor={editor} upload={onUploadImage} />
         </>
       ) : null}
 

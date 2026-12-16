@@ -6,12 +6,14 @@ import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
 import { issueEvents as IE } from "@/db/schema/issues";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
-import { isUploadContext, type UploadContext } from "@/lib/images/context";
+import { isUploadContext, maxBytesForMimeType, type UploadContext } from "@/lib/images/context";
 import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimitsSafe, resolveContextPolicy } from "@/lib/images/policy";
 import { processImage } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchObject, fetchObjectStream, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
+import { getVideoPolicySafe, isVideoContext } from "@/lib/videos/policy";
+import { processVideo } from "@/lib/videos/process";
 import { extension, replaceExtension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
 import { assertQuotaFits, assertTargetFileCount, findOwned, formatMegabytes, resolveUploadTarget, toView, validateUpload } from "./shared";
@@ -44,7 +46,8 @@ export async function requestUpload(
   const target = await resolveUploadTarget(ctx, input);
   const uploadContext = resolveContext(target.kind, input.context);
   const limits = await getUploadLimitsSafe(uploadContext);
-  await validateUpload(input.filename, input.sizeBytes, target.workspaceId, db, limits.maxFileSizeBytes);
+  const maxBytes = maxBytesForMimeType(limits, input.mimeType);
+  await validateUpload(input.filename, input.sizeBytes, target.workspaceId, db, maxBytes);
 
   const segment = target.kind === "page" ? `pages/${target.pageId}` : target.issueId;
   const storageKey = `${target.workspaceId}/${segment}/${randomUUID()}-${sanitizeName(input.filename)}`;
@@ -52,7 +55,7 @@ export async function requestUpload(
   // creation per workspace so concurrent requests cannot oversubscribe it.
   const row = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${target.workspaceId}))`);
-    await validateUpload(input.filename, input.sizeBytes, target.workspaceId, tx, limits.maxFileSizeBytes);
+    await validateUpload(input.filename, input.sizeBytes, target.workspaceId, tx, maxBytes);
     if (uploadContext === "issue" || uploadContext === "wiki") {
       await assertTargetFileCount(tx, target, uploadContext, limits.maxFiles);
     }
@@ -93,14 +96,6 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   if (!head) throw new ValidationError("The file was not received; please try again");
   const context: UploadContext = isUploadContext(row.uploadContext) ? row.uploadContext : row.pageId ? "wiki" : "issue";
   const limits = await getUploadLimitsSafe(context);
-  if (head.contentLength > limits.maxFileSizeBytes) {
-    await deleteObject(row.storageKey);
-    await db.delete(A).where(eq(A.id, row.id));
-    throw new ValidationError(
-      { key: "fileTooLarge", values: { limit: formatMegabytes(limits.maxFileSizeBytes) } },
-      { sizeBytes: "tooLarge" },
-    );
-  }
 
   // Sniff the real content type from the first bytes and reject executables.
   const prefix = await fetchPrefix(row.storageKey);
@@ -112,6 +107,13 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   }
 
   const resolvedMime = sniffed?.mime ?? EXTENSION_MIME[extension(row.filename)] ?? row.mimeType;
+  // Checked against the sniffed type, not the declared one: a client must not pick a kind with a larger limit.
+  const maxBytes = maxBytesForMimeType(limits, resolvedMime);
+  if (head.contentLength > maxBytes) {
+    await deleteObject(row.storageKey);
+    await db.delete(A).where(eq(A.id, row.id));
+    throw new ValidationError({ key: "fileTooLarge", values: { limit: formatMegabytes(maxBytes) } }, { sizeBytes: "tooLarge" });
+  }
   const originalSizeBytes = head.contentLength;
 
   // Virus scan before any derived copy (processing/thumbnail) is produced.
@@ -180,6 +182,29 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
       finalSize = originalSizeBytes;
       finalFilename = row.filename;
       finalStorageKey = row.storageKey;
+    }
+  }
+
+  // Per-context video resize/compression (admin-configured; defaults off).
+  // The compressed result overwrites the uploaded object, so the original is
+  // never kept; failures keep the original instead of blocking the upload.
+  if (resolvedMime.startsWith("video/") && isVideoContext(context)) {
+    try {
+      const videoPolicy = await getVideoPolicySafe(context);
+      if (videoPolicy.runAt === "server") {
+        const source = sourceBytes ?? (await fetchObject(finalStorageKey));
+        const processed = await processVideo(source, resolvedMime, videoPolicy);
+        if (processed) {
+          await putObject(row.storageKey, processed.bytes, processed.mimeType);
+          finalStorageKey = row.storageKey;
+          finalMime = processed.mimeType;
+          finalSize = processed.bytes.length;
+          finalFilename = replaceExtension(row.filename, processed.extension);
+          sourceBytes = processed.bytes;
+        }
+      }
+    } catch (error) {
+      logger.warn({ err: error, attachmentId: row.id }, "video processing failed; storing original");
     }
   }
 

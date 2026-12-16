@@ -23,6 +23,12 @@ export const imagePresetSchema = z.enum(["off", "light", "balanced", "aggressive
 export const imageFormatSchema = z.enum(["keep", "webp", "avif", "jpeg"]);
 export const imagePngModeSchema = z.enum(["preserve", "convert"]);
 
+const uploadBytesSchema = z
+  .number()
+  .int()
+  .min(1024)
+  .max(1024 * 1024 * 1024);
+
 export const contextImagePolicySchema = z.object({
   /** Where processing runs. Phase 1 implements `server` (at confirm time); `browser`/`background` are recognised but act as off. */
   runAt: imageRunAtSchema.default("off"),
@@ -47,13 +53,12 @@ export const contextImagePolicySchema = z.object({
   /** Thumbnail width in pixels; 0 disables thumbnail generation. */
   thumbnailWidth: z.number().int().min(0).max(4096).default(640),
   thumbnailQuality: z.number().int().min(1).max(100).default(75),
-  /** Per-context upload limit (all files): largest accepted file in bytes; absent = context default. */
-  maxFileSizeBytes: z
-    .number()
-    .int()
-    .min(1024)
-    .max(1024 * 1024 * 1024)
-    .optional(),
+  /** Per-context upload limit for files without a kind limit (documents, archives, text): largest accepted file in bytes; absent = context default. */
+  maxFileSizeBytes: uploadBytesSchema.optional(),
+  /** Per-context limits for images, video and audio; absent = the general limit above. */
+  maxImageBytes: uploadBytesSchema.optional(),
+  maxVideoBytes: uploadBytesSchema.optional(),
+  maxAudioBytes: uploadBytesSchema.optional(),
   /** Per-context upload limit: max files per target (issue/comment/page); 0 = unlimited; absent = context default. */
   maxFiles: z.number().int().min(0).max(999).optional(),
 });

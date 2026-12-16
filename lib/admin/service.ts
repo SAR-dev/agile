@@ -32,6 +32,13 @@ import {
 import { processImage } from "@/lib/images/process";
 import { type Ctx, isSystemAdmin } from "@/lib/permissions/can";
 import { now } from "@/lib/time";
+import {
+  invalidateVideoPolicyCache,
+  getVideoSettings as readVideoSettings,
+  VIDEO_PROCESSING_KEY,
+  type VideoProcessingSettings,
+  videoProcessingSettingsSchema,
+} from "@/lib/videos/policy";
 import { INVITE_TTL_DAYS } from "@/lib/workspaces/constants";
 import { logAdminAction } from "./audit";
 
@@ -335,6 +342,30 @@ export async function setVirusScanSettings(ctx: Ctx, input: VirusScanSettings): 
     enabled: settings.enabled,
     failClosed: settings.failClosed,
     timeoutMs: settings.timeoutMs,
+  });
+  return settings;
+}
+
+/** Stored per-context video processing policies (defaults when never set). */
+export async function getVideoSettings(ctx: Ctx): Promise<VideoProcessingSettings> {
+  requireAdmin(ctx);
+  return readVideoSettings();
+}
+
+/** Validate and persist video processing policies; cached copies refresh immediately. */
+export async function setVideoSettings(ctx: Ctx, input: VideoProcessingSettings): Promise<VideoProcessingSettings> {
+  requireAdmin(ctx);
+  const settings = videoProcessingSettingsSchema.parse(input);
+  await db
+    .insert(instanceSettings)
+    .values({ key: VIDEO_PROCESSING_KEY, value: settings, updatedBy: ctx.userId })
+    .onConflictDoUpdate({
+      target: instanceSettings.key,
+      set: { value: settings, updatedBy: ctx.userId, updatedAt: now() },
+    });
+  invalidateVideoPolicyCache();
+  await logAdminAction(ctx, "settings:video-processing", "instance_settings", null, {
+    contexts: Object.entries(settings.contexts).map(([context, policy]) => ({ context, runAt: policy.runAt })),
   });
   return settings;
 }

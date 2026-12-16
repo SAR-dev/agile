@@ -5,6 +5,7 @@ import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import type { Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { AudioNode } from "./audio-node";
 import { CodeBlockNode } from "./code-block-node";
 import { CollapsibleNode } from "./collapsible-node";
 import { DiagramNode } from "./diagram-node";
@@ -36,6 +37,7 @@ export const contentExtensions: Extensions = [
   DiagramNode,
   SketchNode,
   VideoNode,
+  AudioNode,
   CollapsibleNode,
 ];
 

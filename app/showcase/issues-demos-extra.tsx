@@ -7,10 +7,12 @@ import * as React from "react";
 import { toast } from "sonner";
 import { type ActivityEvent, ActivityLog, ActivityLogItem } from "@/components/issues/activity-log";
 import { type Attachment, AttachmentDropzone, AttachmentGrid, AttachmentRow } from "@/components/issues/attachments";
+import { AudioBlock } from "@/components/issues/audio-block";
 import { CommentComposer } from "@/components/issues/comment-composer";
 import { type CommentData, CommentItem } from "@/components/issues/comment-item";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { MentionPopover } from "@/components/issues/mention-popover";
+import { ScreenRecordButton, ScreenRecordingUnsupported } from "@/components/issues/screen-recorder";
 import { SketchBlock } from "@/components/issues/sketch-block";
 import { SketchEditorDialog } from "@/components/issues/sketch-editor-dialog";
 import { VideoBlock } from "@/components/issues/video-block";
@@ -314,6 +316,47 @@ function VideoStatesDemo() {
   );
 }
 
+const DEMO_AUDIO_URL = "/showcase/sample-audio.wav";
+
+/** Audio block states: a playable file, a format the browser cannot play, and a file that fails to load. */
+function AudioStatesDemo() {
+  const t = useTranslations("showcase.issuesExtra");
+  const cases = [
+    { key: "ok", caption: t("richAudioCaption"), src: DEMO_AUDIO_URL, mimeType: "audio/wav" },
+    { key: "unsupported", caption: t("richAudioUnsupportedCaption"), src: "/showcase/sample-audio.wma", mimeType: "audio/x-ms-wma" },
+    { key: "failed", caption: t("richAudioFailedCaption"), src: "/showcase/missing-audio.mp3", mimeType: "audio/mpeg" },
+  ];
+  return (
+    <>
+      {cases.map((item) => (
+        <div key={item.key} className="flex flex-col gap-2" data-demo-audio={item.key}>
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{item.caption}</p>
+          <AudioBlock src={item.src} downloadUrl={item.src} mimeType={item.mimeType} className="max-w-md" />
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Screen recording states: the record control on a desktop browser, and the notice shown where capture is unavailable. */
+function ScreenRecordStatesDemo() {
+  const t = useTranslations("showcase.issuesExtra");
+  return (
+    <>
+      <div className="flex flex-col gap-2" data-demo-screen="record">
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richScreenRecordCaption")}</p>
+        <div className="flex items-center gap-2">
+          <ScreenRecordButton failedMessage={t("richScreenRecordCaption")} onAttach={() => undefined} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2" data-demo-screen="unsupported">
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richScreenRecordUnsupportedCaption")}</p>
+        <ScreenRecordingUnsupported />
+      </div>
+    </>
+  );
+}
+
 const DEMO_SKETCH_URL = "/showcase/sample-sketch.svg";
 
 /** Sketch block states: a saved drawing, the not-yet-saved placeholder, and an image that fails to load. */
@@ -508,6 +551,8 @@ export function IssuesShowcaseExtra() {
             <ImageAnnotatorDemo />
           </div>
           <VideoStatesDemo />
+          <AudioStatesDemo />
+          <ScreenRecordStatesDemo />
           <SketchStatesDemo />
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richCollapsibleCaption")}</p>

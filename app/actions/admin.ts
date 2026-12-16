@@ -10,6 +10,7 @@ import {
   imageSettingsSchema,
   quotaSchema,
   targetUserSchema,
+  videoSettingsSchema,
 } from "@/lib/admin/schemas";
 import * as service from "@/lib/admin/service";
 import { virusScanSettingsSchema } from "@/lib/attachments/virus-scan";
@@ -108,6 +109,16 @@ export async function adminSetImageSettingsAction(input: unknown) {
     const data = imageSettingsSchema.parse(input);
     const ctx = await requireCtx();
     const result = await service.setImageSettings(ctx, data);
+    refreshWorkspacePages();
+    return result;
+  });
+}
+
+export async function adminSetVideoSettingsAction(input: unknown) {
+  return runAction(async () => {
+    const data = videoSettingsSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await service.setVideoSettings(ctx, data);
     refreshWorkspacePages();
     return result;
   });

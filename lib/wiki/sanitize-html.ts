@@ -99,6 +99,18 @@ function sanitizeElement(element: Element, document: Document): void {
       sanitizeElementChildren(element, document);
       return;
     }
+    if (element.hasAttribute("data-audio")) {
+      // Audio blocks: same rules as video, the wrapper keeps only a well-formed attachment id.
+      if (!ATTACHMENT_ID.test(element.getAttribute("data-attachment-id") ?? "")) {
+        sanitizeElementChildren(element, document);
+        element.replaceWith(...Array.from(element.childNodes));
+        return;
+      }
+      element.setAttribute("class", "wiki-audio");
+      keepOnlyAttributes(element, ["class", "data-audio", "data-attachment-id"]);
+      sanitizeElementChildren(element, document);
+      return;
+    }
     if (element.hasAttribute("data-video")) {
       // Video blocks: keep only a well-formed attachment id and force the class;
       // the player and download link inside go through the generic rules below.
@@ -177,6 +189,19 @@ function sanitizeElement(element: Element, document: Document): void {
     element.setAttribute("class", "wiki-collapsible");
     keepOnlyAttributes(element, ["class", "data-collapsible"]);
     sanitizeElementChildren(element, document);
+    return;
+  }
+  if (tag === "audio") {
+    // A bare player with native controls, pointed at an attachment and nothing else.
+    if (!ATTACHMENT_DOWNLOAD_SRC.test(element.getAttribute("src") ?? "")) {
+      element.remove();
+      return;
+    }
+    keepOnlyAttributes(element, ["src"]);
+    element.setAttribute("controls", "");
+    element.setAttribute("preload", "metadata");
+    element.setAttribute("class", "wiki-audio-player");
+    element.replaceChildren();
     return;
   }
   if (tag === "video") {

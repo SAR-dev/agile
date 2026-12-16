@@ -5,6 +5,7 @@ import { Video } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { ScreenRecordButton } from "@/components/issues/screen-recorder";
 import { VideoBlock } from "@/components/issues/video-block";
 import { attachmentDownloadUrl, attachmentIdFromDownloadUrl, forceDownloadUrl } from "@/lib/attachments/urls";
 import { ToolButton } from "./tool-button";
@@ -80,6 +81,10 @@ export function VideoInsertButton({ editor, upload }: { editor: Editor; upload: 
           event.target.value = "";
           if (files.length > 0) void uploadAndInsertVideos(editor, files, upload, te("videoUploadFailed"));
         }}
+      />
+      <ScreenRecordButton
+        failedMessage={te("videoUploadFailed")}
+        onAttach={(file) => void uploadAndInsertVideos(editor, [file], upload, te("videoUploadFailed"))}
       />
     </>
   );

@@ -149,15 +149,19 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
     ) : null;
   };
 
-  const uploadSizeField = (context: UploadContext) => {
+  const uploadSizeField = (
+    context: UploadContext,
+    field: "maxFileSizeBytes" | "maxImageBytes" | "maxVideoBytes" | "maxAudioBytes",
+    label: string,
+  ) => {
     const policy = contexts[context];
     const limits = resolveUploadLimits(context, policy);
-    const inputId = `img-${context}-maxFileSizeBytes`;
-    const error = fieldErrors[`contexts.${context}.maxFileSizeBytes`];
+    const inputId = `img-${context}-${field}`;
+    const error = fieldErrors[`contexts.${context}.${field}`];
     return (
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={inputId} className="text-xs font-medium">
-          {t("maxFileSizeMb")}
+          {label}
         </Label>
         <Input
           id={inputId}
@@ -167,13 +171,13 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
           disabled={pending}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          value={Math.round((limits.maxFileSizeBytes / (1024 * 1024)) * 100) / 100}
+          value={Math.round((limits[field] / (1024 * 1024)) * 100) / 100}
           onChange={(event) => {
             const mb = Number.parseFloat(event.target.value);
-            patch(context, { maxFileSizeBytes: Number.isFinite(mb) ? Math.round(mb * 1024 * 1024) : 0 });
+            patch(context, { [field]: Number.isFinite(mb) ? Math.round(mb * 1024 * 1024) : 0 });
           }}
         />
-        {limitError(context, "maxFileSizeBytes")}
+        {limitError(context, field)}
       </div>
     );
   };
@@ -389,9 +393,18 @@ export function AdminImageSettingsClient({ initial }: { initial: ImageProcessing
                 {numberField(context, "thumbnailQuality", t("thumbnailQuality"))}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {uploadSizeField(context)}
-                {context !== "project_icon" ? uploadCountField(context) : null}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {context === "project_icon" ? (
+                  uploadSizeField(context, "maxFileSizeBytes", t("maxFileSizeMb"))
+                ) : (
+                  <>
+                    {uploadSizeField(context, "maxFileSizeBytes", t("maxOtherFileSizeMb"))}
+                    {uploadSizeField(context, "maxImageBytes", t("maxImageSizeMb"))}
+                    {uploadSizeField(context, "maxVideoBytes", t("maxVideoSizeMb"))}
+                    {uploadSizeField(context, "maxAudioBytes", t("maxAudioSizeMb"))}
+                    {uploadCountField(context)}
+                  </>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-x-6 gap-y-2">

@@ -24,17 +24,19 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 | ✅ Mermaid diagrams | P1       | M      | Flowchart, sequence, state and entity diagrams; source editor with live preview and clear syntax errors.                     |
 | ✅ Video attachments | P2       | M      | Drag-and-drop upload and in-ticket player with seek and full screen; download link for unsupported formats.                  |
 | ✅ Collapsible sections | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
-| Video resize and compression | P2       | M      | Re-encode uploaded videos to a per-context max width/height and quality set by an admin in separate video-processing settings (its own section, not the image-processing page). Use an ffmpeg package (e.g. `ffmpeg-static` with a thin wrapper); the compressed file replaces the original, which is deleted. |
+| ✅ Video resize and compression | P2       | M      | Re-encode uploaded videos to a per-context max width/height and quality set by an admin in separate video-processing settings (its own section, not the image-processing page). Use an ffmpeg package (e.g. `ffmpeg-static` with a thin wrapper); the compressed file replaces the original, which is deleted. |
 | Figma embed           | P2 (last) | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
 | ✅ Excalidraw         | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
-| Screen recording      | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
-| Audio record, upload and play | P2 | M | Record from the microphone, upload or paste an audio file, and play it inline with a waveform, seek and speed controls; unsupported formats keep a download link. Recordings count against the workspace storage quota. |
-| Per-kind upload size limits | P2 | S | Separate max file size for images, video, audio and other attachments, set by an admin per context, instead of one limit for every file. |
+| ✅ Screen recording   | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
+| ✅ Audio record, upload and play | P2 | M | Record from the microphone, upload or paste an audio file, and play it inline with seek and speed controls; unsupported formats keep a download link. Recordings count against the workspace storage quota. |
+| ✅ Per-kind upload size limits | P2 | S | Separate max file size for images, video, audio and other attachments, set by an admin per context, instead of one limit for every file. |
 
 - Every new editor block passes the content validator and sanitizer.
 - Check the content security policy before adding external frames.
 - Video and recordings count against the workspace storage quota.
 - Compressed videos replace their original: the uncompressed file is not kept.
+- Screen recordings are previewed before they are attached, and go through the video upload limit (25 MB by default), so long captures need that limit raised.
+- Audio plays in issue descriptions and wiki pages like video; attachment-list and comment audio stay download links.
 - Video plays in issue descriptions and wiki pages; attachment-list and comment videos stay download links. Files over the per-file upload limit (25 MB by default, set per context by an admin) are refused, so larger videos need that limit raised.
 - Blur is written into the saved image, and the unblurred original is not kept.
 - A sketch is saved as an SVG attachment with the Excalidraw scene embedded, so the page only ever stores an attachment id. Fonts are self-hosted in `public/excalidraw-assets` (see its README), and the CSP gains `'wasm-unsafe-eval'` because Excalidraw subsets fonts with WebAssembly when exporting. CJK text in a sketch uses the viewer's system font.
@@ -102,8 +104,8 @@ Semantic search phase 2 (vector embeddings) needs no UI.
 **Richer tickets** — `issues-demos-extra.tsx`
 
 - `FigmaEmbed`: including unsupported and failed-load states.
-- `ScreenRecorder`: including the unsupported-browser state.
-- `AudioPlayer`, `AudioRecorder`: uploaded, recording and unsupported-format states.
+- `ScreenRecorder`: including the unsupported-browser state (built).
+- `AudioRecorder`: recording and unsupported-browser states (the player states are built).
 
 **Analytics** — `shared-ui-demos-extra.tsx`
 

@@ -2,13 +2,14 @@
 
 import { type Editor, EditorContent } from "@tiptap/react";
 import { FloatingMenu } from "@tiptap/react/menus";
-import { CircleDot, Info, ListCollapse, ListTodo, Minus, Plus, SquareCode, Table2, Video } from "lucide-react";
+import { CircleDot, Info, ListCollapse, ListTodo, Minus, Music, Plus, SquareCode, Table2, Video } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { ReadingColumn } from "@/components/wiki/reading-column";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
+import { pickAndInsertAudio } from "./audio-node";
 import { EditorBubbleMenu } from "./bubble-menu";
 import { insertCollapsible } from "./collapsible-node";
 import type { IssueChipData } from "./issue-node";
@@ -91,6 +92,12 @@ export function PageEditor({
             title: te("insertVideo"),
             icon: Video,
             run: (current: Editor) => pickAndInsertVideos(current, onUploadImage, te("videoUploadFailed")),
+          },
+          {
+            id: "audio",
+            title: te("insertAudio"),
+            icon: Music,
+            run: (current: Editor) => pickAndInsertAudio(current, onUploadImage, te("audioUploadFailed")),
           },
         ]
       : []),

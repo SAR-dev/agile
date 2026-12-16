@@ -77,6 +77,7 @@ const BASE_NODE_TYPES = new Set([
   "sketch",
   "collapsible",
   "video",
+  "audio",
 ]);
 
 const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
@@ -181,14 +182,14 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
-  if (type === "video") {
-    // Like a diagram, a video is only ever a reference to an attachment.
+  if (type === "video" || type === "audio") {
+    // Like a diagram, a video or audio block is only ever a reference to an attachment.
     for (const key of Object.keys(attrs)) {
-      if (key !== "attachmentId") return `${label} contains an invalid video`;
+      if (key !== "attachmentId") return `${label} contains an invalid ${type}`;
     }
     const attachmentId = attrs.attachmentId;
     if (typeof attachmentId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(attachmentId)) {
-      return `${label} contains a video that is not an attachment`;
+      return `${label} contains a ${type} that is not an attachment`;
     }
     return null;
   }
@@ -248,7 +249,7 @@ function checkNode(
   if (typeof type !== "string" || !nodeTypes.has(type)) return `${label} contains an unsupported block (${String(type)})`;
   if ((type === "diagram" || type === "sketch") && !isPlainObject(value.attrs))
     return `${label} contains a ${type} that is not an attachment`;
-  if (type === "video" && !isPlainObject(value.attrs)) return `${label} contains a video that is not an attachment`;
+  if ((type === "video" || type === "audio") && !isPlainObject(value.attrs)) return `${label} contains a ${type} that is not an attachment`;
   if (value.attrs !== undefined) {
     if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;
     const problem = checkAttrs(label, type, value.attrs);

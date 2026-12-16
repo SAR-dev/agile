@@ -112,20 +112,30 @@ export function settingsNavFromPath(pathname: string): string {
   return "general";
 }
 
-export type AdminPage = "overview" | "users" | "workspaces" | "activity" | "health" | "audit" | "announcements" | "settings";
+export type AdminPage =
+  | "overview"
+  | "users"
+  | "workspaces"
+  | "activity"
+  | "health"
+  | "audit"
+  | "announcements"
+  | "settings"
+  | "video-settings";
 
 /** `/admin/users` → `users` (which admin nav item is active). */
 export function adminPageFromPath(pathname: string): AdminPage {
   const parts = segments(pathname);
   if (parts[0] !== "admin") return "overview";
   const page = parts[1];
+  // Two pages live under /admin/settings, so the sub-path picks the active item.
+  if (page === "settings") return parts[2] === "video" ? "video-settings" : "settings";
   return page === "users" ||
     page === "workspaces" ||
     page === "activity" ||
     page === "health" ||
     page === "audit" ||
-    page === "announcements" ||
-    page === "settings"
+    page === "announcements"
     ? page
     : "overview";
 }

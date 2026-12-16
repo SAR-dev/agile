@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { attachmentIdFromDownloadUrl } from "@/lib/attachments/urls";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import type { EditorJson } from "@/lib/issues/description";
+import { isAudioFile, uploadAndInsertAudio } from "./audio-node";
 import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
 import { editorExtensions } from "./extensions";
 import { isVideoFile, uploadAndInsertVideos } from "./video-node";
@@ -168,7 +169,7 @@ export function useWikiEditor({
    * taken, not just the first.
    */
   const takeMedia = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
-    const media = Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || isVideoFile(file));
+    const media = Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || isVideoFile(file) || isAudioFile(file));
     if (media.length === 0) return false;
     // Claim the event so the browser never also opens or inserts the file itself.
     event.preventDefault();
@@ -178,6 +179,12 @@ export function useWikiEditor({
           const current = editorRef.current;
           const upload = uploadImageRef.current;
           if (current && upload) await uploadAndInsertVideos(current, [file], upload, te("videoUploadFailed"));
+          continue;
+        }
+        if (isAudioFile(file)) {
+          const current = editorRef.current;
+          const upload = uploadImageRef.current;
+          if (current && upload) await uploadAndInsertAudio(current, [file], upload, te("audioUploadFailed"));
           continue;
         }
         try {

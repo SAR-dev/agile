@@ -58,7 +58,14 @@ export function descriptionContent(issue: {
  */
 export function isEmptyDescription(doc: unknown): boolean {
   if (!isPlainObject(doc)) return true;
-  if (doc.type === "image" || doc.type === "horizontalRule" || doc.type === "diagram" || doc.type === "sketch" || doc.type === "video")
+  if (
+    doc.type === "image" ||
+    doc.type === "horizontalRule" ||
+    doc.type === "diagram" ||
+    doc.type === "sketch" ||
+    doc.type === "video" ||
+    doc.type === "audio"
+  )
     return false;
   if (doc.type === "collapsible" && isPlainObject(doc.attrs) && typeof doc.attrs.title === "string" && doc.attrs.title.trim() !== "") {
     return false;

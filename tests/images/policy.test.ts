@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveUploadLimits } from "@/lib/images/context";
+import { maxBytesForMimeType, resolveUploadLimits } from "@/lib/images/context";
 import { contextImagePolicySchema, DEFAULT_IMAGE_POLICY, imageProcessingSettingsSchema, resolveContextPolicy } from "@/lib/images/policy";
 
 describe("image policy schema", () => {
@@ -42,19 +42,54 @@ describe("image policy schema", () => {
   });
 });
 
+const ALL_25MB = {
+  maxFileSizeBytes: 25 * 1024 * 1024,
+  maxImageBytes: 25 * 1024 * 1024,
+  maxVideoBytes: 25 * 1024 * 1024,
+  maxAudioBytes: 25 * 1024 * 1024,
+};
+
 describe("upload limits", () => {
   it("defaults per context preserve today's behavior", () => {
-    expect(resolveUploadLimits("issue")).toEqual({ maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 25 });
-    expect(resolveUploadLimits("comment")).toEqual({ maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 10 });
-    expect(resolveUploadLimits("wiki")).toEqual({ maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 25 });
-    expect(resolveUploadLimits("project_icon")).toEqual({ maxFileSizeBytes: 256 * 1024, maxFiles: 1 });
+    expect(resolveUploadLimits("issue")).toEqual({ ...ALL_25MB, maxFiles: 25 });
+    expect(resolveUploadLimits("comment")).toEqual({ ...ALL_25MB, maxFiles: 10 });
+    expect(resolveUploadLimits("wiki")).toEqual({ ...ALL_25MB, maxFiles: 25 });
+    expect(resolveUploadLimits("project_icon")).toEqual({
+      maxFileSizeBytes: 256 * 1024,
+      maxFiles: 1,
+      maxImageBytes: 256 * 1024,
+      maxVideoBytes: 256 * 1024,
+      maxAudioBytes: 256 * 1024,
+    });
   });
 
   it("stored values win, and maxFiles 0 means unlimited", () => {
-    expect(resolveUploadLimits("issue", { maxFileSizeBytes: 2048, maxFiles: 3 })).toEqual({ maxFileSizeBytes: 2048, maxFiles: 3 });
-    expect(resolveUploadLimits("issue", { maxFiles: 0 })).toEqual({ maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 0 });
-    expect(resolveUploadLimits("issue", { maxFileSizeBytes: 0 })).toEqual({ maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 25 });
-    expect(resolveUploadLimits("issue", null)).toEqual({ maxFileSizeBytes: 25 * 1024 * 1024, maxFiles: 25 });
+    expect(resolveUploadLimits("issue", { maxFileSizeBytes: 2048, maxFiles: 3 })).toEqual({
+      maxFileSizeBytes: 2048,
+      maxFiles: 3,
+      maxImageBytes: 2048,
+      maxVideoBytes: 2048,
+      maxAudioBytes: 2048,
+    });
+    expect(resolveUploadLimits("issue", { maxFiles: 0 })).toEqual({ ...ALL_25MB, maxFiles: 0 });
+    expect(resolveUploadLimits("issue", { maxFileSizeBytes: 0 })).toEqual({ ...ALL_25MB, maxFiles: 25 });
+    expect(resolveUploadLimits("issue", null)).toEqual({ ...ALL_25MB, maxFiles: 25 });
+  });
+
+  it("per-kind limits override the general limit only where stored", () => {
+    const limits = resolveUploadLimits("issue", { maxFileSizeBytes: 10 * 1024 * 1024, maxVideoBytes: 500 * 1024 * 1024 });
+    expect(limits.maxFileSizeBytes).toBe(10 * 1024 * 1024);
+    expect(limits.maxVideoBytes).toBe(500 * 1024 * 1024);
+    expect(limits.maxImageBytes).toBe(10 * 1024 * 1024);
+    expect(limits.maxAudioBytes).toBe(10 * 1024 * 1024);
+  });
+
+  it("picks the limit by the file's kind", () => {
+    const limits = resolveUploadLimits("issue", { maxImageBytes: 1024 * 1024, maxVideoBytes: 2048 * 1024, maxAudioBytes: 3 * 1024 * 1024 });
+    expect(maxBytesForMimeType(limits, "image/png")).toBe(1024 * 1024);
+    expect(maxBytesForMimeType(limits, "video/mp4")).toBe(2048 * 1024);
+    expect(maxBytesForMimeType(limits, "audio/webm")).toBe(3 * 1024 * 1024);
+    expect(maxBytesForMimeType(limits, "application/pdf")).toBe(25 * 1024 * 1024);
   });
 
   it("schema bounds the new fields", () => {

@@ -49,12 +49,14 @@ history, see the GitHub releases.
   blur, crop, with undo before saving; blur and crop are burned into the saved
   image and the unredacted original is deleted), video blocks (drop, paste or
   pick a video file: it uploads as an attachment and plays in place in a Vidstack
-  player (seek, volume, speed, picture-in-picture, full screen), with a download link when the browser cannot play it), and
-  collapsible sections (editable title, closed by default when reading, holding
+  player (seek, volume, speed, picture-in-picture, full screen), with a download link when the browser cannot play it),
+  screen recording (the browser's picker chooses a tab, window or screen, with an optional microphone; the result is previewed before it is attached as a video), audio blocks (record from the microphone with a toolbar toggle, or upload or
+  paste an audio file; plays in a Vidstack audio player with a download link),
+  and collapsible sections (editable title, closed by default when reading, holding
   text, code and images), and sketches (an Excalidraw drawing surface for
   shapes, arrows, freehand lines and text; each sketch is saved as an SVG
   attachment with the scene embedded, so it can be reopened and edited, and
-  it needs no external service). Videos and sketches count against the
+  it needs no external service). Videos, audio and sketches count against the
   workspace storage quota.
 - **Workflow rules and enforced blocking** — per-type status transition
   matrices with required-field validators (workspace settings); moving to a
@@ -225,7 +227,12 @@ history, see the GitHub releases.
   messages (info/warning/maintenance, optional end time).
 - **Image processing** — per-context policies (issues, comments, wiki,
   project icons) for server-side compression/resizing of uploads, off by
-  default, with a no-store test panel; changes are audit-logged.
+  default, with a no-store test panel; changes are audit-logged. Upload size
+  limits can be set separately for images, video, audio and other files.
+- **Video processing** — per-context policies (issues, comments, wiki) for
+  server-side resize and compression of uploaded videos with ffmpeg, off by
+  default; the compressed file replaces the original, which is deleted.
+  Settings live on their own admin page, separate from image processing.
 - **Two-plane model** — the system role alone grants no workspace access;
   tenant access always comes from real membership.
 

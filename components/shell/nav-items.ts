@@ -24,6 +24,7 @@ import {
   type LucideIcon,
   Mail,
   Megaphone,
+  MonitorPlay,
   Route,
   ScrollText,
   Search,
@@ -164,6 +165,7 @@ export function sidebarFor({ t, workspace, section, projectKey, spaceKey, accoun
         item("audit", t("auditLog"), "/admin/audit", ScrollText),
         item("announcements", t("announcements"), "/admin/announcements", Megaphone),
         item("settings", t("imageSettings"), "/admin/settings/images", ImageIcon),
+        item("video-settings", t("videoSettings"), "/admin/settings/video", MonitorPlay),
       ],
     };
   }

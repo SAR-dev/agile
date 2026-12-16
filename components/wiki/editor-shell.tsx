@@ -27,6 +27,7 @@ import { fetchDiagramsUrl } from "@/components/issues/diagram-editor-frame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { AudioInsertButton } from "@/components/wiki/editor/audio-node";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
 import { insertCollapsible } from "@/components/wiki/editor/collapsible-node";
 import { insertDiagramBlock } from "@/components/wiki/editor/diagram-node";
@@ -218,6 +219,7 @@ export function EditorShell({
             }}
           />
           {onUploadImage ? <VideoInsertButton editor={editor} upload={onUploadImage} /> : null}
+          {onUploadImage ? <AudioInsertButton editor={editor} upload={onUploadImage} /> : null}
           {ai?.enabled ? (
             <>
               <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
