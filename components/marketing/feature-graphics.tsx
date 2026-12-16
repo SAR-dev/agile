@@ -3,13 +3,19 @@
 import {
   Bell,
   BookOpen,
+  Check,
   ChevronRight,
+  ChevronsUpDown,
+  Clock,
   Eye,
   GripVertical,
+  Hash,
   Link as LinkIcon,
   MessageSquare,
+  Minus,
   MousePointer2,
   Paperclip,
+  Pencil,
   Plus,
   Search,
 } from "lucide-react";
@@ -354,12 +360,95 @@ export function ConfigureChipGraphic() {
   );
 }
 
-/** Velocity bars. */
-export function ReportsChipGraphic() {
+/** A query pill: a search icon and two filter tokens. */
+export function FiltersChipGraphic() {
   return (
-    <div aria-hidden="true" className={cn(CHIP_FRAME, "items-end pt-2 pb-2")}>
-      {[38, 52, 44, 66, 58, 80].map((height) => (
-        <span key={height} className="w-4 rounded-t-sm bg-primary" style={{ height: `${height}%` }} />
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <span className="flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5">
+        <Search className="size-3.5 text-muted-foreground" />
+        <span className="h-2 w-8 rounded-full bg-primary" />
+        <span className="h-2 w-6 rounded-full bg-status-progress-bar" />
+      </span>
+    </div>
+  );
+}
+
+const CALENDAR_CELLS = Array.from({ length: 14 }, (_, i) => i);
+const CALENDAR_DUE = [3, 11];
+const CALENDAR_MEETING = [8];
+
+/** A two-week grid: due dates in the primary colour, a meeting in blue. */
+export function CalendarChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <div className="grid grid-cols-7 gap-1">
+        {CALENDAR_CELLS.map((cell) => (
+          <span
+            key={cell}
+            className={cn(
+              "size-3 rounded-sm bg-border",
+              CALENDAR_DUE.includes(cell) && "bg-primary",
+              CALENDAR_MEETING.includes(cell) && "bg-status-progress-bar",
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const FIELD_KINDS = [
+  { key: "number", icon: Hash },
+  { key: "select", icon: ChevronsUpDown },
+  { key: "checkbox", icon: Check },
+] as const;
+
+/** Three field kinds (number, select, checkbox), then a dashed add slot. */
+export function FieldsChipGraphic() {
+  return (
+    <div aria-hidden="true" className={cn(CHIP_FRAME, "gap-1.5")}>
+      {FIELD_KINDS.map(({ key, icon: Icon }) => (
+        <span key={key} className="flex size-6 items-center justify-center rounded-md border border-border bg-card">
+          <Icon className="size-3.5 text-muted-foreground" />
+        </span>
+      ))}
+      <span className="flex size-6 items-center justify-center rounded-md border border-dashed border-border-strong">
+        <Plus className="size-3 text-muted-foreground" />
+      </span>
+    </div>
+  );
+}
+
+/** A clock next to three time entries of different lengths. */
+export function WorklogsChipGraphic() {
+  return (
+    <div aria-hidden="true" className={CHIP_FRAME}>
+      <span className="flex size-8 items-center justify-center rounded-md border border-border bg-card">
+        <Clock className="size-4 text-muted-foreground" />
+      </span>
+      <span className="flex w-1/2 flex-col gap-1">
+        {["w-full", "w-2/3", "w-1/3"].map((width) => (
+          <span key={width} className={cn("h-1.5 rounded-full bg-primary", width)} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+const BASELINE_DIFFS = [
+  { key: "added", icon: Plus, tone: "bg-status-done-bg text-status-done-fg" },
+  { key: "removed", icon: Minus, tone: "bg-danger-subtle text-danger-strong" },
+  { key: "changed", icon: Pencil, tone: "bg-status-progress-bg text-status-progress-fg" },
+] as const;
+
+/** Added, removed and changed markers of a baseline diff. */
+export function BaselinesChipGraphic() {
+  return (
+    <div aria-hidden="true" className={cn(CHIP_FRAME, "gap-1.5")}>
+      {BASELINE_DIFFS.map(({ key, icon: Icon, tone }) => (
+        <span key={key} className={cn("flex size-7 items-center justify-center rounded-md", tone)}>
+          <Icon className="size-3.5" />
+        </span>
       ))}
     </div>
   );

@@ -1807,7 +1807,8 @@
       "title": "Issues, sprints and a wiki in one calm workspace.",
       "description": "Plan the work, write it down, and keep both in one place — on a server you control.",
       "secondaryCta": "See what is inside",
-      "inviteNote": "Run it yourself, create your workspace, then invite your team."
+      "inviteNote": "Run it yourself, create your workspace, then invite your team.",
+      "primaryCta": "Run it locally"
     },
     "preview": {
       "pause": "Pause animations",
@@ -1847,10 +1848,6 @@
           "title": "Your own workflow",
           "body": "Custom statuses, types and fields. No code."
         },
-        "reports": {
-          "title": "Roadmaps and reports",
-          "body": "Releases, velocity and a personal dashboard."
-        },
         "burndown": {
           "title": "Sprint burndown",
           "body": "Progress and scope changes, with CSV export."
@@ -1858,9 +1855,29 @@
         "triage": {
           "title": "Triage queue",
           "body": "API and integration issues wait for your call."
+        },
+        "calendar": {
+          "title": "Calendar and iCal",
+          "body": "Due dates and meetings in a month view, plus a personal iCal feed."
+        },
+        "fields": {
+          "title": "Custom fields",
+          "body": "Text, number, select, user, date and checkbox fields on every issue."
+        },
+        "worklogs": {
+          "title": "Time tracking",
+          "body": "Log time on each issue and see the totals."
+        },
+        "baselines": {
+          "title": "Baselines",
+          "body": "Snapshot a set of issues, then see what was added, removed or changed."
+        },
+        "filters": {
+          "title": "Filters and saved views",
+          "body": "Fielded queries like assignee:me status:done, saved and shared with the workspace."
         }
       },
-      "andMore": "Also included: baselines, time tracking and saved views."
+      "andMore": "Also included: issue templates and CSV export."
     },
     "keyboard": {
       "title": "Built for the keyboard",
@@ -1905,7 +1922,8 @@
       "requirements": "Needs Docker with Compose v2. Nothing else."
     },
     "footer": {
-      "note": "{appName} · Self-hosted, runs on your own machine"
+      "note": "{appName} · Self-hosted, runs on your own machine",
+      "docs": "Deployment guide"
     },
     "plan": {
       "eyebrow": "Planning",
@@ -1984,8 +2002,8 @@
       "description": "Write specs and runbooks next to the issues they describe.",
       "points": {
         "chips": "Issue chips in a page show the current title and status.",
-        "history": "Drafts, published versions, diffs and restore.",
-        "review": "Page owners and review dates help catch stale content."
+        "review": "Page owners and review dates help catch stale content.",
+        "collaborate": "Templates, comments with emoji reactions, and a clean print view."
       }
     },
     "ai": {
@@ -2067,7 +2085,42 @@
     "gitWikiPointHistory": "Append-only history — every version stays restorable, nothing is lost.",
     "gitWikiMerged": "Merged publish",
     "gitWikiPublished": "Published",
-    "gitWikiCreated": "Created"
+    "gitWikiCreated": "Created",
+    "meetings": {
+      "eyebrow": "Meetings",
+      "title": "From the meeting to the merged pull request.",
+      "description": "Agree it in the room, then track it where the work happens.",
+      "points": {
+        "agenda": "A wiki agenda page, attendees and outcomes for every meeting.",
+        "actions": "Turn action items into issues in one click, linked back to the meeting.",
+        "devLinks": "Pull requests and branches from GitHub, GitLab, Gitea or Forgejo show their state on the issue."
+      },
+      "demo": {
+        "meeting": "Sprint planning",
+        "convert": "Convert to issue",
+        "created": "Issue created",
+        "fromMeeting": "From meeting",
+        "pullRequest": "Pull request",
+        "open": "Open",
+        "merged": "Merged"
+      }
+    },
+    "guardrails": {
+      "eyebrow": "Workflow rules",
+      "title": "Rules the board enforces for you.",
+      "description": "Define how work may move. Exceptions stay on the record.",
+      "points": {
+        "transitions": "Per-type status transitions with required fields, set in workspace settings.",
+        "blocking": "An issue can't move to Done while its blockers are open.",
+        "override": "Leads can confirm an override, and it is recorded in the issue history."
+      },
+      "demo": {
+        "blockedBy": "Blocked by",
+        "refused": "Can't move to Done: a blocker is open",
+        "override": "Lead override",
+        "recorded": "Override recorded in history"
+      }
+    }
   },
   "workspaces": {
     "pickerMetaAdmin": "System admin: your workspaces",

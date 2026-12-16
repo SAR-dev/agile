@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Lock, Sparkles } from "lucide-react";
+import { ArrowDown, CalendarClock, Check, GitMerge, GitPullRequest, History, Lock, ShieldAlert, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -21,7 +21,7 @@ function Split({
   points,
   children,
 }: {
-  id: "wiki" | "ai" | "security" | "brand" | "migrate";
+  id: "wiki" | "ai" | "security" | "brand" | "migrate" | "meetings" | "guardrails";
   muted?: boolean;
   points: readonly string[];
   children: React.ReactNode;
@@ -67,7 +67,7 @@ export function Wiki() {
     </>
   );
   return (
-    <Split id="wiki" muted points={[t("wiki.points.chips"), t("wiki.points.history"), t("wiki.points.review")]}>
+    <Split id="wiki" muted points={[t("wiki.points.chips"), t("wiki.points.collaborate"), t("wiki.points.review")]}>
       <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-3">
         <div className={cn(PANEL, "flex-row items-center gap-2 py-3", step === 1 && "border-primary")}>
           {issue}
@@ -89,6 +89,126 @@ export function Wiki() {
           <span className={cn(BAR, "w-3/4")} />
           <span className={cn(BAR, "w-1/2")} />
         </div>
+      </div>
+    </Split>
+  );
+}
+
+/** An action item becomes an issue, then the pull request linked to it merges and the issue follows. */
+export function Meetings() {
+  const t = useTranslations("landing");
+  const te = useTranslations("enums");
+  const { ref, step } = useStory(3, 900);
+  const fade = (visible: boolean) => cn("transition-opacity duration-300", !visible && "opacity-20");
+  return (
+    <Split id="meetings" points={[t("meetings.points.agenda"), t("meetings.points.actions"), t("meetings.points.devLinks")]}>
+      <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-2">
+        <div className={PANEL}>
+          <div className="flex items-center gap-2">
+            <CalendarClock className="size-4 shrink-0 text-primary" />
+            <span className="min-w-0 truncate text-sm font-medium">{t("meetings.demo.meeting")}</span>
+          </div>
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-md border border-border px-3 py-2 transition-colors duration-300",
+              step === 1 && "border-primary bg-primary-subtle",
+            )}
+          >
+            <span className="min-w-0 truncate text-xs">{t("sample.exportReport")}</span>
+            <span className="ml-auto">
+              {step >= 2 ? (
+                <Lozenge tone="done">{t("meetings.demo.created")}</Lozenge>
+              ) : (
+                <Lozenge tone="neutral">{t("meetings.demo.convert")}</Lozenge>
+              )}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
+            <span className="min-w-0 truncate text-xs">{t("sample.setupGuide")}</span>
+            <span className="ml-auto">
+              <Lozenge tone="neutral">{t("meetings.demo.convert")}</Lozenge>
+            </span>
+          </div>
+        </div>
+        <ArrowDown className={cn("mx-auto size-4 text-muted-foreground", fade(step >= 2))} />
+        <div className={cn(PANEL, "gap-2", fade(step >= 2))}>
+          <div className="flex items-center gap-2">
+            <TypeDot type="story" />
+            <IssueKey projectKey="DEMO" number={15} />
+            <span className="min-w-0 truncate text-xs">{t("sample.exportReport")}</span>
+            <span className="ml-auto">
+              <Lozenge tone={step >= 3 ? "done" : "todo"}>{te(`issueStatus.${step >= 3 ? "done" : "todo"}`)}</Lozenge>
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <CalendarClock className="size-3.5" />
+            {t("meetings.demo.fromMeeting")}
+          </div>
+          <div className={cn("flex items-center gap-2 rounded-md border border-border px-2 py-1.5", fade(step >= 3))}>
+            {step >= 3 ? (
+              <GitMerge className="size-4 text-status-done-fg" />
+            ) : (
+              <GitPullRequest className="size-4 text-status-progress-fg" />
+            )}
+            <span className="min-w-0 truncate text-xs">{t("meetings.demo.pullRequest")}</span>
+            <span className="ml-auto">
+              <Lozenge tone={step >= 3 ? "done" : "progress"}>{step >= 3 ? t("meetings.demo.merged") : t("meetings.demo.open")}</Lozenge>
+            </span>
+          </div>
+        </div>
+      </div>
+    </Split>
+  );
+}
+
+/** Done is refused while a blocker is open; a lead confirms an override and the history records it. */
+export function Guardrails() {
+  const t = useTranslations("landing");
+  const te = useTranslations("enums");
+  const { ref, step } = useStory(3, 900);
+  const done = step >= 3;
+  return (
+    <Split
+      id="guardrails"
+      muted
+      points={[t("guardrails.points.transitions"), t("guardrails.points.blocking"), t("guardrails.points.override")]}
+    >
+      <div ref={ref} aria-hidden="true" className={PANEL}>
+        <div className="flex items-center gap-2">
+          <TypeDot type="story" />
+          <IssueKey projectKey="DEMO" number={8} />
+          <span className="min-w-0 truncate text-xs">{t("sample.dragBacklog")}</span>
+          <span className="ml-auto">
+            <Lozenge tone={done ? "done" : "progress"}>{te(`issueStatus.${done ? "done" : "in_progress"}`)}</Lozenge>
+          </span>
+        </div>
+        <div className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs">
+          <span className="text-muted-foreground">{t("guardrails.demo.blockedBy")}</span>
+          <TypeDot type="task" />
+          <IssueKey projectKey="DEMO" number={12} />
+          <span className="ml-auto">
+            <Lozenge tone="todo">{te("issueStatus.todo")}</Lozenge>
+          </span>
+        </div>
+        <div
+          className={cn(
+            "flex items-center gap-2 rounded-md px-3 py-2 text-xs transition-all duration-300",
+            step === 0 && "opacity-20",
+            done ? "bg-status-done-bg text-status-done-fg" : "bg-danger-subtle text-danger-strong",
+          )}
+        >
+          {done ? <History className="size-4 shrink-0" /> : <ShieldAlert className="size-4 shrink-0" />}
+          {t(done ? "guardrails.demo.recorded" : "guardrails.demo.refused")}
+        </div>
+        <span
+          className={cn(
+            "w-fit rounded-md border border-border px-2 py-1 text-xs font-medium transition-colors duration-300",
+            step < 2 && "opacity-20",
+            step === 2 && "border-primary bg-primary-subtle text-primary-strong",
+          )}
+        >
+          {t("guardrails.demo.override")}
+        </span>
       </div>
     </Split>
   );
@@ -192,7 +312,11 @@ export function Brand() {
   const { ref, step } = useStory(3, 700);
   const coloured = step >= 3;
   return (
-    <Split id="brand" points={[t("brand.points.identity"), t("brand.points.colour"), t("brand.points.noRebuild"), t("brand.points.icons")]}>
+    <Split
+      id="brand"
+      muted
+      points={[t("brand.points.identity"), t("brand.points.colour"), t("brand.points.noRebuild"), t("brand.points.icons")]}
+    >
       <div className="flex min-w-0 flex-col gap-3">
         <div ref={ref} aria-hidden="true" className={PANEL}>
           <div className="flex items-center gap-2">
@@ -254,7 +378,7 @@ const IMPORT_LINES = [
 export function Migrate() {
   const t = useTranslations("landing");
   return (
-    <Split id="migrate" points={[t("migrate.points.fresh"), t("migrate.points.dryRun"), t("migrate.points.import")]}>
+    <Split id="migrate" muted points={[t("migrate.points.fresh"), t("migrate.points.dryRun"), t("migrate.points.import")]}>
       <CommandBlock
         lines={IMPORT_LINES}
         label={t("migrate.commandLabel")}
