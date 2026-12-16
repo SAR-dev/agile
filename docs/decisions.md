@@ -82,4 +82,4 @@ The decisions are grouped by area: product scope, the installable app, applicati
 
 ## Scope notes
 
-A one-off Jira/Confluence importer is a migration rather than an integration (`lib/import`, `docs/runbook.md`). List pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above). What is explicitly not planned is listed in `docs/roadmap.md`.
+A one-off Jira/Confluence importer is a migration rather than an integration (`lib/import`, `docs/runbook.md`). List pagination is not implemented in the UI (see the bounded 50-item window and 500-issue limit above).

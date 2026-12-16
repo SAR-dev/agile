@@ -29,16 +29,3 @@ Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/
 - `AiSearchSummaryCard`: loading and provider-not-configured states.
 
 Semantic search phase 2 (vector embeddings) needs no UI.
-
-## Explicitly not planned
-
-Recorded so they are not re-litigated (see `docs/decisions.md`):
-
-- **Public signup** — invite-only stays.
-- **Dark mode** — light Warm Paper stays the only theme.
-- **Offline editing** — the PWA stays online-only; offline work needs its own design.
-- **Real-time co-editing** — wiki pages stay explicit-save with drafts and versions; no Yjs/WebSocket service.
-- **AI chat assistant** — BYO AI drafting stays the only AI surface.
-- **Native mobile apps** — the installable PWA is the mobile story.
-- **Third-party plugin marketplace** — Phases 7–8 (API/webhooks) are the extension points.
-- **Per-role transition matrix** — workflow transition rules are per issue type only; role-based edge restrictions are not planned unless a concrete need appears.
