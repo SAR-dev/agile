@@ -326,6 +326,7 @@ export interface Meeting {
   title: string;
   meetingDate: string;
   agenda: { pageId: string; spaceKey: string; title: string; canEdit: boolean } | null;
+  agendaState: "ok" | "restricted" | "missing";
   attendees: { id: string; name: string }[];
   actionItemCount: number;
   openActionItemCount: number;

@@ -64,6 +64,13 @@
       "when": 1797385190093,
       "tag": "0008_meetings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797386514223,
+      "tag": "0009_meeting_updated_at",
+      "breakpoints": true
     }
   ]
 }

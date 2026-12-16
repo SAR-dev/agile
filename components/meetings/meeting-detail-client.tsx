@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { addActionItemAction, createIssueFromActionItemAction, updateMeetingAction } from "@/app/actions/meetings";
+import { addActionItemAction, createIssueFromActionItemAction, recreateAgendaAction, updateMeetingAction } from "@/app/actions/meetings";
 import { IssueChip } from "@/components/issues/issue-chip";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lozenge } from "@/components/ui/lozenge";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { formatDate } from "@/lib/format/date";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 
@@ -20,14 +21,24 @@ type Props = {
   workspaceId: string;
   meeting: MeetingDetailView;
   canEdit: boolean;
+  members: { id: string; name: string }[];
+  /** Spaces the viewer can create pages in (for agenda recreation). */
+  spaces: { key: string; name: string }[];
 };
 
 /** Meeting detail: agenda link, editable outcomes, attendees, and action items with one-click issue creation. */
-export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit }: Props) {
+export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members, spaces }: Props) {
   const t = useTranslations("meetings");
   const locale = useLocale();
   const router = useRouter();
   const [outcomes, setOutcomes] = React.useState(meeting.outcomes ?? "");
+  const outcomesDirty = outcomes !== (meeting.outcomes ?? "");
+  const [editTitle, setEditTitle] = React.useState(meeting.title);
+  const [editDate, setEditDate] = React.useState(meeting.meetingDate);
+  const [editAttendees, setEditAttendees] = React.useState<string[]>(meeting.attendees.map((a) => a.id));
+  const [savingMeeting, setSavingMeeting] = React.useState(false);
+  const [recreateSpace, setRecreateSpace] = React.useState(spaces[0]?.key ?? "");
+  const [recreating, setRecreating] = React.useState(false);
   const [savingOutcomes, setSavingOutcomes] = React.useState(false);
   const [newItem, setNewItem] = React.useState("");
   const [adding, setAdding] = React.useState(false);
@@ -48,6 +59,48 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit }: Props
       toast.error(t("saveFailed"));
     } finally {
       setSavingOutcomes(false);
+    }
+  };
+
+  const saveMeeting = async () => {
+    if (savingMeeting || !editTitle.trim() || !editDate) return;
+    setSavingMeeting(true);
+    try {
+      const result = await updateMeetingAction({
+        workspaceId,
+        meetingId: meeting.id,
+        title: editTitle.trim(),
+        meetingDate: editDate,
+        attendeeIds: editAttendees,
+      });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("meetingUpdated"));
+      router.refresh();
+    } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setSavingMeeting(false);
+    }
+  };
+
+  const recreateAgenda = async () => {
+    if (recreating || !recreateSpace) return;
+    setRecreating(true);
+    try {
+      const result = await recreateAgendaAction({ workspaceId, meetingId: meeting.id, spaceKey: recreateSpace });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+      toast.success(t("meetingUpdated"));
+      router.refresh();
+    } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setRecreating(false);
     }
   };
 
@@ -113,6 +166,42 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit }: Props
         )}
       </section>
 
+      {canEdit ? (
+        <section aria-label={t("editMeeting")} className="rounded-lg border border-border bg-card p-3">
+          <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("editMeeting")}</h3>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="meeting-edit-title">{t("title")}</Label>
+              <Input id="meeting-edit-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} maxLength={255} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="meeting-edit-date">{t("date")}</Label>
+              <Input id="meeting-edit-date" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
+            </div>
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label>{t("attendees")}</Label>
+              <MultiSelect
+                options={members.map((member) => ({ value: member.id, label: member.name }))}
+                values={editAttendees}
+                onValuesChange={setEditAttendees}
+                placeholder={t("attendeesPlaceholder")}
+              />
+            </div>
+          </div>
+          <div className="mt-2 flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              disabled={savingMeeting || !editTitle.trim() || !editDate}
+              aria-busy={savingMeeting || undefined}
+              onClick={() => void saveMeeting()}
+            >
+              {t("saveMeeting")}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
       <section aria-label={t("agenda")} className="rounded-lg border border-border bg-card p-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("agenda")}</h3>
@@ -130,10 +219,47 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit }: Props
             </>
           ) : null}
         </div>
-        {meeting.agenda ? (
+        {meeting.agendaState === "ok" && meeting.agenda ? (
           <p className="mt-2 text-sm font-medium">{meeting.agenda.title}</p>
+        ) : meeting.agendaState === "restricted" ? (
+          <p className="mt-2 text-sm text-muted-foreground">{t("agendaRestricted")}</p>
         ) : (
-          <p className="mt-2 text-sm text-muted-foreground">{t("agendaUnavailable")}</p>
+          <div className="mt-2 flex flex-col gap-2">
+            <p className="text-sm text-muted-foreground">{t("agendaMissing")}</p>
+            {canEdit ? (
+              spaces.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor="meeting-recreate-space" className="sr-only">
+                    {t("space")}
+                  </Label>
+                  <select
+                    id="meeting-recreate-space"
+                    value={recreateSpace}
+                    onChange={(e) => setRecreateSpace(e.target.value)}
+                    className="h-8 rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  >
+                    {spaces.map((space) => (
+                      <option key={space.key} value={space.key}>
+                        {space.name} ({space.key})
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={recreating}
+                    aria-busy={recreating || undefined}
+                    onClick={() => void recreateAgenda()}
+                  >
+                    {t("recreateAgenda")}
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t("noEditableSpace")}</p>
+              )
+            ) : null}
+          </div>
         )}
       </section>
 
@@ -153,11 +279,13 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit }: Props
               placeholder={t("outcomesPlaceholder")}
               className="w-full rounded-lg border border-border bg-card px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             />
-            <div className="flex justify-end">
+            <div className="flex items-center gap-2">
+              {outcomesDirty ? <span className="text-xs text-muted-foreground">{t("unsavedChanges")}</span> : null}
+              <span className="flex-1" />
               <Button
                 type="button"
                 size="sm"
-                disabled={savingOutcomes}
+                disabled={savingOutcomes || !outcomesDirty}
                 aria-busy={savingOutcomes || undefined}
                 onClick={() => void saveOutcomes()}
               >

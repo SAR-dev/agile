@@ -31,7 +31,13 @@ export const createIssueFromActionItemSchema = meetingScope.extend({
   actionItemId: z.uuid(),
 });
 
+/** Recreate a missing/archived agenda page (in the chosen space) and relink the meeting. */
+export const recreateAgendaSchema = meetingScope.extend({
+  spaceKey: spaceKeySchema,
+});
+
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
 export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 export type AddActionItemInput = z.infer<typeof addActionItemSchema>;
 export type CreateIssueFromActionItemInput = z.infer<typeof createIssueFromActionItemSchema>;
+export type RecreateAgendaInput = z.infer<typeof recreateAgendaSchema>;

@@ -1,8 +1,15 @@
 "use server";
 
+import { getLocale } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
-import { addActionItemSchema, createIssueFromActionItemSchema, createMeetingSchema, updateMeetingSchema } from "@/lib/meetings/schemas";
-import { addActionItem, createIssueFromActionItem, createMeeting, updateMeeting } from "@/lib/meetings/service";
+import {
+  addActionItemSchema,
+  createIssueFromActionItemSchema,
+  createMeetingSchema,
+  recreateAgendaSchema,
+  updateMeetingSchema,
+} from "@/lib/meetings/schemas";
+import { addActionItem, createIssueFromActionItem, createMeeting, recreateAgendaPage, updateMeeting } from "@/lib/meetings/service";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
@@ -11,7 +18,8 @@ export async function createMeetingAction(input: unknown): Promise<ActionResult<
   return runAction(async () => {
     const data = createMeetingSchema.parse(input);
     const ctx = await requireCtx();
-    const created = await createMeeting(ctx, data.workspaceId, data);
+    const locale = await getLocale().catch(() => "en");
+    const created = await createMeeting(ctx, data.workspaceId, data, locale);
     refreshWorkspacePages();
     return created;
   });
@@ -34,6 +42,18 @@ export async function addActionItemAction(input: unknown): Promise<ActionResult<
     const data = addActionItemSchema.parse(input);
     const ctx = await requireCtx();
     const updated = await addActionItem(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Recreate a missing/archived agenda page and relink the meeting to it. */
+export async function recreateAgendaAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = recreateAgendaSchema.parse(input);
+    const ctx = await requireCtx();
+    const locale = await getLocale().catch(() => "en");
+    const updated = await recreateAgendaPage(ctx, data.workspaceId, data, locale);
     refreshWorkspacePages();
     return updated;
   });

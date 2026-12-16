@@ -8,6 +8,7 @@ import { getMeeting } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
+import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 
 type Props = { params: Promise<{ ws: string; key: string; meetingId: string }> };
@@ -28,13 +29,24 @@ export default async function MeetingPage({ params }: Props) {
     throw error;
   });
   const canEdit = can(ctx, "issue:edit", { workspaceId: workspace.id, projectId: project.id });
+  const [spaces, members] = await Promise.all([listSpaces(ctx, workspace.id), workspaceService.listMembers(ctx, ws)]);
+  const editableSpaces = spaces
+    .filter((space) => space.access === "edit" || space.access === "admin")
+    .map((space) => ({ key: space.key, name: space.name }));
 
   return (
     <>
       <ShellBreadcrumb items={[workspace.name, project.key, nav("meetings"), meeting.title]} />
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
         <PageHeader title={nav("meetings")} meta={project.key} />
-        <MeetingDetailClient ws={workspace.slug} workspaceId={workspace.id} meeting={meeting} canEdit={canEdit} />
+        <MeetingDetailClient
+          ws={workspace.slug}
+          workspaceId={workspace.id}
+          meeting={meeting}
+          canEdit={canEdit}
+          members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
+          spaces={editableSpaces}
+        />
       </div>
     </>
   );

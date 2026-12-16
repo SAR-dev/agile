@@ -20,6 +20,8 @@ export type MeetingListItemView = {
   title: string;
   meetingDate: string;
   agenda: MeetingAgendaView | null;
+  /** Why there is no agenda link: the page is inaccessible ("restricted") or archived/deleted ("missing", recreatable). */
+  agendaState: "ok" | "restricted" | "missing";
   attendees: MeetingAttendeeView[];
   actionItemCount: number;
   openActionItemCount: number;

@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { MeetingsClient } from "@/components/meetings/meetings-client";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
+import { getUserTimeZone } from "@/lib/auth/user";
+import { todayISO } from "@/lib/format/date";
 import { listMeetings } from "@/lib/meetings/service";
 import { can } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
@@ -45,7 +47,8 @@ export default async function MeetingsPage({ params }: Props) {
           meetings={meetings}
           spaces={editableSpaces}
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
-          canCreate={canCreate && editableSpaces.length > 0}
+          canCreate={canCreate}
+          todayIso={todayISO(await getUserTimeZone(ctx.userId))}
         />
       </div>
     </>

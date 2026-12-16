@@ -2497,7 +2497,6 @@
     "agenda": "議題",
     "openAgenda": "議題を開く",
     "editAgenda": "議題を編集",
-    "agendaUnavailable": "議題ページを表示できません。",
     "outcomes": "決定事項",
     "outcomesPlaceholder": "決まったこと、合意したフォローアップ…",
     "saveOutcomes": "決定事項を保存",
@@ -2510,7 +2509,17 @@
     "newActionItem": "新しいアクション項目",
     "saveFailed": "保存できませんでした。もう一度お試しください。",
     "issueCreated": "課題を作成しました",
-    "addItem": "項目を追加"
+    "addItem": "項目を追加",
+    "editMeeting": "会議を編集",
+    "saveMeeting": "会議を保存",
+    "meetingUpdated": "会議を更新しました",
+    "agendaRestricted": "議題ページは存在しますが、アクセス権がありません。",
+    "agendaMissing": "議題ページはアーカイブまたは削除されました。",
+    "recreateAgenda": "議題ページを再作成",
+    "noEditableSpace": "議題ページの作成・再作成にはWikiスペースの編集権限が必要です。",
+    "unsavedChanges": "未保存の変更",
+    "upcoming": "今後の会議",
+    "past": "過去の会議"
   },
   "roadmap": {
     "title": "ロードマップ",

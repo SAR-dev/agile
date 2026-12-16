@@ -2497,7 +2497,6 @@
     "agenda": "Agenda",
     "openAgenda": "Open agenda",
     "editAgenda": "Edit agenda",
-    "agendaUnavailable": "The agenda page is not available to you.",
     "outcomes": "Outcomes",
     "outcomesPlaceholder": "Decisions made, follow-ups agreed…",
     "saveOutcomes": "Save outcomes",
@@ -2510,7 +2509,17 @@
     "newActionItem": "New action item",
     "saveFailed": "Couldn't save. Please try again.",
     "issueCreated": "Issue created",
-    "addItem": "Add item"
+    "addItem": "Add item",
+    "editMeeting": "Edit meeting",
+    "saveMeeting": "Save meeting",
+    "meetingUpdated": "Meeting updated",
+    "agendaRestricted": "The agenda page exists, but you don't have access to it.",
+    "agendaMissing": "The agenda page was archived or deleted.",
+    "recreateAgenda": "Recreate agenda page",
+    "noEditableSpace": "You need edit access to a wiki space to create or recreate an agenda page.",
+    "unsavedChanges": "Unsaved changes",
+    "upcoming": "Upcoming",
+    "past": "Past"
   },
   "roadmap": {
     "title": "Roadmap",

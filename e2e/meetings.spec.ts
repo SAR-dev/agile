@@ -18,6 +18,8 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await dialog.getByLabel("Title").fill(title);
   const today = new Date();
   const iso = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}-${String(today.getUTCDate()).padStart(2, "0")}`;
+  // The date field defaults to today.
+  await expect(dialog.locator('input[type="date"]')).toHaveValue(iso);
   await dialog.locator('input[type="date"]').fill(iso);
   await dialog.getByLabel("Agenda space").selectOption("DOCS");
   await dialog.getByRole("button", { name: "Create meeting" }).click();
@@ -31,6 +33,12 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await page.getByRole("textbox", { name: "Outcomes" }).fill(`Decided ${stamp}`);
   await page.getByRole("button", { name: "Save outcomes" }).click();
   await expect(page.getByText("Outcomes saved")).toBeVisible();
+
+  // Title editing round-trips through the detail edit form.
+  await page.getByLabel("Title").fill(`${title} updated`);
+  await page.getByRole("button", { name: "Save meeting" }).click();
+  await expect(page.getByText("Meeting updated")).toBeVisible();
+  await expect(page.getByText(`${title} updated`).first()).toBeVisible();
 
   // Action item → one-click issue conversion stamps the new key chip.
   await page.getByPlaceholder("New action item").fill(itemLabel);

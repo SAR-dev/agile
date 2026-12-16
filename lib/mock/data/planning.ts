@@ -164,6 +164,7 @@ export const MEETINGS: Meeting[] = [
     title: "Sprint planning",
     meetingDate: "2026-12-16",
     agenda: { pageId: "pg-1", spaceKey: "AUTH", title: "Authentication overview", canEdit: false },
+    agendaState: "ok",
     attendees: [
       { id: "u1", name: "Rafi Sayed" },
       { id: "u2", name: "Ana Novak" },
@@ -178,6 +179,7 @@ export const MEETINGS: Meeting[] = [
     title: "Release check-in",
     meetingDate: "2026-12-12",
     agenda: null,
+    agendaState: "missing",
     attendees: [{ id: "u2", name: "Ana Novak" }],
     actionItemCount: 0,
     openActionItemCount: 0,

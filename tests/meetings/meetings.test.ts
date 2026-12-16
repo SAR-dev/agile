@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { listIssues } from "@/lib/issues/read-model";
-import { addActionItem, createIssueFromActionItem, createMeeting, getMeeting, listMeetings, updateMeeting } from "@/lib/meetings/service";
+import {
+  addActionItem,
+  createIssueFromActionItem,
+  createMeeting,
+  getMeeting,
+  listMeetings,
+  recreateAgendaPage,
+  updateMeeting,
+} from "@/lib/meetings/service";
 import type { Ctx, ProjectRole } from "@/lib/permissions/can";
 import { createSpace } from "@/lib/wiki/spaces";
 import { resetTestDb } from "../factories/test-db";
@@ -182,8 +190,10 @@ describe("meetings", () => {
     const seenByMember = await getMeeting(s.memberCtx, s.workspace.id, meeting.id);
     expect(seenByMember.title).toBe("Secret planning");
     expect(seenByMember.agenda).toBeNull();
+    expect(seenByMember.agendaState).toBe("restricted");
     const listed = await listMeetings(s.memberCtx, s.workspace.id, "ENG");
     expect(listed[0]?.agenda).toBeNull();
+    expect(listed[0]?.agendaState).toBe("restricted");
   });
 
   it("rejects attendees who are not workspace members", async () => {
@@ -200,5 +210,128 @@ describe("meetings", () => {
       }),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(await listMeetings(s.ownerCtx, s.workspace.id, "ENG")).toEqual([]);
+    // Validation runs before any page is created: no orphan agenda pages.
+    const { db } = await import("@/db/index");
+    const { pages } = await import("@/db/schema/wiki");
+    expect(await db.select({ id: pages.id }).from(pages)).toEqual([]);
+  });
+
+  it("stamps exactly one issue under concurrent conversion attempts", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const withItem = await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "Concurrent item" });
+    const item = withItem.actionItems[0];
+    if (!item) throw new Error("action item missing");
+
+    const before = (await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length;
+    const [a, b] = await Promise.all([
+      createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
+      createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: item.id }),
+    ]);
+    expect(a.actionItems[0]?.issue?.key).toBe(b.actionItems[0]?.issue?.key);
+    expect((await listIssues(s.ownerCtx, s.workspace.id, "ENG")).length).toBe(before + 1);
+  });
+
+  it("bumps updatedAt on edit (set_updated_at trigger)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const updated = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "Later" });
+    expect(updated.updatedAt > meeting.updatedAt).toBe(true);
+  });
+
+  it("syncs the agenda page title and untouched skeleton date on rename/reschedule", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    expect(meeting.agenda).not.toBeNull();
+    const pageId = meeting.agenda?.pageId;
+    if (!pageId) throw new Error("agenda missing");
+
+    await updateMeeting(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      title: "Sprint planning 2",
+      meetingDate: "2026-12-20",
+    });
+
+    const { db } = await import("@/db/index");
+    const { pages, pageVersions } = await import("@/db/schema/wiki");
+    const { eq, desc } = await import("drizzle-orm");
+    const [page] = await db.select({ title: pages.title }).from(pages).where(eq(pages.id, pageId));
+    expect(page?.title).toBe("Sprint planning 2");
+    const [version] = await db
+      .select({ contentJson: pageVersions.contentJson })
+      .from(pageVersions)
+      .where(eq(pageVersions.pageId, pageId))
+      .orderBy(desc(pageVersions.versionNumber))
+      .limit(1);
+    expect(JSON.stringify(version?.contentJson)).toContain("2026-12-20");
+    expect(JSON.stringify(version?.contentJson)).not.toContain("2026-12-16");
+  });
+
+  it("reports archived agendas as missing and recreates a fresh agenda page", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const pageId = meeting.agenda?.pageId;
+    if (!pageId) throw new Error("agenda missing");
+    const { archivePage } = await import("@/lib/wiki/pages");
+    await archivePage(s.ownerCtx, s.workspace.id, "DOCS", pageId);
+
+    const missing = await getMeeting(s.ownerCtx, s.workspace.id, meeting.id);
+    expect(missing.agenda).toBeNull();
+    expect(missing.agendaState).toBe("missing");
+
+    const recreated = await recreateAgendaPage(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, spaceKey: "DOCS" });
+    expect(recreated.agendaState).toBe("ok");
+    expect(recreated.agenda?.pageId).not.toBe(pageId);
+    expect(recreated.agenda?.title).toBe("Sprint planning");
+
+    // Recreating again while a live agenda exists is refused.
+    await expect(recreateAgendaPage(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, spaceKey: "DOCS" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
+  it("drops attendees who are no longer workspace members on read", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    expect(meeting.attendees.map((a) => a.id)).toEqual([s.member.id]);
+
+    const { db } = await import("@/db/index");
+    const { memberships } = await import("@/db/schema/workspaces");
+    const { and, eq } = await import("drizzle-orm");
+    await db.delete(memberships).where(and(eq(memberships.workspaceId, s.workspace.id), eq(memberships.userId, s.member.id)));
+
+    const after = await getMeeting(s.ownerCtx, s.workspace.id, meeting.id);
+    expect(after.attendees).toEqual([]);
+  });
+
+  it("localizes the agenda skeleton headings by locale", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createMeeting(
+      s.ownerCtx,
+      s.workspace.id,
+      { projectKey: "ENG", spaceKey: "DOCS", title: "週次同期", meetingDate: "2026-12-16", attendeeIds: [] },
+      "ja",
+    );
+    const pageId = meeting.agenda?.pageId;
+    if (!pageId) throw new Error("agenda missing");
+    const { db } = await import("@/db/index");
+    const { pageVersions } = await import("@/db/schema/wiki");
+    const { eq } = await import("drizzle-orm");
+    const [version] = await db
+      .select({ contentJson: pageVersions.contentJson })
+      .from(pageVersions)
+      .where(eq(pageVersions.pageId, pageId))
+      .limit(1);
+    const text = JSON.stringify(version?.contentJson);
+    expect(text).toContain("議題");
+    expect(text).toContain("決定事項");
+    expect(text).not.toContain("Agenda");
   });
 });

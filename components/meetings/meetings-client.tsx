@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { formatDate } from "@/lib/format/date";
+import { formatDate, todayISO } from "@/lib/format/date";
 import type { MeetingListItemView } from "@/lib/meetings/types";
 
 type Props = {
@@ -24,17 +24,19 @@ type Props = {
   spaces: { key: string; name: string }[];
   members: { id: string; name: string }[];
   canCreate: boolean;
+  /** Viewer's today (ISO date) for the upcoming/past split. */
+  todayIso: string;
 };
 
 /** Meeting list for one project, with the create dialog (agenda page auto-created in the chosen space). */
-export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, members, canCreate }: Props) {
+export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, members, canCreate, todayIso }: Props) {
   const t = useTranslations("meetings");
   const tc = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [title, setTitle] = React.useState("");
-  const [date, setDate] = React.useState("");
+  const [date, setDate] = React.useState(() => todayISO());
   const [spaceKey, setSpaceKey] = React.useState(spaces[0]?.key ?? "");
   const [attendeeIds, setAttendeeIds] = React.useState<string[]>([]);
   const [busy, setBusy] = React.useState(false);
@@ -56,7 +58,7 @@ export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, 
       toast.success(t("created"));
       setOpen(false);
       setTitle("");
-      setDate("");
+      setDate(todayISO());
       setAttendeeIds([]);
       router.push(`/w/${ws}/p/${projectKey}/meetings/${result.data.id}`);
     } catch {
@@ -66,21 +68,17 @@ export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, 
     }
   };
 
-  return (
-    <div className="flex flex-col gap-3" data-slot="meetings-list-page">
-      <div className="flex items-center gap-2">
-        <span className="flex-1" />
-        {canCreate ? (
-          <Button type="button" size="sm" onClick={() => setOpen(true)}>
-            {t("new")}
-          </Button>
-        ) : null}
-      </div>
-      {meetings.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("empty")}</p>
-      ) : (
+  const upcoming = meetings
+    .filter((m) => m.meetingDate >= todayIso)
+    .sort((a, b) => a.meetingDate.localeCompare(b.meetingDate) || b.title.localeCompare(a.title));
+  const past = meetings.filter((m) => m.meetingDate < todayIso).sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
+
+  const renderSection = (label: string, items: MeetingListItemView[]) =>
+    items.length === 0 ? null : (
+      <section key={label} aria-label={label} className="flex flex-col gap-2">
+        <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{label}</h3>
         <ul className="divide-y divide-border rounded-lg border border-border bg-card" data-slot="meeting-list">
-          {meetings.map((meeting) => (
+          {items.map((meeting) => (
             <li key={meeting.id}>
               <Link
                 href={`/w/${ws}/p/${projectKey}/meetings/${meeting.id}`}
@@ -98,10 +96,34 @@ export function MeetingsClient({ ws, workspaceId, projectKey, meetings, spaces, 
                     ? t("openActionItems", { open: meeting.openActionItemCount, total: meeting.actionItemCount })
                     : null}
                 </span>
+                {meeting.agendaState === "missing" ? (
+                  <span className="shrink-0 text-xs text-muted-foreground">{t("agendaMissing")}</span>
+                ) : null}
               </Link>
             </li>
           ))}
         </ul>
+      </section>
+    );
+
+  return (
+    <div className="flex flex-col gap-3" data-slot="meetings-list-page">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="flex-1" />
+        {canCreate && spaces.length === 0 ? <span className="text-xs text-muted-foreground">{t("noEditableSpace")}</span> : null}
+        {canCreate ? (
+          <Button type="button" size="sm" disabled={spaces.length === 0} onClick={() => setOpen(true)}>
+            {t("new")}
+          </Button>
+        ) : null}
+      </div>
+      {meetings.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("empty")}</p>
+      ) : (
+        <>
+          {renderSection(t("upcoming"), upcoming)}
+          {renderSection(t("past"), past)}
+        </>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
