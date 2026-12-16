@@ -17,6 +17,7 @@ import { formatIssueKey } from "@/lib/utils";
 import { ensureDefaultTypes, resolveType } from "@/lib/workspaces/issue-types";
 import { resolveStatus } from "@/lib/workspaces/statuses";
 import { transitionsForType } from "@/lib/workspaces/transitions";
+import { blockerKey, listOpenBlockers, visibleBlockers } from "./blockers";
 import { issueByKey, splitKey } from "./lookup";
 import { buildDetail, getByKey, writeEvent } from "./read-model";
 import type { UpdateIssueInput } from "./schemas";
@@ -32,6 +33,13 @@ export async function update(
   const { issue, project } = await issueByKey(ctx, workspaceId, key, "issue:edit");
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
   if (expected && Number.isNaN(expected.getTime())) throw new ValidationError("Invalid save marker");
+  // Start ≤ due is judged on the post-update merged values: changing only
+  // one side must still clear the other side already stored.
+  const mergedStartDate = input.startDate !== undefined ? input.startDate : issue.startDate;
+  const mergedDueDate = input.dueDate !== undefined ? input.dueDate : issue.dueDate;
+  if (mergedStartDate && mergedDueDate && mergedStartDate > mergedDueDate) {
+    throw new ValidationError("Start date must be on or before the due date", { startDate: "start_after_due" });
+  }
   const [currentStatus] = await db
     .select()
     .from(ST)
@@ -88,6 +96,9 @@ export async function update(
     // along them, and the edge's required fields must hold values after this
     // update applies. Types without edges stay unrestricted.
     if (targetStatus && targetStatus.id !== issue.statusId) {
+      // Keys of the open blockers an override was hand-confirmed past, for the
+      // status_changed event; stays null when no override was needed or used.
+      let blockedOverrideKeys: string[] | null = null;
       const typeRowId = (effectiveType as { id?: unknown }).id;
       if (typeof typeRowId === "string") {
         const transitions = await transitionsForType(tx, typeRowId);
@@ -113,7 +124,8 @@ export async function update(
               title: (input.title ?? issue.title).trim().length > 0,
               description: Boolean(description?.trim()),
               assigneeId: (input.assigneeId !== undefined ? input.assigneeId : issue.assigneeId) != null,
-              dueDate: (input.dueDate !== undefined ? input.dueDate : issue.dueDate) != null,
+              startDate: mergedStartDate != null,
+              dueDate: mergedDueDate != null,
               estimate: (input.estimate !== undefined ? input.estimate : issue.estimate === null ? null : Number(issue.estimate)) != null,
               labels: labelCount > 0,
             };
@@ -127,6 +139,30 @@ export async function update(
           }
         }
       }
+      // Enforced blocking: entering a Done-category status is refused while
+      // blockers are open, unless a project lead (or workspace owner)
+      // hand-confirms with confirmBlocked. Done -> done moves and targets in
+      // other categories are unaffected. The refusal names only blockers the
+      // caller can view; the count always covers every open blocker.
+      if (targetStatus.category === "done" && currentStatus?.category !== "done") {
+        const blockers = await listOpenBlockers(tx, workspaceId, issue.id);
+        if (blockers.length > 0) {
+          const visible = visibleBlockers(ctx, workspaceId, blockers);
+          if (!input.confirmBlocked) {
+            const named = visible.slice(0, 5).map((blocker) => `${blockerKey(blocker)} (${blocker.title})`);
+            const hidden = blockers.length - visible.length;
+            const suffix = hidden > 0 ? ` and ${hidden} more open blocker${hidden === 1 ? "" : "s"}` : "";
+            throw new ValidationError(
+              named.length > 0
+                ? `Cannot move to ${targetStatus.name} while blocked by open issues: ${named.join(", ")}${suffix}`
+                : `Cannot move to ${targetStatus.name} while blocked by open issues${suffix}`,
+              { status: "blocked_by_open_issues" },
+            );
+          }
+          assertCan(ctx, "issue:overrideBlocked", { workspaceId, projectId: project.id });
+          blockedOverrideKeys = visible.map(blockerKey);
+        }
+      }
       changes.statusId = targetStatus.id;
       changes.resolvedAt = targetStatus.category === "done" ? (currentStatus?.category === "done" ? issue.resolvedAt : new Date()) : null;
       events.push({
@@ -137,6 +173,7 @@ export async function update(
           to: targetStatus.key,
           toCategory: targetStatus.category,
           fromCategory: currentStatus?.category ?? "todo",
+          ...(blockedOverrideKeys ? { blockedOverride: true, blockerKeys: blockedOverrideKeys } : {}),
         },
       });
     }
@@ -175,6 +212,10 @@ export async function update(
     if (input.dueDate !== undefined && input.dueDate !== issue.dueDate) {
       changes.dueDate = input.dueDate;
       field("dueDate", issue.dueDate, input.dueDate);
+    }
+    if (input.startDate !== undefined && input.startDate !== issue.startDate) {
+      changes.startDate = input.startDate;
+      field("startDate", issue.startDate, input.startDate);
     }
     if (input.customFields !== undefined) {
       const normalized = await validateCustomValues(tx, workspaceId, project.id, input.customFields, { requireAll: false });
@@ -270,8 +311,14 @@ export async function update(
   return detail;
 }
 
-export async function setStatus(ctx: Ctx, workspaceId: string, key: string, status: string): Promise<IssueDetail> {
-  return update(ctx, workspaceId, key, { status });
+export async function setStatus(
+  ctx: Ctx,
+  workspaceId: string,
+  key: string,
+  status: string,
+  options: { confirmBlocked?: boolean } = {},
+): Promise<IssueDetail> {
+  return update(ctx, workspaceId, key, { status, confirmBlocked: options.confirmBlocked });
 }
 
 export async function archive(

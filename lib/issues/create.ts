@@ -18,11 +18,46 @@ import { projectByKey } from "./lookup";
 import { getByKey, writeEvent } from "./read-model";
 import type { CreateIssueInput } from "./schemas";
 import { type LoadedTemplate, loadTemplateForCreate } from "./templates";
-import type { IssueDetail, WatchReason } from "./types";
+import type { IssueDetail, Tx, WatchReason } from "./types";
 import { descriptionValues, validateLabels, validateParent, validateRefs } from "./validate";
 
+/** An issue row that is inserted but not yet fully "created": see {@link createWithin}. */
+export type StagedIssue = { id: string; key: string; projectKey: string; templateSubtasks: TemplateSubtask[] };
+
 export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">): Promise<IssueDetail> {
+  return finishCreate(ctx, workspaceId, await stageCreate(ctx, workspaceId, input));
+}
+
+/**
+ * Insert an issue inside a transaction the caller already owns, so the issue
+ * commits or rolls back together with the caller's own writes (for example
+ * stamping the record it was created from). Everything that must see the
+ * committed row — template subtasks, the read-back, automations — is deferred:
+ * the caller runs {@link finishCreate} with the returned value after its
+ * transaction has committed.
+ */
+export async function createWithin(
+  tx: Tx,
+  ctx: Ctx,
+  workspaceId: string,
+  input: Omit<CreateIssueInput, "workspaceId">,
+  /** Provenance merged into the `created` activity event (for example `{ createdFromMeeting }`); never user input. */
+  eventExtra: Record<string, string> = {},
+): Promise<StagedIssue> {
+  return stageCreate(ctx, workspaceId, input, tx, eventExtra);
+}
+
+async function stageCreate(
+  ctx: Ctx,
+  workspaceId: string,
+  input: Omit<CreateIssueInput, "workspaceId">,
+  outer?: Tx,
+  eventExtra: Record<string, string> = {},
+): Promise<StagedIssue> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
+  if (input.startDate && input.dueDate && input.startDate > input.dueDate) {
+    throw new ValidationError("Start date must be on or before the due date", { startDate: "start_after_due" });
+  }
   // Issue templates (B3): the template fills type/description/checklist/custom
   // values underneath anything the caller supplied explicitly (per-key for
   // custom fields); subtasks are created once the parent exists.
@@ -45,7 +80,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
   if (!statusRow) throw new ValidationError("Unknown status", { status: "invalid" });
   const typeRow = input.type ? await resolveType(workspaceId, input.type) : await defaultType(workspaceId);
   if (!typeRow) throw new ValidationError("Unknown issue type", { type: "invalid" });
-  const created = await db.transaction(async (tx) => {
+  const insertIssue = async (tx: Tx) => {
     const type = typeRow.key;
     const parentId = input.parentId ?? null;
     // Triage intake (B1): API-token creations land in the queue when the
@@ -117,6 +152,7 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
           releaseId: input.releaseId ?? null,
           componentId: input.componentId ?? null,
           estimate: input.estimate === undefined || input.estimate === null ? null : input.estimate.toFixed(1),
+          startDate: input.startDate ?? null,
           dueDate: input.dueDate ?? null,
           inTriage: triageIntake,
           rank: rankBetween(last?.rank ?? null, null),
@@ -142,10 +178,16 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
       checklistRank = rankBetween(checklistRank, null);
       await tx.insert(CI).values({ issueId: issue.id, label: item.label, done: item.done ?? false, rank: checklistRank });
     }
-    await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
+    await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title, ...eventExtra });
     return { key: formatIssueKey(project.key, issue.number), id: issue.id };
-  });
-  const key = created.key;
+  };
+  const created = outer ? await insertIssue(outer) : await db.transaction(insertIssue);
+  return { ...created, projectKey: project.key, templateSubtasks };
+}
+
+/** Post-commit half of {@link create}: template subtasks, the detail read-back and automations. */
+export async function finishCreate(ctx: Ctx, workspaceId: string, staged: StagedIssue): Promise<IssueDetail> {
+  const { key, templateSubtasks, projectKey } = staged;
   // Template subtask scaffolding (B3): each subtask is a normal create, so
   // parent rules and numbering behave as for hand-made subtasks. A failed
   // subtask never hides the created parent — the error names its key.
@@ -153,10 +195,10 @@ export async function create(ctx: Ctx, workspaceId: string, input: Omit<CreateIs
   for (const subtask of templateSubtasks) {
     try {
       await create(ctx, workspaceId, {
-        projectKey: project.key,
+        projectKey,
         title: subtask.title,
         type: "subtask",
-        parentId: created.id,
+        parentId: staged.id,
         checklist: subtask.checklist,
       });
     } catch {

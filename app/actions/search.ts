@@ -18,7 +18,14 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
     const ctx = await requireCtx();
     const workspace = await workspaceService.getBySlugScoped(ctx, data.ws);
     const [hits, projects, members] = await Promise.all([
-      globalSearch(ctx, workspace.id, { q: data.q, issueLimit: 6, pageLimit: 6, includeCounts: false, includeSnippets: false }),
+      globalSearch(ctx, workspace.id, {
+        q: data.q,
+        issueLimit: 6,
+        pageLimit: 6,
+        meetingLimit: 6,
+        includeCounts: false,
+        includeSnippets: false,
+      }),
       projectService.listForWorkspace(ctx, workspace.id),
       workspaceService.listMembers(ctx, workspace.slug),
     ]);
@@ -30,6 +37,12 @@ export async function paletteSearchAction(input: unknown): Promise<ActionResult<
       firstProjectKey: active[0]?.key ?? null,
       issues: hits.issues.map((issue) => ({ id: issue.id, key: issue.key, title: issue.title, status: issue.status })),
       pages: hits.pages.map((page) => ({ id: page.id, title: page.title, spaceKey: page.spaceKey })),
+      meetings: hits.meetings.map((meeting) => ({
+        id: meeting.id,
+        title: meeting.title,
+        projectKey: meeting.projectKey,
+        meetingDate: meeting.meetingDate,
+      })),
     };
   });
 }

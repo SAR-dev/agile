@@ -40,6 +40,8 @@ export type IssueViewData = {
   canModerate: boolean;
   /** The viewer may edit this issue, so checklist mutations are offered (B11). */
   canEditChecklist: boolean;
+  /** The viewer may hand-confirm a Done move past open blockers (enforced blocking). */
+  canOverrideBlocked: boolean;
   /** The workspace AI server is enabled and the viewer may use it. */
   aiEnabled: boolean;
   issue: IssueDetail;
@@ -164,6 +166,7 @@ export async function getIssueViewData(
     workspaceId: workspace.id,
     canModerate: workspace.role === "owner",
     canEditChecklist: can(ctx, "issue:edit", { workspaceId: workspace.id, projectId: project.id, ownerId: issue.reporter.id }),
+    canOverrideBlocked: can(ctx, "issue:overrideBlocked", { workspaceId: workspace.id, projectId: project.id }),
     aiEnabled: aiConfig.enabled && can(ctx, "ai:use", { workspaceId: workspace.id }),
     issue,
     descriptionContent: descriptionContent(issue),

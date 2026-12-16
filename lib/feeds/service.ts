@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { db } from "@/db/index";
 import { userSettings, users } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
+import { meetingAttendees, meetings as meetingsTable } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { statuses as ST, workspaces as W } from "@/db/schema/workspaces";
@@ -131,6 +132,47 @@ export async function buildFeedEvents(ctx: Ctx, todayISO: string): Promise<Calen
     if (row.endDate && row.endDate >= addDaysISO(todayISO, -7) && row.endDate <= addDaysISO(todayISO, 60)) {
       events.push({ uid: `sprint-end-${row.id}@agile`, summary: `${row.name} ends`, description, startDate: row.endDate });
     }
+  }
+
+  // Meetings the user attends (idea B): timed meetings carry instants, all-day ones dates.
+  const meetingRows = await db
+    .select({
+      id: meetingsTable.id,
+      projectId: meetingsTable.projectId,
+      workspaceId: P.workspaceId,
+      projectKey: P.key,
+      title: meetingsTable.title,
+      meetingDate: meetingsTable.meetingDate,
+      startsAt: meetingsTable.startsAt,
+      durationMinutes: meetingsTable.durationMinutes,
+      location: meetingsTable.location,
+      workspaceSlug: W.slug,
+    })
+    .from(meetingsTable)
+    .innerJoin(P, eq(P.id, meetingsTable.projectId))
+    .innerJoin(W, eq(W.id, P.workspaceId))
+    .innerJoin(meetingAttendees, eq(meetingAttendees.meetingId, meetingsTable.id))
+    .where(
+      and(
+        inArray(P.workspaceId, workspaceIds),
+        eq(meetingAttendees.userId, ctx.userId),
+        isNull(meetingsTable.archivedAt),
+        gte(meetingsTable.meetingDate, addDaysISO(todayISO, -7)),
+        lte(meetingsTable.meetingDate, addDaysISO(todayISO, 30)),
+      ),
+    );
+  for (const row of meetingRows) {
+    if (!visible(row.workspaceId, row.projectId)) continue;
+    const endsAt = row.startsAt ? new Date(row.startsAt.getTime() + (row.durationMinutes ?? 60) * 60_000).toISOString() : null;
+    events.push({
+      uid: `meeting-${row.id}@agile`,
+      summary: row.title,
+      description: row.location ?? undefined,
+      url: `${appBase()}/w/${row.workspaceSlug}/p/${row.projectKey}/meetings/${row.id}`,
+      startDate: row.meetingDate,
+      startsAt: row.startsAt?.toISOString() ?? null,
+      endsAt,
+    });
   }
 
   return events.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.uid.localeCompare(b.uid));

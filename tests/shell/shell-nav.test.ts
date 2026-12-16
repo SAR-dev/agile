@@ -40,5 +40,7 @@ describe("sectionFromPath (project pages)", () => {
     expect(sectionFromPath("/w/acme/p/ENG/triage")).toBe("triage");
     expect(sectionFromPath("/w/acme/p/ENG/issues")).toBe("issues");
     expect(sectionFromPath("/w/acme/p/ENG/board")).toBe("board");
+    expect(sectionFromPath("/w/acme/p/ENG/calendar")).toBe("calendar");
+    expect(sectionFromPath("/w/acme/p/ENG/meetings")).toBe("meetings");
   });
 });

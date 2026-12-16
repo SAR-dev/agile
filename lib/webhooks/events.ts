@@ -6,5 +6,6 @@ export const WEBHOOK_EVENTS = [
   "comment.added",
   "sprint.completed",
   "page.published",
+  "meeting.created",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];

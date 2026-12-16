@@ -8,6 +8,9 @@ import {
   issues,
   issueTypes,
   labels,
+  meetingActionItems,
+  meetingAttendees,
+  meetings,
   memberships,
   notifications,
   pageComments,
@@ -374,6 +377,31 @@ export async function seed(): Promise<void> {
     .onConflictDoNothing();
 
   await db.insert(pageIssueRefs).values({ pageId: ids.page, issueId: ids.story }).onConflictDoNothing();
+
+  const seedMeetingDate = seedNow().toISOString().slice(0, 10);
+  await db
+    .insert(meetings)
+    .values({
+      id: ids.meeting,
+      projectId: ids.project,
+      agendaPageId: ids.page,
+      title: "Weekly sync",
+      meetingDate: seedMeetingDate,
+      outcomes: "Welcome page ships this week.",
+      createdBy: ids.owner,
+    })
+    .onConflictDoNothing();
+  await db
+    .insert(meetingAttendees)
+    .values([
+      { meetingId: ids.meeting, userId: ids.owner },
+      { meetingId: ids.meeting, userId: ids.member },
+    ])
+    .onConflictDoNothing();
+  await db
+    .insert(meetingActionItems)
+    .values({ id: ids.meetingActionItem, meetingId: ids.meeting, label: "Demo action item", rank: "a0" })
+    .onConflictDoNothing();
 
   await db
     .insert(notifications)

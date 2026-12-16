@@ -48,7 +48,7 @@ function toView(row: Row): NotificationView {
     type: row.type,
     issueKey,
     issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
-    pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle"),
+    pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle") ?? payloadString(row.payload, "meetingTitle"),
     excerpt: payloadString(row.payload, "excerpt"),
     createdAt: row.createdAt.toISOString(),
     read: row.readAt !== null,
@@ -62,6 +62,8 @@ function toView(row: Row): NotificationView {
       issueKey,
       spaceKey: row.spaceKey,
       commentId: row.commentId,
+      meetingId: payloadString(row.payload, "meetingId"),
+      meetingProjectKey: payloadString(row.payload, "projectKey"),
     }),
     kind: notificationKind(row.type),
   };

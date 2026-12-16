@@ -508,6 +508,11 @@ async function handleEmailCatchup(jobs) {
   await postJobRoute("/api/jobs/email-catchup", "email.catchup", "notification email catch-up done", jobs);
 }
 
+/** Meeting reminders run in the app (lib/meetings/notify.ts) via its internal route. */
+async function handleMeetingReminders(jobs) {
+  await postJobRoute("/api/jobs/meeting-reminders", "meeting.reminders", "meeting reminder scan done", jobs);
+}
+
 /** Due-date automations run in the app (lib/automations/due-scan.ts) via its internal route. */
 async function handleAutomationDue(jobs) {
   await postJobRoute("/api/jobs/automation-due", "automation.due_scan", "due-date automation scan done", jobs);
@@ -564,6 +569,7 @@ async function main() {
   await boss.createQueue("automation.due_scan");
   await boss.createQueue("automation.schedule");
   await boss.createQueue("sprint.cycles");
+  await boss.createQueue("meeting.reminders");
   await ensureBucket();
   await boss.work("email.send", handleEmail);
   await boss.work("email.catchup", handleEmailCatchup);
@@ -574,6 +580,7 @@ async function main() {
   await boss.work("automation.due_scan", handleAutomationDue);
   await boss.work("automation.schedule", handleAutomationSchedule);
   await boss.work("sprint.cycles", handleSprintCycles);
+  await boss.work("meeting.reminders", handleMeetingReminders);
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
   await boss.schedule("notification.digest", "0 * * * *", {}, { tz: "UTC" });
@@ -586,6 +593,7 @@ async function main() {
   await boss.schedule("automation.due_scan", "30 7 * * *", {}, { tz: "UTC" });
   await boss.schedule("automation.schedule", "5 * * * *", {}, { tz: "UTC" });
   await boss.schedule("sprint.cycles", "15 5 * * *", {}, { tz: "UTC" });
+  await boss.schedule("meeting.reminders", "37 * * * *", {}, { tz: "UTC" });
   logger.info("worker ready");
 }
 
@@ -598,6 +606,7 @@ module.exports = {
   handleEmailCatchup,
   handleAutomationDue,
   handleAutomationSchedule,
+  handleMeetingReminders,
   handleSprintCycles,
   // Exported for tests/worker/security-sync.test.ts, which pins this copy of
   // the security rules against the TypeScript implementations in lib/.

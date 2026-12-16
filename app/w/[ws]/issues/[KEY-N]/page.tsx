@@ -41,6 +41,7 @@ export default async function IssuePage({ params, searchParams }: Props) {
           workspaceId={data.workspaceId}
           aiEnabled={data.aiEnabled}
           canEditChecklist={data.canEditChecklist}
+          canOverrideBlocked={data.canOverrideBlocked}
           issue={data.issue}
           descriptionContent={data.descriptionContent}
           attachments={data.attachments}

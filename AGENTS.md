@@ -44,7 +44,7 @@ would need. If it does, update all of these together, in the same commit:
 Intentionally uncovered (do not add without a reason): all mutations — the
 mock API is read-only (`/api/v1` writes such as issue status changes, sprint
 start/complete, token revoke and wiki page creation have no mock equivalent),
-and search is substring-only (the mock does not parse JQL). The personal
+and search is substring-only (the mock does not parse JQL). Meeting action items are also left out on purpose: the mock's `Meeting` mirrors `MeetingListItemView` (counts only), and the rows live on `MeetingDetailView`, which has no mock endpoint — add them together with a detail endpoint if a demo ever needs one. The personal
 iCalendar feed (`/api/feed/<token>.ics`) also has no mock equivalent: its
 token is a per-user credential, not fixture data.
 

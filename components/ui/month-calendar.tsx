@@ -21,6 +21,10 @@ export type MonthCalendarEntry = {
   /** ISO start date of a start-to-due span; the entry repeats (as a continuation bar) until `endDate`. */
   startDate?: string;
   endDate?: string;
+  /** Entry flavor (issue entries are the default). */
+  kind?: "issue" | "meeting";
+  /** Timed start label shown on the chip, e.g. "10:00". */
+  timeLabel?: string;
 };
 
 const CATEGORY_DOT: Record<StatusCategory, string> = {
@@ -96,6 +100,7 @@ function CalendarDayOverflowPopover({
                 {entry.category ? (
                   <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
                 ) : null}
+                {entry.timeLabel ? <span className="shrink-0 text-muted-foreground tabular-nums">{entry.timeLabel}</span> : null}
                 <span className="min-w-0 truncate">{entry.label}</span>
               </button>
             </li>
@@ -303,6 +308,9 @@ function MonthCalendar({
                     ) : null}
                     {entry.category ? (
                       <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                    ) : null}
+                    {entry.timeLabel && !isContinuation ? (
+                      <span className="shrink-0 text-muted-foreground tabular-nums">{entry.timeLabel}</span>
                     ) : null}
                     <span className="min-w-0 truncate">{entry.label}</span>
                   </button>

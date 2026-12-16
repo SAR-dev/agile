@@ -13,6 +13,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ ws:
     const workspace = await apiWorkspace(auth.ctx, ws);
     const body = await parseBody(request, setStatusBodySchema);
     if (!body.ok) return apiError(new ValidationError("Invalid request body"));
-    return apiOk(await setStatus(auth.ctx, workspace.id, issueKey, body.data.status));
+    return apiOk(await setStatus(auth.ctx, workspace.id, issueKey, body.data.status, { confirmBlocked: body.data.confirmBlocked }));
   });
 }

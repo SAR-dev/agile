@@ -86,6 +86,7 @@ describe("GET /api/mock/[...path]", () => {
       typeKey: "bug",
     });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "baselines"])).toMatchObject({ name: "Monday scope" });
+    expect(await firstOf(["workspaces", "demo", "projects", "ENG", "meetings"])).toMatchObject({ title: "Sprint planning" });
     expect(await firstOf(["workspaces", "demo", "projects", "ENG", "access-requests"])).toMatchObject({ status: "pending" });
     expect(await firstOf(["workspaces", "demo", "project-templates"])).toMatchObject({ name: "Standard project" });
     expect(await firstOf(["workspaces", "demo", "integrations"])).toMatchObject({ provider: "github" });

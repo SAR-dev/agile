@@ -22,6 +22,7 @@ import { createIssueOptions } from "@/lib/issues/options";
 import { buildPageFilters, toIssueListRow } from "@/lib/issues/page-filters";
 import { ISSUE_SORTS, parseIssueSort } from "@/lib/issues/pagination";
 import { countIssues, listIssuesPage } from "@/lib/issues/read-model";
+import { type RescheduleResult, rescheduleIssue } from "@/lib/issues/reschedule";
 import {
   deleteSavedFilter,
   listSavedFilters,
@@ -50,6 +51,7 @@ import {
   moveIssueSchema,
   removeChecklistItemSchema,
   renameChecklistItemSchema,
+  rescheduleIssueSchema,
   saveSavedFilterSchema,
   searchIssuesSchema,
   setChecklistItemDoneSchema,
@@ -217,9 +219,20 @@ export async function setIssueStatusAction(input: unknown): Promise<ActionResult
     const data = setStatusSchema.parse(input);
     const ctx = await requireCtx();
     assertCan(ctx, "issue:view", { workspaceId: data.workspaceId });
-    const updated = await setStatus(ctx, data.workspaceId, data.key, data.status);
+    const updated = await setStatus(ctx, data.workspaceId, data.key, data.status, { confirmBlocked: data.confirmBlocked });
     refreshWorkspacePages();
     return updated;
+  });
+}
+
+/** Drag-to-reschedule a Gantt bar (moved issue + shifted successors, one transaction). */
+export async function rescheduleIssueAction(input: unknown): Promise<ActionResult<RescheduleResult>> {
+  return runAction(async () => {
+    const data = rescheduleIssueSchema.parse(input);
+    const ctx = await requireCtx();
+    const result = await rescheduleIssue(ctx, data.workspaceId, data.key, data);
+    refreshWorkspacePages();
+    return result;
   });
 }
 

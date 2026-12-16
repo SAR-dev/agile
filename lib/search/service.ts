@@ -2,6 +2,7 @@ import { and, desc, eq, ilike, isNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
+import { meetings as MT } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { sprints as S } from "@/db/schema/sprints";
 import { pages as PG, pageVersions as PV, spaceMembers as SM, spaces as SP } from "@/db/schema/wiki";
@@ -36,6 +37,7 @@ export type SearchInput = {
   filters?: SearchFilters;
   issueLimit?: number;
   pageLimit?: number;
+  meetingLimit?: number;
   /** Server sort (A2b): "relevance" (default) or an issue sort; cursor paginates in that order. */
   sort?: string;
   cursor?: string;
@@ -81,6 +83,18 @@ export type PageHit = {
   verificationState: import("@/lib/wiki/verification-state").VerificationState;
 };
 
+export type MeetingHit = {
+  id: string;
+  title: string;
+  meetingDate: string;
+  startsAt: string | null;
+  projectKey: string;
+  projectName: string;
+  snippet: string;
+  snippetParts: SnippetPart[];
+  updatedAt: Date;
+};
+
 /** Command palette payload: search hits plus the boot data the palette and create dialog need. */
 export type PaletteData = {
   workspaceId: string;
@@ -89,6 +103,7 @@ export type PaletteData = {
   firstProjectKey: string | null;
   issues: { id: string; key: string; title: string; status: string }[];
   pages: { id: string; title: string; spaceKey: string }[];
+  meetings: { id: string; title: string; projectKey: string; meetingDate: string }[];
 };
 
 const MAX_TERMS = 8;
@@ -176,7 +191,14 @@ export async function globalSearch(
   ctx: Ctx,
   workspaceId: string,
   input: SearchInput = {},
-): Promise<{ issues: IssueHit[]; pages: PageHit[]; issueTotal: number; pageTotal: number; nextIssueCursor: string | null }> {
+): Promise<{
+  issues: IssueHit[];
+  pages: PageHit[];
+  meetings: MeetingHit[];
+  issueTotal: number;
+  pageTotal: number;
+  nextIssueCursor: string | null;
+}> {
   assertCan(ctx, "issue:view", { workspaceId });
   const q = (input.q ?? "").trim();
   const parsed = parseSearchQuery(q);
@@ -237,6 +259,23 @@ export async function globalSearch(
   }
   if (q) pageConditions.push(pageMatchSql(q));
   if (filters.space) pageConditions.push(eq(SP.key, filters.space));
+
+  const meetingConditions: (SQL | undefined)[] = [eq(P.workspaceId, workspaceId), isNull(MT.archivedAt)];
+  if (!owner) {
+    meetingConditions.push(
+      sql`(not exists (select 1 from "project_members" r where r.project_id = ${MT.projectId}) or exists (select 1 from "project_members" pm where pm.project_id = ${MT.projectId} and pm.user_id = ${ctx.userId}))`,
+    );
+  }
+  if (text) {
+    meetingConditions.push(
+      or(
+        ilike(MT.title, `%${text}%`),
+        ilike(MT.outcomes, `%${text}%`),
+        sql`exists (select 1 from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${`%${text}%`})`,
+      ),
+    );
+  }
+  if (filters.project) meetingConditions.push(eq(P.key, filters.project));
 
   const issueOrder =
     effectiveSort === null
@@ -312,6 +351,47 @@ export async function globalSearch(
       .limit(limitOf(input.pageLimit, 20)),
   ]);
 
+  // Meetings have no status, assignee, type, labels, sprint, etc., so a search narrowed by any issue-only
+  // filter (URL filter or a `status:done`-style token) must not list them as if they matched it.
+  const issueOnlySearch =
+    Boolean(filters.status || filters.assignee || filters.type) ||
+    Boolean(
+      parsed.issueKey ||
+        parsed.assignee ||
+        parsed.status ||
+        parsed.category ||
+        parsed.labels.length > 0 ||
+        parsed.sprint ||
+        parsed.type ||
+        parsed.release ||
+        parsed.component ||
+        parsed.parent ||
+        parsed.due ||
+        parsed.fields.length > 0,
+    );
+  const meetingRows =
+    text && !issueOnlySearch
+      ? await db
+          .select({
+            id: MT.id,
+            title: MT.title,
+            meetingDate: MT.meetingDate,
+            startsAt: MT.startsAt,
+            outcomes: MT.outcomes,
+            updatedAt: MT.updatedAt,
+            projectKey: P.key,
+            projectName: P.name,
+            matchedLabel: sql<
+              string | null
+            >`(select label from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${`%${text}%`} order by mai.created_at limit 1)`,
+          })
+          .from(MT)
+          .innerJoin(P, eq(MT.projectId, P.id))
+          .where(and(...meetingConditions))
+          .orderBy(sql`case when ${ilike(MT.title, `%${text}%`)} then 0 else 1 end`, desc(MT.meetingDate), desc(MT.updatedAt))
+          .limit(limitOf(input.meetingLimit, 20))
+      : [];
+
   // Honest totals for "Showing X of N" (A2a): same conditions, no window.
   // Skipped when the caller does not display totals (command palette).
   const includeCounts = input.includeCounts !== false;
@@ -376,6 +456,20 @@ export async function globalSearch(
         editor: row.editorName,
         updatedAt: row.updatedAt,
         verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),
+      };
+    }),
+    meetings: meetingRows.map((row) => {
+      const snippet = snippetOf(row.matchedLabel ?? row.outcomes, text);
+      return {
+        id: row.id,
+        title: row.title,
+        meetingDate: row.meetingDate,
+        startsAt: row.startsAt?.toISOString() ?? null,
+        projectKey: row.projectKey,
+        projectName: row.projectName,
+        snippet,
+        snippetParts: snippetPartsOf(snippet, terms),
+        updatedAt: row.updatedAt,
       };
     }),
     issueTotal: issueCountRows[0]?.value ?? 0,

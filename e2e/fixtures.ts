@@ -220,6 +220,40 @@ export async function assignIssue(key: string, email: string): Promise<void> {
   });
 }
 
+/** Set (or clear, with nulls) an issue's start/due dates directly (calendar seeding). */
+export async function setIssueDates(key: string, startDate: string | null, dueDate: string | null): Promise<void> {
+  await withDb(async (client) => {
+    const [projectKey, number] = key.split("-");
+    await client.query(
+      `update issues i set start_date = $3, due_date = $4
+       where i.project_id = (select id from projects where key = $1) and i.number = $2`,
+      [projectKey, Number(number), startDate, dueDate],
+    );
+  });
+}
+
+/** Insert a minimal meeting row for the calendar spec; returns its id. */
+export async function createMeetingRow(title: string, meetingDate: string): Promise<string> {
+  return withDb(async (client) => {
+    const rows = await client.query<{ id: string }>(
+      `insert into meetings (project_id, agenda_page_id, title, meeting_date, created_by)
+       select p.id, pg.id, $1, $2, u.id from projects p
+       cross join pages pg cross join users u
+       where p.key = 'DEMO' and pg.id = '00000000-0000-4000-8000-000000000071' and u.email = 'owner@example.test'
+       returning id`,
+      [title, meetingDate],
+    );
+    return rows.rows[0]?.id ?? "";
+  });
+}
+
+/** Delete a meeting row created by createMeetingRow. */
+export async function deleteMeetingRow(id: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("delete from meetings where id = $1", [id]);
+  });
+}
+
 /** Page ids are uuids in URLs; capture the one a create flow just published. */
 export function pageIdFromUrl(url: string): string {
   const match = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(url);

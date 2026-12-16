@@ -79,6 +79,7 @@ export type Action =
   | "issue:delete"
   | "issue:move"
   | "issue:comment"
+  | "issue:overrideBlocked"
   | "comment:create"
   | "comment:edit"
   | "comment:delete"
@@ -232,6 +233,11 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
     if (action === "project:members" || action === "project:update" || action === "project:archive") {
       return eff === "lead";
     }
+    // Enforced blocking: only a project lead (workspace owners are implicit
+    // leads) may hand-confirm a move to Done past open blockers.
+    if (action === "issue:overrideBlocked") {
+      return eff === "lead";
+    }
     if (action === "issue:delete" || action === "comment:delete" || action === "attachment:delete") {
       return role === "owner" || eff === "lead" || resource.ownerId === ctx.userId;
     }
@@ -248,6 +254,8 @@ export function can(ctx: Ctx, action: Action, resource: Resource): boolean {
   if (MEMBER_ALLOWED.has(action)) return true;
 
   switch (action) {
+    case "issue:overrideBlocked":
+      return role === "owner";
     case "issue:delete":
     case "comment:delete":
     case "attachment:delete":

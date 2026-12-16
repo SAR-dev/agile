@@ -8,6 +8,25 @@ export const issueKeySchema = z.string().regex(/^[A-Z][A-Z0-9]*-\d+$/);
 const scope = z.object({ workspaceId: z.uuid() });
 const keyScope = scope.extend({ key: issueKeySchema });
 
+/** ISO calendar date restricted to a plausible year, shared by due/start dates. */
+export const plausibleDateSchema = (message: string) =>
+  z.iso
+    .date()
+    .refine((value) => {
+      const year = Number(value.slice(0, 4));
+      return year >= 1900 && year <= 2999;
+    }, message)
+    .nullable();
+
+/** True when an ISO date is well-formed and in the plausible year range (service-layer mirror). */
+export function isPlausibleIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < 1900 || year > 2999) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 const issueFields = z.object({
   title: z.string().min(1).max(255),
   type: z.string().min(1).max(64),
@@ -27,13 +46,8 @@ const issueFields = z.object({
     .max(64)
     .refine((value) => isValidRank(value), "Invalid rank")
     .optional(),
-  dueDate: z.iso
-    .date()
-    .refine((value) => {
-      const year = Number(value.slice(0, 4));
-      return year >= 1900 && year <= 2999;
-    }, "Due date must be a plausible year")
-    .nullable(),
+  startDate: plausibleDateSchema("Start date must be a plausible year"),
+  dueDate: plausibleDateSchema("Due date must be a plausible year"),
   /** Custom field values by field id; validated against the project's field definitions. */
   customFields: z.record(z.uuid(), z.unknown()).optional(),
   description: z.string().max(20000).nullable(),
@@ -59,7 +73,34 @@ export const createIssueSchema = scope.extend({ projectKey: projectKeySchema }).
   }).shape,
 );
 
-export const updateIssueSchema = keyScope.extend(issueFields.partial().shape);
+export const updateIssueSchema = keyScope.extend(issueFields.partial().shape).extend({
+  /**
+   * Hand-confirm a move to a Done-category status past open blockers
+   * (enforced blocking). Honoured only for callers who pass
+   * `issue:overrideBlocked` (project leads / workspace owners); ignored
+   * when there are no open blockers.
+   */
+  confirmBlocked: z.boolean().optional(),
+});
+
+/**
+ * Gantt drag-to-reschedule: the client proposes the moved issue's new span
+ * (and the `updatedAt` markers it saw for itself and every displayed
+ * successor); the service recomputes successors server-side, so no
+ * client-supplied successor dates are trusted.
+ */
+export const rescheduleIssueSchema = keyScope.extend({
+  startDate: plausibleDateSchema("Start date must be a plausible year"),
+  dueDate: plausibleDateSchema("Due date must be a plausible year"),
+  expectedUpdatedAt: z.iso.datetime(),
+  /** Issue key → the `updatedAt` the client saw for that successor. */
+  successorExpectedUpdatedAt: z
+    .record(issueKeySchema, z.iso.datetime())
+    .refine((value) => Object.keys(value).length <= 200, "too many successors")
+    .optional(),
+});
+
+export type RescheduleIssueInput = z.infer<typeof rescheduleIssueSchema>;
 
 export const createIssueOptionsSchema = scope.extend({
   projectKey: projectKeySchema.nullable().optional(),
@@ -83,7 +124,11 @@ export const bulkUpdateIssuesSchema = z.object({
   }),
 });
 
-export const setStatusSchema = keyScope.extend({ status: issueFields.shape.status });
+export const setStatusSchema = keyScope.extend({
+  status: issueFields.shape.status,
+  /** Same hand-confirm override as `updateIssueSchema.confirmBlocked`. */
+  confirmBlocked: z.boolean().optional(),
+});
 export const moveIssueSchema = keyScope.extend({ targetProjectKey: projectKeySchema });
 export const createBaselineSchema = scope.extend({
   projectKey: projectKeySchema,

@@ -8,6 +8,7 @@ import {
   Check,
   ChevronDown,
   Code2,
+  GitBranch,
   Image as ImageIcon,
   Italic,
   Link2,
@@ -28,6 +29,7 @@ import {
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { fetchDiagramsUrl } from "@/components/issues/diagram-editor-frame";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -39,6 +41,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { insertDiagramBlock } from "./diagram-node";
+import { setDiagramInsertLabel } from "./slash-menu";
 import { ToolButton, ToolSeparator } from "./tool-button";
 
 /** One insertable block, shared by the "+ Insert" menu, the `+` floating menu and `/` commands. */
@@ -108,6 +112,20 @@ export function WikiToolbar({
   React.useEffect(() => {
     if (linkOpen) setLinkValue(String(editor.getAttributes("link").href ?? ""));
   }, [linkOpen, editor]);
+
+  // The slash menu is built outside React (createSlashSuggestion); hand it the
+  // localized diagram label for its appended insert command.
+  React.useEffect(() => {
+    setDiagramInsertLabel(te("diagramInsert"));
+  }, [te]);
+
+  const insertDiagram = async () => {
+    if (!(await fetchDiagramsUrl())) {
+      toast.error(te("diagramUnconfiguredBody"));
+      return;
+    }
+    insertDiagramBlock(editor);
+  };
 
   const isHeading = (level: 1 | 2 | 3) => editor.isActive("heading", { level });
   const styleLabel = isHeading(1)
@@ -336,6 +354,9 @@ export function WikiToolbar({
 
       {onUploadImage ? (
         <>
+          <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
+            <GitBranch className="size-4" />
+          </ToolButton>
           <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
             <ImageIcon className="size-4" />
           </ToolButton>

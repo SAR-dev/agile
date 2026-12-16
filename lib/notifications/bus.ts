@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { notificationPrefs, userSettings, users } from "@/db/schema/identity";
 import { issues as issuesTable, issueWatchers } from "@/db/schema/issues";
@@ -28,6 +28,13 @@ export type NotifyInput = {
   pageId?: string;
   pageCommentId?: string;
   payload?: Record<string, unknown>;
+  /**
+   * Fold a burst into one inbox row: when the recipient already has an unread, un-archived notification of
+   * this type whose `payload[key]` equals this one's, created within `windowMinutes`, that row is refreshed
+   * in place (payload, actor, time) instead of adding another. The email still goes out for each change
+   * from the refreshed row, so it never carries a stale value.
+   */
+  coalesce?: { key: string; windowMinutes: number };
 };
 
 type PendingRow = { id: string; userId: string; workspaceId: string; type: NotificationView["type"] };
@@ -169,22 +176,59 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
   const emailEnabled = pref?.email ?? true;
   if (!(pref?.inApp ?? true) && !emailEnabled) return;
 
-  const [created] = await db
-    .insert(notifications)
-    .values({
-      userId: input.userId,
-      workspaceId: input.workspaceId,
-      actorId: input.actorId,
-      type: input.type,
-      issueId: input.issueId ?? null,
-      commentId: input.commentId ?? null,
-      pageId: input.pageId ?? null,
-      pageCommentId: input.pageCommentId ?? null,
-      payload: input.payload ?? null,
-      emailPending: emailEnabled,
-      createdAt: now(),
-    })
-    .returning({ id: notifications.id });
+  const subject = input.coalesce ? input.payload?.[input.coalesce.key] : undefined;
+  let created: { id: string } | undefined;
+  if (input.coalesce && typeof subject === "string") {
+    const since = new Date(now().getTime() - input.coalesce.windowMinutes * 60_000);
+    const [existing] = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(
+        allOf(
+          eq(notifications.userId, input.userId),
+          eq(notifications.workspaceId, input.workspaceId),
+          eq(notifications.type, input.type),
+          isNull(notifications.readAt),
+          isNull(notifications.archivedAt),
+          gte(notifications.createdAt, since),
+          sql`${notifications.payload} ->> ${input.coalesce.key} = ${subject}`,
+        ),
+      )
+      .orderBy(desc(notifications.createdAt))
+      .limit(1);
+    if (existing) {
+      await db
+        .update(notifications)
+        .set({
+          actorId: input.actorId,
+          payload: input.payload ?? null,
+          emailPending: emailEnabled,
+          emailedAt: null,
+          snoozedUntil: null,
+          createdAt: now(),
+        })
+        .where(eq(notifications.id, existing.id));
+      created = existing;
+    }
+  }
+  if (!created) {
+    [created] = await db
+      .insert(notifications)
+      .values({
+        userId: input.userId,
+        workspaceId: input.workspaceId,
+        actorId: input.actorId,
+        type: input.type,
+        issueId: input.issueId ?? null,
+        commentId: input.commentId ?? null,
+        pageId: input.pageId ?? null,
+        pageCommentId: input.pageCommentId ?? null,
+        payload: input.payload ?? null,
+        emailPending: emailEnabled,
+        createdAt: now(),
+      })
+      .returning({ id: notifications.id });
+  }
   if (created) {
     await publishNotification(input.userId, {
       id: created.id,

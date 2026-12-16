@@ -18,6 +18,8 @@ const SECTIONS: FrameSection[] = [
   "sprints",
   "sprint-report",
   "roadmap",
+  "calendar",
+  "meetings",
   "baselines",
   "project-settings",
   "issue",
@@ -142,6 +144,8 @@ describe("sidebarFor", () => {
       "epics",
       "sprints",
       "roadmap",
+      "calendar",
+      "meetings",
       "baselines",
       "project-settings",
     ]);

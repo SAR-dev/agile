@@ -99,8 +99,8 @@ function CalendarIssueChip({ issue, spanLabel }: { issue: CalendarSpanIssue; spa
   return (
     <span className="inline-flex flex-col gap-0.5">
       <IssueChip
-        projectKey={issue.projectKey}
-        number={issue.number}
+        projectKey={issue.projectKey ?? "ENG"}
+        number={issue.number ?? 0}
         title={issue.label}
         category={issue.category}
         statusName={issue.statusName}
@@ -205,6 +205,13 @@ export default function SharedUiShowcase2() {
       category: "doing",
       statusName: te("issueStatus.in_progress"),
       startDate: calDay(10),
+    },
+    {
+      id: "meeting:m1",
+      label: t("calendarMeetingSample"),
+      kind: "meeting",
+      category: "doing",
+      startDate: calDay(15),
     },
   ];
   const calDays = filterCalendarDays(
@@ -357,7 +364,9 @@ export default function SharedUiShowcase2() {
                 />
               </div>
               <AlertDialogFooter>
-                <AlertDialogCancel>{blockedVariant === "refused" ? tc("close") : tc("cancel")}</AlertDialogCancel>
+                <AlertDialogCancel onClick={() => setBlockedVariant(null)}>
+                  {blockedVariant === "refused" ? tc("close") : tc("cancel")}
+                </AlertDialogCancel>
                 {blockedVariant === "override" ? (
                   <AlertDialogAction
                     onClick={() => {

@@ -8,3 +8,16 @@
 export function forceDownloadUrl(downloadUrl: string): string {
   return `${downloadUrl}${downloadUrl.includes("?") ? "&" : "?"}download=1`;
 }
+
+/** The canonical inline download path for an attachment id (the form editor documents store). */
+export function attachmentDownloadUrl(attachmentId: string): string {
+  return `/api/attachments/${attachmentId}/download`;
+}
+
+const ATTACHMENT_DOWNLOAD_RE = /^\/api\/attachments\/([0-9a-fA-F-]{36})\/download(?:\?.*)?$/;
+
+/** Extract the attachment id from a canonical download path, or null. */
+export function attachmentIdFromDownloadUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  return ATTACHMENT_DOWNLOAD_RE.exec(url.trim())?.[1] ?? null;
+}

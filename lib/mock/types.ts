@@ -189,6 +189,8 @@ export interface Issue {
   labels: string[];
   epic?: string;
   sprintId?: string;
+  /** Planned start (ISO date), mirroring `IssueSummary.startDate` in lib/issues/types. */
+  startDate?: string;
   dueDate?: string;
   createdAt: string;
   updatedAt: string;
@@ -206,6 +208,8 @@ export interface Issue {
   componentId?: string;
   /** Custom field values by field id (Phase 2). */
   customFields?: Record<string, unknown>;
+  /** Meeting this issue was created from (idea D), mirroring `IssueDetail.meeting`. */
+  meeting?: { id: string; title: string; archived: boolean } | null;
 }
 
 export interface WorkspaceStatus {
@@ -314,6 +318,26 @@ export interface DevLink {
   issueKey: string;
   lastSeenAt: string;
   createdAt: string;
+}
+
+/** Project meeting (roadmap P3), mirroring `MeetingListItemView` in lib/meetings/types. */
+export interface Meeting {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  title: string;
+  meetingDate: string;
+  agenda: { pageId: string; spaceKey: string; title: string; canEdit: boolean } | null;
+  agendaState: "ok" | "restricted" | "missing";
+  startsAt: string | null;
+  durationMinutes: number | null;
+  location: string | null;
+  videoUrl: string | null;
+  kind: "standup" | "planning" | "retro" | "review" | "other";
+  archivedAt: string | null;
+  attendees: { id: string; name: string }[];
+  actionItemCount: number;
+  openActionItemCount: number;
 }
 
 /** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */

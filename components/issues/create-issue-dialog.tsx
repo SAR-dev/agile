@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { createIssueAction } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import type { Priority } from "@/components/ui/issue-meta";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -92,7 +93,6 @@ function CreateIssueDialog({
   const stagedSeq = React.useRef(0);
   const [busy, setBusy] = React.useState(false);
   const [key, setKey] = React.useState(projectKey ?? "");
-
   const form = useCreateIssueForm({
     open,
     onOpenChange,
@@ -117,6 +117,8 @@ function CreateIssueDialog({
     parentId,
     labelIds,
     status,
+    startDate,
+    setStartDate,
     dueDate,
     releaseId,
     componentId,
@@ -182,6 +184,10 @@ function CreateIssueDialog({
     }
   }, [isOpen, options.templates, type, templateId, applyTemplate]);
 
+  React.useEffect(() => {
+    if (!isOpen) setStartDate("");
+  }, [isOpen, setStartDate]);
+
   // Default the status picker to the first workspace status once options load
   // (board-column creation already presets it via defaultStatus).
   React.useEffect(() => {
@@ -243,6 +249,10 @@ function CreateIssueDialog({
       summaryRef.current?.focus();
       return;
     }
+    if (startDate && dueDate && startDate > dueDate) {
+      setFormError(t("startAfterDue"));
+      return;
+    }
     const json = plainEditorJson() ?? descriptionJson;
     const draft: NewIssueDraft = {
       projectKey: key,
@@ -279,6 +289,7 @@ function CreateIssueDialog({
         type,
         priority,
         status: status || defaultStatus,
+        startDate: startDate || null,
         dueDate: dueDate || null,
         releaseId: releaseId || null,
         componentId: componentId || null,
@@ -457,6 +468,22 @@ function CreateIssueDialog({
               onWatcherIdsChange={form.setWatcherIds}
               watcherOptions={options.people}
             />
+
+            <div className="mt-3 grid max-w-xs gap-1.5">
+              <Label htmlFor={`${id}-start-date`}>{t("startDate")}</Label>
+              <Input
+                id={`${id}-start-date`}
+                type="date"
+                value={startDate}
+                aria-invalid={Boolean(startDate && dueDate && startDate > dueDate) || undefined}
+                onChange={(event) => setStartDate(event.target.value)}
+              />
+              {startDate && dueDate && startDate > dueDate ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {t("startAfterDue")}
+                </p>
+              ) : null}
+            </div>
 
             <CreateIssueStagedFiles
               id={id}

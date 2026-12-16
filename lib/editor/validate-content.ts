@@ -70,6 +70,7 @@ const BASE_NODE_TYPES = new Set([
   "panel",
   "issue",
   "linkEmbed",
+  "diagram",
 ]);
 
 const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
@@ -144,6 +145,24 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
+  if (type === "diagram") {
+    // A diagram node stores ONLY an attachment reference (+ optional caption):
+    // the draw.io XML lives inside the stored SVG/PNG attachment bytes, never
+    // in the document JSON.
+    const allowed = new Set(["attachmentId", "caption"]);
+    for (const key of Object.keys(attrs)) {
+      if (!allowed.has(key)) return `${label} contains an invalid diagram`;
+    }
+    const attachmentId = attrs.attachmentId;
+    if (typeof attachmentId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(attachmentId)) {
+      return `${label} contains a diagram that is not an attachment`;
+    }
+    const caption = attrs.caption;
+    if (caption !== undefined && caption !== null && (typeof caption !== "string" || caption.length > 255)) {
+      return `${label} contains an invalid diagram caption`;
+    }
+    return null;
+  }
   if (type === "image") {
     const src = attrs.src;
     if (typeof src !== "string" || !ATTACHMENT_SRC.test(src)) return `${label} contains an image that is not an attachment`;
@@ -198,6 +217,7 @@ function checkNode(
 
   const type = value.type;
   if (typeof type !== "string" || !nodeTypes.has(type)) return `${label} contains an unsupported block (${String(type)})`;
+  if (type === "diagram" && !isPlainObject(value.attrs)) return `${label} contains a diagram that is not an attachment`;
   if (value.attrs !== undefined) {
     if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;
     const problem = checkAttrs(label, type, value.attrs);

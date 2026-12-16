@@ -18,7 +18,7 @@ import { rotateFeedToken } from "@/lib/feeds/service";
 import type { Ctx } from "@/lib/permissions/can";
 import { formatIssueKey } from "@/lib/utils";
 import { listStatuses } from "@/lib/workspaces/statuses";
-import { createIssue } from "../factories/issues";
+import { createIssue, createIssueLink } from "../factories/issues";
 import { resetTestDb } from "../factories/test-db";
 import { createMembership, createUser, createWorkspace, createProject as mkProject } from "../factories/workspaces";
 
@@ -90,6 +90,29 @@ describe("v1 issue routes", () => {
     );
     expect(transition.status).toBe(200);
     expect(((await transition.json()) as { status: string }).status).toBe(doing?.key);
+  });
+
+  it("refuses Done past open blockers over HTTP; leads confirm with confirmBlocked", async () => {
+    const s = await setup();
+    const issue = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "Blocked over HTTP" });
+    const blocker = await createIssue({ projectId: s.project.id, reporterId: s.owner.id, title: "HTTP blocker" });
+    await createIssueLink({ sourceId: blocker.id, targetId: issue.id, type: "blocks", createdBy: s.owner.id });
+    const key = formatIssueKey("ENG", issue.number);
+    const routeParams = wsParams({ ws: s.workspace.slug, issueKey: key });
+    const postStatus = (plain: string, body: object) => setStatus(req(plain, { method: "POST", body: JSON.stringify(body) }), routeParams);
+
+    const refused = await postStatus(s.write.plainToken, { status: "done" });
+    expect(refused.status).toBe(400);
+    const refusedBody = (await refused.json()) as { error: { code: string; fields?: Record<string, string> } };
+    expect(refusedBody.error.fields).toMatchObject({ status: "blocked_by_open_issues" });
+
+    // The PATCH route honours the same lead override (owner token = lead).
+    const patched = await patchIssue(
+      req(s.write.plainToken, { method: "PATCH", body: JSON.stringify({ status: "done", confirmBlocked: true }) }),
+      routeParams,
+    );
+    expect(patched.status).toBe(200);
+    expect(((await patched.json()) as { status: string }).status).toBe("done");
   });
 });
 

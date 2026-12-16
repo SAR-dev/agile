@@ -4,6 +4,7 @@ import { type Editor, EditorContent, useEditorState } from "@tiptap/react";
 import {
   Bold,
   Code2,
+  GitBranch,
   Heading2,
   Image as ImageIcon,
   Italic,
@@ -20,10 +21,13 @@ import {
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
+import { fetchDiagramsUrl } from "@/components/issues/diagram-editor-frame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
+import { insertDiagramBlock } from "@/components/wiki/editor/diagram-node";
+import { setDiagramInsertLabel } from "@/components/wiki/editor/slash-menu";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import type { EditorJson } from "@/lib/issues/description";
@@ -71,6 +75,20 @@ export function EditorShell({
   useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
   const [showLink, setShowLink] = React.useState(false);
   const [linkValue, setLinkValue] = React.useState("");
+
+  // The slash menu is built outside React; hand it the localized diagram
+  // label like WikiToolbar does on wiki pages.
+  React.useEffect(() => {
+    setDiagramInsertLabel(te("diagramInsert"));
+  }, [te]);
+
+  const insertDiagram = async () => {
+    if (!editor || !(await fetchDiagramsUrl())) {
+      if (editor) toast.error(te("diagramUnconfiguredBody"));
+      return;
+    }
+    insertDiagramBlock(editor);
+  };
 
   if (!editor) {
     return (
@@ -154,6 +172,11 @@ export function EditorShell({
             <Unlink className="size-4" />
           </ToolButton>
           <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+          {onUploadImage ? (
+            <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
+              <GitBranch className="size-4" />
+            </ToolButton>
+          ) : null}
           <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
             <ImageIcon className="size-4" />
           </ToolButton>

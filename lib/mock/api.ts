@@ -23,6 +23,7 @@ import {
   INTEGRATION_ENDPOINTS,
   ISSUE_TEMPLATES,
   ISSUE_TYPES,
+  MEETINGS,
   PROJECT_FIELDS,
   PROJECT_MEMBERS,
   PROJECT_TEMPLATES,
@@ -56,6 +57,7 @@ import type {
   Issue,
   IssueTemplate,
   IssueTypeDef,
+  Meeting,
   Member,
   NotificationItem,
   PageVersion,
@@ -263,6 +265,12 @@ export const mockApi = {
   issueTemplates: async (workspaceId: string, key: string): Promise<IssueTemplate[]> => {
     const project = await mockApi.project(workspaceId, key);
     return project ? ISSUE_TEMPLATES.filter((template) => template.projectKey === project.key) : [];
+  },
+
+  /** Meetings of one project (roadmap P3); unknown projects serve an empty list. */
+  meetings: async (workspaceId: string, key: string): Promise<Meeting[]> => {
+    const project = await mockApi.project(workspaceId, key);
+    return project ? MEETINGS.filter((meeting) => meeting.projectKey === project.key && meeting.workspaceId === workspaceId) : [];
   },
 
   /** Baselines of one project (D4); unknown projects serve an empty list. */

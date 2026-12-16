@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ type Props = {
   workspaceId: string;
   aiEnabled: boolean;
   canEditChecklist: boolean;
+  canOverrideBlocked: boolean;
   issue: IssueDetail;
   descriptionContent: string | EditorJson;
   attachments: AttachmentView[];
@@ -80,6 +82,7 @@ export function IssueView({
   workspaceId,
   aiEnabled,
   canEditChecklist,
+  canOverrideBlocked,
   issue,
   descriptionContent,
   attachments,
@@ -213,6 +216,7 @@ export function IssueView({
           sprints={sprints}
           labels={labels}
           parents={parents}
+          canOverrideBlocked={canOverrideBlocked}
           compact
         />
       </div>
@@ -253,6 +257,18 @@ export function IssueView({
             />
           </div>
           <IssueChecklistSection workspaceId={workspaceId} issueKey={key} items={issue.checklist} canEdit={canEditChecklist} />
+          {issue.meeting ? (
+            <p className="text-xs text-muted-foreground">
+              <Link
+                href={`/w/${ws}/p/${issue.projectKey}/meetings/${issue.meeting.id}`}
+                className="text-primary-strong underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                {issue.meeting.archived
+                  ? t("fromMeetingArchived", { title: issue.meeting.title })
+                  : t("fromMeeting", { title: issue.meeting.title })}
+              </Link>
+            </p>
+          ) : null}
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueDevSection links={devLinks} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />
@@ -285,6 +301,7 @@ export function IssueView({
           sprints={sprints}
           labels={labels}
           parents={parents}
+          canOverrideBlocked={canOverrideBlocked}
         />
       </div>
       {descImageItems.length > 0 ? (

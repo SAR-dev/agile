@@ -13,7 +13,7 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { DEMO_PEOPLE } from "./demo-issue-data";
 import { Section } from "./section";
 
-type ActionItem = { id: string; label: string; createdKey?: string };
+type ActionItem = { id: string; label: string; createdKey?: string; assignee?: string; due?: string };
 type Meeting = {
   id: string;
   title: string;
@@ -35,7 +35,7 @@ const INITIAL_MEETINGS: Meeting[] = [
     agenda: ["Review the login redirect loop (ENG-42)", "Agree owners for onboarding copy"],
     outcomes: ["ENG-42 moves to Ana this sprint", "Onboarding copy ships with v1.3"],
     actionItems: [
-      { id: "a1", label: "Draft migration notes for the session fix" },
+      { id: "a1", label: "Draft migration notes for the session fix", assignee: "Ana Novak", due: "2026-12-20" },
       { id: "a2", label: "Book design review for onboarding", createdKey: "ENG-106" },
     ],
   },
@@ -51,12 +51,41 @@ const INITIAL_MEETINGS: Meeting[] = [
   },
 ];
 
+/** Older meetings the list's "Load more" brings in (the real list pages 25 at a time from a cursor). */
+const OLDER_MEETINGS: Meeting[] = [
+  {
+    id: "m0a",
+    title: "Retro",
+    dateLabel: "2026-12-05 · 16:00",
+    attendees: ["Ana Novak", "Kenji Tanaka"],
+    agendaTitle: "Sprint 23 retro",
+    agenda: ["What went well", "What to change"],
+    outcomes: [],
+    actionItems: [],
+  },
+  {
+    id: "m0b",
+    title: "Backlog grooming",
+    dateLabel: "2026-12-01 · 11:00",
+    attendees: ["Rafi Sayed", "Ana Novak"],
+    agendaTitle: "Backlog grooming",
+    agenda: ["Re-rank the top ten"],
+    outcomes: [],
+    actionItems: [],
+  },
+];
+
 /** One action item: a one-click "Create issue" until it has been created, then the new issue chip. */
 function ActionItemRow({ item, onCreate }: { item: ActionItem; onCreate: (id: string) => void }) {
   const t = useTranslations("showcase.wikiExtra");
   return (
     <li className="flex min-h-8 flex-wrap items-center gap-2 py-1" data-slot="action-item-row">
-      <span className="min-w-0 flex-1 text-sm">{item.label}</span>
+      <span className="min-w-0 flex-1 text-sm">
+        {item.label}
+        {item.assignee || item.due ? (
+          <span className="block text-xs text-muted-foreground">{[item.assignee, item.due].filter(Boolean).join(" · ")}</span>
+        ) : null}
+      </span>
       {item.createdKey ? (
         <>
           <Lozenge tone="done">{t("actionCreated")}</Lozenge>
@@ -130,6 +159,7 @@ export function MeetingsShowcase() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState("");
   const [newDate, setNewDate] = React.useState("");
+  const [olderLoaded, setOlderLoaded] = React.useState(false);
   const nextNumber = React.useRef(107);
 
   const selected = meetings.find((m) => m.id === selectedId) ?? meetings[0];
@@ -195,6 +225,21 @@ export function MeetingsShowcase() {
             </li>
           ))}
         </ul>
+        {olderLoaded ? null : (
+          <div className="flex justify-center">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setMeetings((current) => [...current, ...OLDER_MEETINGS]);
+                setOlderLoaded(true);
+              }}
+            >
+              {t("meetingsLoadMore")}
+            </Button>
+          </div>
+        )}
         {selected ? <MeetingDetail meeting={selected} onCreateActionItem={createActionItem} /> : null}
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogContent data-slot="meeting-create-dialog">

@@ -9,6 +9,7 @@ export type DetailRow = Row & {
   descriptionText: string | null;
   descriptionJson: Record<string, unknown> | null;
   dueDate: string | null;
+  startDate: string | null;
   resolvedAt: Date | null;
   triagedAt: Date | null;
 };
@@ -41,6 +42,7 @@ export const LIST = {
   estimate: I.estimate,
   rank: I.rank,
   updatedAt: I.updatedAt,
+  startDate: I.startDate,
   dueDate: I.dueDate,
   inTriage: I.inTriage,
   triageSnoozedUntil: I.triageSnoozedUntil,
@@ -50,6 +52,7 @@ export const DETAIL = {
   descriptionText: I.descriptionText,
   descriptionJson: I.descriptionJson,
   dueDate: I.dueDate,
+  startDate: I.startDate,
   resolvedAt: I.resolvedAt,
   triagedAt: I.triagedAt,
 };
@@ -130,6 +133,7 @@ type Meta = {
   /** Fractional index inside its list; needed to re-order without a full reload. */
   rank: string | null;
   updatedAt: string;
+  startDate: string | null;
   dueDate: string | null;
   inTriage: boolean;
   triageSnoozedUntil: string | null;
@@ -150,6 +154,7 @@ type Extra = {
   descriptionJson: Record<string, unknown> | null;
   /** Custom field values by field id (detail views only). */
   customFields: Record<string, unknown>;
+  startDate: string | null;
   dueDate: string | null;
   /** When the issue first reached `done`, not the last time anything changed. */
   resolvedAt: string | null;
@@ -162,6 +167,8 @@ type Extra = {
   events: IssueEvent[];
   children: IssueSummary[];
   linked: { type: string; issue: IssueSummary }[];
+  /** Meeting this issue was created from (idea D), when it came from an action item. */
+  meeting: { id: string; title: string; archived: boolean } | null;
 };
 export type IssueSummary = Base & Meta;
 export type IssueDetail = IssueSummary & Extra;

@@ -1,10 +1,9 @@
 # Feature list
 
-What the app does today, by area. This reflects the codebase on `main` (the
-admin activity analytics are merged but not yet released). For how to use
+What the app does today, by area. This reflects the codebase on `main`. For how to use
 these features, see [`user-guide.md`](user-guide.md); for the design decisions
 behind them, see [`decisions.md`](decisions.md); for release-by-release
-history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
+history, see the GitHub releases.
 
 ## Workspaces, projects, and access
 
@@ -40,6 +39,13 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   uploads to S3-compatible storage; permission-gated short-lived download URLs.
 - **Links** — related-issue links, plus dev links to pull requests/branches
   from GitHub, GitLab, Gitea or Forgejo (external title/state sync).
+- **Diagrams** — draw.io embed editor in wiki pages and issue descriptions
+  (when `DIAGRAMS_URL` is configured); diagrams are stored as SVG
+  attachments with embedded XML and edited in place.
+- **Workflow rules and enforced blocking** — per-type status transition
+  matrices with required-field validators (workspace settings); moving to a
+  Done-category status is refused while blockers are open, with a lead-only
+  hand-confirm override recorded in the issue history.
 - **Worklogs** — log and delete time entries per issue with totals.
 - **Issue templates** — per-project templates for repeatable issue shapes.
 - **CSV export** — of the issues list and of sprint reports.
@@ -54,7 +60,22 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   of unfinished work; sprint history is preserved for reporting.
 - **Sprint report** — burndown chart, scope changes, CSV export.
 - **Epics page** — epic progress across child issues.
-- **Roadmap** — release bars on a timeline with a today marker, plus epic child progress.
+- **Roadmap** — interactive Gantt timeline over releases, epics and dated
+  issues (start dates, dependency arrows, drag/resize to reschedule with
+  successor shifting), plus epic child progress.
+- **Calendar** — project month view of issues by start/due date (with a
+  category filter; undated issues are not shown) and of meetings (toggleable,
+  timed meetings included).
+- **Meetings** — lightweight per-project meeting records with a wiki agenda
+  page (auto-created in a chosen space; recreate if archived), attendees,
+  outcomes, and action items that convert to issues in one click, with the
+  created issue linking back to its meeting. Meetings can carry a start
+  time, duration, location or video link, and a type (standup, planning,
+  retro, review, other); attendees are notified on invite/reschedule and
+  reminded on the day. Action items can have an assignee and due date
+  (carried onto the created issue), be edited, deleted, and reordered
+  (drag or move buttons). The creator or a project lead can archive a
+  meeting (hidden from lists, calendar, feed and search) and restore it.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human
   accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).
@@ -65,7 +86,8 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
 
 ## Search, filters, and saved views
 
-- **Global search** (`⌘K` command palette + search page) across issues and wiki.
+- **Global search** (`⌘K` command palette + search page) across issues, wiki
+  pages, and meetings (title, outcomes and action-item labels).
 - **JQL-lite** — fielded queries (`key:`, `assignee:me`, `status:`, `label:`,
   `sprint:`, `type:`, `release:`, `component:`, `parent:`, `due:`,
   `field_<key>:`); unknown keys fall back to full text, and no SQL is built
@@ -105,12 +127,13 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
 ## Notifications, feeds, and digests
 
 - **In-app inbox** — mentions, assignments, replies, watcher and page events,
-  with read/unread state.
+  and meeting invites, reschedules and reminders, with read/unread state.
 - **Email notifications and digests** — immediate mail plus a daily digest
   sent at 08:00 in each user’s timezone.
 - **Notification preferences** — per-user account settings.
 - **Due-date alerts** — personal due-soon digests via the worker.
-- **Personal iCalendar feed** — per-user token-protected `.ics` feed of due work.
+- **Personal iCalendar feed** — per-user token-protected `.ics` feed of due work
+  and meetings the user attends (timed meetings included).
 
 ## Integrations, API, and automation
 
@@ -122,7 +145,7 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   shown once, rate-limited (300/min), immediately revocable, audited;
   workspace-confined contexts (system-admin bypass does not leak across).
 - **Outbound webhooks** — issue created/updated/status-changed, comment added,
-  sprint completed, page published; HMAC-SHA256 signatures, SSRF-guarded
+  sprint completed, page published, meeting created; HMAC-SHA256 signatures, SSRF-guarded
   delivery, bounded backoff retries, delivery log.
 - **Chat notifications** — Slack, Discord and Teams destinations
   (provider/generic endpoint dispatch).

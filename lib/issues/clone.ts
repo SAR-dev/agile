@@ -54,6 +54,7 @@ export async function cloneIssue(ctx: Ctx, workspaceId: string, key: string): Pr
     componentId: source.componentId,
     labelIds: source.labels.map((label) => label.id),
     ...(source.points !== null ? { estimate: source.points } : {}),
+    startDate: source.startDate,
     dueDate: source.dueDate,
     customFields: source.customFields,
     watcherIds: source.watchers.map((watcher) => watcher.id),

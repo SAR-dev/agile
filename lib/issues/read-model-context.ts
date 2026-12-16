@@ -210,6 +210,7 @@ function toSummary(row: Row, ctx: Context): IssueSummary {
     componentName: row.componentId ? (ctx.components.get(row.componentId) ?? null) : null,
     rank: row.rank ?? null,
     updatedAt: row.updatedAt.toISOString(),
+    startDate: row.startDate ?? null,
     dueDate: row.dueDate ?? null,
     inTriage: row.inTriage,
     triageSnoozedUntil: row.triageSnoozedUntil?.toISOString() ?? null,

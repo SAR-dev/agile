@@ -58,7 +58,7 @@ export function descriptionContent(issue: {
  */
 export function isEmptyDescription(doc: unknown): boolean {
   if (!isPlainObject(doc)) return true;
-  if (doc.type === "image" || doc.type === "horizontalRule") return false;
+  if (doc.type === "image" || doc.type === "horizontalRule" || doc.type === "diagram") return false;
   if (typeof doc.text === "string" && doc.text.trim() !== "") return false;
   if (Array.isArray(doc.content)) return doc.content.every((child) => isEmptyDescription(child));
   return true;

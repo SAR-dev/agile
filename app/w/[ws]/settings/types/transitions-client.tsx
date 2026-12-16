@@ -20,6 +20,7 @@ const REQUIRED_LABEL_KEYS = {
   title: "fieldTitle",
   description: "fieldDescription",
   assigneeId: "fieldAssignee",
+  startDate: "fieldStartDate",
   dueDate: "fieldDueDate",
   estimate: "fieldEstimate",
   labels: "fieldLabels",

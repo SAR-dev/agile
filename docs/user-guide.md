@@ -80,7 +80,7 @@ Dashboard), Projects, Wiki, Notifications, Search and Settings, plus your
 avatar at the bottom (account). Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area: Home, Dashboard and Projects for the workspace; Board,
-Backlog, Issues, Triage, Epics, Sprints, Roadmap, Baselines and Settings inside a
+Backlog, Issues, Triage, Epics, Sprints, Roadmap, Calendar, Meetings, Baselines and Settings inside a
 project; All spaces and the current space in the wiki; the settings, account
 and admin pages in those areas. Starred projects and spaces appear under it
 (and as tabs on phones), and the entry for the page you are on is highlighted.
@@ -237,9 +237,33 @@ Workspaces and projects adapt without code changes:
   archived) and start/release dates; a component is a sub-area of the product
   with an optional lead. Assign them to issues from the fields column — they
   show as columns, filter chips and grouping on the issues list.
-- **Roadmap** (project sidebar): release bars plotted from start to release
-  date with a today marker, issue counts per release, and epic progress
-  (children done). It is read-only; edit releases in project settings.
+- **Roadmap** (project sidebar): an interactive timeline of releases, epics
+  and dated issues with dependency arrows and a today marker. Drag a bar (or
+  its edges, or use the arrow keys) to reschedule it — successors that would
+  start before their blocker ends shift with it, after a confirmation preview.
+  Epic progress (children done) is listed below.
+- **Calendar** (project sidebar): the same dated issues on a month grid by
+  start/due date, with a status filter. Undated issues are not shown; click a
+  chip to open the issue.
+- **Meetings** (project sidebar): lightweight meeting records with attendees
+  and outcomes. Creating a meeting also creates its agenda as a wiki page in
+  a space you choose — edit it there like any page. Action items can be
+  turned into issues in the project with one click; until then an action item
+  can be renamed or removed. Action items can also carry an assignee and a
+  due date (both carried onto the created issue) and can be reordered.
+  Meetings can have a start time, duration, location or video link, and a
+  type (standup, planning, retro, review, other); attendees are notified
+  when invited or rescheduled and reminded on the day. Meetings appear on
+  the project calendar and in search, and meetings you attend appear in
+  your personal calendar feed. The creator or a project lead can archive a
+  meeting; archived meetings leave lists, calendar, feed and search until
+  restored. Outcomes are recorded on the meeting itself (the
+  agenda page holds the agenda and notes). The list shows upcoming and past
+  meetings separately, 25 at a time, with **Load more**. If someone else
+  changed the meeting while you were editing, saving is refused and your text
+  stays so you can reload and retry. If you rename or reschedule a meeting but
+  cannot edit its agenda page, the meeting still saves and you are told the
+  page wasn't updated.
 - **Dashboard** (workspace sidebar): your open assigned issues, active sprint
   progress per project, recent activity across the workspace, and your saved
   views (including ones teammates shared).
@@ -257,7 +281,7 @@ For owners who connect other tools (all under **Settings**, owners only):
   accept the same filters as the issues list plus JQL-lite text (see Search).
   A read-only token's write attempts are rejected.
 - **Webhooks**: add an endpoint URL and pick events (issue created/updated/
-  status changed, comment added, sprint completed, page published). Deliveries
+  status changed, comment added, sprint completed, page published, meeting created). Deliveries
   are signed with HMAC-SHA256 (`X-Agile-Signature`), retried with backoff, and
   listed under Recent deliveries with status and attempts.
 - **Automations**: no-code rules — a trigger (issue created, status changed,
