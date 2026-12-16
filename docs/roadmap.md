@@ -29,6 +29,7 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 | ✅ Excalidraw         | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
 | Screen recording      | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
 | Audio record, upload and play | P2 | M | Record from the microphone, upload or paste an audio file, and play it inline with a waveform, seek and speed controls; unsupported formats keep a download link. Recordings count against the workspace storage quota. |
+| Per-kind upload size limits | P2 | S | Separate max file size for images, video, audio and other attachments, set by an admin per context, instead of one limit for every file. |
 
 - Every new editor block passes the content validator and sanitizer.
 - Check the content security policy before adding external frames.
