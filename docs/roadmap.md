@@ -8,8 +8,8 @@ Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spik
 
 | Feature                                          | Priority | Effort | Shape                                                                                                           |
 | ------------------------------------------------ | -------- | ------ | --------------------------------------------------------------------------------------------------------------- |
-| Semantic search, phase 1 (AI expansion over FTS) | P3       | M      | Query expansion + highlighting/summarization via the workspace AI provider over the existing `tsvector` search. |
-| Semantic search, phase 2 (vector embeddings)     | —        | XL     | pgvector-backed embeddings over issues/wiki/comments; only if phase 1 proves insufficient.                      |
+| Semantic search, phase 1 (AI expansion over FTS) | P3 (last) | M      | Query expansion + highlighting/summarization via the workspace AI provider over the existing `tsvector` search. |
+| Semantic search, phase 2 (vector embeddings)     | (last)    | XL     | pgvector-backed embeddings over issues/wiki/comments; only if phase 1 proves insufficient.                      |
 
 ### Richer tickets
 
