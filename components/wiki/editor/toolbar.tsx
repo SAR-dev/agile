@@ -20,6 +20,7 @@ import {
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
+  PenTool,
   Plus,
   Sparkles,
   Strikethrough,
@@ -42,7 +43,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { insertDiagramBlock } from "./diagram-node";
-import { setDiagramInsertLabel } from "./slash-menu";
+import { insertSketchBlock } from "./sketch-node";
+import { setDiagramInsertLabel, setSketchInsertLabel } from "./slash-menu";
 import { ToolButton, ToolSeparator } from "./tool-button";
 import { VideoInsertButton } from "./video-node";
 
@@ -118,6 +120,7 @@ export function WikiToolbar({
   // localized diagram label for its appended insert command.
   React.useEffect(() => {
     setDiagramInsertLabel(te("diagramInsert"));
+    setSketchInsertLabel(te("sketchInsert"));
   }, [te]);
 
   const insertDiagram = async () => {
@@ -357,6 +360,9 @@ export function WikiToolbar({
         <>
           <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
             <GitBranch className="size-4" />
+          </ToolButton>
+          <ToolButton label={te("sketchInsert")} onClick={() => insertSketchBlock(editor)}>
+            <PenTool className="size-4" />
           </ToolButton>
           <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>
             <ImageIcon className="size-4" />

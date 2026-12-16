@@ -74,6 +74,7 @@ const BASE_NODE_TYPES = new Set([
   "issue",
   "linkEmbed",
   "diagram",
+  "sketch",
   "collapsible",
   "video",
 ]);
@@ -150,21 +151,22 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
-  if (type === "diagram") {
-    // A diagram node stores ONLY an attachment reference (+ optional caption):
-    // the draw.io XML lives inside the stored SVG/PNG attachment bytes, never
-    // in the document JSON.
+  if (type === "diagram" || type === "sketch") {
+    // A diagram or sketch node stores ONLY an attachment reference (+ optional
+    // caption): the draw.io XML or Excalidraw scene lives inside the stored
+    // SVG/PNG attachment bytes, never in the document JSON.
+    const noun = type;
     const allowed = new Set(["attachmentId", "caption"]);
     for (const key of Object.keys(attrs)) {
-      if (!allowed.has(key)) return `${label} contains an invalid diagram`;
+      if (!allowed.has(key)) return `${label} contains an invalid ${noun}`;
     }
     const attachmentId = attrs.attachmentId;
     if (typeof attachmentId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(attachmentId)) {
-      return `${label} contains a diagram that is not an attachment`;
+      return `${label} contains a ${noun} that is not an attachment`;
     }
     const caption = attrs.caption;
     if (caption !== undefined && caption !== null && (typeof caption !== "string" || caption.length > 255)) {
-      return `${label} contains an invalid diagram caption`;
+      return `${label} contains an invalid ${noun} caption`;
     }
     return null;
   }
@@ -244,7 +246,8 @@ function checkNode(
 
   const type = value.type;
   if (typeof type !== "string" || !nodeTypes.has(type)) return `${label} contains an unsupported block (${String(type)})`;
-  if (type === "diagram" && !isPlainObject(value.attrs)) return `${label} contains a diagram that is not an attachment`;
+  if ((type === "diagram" || type === "sketch") && !isPlainObject(value.attrs))
+    return `${label} contains a ${type} that is not an attachment`;
   if (type === "video" && !isPlainObject(value.attrs)) return `${label} contains a video that is not an attachment`;
   if (value.attrs !== undefined) {
     if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;

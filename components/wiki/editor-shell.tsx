@@ -13,6 +13,7 @@ import {
   ListCollapse,
   ListOrdered,
   ListTodo,
+  PenTool,
   Sparkles,
   SquareCode,
   Strikethrough,
@@ -29,7 +30,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
 import { insertCollapsible } from "@/components/wiki/editor/collapsible-node";
 import { insertDiagramBlock } from "@/components/wiki/editor/diagram-node";
-import { setDiagramInsertLabel } from "@/components/wiki/editor/slash-menu";
+import { insertSketchBlock } from "@/components/wiki/editor/sketch-node";
+import { setDiagramInsertLabel, setSketchInsertLabel } from "@/components/wiki/editor/slash-menu";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import { VideoInsertButton } from "@/components/wiki/editor/video-node";
@@ -83,6 +85,7 @@ export function EditorShell({
   // label like WikiToolbar does on wiki pages.
   React.useEffect(() => {
     setDiagramInsertLabel(te("diagramInsert"));
+    setSketchInsertLabel(te("sketchInsert"));
   }, [te]);
 
   const insertDiagram = async () => {
@@ -181,6 +184,11 @@ export function EditorShell({
           {onUploadImage ? (
             <ToolButton label={te("diagramInsert")} onClick={() => void insertDiagram()}>
               <GitBranch className="size-4" />
+            </ToolButton>
+          ) : null}
+          {onUploadImage ? (
+            <ToolButton label={te("sketchInsert")} onClick={() => insertSketchBlock(editor)}>
+              <PenTool className="size-4" />
             </ToolButton>
           ) : null}
           <ToolButton label={te("insertImage")} onClick={() => imageInputRef.current?.click()}>

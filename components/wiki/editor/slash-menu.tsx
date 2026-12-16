@@ -2,11 +2,12 @@
 
 import { Extension, ReactRenderer } from "@tiptap/react";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
-import { GitBranch } from "lucide-react";
+import { GitBranch, PenTool } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { insertDiagramBlock } from "./diagram-node";
+import { insertSketchBlock } from "./sketch-node";
 import type { InsertCommand } from "./toolbar";
 
 /**
@@ -26,6 +27,21 @@ const diagramInsertCommand: InsertCommand = {
   },
   icon: GitBranch,
   run: (editor) => insertDiagramBlock(editor),
+};
+
+/** Same as `setDiagramInsertLabel`, for the sketch insert. */
+let sketchInsertLabel = "Sketch";
+export function setSketchInsertLabel(label: string): void {
+  if (label) sketchInsertLabel = label;
+}
+
+const sketchInsertCommand: InsertCommand = {
+  id: "sketch",
+  get title() {
+    return sketchInsertLabel;
+  },
+  icon: PenTool,
+  run: (editor) => insertSketchBlock(editor),
 };
 
 type SlashMenuHandle = {
@@ -113,7 +129,7 @@ export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
           char: "/",
           startOfLine: true,
           items: ({ query }) => {
-            const all = [...getCommands(), diagramInsertCommand];
+            const all = [...getCommands(), diagramInsertCommand, sketchInsertCommand];
             const q = query.trim().toLowerCase();
             return q ? all.filter((command) => command.title.toLowerCase().includes(q)) : all;
           },

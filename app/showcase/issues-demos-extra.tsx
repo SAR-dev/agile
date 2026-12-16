@@ -11,6 +11,8 @@ import { CommentComposer } from "@/components/issues/comment-composer";
 import { type CommentData, CommentItem } from "@/components/issues/comment-item";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { MentionPopover } from "@/components/issues/mention-popover";
+import { SketchBlock } from "@/components/issues/sketch-block";
+import { SketchEditorDialog } from "@/components/issues/sketch-editor-dialog";
 import { VideoBlock } from "@/components/issues/video-block";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -312,6 +314,37 @@ function VideoStatesDemo() {
   );
 }
 
+const DEMO_SKETCH_URL = "/showcase/sample-sketch.svg";
+
+/** Sketch block states: a saved drawing, the not-yet-saved placeholder, and an image that fails to load. */
+function SketchStatesDemo() {
+  const t = useTranslations("showcase.issuesExtra");
+  const [editing, setEditing] = React.useState(false);
+  const cases = [
+    { key: "saved", caption: t("richSketchCaption"), src: DEMO_SKETCH_URL },
+    { key: "placeholder", caption: t("richSketchPlaceholderCaption"), src: null },
+    { key: "failed", caption: t("richSketchFailedCaption"), src: "/showcase/missing-sketch.svg" },
+  ];
+  return (
+    <>
+      {cases.map((item) => (
+        <div key={item.key} className="flex flex-col gap-2" data-demo-sketch={item.key}>
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{item.caption}</p>
+          <SketchBlock
+            src={item.src}
+            caption={t("sketchDemoCaption")}
+            onEdit={item.key === "saved" ? () => setEditing(true) : undefined}
+            className="max-w-md"
+          />
+        </div>
+      ))}
+      {editing ? (
+        <SketchEditorDialog open={editing} onOpenChange={setEditing} caption={t("sketchDemoCaption")} onSave={async () => undefined} />
+      ) : null}
+    </>
+  );
+}
+
 /** One section with a title, text, code and an image, to show what a collapsible holds. */
 function collapsibleDemoHtml(title: string, body: string, imageAlt: string): string {
   return `<details class="wiki-collapsible" data-collapsible><summary>${title}</summary><div class="wiki-collapsible-body"><p>${body}</p><pre><code class="language-typescript">${CODE_SAMPLE}</code></pre><p><img src="${ANNOTATE_IMAGE_URL}" alt="${imageAlt}"></p></div></details>`;
@@ -475,6 +508,7 @@ export function IssuesShowcaseExtra() {
             <ImageAnnotatorDemo />
           </div>
           <VideoStatesDemo />
+          <SketchStatesDemo />
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richCollapsibleCaption")}</p>
             <EditorShell

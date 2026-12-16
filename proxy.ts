@@ -30,7 +30,9 @@ function contentSecurityPolicy(): string {
   const frameSrc = diagramsOrigin ? [`frame-src 'self' ${diagramsOrigin}`] : [];
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    // 'wasm-unsafe-eval' only lets WebAssembly compile (never JS eval): the sketch editor
+    // (Excalidraw) subsets fonts with a wasm module when it exports a drawing to SVG.
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
     "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob:${sources}`,

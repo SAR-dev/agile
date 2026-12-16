@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" width="560" height="160" role="img" aria-label="Plan, build, ship">
+<rect width="560" height="160" fill="#ffffff"/>
+<g fill="none" stroke="#1e1e1e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="24" y="48" width="132" height="64" rx="10"/>
+<rect x="214" y="48" width="132" height="64" rx="10" stroke="#0f766e"/>
+<rect x="404" y="48" width="132" height="64" rx="10"/>
+<path d="M158 80 C176 78 194 82 212 80 M200 70 L212 80 L200 91"/>
+<path d="M348 80 C366 82 384 78 402 80 M390 70 L402 80 L390 91"/>
+</g>
+<g font-family="'Excalifont','Comic Sans MS','Segoe Print',cursive" font-size="24" fill="#1e1e1e" text-anchor="middle">
+<text x="90" y="88">Plan</text><text x="280" y="88" fill="#0f766e">Build</text><text x="470" y="88">Ship</text>
+</g>
+</svg>

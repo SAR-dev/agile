@@ -51,7 +51,11 @@ history, see the GitHub releases.
   pick a video file: it uploads as an attachment and plays in place in a Vidstack
   player (seek, volume, speed, picture-in-picture, full screen), with a download link when the browser cannot play it), and
   collapsible sections (editable title, closed by default when reading, holding
-  text, code and images). Videos count against the workspace storage quota.
+  text, code and images), and sketches (an Excalidraw drawing surface for
+  shapes, arrows, freehand lines and text; each sketch is saved as an SVG
+  attachment with the scene embedded, so it can be reopened and edited, and
+  it needs no external service). Videos and sketches count against the
+  workspace storage quota.
 - **Workflow rules and enforced blocking** — per-type status transition
   matrices with required-field validators (workspace settings); moving to a
   Done-category status is refused while blockers are open, with a lead-only

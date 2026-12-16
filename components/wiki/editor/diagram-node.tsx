@@ -33,7 +33,8 @@ export const DiagramStorageExtension = Extension.create({
   },
 });
 
-function diagramStorage(editor: Editor): DiagramStorage {
+/** The editor's upload callback; sketches reuse it, since both save an exported file as an attachment. */
+export function diagramStorage(editor: Editor): DiagramStorage {
   return ((editor.storage as unknown as Record<string, unknown>).diagramStorage as DiagramStorage | undefined) ?? {};
 }
 

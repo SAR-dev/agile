@@ -11,6 +11,7 @@ import { DiagramNode } from "./diagram-node";
 import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
 import { Panel } from "./panel";
+import { SketchNode } from "./sketch-node";
 import { VideoNode } from "./video-node";
 
 /**
@@ -33,6 +34,7 @@ export const contentExtensions: Extensions = [
   IssueNode,
   LinkEmbedNode,
   DiagramNode,
+  SketchNode,
   VideoNode,
   CollapsibleNode,
 ];

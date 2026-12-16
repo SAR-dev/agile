@@ -20,7 +20,9 @@ describe("proxy CSP", () => {
   it("allows self-hosted and inline scripts so pages hydrate", async () => {
     const response = proxy(fakeRequest("https://example.test/"));
     const csp = response.headers.get("Content-Security-Policy") ?? "";
-    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'");
+    // WebAssembly may compile, but arbitrary JS eval stays off outside development.
+    expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).toContain("script-src-attr 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");

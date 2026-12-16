@@ -29,6 +29,8 @@ export default defineConfig({
     include: ["tests/**/*.test.{ts,tsx}"],
     globalSetup: ["./tests/global-setup.ts"],
     fileParallelism: false,
+    // @excalidraw/excalidraw ships extensionless ESM imports Node cannot resolve; Vite can.
+    server: { deps: { inline: [/@excalidraw\/excalidraw/] } },
     // The AI tests use a local mock provider on 127.0.0.1. JOB_SECRET is a
     // fixed test-only value so /api/jobs/* route tests can authorize calls
     // (lib/jobs/authorize.ts accepts JOB_SECRET, falling back to CRON_SECRET).

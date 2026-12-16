@@ -26,7 +26,7 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 | ✅ Collapsible sections | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
 | Video resize and compression | P2       | M      | Re-encode uploaded videos to a per-context max width/height and quality set by an admin in separate video-processing settings (its own section, not the image-processing page). Use an ffmpeg package (e.g. `ffmpeg-static` with a thin wrapper); the compressed file replaces the original, which is deleted. |
 | Figma embed           | P2 (last) | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
-| Excalidraw            | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
+| ✅ Excalidraw         | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
 | Screen recording      | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
 
 - Every new editor block passes the content validator and sanitizer.
@@ -35,6 +35,7 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 - Compressed videos replace their original: the uncompressed file is not kept.
 - Video plays in issue descriptions and wiki pages; attachment-list and comment videos stay download links. Files over the per-file upload limit (25 MB by default, set per context by an admin) are refused, so larger videos need that limit raised.
 - Blur is written into the saved image, and the unblurred original is not kept.
+- A sketch is saved as an SVG attachment with the Excalidraw scene embedded, so the page only ever stores an attachment id. Fonts are self-hosted in `public/excalidraw-assets` (see its README), and the CSP gains `'wasm-unsafe-eval'` because Excalidraw subsets fonts with WebAssembly when exporting. CJK text in a sketch uses the viewer's system font.
 - Math formulas and PlantUML may follow if teams ask.
 
 ### Analytics
@@ -99,7 +100,7 @@ Semantic search phase 2 (vector embeddings) needs no UI.
 **Richer tickets** — `issues-demos-extra.tsx`
 
 - `FigmaEmbed`: including unsupported and failed-load states.
-- `SketchBlock`, `ScreenRecorder`: including the unsupported-browser state.
+- `ScreenRecorder`: including the unsupported-browser state.
 
 **Analytics** — `shared-ui-demos-extra.tsx`
 

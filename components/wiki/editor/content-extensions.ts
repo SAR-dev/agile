@@ -9,6 +9,7 @@ import { DiagramNodeBase } from "./diagram-node-base";
 import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
 import { Panel } from "./panel";
+import { SketchNodeBase } from "./sketch-node-base";
 import { VideoNodeBase } from "./video-node-base";
 
 /**
@@ -28,6 +29,7 @@ export const contentExtensions: Extensions = [
   IssueNodeBase,
   LinkEmbedNodeBase,
   DiagramNodeBase,
+  SketchNodeBase,
   VideoNodeBase,
   CollapsibleNodeBase,
 ];
