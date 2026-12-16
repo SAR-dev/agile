@@ -11,6 +11,61 @@ Effort: **S** ≤ 1 day, **M** 2–3 days, **L** ~1 week, **XL** multi-week/spik
 | Semantic search, phase 1 (AI expansion over FTS) | P3       | M      | Query expansion + highlighting/summarization via the workspace AI provider over the existing `tsvector` search. |
 | Semantic search, phase 2 (vector embeddings)     | —        | XL     | pgvector-backed embeddings over issues/wiki/comments; only if phase 1 proves insufficient.                      |
 
+### Richer tickets
+
+Descriptions and wiki pages share one editor, so editor blocks work in both.
+
+| Feature               | Priority | Effort | Shape                                                                                                                        |
+| --------------------- | -------- | ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Code highlighting     | P1       | S      | Language picker with plain-text fallback, copy button, horizontal scroll for long lines (TipTap code block with `lowlight`). |
+| Screenshot annotation | P1       | L      | Arrows, boxes, text, crop and blur on a pasted or attached image, with undo before saving.                                   |
+| Mermaid diagrams      | P1       | M      | Flowchart, sequence, state and entity diagrams; source editor with live preview and clear syntax errors.                     |
+| Video attachments     | P2       | M      | Drag-and-drop upload and in-ticket player with seek and full screen; download link for unsupported formats.                  |
+| Collapsible sections  | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
+| Figma embed           | P2       | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
+| Excalidraw            | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
+| Screen recording      | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
+
+- Every new editor block passes the content validator and sanitizer.
+- Check the content security policy before adding external frames.
+- Video and recordings count against the workspace storage quota.
+- Blur is written into the saved image, and the unblurred original is not kept.
+- Math formulas and PlantUML may follow if teams ask.
+
+### Analytics
+
+Burndown, velocity, cumulative flow and the dashboard already exist. Most of these reports can use data already stored. "In progress" and "Done" mean status categories.
+
+| Feature                 | Priority | Effort | Shape                                                                                                          |
+| ----------------------- | -------- | ------ | -------------------------------------------------------------------------------------------------------------- |
+| Aging work in progress  | P1       | S      | Open tickets ordered by time since work started, grouped by status; highlight those older than a set limit.    |
+| Cycle and lead time     | P1       | M      | Scatter chart with median and 85th percentile. Cycle: first "In progress" to "Done". Lead: creation to "Done". |
+| Throughput              | P1       | S      | Tickets finished per week, split by type, over a chosen date range.                                            |
+| Time in status          | P2       | M      | Total and median time per status; list of the longest waits.                                                   |
+| Workload by assignee    | P2       | S      | Open tickets, estimates, due and overdue counts per person, including unassigned work.                         |
+| Created vs resolved     | P2       | S      | Both counts per week on one chart, with a running open total.                                                  |
+| Sprint commitment       | P2       | M      | Planned, completed, added, removed and carried-over work, compared across recent sprints.                      |
+| Estimate vs logged time | P3       | M      | Difference per ticket and by type; missing values listed separately. Needs comparable units.                   |
+
+- All reports: filters by project, type, assignee and date range; click through to the tickets; CSV export.
+- Time metrics show median and 85th percentile.
+- Per-person views are for balancing workload, not ranking people.
+
+### Editor
+
+The toolbar, bubble menu, `/` menu, image paste and drop, and draw.io already exist.
+
+| Feature                             | Priority | Effort | Shape                                                                                            |
+| ----------------------------------- | -------- | ------ | ------------------------------------------------------------------------------------------------ |
+| Table controls                      | P1       | S      | Add and delete rows and columns, merge and split cells, toggle the header row, delete the table. |
+| More `/` commands                   | P1       | S      | Headings, lists, checklists, tables, code blocks and panels, searchable and keyboard-driven.     |
+| @mentions in descriptions and pages | P1       | M      | Member search while typing; notify only newly mentioned people who can view the content.         |
+| `#` issue shortcut                  | P2       | M      | Search by key or title and insert a live issue chip.                                             |
+| Table of contents                   | P2       | M      | Built from headings, updates as they change, click to jump.                                      |
+| Drag handle                         | P2       | M      | Move paragraphs, lists, tables and other blocks, with a visible drop position and undo.          |
+| Highlight and text alignment        | P3       | S      | A small set of highlight colors; left, center and right alignment.                               |
+| Emoji picker                        | P3       | S      | Type `:` and a name; choose by keyboard or mouse.                                                |
+
 ## UI components: `/showcase` first
 
 Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/showcase/`) with demo data, before any route uses them. Each item lists the demos for it, in priority order, and the showcase file they belong in. Where a planned component name was built inline inside its section rather than as a separate export, the planned name is still listed. Reused primitives (`MonthCalendar`, `TransitionMatrix`, `SecretReveal`, `EventLog`, `IssueChip`, `BlockedBadge`, the due-date picker) are named where they apply rather than rebuilt.
@@ -29,3 +84,21 @@ Per `docs/architecture.md`, UI changes start in the `/showcase` catalogue (`app/
 - `AiSearchSummaryCard`: loading and provider-not-configured states.
 
 Semantic search phase 2 (vector embeddings) needs no UI.
+
+**Richer tickets** — `issues-demos-extra.tsx`
+
+- `CodeBlockHighlight`, `ImageAnnotator`, `MermaidBlock`: including the syntax-error state.
+- `VideoAttachment`, `CollapsibleSection`, `FigmaEmbed`: including unsupported and failed-load states.
+- `SketchBlock`, `ScreenRecorder`: including the unsupported-browser state.
+
+**Analytics** — `shared-ui-demos-extra.tsx`
+
+- `ReportFilterBar`: shared by all reports.
+- `AgingList`, `CycleTimeScatter`, `ThroughputChart`: including empty states.
+- `TimeInStatusChart`, `WorkloadTable`, `CreatedResolvedChart`, `SprintCommitmentTable`, `EstimateVarianceTable`.
+
+**Editor** — `wiki-demos-extra.tsx`
+
+- `TableControls`, expanded slash menu, `MentionMenu`.
+- `IssueSuggestMenu`, `TableOfContents`, `BlockDragHandle`.
+- Highlight and alignment buttons, `EmojiMenu`.
