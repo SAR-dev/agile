@@ -236,8 +236,13 @@ export default function WikiShowcase() {
       <Section title={t("diagramSectionTitle")} nav={t("diagramNav")} group="wiki">
         <div className="flex max-w-2xl flex-col gap-4">
           <DiagramBlock onEdit={() => setDiagramOpen(true)} />
-          <DiagramErrorState kind="unconfigured" />
-          <DiagramErrorState kind="blocked" origin="https://embed.diagrams.net" />
+          <div className="flex flex-col gap-2">
+            <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+              {t("diagramErrorStatesCaption")}
+            </span>
+            <DiagramErrorState kind="unconfigured" />
+            <DiagramErrorState kind="invalid" url="embed.diagrams.net" />
+          </div>
           <div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -294,15 +299,13 @@ function DiagramBlock({ onEdit }: { onEdit: () => void }) {
   );
 }
 
-/** Inline error for an unconfigured service or an origin the CSP does not allow; the stored diagram is never touched. */
-function DiagramErrorState({ kind, origin }: { kind: "unconfigured" | "blocked"; origin?: string }) {
+/** Inline error for an unconfigured service or a configured address that is not a valid URL; the stored diagram is never touched. */
+function DiagramErrorState({ kind, url }: { kind: "unconfigured" | "invalid"; url?: string }) {
   const t = useTranslations("showcase.wiki");
   return (
     <Alert variant="destructive" data-diagram-error={kind}>
-      <AlertTitle>{t(kind === "blocked" ? "diagramBlockedTitle" : "diagramUnconfiguredTitle")}</AlertTitle>
-      <AlertDescription>
-        {kind === "blocked" ? t("diagramBlockedBody", { origin: origin ?? "" }) : t("diagramUnconfiguredBody")}
-      </AlertDescription>
+      <AlertTitle>{t(kind === "invalid" ? "diagramInvalidTitle" : "diagramUnconfiguredTitle")}</AlertTitle>
+      <AlertDescription>{kind === "invalid" ? t("diagramInvalidBody", { url: url ?? "" }) : t("diagramUnconfiguredBody")}</AlertDescription>
     </Alert>
   );
 }

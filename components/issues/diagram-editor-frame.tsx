@@ -250,7 +250,7 @@ export function DiagramEditorFrame({ open, onOpenChange, initialXml, caption, di
 
   const title = caption?.trim() ? caption : t("diagramCaptionDefault");
   const unconfigured = open && configuredUrl === null;
-  const blocked = open && !!configuredUrl && !embedUrl;
+  const invalid = open && !!configuredUrl && !embedUrl;
 
   return (
     <Dialog
@@ -275,11 +275,11 @@ export function DiagramEditorFrame({ open, onOpenChange, initialXml, caption, di
               <AlertDescription>{t("diagramUnconfiguredBody")}</AlertDescription>
             </Alert>
           </div>
-        ) : blocked ? (
-          <div className="min-h-0 flex-1 overflow-auto px-4" data-diagram-error="blocked">
+        ) : invalid ? (
+          <div className="min-h-0 flex-1 overflow-auto px-4" data-diagram-error="invalid">
             <Alert variant="destructive">
-              <AlertTitle>{t("diagramBlockedTitle")}</AlertTitle>
-              <AlertDescription>{t("diagramBlockedBody", { origin: expectedOrigin ?? configuredUrl ?? "" })}</AlertDescription>
+              <AlertTitle>{t("diagramInvalidTitle")}</AlertTitle>
+              <AlertDescription>{t("diagramInvalidBody", { url: configuredUrl ?? "" })}</AlertDescription>
             </Alert>
           </div>
         ) : embedUrl && expectedOrigin ? (
@@ -314,7 +314,7 @@ export function DiagramEditorFrame({ open, onOpenChange, initialXml, caption, di
           <Button type="button" variant="secondary" disabled={saving} onClick={() => close(false)}>
             {t("diagramCancel")}
           </Button>
-          <Button type="button" disabled={phase !== "ready" || saving || unconfigured || blocked} onClick={handleSave}>
+          <Button type="button" disabled={phase !== "ready" || saving || unconfigured || invalid} onClick={handleSave}>
             {saving ? t("diagramSaving") : t("diagramSave")}
           </Button>
         </DialogFooter>

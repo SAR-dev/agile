@@ -1379,9 +1379,9 @@
     "diagramCancel": "キャンセル",
     "diagramUnconfiguredTitle": "図エディターが未設定です",
     "diagramUnconfiguredBody": "このインスタンスには図サービスが設定されていません。管理者にDIAGRAMS_URLの設定を依頼してください。保存済みの図は変更されません。",
-    "diagramBlockedTitle": "図エディターがブロックされました",
-    "diagramBlockedBody": "オリジン {origin} はこのサイトのセキュリティポリシーで許可されていないため、エディターを開けません。保存済みの図は変更されません。",
-    "diagramLoadFailed": "図エディターを読み込めませんでした。もう一度お試しください。",
+    "diagramInvalidTitle": "図エディターのアドレスが正しくありません",
+    "diagramInvalidBody": "設定されている図サービスのアドレス({url})は、有効なWebアドレスではありません。管理者にDIAGRAMS_URLの確認を依頼してください。保存済みの図は変更されません。",
+    "diagramLoadFailed": "図エディターを読み込めませんでした。もう一度お試しいただくか、管理者に図サービスの確認を依頼してください。",
     "diagramSaveFailed": "図を保存できませんでした。もう一度お試しください。",
     "insertIssue": "課題",
     "issuePickerTitle": "課題を挿入",
@@ -2003,7 +2003,8 @@
       "points": {
         "chips": "ページ内の課題チップに、最新のタイトルとステータスを表示。",
         "review": "担当者とレビュー期限で、古いページに気づけます。",
-        "collaborate": "テンプレート、絵文字リアクション付きコメント、きれいな印刷ビュー。"
+        "collaborate": "テンプレート、絵文字リアクション付きコメント、きれいな印刷ビュー。",
+        "diagrams": "ページや課題で、任意のdraw.ioエディターを使って図を作成。SVGとして保存。"
       }
     },
     "ai": {
@@ -3303,8 +3304,8 @@
       "diagramBlockAlt": "チェックアウトフローの図：カートから支払い、その後「確認済み」または「再試行」",
       "diagramUnconfiguredTitle": "図表エディターが未設定です",
       "diagramUnconfiguredBody": "このワークスペースには図表サービスが設定されていません。管理者に設定を依頼してください。保存済みの図表は変更されません。",
-      "diagramBlockedTitle": "図表エディターがブロックされました",
-      "diagramBlockedBody": "オリジン {origin} はこのサイトのセキュリティポリシーで許可されていないため、エディターを開けません。保存済みの図表は変更されません。",
+      "diagramInvalidTitle": "図表エディターのアドレスが正しくありません",
+      "diagramInvalidBody": "図表サービスのアドレス({url})は有効なWebアドレスではないため、エディターを開けません。管理者に確認を依頼してください。保存済みの図表は変更されません。",
       "diagramLoading": "図表エディターを読み込み中…",
       "diagramToolAdd": "図形を追加",
       "diagramToolFit": "ウィンドウに合わせる",
@@ -3317,7 +3318,8 @@
       "diagramInsertText": "テキスト",
       "diagramInsertImage": "画像",
       "diagramInsertTable": "表",
-      "diagramBlockCaption": "図表 · checkout-flow.drawio"
+      "diagramBlockCaption": "図表 · checkout-flow.drawio",
+      "diagramErrorStatesCaption": "エラー状態（デモ）"
     },
     "wikiExtra": {
       "sectionDraftConflicts": "下書きの状態と競合",

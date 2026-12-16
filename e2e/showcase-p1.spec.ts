@@ -53,7 +53,7 @@ test("diagram: editor frame shows a loading state, then the diagram, and fits a 
   await page.setViewportSize({ width: 390, height: 800 });
   const diagrams = await openSection(page, "Diagrams");
   await expect(diagrams.locator('[data-diagram-error="unconfigured"]')).toBeVisible();
-  await expect(diagrams.locator('[data-diagram-error="blocked"]')).toContainText("https://embed.diagrams.net");
+  await expect(diagrams.locator('[data-diagram-error="invalid"]')).toContainText("embed.diagrams.net");
 
   await diagrams.getByRole("button", { name: "Edit diagram" }).click();
   const dialog = page.locator('[data-slot="diagram-editor-frame"]');
