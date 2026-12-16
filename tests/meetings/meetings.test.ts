@@ -15,6 +15,7 @@ import {
   listMeetingsInRange,
   moveActionItem,
   recreateAgendaPage,
+  reorderActionItem,
   restoreMeeting,
   updateActionItem,
   updateMeeting,
@@ -896,6 +897,14 @@ describe("meetings", () => {
     expect(issue.assignee?.id).toBe(s.member.id);
     expect(issue.dueDate).toBe("2026-12-20");
     expect(issue.meeting).toMatchObject({ id: meeting.id, title: "Sprint planning", archived: false });
+    const { db } = await import("@/db/index");
+    const { issueEvents } = await import("@/db/schema/issues");
+    const { and, eq } = await import("drizzle-orm");
+    const [created] = await db
+      .select()
+      .from(issueEvents)
+      .where(and(eq(issueEvents.issueId, issue.id), eq(issueEvents.type, "created")));
+    expect(created?.payload).toMatchObject({ createdFromMeeting: meeting.id });
   });
 
   it("converts unassigned with a warning when the assignee lost access (idea E)", async () => {
@@ -977,8 +986,6 @@ describe("meetings", () => {
 
     const feed = await buildFeedEvents(s.memberCtx, "2026-12-16");
     expect(feed.some((e) => e.uid === `meeting-${meeting.id}@agile`)).toBe(true);
-    const outsiderFeed = await buildFeedEvents(s.ctxFor(s.member.id, "member"), "2026-12-16");
-    expect(outsiderFeed.some((e) => e.uid === `meeting-${meeting.id}@agile`)).toBe(true);
 
     const hits = await globalSearch(s.memberCtx, s.workspace.id, { q: "giraffe" });
     expect(hits.meetings.map((m) => m.id)).toContain(meeting.id);
@@ -1007,5 +1014,279 @@ describe("meetings", () => {
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0]).toMatchObject({ event: "meeting.created" });
     expect(deliveries[0]?.payload).toMatchObject({ meetingId: meeting.id, title: "Sprint planning" });
+  });
+
+  it("stores action-item ranks with the byte-wise C collation, like every other rank column", async () => {
+    const { db } = await import("@/db/index");
+    const result = await db.execute(
+      sql`select collation_name from information_schema.columns where table_name = 'meeting_action_items' and column_name = 'rank'`,
+    );
+    const rows = (result as unknown as { rows: { collation_name: string | null }[] }).rows;
+    expect(rows[0]?.collation_name).toBe("C");
+  });
+
+  it("derives the day from the start time even when the form still sends the old date (idea F)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s); // all-day, 2026-12-16
+    const updated = await updateMeeting(
+      s.ownerCtx,
+      s.workspace.id,
+      { meetingId: meeting.id, meetingDate: "2026-12-16", startsAt: "2026-12-20T10:00:00.000Z" },
+      { timeZone: "UTC" },
+    );
+    expect(updated.meetingDate).toBe("2026-12-20");
+    expect(updated.startsAt).toBe("2026-12-20T10:00:00.000Z");
+  });
+
+  it("does not send a second 'rescheduled' to someone invited in the same save, and re-arms reminders on reschedule (idea G)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const extra = await createUser({ name: "Extra" });
+    await createMembership({ workspaceId: s.workspace.id, userId: extra.id, role: "member" });
+    const meeting = await createOne(s); // attendees: [member]
+    const { db } = await import("@/db/index");
+    const { meetingReminders } = await import("@/db/schema/meetings");
+    const { notifications } = await import("@/db/schema/notifications");
+    const { and, eq } = await import("drizzle-orm");
+    await db.insert(meetingReminders).values({ meetingId: meeting.id, userId: s.member.id });
+
+    await updateMeeting(
+      s.ownerCtx,
+      s.workspace.id,
+      { meetingId: meeting.id, attendeeIds: [s.member.id, extra.id], startsAt: "2026-12-18T09:00:00.000Z" },
+      { timeZone: "UTC" },
+    );
+    const count = async (userId: string, type: "meeting_invited" | "meeting_rescheduled") =>
+      (
+        await db
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(and(eq(notifications.userId, userId), eq(notifications.type, type)))
+      ).length;
+    expect(await count(extra.id, "meeting_invited")).toBe(1);
+    expect(await count(extra.id, "meeting_rescheduled")).toBe(0);
+    expect(await count(s.member.id, "meeting_rescheduled")).toBe(1);
+    expect(await db.select().from(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id))).toEqual([]);
+  });
+
+  it("keeps restricted-project meetings away from unlisted attendees: no invite, no feed entry, no search hit", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const insider = await createUser({ name: "Insider" });
+    await createMembership({ workspaceId: s.workspace.id, userId: insider.id, role: "member" });
+    const { db } = await import("@/db/index");
+    const { projectMembers } = await import("@/db/schema/projects");
+    const { notifications } = await import("@/db/schema/notifications");
+    const { eq } = await import("drizzle-orm");
+    const { loadCtxForUser } = await import("@/lib/permissions/ctx");
+    await db.insert(projectMembers).values({ projectId: s.project.id, userId: insider.id, role: "member" });
+
+    const meeting = await createMeeting(s.ownerCtx, s.workspace.id, {
+      projectKey: "ENG",
+      spaceKey: "DOCS",
+      title: "Restricted giraffe sync",
+      meetingDate: "2026-12-16",
+      attendeeIds: [s.member.id, insider.id],
+    });
+    const notified = async (userId: string) =>
+      (await db.select({ type: notifications.type }).from(notifications).where(eq(notifications.userId, userId))).map((n) => n.type);
+    expect(await notified(s.member.id)).toEqual([]);
+    expect(await notified(insider.id)).toEqual(["meeting_invited"]);
+
+    const memberCtx = await loadCtxForUser(s.member.id);
+    const feed = await buildFeedEvents(memberCtx, "2026-12-16");
+    expect(feed.some((e) => e.uid === `meeting-${meeting.id}@agile`)).toBe(false);
+    const hits = await globalSearch(memberCtx, s.workspace.id, { q: "giraffe" });
+    expect(hits.meetings).toEqual([]);
+    const insiderHits = await globalSearch(await loadCtxForUser(insider.id), s.workspace.id, { q: "giraffe" });
+    expect(insiderHits.meetings.map((m) => m.id)).toEqual([meeting.id]);
+  });
+
+  it("reminds all-day attendees from 08:00 in their own timezone, organiser included, exactly once (idea G)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const { db } = await import("@/db/index");
+    const { userSettings } = await import("@/db/schema/identity");
+    const { notifications } = await import("@/db/schema/notifications");
+    const { eq } = await import("drizzle-orm");
+    const { scanMeetingReminders } = await import("@/lib/meetings/notify");
+    await db.insert(userSettings).values({ userId: s.member.id, timezone: "Asia/Tokyo" });
+    await createMeeting(s.ownerCtx, s.workspace.id, {
+      projectKey: "ENG",
+      spaceKey: "DOCS",
+      title: "All-hands",
+      meetingDate: "2026-12-16",
+      attendeeIds: [s.member.id, s.owner.id],
+    });
+    const reminders = async (userId: string) =>
+      (await db.select({ type: notifications.type }).from(notifications).where(eq(notifications.userId, userId))).filter(
+        (n) => n.type === "meeting_reminder",
+      ).length;
+
+    // 07:37 on the 16th in Tokyo, still the 15th in UTC: nobody yet.
+    expect((await scanMeetingReminders(new Date("2026-12-15T22:37:00Z"))).notified).toBe(0);
+    // 08:37 in Tokyo: the Tokyo attendee only.
+    expect((await scanMeetingReminders(new Date("2026-12-15T23:37:00Z"))).notified).toBe(1);
+    expect(await reminders(s.member.id)).toBe(1);
+    expect(await reminders(s.owner.id)).toBe(0);
+    // 08:37 in UTC on the 16th: the organiser, who is an attendee too; the Tokyo attendee is not reminded twice.
+    expect((await scanMeetingReminders(new Date("2026-12-16T08:37:00Z"))).notified).toBe(1);
+    expect(await reminders(s.owner.id)).toBe(1);
+    expect((await scanMeetingReminders(new Date("2026-12-16T09:37:00Z"))).notified).toBe(0);
+    expect(await reminders(s.member.id)).toBe(1);
+  });
+  describe("drag-and-drop reorder (idea E)", () => {
+    async function threeItems(s: S) {
+      const meeting = await createOne(s);
+      await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "A" });
+      await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "B" });
+      const withC = await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "C" });
+      const id = (label: string) => withC.actionItems.find((i) => i.label === label)?.id as string;
+      return { meeting, a: id("A"), b: id("B"), c: id("C") };
+    }
+    const labels = (view: { actionItems: { label: string }[] }) => view.actionItems.map((i) => i.label);
+
+    it("places an item above (beforeId) or below (afterId) a neighbour and rewrites only its own rank", async () => {
+      const s = await setup();
+      await docSpace(s);
+      const { meeting, a, b, c } = await threeItems(s);
+      const before = await getMeeting(s.ownerCtx, s.workspace.id, meeting.id);
+      const rankOf = (view: typeof before, id: string) => view.actionItems.find((i) => i.id === id)?.rank;
+
+      const toTop = await reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: c, beforeId: a });
+      expect(labels(toTop)).toEqual(["C", "A", "B"]);
+      expect(rankOf(toTop, a)).toBe(rankOf(before, a));
+      expect(rankOf(toTop, b)).toBe(rankOf(before, b));
+
+      const toEnd = await reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: c, afterId: b });
+      expect(labels(toEnd)).toEqual(["A", "B", "C"]);
+
+      const middle = await reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a, afterId: b });
+      expect(labels(middle)).toEqual(["B", "A", "C"]);
+    });
+
+    it("keeps converted items where they are, but lets open items be dropped next to them", async () => {
+      const s = await setup();
+      await docSpace(s);
+      const { meeting, a, b, c } = await threeItems(s);
+      await createIssueFromActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: b });
+      await expect(
+        reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: b, beforeId: a }),
+      ).rejects.toMatchObject({ key: "meetings.actionItemConverted" });
+      const moved = await reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: c, beforeId: b });
+      expect(labels(moved)).toEqual(["A", "C", "B"]);
+    });
+
+    it("rejects a missing, self or foreign neighbour, a missing/double target, viewers and archived meetings", async () => {
+      const s = await setup();
+      await docSpace(s);
+      const { meeting, a, b } = await threeItems(s);
+      const other = await createMeeting(s.ownerCtx, s.workspace.id, {
+        projectKey: "ENG",
+        spaceKey: "DOCS",
+        title: "Other",
+        meetingDate: "2026-12-17",
+        attendeeIds: [],
+      });
+      const foreign = (await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: other.id, label: "X" })).actionItems[0]?.id as string;
+
+      await expect(
+        reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a, beforeId: a }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a, beforeId: foreign }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a, beforeId: crypto.randomUUID() }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a })).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+      await expect(
+        reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a, beforeId: b, afterId: b }),
+      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(
+        reorderActionItem(s.viewerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a, afterId: b }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await archiveMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id });
+      await expect(
+        reorderActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, actionItemId: a, afterId: b }),
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
+  it("refuses a day-only change on a timed meeting instead of leaving the start on the old day (idea F, API callers)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const timed = await createMeeting(
+      s.ownerCtx,
+      s.workspace.id,
+      { projectKey: "ENG", spaceKey: "DOCS", title: "Timed", startsAt: "2026-12-16T10:00:00.000Z", attendeeIds: [] },
+      "en",
+      { timeZone: "UTC" },
+    );
+    await expect(updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: timed.id, meetingDate: "2026-12-20" })).rejects.toMatchObject({
+      key: "meetings.dateNeedsStart",
+    });
+    // Unchanged day, new start, or an explicit switch to all-day are all fine.
+    const same = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: timed.id, meetingDate: "2026-12-16", title: "Timed 2" });
+    expect(same.startsAt).toBe("2026-12-16T10:00:00.000Z");
+    const allDay = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: timed.id, meetingDate: "2026-12-20", startsAt: null });
+    expect(allDay).toMatchObject({ meetingDate: "2026-12-20", startsAt: null });
+    // An all-day meeting still takes a plain date change.
+    const plain = await createOne(s);
+    const moved = await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: plain.id, meetingDate: "2026-12-22" });
+    expect(moved.meetingDate).toBe("2026-12-22");
+  });
+
+  it("leaves meetings out of searches narrowed by issue-only filters (idea C)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const ids = (r: Awaited<ReturnType<typeof globalSearch>>) => r.meetings.map((m) => m.id);
+    expect(ids(await globalSearch(s.ownerCtx, s.workspace.id, { q: "Sprint" }))).toContain(meeting.id);
+    expect(ids(await globalSearch(s.ownerCtx, s.workspace.id, { q: "Sprint", filters: { project: "ENG" } }))).toContain(meeting.id);
+    expect(ids(await globalSearch(s.ownerCtx, s.workspace.id, { q: "Sprint", filters: { status: "done" } }))).toEqual([]);
+    expect(ids(await globalSearch(s.ownerCtx, s.workspace.id, { q: "Sprint", filters: { assignee: s.owner.id } }))).toEqual([]);
+    expect(ids(await globalSearch(s.ownerCtx, s.workspace.id, { q: "Sprint", filters: { type: "bug" } }))).toEqual([]);
+    expect(ids(await globalSearch(s.ownerCtx, s.workspace.id, { q: "status:done Sprint" }))).toEqual([]);
+  });
+  it("folds a burst of reschedules into one unread inbox row, and starts a new row once it was read (idea G)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s); // attendee: member
+    const { db } = await import("@/db/index");
+    const { notifications } = await import("@/db/schema/notifications");
+    const { and, eq } = await import("drizzle-orm");
+    const rows = () =>
+      db
+        .select()
+        .from(notifications)
+        .where(and(eq(notifications.userId, s.member.id), eq(notifications.type, "meeting_rescheduled")));
+    const move = (startsAt: string) => updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, startsAt }, { timeZone: "UTC" });
+
+    await move("2026-12-18T09:00:00.000Z");
+    await move("2026-12-19T09:00:00.000Z");
+    await move("2026-12-20T09:00:00.000Z");
+    const burst = await rows();
+    expect(burst).toHaveLength(1);
+    expect(burst[0]?.payload).toMatchObject({ meetingDate: "2026-12-20", startsAt: "2026-12-20T09:00:00.000Z" });
+
+    // Once read, the next change is news again.
+    await db
+      .update(notifications)
+      .set({ readAt: new Date() })
+      .where(eq(notifications.id, burst[0]?.id as string));
+    await move("2026-12-21T09:00:00.000Z");
+    expect(await rows()).toHaveLength(2);
+
+    // Outside the window a still-unread row is not reused either.
+    await db
+      .update(notifications)
+      .set({ createdAt: new Date(Date.now() - 60 * 60_000) })
+      .where(eq(notifications.userId, s.member.id));
+    await move("2026-12-22T09:00:00.000Z");
+    expect(await rows()).toHaveLength(3);
   });
 });

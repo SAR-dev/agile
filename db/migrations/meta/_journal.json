@@ -78,6 +78,13 @@
       "when": 1797397369161,
       "tag": "0010_meeting_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797400858749,
+      "tag": "0011_meeting_rank_collate",
+      "breakpoints": true
     }
   ]
 }

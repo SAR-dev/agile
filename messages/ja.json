@@ -324,6 +324,18 @@
       "access_decided": {
         "label": "アクセスの決定",
         "description": "プロジェクトへのアクセスリクエストが承認または却下されました"
+      },
+      "meeting_invited": {
+        "label": "会議への招待",
+        "description": "会議の参加者に追加されたとき"
+      },
+      "meeting_rescheduled": {
+        "label": "会議の変更",
+        "description": "参加する会議の日時が変更されたとき"
+      },
+      "meeting_reminder": {
+        "label": "会議のリマインダー",
+        "description": "参加する会議が当日または間もなく始まるとき"
       }
     },
     "workspaceRole": {
@@ -553,7 +565,9 @@
       "conflict": "編集中にこの会議が変更されました。入力した内容はそのまま残っています。再読み込みして他の変更を確認してから、もう一度保存してください。",
       "actionItemConverted": "課題に変換済みのアクションアイテムは変更できません。",
       "dateRequired": "会議の日付または開始時刻が必要です。",
-      "archived": "この会議はアーカイブされています。変更する前に復元してください。"
+      "archived": "この会議はアーカイブされています。変更する前に復元してください。",
+      "reorderTarget": "アクションアイテムは、ちょうど1つの別のアイテムの隣に移動してください。",
+      "dateNeedsStart": "この会議には開始時刻が設定されています。日程を変更するには新しい開始時刻も指定してください。"
     },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
@@ -1381,6 +1395,8 @@
     "issuePickerDescription": "課題を検索してリンクを挿入します。"
   },
   "issues": {
+    "fromMeeting": "会議から作成: {title}",
+    "fromMeetingArchived": "会議から作成: {title}（アーカイブ済み）",
     "blockedBy": "ブロッカー {count}件",
     "blocked": "ブロック中",
     "blockedCount": "ブロック中（{count}）",
@@ -2548,8 +2564,6 @@
     "agendaNotSynced": "保存しましたが、議題ページは更新されませんでした。編集権限がない可能性があります。ページ側で名前などを直してください。",
     "loadMore": "さらに表示",
     "loadMoreFailed": "会議を読み込めませんでした。もう一度お試しください。",
-    "fromMeeting": "会議から作成: {title}",
-    "fromMeetingArchived": "会議から作成: {title}（アーカイブ済み）",
     "startTime": "開始時刻",
     "durationMinutes": "時間（分）",
     "location": "場所",

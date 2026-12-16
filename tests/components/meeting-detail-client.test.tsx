@@ -6,9 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeetingDetailView } from "@/lib/meetings/types";
 import en from "@/messages/en.json";
 
-const { updateMeetingAction, deleteActionItemAction, refresh, toast } = vi.hoisted(() => ({
+const { updateMeetingAction, deleteActionItemAction, reorderActionItemAction, dnd, refresh, toast } = vi.hoisted(() => ({
   updateMeetingAction: vi.fn(),
   deleteActionItemAction: vi.fn(),
+  reorderActionItemAction: vi.fn(),
+  // jsdom has no layout, so real drags cannot resolve a drop target: capture the context's handler instead.
+  dnd: { onDragEnd: null as null | ((event: { active: { id: string }; over: { id: string } | null }) => void) },
   refresh: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
 }));
@@ -18,9 +21,20 @@ vi.mock("@/app/actions/meetings", () => ({
   createIssueFromActionItemAction: vi.fn(),
   deleteActionItemAction: (...args: unknown[]) => deleteActionItemAction(...args),
   recreateAgendaAction: vi.fn(),
+  reorderActionItemAction: (...args: unknown[]) => reorderActionItemAction(...args),
   updateActionItemAction: vi.fn(),
   updateMeetingAction: (...args: unknown[]) => updateMeetingAction(...args),
 }));
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@dnd-kit/core")>();
+  return {
+    ...actual,
+    DndContext: ({ children, onDragEnd }: { children: ReactNode; onDragEnd: typeof dnd.onDragEnd }) => {
+      dnd.onDragEnd = onDragEnd;
+      return <>{children}</>;
+    },
+  };
+});
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a> }));
@@ -59,13 +73,13 @@ const meeting: MeetingDetailView = {
   updatedAt: "2026-12-16T00:00:00.000Z",
 };
 
-function renderDetail(overrides: Partial<{ canEdit: boolean }> = {}) {
+function renderDetail(overrides: Partial<{ canEdit: boolean; meeting: MeetingDetailView }> = {}) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common }}>
+    <NextIntlClientProvider locale="en" messages={{ meetings: en.meetings, common: en.common, board: en.board }}>
       <MeetingDetailClient
         ws="demo"
         workspaceId="33333333-3333-4333-8333-333333333333"
-        meeting={meeting}
+        meeting={overrides.meeting ?? meeting}
         canEdit={overrides.canEdit ?? true}
         canArchive={false}
         members={[{ id: "u1", name: "Owner" }]}
@@ -184,5 +198,72 @@ describe("MeetingDetailClient", () => {
     expect(screen.queryByRole("button", { name: en.meetings.deleteItem })).toBeNull();
     expect(screen.queryByRole("button", { name: en.meetings.editItem })).toBeNull();
     expect(screen.queryByRole("button", { name: en.meetings.saveMeeting })).toBeNull();
+  });
+  describe("drag-and-drop reorder", () => {
+    const item = (id: string, label: string, rank: string, issue: MeetingDetailView["actionItems"][number]["issue"] = null) => ({
+      id,
+      label,
+      assignee: null,
+      dueDate: null,
+      rank,
+      issue,
+    });
+    const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const three: MeetingDetailView = {
+      ...meeting,
+      actionItems: [item(A, "Alpha", "a0"), item(B, "Bravo", "a1"), item(C, "Charlie", "a2")],
+    };
+    const base = { workspaceId: "33333333-3333-4333-8333-333333333333", meetingId: meeting.id };
+
+    beforeEach(() => {
+      dnd.onDragEnd = null;
+      reorderActionItemAction.mockResolvedValue({ ok: true, data: three });
+    });
+
+    it("drops below the target when moving down and above it when moving up", async () => {
+      renderDetail({ meeting: three });
+      await act(async () => dnd.onDragEnd?.({ active: { id: A }, over: { id: C } }));
+      expect(reorderActionItemAction).toHaveBeenLastCalledWith({ ...base, actionItemId: A, afterId: C });
+      // The list now reads Bravo, Charlie, Alpha (optimistic order); dropping Charlie on Bravo moves it up.
+      await act(async () => dnd.onDragEnd?.({ active: { id: C }, over: { id: B } }));
+      expect(reorderActionItemAction).toHaveBeenLastCalledWith({ ...base, actionItemId: C, beforeId: B });
+    });
+
+    it("ignores drops on itself or outside the list", async () => {
+      reorderActionItemAction.mockClear();
+      renderDetail({ meeting: three });
+      await act(async () => dnd.onDragEnd?.({ active: { id: A }, over: { id: A } }));
+      await act(async () => dnd.onDragEnd?.({ active: { id: A }, over: null }));
+      expect(reorderActionItemAction).not.toHaveBeenCalled();
+    });
+
+    it("reverts the optimistic order and shows the error when the save fails", async () => {
+      reorderActionItemAction.mockResolvedValue({ ok: false, error: { code: "validation", message: "Nope" } });
+      renderDetail({ meeting: three });
+      await act(async () => dnd.onDragEnd?.({ active: { id: A }, over: { id: C } }));
+      expect(toast.error).toHaveBeenCalledWith("Nope");
+      const labels = screen.getAllByText(/Alpha|Bravo|Charlie/).map((n) => n.textContent);
+      expect(labels).toEqual(["Alpha", "Bravo", "Charlie"]);
+    });
+
+    it("offers a drag handle only on open rows of an editable meeting, and keeps the move buttons", () => {
+      const converted: MeetingDetailView = {
+        ...three,
+        actionItems: [
+          item(A, "Alpha", "a0", { projectKey: "ENG", number: 1, title: "T", category: "todo" } as never),
+          item(B, "Bravo", "a1"),
+        ],
+      };
+      renderDetail({ meeting: converted });
+      expect(screen.getAllByRole("button", { name: /^Drag / })).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "Drag Bravo" })).toBeTruthy();
+      expect(screen.getAllByRole("button", { name: en.meetings.moveUp }).length).toBeGreaterThan(0);
+
+      cleanup();
+      renderDetail({ meeting: three, canEdit: false });
+      expect(screen.queryByRole("button", { name: /^Drag / })).toBeNull();
+    });
   });
 });

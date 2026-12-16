@@ -1,5 +1,7 @@
 "use client";
 
+import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Archive, ArchiveRestore, ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,11 +15,14 @@ import {
   deleteActionItemAction,
   moveActionItemAction,
   recreateAgendaAction,
+  reorderActionItemAction,
   restoreMeetingAction,
   updateActionItemAction,
   updateMeetingAction,
 } from "@/app/actions/meetings";
+import { dragAnnouncements } from "@/components/board/drag-announcements";
 import { IssueChip } from "@/components/issues/issue-chip";
+import { SortableActionItem } from "@/components/meetings/sortable-action-item";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +48,7 @@ type Props = {
 /** Meeting detail: agenda link, editable outcomes, attendees, and action items with one-click issue creation. */
 export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArchive, members, spaces }: Props) {
   const t = useTranslations("meetings");
+  const td = useTranslations("board");
   const locale = useLocale();
   const router = useRouter();
   const [outcomes, setOutcomes] = React.useState(meeting.outcomes ?? "");
@@ -80,6 +86,20 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
   const [newItemAssignee, setNewItemAssignee] = React.useState("");
   const [newItemDue, setNewItemDue] = React.useState("");
   const editable = canEdit && !meeting.archivedAt;
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  // Optimistic order while a drop is saving, so the row does not snap back before the refresh lands.
+  const [dropOrder, setDropOrder] = React.useState<string[] | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh server list (new array identity) supersedes the optimistic order
+  React.useEffect(() => setDropOrder(null), [meeting.actionItems]);
+  const actionItems = React.useMemo(() => {
+    if (!dropOrder) return meeting.actionItems;
+    const byId = new Map(meeting.actionItems.map((item) => [item.id, item]));
+    const ordered = dropOrder.flatMap((id) => byId.get(id) ?? []);
+    return ordered.length === meeting.actionItems.length ? ordered : meeting.actionItems;
+  }, [dropOrder, meeting.actionItems]);
 
   const meetingDirty =
     editTitle !== meeting.title ||
@@ -246,6 +266,36 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
       setMarker(result.data.updatedAt);
       router.refresh();
     } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setItemBusyId(null);
+    }
+  };
+
+  const endDrag = async ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id || itemBusyId) return;
+    const from = actionItems.findIndex((item) => item.id === active.id);
+    const to = actionItems.findIndex((item) => item.id === over.id);
+    if (from < 0 || to < 0) return;
+    const actionItemId = String(active.id);
+    // Moving down lands below the row it was dropped on, moving up lands above it (arrayMove semantics).
+    const target = to > from ? { afterId: String(over.id) } : { beforeId: String(over.id) };
+    const next = actionItems.map((item) => item.id);
+    next.splice(from, 1);
+    next.splice(to, 0, actionItemId);
+    setDropOrder(next);
+    setItemBusyId(actionItemId);
+    try {
+      const result = await reorderActionItemAction({ workspaceId, meetingId: meeting.id, actionItemId, ...target });
+      if (!result.ok) {
+        setDropOrder(null);
+        showError(result.error);
+        return;
+      }
+      setMarker(result.data.updatedAt);
+      router.refresh();
+    } catch {
+      setDropOrder(null);
       toast.error(t("saveFailed"));
     } finally {
       setItemBusyId(null);
@@ -558,132 +608,147 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArch
         {meeting.actionItems.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("noActionItems")}</p>
         ) : (
-          <ul className="mt-1 divide-y divide-border">
-            {meeting.actionItems.map((item, index) => (
-              <li key={item.id} className="flex min-h-8 flex-wrap items-center gap-2 py-1" data-slot="action-item-row">
-                {editingId === item.id ? (
-                  <form onSubmit={saveItem} className="flex min-w-0 flex-1 items-center gap-2">
-                    <Label htmlFor={`action-item-edit-${item.id}`} className="sr-only">
-                      {t("editItem")}
-                    </Label>
-                    <Input
-                      id={`action-item-edit-${item.id}`}
-                      value={editLabel}
-                      onChange={(e) => setEditLabel(e.target.value)}
-                      maxLength={255}
-                      className="flex-1"
-                      autoFocus
-                    />
-                    <select
-                      aria-label={t("assignee")}
-                      value={editItemAssignee}
-                      onChange={(e) => setEditItemAssignee(e.target.value)}
-                      className="h-8 rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                    >
-                      <option value="">{t("assignee")}</option>
-                      {members.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.name}
-                        </option>
-                      ))}
-                    </select>
-                    <Input
-                      aria-label={t("date")}
-                      type="date"
-                      value={editItemDue}
-                      onChange={(e) => setEditItemDue(e.target.value)}
-                      className="w-36"
-                    />
-                    <Button type="submit" variant="secondary" size="sm" disabled={itemBusyId !== null || !editLabel.trim()}>
-                      {t("saveItem")}
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" disabled={itemBusyId !== null} onClick={() => setEditingId(null)}>
-                      {t("cancelEdit")}
-                    </Button>
-                  </form>
-                ) : (
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                    <span className="min-w-0">{item.label}</span>
-                    {item.assignee ? (
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <UserAvatar id={item.assignee.id} name={item.assignee.name} className="size-5" />
-                        {item.assignee.name}
+          <DndContext
+            id="meeting-action-items-dnd"
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            accessibility={{ announcements: dragAnnouncements(td as (key: string, values: Record<string, string>) => string) }}
+            onDragEnd={(event) => void endDrag(event)}
+          >
+            <SortableContext items={actionItems.map((item) => item.id)} strategy={verticalListSortingStrategy}>
+              <ul className="mt-1 divide-y divide-border">
+                {actionItems.map((item, index) => (
+                  <SortableActionItem
+                    key={item.id}
+                    id={item.id}
+                    label={item.label}
+                    draggable={editable && !item.issue && editingId !== item.id}
+                  >
+                    {editingId === item.id ? (
+                      <form onSubmit={saveItem} className="flex min-w-0 flex-1 items-center gap-2">
+                        <Label htmlFor={`action-item-edit-${item.id}`} className="sr-only">
+                          {t("editItem")}
+                        </Label>
+                        <Input
+                          id={`action-item-edit-${item.id}`}
+                          value={editLabel}
+                          onChange={(e) => setEditLabel(e.target.value)}
+                          maxLength={255}
+                          className="flex-1"
+                          autoFocus
+                        />
+                        <select
+                          aria-label={t("assignee")}
+                          value={editItemAssignee}
+                          onChange={(e) => setEditItemAssignee(e.target.value)}
+                          className="h-8 rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                        >
+                          <option value="">{t("assignee")}</option>
+                          {members.map((member) => (
+                            <option key={member.id} value={member.id}>
+                              {member.name}
+                            </option>
+                          ))}
+                        </select>
+                        <Input
+                          aria-label={t("date")}
+                          type="date"
+                          value={editItemDue}
+                          onChange={(e) => setEditItemDue(e.target.value)}
+                          className="w-36"
+                        />
+                        <Button type="submit" variant="secondary" size="sm" disabled={itemBusyId !== null || !editLabel.trim()}>
+                          {t("saveItem")}
+                        </Button>
+                        <Button type="button" variant="ghost" size="sm" disabled={itemBusyId !== null} onClick={() => setEditingId(null)}>
+                          {t("cancelEdit")}
+                        </Button>
+                      </form>
+                    ) : (
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                        <span className="min-w-0">{item.label}</span>
+                        {item.assignee ? (
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <UserAvatar id={item.assignee.id} name={item.assignee.name} className="size-5" />
+                            {item.assignee.name}
+                          </span>
+                        ) : null}
+                        {item.dueDate ? <span className="text-xs text-muted-foreground">{formatDate(item.dueDate, locale)}</span> : null}
                       </span>
+                    )}
+                    {item.issue ? (
+                      <>
+                        <Lozenge tone="done">{t("actionCreated")}</Lozenge>
+                        <IssueChip
+                          projectKey={item.issue.projectKey}
+                          number={item.issue.number}
+                          title={item.issue.title}
+                          category={item.issue.category}
+                        />
+                      </>
+                    ) : editable && editingId !== item.id ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("moveUp")}
+                          title={t("moveUp")}
+                          disabled={itemBusyId !== null || index === 0}
+                          onClick={() => void moveItem(item.id, "up")}
+                        >
+                          <ChevronUp className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("moveDown")}
+                          title={t("moveDown")}
+                          disabled={itemBusyId !== null || index === actionItems.length - 1}
+                          onClick={() => void moveItem(item.id, "down")}
+                        >
+                          <ChevronDown className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("editItem")}
+                          title={t("editItem")}
+                          disabled={itemBusyId !== null}
+                          onClick={() => startEdit(item.id, item.label, item.assignee?.id ?? "", item.dueDate ?? "")}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t("deleteItem")}
+                          title={t("deleteItem")}
+                          disabled={itemBusyId !== null}
+                          onClick={() => void removeItem(item.id)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={creatingId !== null || itemBusyId !== null}
+                          aria-busy={creatingId === item.id || undefined}
+                          onClick={() => void createIssue(item.id)}
+                        >
+                          {t("createIssue")}
+                        </Button>
+                      </>
                     ) : null}
-                    {item.dueDate ? <span className="text-xs text-muted-foreground">{formatDate(item.dueDate, locale)}</span> : null}
-                  </span>
-                )}
-                {item.issue ? (
-                  <>
-                    <Lozenge tone="done">{t("actionCreated")}</Lozenge>
-                    <IssueChip
-                      projectKey={item.issue.projectKey}
-                      number={item.issue.number}
-                      title={item.issue.title}
-                      category={item.issue.category}
-                    />
-                  </>
-                ) : editable && editingId !== item.id ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("moveUp")}
-                      title={t("moveUp")}
-                      disabled={itemBusyId !== null || index === 0}
-                      onClick={() => void moveItem(item.id, "up")}
-                    >
-                      <ChevronUp className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("moveDown")}
-                      title={t("moveDown")}
-                      disabled={itemBusyId !== null || index === meeting.actionItems.length - 1}
-                      onClick={() => void moveItem(item.id, "down")}
-                    >
-                      <ChevronDown className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("editItem")}
-                      title={t("editItem")}
-                      disabled={itemBusyId !== null}
-                      onClick={() => startEdit(item.id, item.label, item.assignee?.id ?? "", item.dueDate ?? "")}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("deleteItem")}
-                      title={t("deleteItem")}
-                      disabled={itemBusyId !== null}
-                      onClick={() => void removeItem(item.id)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={creatingId !== null || itemBusyId !== null}
-                      aria-busy={creatingId === item.id || undefined}
-                      onClick={() => void createIssue(item.id)}
-                    >
-                      {t("createIssue")}
-                    </Button>
-                  </>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+                  </SortableActionItem>
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
         )}
         {editable ? (
           <form onSubmit={addItem} className="mt-3 flex flex-wrap items-center gap-2">

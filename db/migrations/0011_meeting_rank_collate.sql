@@ -1,0 +1,1 @@
+ALTER TABLE "meeting_action_items" ALTER COLUMN "rank" SET DATA TYPE text COLLATE "C";

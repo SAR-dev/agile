@@ -324,6 +324,18 @@
       "access_decided": {
         "label": "Access decisions",
         "description": "Your project access request is approved or declined"
+      },
+      "meeting_invited": {
+        "label": "Meeting invitations",
+        "description": "You are added to a meeting"
+      },
+      "meeting_rescheduled": {
+        "label": "Meeting changes",
+        "description": "A meeting you attend moves to another day or time"
+      },
+      "meeting_reminder": {
+        "label": "Meeting reminders",
+        "description": "A meeting you attend is today or starting soon"
       }
     },
     "workspaceRole": {
@@ -553,7 +565,9 @@
       "conflict": "This meeting changed while you were editing. Your text is still here — reload to see the other change, then save again.",
       "actionItemConverted": "Converted action items can't be changed.",
       "dateRequired": "A meeting date or start time is required.",
-      "archived": "This meeting is archived. Restore it before making changes."
+      "archived": "This meeting is archived. Restore it before making changes.",
+      "reorderTarget": "Drop the action item next to exactly one other item.",
+      "dateNeedsStart": "This meeting has a start time. Send the new start time to reschedule it."
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
@@ -1381,6 +1395,8 @@
     "issuePickerDescription": "Search issues to insert a link."
   },
   "issues": {
+    "fromMeeting": "From meeting: {title}",
+    "fromMeetingArchived": "From meeting: {title} (archived)",
     "blockedBy": "{count, plural, one {Blocked by # issue} other {Blocked by # issues}}",
     "blocked": "Blocked",
     "blockedCount": "Blocked ({count, plural, one {#} other {#}})",
@@ -2548,8 +2564,6 @@
     "agendaNotSynced": "Saved, but the agenda page wasn't updated — you may not have edit access to it. Rename or adjust it there.",
     "loadMore": "Load more",
     "loadMoreFailed": "Couldn't load more meetings. Please try again.",
-    "fromMeeting": "From meeting: {title}",
-    "fromMeetingArchived": "From meeting: {title} (archived)",
     "startTime": "Start time",
     "durationMinutes": "Duration (minutes)",
     "location": "Location",

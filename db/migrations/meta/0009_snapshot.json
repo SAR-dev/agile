@@ -6566,7 +6566,7 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'[\"\ud83d\udc4d\",\"\ud83c\udf89\",\"\u2764\ufe0f\",\"\ud83d\udc40\",\"\ud83d\ude80\"]'::jsonb"
+          "default": "'[\"👍\",\"🎉\",\"❤️\",\"👀\",\"🚀\"]'::jsonb"
         },
         "next_issue_number": {
           "name": "next_issue_number",

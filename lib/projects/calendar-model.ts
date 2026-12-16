@@ -11,6 +11,8 @@ export type CalendarSpanIssue = {
   statusName?: string;
   /** Entry flavor: issues are the default; meetings carry their own detail route. */
   kind?: "issue" | "meeting";
+  /** Timed start label for the chip, e.g. "10:00" (meetings only). */
+  timeLabel?: string;
   startDate: string;
   /** Due date; omitted means a single-day entry on `startDate`. */
   endDate?: string;
@@ -46,6 +48,7 @@ export function expandCalendarDays(issues: readonly CalendarSpanIssue[], bounds:
         startDate: issue.startDate,
         endDate: issue.endDate,
         kind: issue.kind ?? "issue",
+        timeLabel: issue.timeLabel,
       };
       const list = byDate.get(date);
       if (list) list.push(entry);

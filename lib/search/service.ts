@@ -351,27 +351,46 @@ export async function globalSearch(
       .limit(limitOf(input.pageLimit, 20)),
   ]);
 
-  const meetingRows = text
-    ? await db
-        .select({
-          id: MT.id,
-          title: MT.title,
-          meetingDate: MT.meetingDate,
-          startsAt: MT.startsAt,
-          outcomes: MT.outcomes,
-          updatedAt: MT.updatedAt,
-          projectKey: P.key,
-          projectName: P.name,
-          matchedLabel: sql<
-            string | null
-          >`(select label from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${`%${text}%`} order by mai.created_at limit 1)`,
-        })
-        .from(MT)
-        .innerJoin(P, eq(MT.projectId, P.id))
-        .where(and(...meetingConditions))
-        .orderBy(sql`case when ${ilike(MT.title, `%${text}%`)} then 0 else 1 end`, desc(MT.meetingDate), desc(MT.updatedAt))
-        .limit(limitOf(input.meetingLimit, 20))
-    : [];
+  // Meetings have no status, assignee, type, labels, sprint, etc., so a search narrowed by any issue-only
+  // filter (URL filter or a `status:done`-style token) must not list them as if they matched it.
+  const issueOnlySearch =
+    Boolean(filters.status || filters.assignee || filters.type) ||
+    Boolean(
+      parsed.issueKey ||
+        parsed.assignee ||
+        parsed.status ||
+        parsed.category ||
+        parsed.labels.length > 0 ||
+        parsed.sprint ||
+        parsed.type ||
+        parsed.release ||
+        parsed.component ||
+        parsed.parent ||
+        parsed.due ||
+        parsed.fields.length > 0,
+    );
+  const meetingRows =
+    text && !issueOnlySearch
+      ? await db
+          .select({
+            id: MT.id,
+            title: MT.title,
+            meetingDate: MT.meetingDate,
+            startsAt: MT.startsAt,
+            outcomes: MT.outcomes,
+            updatedAt: MT.updatedAt,
+            projectKey: P.key,
+            projectName: P.name,
+            matchedLabel: sql<
+              string | null
+            >`(select label from "meeting_action_items" mai where mai.meeting_id = ${MT.id} and mai.label ilike ${`%${text}%`} order by mai.created_at limit 1)`,
+          })
+          .from(MT)
+          .innerJoin(P, eq(MT.projectId, P.id))
+          .where(and(...meetingConditions))
+          .orderBy(sql`case when ${ilike(MT.title, `%${text}%`)} then 0 else 1 end`, desc(MT.meetingDate), desc(MT.updatedAt))
+          .limit(limitOf(input.meetingLimit, 20))
+      : [];
 
   // Honest totals for "Showing X of N" (A2a): same conditions, no window.
   // Skipped when the caller does not display totals (command palette).

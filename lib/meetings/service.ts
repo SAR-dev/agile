@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issues as I } from "@/db/schema/issues";
-import { meetingActionItems, meetingAttendees, meetings } from "@/db/schema/meetings";
+import { meetingActionItems, meetingAttendees, meetingReminders, meetings } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { pages, pageVersions, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
@@ -51,8 +51,9 @@ async function meetingById(ctx: Ctx, workspaceId: string, meetingId: string) {
 /**
  * The one place that decides who may change a meeting (title, date, attendees,
  * outcomes, action items, agenda relink). Today that is anyone who can edit
- * issues in the meeting's project. Archive and reschedule rules (roadmap idea I,
- * defect R8) belong here, so every write path tightens together.
+ * issues in the meeting's project. Archiving has its own, stricter gate
+ * (`assertCanArchiveMeeting`); any further edit rule (reschedule, defect R8)
+ * belongs here, so every write path tightens together.
  */
 function assertCanEditMeeting(ctx: Ctx, workspaceId: string, meeting: Pick<MeetingRow, "projectId">): void {
   assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
@@ -76,9 +77,15 @@ function dateInTimeZone(instantIso: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(instantIso));
 }
 
-function assertMeetingDate(input: { meetingDate?: string; startsAt?: string | null }): string {
-  if (input.meetingDate) return input.meetingDate;
-  throw new ValidationError({ key: "meetings.dateRequired" }, { meetingDate: "required" });
+/**
+ * The stored meeting day. A timed start always wins: `meeting_date` is derived
+ * from it in the caller's zone, so the day and the instant can never disagree
+ * (the edit form sends the old date next to a changed start time). An all-day
+ * meeting needs an explicit date.
+ */
+function resolveMeetingDate(input: { meetingDate?: string; startsAt?: string | null }, timeZone: string): string | undefined {
+  if (input.startsAt) return dateInTimeZone(input.startsAt, timeZone);
+  return input.meetingDate;
 }
 
 async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
@@ -456,7 +463,8 @@ export async function createMeeting(
   assertCan(ctx, "issue:create", { workspaceId, projectId: project.id });
   const title = input.title.trim();
   const timeZone = deps.timeZone ?? "UTC";
-  const meetingDate = input.meetingDate ?? (input.startsAt ? dateInTimeZone(input.startsAt, timeZone) : assertMeetingDate({}));
+  const meetingDate = resolveMeetingDate(input, timeZone);
+  if (!meetingDate) throw new ValidationError({ key: "meetings.dateRequired" }, { meetingDate: "required" });
   const attendeeIds = await validateAttendees(workspaceId, input.attendeeIds);
   const page = await createPage(ctx, workspaceId, input.spaceKey, { title, parentId: null });
   let row: MeetingRow;
@@ -647,6 +655,16 @@ export async function updateMeeting(
   assertNotArchived(meeting);
   const attendeeIds = input.attendeeIds !== undefined ? await validateAttendees(workspaceId, input.attendeeIds) : null;
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
+  // A day-only change on a timed meeting would leave the instant on the old day. Callers must send the new
+  // start too (or `startsAt: null` to make it all-day); the UI always does, so this guards direct API use.
+  if (input.startsAt === undefined && input.meetingDate !== undefined && meeting.startsAt && input.meetingDate !== meeting.meetingDate) {
+    throw new ValidationError({ key: "meetings.dateNeedsStart" }, { startsAt: "required" });
+  }
+  const nextDate = resolveMeetingDate(input, opts.timeZone ?? "UTC");
+  const rescheduled =
+    (nextDate !== undefined && nextDate !== meeting.meetingDate) ||
+    (input.startsAt !== undefined &&
+      (input.startsAt ? new Date(input.startsAt).getTime() : null) !== (meeting.startsAt?.getTime() ?? null));
   let addedAttendees: string[] = [];
   await db.transaction(async (tx) => {
     // Lock the row so the marker check and the write are one step: two editors cannot both pass it.
@@ -668,8 +686,7 @@ export async function updateMeeting(
     if (input.location !== undefined) patch.location = input.location?.trim() ? input.location.trim() : null;
     if (input.videoUrl !== undefined) patch.videoUrl = input.videoUrl;
     if (input.kind !== undefined) patch.kind = input.kind;
-    if (input.meetingDate !== undefined) patch.meetingDate = input.meetingDate;
-    else if (input.startsAt) patch.meetingDate = dateInTimeZone(input.startsAt, opts.timeZone ?? "UTC");
+    if (nextDate !== undefined) patch.meetingDate = nextDate;
     if (input.outcomes !== undefined) patch.outcomes = input.outcomes?.trim() ? input.outcomes : null;
     let attendeesChanged = false;
     if (attendeeIds !== null) {
@@ -698,19 +715,14 @@ export async function updateMeeting(
         .set({ ...patch, updatedAt: sql`now()` })
         .where(eq(meetings.id, meeting.id));
     }
+    // A new time deserves a new day-of reminder: forget the ones already sent for the old slot.
+    if (rescheduled) await tx.delete(meetingReminders).where(eq(meetingReminders.meetingId, meeting.id));
   });
   const agendaSynced =
-    input.title !== undefined || input.meetingDate !== undefined || input.startsAt
-      ? await syncAgendaPage(ctx, workspaceId, meeting, {
-          title: input.title?.trim(),
-          meetingDate: input.meetingDate ?? (input.startsAt ? dateInTimeZone(input.startsAt, opts.timeZone ?? "UTC") : undefined),
-        })
+    input.title !== undefined || nextDate !== undefined
+      ? await syncAgendaPage(ctx, workspaceId, meeting, { title: input.title?.trim(), meetingDate: nextDate })
       : true;
   const fresh = await getMeeting(ctx, workspaceId, meeting.id);
-  const rescheduled =
-    (input.meetingDate !== undefined && input.meetingDate !== meeting.meetingDate) ||
-    (input.startsAt !== undefined &&
-      (input.startsAt ? new Date(input.startsAt).getTime() : null) !== (meeting.startsAt?.getTime() ?? null));
   if (addedAttendees.length > 0) {
     await notifyMeetingUsers({
       workspaceId,
@@ -741,7 +753,8 @@ export async function updateMeeting(
         startsAt: fresh.startsAt ? new Date(fresh.startsAt) : null,
         createdBy: meeting.createdBy,
       },
-      userIds: fresh.attendees.map((a) => a.id),
+      // Newly invited attendees already got the invite with the new time.
+      userIds: fresh.attendees.map((a) => a.id).filter((id) => !addedAttendees.includes(id)),
       type: "meeting_rescheduled",
     }).catch((error) => logger.warn({ err: error, meetingId: meeting.id }, "meetings: reschedule notify failed"));
   }
@@ -869,6 +882,50 @@ export async function moveActionItem(
   return getMeeting(ctx, workspaceId, meeting.id);
 }
 
+/**
+ * Drop an open action item next to another one (idea E, drag-and-drop).
+ *
+ * Exactly one neighbour is named: `beforeId` puts the item immediately above
+ * that row, `afterId` immediately below it (use `afterId` of the last row to
+ * move to the end). Converted items may be a neighbour but never the dragged
+ * item, so they keep their place like in `moveActionItem`. Only the dragged
+ * row's rank is rewritten.
+ */
+export async function reorderActionItem(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { meetingId: string; actionItemId: string; beforeId?: string; afterId?: string },
+): Promise<MeetingDetailView> {
+  if (Boolean(input.beforeId) === Boolean(input.afterId)) {
+    throw new ValidationError({ key: "meetings.reorderTarget" }, { target: "exactlyOne" });
+  }
+  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertNotArchived(meeting);
+  await db.transaction(async (tx) => {
+    const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
+    const rest = (
+      await tx
+        .select({ id: meetingActionItems.id, rank: meetingActionItems.rank })
+        .from(meetingActionItems)
+        .where(eq(meetingActionItems.meetingId, meeting.id))
+        .orderBy(asc(meetingActionItems.rank), asc(meetingActionItems.createdAt), asc(meetingActionItems.id))
+    ).filter((r) => r.id !== item.id);
+    const neighbourId = input.beforeId ?? input.afterId;
+    const at = rest.findIndex((r) => r.id === neighbourId);
+    // Unknown, foreign-meeting and self targets all land here.
+    if (at === -1) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
+    const insertAt = input.beforeId ? at : at + 1;
+    const prev = rest[insertAt - 1]?.rank ?? null;
+    const next = rest[insertAt]?.rank ?? null;
+    await tx
+      .update(meetingActionItems)
+      .set({ rank: rankBetween(prev, next) })
+      .where(eq(meetingActionItems.id, item.id));
+  });
+  return getMeeting(ctx, workspaceId, meeting.id);
+}
+
 /** Soft-archive a meeting (idea I): hidden from list/calendar/search/feed until restored. Creator or project lead only. */
 export async function archiveMeeting(ctx: Ctx, workspaceId: string, input: { meetingId: string }): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
@@ -929,12 +986,18 @@ export async function createIssueFromActionItem(
         staged.assigneeDropped = true;
       }
     }
-    staged.issue = await createWithin(tx, ctx, workspaceId, {
-      projectKey,
-      title: item.label,
-      ...(assigneeId ? { assigneeId } : {}),
-      ...(item.dueDate ? { dueDate: item.dueDate } : {}),
-    });
+    staged.issue = await createWithin(
+      tx,
+      ctx,
+      workspaceId,
+      {
+        projectKey,
+        title: item.label,
+        ...(assigneeId ? { assigneeId } : {}),
+        ...(item.dueDate ? { dueDate: item.dueDate } : {}),
+      },
+      { createdFromMeeting: meeting.id },
+    );
     await tx.update(meetingActionItems).set({ issueId: staged.issue.id }).where(eq(meetingActionItems.id, item.id));
   });
   if (staged.issue) {

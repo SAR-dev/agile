@@ -57,6 +57,18 @@ export default async function NotificationSettingsPage() {
       label: enums("notificationType.access_decided.label"),
       description: enums("notificationType.access_decided.description"),
     },
+    meeting_invited: {
+      label: enums("notificationType.meeting_invited.label"),
+      description: enums("notificationType.meeting_invited.description"),
+    },
+    meeting_rescheduled: {
+      label: enums("notificationType.meeting_rescheduled.label"),
+      description: enums("notificationType.meeting_rescheduled.description"),
+    },
+    meeting_reminder: {
+      label: enums("notificationType.meeting_reminder.label"),
+      description: enums("notificationType.meeting_reminder.description"),
+    },
   };
 
   const preferences = await preferencesService.listPreferences(ctx);

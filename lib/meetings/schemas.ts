@@ -83,6 +83,15 @@ export const moveActionItemSchema = meetingScope.extend({
   direction: z.enum(["up", "down"]),
 });
 
+/** Drop an action item above (`beforeId`) or below (`afterId`) another one (idea E drag-and-drop); exactly one is required. */
+export const reorderActionItemSchema = meetingScope
+  .extend({
+    actionItemId: z.uuid(),
+    beforeId: z.uuid().optional(),
+    afterId: z.uuid().optional(),
+  })
+  .refine((v) => Boolean(v.beforeId) !== Boolean(v.afterId), { message: "Provide exactly one of beforeId or afterId", path: ["beforeId"] });
+
 /** Soft-archive a meeting (idea I). */
 export const archiveMeetingSchema = meetingScope.extend({});
 
@@ -110,6 +119,7 @@ export type UpdateActionItemInput = z.infer<typeof updateActionItemSchema>;
 export type DeleteActionItemInput = z.infer<typeof deleteActionItemSchema>;
 export type CreateIssueFromActionItemInput = z.infer<typeof createIssueFromActionItemSchema>;
 export type RecreateAgendaInput = z.infer<typeof recreateAgendaSchema>;
+export type ReorderActionItemInput = z.infer<typeof reorderActionItemSchema>;
 export type MoveActionItemInput = z.infer<typeof moveActionItemSchema>;
 export type ArchiveMeetingInput = z.infer<typeof archiveMeetingSchema>;
 export type RestoreMeetingInput = z.infer<typeof restoreMeetingSchema>;

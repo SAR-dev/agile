@@ -54,7 +54,8 @@ export default async function CalendarPage({ params, searchParams }: Props) {
   const project = await projectService.getScoped(ctx, workspace.id, key).catch(() => notFound());
   const [t, nav] = await Promise.all([getTranslations("calendarView"), getTranslations("nav")]);
 
-  const month = parseMonth(monthParam, todayISO(await getUserTimeZone(ctx.userId)));
+  const timeZone = await getUserTimeZone(ctx.userId);
+  const month = parseMonth(monthParam, todayISO(timeZone));
   const category = parseCategory(categoryParam);
   const issues = await listIssues(ctx, workspace.id, project.key, { limit: 200 });
 
@@ -87,6 +88,9 @@ export default async function CalendarPage({ params, searchParams }: Props) {
         label: meeting.title,
         kind: "meeting" as const,
         category: "doing" as const,
+        timeLabel: meeting.startsAt
+          ? new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(meeting.startsAt)
+          : undefined,
         startDate: meeting.meetingDate,
         endDate: meeting.meetingDate,
       })),

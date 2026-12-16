@@ -508,11 +508,12 @@ async function handleEmailCatchup(jobs) {
   await postJobRoute("/api/jobs/email-catchup", "email.catchup", "notification email catch-up done", jobs);
 }
 
-/** Due-date automations run in the app (lib/automations/due-scan.ts) via its internal route. */
+/** Meeting reminders run in the app (lib/meetings/notify.ts) via its internal route. */
 async function handleMeetingReminders(jobs) {
   await postJobRoute("/api/jobs/meeting-reminders", "meeting.reminders", "meeting reminder scan done", jobs);
 }
 
+/** Due-date automations run in the app (lib/automations/due-scan.ts) via its internal route. */
 async function handleAutomationDue(jobs) {
   await postJobRoute("/api/jobs/automation-due", "automation.due_scan", "due-date automation scan done", jobs);
 }

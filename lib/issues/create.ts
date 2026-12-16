@@ -41,11 +41,19 @@ export async function createWithin(
   ctx: Ctx,
   workspaceId: string,
   input: Omit<CreateIssueInput, "workspaceId">,
+  /** Provenance merged into the `created` activity event (for example `{ createdFromMeeting }`); never user input. */
+  eventExtra: Record<string, string> = {},
 ): Promise<StagedIssue> {
-  return stageCreate(ctx, workspaceId, input, tx);
+  return stageCreate(ctx, workspaceId, input, tx, eventExtra);
 }
 
-async function stageCreate(ctx: Ctx, workspaceId: string, input: Omit<CreateIssueInput, "workspaceId">, outer?: Tx): Promise<StagedIssue> {
+async function stageCreate(
+  ctx: Ctx,
+  workspaceId: string,
+  input: Omit<CreateIssueInput, "workspaceId">,
+  outer?: Tx,
+  eventExtra: Record<string, string> = {},
+): Promise<StagedIssue> {
   const project = await projectByKey(ctx, workspaceId, input.projectKey, "issue:create");
   if (input.startDate && input.dueDate && input.startDate > input.dueDate) {
     throw new ValidationError("Start date must be on or before the due date", { startDate: "start_after_due" });
@@ -170,7 +178,7 @@ async function stageCreate(ctx: Ctx, workspaceId: string, input: Omit<CreateIssu
       checklistRank = rankBetween(checklistRank, null);
       await tx.insert(CI).values({ issueId: issue.id, label: item.label, done: item.done ?? false, rank: checklistRank });
     }
-    await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title });
+    await writeEvent(tx, issue.id, ctx.userId, "created", { type, title: input.title, ...eventExtra });
     return { key: formatIssueKey(project.key, issue.number), id: issue.id };
   };
   const created = outer ? await insertIssue(outer) : await db.transaction(insertIssue);

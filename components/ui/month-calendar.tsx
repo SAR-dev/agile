@@ -100,6 +100,7 @@ function CalendarDayOverflowPopover({
                 {entry.category ? (
                   <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
                 ) : null}
+                {entry.timeLabel ? <span className="shrink-0 text-muted-foreground tabular-nums">{entry.timeLabel}</span> : null}
                 <span className="min-w-0 truncate">{entry.label}</span>
               </button>
             </li>
@@ -307,6 +308,9 @@ function MonthCalendar({
                     ) : null}
                     {entry.category ? (
                       <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", CATEGORY_DOT[entry.category])} />
+                    ) : null}
+                    {entry.timeLabel && !isContinuation ? (
+                      <span className="shrink-0 text-muted-foreground tabular-nums">{entry.timeLabel}</span>
                     ) : null}
                     <span className="min-w-0 truncate">{entry.label}</span>
                   </button>

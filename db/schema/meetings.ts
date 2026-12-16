@@ -2,6 +2,7 @@ import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from
 import { users } from "./identity";
 import { issues } from "./issues";
 import { projects } from "./projects";
+import { rankText } from "./rank";
 import { pages } from "./wiki";
 
 /**
@@ -66,7 +67,7 @@ export const meetingActionItems = pgTable(
     assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
     dueDate: date("due_date"),
     /** Fractional rank within the meeting (idea E); backfilled by migration 0010. */
-    rank: text("rank").notNull(),
+    rank: rankText("rank").notNull(),
     /** The issue created from this item (one-click conversion), once converted. */
     issueId: uuid("issue_id").references(() => issues.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

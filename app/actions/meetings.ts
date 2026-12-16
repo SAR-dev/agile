@@ -13,6 +13,7 @@ import {
   listMeetingsSchema,
   moveActionItemSchema,
   recreateAgendaSchema,
+  reorderActionItemSchema,
   restoreMeetingSchema,
   updateActionItemSchema,
   updateMeetingSchema,
@@ -26,6 +27,7 @@ import {
   listMeetings,
   moveActionItem,
   recreateAgendaPage,
+  reorderActionItem,
   restoreMeeting,
   updateActionItem,
   updateMeeting,
@@ -126,6 +128,17 @@ export async function moveActionItemAction(input: unknown): Promise<ActionResult
     const data = moveActionItemSchema.parse(input);
     const ctx = await requireCtx();
     const updated = await moveActionItem(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Drop an open action item above/below another one (idea E drag-and-drop). */
+export async function reorderActionItemAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = reorderActionItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await reorderActionItem(ctx, data.workspaceId, data);
     refreshWorkspacePages();
     return updated;
   });
