@@ -80,7 +80,7 @@ Dashboard), Projects, Wiki, Notifications, Search and Settings, plus your
 avatar at the bottom (account). Admins also reach **System admin**. Exactly one
 rail item is highlighted for the page you are on. The second sidebar is
 specific to the area: Home, Dashboard and Projects for the workspace; Board,
-Backlog, Issues, Triage, Epics, Sprints, Roadmap, Calendar, Baselines and Settings inside a
+Backlog, Issues, Triage, Epics, Sprints, Roadmap, Calendar, Meetings, Baselines and Settings inside a
 project; All spaces and the current space in the wiki; the settings, account
 and admin pages in those areas. Starred projects and spaces appear under it
 (and as tabs on phones), and the entry for the page you are on is highlighted.
@@ -245,6 +245,10 @@ Workspaces and projects adapt without code changes:
 - **Calendar** (project sidebar): the same dated issues on a month grid by
   start/due date, with a status filter. Undated issues are not shown; click a
   chip to open the issue.
+- **Meetings** (project sidebar): lightweight meeting records with attendees
+  and outcomes. Creating a meeting also creates its agenda as a wiki page in
+  a space you choose — edit it there like any page. Action items can be
+  turned into issues in the project with one click.
 - **Dashboard** (workspace sidebar): your open assigned issues, active sprint
   progress per project, recent activity across the workspace, and your saved
   views (including ones teammates shared).

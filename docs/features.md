@@ -66,6 +66,9 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   successor shifting), plus epic child progress.
 - **Calendar** — project month view of issues by start/due date with
   category filter; undated issues are not shown.
+- **Meetings** — lightweight per-project meeting records with a wiki agenda
+  page, attendees, outcomes, and action items that convert to issues in one
+  click.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human
   accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).
