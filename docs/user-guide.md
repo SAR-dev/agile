@@ -281,7 +281,7 @@ For owners who connect other tools (all under **Settings**, owners only):
   accept the same filters as the issues list plus JQL-lite text (see Search).
   A read-only token's write attempts are rejected.
 - **Webhooks**: add an endpoint URL and pick events (issue created/updated/
-  status changed, comment added, sprint completed, page published). Deliveries
+  status changed, comment added, sprint completed, page published, meeting created). Deliveries
   are signed with HMAC-SHA256 (`X-Agile-Signature`), retried with backoff, and
   listed under Recent deliveries with status and attempts.
 - **Automations**: no-code rules — a trigger (issue created, status changed,
