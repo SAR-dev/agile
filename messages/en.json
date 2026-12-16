@@ -1379,9 +1379,9 @@
     "diagramCancel": "Cancel",
     "diagramUnconfiguredTitle": "Diagram editor not configured",
     "diagramUnconfiguredBody": "No diagram service is set up for this instance. Ask an admin to configure DIAGRAMS_URL. The stored diagram is unchanged.",
-    "diagramBlockedTitle": "Diagram editor blocked",
-    "diagramBlockedBody": "The origin {origin} is not allowed by this site's security policy, so the editor cannot open. The stored diagram is unchanged.",
-    "diagramLoadFailed": "Couldn't load the diagram editor. Please try again.",
+    "diagramInvalidTitle": "Diagram editor address is invalid",
+    "diagramInvalidBody": "The configured diagram service address ({url}) is not a valid web address. Ask an admin to check DIAGRAMS_URL. The stored diagram is unchanged.",
+    "diagramLoadFailed": "Couldn't load the diagram editor. Try again, or ask an admin to check the diagram service.",
     "diagramSaveFailed": "Couldn't save the diagram. Please try again.",
     "insertIssue": "Issue",
     "issuePickerTitle": "Insert issue",
@@ -2003,7 +2003,8 @@
       "points": {
         "chips": "Issue chips in a page show the current title and status.",
         "review": "Page owners and review dates help catch stale content.",
-        "collaborate": "Templates, comments with emoji reactions, and a clean print view."
+        "collaborate": "Templates, comments with emoji reactions, and a clean print view.",
+        "diagrams": "Draw diagrams in pages and issues with the optional draw.io editor, saved as SVG."
       }
     },
     "ai": {
@@ -3303,8 +3304,8 @@
       "diagramBlockAlt": "Checkout flow diagram: Cart to Payment, then Confirmed or Retry",
       "diagramUnconfiguredTitle": "Diagram editor not configured",
       "diagramUnconfiguredBody": "No diagram service is set up for this workspace. Ask an admin to configure one. The stored diagram is unchanged.",
-      "diagramBlockedTitle": "Diagram editor blocked",
-      "diagramBlockedBody": "The origin {origin} is not allowed by this site’s security policy, so the editor cannot open. The stored diagram is unchanged.",
+      "diagramInvalidTitle": "Diagram editor address is invalid",
+      "diagramInvalidBody": "The diagram service address ({url}) is not a valid web address, so the editor cannot open. Ask an admin to check it. The stored diagram is unchanged.",
       "diagramLoading": "Loading the diagram editor…",
       "diagramToolAdd": "Add shape",
       "diagramToolFit": "Fit to window",
@@ -3317,7 +3318,8 @@
       "diagramInsertText": "Text",
       "diagramInsertImage": "Image",
       "diagramInsertTable": "Table",
-      "diagramBlockCaption": "Diagram · checkout-flow.drawio"
+      "diagramBlockCaption": "Diagram · checkout-flow.drawio",
+      "diagramErrorStatesCaption": "Error states (demo)"
     },
     "wikiExtra": {
       "sectionDraftConflicts": "Draft state and conflicts",

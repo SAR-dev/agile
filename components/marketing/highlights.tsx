@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, CalendarClock, Check, GitMerge, GitPullRequest, History, Lock, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowDown, CalendarClock, Check, GitMerge, GitPullRequest, History, Lock, Pencil, ShieldAlert, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -67,7 +67,11 @@ export function Wiki() {
     </>
   );
   return (
-    <Split id="wiki" muted points={[t("wiki.points.chips"), t("wiki.points.collaborate"), t("wiki.points.review")]}>
+    <Split
+      id="wiki"
+      muted
+      points={[t("wiki.points.chips"), t("wiki.points.diagrams"), t("wiki.points.collaborate"), t("wiki.points.review")]}
+    >
       <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-3">
         <div className={cn(PANEL, "flex-row items-center gap-2 py-3", step === 1 && "border-primary")}>
           {issue}
@@ -87,6 +91,19 @@ export function Wiki() {
             {status(step >= 2)}
           </span>
           <span className={cn(BAR, "w-3/4")} />
+          <span className="flex items-center gap-1.5 rounded-md border border-dashed border-border-strong bg-muted p-2">
+            <span className="size-5 rounded-sm border border-border bg-card" />
+            <span className="h-px w-5 bg-border-strong" />
+            <span
+              className={cn(
+                "size-5 rounded-full border transition-colors duration-500",
+                step >= 3 ? "border-primary bg-primary-subtle" : "border-border bg-card",
+              )}
+            />
+            <span className="h-px w-5 bg-border-strong" />
+            <span className="size-5 rounded-sm border border-border bg-card" />
+            <Pencil className="ml-auto size-3.5 text-muted-foreground" />
+          </span>
           <span className={cn(BAR, "w-1/2")} />
         </div>
       </div>
