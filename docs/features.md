@@ -243,5 +243,4 @@ history, see the GitHub releases.
 Recorded in `docs/decisions.md` / `docs/roadmap.md` so they are not
 re-litigated: public signup, dark mode, offline editing, an AI chat
 assistant or built-in AI provider, native mobile apps, a plugin marketplace,
-real-time co-editing (the one remaining roadmap bulk, spike-gated), and
-per-user traffic/behaviour tracking.
+real-time co-editing, and per-user traffic/behaviour tracking.

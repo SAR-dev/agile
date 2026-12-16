@@ -78,11 +78,11 @@ The Neon marketplace integration also injects `POSTGRES_URL`, `PGHOST`, `NEON_*`
 
 ## Current deployment state
 
-> **Snapshot, not a live check.** This section records how one particular deployment was set up when it was last reviewed. It can be out of date, and `runbook.md` describes the standard self-hosted (Docker + Caddy) setup, which differs from the Vercel/Neon notes below. Confirm the real state of your environment before relying on any line here, and update this section whenever the deployment changes.
+> **Snapshot, not a live check.** One deployment's setup as last reviewed; it can be out of date. `runbook.md` describes the standard self-hosted (Docker + Caddy) setup, which differs from the Vercel/Neon notes below. Confirm your environment before relying on any line here.
 
-- `DATABASE_URL` points at the Neon database `neondb` (us-east-1). Migrations through `0034_sprint_one_active_idx` are applied (caught up on 2026-12-11 after code/DB drift broke admin workspace creation; `vercel-build` now applies migrations on every deploy).
+- `DATABASE_URL` points at the Neon database `neondb` (us-east-1); `vercel-build` applies migrations on every deploy.
 - `AUTH_SECRET`, `TOTP_ENC_KEY` and `APP_URL` are set as Vercel variables.
-- `SMTP_*` variables are present in the project env (last pulled 2026-12-12), but delivery itself is unverified: email sending uses the best-effort `deliver()` helper in `lib/email.ts`, whose failures are logged without codes or tokens and do not fail the request. See the Gmail notes and troubleshooting in [`vercel.md`](vercel.md).
+- `SMTP_*` variables are present in the project env, but delivery is unverified: email sending uses the best-effort `deliver()` helper in `lib/email.ts`, whose failures are logged without codes or tokens and do not fail the request. See the Gmail notes and troubleshooting in [`vercel.md`](vercel.md).
 - System admins may optionally complete `cli.js setup-admin-2fa` before they can sign in (or enroll later in Account → Security); enrollment is not required to sign in.
 
 ## Safety rules

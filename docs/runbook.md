@@ -200,7 +200,7 @@ Set `APP_IMAGE` back to the previous tag and `docker compose --env-file .env.pro
 - Secret rotation: regenerate `AUTH_SECRET` (invalidates outstanding codes), `TOTP_ENC_KEY` (requires re-encrypting stored TOTP secrets) or `AI_ENC_KEY` (saved AI keys must be entered again), then redeploy. Set SPF, DKIM and DMARC before inviting real users.
 - Image processing: per-context policies (issues, comments, wiki, project icons) are set at `/admin/settings/images` and stored in the `instance_settings` table; every context defaults to off with the historical thumbnail settings, so uploads are stored byte-for-byte until an admin enables server-side compression. When a policy runs, quota is charged on the final stored size and `original_size_bytes` records the uploaded size. Changes are audit-logged (`settings:image-processing`); a 30-second in-process cache means edits apply without a restart.
 
-## Production verification (last run: 2026-12-09)
+## Production verification
 
 Run on an isolated Compose project built from the release image, with Caddy terminating TLS:
 
