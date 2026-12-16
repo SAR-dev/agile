@@ -44,7 +44,8 @@ describe("translation-usage check", () => {
     expect(found.map((item) => item.key)).toEqual(["auth.missingRich"]);
   });
 
+  // Scans every source file; on a loaded CI runner that exceeds the 5s default.
   it("has no missing translation keys anywhere in the codebase", () => {
     expect(checkTranslationUsage()).toEqual([]);
-  });
+  }, 30_000);
 });
