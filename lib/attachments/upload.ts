@@ -193,14 +193,19 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
       const videoPolicy = await getVideoPolicySafe(context);
       if (videoPolicy.runAt === "server") {
         const source = sourceBytes ?? (await fetchObject(finalStorageKey));
-        const processed = await processVideo(source, resolvedMime, videoPolicy);
-        if (processed) {
+        const processed = await processVideo(source, resolvedMime, videoPolicy, { maxBytes });
+        if (processed.kind === "processed") {
           await putObject(row.storageKey, processed.bytes, processed.mimeType);
           finalStorageKey = row.storageKey;
           finalMime = processed.mimeType;
           finalSize = processed.bytes.length;
           finalFilename = replaceExtension(row.filename, processed.extension);
           sourceBytes = processed.bytes;
+        } else if (processed.reason === "dimension_limit_unmet") {
+          logger.warn(
+            { attachmentId: row.id },
+            "video exceeds the maximum size and the resized result exceeds the byte limit; storing original",
+          );
         }
       }
     } catch (error) {

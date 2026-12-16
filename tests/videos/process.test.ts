@@ -5,9 +5,24 @@ import { join } from "node:path";
 import ffmpegPath from "ffmpeg-static";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contextVideoPolicySchema } from "@/lib/videos/policy";
-import { createLimiter, processVideo, scaleFilter, videoArgs } from "@/lib/videos/process";
+import {
+  createLimiter,
+  fitsDimensionLimits,
+  parseVideoSize,
+  processVideo,
+  scaleFilter,
+  type VideoOutcome,
+  videoArgs,
+} from "@/lib/videos/process";
 
 const policy = (partial: Record<string, unknown> = {}) => contextVideoPolicySchema.parse({ runAt: "server", ...partial });
+
+/** The processed bytes; fails the test when the original was kept. */
+function processedBytes(outcome: VideoOutcome): Buffer {
+  if (outcome.kind !== "processed") throw new Error(`expected a processed video, original kept (${outcome.reason})`);
+  return outcome.bytes;
+}
+const keptReason = (outcome: VideoOutcome) => (outcome.kind === "kept_original" ? outcome.reason : null);
 
 function ffmpeg(args: string[]): void {
   if (!ffmpegPath) throw new Error("ffmpeg binary is missing");
@@ -85,9 +100,9 @@ describe("video processing", () => {
 
   it("skips when off, for non-video files, and below the size threshold", async () => {
     const bytes = Buffer.from("not a video");
-    expect(await processVideo(bytes, "video/mp4", policy({ runAt: "off" }))).toBeNull();
-    expect(await processVideo(bytes, "image/png", policy())).toBeNull();
-    expect(await processVideo(bytes, "video/mp4", policy({ minSizeBytes: 1024 }))).toBeNull();
+    expect(keptReason(await processVideo(bytes, "video/mp4", policy({ runAt: "off" })))).toBe("disabled");
+    expect(keptReason(await processVideo(bytes, "image/png", policy()))).toBe("not_video");
+    expect(keptReason(await processVideo(bytes, "video/mp4", policy({ minSizeBytes: 1024 })))).toBe("below_threshold");
   });
 
   it("resizes and compresses a real video into a smaller MP4", async () => {
@@ -109,12 +124,11 @@ describe("video processing", () => {
     ]);
     const input = await readFile(file);
     const processed = await processVideo(input, "video/mp4", policy({ maxWidth: 160, maxHeight: 120, crf: 35, keepIfSmaller: false }));
-    expect(processed).not.toBeNull();
-    expect(processed?.mimeType).toBe("video/mp4");
-    expect(processed?.bytes.length).toBeLessThan(input.length);
+    const bytes = processedBytes(processed);
+    expect(bytes.length).toBeLessThan(input.length);
     // An MP4 starts with a box header whose type is "ftyp" within the first bytes.
-    expect(processed?.bytes.subarray(0, 32).includes(Buffer.from("ftyp"))).toBe(true);
-    const size = videoSize(await store(processed?.bytes ?? Buffer.alloc(0)));
+    expect(bytes.subarray(0, 32).includes(Buffer.from("ftyp"))).toBe(true);
+    const size = videoSize(await store(bytes));
     expect(size).toEqual({ width: 160, height: 120 });
   }, 60_000);
 
@@ -147,8 +161,7 @@ describe("video processing", () => {
       async (_label, limits) => {
         const input = await readFile(oddSource());
         const processed = await processVideo(input, "video/mp4", policy({ ...limits, keepIfSmaller: false }));
-        expect(processed).not.toBeNull();
-        const { width, height } = videoSize(await store(processed?.bytes ?? Buffer.alloc(0)));
+        const { width, height } = videoSize(await store(processedBytes(processed)));
         expect(width % 2).toBe(0);
         expect(height % 2).toBe(0);
         expect(width).toBeLessThanOrEqual(641);
@@ -161,7 +174,7 @@ describe("video processing", () => {
   it("leaves a file without a video track alone", async () => {
     // Audio recordings are sniffed as video/webm or video/mp4, so they reach processVideo.
     const file = source("audio-only.mp4", ["-f", "lavfi", "-i", "sine=frequency=440", "-t", "1", "-c:a", "aac"]);
-    expect(await processVideo(await readFile(file), "video/mp4", policy({ keepIfSmaller: false }))).toBeNull();
+    expect(keptReason(await processVideo(await readFile(file), "video/mp4", policy({ keepIfSmaller: false })))).toBe("no_video_track");
   }, 60_000);
 
   it("keeps only the first audio track", async () => {
@@ -197,8 +210,7 @@ describe("video processing", () => {
     ]);
     expect(audioTracks(file)).toBe(2);
     const processed = await processVideo(await readFile(file), "video/mp4", policy({ keepIfSmaller: false }));
-    expect(processed).not.toBeNull();
-    expect(audioTracks(await store(processed?.bytes ?? Buffer.alloc(0)))).toBe(1);
+    expect(audioTracks(await store(processedBytes(processed)))).toBe(1);
   }, 60_000);
 
   it("removes container metadata such as titles and location tags", async () => {
@@ -223,9 +235,9 @@ describe("video processing", () => {
     const input = await readFile(file);
     expect(input.includes(Buffer.from("SECRETTITLE"))).toBe(true);
     const processed = await processVideo(input, "video/mp4", policy({ keepIfSmaller: false }));
-    expect(processed).not.toBeNull();
-    expect(processed?.bytes.includes(Buffer.from("SECRETTITLE"))).toBe(false);
-    expect(processed?.bytes.includes(Buffer.from("+35.6586"))).toBe(false);
+    const bytes = processedBytes(processed);
+    expect(bytes.includes(Buffer.from("SECRETTITLE"))).toBe(false);
+    expect(bytes.includes(Buffer.from("+35.6586"))).toBe(false);
   }, 60_000);
 
   it("keeps the original when the result is not smaller and keepIfSmaller is set", async () => {
@@ -247,9 +259,147 @@ describe("video processing", () => {
       "yuv420p",
     ]);
     const input = await readFile(file);
-    expect(await processVideo(input, "video/mp4", policy({ crf: 16, keepIfSmaller: true }))).toBeNull();
-    expect(await processVideo(input, "video/mp4", policy({ crf: 16, keepIfSmaller: false }))).not.toBeNull();
+    expect(keptReason(await processVideo(input, "video/mp4", policy({ crf: 16, keepIfSmaller: true })))).toBe("not_smaller");
+    expect(processedBytes(await processVideo(input, "video/mp4", policy({ crf: 16, keepIfSmaller: false }))).length).toBeGreaterThan(0);
   }, 60_000);
+
+  describe("size limits", () => {
+    // 64x64 at CRF 51 is about 2.3 KB; resized to 32 wide at CRF 16 it comes out slightly larger.
+    const tinySource = () =>
+      source("limits-tiny.mp4", [
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=64x64:rate=5",
+        "-t",
+        "0.4",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "51",
+        "-pix_fmt",
+        "yuv420p",
+      ]);
+
+    // The decision table from the bug report. `tiny` is 64x64, so a 32 wide maximum is exceeded and the
+    // resized result is slightly larger in bytes; a 128 wide maximum is not exceeded.
+    it("keeps the resized result when the original exceeds the maximum, even if it is larger (keepIfSmaller)", async () => {
+      const input = await readFile(tinySource());
+      const outcome = await processVideo(input, "video/mp4", policy({ maxWidth: 32, crf: 16, keepIfSmaller: true }));
+      const size = videoSize(await store(processedBytes(outcome)));
+      expect(size.width).toBe(32);
+      expect(processedBytes(outcome).length).toBeGreaterThanOrEqual(input.length);
+    }, 60_000);
+
+    it("still keeps a larger result's original when the original fits the maximum", async () => {
+      const input = await readFile(tinySource());
+      const outcome = await processVideo(input, "video/mp4", policy({ maxWidth: 128, maxHeight: 128, crf: 16, keepIfSmaller: true }));
+      expect(keptReason(outcome)).toBe("not_smaller");
+    }, 60_000);
+
+    it("keeps the original rather than a result over the byte limit, when the original fits the maximum", async () => {
+      const input = await readFile(tinySource());
+      const outcome = await processVideo(input, "video/mp4", policy({ maxWidth: 128, crf: 16, keepIfSmaller: false }), {
+        maxBytes: input.length,
+      });
+      expect(keptReason(outcome)).toBe("exceeds_byte_limit");
+    }, 60_000);
+
+    it("lets the byte limit win when the original exceeds the maximum and the result exceeds the byte limit", async () => {
+      const input = await readFile(tinySource());
+      const outcome = await processVideo(input, "video/mp4", policy({ maxWidth: 32, crf: 16, keepIfSmaller: false }), {
+        maxBytes: input.length,
+      });
+      expect(keptReason(outcome)).toBe("dimension_limit_unmet");
+    }, 60_000);
+
+    it("returns a result within the byte limit as usual", async () => {
+      const input = await readFile(tinySource());
+      const outcome = await processVideo(input, "video/mp4", policy({ maxWidth: 32, crf: 40, keepIfSmaller: true }), {
+        maxBytes: input.length,
+      });
+      expect(processedBytes(outcome).length).toBeLessThanOrEqual(input.length);
+    }, 60_000);
+
+    it("judges a rotated clip by its displayed size", async () => {
+      // 640x360 stored, rotated 90 degrees: displayed 360x640, which fits 400x700 even though 640 > 400.
+      const land = source("land.mp4", [
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=640x360:rate=30",
+        "-t",
+        "1",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+      ]);
+      const rotated = join(dir, "rotated.mp4");
+      ffmpeg(["-display_rotation", "90", "-i", land, "-c", "copy", rotated]);
+      expect(parseVideoSize(probe(rotated))).toEqual({ width: 360, height: 640 });
+      const input = await readFile(rotated);
+      const outcome = await processVideo(
+        input,
+        "video/mp4",
+        policy({ maxWidth: 400, maxHeight: 700, crf: 40, preset: "ultrafast", keepIfSmaller: true }),
+      );
+      // Fits the maximum, so the byte comparison decides; either way the result must not be resized by the limit.
+      if (outcome.kind === "processed") {
+        const size = videoSize(await store(outcome.bytes));
+        expect(size).toEqual({ width: 360, height: 640 });
+      } else {
+        expect(outcome.reason).toBe("not_smaller");
+      }
+    }, 60_000);
+
+    describe("parseVideoSize", () => {
+      const line = (size: string, extra = "") =>
+        `  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), ${size} [SAR 1:1 DAR 16:9], 30 fps${extra}`;
+
+      it("reads the stream size", () => {
+        expect(parseVideoSize(line("1920x1080"))).toEqual({ width: 1920, height: 1080 });
+      });
+
+      it("swaps the axes for quarter turns, from side data or the legacy tag", () => {
+        expect(parseVideoSize(`${line("1920x1080")}\n      Side data:\n        displaymatrix: rotation of -90.00 degrees`)).toEqual({
+          width: 1080,
+          height: 1920,
+        });
+        expect(parseVideoSize(`${line("1920x1080")}\n    Metadata:\n      rotate          : 270`)).toEqual({ width: 1080, height: 1920 });
+        expect(parseVideoSize(`${line("1920x1080")}\n        displaymatrix: rotation of 180.00 degrees`)).toEqual({
+          width: 1920,
+          height: 1080,
+        });
+      });
+
+      it("returns null without a video stream", () => {
+        expect(parseVideoSize("  Stream #0:0: Audio: aac, 44100 Hz, stereo")).toBeNull();
+        expect(parseVideoSize("")).toBeNull();
+      });
+    });
+
+    describe("fitsDimensionLimits", () => {
+      const size = { width: 1280, height: 720 };
+      it("fits when no maximum is set, whatever the size", () => {
+        expect(fitsDimensionLimits(null, { maxWidth: null, maxHeight: null })).toBe(true);
+        expect(fitsDimensionLimits(size, { maxWidth: 0, maxHeight: 0 })).toBe(true);
+      });
+      it("checks each axis that has a maximum", () => {
+        expect(fitsDimensionLimits(size, { maxWidth: 1280, maxHeight: null })).toBe(true);
+        expect(fitsDimensionLimits(size, { maxWidth: 1279, maxHeight: null })).toBe(false);
+        expect(fitsDimensionLimits(size, { maxWidth: null, maxHeight: 719 })).toBe(false);
+        expect(fitsDimensionLimits(size, { maxWidth: 1920, maxHeight: 1080 })).toBe(true);
+      });
+      it("treats an unknown size as not fitting when a maximum is set", () => {
+        expect(fitsDimensionLimits(null, { maxWidth: 1280, maxHeight: null })).toBe(false);
+      });
+    });
+  });
 
   describe("encode limiter", () => {
     it("never runs more tasks at once than its limit", async () => {
