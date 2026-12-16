@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -256,6 +257,18 @@ export function IssueView({
             />
           </div>
           <IssueChecklistSection workspaceId={workspaceId} issueKey={key} items={issue.checklist} canEdit={canEditChecklist} />
+          {issue.meeting ? (
+            <p className="text-xs text-muted-foreground">
+              <Link
+                href={`/w/${ws}/p/${issue.projectKey}/meetings/${issue.meeting.id}`}
+                className="text-primary-strong underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                {issue.meeting.archived
+                  ? t("fromMeetingArchived", { title: issue.meeting.title })
+                  : t("fromMeeting", { title: issue.meeting.title })}
+              </Link>
+            </p>
+          ) : null}
           <IssueRelationsSection ws={ws} workspaceId={workspaceId} issue={issue} />
           <IssueDevSection links={devLinks} />
           <IssueAttachmentsSection attachments={attachments} uploads={uploads} viewerId={viewerId} canModerate={canModerate} />

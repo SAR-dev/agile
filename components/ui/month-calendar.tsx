@@ -21,6 +21,10 @@ export type MonthCalendarEntry = {
   /** ISO start date of a start-to-due span; the entry repeats (as a continuation bar) until `endDate`. */
   startDate?: string;
   endDate?: string;
+  /** Entry flavor (issue entries are the default). */
+  kind?: "issue" | "meeting";
+  /** Timed start label shown on the chip, e.g. "10:00". */
+  timeLabel?: string;
 };
 
 const CATEGORY_DOT: Record<StatusCategory, string> = {

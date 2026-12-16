@@ -288,3 +288,17 @@ _Shipped on the `roadmap` branch and merged to `main`; release tag recorded once
   the e2e spec covers item edit/delete and the leave guard. Still open: meeting delete/archive
   and action-item reordering (need approval/a migration), and who may reschedule or archive
   (product decision).
+- **Meetings improvements B–I (2026-12-16, migration 0010).** Calendar and
+  personal iCal feed now include meetings (attended-only in the feed; a Meetings toggle on the
+  project calendar, timed events render as instants). Search and the command palette return
+  meeting hits (title/outcomes/action-item labels, project-restricted, archived excluded) and a
+  `meeting.created` webhook exists. Issues created from action items show a "From meeting" link
+  back (`IssueDetail.meeting`). Action items gained assignee/due date (carried onto the created
+  issue; an ineligible assignee converts unassigned with a warning) and fractional-rank reorder
+  (drag buttons + keyboard-friendly move up/down). Meetings gained optional start time/duration,
+  location, https-only video link and kind (standup/planning/retro/review/other), with
+  `meeting_date` derived from the start instant in the creator's zone. Attendees are notified on
+  invite and reschedule, with a deduped day-of/hour-before reminder from the hourly
+  `meeting.reminders` worker job. Meetings can be soft-archived/restored (creator, project lead
+  or workspace owner) and archived meetings leave every list, feed, search and reminder query.
+  Rich-text outcomes and recurring meetings (idea J) were explicitly not implemented.

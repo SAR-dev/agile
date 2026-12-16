@@ -13,7 +13,7 @@ import { Lozenge } from "@/components/ui/lozenge";
 import { DEMO_PEOPLE } from "./demo-issue-data";
 import { Section } from "./section";
 
-type ActionItem = { id: string; label: string; createdKey?: string };
+type ActionItem = { id: string; label: string; createdKey?: string; assignee?: string; due?: string };
 type Meeting = {
   id: string;
   title: string;
@@ -35,7 +35,7 @@ const INITIAL_MEETINGS: Meeting[] = [
     agenda: ["Review the login redirect loop (ENG-42)", "Agree owners for onboarding copy"],
     outcomes: ["ENG-42 moves to Ana this sprint", "Onboarding copy ships with v1.3"],
     actionItems: [
-      { id: "a1", label: "Draft migration notes for the session fix" },
+      { id: "a1", label: "Draft migration notes for the session fix", assignee: "Ana Novak", due: "2026-12-20" },
       { id: "a2", label: "Book design review for onboarding", createdKey: "ENG-106" },
     ],
   },
@@ -80,7 +80,12 @@ function ActionItemRow({ item, onCreate }: { item: ActionItem; onCreate: (id: st
   const t = useTranslations("showcase.wikiExtra");
   return (
     <li className="flex min-h-8 flex-wrap items-center gap-2 py-1" data-slot="action-item-row">
-      <span className="min-w-0 flex-1 text-sm">{item.label}</span>
+      <span className="min-w-0 flex-1 text-sm">
+        {item.label}
+        {item.assignee || item.due ? (
+          <span className="block text-xs text-muted-foreground">{[item.assignee, item.due].filter(Boolean).join(" · ")}</span>
+        ) : null}
+      </span>
       {item.createdKey ? (
         <>
           <Lozenge tone="done">{t("actionCreated")}</Lozenge>

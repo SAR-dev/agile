@@ -167,6 +167,8 @@ type Extra = {
   events: IssueEvent[];
   children: IssueSummary[];
   linked: { type: string; issue: IssueSummary }[];
+  /** Meeting this issue was created from (idea D), when it came from an action item. */
+  meeting: { id: string; title: string; archived: boolean } | null;
 };
 export type IssueSummary = Base & Meta;
 export type IssueDetail = IssueSummary & Extra;

@@ -208,6 +208,8 @@ export interface Issue {
   componentId?: string;
   /** Custom field values by field id (Phase 2). */
   customFields?: Record<string, unknown>;
+  /** Meeting this issue was created from (idea D), mirroring `IssueDetail.meeting`. */
+  meeting?: { id: string; title: string; archived: boolean } | null;
 }
 
 export interface WorkspaceStatus {
@@ -327,6 +329,12 @@ export interface Meeting {
   meetingDate: string;
   agenda: { pageId: string; spaceKey: string; title: string; canEdit: boolean } | null;
   agendaState: "ok" | "restricted" | "missing";
+  startsAt: string | null;
+  durationMinutes: number | null;
+  location: string | null;
+  videoUrl: string | null;
+  kind: "standup" | "planning" | "retro" | "review" | "other";
+  archivedAt: string | null;
   attendees: { id: string; name: string }[];
   actionItemCount: number;
   openActionItemCount: number;

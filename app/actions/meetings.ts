@@ -6,25 +6,31 @@ import { getUserTimeZone } from "@/lib/auth/user";
 import { todayISO } from "@/lib/format/date";
 import {
   addActionItemSchema,
+  archiveMeetingSchema,
   createIssueFromActionItemSchema,
   createMeetingSchema,
   deleteActionItemSchema,
   listMeetingsSchema,
+  moveActionItemSchema,
   recreateAgendaSchema,
+  restoreMeetingSchema,
   updateActionItemSchema,
   updateMeetingSchema,
 } from "@/lib/meetings/schemas";
 import {
   addActionItem,
+  archiveMeeting,
   createIssueFromActionItem,
   createMeeting,
   deleteActionItem,
   listMeetings,
+  moveActionItem,
   recreateAgendaPage,
+  restoreMeeting,
   updateActionItem,
   updateMeeting,
 } from "@/lib/meetings/service";
-import type { MeetingDetailView, MeetingListPage, MeetingUpdateResult } from "@/lib/meetings/types";
+import type { MeetingConversionResult, MeetingDetailView, MeetingListPage, MeetingUpdateResult } from "@/lib/meetings/types";
 import { refreshWorkspacePages, requireCtx, runAction } from "./_result";
 
 /** Load one more page of a project's meetings (the cursor pins the upcoming/past split of the first page). */
@@ -33,7 +39,12 @@ export async function listMeetingsAction(input: unknown): Promise<ActionResult<M
     const data = listMeetingsSchema.parse(input);
     const ctx = await requireCtx();
     const today = todayISO(await getUserTimeZone(ctx.userId));
-    return listMeetings(ctx, data.workspaceId, data.projectKey, { scope: data.scope, today, cursor: data.cursor });
+    return listMeetings(ctx, data.workspaceId, data.projectKey, {
+      scope: data.scope,
+      today,
+      cursor: data.cursor,
+      includeArchived: data.includeArchived,
+    });
   });
 }
 
@@ -43,7 +54,9 @@ export async function createMeetingAction(input: unknown): Promise<ActionResult<
     const data = createMeetingSchema.parse(input);
     const ctx = await requireCtx();
     const locale = await getLocale().catch(() => "en");
-    const created = await createMeeting(ctx, data.workspaceId, data, locale);
+    const created = await createMeeting(ctx, data.workspaceId, data, locale, {
+      timeZone: await getUserTimeZone(ctx.userId).catch(() => "UTC"),
+    });
     refreshWorkspacePages();
     return created;
   });
@@ -54,7 +67,9 @@ export async function updateMeetingAction(input: unknown): Promise<ActionResult<
   return runAction(async () => {
     const data = updateMeetingSchema.parse(input);
     const ctx = await requireCtx();
-    const updated = await updateMeeting(ctx, data.workspaceId, data);
+    const updated = await updateMeeting(ctx, data.workspaceId, data, {
+      timeZone: await getUserTimeZone(ctx.userId).catch(() => "UTC"),
+    });
     refreshWorkspacePages();
     return updated;
   });
@@ -105,8 +120,41 @@ export async function recreateAgendaAction(input: unknown): Promise<ActionResult
   });
 }
 
+/** Move an open action item one step up or down (idea E). */
+export async function moveActionItemAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = moveActionItemSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await moveActionItem(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Soft-archive a meeting (creator / project lead / workspace owner only). */
+export async function archiveMeetingAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = archiveMeetingSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await archiveMeeting(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
+/** Restore an archived meeting. Same gate as archive. */
+export async function restoreMeetingAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+  return runAction(async () => {
+    const data = restoreMeetingSchema.parse(input);
+    const ctx = await requireCtx();
+    const updated = await restoreMeeting(ctx, data.workspaceId, data);
+    refreshWorkspacePages();
+    return updated;
+  });
+}
+
 /** Convert an action item into an issue in the meeting's project (idempotent). */
-export async function createIssueFromActionItemAction(input: unknown): Promise<ActionResult<MeetingDetailView>> {
+export async function createIssueFromActionItemAction(input: unknown): Promise<ActionResult<MeetingConversionResult>> {
   return runAction(async () => {
     const data = createIssueFromActionItemSchema.parse(input);
     const ctx = await requireCtx();

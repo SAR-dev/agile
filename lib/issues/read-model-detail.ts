@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
 import { issueChecklistItems as CI, issues as I, issueEvents as IE, issueLinks as IK, issueWatchers as IW } from "@/db/schema/issues";
+import { meetingActionItems, meetings as meetingsTable } from "@/db/schema/meetings";
 import { projects as P } from "@/db/schema/projects";
 import { NotFoundError } from "@/lib/errors";
 import { type Ctx, roleIn } from "@/lib/permissions/can";
@@ -86,6 +87,13 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
   ]);
   const summary = summaries[0];
   if (!summary) throw new NotFoundError("Issue not found");
+  const [fromMeeting] = await db
+    .select({ id: meetingsTable.id, title: meetingsTable.title, archivedAt: meetingsTable.archivedAt })
+    .from(meetingActionItems)
+    .innerJoin(meetingsTable, eq(meetingActionItems.meetingId, meetingsTable.id))
+    .where(eq(meetingActionItems.issueId, issue.id))
+    .orderBy(desc(meetingActionItems.createdAt))
+    .limit(1);
   const childrenSummaries = summaries.slice(1, 1 + children.length);
   const linkedById = new Map(summaries.slice(1 + children.length).map((item) => [item.id, item]));
   return {
@@ -97,6 +105,7 @@ export async function buildDetail(ctx: Ctx, workspaceId: string, issue: DetailRo
     triagedAt: issue.triagedAt ? issue.triagedAt.toISOString() : null,
     dueDate: issue.dueDate,
     startDate: issue.startDate,
+    meeting: fromMeeting ? { id: fromMeeting.id, title: fromMeeting.title, archived: fromMeeting.archivedAt !== null } : null,
     parentKey: parents[0] ? formatIssueKey(parents[0].key, parents[0].number) : null,
     watchers: watchers.map((row) => ({ id: row.id, name: row.name, reason: row.reason })),
     watching: watching.length > 0,

@@ -249,7 +249,15 @@ Workspaces and projects adapt without code changes:
   and outcomes. Creating a meeting also creates its agenda as a wiki page in
   a space you choose — edit it there like any page. Action items can be
   turned into issues in the project with one click; until then an action item
-  can be renamed or removed. Outcomes are recorded on the meeting itself (the
+  can be renamed or removed. Action items can also carry an assignee and a
+  due date (both carried onto the created issue) and can be reordered.
+  Meetings can have a start time, duration, location or video link, and a
+  type (standup, planning, retro, review, other); attendees are notified
+  when invited or rescheduled and reminded on the day. Meetings appear on
+  the project calendar and in search, and meetings you attend appear in
+  your personal calendar feed. The creator or a project lead can archive a
+  meeting; archived meetings leave lists, calendar, feed and search until
+  restored. Outcomes are recorded on the meeting itself (the
   agenda page holds the agenda and notes). The list shows upcoming and past
   meetings separately, 25 at a time, with **Load more**. If someone else
   changed the meeting while you were editing, saving is refused and your text

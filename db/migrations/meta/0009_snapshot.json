@@ -1,6 +1,6 @@
 {
-  "id": "035477b2-9ae2-4590-a4dd-8e12aacde260",
-  "prevId": "7674462d-dacc-46ff-9f11-3d3541229db0",
+  "id": "5e653276-e36b-4a53-bc8a-b11eccc2cf20",
+  "prevId": "035477b2-9ae2-4590-a4dd-8e12aacde260",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6566,7 +6566,7 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'[\"👍\",\"🎉\",\"❤️\",\"👀\",\"🚀\"]'::jsonb"
+          "default": "'[\"\ud83d\udc4d\",\"\ud83c\udf89\",\"\u2764\ufe0f\",\"\ud83d\udc40\",\"\ud83d\ude80\"]'::jsonb"
         },
         "next_issue_number": {
           "name": "next_issue_number",

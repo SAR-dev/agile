@@ -12,13 +12,15 @@ import * as projectService from "@/lib/projects/service";
 import { listSpaces } from "@/lib/wiki/spaces";
 import * as workspaceService from "@/lib/workspaces/service";
 
-type Props = { params: Promise<{ ws: string; key: string }> };
+type Props = { params: Promise<{ ws: string; key: string }>; searchParams: Promise<{ archived?: string | string[] }> };
 
 export const instant = false;
 
 /** Project meetings: records with wiki agenda pages, outcomes and action items. */
-export default async function MeetingsPage({ params }: Props) {
+export default async function MeetingsPage({ params, searchParams }: Props) {
   const { ws, key } = await params;
+  const { archived: archivedParam } = await searchParams;
+  const showArchived = (Array.isArray(archivedParam) ? archivedParam[0] : archivedParam) === "1";
   const ctx = await getCtx();
   if (!ctx) redirect("/login");
   const workspace = await workspaceService.getBySlugScoped(ctx, ws).catch(() => notFound());
@@ -27,8 +29,8 @@ export default async function MeetingsPage({ params }: Props) {
 
   const todayIso = todayISO(await getUserTimeZone(ctx.userId));
   const [upcoming, past, spaces, members] = await Promise.all([
-    listMeetings(ctx, workspace.id, project.key, { scope: "upcoming", today: todayIso }),
-    listMeetings(ctx, workspace.id, project.key, { scope: "past", today: todayIso }),
+    listMeetings(ctx, workspace.id, project.key, { scope: "upcoming", today: todayIso, includeArchived: showArchived }),
+    listMeetings(ctx, workspace.id, project.key, { scope: "past", today: todayIso, includeArchived: showArchived }),
     listSpaces(ctx, workspace.id),
     workspaceService.listMembers(ctx, ws),
   ]);
@@ -51,6 +53,7 @@ export default async function MeetingsPage({ params }: Props) {
           spaces={editableSpaces}
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
           canCreate={canCreate}
+          showArchived={showArchived}
         />
       </div>
     </>

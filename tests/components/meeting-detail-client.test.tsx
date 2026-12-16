@@ -34,12 +34,27 @@ const meeting: MeetingDetailView = {
   meetingDate: "2026-12-16",
   agenda: { pageId: "p1", spaceKey: "DOCS", title: "Sprint planning", canEdit: true },
   agendaState: "ok",
+  startsAt: null,
+  durationMinutes: null,
+  location: null,
+  videoUrl: null,
+  kind: "other",
+  archivedAt: null,
   attendees: [],
   actionItemCount: 1,
   openActionItemCount: 1,
   projectKey: "ENG",
   outcomes: null,
-  actionItems: [{ id: "22222222-2222-4222-8222-222222222222", label: "Draft notes", issue: null }],
+  actionItems: [
+    {
+      id: "22222222-2222-4222-8222-222222222222",
+      label: "Draft notes",
+      assignee: null,
+      dueDate: null,
+      rank: "a0",
+      issue: null,
+    },
+  ],
   createdBy: { id: "u1", name: "Owner" },
   updatedAt: "2026-12-16T00:00:00.000Z",
 };
@@ -52,6 +67,7 @@ function renderDetail(overrides: Partial<{ canEdit: boolean }> = {}) {
         workspaceId="33333333-3333-4333-8333-333333333333"
         meeting={meeting}
         canEdit={overrides.canEdit ?? true}
+        canArchive={false}
         members={[{ id: "u1", name: "Owner" }]}
         spaces={[{ key: "DOCS", name: "Docs" }]}
       />

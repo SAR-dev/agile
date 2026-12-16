@@ -27,6 +27,7 @@ export const ISSUES: Issue[] = [
     sprintId: "s12",
     startDate: "2026-12-01",
     dueDate: "2026-12-10",
+    meeting: { id: "mt-1", title: "Sprint planning", archived: false },
     createdAt: "2026-11-30T09:00:00Z",
     updatedAt: "2026-12-06T09:10:00Z",
     description: "Apply per-email and per-IP limits to code requests and verification attempts.",

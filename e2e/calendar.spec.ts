@@ -1,5 +1,5 @@
 import { expect, test } from "playwright/test";
-import { setIssueDates } from "./fixtures";
+import { createMeetingRow, deleteMeetingRow, setIssueDates } from "./fixtures";
 import { gotoReady, signIn } from "./helpers";
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -51,5 +51,28 @@ test("calendar: dated issues appear by start/due, month navigation and category 
     await expect(page).toHaveURL(/\/w\/demo\/issues\/DEMO-3$/);
   } finally {
     await setIssueDates("DEMO-3", null, null);
+  }
+});
+
+test("calendar: meetings appear by default, toggle hides them, chip opens the meeting", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { start } = currentMonthDates();
+  const title = `Calendar sync ${Date.now()}`;
+  const meetingId = await createMeetingRow(title, start);
+  try {
+    await gotoReady(page, "/w/demo/p/DEMO/calendar");
+    const chip = page.getByRole("button", { name: new RegExp(title) }).first();
+    await expect(chip).toBeVisible();
+
+    await page.getByRole("button", { name: "Meetings", exact: true }).click();
+    await expect(page).toHaveURL(/meetings=0/);
+    await expect(chip).toBeHidden();
+
+    await page.getByRole("button", { name: "Meetings", exact: true }).click();
+    await expect(chip).toBeVisible();
+    await chip.click();
+    await expect(page).toHaveURL(new RegExp(`/meetings/${meetingId}$`));
+  } finally {
+    await deleteMeetingRow(meetingId);
   }
 });

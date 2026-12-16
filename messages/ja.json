@@ -348,7 +348,10 @@
       "pagePublished": "ページを公開しました",
       "pageUpdated": "ページを更新しました",
       "accessRequested": "へのアクセスをリクエストしました",
-      "accessDecided": "あなたのアクセスリクエストを辞退しました"
+      "accessDecided": "あなたのアクセスリクエストを辞退しました",
+      "meetingInvited": "会議に招待しました",
+      "meetingRescheduled": "会議の日程を変更しました",
+      "meetingReminder": "会議のリマインダーを送りました"
     },
     "issueType": {
       "story": "ストーリー",
@@ -548,7 +551,9 @@
       "agendaExists": "この会議にはすでに議題ページがあります。",
       "agendaRecreated": "この会議の議題ページは他のユーザーによって再作成されました。再読み込みして確認してください。",
       "conflict": "編集中にこの会議が変更されました。入力した内容はそのまま残っています。再読み込みして他の変更を確認してから、もう一度保存してください。",
-      "actionItemConverted": "課題に変換済みのアクションアイテムは変更できません。"
+      "actionItemConverted": "課題に変換済みのアクションアイテムは変更できません。",
+      "dateRequired": "会議の日付または開始時刻が必要です。",
+      "archived": "この会議はアーカイブされています。変更する前に復元してください。"
     },
     "commentInvalidFormat": "このコメントには対応していない書式が含まれています。",
     "commentTooLong": "コメントは最大{max}文字です。",
@@ -921,7 +926,7 @@
   },
   "search": {
     "title": "検索",
-    "subtitle": "課題とWikiページを検索",
+    "subtitle": "課題・Wikiページ・会議を検索",
     "resultsFor": "「{query}」の検索結果",
     "placeholder": "単語、タイトル、キーで検索（例: ENG-42）",
     "syntaxHint": "フィルター: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_'<field>':value",
@@ -943,7 +948,8 @@
     "sortUpdated": "更新が新しい順",
     "sortCreated": "作成が新しい順",
     "sortDue": "期限が近い順",
-    "sortPriority": "優先度順"
+    "sortPriority": "優先度順",
+    "meetings": "会議"
   },
   "board": {
     "expand": "{label}を展開",
@@ -2487,7 +2493,8 @@
   "calendarView": {
     "hint": "開始日と期日で表示します。日付のない課題は表示されません。",
     "filterAll": "すべて",
-    "filterLabel": "ステータスで絞り込み"
+    "filterLabel": "ステータスで絞り込み",
+    "toggleMeetings": "会議"
   },
   "meetings": {
     "new": "新しい会議",
@@ -2540,7 +2547,29 @@
     "itemDeleted": "アクションアイテムを削除しました",
     "agendaNotSynced": "保存しましたが、議題ページは更新されませんでした。編集権限がない可能性があります。ページ側で名前などを直してください。",
     "loadMore": "さらに表示",
-    "loadMoreFailed": "会議を読み込めませんでした。もう一度お試しください。"
+    "loadMoreFailed": "会議を読み込めませんでした。もう一度お試しください。",
+    "fromMeeting": "会議から作成: {title}",
+    "fromMeetingArchived": "会議から作成: {title}（アーカイブ済み）",
+    "startTime": "開始時刻",
+    "durationMinutes": "時間（分）",
+    "location": "場所",
+    "videoUrl": "ビデオリンク",
+    "assignee": "担当者",
+    "moveUp": "上へ移動",
+    "moveDown": "下へ移動",
+    "archiveMeeting": "会議をアーカイブ",
+    "restoreMeeting": "会議を復元",
+    "archived": "アーカイブ済み",
+    "kind": {
+      "label": "種類",
+      "standup": "スタンドアップ",
+      "planning": "計画",
+      "retro": "振り返り",
+      "review": "レビュー",
+      "other": "その他"
+    },
+    "assigneeDropped": "担当者が利用できなかったため、未割り当てのまま課題を作成しました。",
+    "showArchived": "アーカイブ済みを表示"
   },
   "roadmap": {
     "title": "ロードマップ",
@@ -3406,7 +3435,10 @@
         "page_updated": "ページを更新しました",
         "other": "通知しました",
         "due_soon": "担当課題の期限が近づいています",
-        "role_changed": "プロジェクトでのあなたの役割を変更しました"
+        "role_changed": "プロジェクトでのあなたの役割を変更しました",
+        "meeting_invited": "会議に招待しました",
+        "meeting_rescheduled": "会議の日程を変更しました",
+        "meeting_reminder": "会議のリマインダーを送りました"
       },
       "fallbackTarget": "ページ",
       "subject": "{actor}さんが{verb}: {target}",
@@ -3807,7 +3839,8 @@
       "calendarSpan": "{start} → {end}",
       "calendarOpened": "{id} を開きました",
       "calendarSingleDay": "{date}"
-    }
+    },
+    "calendarMeetingSample": "スプリント計画"
   },
   "triage": {
     "title": "トリアージ",

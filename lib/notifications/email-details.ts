@@ -72,7 +72,7 @@ export function notificationMessage(row: DetailRow, locale?: string | null): Omi
     type: row.type,
     issueKey,
     issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
-    pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle"),
+    pageTitle: row.pageTitle ?? payloadString(row.payload, "pageTitle") ?? payloadString(row.payload, "meetingTitle"),
     targetLabel: payloadString(row.payload, "targetLabel"),
     excerpt,
     href: notificationHref({
@@ -82,6 +82,8 @@ export function notificationMessage(row: DetailRow, locale?: string | null): Omi
       issueKey,
       spaceKey: row.spaceKey,
       commentId: row.commentId,
+      meetingId: payloadString(row.payload, "meetingId"),
+      meetingProjectKey: payloadString(row.payload, "projectKey"),
     }),
   };
 }

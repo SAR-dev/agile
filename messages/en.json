@@ -348,7 +348,10 @@
       "pagePublished": "published a page",
       "pageUpdated": "updated a page",
       "accessRequested": "requested access to",
-      "accessDecided": "declined your access request for"
+      "accessDecided": "declined your access request for",
+      "meetingInvited": "invited you to a meeting",
+      "meetingRescheduled": "rescheduled a meeting",
+      "meetingReminder": "reminded you about a meeting"
     },
     "issueType": {
       "story": "Story",
@@ -548,7 +551,9 @@
       "agendaExists": "This meeting already has an agenda page.",
       "agendaRecreated": "This meeting's agenda was recreated by someone else. Reload to see it.",
       "conflict": "This meeting changed while you were editing. Your text is still here — reload to see the other change, then save again.",
-      "actionItemConverted": "Converted action items can't be changed."
+      "actionItemConverted": "Converted action items can't be changed.",
+      "dateRequired": "A meeting date or start time is required.",
+      "archived": "This meeting is archived. Restore it before making changes."
     },
     "commentInvalidFormat": "This comment contains unsupported formatting.",
     "commentTooLong": "Comments can be at most {max} characters.",
@@ -921,7 +926,7 @@
   },
   "search": {
     "title": "Search",
-    "subtitle": "Search issues and wiki pages",
+    "subtitle": "Search issues, wiki pages and meetings",
     "resultsFor": "Results for “{query}”",
     "placeholder": "Search by word, title or key (e.g. ENG-42)",
     "syntaxHint": "Filters: key:ENG-42 · assignee:me · status:done · category:doing · label:urgent · sprint:active · type:bug · due:overdue · field_'<field>':value",
@@ -943,7 +948,8 @@
     "sortUpdated": "Recently updated",
     "sortCreated": "Recently created",
     "sortDue": "Due date",
-    "sortPriority": "Priority"
+    "sortPriority": "Priority",
+    "meetings": "Meetings"
   },
   "board": {
     "expand": "Expand {label}",
@@ -2487,7 +2493,8 @@
   "calendarView": {
     "hint": "Issues by start and due date. Undated issues are not shown.",
     "filterAll": "All",
-    "filterLabel": "Filter by status"
+    "filterLabel": "Filter by status",
+    "toggleMeetings": "Meetings"
   },
   "meetings": {
     "new": "New meeting",
@@ -2540,7 +2547,29 @@
     "itemDeleted": "Action item deleted",
     "agendaNotSynced": "Saved, but the agenda page wasn't updated — you may not have edit access to it. Rename or adjust it there.",
     "loadMore": "Load more",
-    "loadMoreFailed": "Couldn't load more meetings. Please try again."
+    "loadMoreFailed": "Couldn't load more meetings. Please try again.",
+    "fromMeeting": "From meeting: {title}",
+    "fromMeetingArchived": "From meeting: {title} (archived)",
+    "startTime": "Start time",
+    "durationMinutes": "Duration (minutes)",
+    "location": "Location",
+    "videoUrl": "Video link",
+    "kind": {
+      "label": "Type",
+      "standup": "Standup",
+      "planning": "Planning",
+      "retro": "Retro",
+      "review": "Review",
+      "other": "Other"
+    },
+    "assignee": "Assignee",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "archiveMeeting": "Archive meeting",
+    "restoreMeeting": "Restore meeting",
+    "archived": "Archived",
+    "assigneeDropped": "The assignee was unavailable and the issue was left unassigned.",
+    "showArchived": "Show archived"
   },
   "roadmap": {
     "title": "Roadmap",
@@ -3406,7 +3435,10 @@
         "page_updated": "updated",
         "other": "updated",
         "due_soon": "has an issue due soon",
-        "role_changed": "changed your project role in"
+        "role_changed": "changed your project role in",
+        "meeting_invited": "invited you to",
+        "meeting_rescheduled": "rescheduled",
+        "meeting_reminder": "reminded you about"
       },
       "fallbackTarget": "a page",
       "subject": "{actor} {verb} {target}",
@@ -3807,7 +3839,8 @@
       "calendarSpan": "{start} → {end}",
       "calendarOpened": "Opened {id}",
       "calendarSingleDay": "{date}"
-    }
+    },
+    "calendarMeetingSample": "Sprint planning"
   },
   "triage": {
     "title": "Triage",

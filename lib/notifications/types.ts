@@ -14,6 +14,9 @@ export type NotificationView = {
     | "page_updated"
     | "access_requested"
     | "access_decided"
+    | "meeting_invited"
+    | "meeting_rescheduled"
+    | "meeting_reminder"
     | "role_changed"
     | "page_review_due";
   issueKey: string | null;
@@ -28,14 +31,14 @@ export type NotificationView = {
   /** Inbox priority (B2): mentions and assignments sort first. */
   priority: "high" | "normal";
   targetHref: string;
-  kind: "mention" | "assigned" | "reply" | "status" | "page";
+  kind: "mention" | "assigned" | "reply" | "status" | "page" | "meeting";
 };
 
 export type NotificationTab = "all" | "unread" | "mentions" | "snoozed" | "archived" | "any";
 
 /** Mentions and assignments are the high-priority inbox group (B2). */
 export function notificationPriority(type: NotificationView["type"]): NotificationView["priority"] {
-  return type === "mentioned" || type === "assigned" ? "high" : "normal";
+  return type === "mentioned" || type === "assigned" || type === "meeting_invited" ? "high" : "normal";
 }
 
 /** Reads a string snapshot field without trusting the shape of jsonb payloads. */
@@ -58,6 +61,10 @@ export function notificationKind(type: NotificationView["type"]): NotificationVi
     case "page_published":
     case "page_updated":
       return "page";
+    case "meeting_invited":
+    case "meeting_rescheduled":
+    case "meeting_reminder":
+      return "meeting";
     case "due_soon":
       return "assigned";
     case "role_changed":
@@ -98,6 +105,12 @@ export function notificationVerbKey(type: NotificationView["type"]) {
       return "notificationVerb.accessRequested" as const;
     case "access_decided":
       return "notificationVerb.accessDecided" as const;
+    case "meeting_invited":
+      return "notificationVerb.meetingInvited" as const;
+    case "meeting_rescheduled":
+      return "notificationVerb.meetingRescheduled" as const;
+    case "meeting_reminder":
+      return "notificationVerb.meetingReminder" as const;
   }
 }
 
@@ -109,9 +122,12 @@ export function notificationHref(input: {
   issueKey: string | null;
   spaceKey: string | null;
   commentId: string | null;
+  meetingId?: string | null;
+  meetingProjectKey?: string | null;
 }): string {
   const base = `/w/${input.workspaceSlug}`;
   const anchor = input.commentId ? `#comment-${input.commentId}` : "";
+  if (input.meetingId && input.meetingProjectKey) return `${base}/p/${input.meetingProjectKey}/meetings/${input.meetingId}`;
   if (input.issueId && input.issueKey) return `${base}/issues/${input.issueKey}${anchor}`;
   if (input.pageId && input.spaceKey) return `${base}/wiki/${input.spaceKey}/${input.pageId}${anchor}`;
   return `${base}/notifications`;

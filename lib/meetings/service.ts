@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/index";
 import { users as U } from "@/db/schema/identity";
@@ -9,18 +9,25 @@ import { pages, pageVersions, spaces } from "@/db/schema/wiki";
 import { memberships, statuses as ST } from "@/db/schema/workspaces";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { createWithin, finishCreate, type StagedIssue } from "@/lib/issues/create";
+import { validateRefs } from "@/lib/issues/validate";
 import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
-import { assertCan, can } from "@/lib/permissions/can";
+import { assertCan, can, isProjectLead } from "@/lib/permissions/can";
 import * as projectService from "@/lib/projects/service";
+import { rankBetween } from "@/lib/rank";
+import { now } from "@/lib/time";
+import { emitWebhookEvent } from "@/lib/webhooks/emit";
 import { publish } from "@/lib/wiki/drafts";
 import { archivePage, createPage, renamePage } from "@/lib/wiki/pages";
 import { loadSpace, resolvePageAccess, spaceResource } from "@/lib/wiki/shared";
+import { notifyMeetingUsers } from "./notify";
 import type { CreateMeetingInput, UpdateActionItemInput, UpdateMeetingInput } from "./schemas";
 import type {
   MeetingAgendaView,
   MeetingAttendeeView,
+  MeetingConversionResult,
   MeetingDetailView,
+  MeetingKind,
   MeetingListItemView,
   MeetingListPage,
   MeetingScope,
@@ -49,6 +56,29 @@ async function meetingById(ctx: Ctx, workspaceId: string, meetingId: string) {
  */
 function assertCanEditMeeting(ctx: Ctx, workspaceId: string, meeting: Pick<MeetingRow, "projectId">): void {
   assertCan(ctx, "issue:edit", { workspaceId, projectId: meeting.projectId });
+}
+
+/** Archived meetings are read-only history: writes are refused until restored (idea I). */
+function assertNotArchived(meeting: Pick<MeetingRow, "archivedAt">): void {
+  if (meeting.archivedAt) throw new ValidationError({ key: "meetings.archived" }, { meeting: "archived" });
+}
+
+/** Archive/restore: only the creator, a project lead, or a workspace owner (implicit lead). */
+function assertCanArchiveMeeting(ctx: Ctx, workspaceId: string, meeting: MeetingRow): void {
+  if (meeting.createdBy === ctx.userId || isProjectLead(ctx, workspaceId, meeting.projectId)) return;
+  // Same not-found/forbidden split as assertCan for non-members.
+  assertCan(ctx, "issue:view", { workspaceId, projectId: meeting.projectId });
+  throw new ForbiddenError("Forbidden");
+}
+
+/** Derive the stored meeting day from a timed start in the creator's timezone (idea F, option 1). */
+function dateInTimeZone(instantIso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(instantIso));
+}
+
+function assertMeetingDate(input: { meetingDate?: string; startsAt?: string | null }): string {
+  if (input.meetingDate) return input.meetingDate;
+  throw new ValidationError({ key: "meetings.dateRequired" }, { meetingDate: "required" });
 }
 
 async function loadAttendees(workspaceId: string, meetingIds: readonly string[]): Promise<Map<string, MeetingAttendeeView[]>> {
@@ -214,6 +244,12 @@ function toListItem(
     id: row.id,
     title: row.title,
     meetingDate: row.meetingDate,
+    startsAt: row.startsAt?.toISOString() ?? null,
+    durationMinutes: row.durationMinutes,
+    location: row.location,
+    videoUrl: row.videoUrl,
+    kind: (row.kind ?? "other") as MeetingKind,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     agenda,
     agendaState,
     attendees,
@@ -262,7 +298,7 @@ export async function listMeetings(
   ctx: Ctx,
   workspaceId: string,
   projectKey: string,
-  opts: { scope: MeetingScope; today: string; limit?: number; cursor?: string | null },
+  opts: { scope: MeetingScope; today: string; limit?: number; cursor?: string | null; includeArchived?: boolean },
 ): Promise<MeetingListPage> {
   const project = await projectService.getScoped(ctx, workspaceId, projectKey);
   assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
@@ -276,10 +312,15 @@ export async function listMeetings(
       ? sql`(${meetings.meetingDate}, ${meetings.createdAt}, ${meetings.id}) > (${after.d}::date, ${after.c}::timestamptz, ${after.i}::uuid)`
       : sql`(${meetings.meetingDate}, ${meetings.createdAt}, ${meetings.id}) < (${after.d}::date, ${after.c}::timestamptz, ${after.i}::uuid)`
     : undefined;
+  // F-aware split: timed meetings are upcoming until they end; all-day meetings split on the date.
+  const timedEnd = sql<boolean>`(${meetings.startsAt} + (coalesce(${meetings.durationMinutes}, 60) || ' minutes')::interval) > now()`;
+  const splitCondition = upcoming
+    ? sql`(( ${meetings.startsAt} IS NOT NULL AND ${timedEnd}) OR (${meetings.startsAt} IS NULL AND ${meetings.meetingDate} >= ${today}::date))`
+    : sql`(( ${meetings.startsAt} IS NOT NULL AND NOT ${timedEnd}) OR (${meetings.startsAt} IS NULL AND ${meetings.meetingDate} < ${today}::date))`;
   const found = await db
     .select({ row: meetings, createdAtText })
     .from(meetings)
-    .where(and(eq(meetings.projectId, project.id), upcoming ? gte(meetings.meetingDate, today) : lt(meetings.meetingDate, today), keyset))
+    .where(and(eq(meetings.projectId, project.id), opts.includeArchived ? undefined : isNull(meetings.archivedAt), splitCondition, keyset))
     .orderBy(
       ...(upcoming
         ? [asc(meetings.meetingDate), asc(meetings.createdAt), asc(meetings.id)]
@@ -358,16 +399,21 @@ export async function getMeeting(
     .select({
       id: meetingActionItems.id,
       label: meetingActionItems.label,
+      assigneeId: meetingActionItems.assigneeId,
+      assigneeName: U.name,
+      dueDate: meetingActionItems.dueDate,
+      rank: meetingActionItems.rank,
       issueId: meetingActionItems.issueId,
       issueNumber: I.number,
       issueTitle: I.title,
       issueCategory: ST.category,
     })
     .from(meetingActionItems)
+    .leftJoin(U, and(eq(meetingActionItems.assigneeId, U.id), isNull(U.deactivatedAt)))
     .leftJoin(I, and(eq(meetingActionItems.issueId, I.id), isNull(I.deletedAt)))
     .leftJoin(ST, eq(I.statusId, ST.id))
     .where(eq(meetingActionItems.meetingId, meeting.id))
-    .orderBy(asc(meetingActionItems.createdAt), asc(meetingActionItems.id));
+    .orderBy(asc(meetingActionItems.rank), asc(meetingActionItems.createdAt), asc(meetingActionItems.id));
   const [creator] = await db.select({ id: U.id, name: U.name }).from(U).where(eq(U.id, meeting.createdBy)).limit(1);
   return {
     ...toListItem(meeting, resolved.agenda, resolved.state, attendeesByMeeting.get(meeting.id) ?? [], {
@@ -379,6 +425,9 @@ export async function getMeeting(
     actionItems: itemRows.map((item) => ({
       id: item.id,
       label: item.label,
+      assignee: item.assigneeId && item.assigneeName ? { id: item.assigneeId, name: item.assigneeName } : null,
+      dueDate: item.dueDate,
+      rank: item.rank,
       issue:
         item.issueId && item.issueNumber != null
           ? {
@@ -400,19 +449,21 @@ export async function createMeeting(
   workspaceId: string,
   input: Omit<CreateMeetingInput, "workspaceId">,
   locale = "en",
-  /** Seams for tests: the read-back can be replaced to prove a failing read never rolls back a committed meeting. */
-  deps: { readBack?: typeof getMeeting } = {},
+  /** Seams for tests: the read-back can be replaced to prove a failing read never rolls back a committed meeting. `timeZone` derives `meetingDate` from a timed start. */
+  deps: { readBack?: typeof getMeeting; timeZone?: string } = {},
 ): Promise<MeetingDetailView> {
   const project = await projectService.getScoped(ctx, workspaceId, input.projectKey);
   assertCan(ctx, "issue:create", { workspaceId, projectId: project.id });
   const title = input.title.trim();
+  const timeZone = deps.timeZone ?? "UTC";
+  const meetingDate = input.meetingDate ?? (input.startsAt ? dateInTimeZone(input.startsAt, timeZone) : assertMeetingDate({}));
   const attendeeIds = await validateAttendees(workspaceId, input.attendeeIds);
   const page = await createPage(ctx, workspaceId, input.spaceKey, { title, parentId: null });
   let row: MeetingRow;
   try {
     await publish(ctx, workspaceId, input.spaceKey, page.id, {
       title,
-      contentJson: agendaSkeleton(input.meetingDate, locale) as never,
+      contentJson: agendaSkeleton(meetingDate, locale) as never,
       message: null,
       baseVersionId: null,
       force: false,
@@ -420,7 +471,18 @@ export async function createMeeting(
     row = await db.transaction(async (tx) => {
       const [inserted] = await tx
         .insert(meetings)
-        .values({ projectId: project.id, agendaPageId: page.id, title, meetingDate: input.meetingDate, createdBy: ctx.userId })
+        .values({
+          projectId: project.id,
+          agendaPageId: page.id,
+          title,
+          meetingDate,
+          startsAt: input.startsAt ? new Date(input.startsAt) : null,
+          durationMinutes: input.durationMinutes ?? null,
+          location: input.location?.trim() ? input.location.trim() : null,
+          videoUrl: input.videoUrl ?? null,
+          kind: input.kind ?? "other",
+          createdBy: ctx.userId,
+        })
         .returning();
       if (!inserted) throw new ValidationError({ key: "meetings.createFailed" });
       if (attendeeIds.length > 0) {
@@ -432,6 +494,27 @@ export async function createMeeting(
     // Nothing committed: don't leave the agenda page behind.
     await archivePage(ctx, workspaceId, input.spaceKey, page.id).catch(() => undefined);
     throw error;
+  }
+  // Post-commit side effects: webhook + attendee invites. Failures here must
+  // never un-create the meeting, so they are logged, not thrown.
+  await emitWebhookEvent(workspaceId, "meeting.created", {
+    meetingId: row.id,
+    projectKey: project.key,
+    title: row.title,
+    meetingDate: row.meetingDate,
+    startsAt: row.startsAt?.toISOString() ?? null,
+    kind: row.kind,
+    agendaPageId: row.agendaPageId,
+  }).catch(() => undefined);
+  if (attendeeIds.length > 0) {
+    await notifyMeetingUsers({
+      workspaceId,
+      actorId: ctx.userId,
+      projectKey: project.key,
+      meeting: row,
+      userIds: attendeeIds,
+      type: "meeting_invited",
+    }).catch((error) => logger.warn({ err: error, meetingId: row.id }, "meetings: invite notify failed"));
   }
   // Read back outside the rollback scope: the meeting now exists, so a failing
   // read must never archive the agenda page it points at.
@@ -522,6 +605,7 @@ export async function recreateAgendaPage(
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertNotArchived(meeting);
   const agendaRows = await loadAgendaRows([meeting.agendaPageId]);
   if (!agendaMissing(agendaRows.get(meeting.agendaPageId))) {
     throw new ValidationError({ key: "meetings.agendaExists" }, { agenda: "exists" });
@@ -556,11 +640,14 @@ export async function updateMeeting(
   ctx: Ctx,
   workspaceId: string,
   input: Omit<UpdateMeetingInput, "workspaceId">,
+  opts: { timeZone?: string } = {},
 ): Promise<MeetingUpdateResult> {
-  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  const { meeting, projectKey } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertNotArchived(meeting);
   const attendeeIds = input.attendeeIds !== undefined ? await validateAttendees(workspaceId, input.attendeeIds) : null;
   const expected = input.expectedUpdatedAt ? new Date(input.expectedUpdatedAt) : null;
+  let addedAttendees: string[] = [];
   await db.transaction(async (tx) => {
     // Lock the row so the marker check and the write are one step: two editors cannot both pass it.
     const [locked] = await tx
@@ -576,7 +663,13 @@ export async function updateMeeting(
     }
     const patch: Partial<MeetingRow> = {};
     if (input.title !== undefined) patch.title = input.title.trim();
+    if (input.startsAt !== undefined) patch.startsAt = input.startsAt ? new Date(input.startsAt) : null;
+    if (input.durationMinutes !== undefined) patch.durationMinutes = input.durationMinutes;
+    if (input.location !== undefined) patch.location = input.location?.trim() ? input.location.trim() : null;
+    if (input.videoUrl !== undefined) patch.videoUrl = input.videoUrl;
+    if (input.kind !== undefined) patch.kind = input.kind;
     if (input.meetingDate !== undefined) patch.meetingDate = input.meetingDate;
+    else if (input.startsAt) patch.meetingDate = dateInTimeZone(input.startsAt, opts.timeZone ?? "UTC");
     if (input.outcomes !== undefined) patch.outcomes = input.outcomes?.trim() ? input.outcomes : null;
     let attendeesChanged = false;
     if (attendeeIds !== null) {
@@ -596,6 +689,7 @@ export async function updateMeeting(
           .onConflictDoNothing();
       }
       attendeesChanged = added.length > 0 || removed.length > 0;
+      addedAttendees = added;
     }
     // An attendee-only change never touches the meetings row, so bump the marker explicitly.
     if (Object.keys(patch).length > 0 || attendeesChanged) {
@@ -606,20 +700,80 @@ export async function updateMeeting(
     }
   });
   const agendaSynced =
-    input.title !== undefined || input.meetingDate !== undefined
-      ? await syncAgendaPage(ctx, workspaceId, meeting, { title: input.title?.trim(), meetingDate: input.meetingDate })
+    input.title !== undefined || input.meetingDate !== undefined || input.startsAt
+      ? await syncAgendaPage(ctx, workspaceId, meeting, {
+          title: input.title?.trim(),
+          meetingDate: input.meetingDate ?? (input.startsAt ? dateInTimeZone(input.startsAt, opts.timeZone ?? "UTC") : undefined),
+        })
       : true;
-  return { ...(await getMeeting(ctx, workspaceId, meeting.id)), agendaSynced };
+  const fresh = await getMeeting(ctx, workspaceId, meeting.id);
+  const rescheduled =
+    (input.meetingDate !== undefined && input.meetingDate !== meeting.meetingDate) ||
+    (input.startsAt !== undefined &&
+      (input.startsAt ? new Date(input.startsAt).getTime() : null) !== (meeting.startsAt?.getTime() ?? null));
+  if (addedAttendees.length > 0) {
+    await notifyMeetingUsers({
+      workspaceId,
+      actorId: ctx.userId,
+      projectKey,
+      meeting: {
+        id: fresh.id,
+        projectId: meeting.projectId,
+        title: fresh.title,
+        meetingDate: fresh.meetingDate,
+        startsAt: fresh.startsAt ? new Date(fresh.startsAt) : null,
+        createdBy: meeting.createdBy,
+      },
+      userIds: addedAttendees,
+      type: "meeting_invited",
+    }).catch((error) => logger.warn({ err: error, meetingId: meeting.id }, "meetings: invite notify failed"));
+  }
+  if (rescheduled) {
+    await notifyMeetingUsers({
+      workspaceId,
+      actorId: ctx.userId,
+      projectKey,
+      meeting: {
+        id: fresh.id,
+        projectId: meeting.projectId,
+        title: fresh.title,
+        meetingDate: fresh.meetingDate,
+        startsAt: fresh.startsAt ? new Date(fresh.startsAt) : null,
+        createdBy: meeting.createdBy,
+      },
+      userIds: fresh.attendees.map((a) => a.id),
+      type: "meeting_rescheduled",
+    }).catch((error) => logger.warn({ err: error, meetingId: meeting.id }, "meetings: reschedule notify failed"));
+  }
+  return { ...fresh, agendaSynced };
 }
 
 export async function addActionItem(
   ctx: Ctx,
   workspaceId: string,
-  input: { meetingId: string; label: string },
+  input: { meetingId: string; label: string; assigneeId?: string | null; dueDate?: string | null },
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanEditMeeting(ctx, workspaceId, meeting);
-  await db.insert(meetingActionItems).values({ meetingId: meeting.id, label: input.label.trim() });
+  assertNotArchived(meeting);
+  await db.transaction(async (tx) => {
+    if (input.assigneeId) {
+      await validateRefs(tx, { assigneeId: input.assigneeId }, meeting.projectId, workspaceId);
+    }
+    const [last] = await tx
+      .select({ rank: meetingActionItems.rank })
+      .from(meetingActionItems)
+      .where(eq(meetingActionItems.meetingId, meeting.id))
+      .orderBy(desc(meetingActionItems.rank))
+      .limit(1);
+    await tx.insert(meetingActionItems).values({
+      meetingId: meeting.id,
+      label: input.label.trim(),
+      assigneeId: input.assigneeId ?? null,
+      dueDate: input.dueDate ?? null,
+      rank: rankBetween(last?.rank ?? null, null),
+    });
+  });
   return getMeeting(ctx, workspaceId, meeting.id);
 }
 
@@ -636,9 +790,19 @@ export async function updateActionItem(
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
-    await tx.update(meetingActionItems).set({ label: input.label.trim() }).where(eq(meetingActionItems.id, item.id));
+    if (input.assigneeId) {
+      await validateRefs(tx, { assigneeId: input.assigneeId }, meeting.projectId, workspaceId);
+    }
+    const patch: Partial<typeof meetingActionItems.$inferInsert> = {};
+    if (input.label !== undefined) patch.label = input.label.trim();
+    if (input.assigneeId !== undefined) patch.assigneeId = input.assigneeId;
+    if (input.dueDate !== undefined) patch.dueDate = input.dueDate;
+    if (Object.keys(patch).length > 0) {
+      await tx.update(meetingActionItems).set(patch).where(eq(meetingActionItems.id, item.id));
+    }
   });
   return getMeeting(ctx, workspaceId, meeting.id);
 }
@@ -651,6 +815,7 @@ export async function deleteActionItem(
 ): Promise<MeetingDetailView> {
   const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
   assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertNotArchived(meeting);
   await db.transaction(async (tx) => {
     const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
     await tx.delete(meetingActionItems).where(eq(meetingActionItems.id, item.id));
@@ -674,6 +839,56 @@ async function lockOpenActionItem(tx: Tx, meetingId: string, actionItemId: strin
   return item;
 }
 
+/** Reorder an open action item one step (idea E). Converted items keep their place. */
+export async function moveActionItem(
+  ctx: Ctx,
+  workspaceId: string,
+  input: { meetingId: string; actionItemId: string; direction: "up" | "down" },
+): Promise<MeetingDetailView> {
+  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanEditMeeting(ctx, workspaceId, meeting);
+  assertNotArchived(meeting);
+  await db.transaction(async (tx) => {
+    const item = await lockOpenActionItem(tx, meeting.id, input.actionItemId);
+    const rows = await tx
+      .select({ id: meetingActionItems.id, rank: meetingActionItems.rank })
+      .from(meetingActionItems)
+      .where(eq(meetingActionItems.meetingId, meeting.id))
+      .orderBy(asc(meetingActionItems.rank), asc(meetingActionItems.createdAt), asc(meetingActionItems.id));
+    const index = rows.findIndex((r) => r.id === item.id);
+    const target = input.direction === "up" ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= rows.length) return;
+    const rest = rows.filter((r) => r.id !== item.id);
+    const prev = rest[target - 1]?.rank ?? null;
+    const next = rest[target]?.rank ?? null;
+    await tx
+      .update(meetingActionItems)
+      .set({ rank: rankBetween(prev, next) })
+      .where(eq(meetingActionItems.id, item.id));
+  });
+  return getMeeting(ctx, workspaceId, meeting.id);
+}
+
+/** Soft-archive a meeting (idea I): hidden from list/calendar/search/feed until restored. Creator or project lead only. */
+export async function archiveMeeting(ctx: Ctx, workspaceId: string, input: { meetingId: string }): Promise<MeetingDetailView> {
+  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanArchiveMeeting(ctx, workspaceId, meeting);
+  if (!meeting.archivedAt) {
+    await db.update(meetings).set({ archivedAt: now(), archivedBy: ctx.userId }).where(eq(meetings.id, meeting.id));
+  }
+  return getMeeting(ctx, workspaceId, meeting.id);
+}
+
+/** Restore an archived meeting (idea I). Same gate as archive. */
+export async function restoreMeeting(ctx: Ctx, workspaceId: string, input: { meetingId: string }): Promise<MeetingDetailView> {
+  const { meeting } = await meetingById(ctx, workspaceId, input.meetingId);
+  assertCanArchiveMeeting(ctx, workspaceId, meeting);
+  if (meeting.archivedAt) {
+    await db.update(meetings).set({ archivedAt: null, archivedBy: null }).where(eq(meetings.id, meeting.id));
+  }
+  return getMeeting(ctx, workspaceId, meeting.id);
+}
+
 /**
  * One-click conversion: create the issue in the meeting's project and stamp
  * the item. The item row is locked (SELECT ... FOR UPDATE) and the issue is
@@ -684,14 +899,17 @@ async function lockOpenActionItem(tx: Tx, meetingId: string, actionItemId: strin
  * unblocks only after the first stamps issueId and returns the same issue.
  * Template subtasks, the read-back and automations need the committed row, so
  * they run after the commit; their failure never un-does the conversion.
+ * The item's assignee/due date carry onto the issue (idea E); an assignee who
+ * is no longer eligible converts unassigned and is reported via `assigneeDropped`.
  */
 export async function createIssueFromActionItem(
   ctx: Ctx,
   workspaceId: string,
   input: { meetingId: string; actionItemId: string },
-): Promise<MeetingDetailView> {
+): Promise<MeetingConversionResult> {
   const { meeting, projectKey } = await meetingById(ctx, workspaceId, input.meetingId);
-  const staged: { issue?: StagedIssue } = {};
+  assertNotArchived(meeting);
+  const staged: { issue?: StagedIssue; assigneeDropped?: boolean } = {};
   await db.transaction(async (tx) => {
     const [item] = await tx
       .select()
@@ -701,7 +919,22 @@ export async function createIssueFromActionItem(
       .for("update");
     if (!item) throw new NotFoundError({ key: "meetings.actionItemNotFound" });
     if (item.issueId) return;
-    staged.issue = await createWithin(tx, ctx, workspaceId, { projectKey, title: item.label });
+    let assigneeId = item.assigneeId;
+    if (assigneeId) {
+      try {
+        await validateRefs(tx, { assigneeId }, meeting.projectId, workspaceId);
+      } catch (error) {
+        if (!(error instanceof ValidationError)) throw error;
+        assigneeId = null;
+        staged.assigneeDropped = true;
+      }
+    }
+    staged.issue = await createWithin(tx, ctx, workspaceId, {
+      projectKey,
+      title: item.label,
+      ...(assigneeId ? { assigneeId } : {}),
+      ...(item.dueDate ? { dueDate: item.dueDate } : {}),
+    });
     await tx.update(meetingActionItems).set({ issueId: staged.issue.id }).where(eq(meetingActionItems.id, item.id));
   });
   if (staged.issue) {
@@ -712,5 +945,30 @@ export async function createIssueFromActionItem(
       logger.warn({ err: error, meetingId: meeting.id }, "meetings: post-create steps failed after conversion");
     }
   }
-  return getMeeting(ctx, workspaceId, meeting.id);
+  const detail = await getMeeting(ctx, workspaceId, meeting.id);
+  return staged.assigneeDropped ? { ...detail, assigneeDropped: true } : detail;
+}
+
+/** Meetings whose day falls inside `[fromIso, toIso]` (calendar windows), archived excluded. */
+export async function listMeetingsInRange(
+  ctx: Ctx,
+  workspaceId: string,
+  projectKey: string,
+  fromIso: string,
+  toIso: string,
+): Promise<MeetingRow[]> {
+  const project = await projectService.getScoped(ctx, workspaceId, projectKey);
+  assertCan(ctx, "issue:view", { workspaceId, projectId: project.id });
+  return db
+    .select()
+    .from(meetings)
+    .where(
+      and(
+        eq(meetings.projectId, project.id),
+        isNull(meetings.archivedAt),
+        gte(meetings.meetingDate, fromIso),
+        sql`${meetings.meetingDate} <= ${toIso}::date`,
+      ),
+    )
+    .orderBy(asc(meetings.meetingDate), asc(meetings.createdAt));
 }

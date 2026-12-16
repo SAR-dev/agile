@@ -400,7 +400,7 @@ export async function seed(): Promise<void> {
     .onConflictDoNothing();
   await db
     .insert(meetingActionItems)
-    .values({ id: ids.meetingActionItem, meetingId: ids.meeting, label: "Demo action item" })
+    .values({ id: ids.meetingActionItem, meetingId: ids.meeting, label: "Demo action item", rank: "a0" })
     .onConflictDoNothing();
 
   await db

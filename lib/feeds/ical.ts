@@ -13,6 +13,9 @@ export type CalendarEvent = {
   startDate: string;
   /** `YYYY-MM-DD` exclusive end; defaults to the day after `startDate`. */
   endDate?: string;
+  /** Timed start/end as ISO instants; when set they win over the all-day dates. */
+  startsAt?: string | null;
+  endsAt?: string | null;
 };
 
 export function addDaysISO(iso: string, days: number): string {
@@ -67,8 +70,13 @@ export function renderICalendar(events: readonly CalendarEvent[], stamp = new Da
     lines.push("BEGIN:VEVENT");
     lines.push(`UID:${event.uid}`);
     lines.push(`DTSTAMP:${formatStamp(stamp)}`);
-    lines.push(`DTSTART;VALUE=DATE:${formatDateValue(event.startDate)}`);
-    lines.push(`DTEND;VALUE=DATE:${formatDateValue(event.endDate ?? addDaysISO(event.startDate, 1))}`);
+    if (event.startsAt) {
+      lines.push(`DTSTART:${formatStamp(new Date(event.startsAt))}`);
+      lines.push(`DTEND:${formatStamp(new Date(event.endsAt ?? new Date(new Date(event.startsAt).getTime() + 60 * 60_000)))}`);
+    } else {
+      lines.push(`DTSTART;VALUE=DATE:${formatDateValue(event.startDate)}`);
+      lines.push(`DTEND;VALUE=DATE:${formatDateValue(event.endDate ?? addDaysISO(event.startDate, 1))}`);
+    }
     lines.push(`SUMMARY:${escapeText(event.summary)}`);
     if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`);
     if (event.url) lines.push(`URL:${event.url}`);

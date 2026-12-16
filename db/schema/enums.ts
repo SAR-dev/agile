@@ -51,6 +51,9 @@ export const notificationType = pgEnum("notification_type", [
   "page_updated",
   "access_requested",
   "access_decided",
+  "meeting_invited",
+  "meeting_rescheduled",
+  "meeting_reminder",
 ]);
 export const accessRequestStatus = pgEnum("access_request_status", ["pending", "approved", "declined"]);
 export const starTarget = pgEnum("star_target", ["project", "space"]);

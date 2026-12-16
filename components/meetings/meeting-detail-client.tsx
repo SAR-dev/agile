@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -8,9 +8,12 @@ import * as React from "react";
 import { toast } from "sonner";
 import {
   addActionItemAction,
+  archiveMeetingAction,
   createIssueFromActionItemAction,
   deleteActionItemAction,
+  moveActionItemAction,
   recreateAgendaAction,
+  restoreMeetingAction,
   updateActionItemAction,
   updateMeetingAction,
 } from "@/app/actions/meetings";
@@ -30,13 +33,15 @@ type Props = {
   workspaceId: string;
   meeting: MeetingDetailView;
   canEdit: boolean;
+  /** Creator / project lead / workspace owner (idea I gate for archive + restore). */
+  canArchive: boolean;
   members: { id: string; name: string }[];
   /** Spaces the viewer can create pages in (for agenda recreation). */
   spaces: { key: string; name: string }[];
 };
 
 /** Meeting detail: agenda link, editable outcomes, attendees, and action items with one-click issue creation. */
-export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members, spaces }: Props) {
+export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, canArchive, members, spaces }: Props) {
   const t = useTranslations("meetings");
   const locale = useLocale();
   const router = useRouter();
@@ -58,6 +63,23 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
   // The save marker: taken from this page's own successful saves, never from a background
   // refresh, so a change made by someone else while we were editing is always detected.
   const [marker, setMarker] = React.useState(meeting.updatedAt);
+  const toLocalInput = (iso: string | null) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const [editStartsAt, setEditStartsAt] = React.useState(() => toLocalInput(meeting.startsAt));
+  const [editDuration, setEditDuration] = React.useState(meeting.durationMinutes ? String(meeting.durationMinutes) : "");
+  const [editLocation, setEditLocation] = React.useState(meeting.location ?? "");
+  const [editVideoUrl, setEditVideoUrl] = React.useState(meeting.videoUrl ?? "");
+  const [editKind, setEditKind] = React.useState(meeting.kind);
+  const [archiving, setArchiving] = React.useState(false);
+  const [editItemAssignee, setEditItemAssignee] = React.useState("");
+  const [editItemDue, setEditItemDue] = React.useState("");
+  const [newItemAssignee, setNewItemAssignee] = React.useState("");
+  const [newItemDue, setNewItemDue] = React.useState("");
+  const editable = canEdit && !meeting.archivedAt;
 
   const meetingDirty =
     editTitle !== meeting.title ||
@@ -116,7 +138,12 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
         workspaceId,
         meetingId: meeting.id,
         title: editTitle.trim(),
-        meetingDate: editDate,
+        meetingDate: editDate || undefined,
+        startsAt: editStartsAt ? new Date(editStartsAt).toISOString() : null,
+        durationMinutes: editDuration ? Number(editDuration) : null,
+        location: editLocation.trim() || null,
+        videoUrl: editVideoUrl.trim() || null,
+        kind: editKind,
         attendeeIds: editAttendees,
         expectedUpdatedAt: marker,
       });
@@ -159,12 +186,20 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
     if (adding || !newItem.trim()) return;
     setAdding(true);
     try {
-      const result = await addActionItemAction({ workspaceId, meetingId: meeting.id, label: newItem.trim() });
+      const result = await addActionItemAction({
+        workspaceId,
+        meetingId: meeting.id,
+        label: newItem.trim(),
+        assigneeId: newItemAssignee || null,
+        dueDate: newItemDue || null,
+      });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
       }
       setNewItem("");
+      setNewItemAssignee("");
+      setNewItemDue("");
       router.refresh();
     } catch {
       toast.error(t("saveFailed"));
@@ -182,7 +217,8 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
         toast.error(result.error.message);
         return;
       }
-      toast.success(t("issueCreated"));
+      if (result.data.assigneeDropped) toast.warning(t("assigneeDropped"));
+      else toast.success(t("issueCreated"));
       router.refresh();
     } catch {
       toast.error(t("saveFailed"));
@@ -191,9 +227,49 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
     }
   };
 
-  const startEdit = (id: string, label: string) => {
+  const startEdit = (id: string, label: string, assigneeId: string, dueDate: string) => {
     setEditingId(id);
     setEditLabel(label);
+    setEditItemAssignee(assigneeId);
+    setEditItemDue(dueDate);
+  };
+
+  const moveItem = async (actionItemId: string, direction: "up" | "down") => {
+    if (itemBusyId) return;
+    setItemBusyId(actionItemId);
+    try {
+      const result = await moveActionItemAction({ workspaceId, meetingId: meeting.id, actionItemId, direction });
+      if (!result.ok) {
+        showError(result.error);
+        return;
+      }
+      setMarker(result.data.updatedAt);
+      router.refresh();
+    } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setItemBusyId(null);
+    }
+  };
+
+  const archiveOrRestore = async (archive: boolean) => {
+    if (archiving) return;
+    setArchiving(true);
+    try {
+      const result = archive
+        ? await archiveMeetingAction({ workspaceId, meetingId: meeting.id })
+        : await restoreMeetingAction({ workspaceId, meetingId: meeting.id });
+      if (!result.ok) {
+        showError(result.error);
+        return;
+      }
+      toast.success(t("meetingUpdated"));
+      router.refresh();
+    } catch {
+      toast.error(t("saveFailed"));
+    } finally {
+      setArchiving(false);
+    }
   };
 
   const saveItem = async (event: React.FormEvent) => {
@@ -201,7 +277,14 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
     if (!editingId || itemBusyId || !editLabel.trim()) return;
     setItemBusyId(editingId);
     try {
-      const result = await updateActionItemAction({ workspaceId, meetingId: meeting.id, actionItemId: editingId, label: editLabel.trim() });
+      const result = await updateActionItemAction({
+        workspaceId,
+        meetingId: meeting.id,
+        actionItemId: editingId,
+        label: editLabel.trim(),
+        assigneeId: editItemAssignee || null,
+        dueDate: editItemDue || null,
+      });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
@@ -243,7 +326,35 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
         <span className="text-xs text-muted-foreground">{formatDate(meeting.meetingDate, locale)}</span>
         <span className="flex-1" />
         <span className="text-xs text-muted-foreground">{t("createdBy", { name: meeting.createdBy.name })}</span>
+        {canArchive && !meeting.archivedAt ? (
+          <Button type="button" variant="ghost" size="sm" disabled={archiving} onClick={() => void archiveOrRestore(true)}>
+            <Archive className="size-4" aria-hidden="true" /> {t("archiveMeeting")}
+          </Button>
+        ) : null}
+        {canArchive && meeting.archivedAt ? (
+          <Button type="button" variant="secondary" size="sm" disabled={archiving} onClick={() => void archiveOrRestore(false)}>
+            <ArchiveRestore className="size-4" aria-hidden="true" /> {t("restoreMeeting")}
+          </Button>
+        ) : null}
       </div>
+      {meeting.archivedAt ? <p className="text-xs font-medium text-muted-foreground">{t("archived")}</p> : null}
+      {meeting.startsAt || meeting.location || meeting.videoUrl || meeting.kind !== "other" ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {meeting.startsAt ? (
+            <span>
+              {new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(meeting.startsAt))}
+              {meeting.durationMinutes ? ` · ${meeting.durationMinutes}m` : ""}
+            </span>
+          ) : null}
+          <span>{t(`kind.${meeting.kind}`)}</span>
+          {meeting.location ? <span>{meeting.location}</span> : null}
+          {meeting.videoUrl ? (
+            <a href={meeting.videoUrl} target="_blank" rel="noopener noreferrer" className="text-primary-strong underline">
+              {t("videoUrl")}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
 
       <section aria-label={t("attendees")} className="flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("attendees")}</span>
@@ -259,7 +370,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
         )}
       </section>
 
-      {canEdit ? (
+      {editable && meeting.archivedAt === null ? (
         <section aria-label={t("editMeeting")} className="rounded-lg border border-border bg-card p-3">
           <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("editMeeting")}</h3>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -270,6 +381,55 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
             <div className="grid gap-1.5">
               <Label htmlFor="meeting-edit-date">{t("date")}</Label>
               <Input id="meeting-edit-date" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="meeting-edit-starts-at">{t("startTime")}</Label>
+              <Input
+                id="meeting-edit-starts-at"
+                type="datetime-local"
+                value={editStartsAt}
+                onChange={(e) => setEditStartsAt(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="meeting-edit-duration">{t("durationMinutes")}</Label>
+              <Input
+                id="meeting-edit-duration"
+                type="number"
+                min={5}
+                max={480}
+                value={editDuration}
+                onChange={(e) => setEditDuration(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="meeting-edit-kind">{t("kind.label")}</Label>
+              <select
+                id="meeting-edit-kind"
+                value={editKind}
+                onChange={(e) => setEditKind(e.target.value as typeof editKind)}
+                className="h-8 w-full rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                {(["standup", "planning", "retro", "review", "other"] as const).map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(`kind.${kind}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="meeting-edit-location">{t("location")}</Label>
+              <Input id="meeting-edit-location" value={editLocation} onChange={(e) => setEditLocation(e.target.value)} maxLength={200} />
+            </div>
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="meeting-edit-video">{t("videoUrl")}</Label>
+              <Input
+                id="meeting-edit-video"
+                type="url"
+                value={editVideoUrl}
+                onChange={(e) => setEditVideoUrl(e.target.value)}
+                maxLength={500}
+              />
             </div>
             <div className="grid gap-1.5 sm:col-span-2">
               <Label>{t("attendees")}</Label>
@@ -285,7 +445,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
             <Button
               type="button"
               size="sm"
-              disabled={savingMeeting || !editTitle.trim() || !editDate}
+              disabled={savingMeeting || !editTitle.trim() || (!editDate && !editStartsAt)}
               aria-busy={savingMeeting || undefined}
               onClick={() => void saveMeeting()}
             >
@@ -319,7 +479,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
         ) : (
           <div className="mt-2 flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">{t("agendaMissing")}</p>
-            {canEdit ? (
+            {editable ? (
               spaces.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Label htmlFor="meeting-recreate-space" className="sr-only">
@@ -358,7 +518,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
 
       <section aria-label={t("outcomes")} className="rounded-lg border border-border bg-card p-3">
         <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("outcomes")}</h3>
-        {canEdit ? (
+        {editable ? (
           <div className="mt-2 flex flex-col gap-2">
             <Label htmlFor="meeting-outcomes" className="sr-only">
               {t("outcomes")}
@@ -399,7 +559,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
           <p className="mt-2 text-sm text-muted-foreground">{t("noActionItems")}</p>
         ) : (
           <ul className="mt-1 divide-y divide-border">
-            {meeting.actionItems.map((item) => (
+            {meeting.actionItems.map((item, index) => (
               <li key={item.id} className="flex min-h-8 flex-wrap items-center gap-2 py-1" data-slot="action-item-row">
                 {editingId === item.id ? (
                   <form onSubmit={saveItem} className="flex min-w-0 flex-1 items-center gap-2">
@@ -414,6 +574,26 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
                       className="flex-1"
                       autoFocus
                     />
+                    <select
+                      aria-label={t("assignee")}
+                      value={editItemAssignee}
+                      onChange={(e) => setEditItemAssignee(e.target.value)}
+                      className="h-8 rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    >
+                      <option value="">{t("assignee")}</option>
+                      {members.map((member) => (
+                        <option key={member.id} value={member.id}>
+                          {member.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      aria-label={t("date")}
+                      type="date"
+                      value={editItemDue}
+                      onChange={(e) => setEditItemDue(e.target.value)}
+                      className="w-36"
+                    />
                     <Button type="submit" variant="secondary" size="sm" disabled={itemBusyId !== null || !editLabel.trim()}>
                       {t("saveItem")}
                     </Button>
@@ -422,7 +602,16 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
                     </Button>
                   </form>
                 ) : (
-                  <span className="min-w-0 flex-1 text-sm">{item.label}</span>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                    <span className="min-w-0">{item.label}</span>
+                    {item.assignee ? (
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <UserAvatar id={item.assignee.id} name={item.assignee.name} className="size-5" />
+                        {item.assignee.name}
+                      </span>
+                    ) : null}
+                    {item.dueDate ? <span className="text-xs text-muted-foreground">{formatDate(item.dueDate, locale)}</span> : null}
+                  </span>
                 )}
                 {item.issue ? (
                   <>
@@ -434,8 +623,30 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
                       category={item.issue.category}
                     />
                   </>
-                ) : canEdit && editingId !== item.id ? (
+                ) : editable && editingId !== item.id ? (
                   <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("moveUp")}
+                      title={t("moveUp")}
+                      disabled={itemBusyId !== null || index === 0}
+                      onClick={() => void moveItem(item.id, "up")}
+                    >
+                      <ChevronUp className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("moveDown")}
+                      title={t("moveDown")}
+                      disabled={itemBusyId !== null || index === meeting.actionItems.length - 1}
+                      onClick={() => void moveItem(item.id, "down")}
+                    >
+                      <ChevronDown className="size-4" />
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"
@@ -443,7 +654,7 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
                       aria-label={t("editItem")}
                       title={t("editItem")}
                       disabled={itemBusyId !== null}
-                      onClick={() => startEdit(item.id, item.label)}
+                      onClick={() => startEdit(item.id, item.label, item.assignee?.id ?? "", item.dueDate ?? "")}
                     >
                       <Pencil className="size-4" />
                     </Button>
@@ -474,8 +685,8 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
             ))}
           </ul>
         )}
-        {canEdit ? (
-          <form onSubmit={addItem} className="mt-3 flex items-center gap-2">
+        {editable ? (
+          <form onSubmit={addItem} className="mt-3 flex flex-wrap items-center gap-2">
             <Label htmlFor="action-item-label" className="sr-only">
               {t("newActionItem")}
             </Label>
@@ -487,6 +698,20 @@ export function MeetingDetailClient({ ws, workspaceId, meeting, canEdit, members
               maxLength={255}
               className="flex-1"
             />
+            <select
+              aria-label={t("assignee")}
+              value={newItemAssignee}
+              onChange={(e) => setNewItemAssignee(e.target.value)}
+              className="h-8 rounded-lg border border-border bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            >
+              <option value="">{t("assignee")}</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+            <Input aria-label={t("date")} type="date" value={newItemDue} onChange={(e) => setNewItemDue(e.target.value)} className="w-36" />
             <Button type="submit" variant="secondary" size="sm" disabled={adding || !newItem.trim()} aria-busy={adding || undefined}>
               {t("addItem")}
             </Button>

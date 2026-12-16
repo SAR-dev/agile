@@ -5,10 +5,12 @@ import type { MonthCalendarDay, MonthCalendarEntry } from "@/components/ui/month
 export type CalendarSpanIssue = {
   id: string;
   label: string;
-  projectKey: string;
-  number: number;
+  projectKey?: string;
+  number?: number;
   category: StatusCategory;
   statusName?: string;
+  /** Entry flavor: issues are the default; meetings carry their own detail route. */
+  kind?: "issue" | "meeting";
   startDate: string;
   /** Due date; omitted means a single-day entry on `startDate`. */
   endDate?: string;
@@ -43,6 +45,7 @@ export function expandCalendarDays(issues: readonly CalendarSpanIssue[], bounds:
         statusName: issue.statusName,
         startDate: issue.startDate,
         endDate: issue.endDate,
+        kind: issue.kind ?? "issue",
       };
       const list = byDate.get(date);
       if (list) list.push(entry);

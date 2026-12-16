@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { ShellBreadcrumb } from "@/components/shell/workspace-shell";
 import { NotFoundError } from "@/lib/errors";
 import { getMeeting } from "@/lib/meetings/service";
-import { can } from "@/lib/permissions/can";
+import { can, isProjectLead } from "@/lib/permissions/can";
 import { getCtx } from "@/lib/permissions/ctx";
 import * as projectService from "@/lib/projects/service";
 import { listSpaces } from "@/lib/wiki/spaces";
@@ -44,6 +44,7 @@ export default async function MeetingPage({ params }: Props) {
           workspaceId={workspace.id}
           meeting={meeting}
           canEdit={canEdit}
+          canArchive={meeting.createdBy.id === ctx.userId || isProjectLead(ctx, workspace.id, project.id)}
           members={members.filter((member) => !member.deactivatedAt).map((member) => ({ id: member.id, name: member.name }))}
           spaces={editableSpaces}
         />

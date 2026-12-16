@@ -1,8 +1,34 @@
 import { z } from "zod";
-import { projectKeySchema } from "@/lib/issues/schemas";
+import { plausibleDateSchema, projectKeySchema } from "@/lib/issues/schemas";
 import { spaceKeySchema } from "@/lib/wiki/schemas";
 
 const scope = z.object({ workspaceId: z.uuid() });
+
+export const meetingKindSchema = z.enum(["standup", "planning", "retro", "review", "other"]);
+
+/** Untrusted external URL (idea F): https only, bounded length; rendered as a plain link, never fetched. */
+const videoUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .url()
+  .refine((value) => {
+    try {
+      return new URL(value).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Video URL must be an https link")
+  .nullable();
+
+const meetingFieldSchema = z.object({
+  /** Timed start as an ISO instant; when set, `meetingDate` is derived from it (idea F, option 1). */
+  startsAt: z.iso.datetime().nullable().optional(),
+  durationMinutes: z.number().int().min(5).max(480).nullable().optional(),
+  location: z.string().trim().max(200).nullable().optional(),
+  videoUrl: videoUrlSchema.optional(),
+  kind: meetingKindSchema.optional(),
+});
 const meetingScope = scope.extend({ meetingId: z.uuid() });
 
 /** One page of the meeting list (`cursor` comes from the previous page; the server owns "today"). */
@@ -10,6 +36,7 @@ export const listMeetingsSchema = scope.extend({
   projectKey: projectKeySchema,
   scope: z.enum(["upcoming", "past"]),
   cursor: z.string().min(1).max(512).nullish(),
+  includeArchived: z.boolean().optional(),
 });
 
 export const createMeetingSchema = scope.extend({
@@ -17,9 +44,10 @@ export const createMeetingSchema = scope.extend({
   /** Wiki space the agenda page is created in (spaces are workspace-owned). */
   spaceKey: spaceKeySchema,
   title: z.string().trim().min(1).max(255),
-  /** Meeting day as an ISO calendar date. */
-  meetingDate: z.iso.date(),
+  /** Meeting day as an ISO calendar date; required unless `startsAt` is given. */
+  meetingDate: z.iso.date().optional(),
   attendeeIds: z.array(z.uuid()).max(50).default([]),
+  ...meetingFieldSchema.shape,
 });
 
 export const updateMeetingSchema = meetingScope.extend({
@@ -27,6 +55,7 @@ export const updateMeetingSchema = meetingScope.extend({
   meetingDate: z.iso.date().optional(),
   outcomes: z.string().max(10000).nullable().optional(),
   attendeeIds: z.array(z.uuid()).max(50).optional(),
+  ...meetingFieldSchema.shape,
   /**
    * The `updatedAt` the caller last saw. When it no longer matches, the write is
    * refused with a conflict instead of silently overwriting someone else's edit.
@@ -37,12 +66,28 @@ export const updateMeetingSchema = meetingScope.extend({
 export const addActionItemSchema = meetingScope.extend({
   // Matches the issue-title limit so one-click conversion never truncates.
   label: z.string().trim().min(1).max(255),
+  assigneeId: z.uuid().nullable().optional(),
+  dueDate: plausibleDateSchema("Due date must be a plausible year").optional(),
 });
 
 export const updateActionItemSchema = meetingScope.extend({
   actionItemId: z.uuid(),
-  label: z.string().trim().min(1).max(255),
+  label: z.string().trim().min(1).max(255).optional(),
+  assigneeId: z.uuid().nullable().optional(),
+  dueDate: plausibleDateSchema("Due date must be a plausible year").optional(),
 });
+
+/** Reorder an action item one step (idea E; the non-drag fallback is the up/down buttons). */
+export const moveActionItemSchema = meetingScope.extend({
+  actionItemId: z.uuid(),
+  direction: z.enum(["up", "down"]),
+});
+
+/** Soft-archive a meeting (idea I). */
+export const archiveMeetingSchema = meetingScope.extend({});
+
+/** Restore an archived meeting (idea I). */
+export const restoreMeetingSchema = meetingScope.extend({});
 
 export const deleteActionItemSchema = meetingScope.extend({
   actionItemId: z.uuid(),
@@ -65,3 +110,6 @@ export type UpdateActionItemInput = z.infer<typeof updateActionItemSchema>;
 export type DeleteActionItemInput = z.infer<typeof deleteActionItemSchema>;
 export type CreateIssueFromActionItemInput = z.infer<typeof createIssueFromActionItemSchema>;
 export type RecreateAgendaInput = z.infer<typeof recreateAgendaSchema>;
+export type MoveActionItemInput = z.infer<typeof moveActionItemSchema>;
+export type ArchiveMeetingInput = z.infer<typeof archiveMeetingSchema>;
+export type RestoreMeetingInput = z.infer<typeof restoreMeetingSchema>;

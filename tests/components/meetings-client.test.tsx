@@ -27,6 +27,12 @@ const item = (id: string, title: string, meetingDate: string): MeetingListItemVi
   meetingDate,
   agenda: null,
   agendaState: "ok",
+  startsAt: null,
+  durationMinutes: null,
+  location: null,
+  videoUrl: null,
+  kind: "other",
+  archivedAt: null,
   attendees: [],
   actionItemCount: 0,
   openActionItemCount: 0,
@@ -52,6 +58,11 @@ function renderList(
   );
 }
 
+/** Meeting row links only (the archived toggle is also a link). */
+function meetingLinks(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-slot="meeting-list"] a')];
+}
+
 beforeEach(() => {
   listMeetingsAction.mockReset();
   toast.error.mockReset();
@@ -62,10 +73,7 @@ describe("MeetingsClient paging", () => {
   it("renders the pages in server order and loads the next page from the cursor", async () => {
     listMeetingsAction.mockResolvedValue({ ok: true, data: { items: [item("m3", "Third", "2026-12-20")], nextCursor: null } });
     renderList({ items: [item("m1", "First", "2026-12-16"), item("m2", "Second", "2026-12-17")], nextCursor: "cursor-1" });
-    expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      expect.stringContaining("First"),
-      expect.stringContaining("Second"),
-    ]);
+    expect(meetingLinks().map((a) => a.textContent)).toEqual([expect.stringContaining("First"), expect.stringContaining("Second")]);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
@@ -75,8 +83,9 @@ describe("MeetingsClient paging", () => {
       projectKey: "ENG",
       scope: "upcoming",
       cursor: "cursor-1",
+      includeArchived: false,
     });
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(meetingLinks()).toHaveLength(3);
     // Last page loaded: the button goes away.
     expect(screen.queryByRole("button", { name: en.meetings.loadMore })).toBeNull();
   });
@@ -87,7 +96,7 @@ describe("MeetingsClient paging", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
     });
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(meetingLinks()).toHaveLength(1);
   });
 
   it("keeps what is shown and says so when a page fails to load", async () => {
@@ -100,7 +109,7 @@ describe("MeetingsClient paging", () => {
       fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
     });
     expect(toast.error).toHaveBeenCalledWith("This page link has expired. Reload to continue.");
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(meetingLinks()).toHaveLength(1);
     expect(screen.getByRole("button", { name: en.meetings.loadMore })).toBeTruthy();
   });
 
@@ -114,7 +123,7 @@ describe("MeetingsClient paging", () => {
       fireEvent.click(screen.getByRole("button", { name: en.meetings.loadMore }));
     });
     expect(listMeetingsAction).toHaveBeenCalledWith(expect.objectContaining({ scope: "past", cursor: "past-cursor" }));
-    expect(screen.getAllByRole("link")).toHaveLength(3);
+    expect(meetingLinks()).toHaveLength(3);
   });
 
   it("shows the empty state only when both lists are empty", () => {

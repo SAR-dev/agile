@@ -1,19 +1,26 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { encryptSecret } from "@/lib/auth/crypto";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { listIssues } from "@/lib/issues/read-model";
+import { buildFeedEvents } from "@/lib/feeds/service";
+import { getByKey, listIssues } from "@/lib/issues/read-model";
 import {
   addActionItem,
+  archiveMeeting,
   createIssueFromActionItem,
   createMeeting,
   deleteActionItem,
   getMeeting,
   listMeetings,
+  listMeetingsInRange,
+  moveActionItem,
   recreateAgendaPage,
+  restoreMeeting,
   updateActionItem,
   updateMeeting,
 } from "@/lib/meetings/service";
 import type { Ctx, ProjectRole } from "@/lib/permissions/can";
+import { globalSearch } from "@/lib/search/service";
 import { createSpace } from "@/lib/wiki/spaces";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
@@ -804,5 +811,201 @@ describe("meetings", () => {
     await expect(recreateAgendaPage(s.viewerCtx, s.workspace.id, { meetingId: meeting.id, spaceKey: "DOCS" })).rejects.toBeInstanceOf(
       ForbiddenError,
     );
+  });
+
+  it("derives the meeting day from a timed start in the creator zone (idea F)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const created = await createMeeting(
+      s.ownerCtx,
+      s.workspace.id,
+      {
+        projectKey: "ENG",
+        spaceKey: "DOCS",
+        title: "Timed sync",
+        startsAt: "2026-12-16T01:00:00.000Z",
+        durationMinutes: 45,
+        location: "Room 4",
+        videoUrl: "https://meet.example.com/abc",
+        kind: "standup",
+        attendeeIds: [],
+      },
+      "en",
+      { timeZone: "America/New_York" },
+    );
+    expect(created.meetingDate).toBe("2026-12-15");
+    expect(created.startsAt).toBe("2026-12-16T01:00:00.000Z");
+    expect(created.kind).toBe("standup");
+    expect(created.location).toBe("Room 4");
+  });
+
+  it("archives and restores meetings with the creator/lead gate (idea I)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    // A plain member who is not the creator cannot archive.
+    await expect(archiveMeeting(s.memberCtx, s.workspace.id, { meetingId: meeting.id })).rejects.toBeInstanceOf(ForbiddenError);
+    const archived = await archiveMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id });
+    expect(archived.archivedAt).not.toBeNull();
+    const listed = await listMeetings(s.ownerCtx, s.workspace.id, "ENG", { scope: "past", today: "2026-12-20" });
+    expect(listed.items).toEqual([]);
+    const withArchived = await listMeetings(s.ownerCtx, s.workspace.id, "ENG", {
+      scope: "past",
+      today: "2026-12-20",
+      includeArchived: true,
+    });
+    expect(withArchived.items.map((m) => m.id)).toContain(meeting.id);
+    // Writes are refused while archived.
+    await expect(updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "x" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    const restored = await restoreMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id });
+    expect(restored.archivedAt).toBeNull();
+  });
+
+  it("carries assignee and due date onto the converted issue and reorders items (idea E)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const withItems = await addActionItem(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      label: "First",
+      assigneeId: s.member.id,
+      dueDate: "2026-12-20",
+    });
+    await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "Second" });
+    const first = withItems.actionItems[0];
+    if (!first) throw new Error("item missing");
+    expect(first.assignee).toEqual({ id: s.member.id, name: "Member" });
+    expect(first.dueDate).toBe("2026-12-20");
+
+    const moved = await moveActionItem(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      actionItemId: first.id,
+      direction: "down",
+    });
+    expect(moved.actionItems.map((i) => i.label)).toEqual(["Second", "First"]);
+
+    const converted = await createIssueFromActionItem(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      actionItemId: first.id,
+    });
+    const key = converted.actionItems.find((i) => i.id === first.id)?.issue?.key;
+    if (!key) throw new Error("converted issue missing");
+    const issue = await getByKey(s.ownerCtx, s.workspace.id, key);
+    expect(issue.assignee?.id).toBe(s.member.id);
+    expect(issue.dueDate).toBe("2026-12-20");
+    expect(issue.meeting).toMatchObject({ id: meeting.id, title: "Sprint planning", archived: false });
+  });
+
+  it("converts unassigned with a warning when the assignee lost access (idea E)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    const withItem = await addActionItem(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      label: "Orphaned assignee",
+      assigneeId: s.member.id,
+    });
+    const item = withItem.actionItems[0];
+    if (!item) throw new Error("item missing");
+    const { db } = await import("@/db/index");
+    const { memberships } = await import("@/db/schema/workspaces");
+    const { and, eq } = await import("drizzle-orm");
+    await db.delete(memberships).where(and(eq(memberships.workspaceId, s.workspace.id), eq(memberships.userId, s.member.id)));
+
+    const converted = await createIssueFromActionItem(s.ownerCtx, s.workspace.id, {
+      meetingId: meeting.id,
+      actionItemId: item.id,
+    });
+    expect(converted.assigneeDropped).toBe(true);
+    const key = converted.actionItems[0]?.issue?.key;
+    if (!key) throw new Error("converted issue missing");
+    expect((await getByKey(s.ownerCtx, s.workspace.id, key)).assignee).toBeNull();
+  });
+
+  it("notifies invited attendees and sends one deduped day-of reminder (idea G)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    await createOne(s); // attendees: [member]
+    const { db } = await import("@/db/index");
+    const { notifications } = await import("@/db/schema/notifications");
+    const { and, eq } = await import("drizzle-orm");
+    const invites = await db
+      .select({ type: notifications.type })
+      .from(notifications)
+      .where(and(eq(notifications.userId, s.member.id), eq(notifications.type, "meeting_invited")));
+    expect(invites).toHaveLength(1);
+    const ownerNotifs = await db.select({ id: notifications.id }).from(notifications).where(eq(notifications.userId, s.owner.id));
+    expect(ownerNotifs).toEqual([]);
+
+    const { scanMeetingReminders } = await import("@/lib/meetings/notify");
+    const soon = await createMeeting(s.ownerCtx, s.workspace.id, {
+      projectKey: "ENG",
+      spaceKey: "DOCS",
+      title: "Soon",
+      startsAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      attendeeIds: [s.member.id],
+    });
+    const first = await scanMeetingReminders(new Date());
+    const remindersAfterFirst = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(and(eq(notifications.userId, s.member.id), eq(notifications.type, "meeting_reminder")));
+    const second = await scanMeetingReminders(new Date());
+    expect(first.notified).toBeGreaterThanOrEqual(1);
+    expect(second.notified).toBe(0);
+    const reminders = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(and(eq(notifications.userId, s.member.id), eq(notifications.type, "meeting_reminder")));
+    // The all-day meeting from createOne is also due today in this environment;
+    // what matters is the second scan adds nothing (dedupe).
+    expect(reminders).toHaveLength(remindersAfterFirst.length);
+    expect(reminders.length).toBeGreaterThanOrEqual(1);
+    void soon;
+  });
+
+  it("surfaces meetings in calendar range, personal feed and search (ideas B and C)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const meeting = await createOne(s);
+    await updateMeeting(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, outcomes: "Ship the giraffe feature" });
+
+    const inRange = await listMeetingsInRange(s.ownerCtx, s.workspace.id, "ENG", "2026-12-01", "2026-12-31");
+    expect(inRange.map((m) => m.id)).toContain(meeting.id);
+
+    const feed = await buildFeedEvents(s.memberCtx, "2026-12-16");
+    expect(feed.some((e) => e.uid === `meeting-${meeting.id}@agile`)).toBe(true);
+    const outsiderFeed = await buildFeedEvents(s.ctxFor(s.member.id, "member"), "2026-12-16");
+    expect(outsiderFeed.some((e) => e.uid === `meeting-${meeting.id}@agile`)).toBe(true);
+
+    const hits = await globalSearch(s.memberCtx, s.workspace.id, { q: "giraffe" });
+    expect(hits.meetings.map((m) => m.id)).toContain(meeting.id);
+    const byTitle = await globalSearch(s.memberCtx, s.workspace.id, { q: "Sprint planning" });
+    expect(byTitle.meetings.map((m) => m.id)).toContain(meeting.id);
+  });
+
+  it("emits meeting.created to webhook subscriptions (idea C)", async () => {
+    const s = await setup();
+    await docSpace(s);
+    const { db } = await import("@/db/index");
+    const { webhookDeliveries, webhookSubscriptions } = await import("@/db/schema/api");
+    const { eq } = await import("drizzle-orm");
+    await db.insert(webhookSubscriptions).values({
+      workspaceId: s.workspace.id,
+      url: "https://hooks.example.com/meetings",
+      events: ["meeting.created"],
+      secret: encryptSecret("signing-secret"),
+      createdBy: s.owner.id,
+    });
+    const meeting = await createOne(s);
+    const deliveries = await db
+      .select({ event: webhookDeliveries.event, payload: webhookDeliveries.payload })
+      .from(webhookDeliveries)
+      .where(eq(webhookDeliveries.workspaceId, s.workspace.id));
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0]).toMatchObject({ event: "meeting.created" });
+    expect(deliveries[0]?.payload).toMatchObject({ meetingId: meeting.id, title: "Sprint planning" });
   });
 });

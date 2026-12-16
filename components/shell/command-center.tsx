@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleDot, FileText, Zap } from "lucide-react";
+import { CalendarDays, CircleDot, FileText, Zap } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -40,6 +40,7 @@ export function CommandCenter({ ws }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("shell");
+  const tn = useTranslations("nav");
   const tc = useTranslations("common");
   const terr = useTranslations("errors");
   const base = `/w/${ws}`;
@@ -426,6 +427,24 @@ export function CommandCenter({ ws }: Props) {
                       <FileText className="text-muted-foreground" aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{page.title}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">{page.spaceKey}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null}
+              {data.meetings.length > 0 ? (
+                <CommandGroup heading={tn("meetings")}>
+                  {data.meetings.map((meeting) => (
+                    <CommandItem
+                      key={`meeting:${meeting.id}`}
+                      value={`meeting:${meeting.id}`}
+                      onSelect={() => {
+                        setPaletteOpen(false);
+                        router.push(`${base}/p/${meeting.projectKey}/meetings/${meeting.id}`);
+                      }}
+                    >
+                      <CalendarDays className="text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{meeting.title}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{meeting.meetingDate}</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>

@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Search, X } from "lucide-react";
+import { CalendarDays, FileText, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 type Filters = { project?: string; space?: string; type?: string; status?: string; assignee?: string };
 type FilterKey = keyof Filters;
 type Option = { value: string; label: string };
-type Tab = "all" | "issues" | "pages";
+type Tab = "all" | "issues" | "pages" | "meetings";
 type IssueResult = {
   id: string;
   projectKey: string;
@@ -64,6 +64,40 @@ type PageResult = {
   date: string;
   verificationState?: import("@/lib/wiki/verification-state").VerificationState;
 };
+
+type MeetingResult = {
+  id: string;
+  title: string;
+  meetingDate: string;
+  startsAt: string | null;
+  projectKey: string;
+  projectName: string;
+  snippet: string;
+  snippetParts?: import("@/lib/search/snippet").SnippetPart[];
+};
+
+function MeetingResults({ results, base }: { results: MeetingResult[]; base: string }) {
+  return (
+    <div className="divide-y divide-border rounded-lg border border-border bg-card">
+      {results.map((result) => (
+        <Link
+          key={result.id}
+          href={`${base}/p/${result.projectKey}/meetings/${result.id}`}
+          className="flex items-start gap-3 px-3 py-2 transition-colors hover:bg-accent/60"
+        >
+          <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm">{result.title}</p>
+            <SearchResultSnippet snippet={result.snippet} snippetParts={result.snippetParts} />
+          </div>
+          <span className="w-24 shrink-0 truncate text-right text-xs text-muted-foreground">
+            {result.projectName} · {result.meetingDate}
+          </span>
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 /** Snippet with query terms highlighted as plain-text parts (never raw HTML). */
 function SearchResultSnippet({ snippet, snippetParts }: { snippet: string; snippetParts?: IssueResult["snippetParts"] }) {
@@ -146,6 +180,7 @@ export function SearchClient({
   savedViews,
   issueResults,
   pageResults,
+  meetingResults,
   issueTotal,
   pageTotal,
   projectOptions,
@@ -164,6 +199,7 @@ export function SearchClient({
   savedViews: { id: string; name: string; mine: boolean; params: Record<string, string> }[];
   issueResults: IssueResult[];
   pageResults: PageResult[];
+  meetingResults: MeetingResult[];
   issueTotal?: number;
   pageTotal?: number;
   projectOptions: Option[];
@@ -326,7 +362,9 @@ export function SearchClient({
 
   const hasIssues = allIssues.length > 0;
   const hasPages = pageResults.length > 0;
-  const hasResults = (tab !== "pages" && hasIssues) || (tab !== "issues" && hasPages);
+  const hasMeetings = meetingResults.length > 0;
+  const hasResults =
+    tab === "all" ? hasIssues || hasPages || hasMeetings : tab === "issues" ? hasIssues : tab === "pages" ? hasPages : hasMeetings;
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 p-5">
@@ -397,8 +435,9 @@ export function SearchClient({
           <TabsTrigger value="all">{t("tabAll")}</TabsTrigger>
           <TabsTrigger value="issues">{t("issues")}</TabsTrigger>
           <TabsTrigger value="pages">{t("pages")}</TabsTrigger>
+          <TabsTrigger value="meetings">{t("meetings")}</TabsTrigger>
         </TabsList>
-        {(["all", "issues", "pages"] as const).map((value) => (
+        {(["all", "issues", "pages", "meetings"] as const).map((value) => (
           <TabsContent key={value} value={value} className="flex flex-col gap-4 pt-4">
             {!hasResults ? (
               <EmptyState
@@ -412,7 +451,7 @@ export function SearchClient({
               />
             ) : (
               <>
-                {tab !== "pages" && hasIssues ? (
+                {(tab === "all" || tab === "issues") && hasIssues ? (
                   <section className="flex flex-col gap-2">
                     <h2 className="text-base font-semibold">{t("issues")}</h2>
                     <IssueResults results={allIssues} base={base} />
@@ -426,13 +465,19 @@ export function SearchClient({
                     ) : null}
                   </section>
                 ) : null}
-                {tab !== "issues" && hasPages ? (
+                {(tab === "all" || tab === "pages") && hasPages ? (
                   <section className="flex flex-col gap-2">
                     <h2 className="text-base font-semibold">{t("pages")}</h2>
                     <PageResults results={pageResults} base={base} />
                     {pageTotal !== undefined && pageTotal > pageResults.length ? (
                       <ResultCount shown={pageResults.length} total={pageTotal} />
                     ) : null}
+                  </section>
+                ) : null}
+                {(tab === "all" || tab === "meetings") && hasMeetings ? (
+                  <section className="flex flex-col gap-2">
+                    <h2 className="text-base font-semibold">{t("meetings")}</h2>
+                    <MeetingResults results={meetingResults} base={base} />
                   </section>
                 ) : null}
               </>

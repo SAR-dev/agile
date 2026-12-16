@@ -1,8 +1,15 @@
 export type MeetingAttendeeView = { id: string; name: string };
 
+/** Meeting kind (idea F): a closed Zod enum over a plain text column. */
+export type MeetingKind = "standup" | "planning" | "retro" | "review" | "other";
+
 export type MeetingActionItemView = {
   id: string;
   label: string;
+  /** Assignee carried onto the created issue (idea E), once set. */
+  assignee: { id: string; name: string } | null;
+  dueDate: string | null;
+  rank: string;
   /** The issue created from this item, once converted. */
   issue: { key: string; projectKey: string; number: number; title: string; category: "todo" | "doing" | "done" } | null;
 };
@@ -22,6 +29,13 @@ export type MeetingListItemView = {
   agenda: MeetingAgendaView | null;
   /** Why there is no agenda link: the page is inaccessible ("restricted") or archived/deleted ("missing", recreatable). */
   agendaState: "ok" | "restricted" | "missing";
+  /** Timed start (ISO instant) or null for an all-day meeting (idea F). */
+  startsAt: string | null;
+  durationMinutes: number | null;
+  location: string | null;
+  videoUrl: string | null;
+  kind: MeetingKind;
+  archivedAt: string | null;
   attendees: MeetingAttendeeView[];
   actionItemCount: number;
   openActionItemCount: number;
@@ -44,3 +58,6 @@ export type MeetingListPage = { items: MeetingListItemView[]; nextCursor: string
 
 /** `updateMeeting` result: `agendaSynced` is false when the agenda page could not be brought in step with a rename/reschedule. */
 export type MeetingUpdateResult = MeetingDetailView & { agendaSynced: boolean };
+
+/** `createIssueFromActionItem` result: `assigneeDropped` when the item's assignee was no longer eligible at conversion. */
+export type MeetingConversionResult = MeetingDetailView & { assigneeDropped?: boolean };

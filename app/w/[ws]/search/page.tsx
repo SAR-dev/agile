@@ -89,6 +89,17 @@ export default async function SearchPage({
     projectName: issue.projectName,
   }));
 
+  const meetingResults = hits.meetings.map((meeting) => ({
+    id: meeting.id,
+    title: meeting.title,
+    meetingDate: meeting.meetingDate,
+    startsAt: meeting.startsAt,
+    projectKey: meeting.projectKey,
+    projectName: meeting.projectName,
+    snippet: meeting.snippet,
+    snippetParts: meeting.snippetParts,
+  }));
+
   const pageResults = hits.pages.map((page) => ({
     id: page.id,
     title: page.title,
@@ -114,6 +125,7 @@ export default async function SearchPage({
         filters={filters}
         issueResults={issueResults}
         pageResults={pageResults}
+        meetingResults={meetingResults}
         issueTotal={hits.issueTotal}
         pageTotal={hits.pageTotal}
         projectOptions={projects.map((project) => ({ value: project.key, label: `[${project.key}] ${project.name}` }))}
