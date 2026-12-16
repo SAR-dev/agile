@@ -318,6 +318,19 @@ export interface DevLink {
   createdAt: string;
 }
 
+/** Project meeting (roadmap P3), mirroring `MeetingListItemView` in lib/meetings/types. */
+export interface Meeting {
+  id: string;
+  workspaceId: string;
+  projectKey: string;
+  title: string;
+  meetingDate: string;
+  agenda: { pageId: string; spaceKey: string; title: string; canEdit: boolean } | null;
+  attendees: { id: string; name: string }[];
+  actionItemCount: number;
+  openActionItemCount: number;
+}
+
 /** Baseline snapshot (D4), mirroring `BaselineView` in lib/issues/baselines. */
 export interface Baseline {
   id: string;

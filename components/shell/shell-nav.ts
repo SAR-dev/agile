@@ -19,6 +19,7 @@ export type FrameSection =
   | "sprint-report"
   | "roadmap"
   | "calendar"
+  | "meetings"
   | "baselines"
   | "project-settings"
   | "issue"
@@ -57,6 +58,7 @@ export function sectionFromPath(pathname: string): FrameSection {
     if (third === "sprints") return parts[5] ? "sprint-report" : "sprints";
     if (third === "roadmap") return "roadmap";
     if (third === "calendar") return "calendar";
+    if (third === "meetings") return "meetings";
     if (third === "baselines") return "baselines";
     if (third === "settings") return "project-settings";
     return "board";

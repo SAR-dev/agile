@@ -7,6 +7,7 @@ import type {
   IntegrationEndpoint,
   IssueTemplate,
   IssueTypeDef,
+  Meeting,
   ProjectAccessRequest,
   ProjectFieldDef,
   ProjectMember,
@@ -155,6 +156,34 @@ export const ISSUE_TEMPLATES: IssueTemplate[] = [
 ];
 
 /** Baseline snapshots (D4) per project. */
+export const MEETINGS: Meeting[] = [
+  {
+    id: "mt-1",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    title: "Sprint planning",
+    meetingDate: "2026-12-16",
+    agenda: { pageId: "pg-1", spaceKey: "AUTH", title: "Authentication overview", canEdit: false },
+    attendees: [
+      { id: "u1", name: "Rafi Sayed" },
+      { id: "u2", name: "Ana Novak" },
+    ],
+    actionItemCount: 2,
+    openActionItemCount: 1,
+  },
+  {
+    id: "mt-2",
+    workspaceId: "ws-acme",
+    projectKey: "ENG",
+    title: "Release check-in",
+    meetingDate: "2026-12-12",
+    agenda: null,
+    attendees: [{ id: "u2", name: "Ana Novak" }],
+    actionItemCount: 0,
+    openActionItemCount: 0,
+  },
+];
+
 export const BASELINES: Baseline[] = [
   {
     id: "bl-1",

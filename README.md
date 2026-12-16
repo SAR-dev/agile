@@ -115,6 +115,7 @@ smoke tests — there is no separate mock-server process.
 # /api/mock/workspaces/demo/projects/ENG/roadmap
 # /api/mock/workspaces/demo/projects/ENG/issue-templates
 # /api/mock/workspaces/demo/projects/ENG/baselines
+# /api/mock/workspaces/demo/projects/ENG/meetings
 # /api/mock/workspaces/demo/projects/ENG/access-requests
 # /api/mock/workspaces/demo/issue/ENG-42/worklogs
 # /api/mock/workspaces/demo/issue/ENG-42/attachments

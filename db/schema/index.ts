@@ -8,6 +8,7 @@ export * from "./enums";
 export * from "./identity";
 export * from "./import";
 export * from "./issues";
+export * from "./meetings";
 export * from "./notifications";
 export * from "./projects";
 export * from "./rank";

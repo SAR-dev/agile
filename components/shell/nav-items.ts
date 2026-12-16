@@ -76,6 +76,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "sprint-report",
   "roadmap",
   "calendar",
+  "meetings",
   "baselines",
   "project-settings",
   "issue",
@@ -192,6 +193,7 @@ export function sidebarFor({ t, workspace, section, projectKey, spaceKey, accoun
         },
         { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, icon: Route, active: section === "roadmap" },
         { id: "calendar", label: t("calendar"), href: `${project}/calendar`, icon: CalendarDays, active: section === "calendar" },
+        { id: "meetings", label: t("meetings"), href: `${project}/meetings`, icon: Users, active: section === "meetings" },
         { id: "baselines", label: t("baselines"), href: `${project}/baselines`, icon: GitCompareArrows, active: section === "baselines" },
         {
           id: "project-settings",

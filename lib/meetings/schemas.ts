@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { projectKeySchema } from "@/lib/issues/schemas";
+import { spaceKeySchema } from "@/lib/wiki/schemas";
+
+const scope = z.object({ workspaceId: z.uuid() });
+const meetingScope = scope.extend({ meetingId: z.uuid() });
+
+export const createMeetingSchema = scope.extend({
+  projectKey: projectKeySchema,
+  /** Wiki space the agenda page is created in (spaces are workspace-owned). */
+  spaceKey: spaceKeySchema,
+  title: z.string().trim().min(1).max(255),
+  /** Meeting day as an ISO calendar date. */
+  meetingDate: z.iso.date(),
+  attendeeIds: z.array(z.uuid()).max(50).default([]),
+});
+
+export const updateMeetingSchema = meetingScope.extend({
+  title: z.string().trim().min(1).max(255).optional(),
+  meetingDate: z.iso.date().optional(),
+  outcomes: z.string().max(10000).nullable().optional(),
+  attendeeIds: z.array(z.uuid()).max(50).optional(),
+});
+
+export const addActionItemSchema = meetingScope.extend({
+  // Matches the issue-title limit so one-click conversion never truncates.
+  label: z.string().trim().min(1).max(255),
+});
+
+export const createIssueFromActionItemSchema = meetingScope.extend({
+  actionItemId: z.uuid(),
+});
+
+export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
+export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
+export type AddActionItemInput = z.infer<typeof addActionItemSchema>;
+export type CreateIssueFromActionItemInput = z.infer<typeof createIssueFromActionItemSchema>;
