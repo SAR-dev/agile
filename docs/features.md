@@ -76,6 +76,10 @@ history, see the GitHub releases.
   (carried onto the created issue), be edited, deleted, and reordered
   (drag or move buttons). The creator or a project lead can archive a
   meeting (hidden from lists, calendar, feed and search) and restore it.
+  Lists are paged into upcoming/past with Load more; saves are
+  conflict-checked so a stale edit is refused instead of overwriting, and
+  the detail page warns when the agenda page could not follow a
+  rename/reschedule.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human
   accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).
