@@ -8,6 +8,7 @@ import { IssueKey, TypeDot } from "@/components/ui/issue-meta";
 import { Lozenge } from "@/components/ui/lozenge";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
+import { RICH } from "./highlight";
 import { useStory } from "./motion";
 import { BRAND_ENV_LINES } from "./run-commands";
 
@@ -18,12 +19,12 @@ const BAR = "h-2 rounded-full bg-border";
 function Split({
   id,
   muted,
-  points,
+  pointKeys,
   children,
 }: {
   id: "wiki" | "ai" | "security" | "brand" | "migrate" | "meetings" | "guardrails";
   muted?: boolean;
-  points: readonly string[];
+  pointKeys: readonly string[];
   children: React.ReactNode;
 }) {
   const t = useTranslations("landing");
@@ -37,10 +38,10 @@ function Split({
           </h2>
           <p className="text-base text-muted-foreground">{t(`${id}.description`)}</p>
           <ul className="mt-3 flex flex-col gap-2">
-            {points.map((point) => (
-              <li key={point} className="flex items-start gap-2 text-sm">
+            {pointKeys.map((key) => (
+              <li key={key} className="flex items-start gap-2 text-sm">
                 <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                {point}
+                <span>{t.rich(`${id}.points.${key}`, RICH)}</span>
               </li>
             ))}
           </ul>
@@ -67,11 +68,7 @@ export function Wiki() {
     </>
   );
   return (
-    <Split
-      id="wiki"
-      muted
-      points={[t("wiki.points.chips"), t("wiki.points.diagrams"), t("wiki.points.collaborate"), t("wiki.points.review")]}
-    >
+    <Split id="wiki" muted pointKeys={["chips", "diagrams", "collaborate", "review"]}>
       <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-3">
         <div className={cn(PANEL, "flex-row items-center gap-2 py-3", step === 1 && "border-primary")}>
           {issue}
@@ -118,7 +115,7 @@ export function Meetings() {
   const { ref, step } = useStory(3, 900);
   const fade = (visible: boolean) => cn("transition-opacity duration-300", !visible && "opacity-20");
   return (
-    <Split id="meetings" points={[t("meetings.points.agenda"), t("meetings.points.actions"), t("meetings.points.devLinks")]}>
+    <Split id="meetings" pointKeys={["agenda", "actions", "devLinks"]}>
       <div ref={ref} aria-hidden="true" className="flex min-w-0 flex-col gap-2">
         <div className={PANEL}>
           <div className="flex items-center gap-2">
@@ -185,11 +182,7 @@ export function Guardrails() {
   const { ref, step } = useStory(3, 900);
   const done = step >= 3;
   return (
-    <Split
-      id="guardrails"
-      muted
-      points={[t("guardrails.points.transitions"), t("guardrails.points.blocking"), t("guardrails.points.override")]}
-    >
+    <Split id="guardrails" muted pointKeys={["transitions", "blocking", "override"]}>
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <div className="flex items-center gap-2">
           <TypeDot type="story" />
@@ -240,7 +233,7 @@ export function Ai() {
   const inserted = step >= 6;
   const button = "flex h-7 w-fit items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors";
   return (
-    <Split id="ai" points={[t("ai.points.server"), t("ai.points.review"), t("ai.points.summary")]}>
+    <Split id="ai" pointKeys={["server", "review", "summary"]}>
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <span className="text-xs font-semibold">{t("ai.demo.description")}</span>
         <div className="flex flex-col gap-2 rounded-md border border-border p-3">
@@ -281,17 +274,7 @@ export function Security() {
   const t = useTranslations("landing");
   const { ref, step } = useStory(4, 600);
   return (
-    <Split
-      id="security"
-      muted
-      points={[
-        t("security.points.roles"),
-        t("security.points.signIn"),
-        t("security.points.sso"),
-        t("security.points.audit"),
-        t("security.points.virusScan"),
-      ]}
-    >
+    <Split id="security" muted pointKeys={["roles", "signIn", "sso", "audit", "virusScan"]}>
       <div ref={ref} aria-hidden="true" className={PANEL}>
         <div className="flex items-center gap-2">
           <IssueKey projectKey="ENG" number={1} />
@@ -329,11 +312,7 @@ export function Brand() {
   const { ref, step } = useStory(3, 700);
   const coloured = step >= 3;
   return (
-    <Split
-      id="brand"
-      muted
-      points={[t("brand.points.identity"), t("brand.points.colour"), t("brand.points.noRebuild"), t("brand.points.icons")]}
-    >
+    <Split id="brand" muted pointKeys={["identity", "colour", "noRebuild", "icons"]}>
       <div className="flex min-w-0 flex-col gap-3">
         <div ref={ref} aria-hidden="true" className={PANEL}>
           <div className="flex items-center gap-2">
@@ -395,7 +374,7 @@ const IMPORT_LINES = [
 export function Migrate() {
   const t = useTranslations("landing");
   return (
-    <Split id="migrate" muted points={[t("migrate.points.fresh"), t("migrate.points.dryRun"), t("migrate.points.import")]}>
+    <Split id="migrate" muted pointKeys={["fresh", "dryRun", "import"]}>
       <CommandBlock
         lines={IMPORT_LINES}
         label={t("migrate.commandLabel")}
