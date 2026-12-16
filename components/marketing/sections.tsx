@@ -29,6 +29,7 @@ import type * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CommandBlock } from "./command-block";
+import { RICH } from "./highlight";
 import {
   BaselinesChipGraphic,
   BoardGraphic,
@@ -237,7 +238,13 @@ export function Platform() {
             {PLATFORM_KEYS.map((key) => {
               const Icon = PLATFORM_ICONS[key];
               return (
-                <li key={key} className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm">
+                <li
+                  key={key}
+                  className={cn(
+                    "flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm",
+                    key === "integrations" && "sm:col-span-2",
+                  )}
+                >
                   <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
                   <span>{t(`platform.items.${key}`)}</span>
                 </li>
@@ -258,7 +265,7 @@ export function SelfHosting() {
       <Container className="grid gap-8 py-12 md:grid-cols-2 md:items-center md:gap-12 md:py-16">
         <div className="flex flex-col gap-6">
           <SectionHeading id="self-hosting-title" eyebrow={t("nav.selfHosting")} title={t("selfHosting.title")}>
-            {t("selfHosting.description")}
+            {t.rich("selfHosting.description", RICH)}
           </SectionHeading>
           <ul className="grid gap-2 sm:grid-cols-2">
             {SELF_HOSTING_KEYS.map((key) => {
@@ -288,7 +295,7 @@ export function RunLocally() {
     <section id="run-locally" aria-labelledby="run-locally-title" className="scroll-mt-4 border-b border-border">
       <Container className="flex flex-col gap-6 py-12 md:py-16">
         <SectionHeading id="run-locally-title" eyebrow={t("runLocally.eyebrow")} title={t("runLocally.title")}>
-          {t("runLocally.description")}
+          {t.rich("runLocally.description", RICH)}
         </SectionHeading>
         <div className="max-w-[720px]">
           <CommandBlock

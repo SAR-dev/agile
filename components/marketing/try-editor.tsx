@@ -4,6 +4,7 @@ import { Check, GitBranch, GitMerge, History, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { type EditorJson, EditorShell } from "@/components/wiki/editor-shell";
+import { RICH } from "./highlight";
 import { SectionHeading } from "./sections";
 
 const SAMPLE_IMAGE_URL = "/showcase/sample-upload.svg";
@@ -83,7 +84,7 @@ export function TryEditor() {
                 {t("gitWikiTitle")}
               </h3>
             </div>
-            <p className="text-sm text-muted-foreground">{t("gitWikiHint")}</p>
+            <p className="text-sm text-muted-foreground">{t.rich("gitWikiHint", RICH)}</p>
             <ul className="flex flex-col gap-2.5 text-sm">
               {[
                 { icon: GitMerge, text: t("gitWikiPointMerge") },

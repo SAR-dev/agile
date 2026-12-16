@@ -7,6 +7,7 @@ import { LanguageSwitcher } from "@/components/system/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Lozenge } from "@/components/ui/lozenge";
 import { BoardPreview } from "./hero-board";
+import { RICH } from "./highlight";
 import { Ai, Brand, Guardrails, Meetings, Migrate, Security, Wiki } from "./highlights";
 import { PauseButton } from "./motion";
 import { Container, Features, Glance, Plan, Platform, RunLocally, SelfHosting } from "./sections";
@@ -78,7 +79,7 @@ function Hero() {
           <h1 id="hero-title" className="text-[32px] leading-[1.15] font-semibold tracking-tight md:text-[48px]">
             {t("hero.title")}
           </h1>
-          <p className="text-lg text-muted-foreground md:text-xl">{t("hero.description")}</p>
+          <p className="text-lg text-muted-foreground md:text-xl">{t.rich("hero.description", RICH)}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button asChild>
               <Link href="#run-locally">{t("hero.primaryCta")}</Link>
