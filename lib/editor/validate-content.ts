@@ -47,6 +47,9 @@ const MAX_TEXT = 20000;
 const MAX_JSON_CHARS = 400_000;
 const MAX_ATTR_STRING = 2000;
 
+/** Longest title a collapsible section may carry. */
+export const MAX_COLLAPSIBLE_TITLE = 200;
+
 /** Every node type the shared editor can produce (StarterKit + task list + tables + image). */
 const BASE_NODE_TYPES = new Set([
   "doc",
@@ -71,6 +74,8 @@ const BASE_NODE_TYPES = new Set([
   "issue",
   "linkEmbed",
   "diagram",
+  "collapsible",
+  "video",
 ]);
 
 const MARK_TYPES = new Set(["bold", "italic", "code", "strike", "underline", "link"]);
@@ -163,6 +168,28 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
+  if (type === "collapsible") {
+    // Only the title is stored: whether a section is open is view state, never saved.
+    for (const key of Object.keys(attrs)) {
+      if (key !== "title") return `${label} contains an invalid collapsible section`;
+    }
+    const title = attrs.title;
+    if (title !== undefined && title !== null && (typeof title !== "string" || title.length > MAX_COLLAPSIBLE_TITLE)) {
+      return `${label} contains an invalid collapsible title`;
+    }
+    return null;
+  }
+  if (type === "video") {
+    // Like a diagram, a video is only ever a reference to an attachment.
+    for (const key of Object.keys(attrs)) {
+      if (key !== "attachmentId") return `${label} contains an invalid video`;
+    }
+    const attachmentId = attrs.attachmentId;
+    if (typeof attachmentId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(attachmentId)) {
+      return `${label} contains a video that is not an attachment`;
+    }
+    return null;
+  }
   if (type === "image") {
     const src = attrs.src;
     if (typeof src !== "string" || !ATTACHMENT_SRC.test(src)) return `${label} contains an image that is not an attachment`;
@@ -218,6 +245,7 @@ function checkNode(
   const type = value.type;
   if (typeof type !== "string" || !nodeTypes.has(type)) return `${label} contains an unsupported block (${String(type)})`;
   if (type === "diagram" && !isPlainObject(value.attrs)) return `${label} contains a diagram that is not an attachment`;
+  if (type === "video" && !isPlainObject(value.attrs)) return `${label} contains a video that is not an attachment`;
   if (value.attrs !== undefined) {
     if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;
     const problem = checkAttrs(label, type, value.attrs);

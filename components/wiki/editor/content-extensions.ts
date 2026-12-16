@@ -4,10 +4,12 @@ import { TableKit } from "@tiptap/extension-table";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import StarterKit from "@tiptap/starter-kit";
+import { CollapsibleNodeBase } from "./collapsible-node-base";
 import { DiagramNodeBase } from "./diagram-node-base";
 import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
 import { Panel } from "./panel";
+import { VideoNodeBase } from "./video-node-base";
 
 /**
  * Server-safe rendering extension list: the same nodes/marks the editor
@@ -26,4 +28,6 @@ export const contentExtensions: Extensions = [
   IssueNodeBase,
   LinkEmbedNodeBase,
   DiagramNodeBase,
+  VideoNodeBase,
+  CollapsibleNodeBase,
 ];

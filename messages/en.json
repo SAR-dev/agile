@@ -1407,7 +1407,20 @@
     "fullWidth": "Full width",
     "expandTree": "Show page tree",
     "collapseTree": "Hide page tree",
-    "issuePickerDescription": "Search issues to insert a link."
+    "issuePickerDescription": "Search issues to insert a link.",
+    "insertVideo": "Insert video",
+    "videoAria": "Video player",
+    "videoDownload": "Download video",
+    "videoRemove": "Remove video",
+    "videoUnsupported": "This video format can't be played in your browser. Download it to watch.",
+    "videoFailed": "The video could not be loaded. Download it to watch.",
+    "videoUploadFailed": "Could not upload the video.",
+    "insertCollapsible": "Collapsible section",
+    "collapsibleTitle": "Section title",
+    "collapsibleTitlePlaceholder": "Section title",
+    "collapsibleUntitled": "Untitled section",
+    "collapsibleExpand": "Expand section",
+    "collapsibleCollapse": "Collapse section"
   },
   "issues": {
     "fromMeeting": "From meeting: {title}",
@@ -3443,7 +3456,14 @@
       "annotateHint": "This opens the real editor tool. The annotated preview appears below and is not stored.",
       "annotateSampleAlt": "Sample screenshot",
       "annotateResult": "Annotated result (preview only)",
-      "annotateResultAlt": "Annotated preview"
+      "annotateResultAlt": "Annotated preview",
+      "richVideoCaption": "Video: native player with seek and full screen, plus a download link.",
+      "richVideoUnsupportedCaption": "Unsupported format: the player is replaced by a message and the download link.",
+      "richVideoFailedCaption": "Failed to load: the file is missing or unreachable, so the download link stays.",
+      "richCollapsibleCaption": "Collapsible sections: editable title, open while editing; the read-only copy starts closed.",
+      "collapsibleDemoTitle": "Rollout notes",
+      "collapsibleDemoBody": "Hidden until opened. A section holds text, code and images.",
+      "collapsibleDemoImageAlt": "Sample screenshot"
     },
     "issuePanel": {
       "linkCopied": "Link copied",

@@ -9,6 +9,7 @@ import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import type { EditorJson } from "@/lib/issues/description";
 import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
 import { editorExtensions } from "./extensions";
+import { isVideoFile, uploadAndInsertVideos } from "./video-node";
 
 export type UseWikiEditorOptions = {
   /** TipTap takes the stored document JSON directly — HTML round-trips lose marks. */
@@ -21,9 +22,9 @@ export type UseWikiEditorOptions = {
   /** Ctrl/Cmd+Enter. */
   onSave?: () => void;
   /**
-   * When provided, pasted or dropped image files are uploaded through this
-   * callback and inserted as inline images. Return the image URL, or null to
-   * skip the insertion.
+   * When provided, pasted or dropped image and video files are uploaded through
+   * this callback and inserted as inline images and video blocks. Return the
+   * attachment's download URL, or null to skip the insertion.
    */
   onUploadImage?: (file: File) => Promise<string | null>;
   /**
@@ -75,7 +76,7 @@ export function useWikiEditor({
         // by screen readers for the editable region (axe aria-input-field-name).
         attributes: { "aria-label": te("contentAria") },
         handlePaste: (_view, event) => {
-          if (takeImages(event.clipboardData?.files, event)) return true;
+          if (takeMedia(event.clipboardData?.files, event)) return true;
           const fetchEmbed = pasteUrlRef.current;
           const current = editorRef.current;
           if (!fetchEmbed || !current?.isEditable) return false;
@@ -97,7 +98,7 @@ export function useWikiEditor({
             .catch(() => insertText());
           return true;
         },
-        handleDrop: (_view, event) => takeImages(event.dataTransfer?.files, event),
+        handleDrop: (_view, event) => takeMedia(event.dataTransfer?.files, event),
         handleKeyDown: (_view, event) => {
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();
@@ -156,22 +157,29 @@ export function useWikiEditor({
   }, [editor]);
 
   /**
-   * Paste and drop of image files route through the uploader so the bytes are stored
-   * as an attachment, then inserted by its signed download URL.
+   * Paste and drop of image and video files route through the uploader so the bytes are
+   * stored as an attachment, then inserted by its signed download URL (images inline,
+   * videos as a player block).
    *
    * This lives in `editorProps`, not `editor.on("paste")`: `editorProps` is consulted
    * before any extension's handler, and returning `true` stops the rest — with a
    * listener on the event both the editor's own paste plugin and this handler ran, so
-   * one screenshot produced two identical uploads. Every image on the clipboard is
+   * one screenshot produced two identical uploads. Every file on the clipboard is
    * taken, not just the first.
    */
-  const takeImages = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
-    const images = Array.from(files ?? []).filter((file) => file.type.startsWith("image/"));
-    if (images.length === 0) return false;
+  const takeMedia = (files: FileList | null | undefined, event: ClipboardEvent | DragEvent): boolean => {
+    const media = Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || isVideoFile(file));
+    if (media.length === 0) return false;
     // Claim the event so the browser never also opens or inserts the file itself.
     event.preventDefault();
     void (async () => {
-      for (const file of images) {
+      for (const file of media) {
+        if (isVideoFile(file)) {
+          const current = editorRef.current;
+          const upload = uploadImageRef.current;
+          if (current && upload) await uploadAndInsertVideos(current, [file], upload, te("videoUploadFailed"));
+          continue;
+        }
         try {
           const url = await uploadImageRef.current?.(file);
           if (url) editorRef.current?.chain().focus().setImage({ src: url }).run();

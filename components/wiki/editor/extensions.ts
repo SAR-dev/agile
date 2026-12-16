@@ -6,10 +6,12 @@ import { TaskList } from "@tiptap/extension-task-list";
 import type { Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { CodeBlockNode } from "./code-block-node";
+import { CollapsibleNode } from "./collapsible-node";
 import { DiagramNode } from "./diagram-node";
 import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
 import { Panel } from "./panel";
+import { VideoNode } from "./video-node";
 
 /**
  * The single extension list for every TipTap surface (issue descriptions, the
@@ -31,6 +33,8 @@ export const contentExtensions: Extensions = [
   IssueNode,
   LinkEmbedNode,
   DiagramNode,
+  VideoNode,
+  CollapsibleNode,
 ];
 
 export const editorExtensions = (placeholder: string): Extensions => [...contentExtensions, Placeholder.configure({ placeholder })];

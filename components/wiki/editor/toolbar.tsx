@@ -44,6 +44,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { insertDiagramBlock } from "./diagram-node";
 import { setDiagramInsertLabel } from "./slash-menu";
 import { ToolButton, ToolSeparator } from "./tool-button";
+import { VideoInsertButton } from "./video-node";
 
 /** One insertable block, shared by the "+ Insert" menu, the `+` floating menu and `/` commands. */
 export type InsertCommand = {
@@ -373,6 +374,7 @@ export function WikiToolbar({
               event.target.value = "";
             }}
           />
+          <VideoInsertButton editor={editor} upload={onUploadImage} />
         </>
       ) : null}
 

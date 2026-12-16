@@ -2,7 +2,7 @@
 
 import { type Editor, EditorContent } from "@tiptap/react";
 import { FloatingMenu } from "@tiptap/react/menus";
-import { CircleDot, Info, ListTodo, Minus, Plus, SquareCode, Table2 } from "lucide-react";
+import { CircleDot, Info, ListCollapse, ListTodo, Minus, Plus, SquareCode, Table2, Video } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -10,11 +10,13 @@ import { ReadingColumn } from "@/components/wiki/reading-column";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
 import { cn } from "@/lib/utils";
 import { EditorBubbleMenu } from "./bubble-menu";
+import { insertCollapsible } from "./collapsible-node";
 import type { IssueChipData } from "./issue-node";
 import { createSlashSuggestion } from "./slash-menu";
 import { ToolButton } from "./tool-button";
 import { type InsertCommand, InsertDropdown, WikiToolbar } from "./toolbar";
 import { type UseWikiEditorOptions, useWikiEditor } from "./use-wiki-editor";
+import { pickAndInsertVideos } from "./video-node";
 
 export type PageEditorProps = {
   editable?: boolean;
@@ -76,6 +78,22 @@ export function PageEditor({
           .insertContent({ type: "panel", attrs: { kind: "info" }, content: [{ type: "paragraph" }] })
           .run(),
     },
+    {
+      id: "collapsible",
+      title: te("insertCollapsible"),
+      icon: ListCollapse,
+      run: (current) => insertCollapsible(current),
+    },
+    ...(onUploadImage
+      ? [
+          {
+            id: "video",
+            title: te("insertVideo"),
+            icon: Video,
+            run: (current: Editor) => pickAndInsertVideos(current, onUploadImage, te("videoUploadFailed")),
+          },
+        ]
+      : []),
     {
       id: "table",
       title: te("insertTable"),

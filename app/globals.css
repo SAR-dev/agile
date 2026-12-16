@@ -711,3 +711,16 @@
 .wiki-prose :is(.hljs-comment, .hljs-quote) { color: var(--muted-foreground); font-style: italic; }
 .wiki-prose :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type) { color: var(--primary); }
 .wiki-prose :is(.hljs-string, .hljs-number, .hljs-attr, .hljs-built_in, .hljs-title) { font-weight: 600; }
+
+/* Collapsible sections and video blocks (shared editor and published wiki). */
+.wiki-prose .wiki-collapsible { margin: 0.75rem 0; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--card); }
+.wiki-prose .wiki-collapsible > summary,
+.wiki-prose .wiki-collapsible-head { padding: 0.5rem 0.75rem; font-weight: 600; }
+.wiki-prose .wiki-collapsible > summary { cursor: pointer; }
+.wiki-prose .wiki-collapsible-body { padding: 0.25rem 0.75rem 0.5rem; border-top: 1px solid var(--border); overflow-x: auto; }
+.wiki-prose .wiki-video { margin: 0.75rem 0; }
+.wiki-prose .wiki-video-player { display: block; width: 100%; max-height: 24rem; border-radius: 0.5rem; background: #000; }
+.wiki-prose .wiki-video > a { display: inline-block; margin-top: 0.25rem; font-size: 0.875rem; }
+
+/* Vidstack player: follow the app's brand color and corner radius. */
+[data-slot="video-player"] { --media-brand: var(--primary); --media-focus-ring-color: var(--primary); --media-border-radius: 0; }

@@ -16,12 +16,17 @@ export function fileKind(mimeType: string): "image" | "document" | "archive" {
   return "document";
 }
 
+/** Container formats browsers play natively; none of them can carry script. */
+const INLINE_VIDEO_MIME_TYPES = new Set(["video/mp4", "video/webm", "video/ogg", "video/quicktime"]);
+
 /**
- * Only raster images may be served `inline`. SVG (and anything else XML-based that
- * answers as `image/*`) can carry script, and a download response cannot execute it,
- * so it is always sent as an attachment.
+ * Only raster images and the common playable video containers may be served `inline`.
+ * SVG (and anything else XML-based that answers as `image/*`) can carry script, and a
+ * download response cannot execute it, so it is always sent as an attachment. Other
+ * video types (AVI, MKV, …) stay attachments: the player falls back to a download link.
  */
 export function isInlineSafe(mimeType: string): boolean {
+  if (INLINE_VIDEO_MIME_TYPES.has(mimeType)) return true;
   if (!mimeType.startsWith("image/")) return false;
   return mimeType !== "image/svg+xml" && !mimeType.endsWith("+svg");
 }

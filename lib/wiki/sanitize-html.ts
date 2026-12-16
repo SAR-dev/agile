@@ -38,6 +38,8 @@ const ALLOWED_TAGS = new Set([
   "img",
   "input",
   "div",
+  "details",
+  "summary",
 ]);
 
 const ALLOWED_ATTRS: Record<string, string[]> = {
@@ -51,6 +53,17 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   div: ["data-panel", "class"],
   code: ["class"],
 };
+
+/** Video players only ever point at an attachment download of this site. */
+const ATTACHMENT_DOWNLOAD_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
+const ATTACHMENT_ID = /^[0-9a-fA-F-]{36}$/;
+
+/** Removes every attribute except the listed ones. */
+function keepOnlyAttributes(element: Element, allowed: readonly string[]): void {
+  for (const attr of Array.from(element.attributes)) {
+    if (!allowed.includes(attr.name.toLowerCase())) element.removeAttribute(attr.name);
+  }
+}
 
 /** http(s), mailto, or same-site relative references only. */
 const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
@@ -83,6 +96,25 @@ function sanitizeElement(element: Element, document: Document): void {
         const name = attr.name.toLowerCase();
         if (!["class", "data-link-embed", "data-url"].includes(name)) element.removeAttribute(attr.name);
       }
+      sanitizeElementChildren(element, document);
+      return;
+    }
+    if (element.hasAttribute("data-video")) {
+      // Video blocks: keep only a well-formed attachment id and force the class;
+      // the player and download link inside go through the generic rules below.
+      if (!ATTACHMENT_ID.test(element.getAttribute("data-attachment-id") ?? "")) {
+        sanitizeElementChildren(element, document);
+        element.replaceWith(...Array.from(element.childNodes));
+        return;
+      }
+      element.setAttribute("class", "wiki-video");
+      keepOnlyAttributes(element, ["class", "data-video", "data-attachment-id"]);
+      sanitizeElementChildren(element, document);
+      return;
+    }
+    if (element.parentElement?.tagName.toLowerCase() === "details" && element.getAttribute("class") === "wiki-collapsible-body") {
+      // The body of a collapsible section, the only other div allowed.
+      keepOnlyAttributes(element, ["class"]);
       sanitizeElementChildren(element, document);
       return;
     }
@@ -133,6 +165,32 @@ function sanitizeElement(element: Element, document: Document): void {
       if (!allowed) element.removeAttribute(attr.name);
     }
     sanitizeElementChildren(element, document);
+    return;
+  }
+  if (tag === "details") {
+    // Collapsible sections only. `open` is dropped on purpose: they read closed.
+    if (!element.hasAttribute("data-collapsible")) {
+      sanitizeElementChildren(element, document);
+      element.replaceWith(...Array.from(element.childNodes));
+      return;
+    }
+    element.setAttribute("class", "wiki-collapsible");
+    keepOnlyAttributes(element, ["class", "data-collapsible"]);
+    sanitizeElementChildren(element, document);
+    return;
+  }
+  if (tag === "video") {
+    // A bare player with native controls, pointed at an attachment and nothing else.
+    if (!ATTACHMENT_DOWNLOAD_SRC.test(element.getAttribute("src") ?? "")) {
+      element.remove();
+      return;
+    }
+    keepOnlyAttributes(element, ["src"]);
+    element.setAttribute("controls", "");
+    element.setAttribute("preload", "metadata");
+    element.setAttribute("playsinline", "");
+    element.setAttribute("class", "wiki-video-player");
+    element.replaceChildren();
     return;
   }
   // The only class kept on code is its highlight language.

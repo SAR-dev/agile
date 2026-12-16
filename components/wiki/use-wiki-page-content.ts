@@ -98,6 +98,8 @@ export function useWikiPageContent(issueLookup: ReadonlyMap<string, { title: str
     const root = contentRef.current;
     if (!root || !html) return;
     decorateCodeBlocks(root, { copy: te("copyCode"), invalid: te("mermaidInvalid"), onCopyError: () => toast.error(copyFailedLabel) });
+    // The server renders the video download link in English; relabel it for the reader.
+    for (const link of root.querySelectorAll(".wiki-video > a")) link.textContent = te("videoDownload");
   }, [html, te, copyFailedLabel]);
 
   // Refresh issue chips from the page's related-issue data so titles/statuses stay

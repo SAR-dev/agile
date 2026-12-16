@@ -1407,7 +1407,20 @@
     "fullWidth": "全幅表示",
     "expandTree": "ページ一覧を表示",
     "collapseTree": "ページ一覧を隠す",
-    "issuePickerDescription": "課題を検索してリンクを挿入します。"
+    "issuePickerDescription": "課題を検索してリンクを挿入します。",
+    "insertVideo": "動画を挿入",
+    "videoAria": "動画プレーヤー",
+    "videoDownload": "動画をダウンロード",
+    "videoRemove": "動画を削除",
+    "videoUnsupported": "この形式の動画はお使いのブラウザでは再生できません。ダウンロードして視聴してください。",
+    "videoFailed": "動画を読み込めませんでした。ダウンロードして視聴してください。",
+    "videoUploadFailed": "動画をアップロードできませんでした。",
+    "insertCollapsible": "折りたたみセクション",
+    "collapsibleTitle": "セクションのタイトル",
+    "collapsibleTitlePlaceholder": "セクションのタイトル",
+    "collapsibleUntitled": "無題のセクション",
+    "collapsibleExpand": "セクションを展開",
+    "collapsibleCollapse": "セクションを折りたたむ"
   },
   "issues": {
     "fromMeeting": "会議から作成: {title}",
@@ -3443,7 +3456,14 @@
       "annotateHint": "実際のエディターツールが開きます。注釈結果のプレビューは下に表示され、保存はされません。",
       "annotateSampleAlt": "サンプルのスクリーンショット",
       "annotateResult": "注釈結果（プレビューのみ）",
-      "annotateResultAlt": "注釈済みプレビュー"
+      "annotateResultAlt": "注釈済みプレビュー",
+      "richVideoCaption": "動画: シークと全画面に対応した標準プレーヤーとダウンロードリンク。",
+      "richVideoUnsupportedCaption": "非対応の形式: プレーヤーの代わりにメッセージとダウンロードリンクを表示します。",
+      "richVideoFailedCaption": "読み込み失敗: ファイルが無い、または取得できない場合もダウンロードリンクは残ります。",
+      "richCollapsibleCaption": "折りたたみセクション: タイトルを編集でき、編集中は開いた状態、読み取り専用では閉じた状態で始まります。",
+      "collapsibleDemoTitle": "ロールアウトのメモ",
+      "collapsibleDemoBody": "開くまで非表示です。セクションにはテキスト、コード、画像を入れられます。",
+      "collapsibleDemoImageAlt": "サンプルのスクリーンショット"
     },
     "issuePanel": {
       "linkCopied": "リンクをコピーしました",

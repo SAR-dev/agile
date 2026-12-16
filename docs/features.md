@@ -47,7 +47,11 @@ history, see the GitHub releases.
   Mermaid diagrams rendered from source (a syntax error is shown instead of a
   broken diagram), and screenshot annotation on images (arrows, boxes, text,
   blur, crop, with undo before saving; blur and crop are burned into the saved
-  image and the unredacted original is deleted).
+  image and the unredacted original is deleted), video blocks (drop, paste or
+  pick a video file: it uploads as an attachment and plays in place in a Vidstack
+  player (seek, volume, speed, picture-in-picture, full screen), with a download link when the browser cannot play it), and
+  collapsible sections (editable title, closed by default when reading, holding
+  text, code and images). Videos count against the workspace storage quota.
 - **Workflow rules and enforced blocking** — per-type status transition
   matrices with required-field validators (workspace settings); moving to a
   Done-category status is refused while blockers are open, with a lead-only

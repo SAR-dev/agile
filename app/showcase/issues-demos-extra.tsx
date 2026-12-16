@@ -11,6 +11,7 @@ import { CommentComposer } from "@/components/issues/comment-composer";
 import { type CommentData, CommentItem } from "@/components/issues/comment-item";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { MentionPopover } from "@/components/issues/mention-popover";
+import { VideoBlock } from "@/components/issues/video-block";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { EventLog } from "@/components/ui/event-log";
@@ -289,6 +290,33 @@ function ImageAnnotatorDemo() {
   );
 }
 
+const DEMO_VIDEO_URL = "/showcase/sample-video.webm";
+
+/** Video block states: a working file, a format the browser cannot play, and a file that fails to load. */
+function VideoStatesDemo() {
+  const t = useTranslations("showcase.issuesExtra");
+  const cases = [
+    { key: "ok", caption: t("richVideoCaption"), src: DEMO_VIDEO_URL, mimeType: "video/webm" },
+    { key: "unsupported", caption: t("richVideoUnsupportedCaption"), src: "/showcase/sample-video.avi", mimeType: "video/x-msvideo" },
+    { key: "failed", caption: t("richVideoFailedCaption"), src: "/showcase/missing-video.mp4", mimeType: "video/mp4" },
+  ];
+  return (
+    <>
+      {cases.map((item) => (
+        <div key={item.key} className="flex flex-col gap-2" data-demo-video={item.key}>
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{item.caption}</p>
+          <VideoBlock src={item.src} downloadUrl={item.src} mimeType={item.mimeType} className="max-w-md" />
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** One section with a title, text, code and an image, to show what a collapsible holds. */
+function collapsibleDemoHtml(title: string, body: string, imageAlt: string): string {
+  return `<details class="wiki-collapsible" data-collapsible><summary>${title}</summary><div class="wiki-collapsible-body"><p>${body}</p><pre><code class="language-typescript">${CODE_SAMPLE}</code></pre><p><img src="${ANNOTATE_IMAGE_URL}" alt="${imageAlt}"></p></div></details>`;
+}
+
 /** Remaining issue demos: discussion, history and attachments. */
 export function IssuesShowcaseExtra() {
   const t = useTranslations("showcase.issuesExtra");
@@ -445,6 +473,18 @@ export function IssuesShowcaseExtra() {
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richAnnotateCaption")}</p>
             <ImageAnnotatorDemo />
+          </div>
+          <VideoStatesDemo />
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("richCollapsibleCaption")}</p>
+            <EditorShell
+              content={collapsibleDemoHtml(t("collapsibleDemoTitle"), t("collapsibleDemoBody"), t("collapsibleDemoImageAlt"))}
+              onChange={() => undefined}
+            />
+            <EditorShell
+              editable={false}
+              content={collapsibleDemoHtml(t("collapsibleDemoTitle"), t("collapsibleDemoBody"), t("collapsibleDemoImageAlt"))}
+            />
           </div>
         </div>
       </Section>

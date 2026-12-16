@@ -3,7 +3,7 @@
  * Client-safe (no server imports) — used to feed the version diff viewer.
  */
 
-type JsonNode = { type?: string; text?: string; content?: JsonNode[] };
+type JsonNode = { type?: string; attrs?: Record<string, unknown>; text?: string; content?: JsonNode[] };
 
 function inlineText(node: JsonNode): string {
   if (typeof node.text === "string") return node.text;
@@ -25,6 +25,13 @@ function renderBlock(node: JsonNode, lines: string[]): void {
     case "taskItem":
       lines.push(`- ${inlineText(node)}`);
       return;
+    case "collapsible": {
+      // The title is an attribute, not a text node; keep it searchable and diffable.
+      const title = node.attrs?.title;
+      if (typeof title === "string" && title.trim() !== "") lines.push(title.trim());
+      for (const child of node.content ?? []) renderBlock(child, lines);
+      return;
+    }
     case "table":
       for (const row of node.content ?? []) {
         lines.push((row.content ?? []).map((cell) => inlineText(cell)).join(" | "));

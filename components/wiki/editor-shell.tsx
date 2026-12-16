@@ -10,6 +10,7 @@ import {
   Italic,
   Link2,
   List,
+  ListCollapse,
   ListOrdered,
   ListTodo,
   Sparkles,
@@ -26,10 +27,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { EditorBubbleMenu } from "@/components/wiki/editor/bubble-menu";
+import { insertCollapsible } from "@/components/wiki/editor/collapsible-node";
 import { insertDiagramBlock } from "@/components/wiki/editor/diagram-node";
 import { setDiagramInsertLabel } from "@/components/wiki/editor/slash-menu";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
+import { VideoInsertButton } from "@/components/wiki/editor/video-node";
 import type { EditorJson } from "@/lib/issues/description";
 import { cn } from "@/lib/utils";
 
@@ -165,6 +168,9 @@ export function EditorShell({
           >
             <SquareCode className="size-4" />
           </ToolButton>
+          <ToolButton label={te("insertCollapsible")} onClick={() => insertCollapsible(editor)}>
+            <ListCollapse className="size-4" />
+          </ToolButton>
           <ToolButton label={te("addLink")} active={editor.isActive("link")} onClick={() => setShowLink((open) => !open)}>
             <Link2 className="size-4" />
           </ToolButton>
@@ -203,6 +209,7 @@ export function EditorShell({
               })();
             }}
           />
+          {onUploadImage ? <VideoInsertButton editor={editor} upload={onUploadImage} /> : null}
           {ai?.enabled ? (
             <>
               <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />

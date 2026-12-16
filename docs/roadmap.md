@@ -22,8 +22,8 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 | ✅ Code highlighting | P1       | S      | Language picker with plain-text fallback, copy button, horizontal scroll for long lines (TipTap code block with `lowlight`). |
 | ✅ Screenshot annotation | P1       | L      | Arrows, boxes, text, crop and blur on a pasted or attached image, with undo before saving. |
 | ✅ Mermaid diagrams | P1       | M      | Flowchart, sequence, state and entity diagrams; source editor with live preview and clear syntax errors.                     |
-| Video attachments     | P2       | M      | Drag-and-drop upload and in-ticket player with seek and full screen; download link for unsupported formats.                  |
-| Collapsible sections  | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
+| 🟡 Video attachments  | P2       | M      | Drag-and-drop upload and in-ticket player with seek and full screen; download link for unsupported formats.                  |
+| ✅ Collapsible sections | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
 | Figma embed           | P2       | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
 | Excalidraw            | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
 | Screen recording      | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |
@@ -31,6 +31,7 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 - Every new editor block passes the content validator and sanitizer.
 - Check the content security policy before adding external frames.
 - Video and recordings count against the workspace storage quota.
+- Video plays in issue descriptions and wiki pages. Videos added only to an issue's attachment list, or to a comment, still download rather than play. Files over the per-file upload limit (25 MB by default, set per context by an admin) are refused, so larger videos need that limit raised.
 - Blur is written into the saved image, and the unblurred original is not kept.
 - Math formulas and PlantUML may follow if teams ask.
 
@@ -89,7 +90,7 @@ Semantic search phase 2 (vector embeddings) needs no UI.
 
 **Richer tickets** — `issues-demos-extra.tsx`
 
-- `VideoAttachment`, `CollapsibleSection`, `FigmaEmbed`: including unsupported and failed-load states.
+- `FigmaEmbed`: including unsupported and failed-load states.
 - `SketchBlock`, `ScreenRecorder`: including the unsupported-browser state.
 
 **Analytics** — `shared-ui-demos-extra.tsx`
