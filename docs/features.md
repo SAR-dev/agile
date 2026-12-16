@@ -40,6 +40,9 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   uploads to S3-compatible storage; permission-gated short-lived download URLs.
 - **Links** — related-issue links, plus dev links to pull requests/branches
   from GitHub, GitLab, Gitea or Forgejo (external title/state sync).
+- **Diagrams** — draw.io embed editor in wiki pages and issue descriptions
+  (when `DIAGRAMS_URL` is configured); diagrams are stored as SVG
+  attachments with embedded XML and edited in place.
 - **Workflow rules and enforced blocking** — per-type status transition
   matrices with required-field validators (workspace settings); moving to a
   Done-category status is refused while blockers are open, with a lead-only
@@ -58,7 +61,9 @@ history, see the appendix in [`roadmap.md`](roadmap.md) and the GitHub releases.
   of unfinished work; sprint history is preserved for reporting.
 - **Sprint report** — burndown chart, scope changes, CSV export.
 - **Epics page** — epic progress across child issues.
-- **Roadmap** — release bars on a timeline with a today marker, plus epic child progress.
+- **Roadmap** — interactive Gantt timeline over releases, epics and dated
+  issues (start dates, dependency arrows, drag/resize to reschedule with
+  successor shifting), plus epic child progress.
 - **Baselines** — snapshots of filtered issue sets with added/removed/changed diffs.
 - **Triage queue** — API/integration-created issues wait here until a human
   accepts, declines (archive), merges as a duplicate, or snoozes them (FIFO).
