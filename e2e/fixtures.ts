@@ -220,6 +220,18 @@ export async function assignIssue(key: string, email: string): Promise<void> {
   });
 }
 
+/** Set (or clear, with nulls) an issue's start/due dates directly (calendar seeding). */
+export async function setIssueDates(key: string, startDate: string | null, dueDate: string | null): Promise<void> {
+  await withDb(async (client) => {
+    const [projectKey, number] = key.split("-");
+    await client.query(
+      `update issues i set start_date = $3, due_date = $4
+       where i.project_id = (select id from projects where key = $1) and i.number = $2`,
+      [projectKey, Number(number), startDate, dueDate],
+    );
+  });
+}
+
 /** Page ids are uuids in URLs; capture the one a create flow just published. */
 export function pageIdFromUrl(url: string): string {
   const match = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(url);

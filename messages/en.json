@@ -101,6 +101,7 @@
     "statuses": "Statuses",
     "types": "Issue types",
     "roadmap": "Roadmap",
+    "calendar": "Calendar",
     "dashboard": "Dashboard",
     "tokens": "API tokens",
     "webhooks": "Webhooks",
@@ -2471,6 +2472,11 @@
     "empty": "No epics yet. Add an epic to group related issues.",
     "childrenDone": "{done}/{total} children done",
     "createEpic": "Create epic"
+  },
+  "calendarView": {
+    "hint": "Issues by start and due date. Undated issues are not shown.",
+    "filterAll": "All",
+    "filterLabel": "Filter by status"
   },
   "roadmap": {
     "title": "Roadmap",

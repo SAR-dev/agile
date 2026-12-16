@@ -101,6 +101,7 @@
     "statuses": "ステータス",
     "types": "課題タイプ",
     "roadmap": "ロードマップ",
+    "calendar": "カレンダー",
     "dashboard": "ダッシュボード",
     "tokens": "APIトークン",
     "webhooks": "Webhook",
@@ -2471,6 +2472,11 @@
     "empty": "エピックはまだありません。エピックを追加して関連する課題をまとめましょう。",
     "childrenDone": "子課題 {done}/{total}完了",
     "createEpic": "エピックを作成"
+  },
+  "calendarView": {
+    "hint": "開始日と期日で表示します。日付のない課題は表示されません。",
+    "filterAll": "すべて",
+    "filterLabel": "ステータスで絞り込み"
   },
   "roadmap": {
     "title": "ロードマップ",

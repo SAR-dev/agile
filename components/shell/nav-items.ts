@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bell,
   Building2,
+  CalendarDays,
   CircleDot,
   Columns3,
   FileText,
@@ -74,6 +75,7 @@ export const PROJECT_SECTIONS: readonly FrameSection[] = [
   "sprints",
   "sprint-report",
   "roadmap",
+  "calendar",
   "baselines",
   "project-settings",
   "issue",
@@ -189,6 +191,7 @@ export function sidebarFor({ t, workspace, section, projectKey, spaceKey, accoun
           active: section === "sprints" || section === "sprint-report",
         },
         { id: "roadmap", label: t("roadmap"), href: `${project}/roadmap`, icon: Route, active: section === "roadmap" },
+        { id: "calendar", label: t("calendar"), href: `${project}/calendar`, icon: CalendarDays, active: section === "calendar" },
         { id: "baselines", label: t("baselines"), href: `${project}/baselines`, icon: GitCompareArrows, active: section === "baselines" },
         {
           id: "project-settings",
