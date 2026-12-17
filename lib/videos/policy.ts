@@ -1,67 +1,28 @@
 import { eq } from "drizzle-orm";
-import { z } from "zod";
 import { db } from "@/db/index";
 import { instanceSettings } from "@/db/schema/settings";
 import { logger } from "@/lib/logger";
+import {
+  type ContextVideoPolicy,
+  DEFAULT_VIDEO_POLICY,
+  DEFAULT_VIDEO_SETTINGS,
+  VIDEO_PROCESSING_KEY,
+  type VideoContext,
+  type VideoProcessingSettings,
+  videoProcessingSettingsSchema,
+} from "./context";
 
 /**
  * Per-context video processing policies, stored instance-wide as the
  * `video_processing` settings row and edited by system admins on their own
  * page (separate from image processing). Every context defaults to `off`, so
  * uploads are unchanged until an admin opts a context in.
+ *
+ * The schemas, types and defaults live in `./context` (client-safe); this
+ * module adds the database-backed readers and re-exports them so existing
+ * server imports keep working.
  */
-export const VIDEO_PROCESSING_KEY = "video_processing";
-
-export const VIDEO_CONTEXTS = ["issue", "comment", "wiki"] as const;
-export type VideoContext = (typeof VIDEO_CONTEXTS)[number];
-export const videoContextSchema = z.enum(VIDEO_CONTEXTS);
-
-export function isVideoContext(value: string | null | undefined): value is VideoContext {
-  return value !== null && value !== undefined && (VIDEO_CONTEXTS as readonly string[]).includes(value);
-}
-
-export const videoPresetSchema = z.enum(["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"]);
-
-export const contextVideoPolicySchema = z.object({
-  /** Where processing runs. Only `server` is implemented; `off` stores the file as uploaded. */
-  runAt: z.enum(["off", "server"]).default("off"),
-  /** Resize cap in pixels; 0 or null means no limit on that axis. Never upscales. */
-  maxWidth: z.number().int().min(0).max(7680).nullable().default(null),
-  maxHeight: z.number().int().min(0).max(4320).nullable().default(null),
-  /** H.264 quality (CRF): lower is better quality and larger files. */
-  crf: z.number().int().min(16).max(40).default(28),
-  /** Encoder speed: slower presets compress better for the same quality. */
-  preset: videoPresetSchema.default("veryfast"),
-  /** Audio bitrate in kbps; 0 removes the audio track. */
-  audioBitrateKbps: z.number().int().min(0).max(320).default(96),
-  /** Skip files smaller than this many bytes. */
-  minSizeBytes: z
-    .number()
-    .int()
-    .min(0)
-    .max(1024 * 1024 * 1024)
-    .default(0),
-  /** Keep the compressed result only when it is smaller than the original. */
-  keepIfSmaller: z.boolean().default(true),
-});
-export type ContextVideoPolicy = z.infer<typeof contextVideoPolicySchema>;
-
-const contextsSchema = z.object({
-  issue: contextVideoPolicySchema.prefault({}),
-  comment: contextVideoPolicySchema.prefault({}),
-  wiki: contextVideoPolicySchema.prefault({}),
-});
-
-export const videoProcessingSettingsSchema = z.object({
-  contexts: contextsSchema.prefault({}),
-});
-export type VideoProcessingSettings = z.infer<typeof videoProcessingSettingsSchema>;
-
-/** Admin write schema; the read schema tolerates stored values, writes are validated first. */
-export const videoSettingsWriteSchema = videoProcessingSettingsSchema;
-
-export const DEFAULT_VIDEO_POLICY: ContextVideoPolicy = contextVideoPolicySchema.parse({});
-export const DEFAULT_VIDEO_SETTINGS: VideoProcessingSettings = videoProcessingSettingsSchema.parse({});
+export * from "./context";
 
 const CACHE_TTL_MS = 30_000;
 let cache: { settings: VideoProcessingSettings; expiresAt: number } | null = null;
