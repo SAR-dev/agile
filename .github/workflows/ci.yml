@@ -327,6 +327,8 @@ jobs:
       SMTP_PORT: "11025"
       MAILPIT_URL: http://127.0.0.1:11125
       AI_ALLOW_PRIVATE_NETWORK: "1"
+      # The wiki link-embed spec serves its Open Graph page on loopback.
+      LINK_EMBED_ALLOW_PRIVATE_NETWORK: "1"
       AI_ENC_KEY: "ci-only-ai-encryption-key-0123456789abcdef"
       # Production refuses to start with development-default secrets, so the
       # CI app/worker get throwaway values (never used outside this job).
@@ -467,6 +469,8 @@ jobs:
       SMTP_PORT: "11025"
       MAILPIT_URL: http://127.0.0.1:11125
       AI_ALLOW_PRIVATE_NETWORK: "1"
+      # The wiki link-embed spec serves its Open Graph page on loopback.
+      LINK_EMBED_ALLOW_PRIVATE_NETWORK: "1"
       AI_ENC_KEY: "ci-only-ai-encryption-key-0123456789abcdef"
       AUTH_SECRET: "ci-only-auth-secret-0123456789abcdef"
       TOTP_ENC_KEY: "ci-only-totp-encryption-key-0123456789"
