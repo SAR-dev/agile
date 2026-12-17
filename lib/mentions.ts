@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/index";
 import { spaceMembers } from "@/db/schema/wiki";
+import { logger } from "@/lib/logger";
 import { notifyUser } from "@/lib/notifications/bus";
 import { can, type SpaceAccess } from "@/lib/permissions/can";
 import { loadCtxForUser } from "@/lib/permissions/ctx";
@@ -45,16 +46,21 @@ export async function notifyIssueMentions(input: {
 }): Promise<void> {
   for (const userId of newlyMentionedUserIds(input.oldContent, input.newContent)) {
     if (userId === input.actorId) continue;
-    const userCtx = await loadCtxForUser(userId).catch(() => null);
-    if (!userCtx || !can(userCtx, "issue:view", { workspaceId: input.workspaceId, projectId: input.projectId })) continue;
-    await notifyUser({
-      userId,
-      workspaceId: input.workspaceId,
-      actorId: input.actorId,
-      type: "mentioned",
-      issueId: input.issueId,
-      payload: { key: input.issueKey, title: input.issueTitle },
-    });
+    // Best-effort: this runs after the save committed, so one failure must not undo it.
+    try {
+      const userCtx = await loadCtxForUser(userId).catch(() => null);
+      if (!userCtx || !can(userCtx, "issue:view", { workspaceId: input.workspaceId, projectId: input.projectId })) continue;
+      await notifyUser({
+        userId,
+        workspaceId: input.workspaceId,
+        actorId: input.actorId,
+        type: "mentioned",
+        issueId: input.issueId,
+        payload: { key: input.issueKey, title: input.issueTitle },
+      });
+    } catch (error) {
+      logger.warn({ err: error, userId, issueId: input.issueId }, "mention notification failed");
+    }
   }
 }
 
@@ -74,24 +80,29 @@ export async function notifyPageMentions(input: {
   const notified: string[] = [];
   for (const userId of newlyMentionedUserIds(input.oldContent, input.newContent)) {
     if (userId === input.actorId) continue;
-    const userCtx = await loadCtxForUser(userId).catch(() => null);
-    if (!userCtx) continue;
-    const [member] = await db
-      .select({ access: spaceMembers.access })
-      .from(spaceMembers)
-      .where(and(eq(spaceMembers.spaceId, input.page.spaceId), eq(spaceMembers.userId, userId)))
-      .limit(1);
-    const access = await resolvePageAccess(userCtx, input.workspaceId, input.space, member?.access ?? null, input.page);
-    if (!can(userCtx, "page:view", { workspaceId: input.workspaceId, pageAccess: access })) continue;
-    await notifyUser({
-      userId,
-      workspaceId: input.workspaceId,
-      actorId: input.actorId,
-      type: "mentioned",
-      pageId: input.page.id,
-      payload: { pageTitle: input.page.title },
-    });
-    notified.push(userId);
+    // Best-effort: this runs after the publish committed, so one failure must not undo it.
+    try {
+      const userCtx = await loadCtxForUser(userId).catch(() => null);
+      if (!userCtx) continue;
+      const [member] = await db
+        .select({ access: spaceMembers.access })
+        .from(spaceMembers)
+        .where(and(eq(spaceMembers.spaceId, input.page.spaceId), eq(spaceMembers.userId, userId)))
+        .limit(1);
+      const access = await resolvePageAccess(userCtx, input.workspaceId, input.space, member?.access ?? null, input.page);
+      if (!can(userCtx, "page:view", { workspaceId: input.workspaceId, pageAccess: access })) continue;
+      await notifyUser({
+        userId,
+        workspaceId: input.workspaceId,
+        actorId: input.actorId,
+        type: "mentioned",
+        pageId: input.page.id,
+        payload: { pageTitle: input.page.title },
+      });
+      notified.push(userId);
+    } catch (error) {
+      logger.warn({ err: error, userId, pageId: input.page.id }, "mention notification failed");
+    }
   }
   return notified;
 }
