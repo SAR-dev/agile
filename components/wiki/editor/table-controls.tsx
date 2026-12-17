@@ -41,14 +41,7 @@ export function TableControls({ editor }: { editor: Editor }) {
     Array.from({ length: firstRow?.childCount ?? 0 }).every((_, index) => firstRow?.child(index).type.name === "tableHeader");
   // Grid dimensions, not cell counts: merged cells and spans make the first row misleading.
   const tableMap = table ? TableMap.get(table) : null;
-  const tableStart = (() => {
-    const { $from } = editor.state.selection;
-    for (let depth = $from.depth; depth > 0; depth -= 1) {
-      if ($from.node(depth).type.name === "table") return $from.before(depth);
-    }
-    return null;
-  })();
-  const selectionRect = tableStart === null ? null : selectedRect(editor.state, tableStart);
+  const selectionRect = table ? selectedRect(editor.state) : null;
   const oneRow = selectionRect !== null && tableMap !== null && selectionRect.bottom - selectionRect.top >= tableMap.height;
   const oneColumn =
     selectionRect !== null && tableMap !== null && selectionRect.right - selectionRect.left >= tableMap.width;
