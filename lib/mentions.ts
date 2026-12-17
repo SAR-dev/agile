@@ -60,7 +60,8 @@ export async function notifyIssueMentions(input: {
 
 /**
  * Notifies people newly mentioned in a wiki page version, if they can view
- * the page (space access refined by any page restriction).
+ * the page (space access refined by any page restriction). Returns who was
+ * notified, so the watcher fan-out can skip them.
  */
 export async function notifyPageMentions(input: {
   actorId: string;
