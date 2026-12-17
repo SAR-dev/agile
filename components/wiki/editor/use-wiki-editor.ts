@@ -90,7 +90,8 @@ export function useWikiEditor({
           const insertText = () => current.chain().focus().deleteRange({ from, to }).insertContent(text).run();
           void fetchEmbed(text)
             .then((embed) => {
-              if (embed) {
+              // A post-redirect URL can outgrow the validator's cap; fall back to plain text then.
+              if (embed && embed.url.length <= 2048) {
                 current.chain().focus().deleteRange({ from, to }).insertContent({ type: "linkEmbed", attrs: embed }).run();
               } else {
                 // Documented fallback: paste the raw URL as text.

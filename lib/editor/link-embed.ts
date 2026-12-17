@@ -155,7 +155,10 @@ export function parseLinkEmbedHtml(html: string, finalUrl: string): LinkEmbedDat
   if (rawImage) {
     try {
       const resolved = new URL(rawImage, finalUrl);
-      if (resolved.protocol === "http:" || resolved.protocol === "https:") image = resolved.toString();
+      // The stored image must satisfy the same cap the validator enforces.
+      if ((resolved.protocol === "http:" || resolved.protocol === "https:") && resolved.toString().length <= 2048) {
+        image = resolved.toString();
+      }
     } catch {
       image = null;
     }
