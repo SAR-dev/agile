@@ -6,7 +6,7 @@ import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
-import type { MentionData } from "./mention-node-base";
+import { type MentionData, normalizeMentionName } from "./mention-node-base";
 
 /** Searches workspace members for the `@` picker (the caller owns workspace scoping). */
 export type SearchMembers = (query: string) => Promise<MentionData[]>;
@@ -106,11 +106,13 @@ export function createMentionSuggestion(search: SearchMembers) {
           // The search action rejects terms over 100 characters; cap instead of showing nothing.
           items: async ({ query }) => search(query.trim().slice(0, 100)).catch(() => []),
           command: ({ editor, range, props: member }) => {
+            const name = normalizeMentionName(member.name);
+            if (!name) return;
             editor
               .chain()
               .focus()
               .deleteRange(range)
-              .insertContent({ type: "mention", attrs: { userId: member.userId, name: member.name } })
+              .insertContent({ type: "mention", attrs: { userId: member.userId, name } })
               .run();
           },
           render: () => {
