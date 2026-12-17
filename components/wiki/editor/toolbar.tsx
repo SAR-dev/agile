@@ -56,7 +56,13 @@ import { ToolButton, ToolSeparator } from "./tool-button";
 import { VideoInsertButton } from "./video-node";
 
 /** Toolbar highlight palette; the stored mark keeps the hex color. */
-const HIGHLIGHT_COLORS = ["#fef08a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#fecaca"] as const;
+const HIGHLIGHT_COLORS = [
+  { color: "#fef08a", label: "highlightYellow" },
+  { color: "#bbf7d0", label: "highlightGreen" },
+  { color: "#bfdbfe", label: "highlightBlue" },
+  { color: "#fbcfe8", label: "highlightPink" },
+  { color: "#fecaca", label: "highlightRed" },
+] as const;
 
 /** One insertable block, shared by the "+ Insert" menu, the `+` floating menu and `/` commands. */
 export type InsertCommand = {
@@ -292,10 +298,10 @@ export function WikiToolbar({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          {HIGHLIGHT_COLORS.map((color) => (
+          {HIGHLIGHT_COLORS.map(({ color, label }) => (
             <DropdownMenuItem key={color} onSelect={() => editor.chain().focus().toggleHighlight({ color }).run()}>
               <span aria-hidden="true" className="size-4 rounded-sm border border-border" style={{ backgroundColor: color }} />
-              {te("highlight")}
+              {te(label)}
               {editor.isActive("highlight", { color }) ? <Check className="size-4 ml-auto" /> : null}
             </DropdownMenuItem>
           ))}
