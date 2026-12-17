@@ -171,7 +171,7 @@ export default async function BoardPage({ params, searchParams }: Props) {
 
   const goalPercent = sprint && sprint.totalPoints > 0 ? Math.round((sprint.completedPoints / sprint.totalPoints) * 100) : 0;
 
-  const people = members.map((member) => ({ id: member.id, name: member.name }));
+  const people = members.map((member) => ({ id: member.id, name: member.name, avatarUrl: member.avatarUrl ?? null }));
   const labels = boardLabels.map((label) => ({ id: label.id, name: label.name }));
   const scopedSprint = view.scope === "active" ? sprint : null;
 

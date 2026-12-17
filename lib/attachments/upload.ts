@@ -265,8 +265,8 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
       updated.processingStatus = null;
     }
   }
-  const [uploader] = await db.select({ name: U.name }).from(U).where(eq(U.id, row.uploaderId)).limit(1);
-  return toView({ ...updated, uploaderName: uploader?.name });
+  const [uploader] = await db.select({ name: U.name, avatarKey: U.avatarKey }).from(U).where(eq(U.id, row.uploaderId)).limit(1);
+  return toView({ ...updated, uploaderName: uploader?.name, uploaderAvatarKey: uploader?.avatarKey });
 }
 
 /**

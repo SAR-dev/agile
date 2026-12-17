@@ -25,6 +25,7 @@ export type Member = {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string | null;
   role: MemberRole;
   /** Wave 0 extension (project members): holds the lead role. */
   isLead?: boolean;
@@ -132,7 +133,7 @@ export function MembersTable({
             <TableRow key={member.id}>
               <TableCell>
                 <span className="flex items-center gap-2 py-1">
-                  <UserAvatar name={member.name} id={member.id} />
+                  <UserAvatar name={member.name} id={member.id} src={member.avatarUrl} />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{member.name}</span>
                     <span className="truncate text-xs text-muted-foreground">{member.email}</span>

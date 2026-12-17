@@ -31,6 +31,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             id: row.id,
             name: row.name,
             email: row.email,
+            avatarUrl: row.avatarUrl,
             systemRole: row.systemRole,
             totpEnabled: row.totpEnabled,
             deactivated: Boolean(row.deactivatedAt),

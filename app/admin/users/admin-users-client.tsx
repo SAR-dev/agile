@@ -28,6 +28,7 @@ type Row = {
   id: string;
   name: string;
   email: string;
+  avatarUrl?: string | null;
   systemRole: "user" | "admin";
   deactivated: boolean;
   totpEnabled: boolean;
@@ -143,7 +144,7 @@ export function AdminUsersClient({ users, query, currentUserId }: { users: Row[]
                   <TableRow key={user.id} data-user-email={user.email} className="h-12">
                     <TableCell className="max-w-0 min-w-44 pl-3">
                       <div className="flex items-center gap-2.5">
-                        <UserAvatar id={user.id} name={user.name} className="size-7 shrink-0" />
+                        <UserAvatar id={user.id} name={user.name} src={user.avatarUrl} className="size-7 shrink-0" />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">
                             {user.name}

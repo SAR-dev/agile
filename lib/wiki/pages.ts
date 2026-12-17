@@ -5,6 +5,7 @@ import { users } from "@/db/schema/identity";
 import { pageIssueRefs, pagePermissions, pages, pageVersions } from "@/db/schema/wiki";
 import { ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { rankBetween } from "@/lib/rank";
 import { now } from "@/lib/time";
 import { textFromJson } from "./content";
@@ -30,6 +31,7 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       versionNumber: pageVersions.versionNumber,
       editorId: pageVersions.authorId,
       editorName: users.name,
+      editorAvatarKey: users.avatarKey,
       ownerName: PageOwner.name,
       verifiedAt: pages.verifiedAt,
       reviewDueOn: pages.reviewDueOn,
@@ -60,7 +62,9 @@ export async function listTree(ctx: Ctx, workspaceId: string, spaceKey: string):
       rank: row.rank,
       versionNumber: row.versionNumber,
       excerpt: row.excerpt,
-      editor: row.editorId ? { id: row.editorId, name: row.editorName ?? "" } : null,
+      editor: row.editorId
+        ? { id: row.editorId, name: row.editorName ?? "", avatarUrl: avatarSrc(row.editorId, row.editorAvatarKey) }
+        : null,
       updatedAt: row.updatedAt.toISOString(),
       archived: row.archived,
       verificationState: verificationStateFor({ verifiedAt: row.verifiedAt, reviewDueOn: row.reviewDueOn, updatedAt: row.updatedAt }),

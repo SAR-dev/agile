@@ -4,18 +4,36 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
-import { updateLocaleAction, updateProfileAction } from "@/app/actions/preferences";
+import {
+  confirmAvatarUploadAction,
+  removeAvatarAction,
+  requestAvatarUploadAction,
+  updateLocaleAction,
+  updateProfileAction,
+} from "@/app/actions/preferences";
+import { AvatarUploader } from "@/components/auth/avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 
 /** The account screen only needs these fields; no mock types here. */
 type ProfileUser = { id: string; name: string; email: string };
 
 const TIMEZONES = ["UTC", "Europe/London", "Europe/Berlin", "America/New_York", "Asia/Tokyo"] as const;
 
-function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUser; initialTimezone: string; initialLocale: string }) {
+function ProfileForm({
+  user,
+  initialTimezone,
+  initialLocale,
+  initialAvatarSrc,
+}: {
+  user: ProfileUser;
+  initialTimezone: string;
+  initialLocale: string;
+  initialAvatarSrc: string | null;
+}) {
   const router = useRouter();
   const t = useTranslations("account");
   const tc = useTranslations("common");
@@ -25,6 +43,7 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
   const [timezoneError, setTimezoneError] = React.useState<string | null>(null);
   const [locale, setLocale] = React.useState<string>(initialLocale);
   const [pending, setPending] = React.useState(false);
+  const [avatarSrc, setAvatarSrc] = React.useState<string | null>(initialAvatarSrc);
   const [localePending, setLocalePending] = React.useState(false);
   const nameRef = React.useRef<HTMLInputElement>(null);
 
@@ -80,8 +99,43 @@ function ProfileForm({ user, initialTimezone, initialLocale }: { user: ProfileUs
     }
   };
 
+  const uploadPhoto = async (file: File) => {
+    try {
+      const request = await requestAvatarUploadAction({ mimeType: file.type, sizeBytes: file.size });
+      if (!request.ok) return { ok: false, message: request.error.message };
+      const sent = await fetch(request.data.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": request.data.contentType },
+        body: file,
+      });
+      if (!sent.ok) return { ok: false, message: t("uploadFailed") };
+      const result = await confirmAvatarUploadAction({ storageKey: request.data.storageKey });
+      if (!result.ok) return { ok: false, message: result.error.message };
+      setAvatarSrc(result.data.avatarUrl);
+      toast.success(t("photoUpdated"));
+      router.refresh();
+      return { ok: true };
+    } catch {
+      return { ok: false, message: t("uploadFailed") };
+    }
+  };
+
+  const removePhoto = async () => {
+    const result = await removeAvatarAction();
+    if (!result.ok) return { ok: false, message: result.error.message };
+    setAvatarSrc(null);
+    toast.success(t("photoRemoved"));
+    router.refresh();
+    return { ok: true };
+  };
+
   return (
     <div className="flex max-w-2xl flex-col gap-5">
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t("photo")}</h2>
+        <AvatarUploader user={{ id: user.id, name }} src={avatarSrc} onUpload={uploadPhoto} onRemove={removePhoto} />
+      </section>
+      <Separator />
       <form className="flex flex-col gap-5" onSubmit={save}>
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">{t("details")}</h2>

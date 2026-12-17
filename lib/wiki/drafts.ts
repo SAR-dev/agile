@@ -9,6 +9,7 @@ import type { EditorJson } from "@/lib/editor/validate-content";
 import { ValidationError } from "@/lib/errors";
 import { notifyPageMentions } from "@/lib/mentions";
 import type { Ctx } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { type IssueRef, issueRefsFromJson, textFromJson } from "./content";
 import { mergeWikiDocs } from "./merge";
@@ -275,6 +276,7 @@ export async function listDrafts(ctx: Ctx, workspaceId: string, spaceKey: string
     .select({
       authorId: pageDrafts.userId,
       author: users.name,
+      avatarKey: users.avatarKey,
       title: pageDrafts.title,
       updatedAt: pageDrafts.updatedAt,
       baseVersionId: pageDrafts.baseVersionId,
@@ -286,6 +288,7 @@ export async function listDrafts(ctx: Ctx, workspaceId: string, spaceKey: string
   return rows.map((row) => ({
     authorId: row.authorId,
     author: row.author,
+    authorAvatarUrl: avatarSrc(row.authorId, row.avatarKey),
     title: row.title,
     updatedAt: row.updatedAt.toISOString(),
     baseVersionId: row.baseVersionId,

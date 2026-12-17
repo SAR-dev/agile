@@ -6,6 +6,7 @@ import { WorkspaceShell } from "@/components/shell/workspace-shell";
 import { APP_NAMESPACES, pickMessages } from "@/i18n/pick-messages";
 import { findUserById } from "@/lib/auth/user";
 import { getCtx } from "@/lib/permissions/ctx";
+import { avatarSrc } from "@/lib/profile/avatar";
 import * as workspaceService from "@/lib/workspaces/service";
 
 /** Account pages render the same shell; they are request-specific too. */
@@ -39,7 +40,15 @@ async function AccountShellLoader({ children }: { children: React.ReactNode }) {
 
   return (
     <NextIntlClientProvider locale={locale} messages={pickMessages(locale, APP_NAMESPACES)}>
-      <WorkspaceShell workspace={workspace} user={{ id: ctx?.userId ?? "guest", name: user?.name ?? nav("guest") }} signedIn={Boolean(ctx)}>
+      <WorkspaceShell
+        workspace={workspace}
+        user={{
+          id: ctx?.userId ?? "guest",
+          name: user?.name ?? nav("guest"),
+          avatarUrl: avatarSrc(ctx?.userId ?? "guest", user?.avatarKey),
+        }}
+        signedIn={Boolean(ctx)}
+      >
         {children}
       </WorkspaceShell>
     </NextIntlClientProvider>

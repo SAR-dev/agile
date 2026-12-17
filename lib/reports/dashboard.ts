@@ -7,6 +7,7 @@ import { listIssuesPage } from "@/lib/issues/read-model";
 import { storedToParams } from "@/lib/issues/saved-filters";
 import type { IssueSummary } from "@/lib/issues/types";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { listActiveForWorkspace } from "@/lib/sprints/queries";
 
 export type DashboardSprint = {
@@ -23,6 +24,7 @@ export type DashboardActivity = {
   id: string;
   actorId: string;
   actorName: string;
+  actorAvatarUrl?: string | null;
   type: string;
   payload: Record<string, unknown>;
   createdAt: string;
@@ -67,6 +69,7 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
         id: IE.id,
         actorId: IE.actorId,
         actorName: U.name,
+        actorAvatarKey: U.avatarKey,
         type: IE.type,
         payload: IE.payload,
         createdAt: IE.createdAt,
@@ -116,6 +119,7 @@ export async function getDashboardData(ctx: Ctx, workspaceId: string): Promise<D
       id: String(row.id),
       actorId: row.actorId,
       actorName: row.actorName,
+      actorAvatarUrl: avatarSrc(row.actorId, row.actorAvatarKey),
       type: row.type,
       payload: row.payload as Record<string, unknown>,
       createdAt: row.createdAt.toISOString(),

@@ -18,13 +18,13 @@ export async function listForPage(ctx: Ctx, pageId: string): Promise<AttachmentV
   if (!resource) throw new NotFoundError("Not found");
   assertCan(ctx, "page:view", resource);
   const rows = await db
-    .select({ a: A, name: U.name })
+    .select({ a: A, name: U.name, avatarKey: U.avatarKey })
     .from(A)
     .innerJoin(U, eq(A.uploaderId, U.id))
     .where(and(eq(A.pageId, pageId), eq(A.status, "ready"), isNull(A.deletedAt)))
     .orderBy(A.createdAt)
     .limit(500);
-  return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
+  return rows.map((row) => toView({ ...row.a, uploaderName: row.name, uploaderAvatarKey: row.avatarKey }));
 }
 
 /**
@@ -38,7 +38,7 @@ export async function listForComments(ctx: Ctx, workspaceId: string, commentIds:
   const grouped = new Map<string, AttachmentView[]>();
   if (commentIds.length === 0) return grouped;
   const rows = await db
-    .select({ a: A, uploaderName: U.name, commentId: A.commentId })
+    .select({ a: A, uploaderName: U.name, uploaderAvatarKey: U.avatarKey, commentId: A.commentId })
     .from(A)
     .innerJoin(U, eq(U.id, A.uploaderId))
     .innerJoin(C, eq(C.id, A.commentId))
@@ -49,7 +49,7 @@ export async function listForComments(ctx: Ctx, workspaceId: string, commentIds:
   for (const row of rows) {
     if (!row.commentId) continue;
     const list = grouped.get(row.commentId) ?? [];
-    list.push(toView({ ...row.a, uploaderName: row.uploaderName }));
+    list.push(toView({ ...row.a, uploaderName: row.uploaderName, uploaderAvatarKey: row.uploaderAvatarKey }));
     grouped.set(row.commentId, list);
   }
   return grouped;
@@ -124,11 +124,11 @@ export async function listForIssue(ctx: Ctx, issueId: string): Promise<Attachmen
   if (!issue) throw new NotFoundError("Not found");
   assertCan(ctx, "attachment:download", { workspaceId: issue.workspaceId, projectId: issue.projectId });
   const rows = await db
-    .select({ a: A, name: U.name })
+    .select({ a: A, name: U.name, avatarKey: U.avatarKey })
     .from(A)
     .innerJoin(U, eq(A.uploaderId, U.id))
     .where(and(eq(A.issueId, issueId), eq(A.status, "ready"), isNull(A.deletedAt)))
     .orderBy(A.createdAt)
     .limit(500);
-  return rows.map((row) => toView({ ...row.a, uploaderName: row.name }));
+  return rows.map((row) => toView({ ...row.a, uploaderName: row.name, uploaderAvatarKey: row.avatarKey }));
 }

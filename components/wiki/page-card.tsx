@@ -11,6 +11,7 @@ export type PageCardProps = {
   excerpt?: string;
   author: string;
   authorId?: string;
+  authorAvatarUrl?: string | null;
   updatedAt?: string;
   commentCount?: number;
   draft?: boolean;
@@ -18,7 +19,18 @@ export type PageCardProps = {
   className?: string;
 };
 
-export function PageCard({ title, excerpt, author, authorId, updatedAt, commentCount, draft, onOpen, className }: PageCardProps) {
+export function PageCard({
+  title,
+  excerpt,
+  author,
+  authorId,
+  authorAvatarUrl,
+  updatedAt,
+  commentCount,
+  draft,
+  onOpen,
+  className,
+}: PageCardProps) {
   const t = useTranslations("wiki");
   return (
     <div
@@ -37,7 +49,7 @@ export function PageCard({ title, excerpt, author, authorId, updatedAt, commentC
       </div>
       <p className="line-clamp-2 text-sm text-muted-foreground">{excerpt ?? t("noContent")}</p>
       <div className="flex items-center gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
-        <UserAvatar id={authorId} name={author} className="size-5" />
+        <UserAvatar id={authorId} name={author} src={authorAvatarUrl} className="size-5" />
         <span className="truncate">{author}</span>
         <span aria-hidden="true">·</span>
         <span className="flex items-center gap-1">

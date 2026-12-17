@@ -6,6 +6,7 @@ import { memberships, workspaces } from "@/db/schema/workspaces";
 import { revokeAllExcept } from "@/lib/auth/session";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerRole, roleIn, type WorkspaceRole } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import type { MemberRow, WorkspaceRow } from "./types";
 
@@ -88,11 +89,12 @@ export async function updateSettings(ctx: Ctx, slug: string, input: { name: stri
 
 export async function listMembers(ctx: Ctx, slug: string): Promise<MemberRow[]> {
   const workspace = await getBySlugScoped(ctx, slug);
-  return db
+  const rows = await db
     .select({
       id: users.id,
       email: users.email,
       name: users.name,
+      avatarKey: users.avatarKey,
       role: memberships.role,
       joinedAt: memberships.joinedAt,
       deactivatedAt: users.deactivatedAt,
@@ -101,16 +103,21 @@ export async function listMembers(ctx: Ctx, slug: string): Promise<MemberRow[]> 
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(eq(memberships.workspaceId, workspace.id))
     .orderBy(users.name);
+  return rows.map(({ avatarKey, ...row }) => ({ ...row, avatarUrl: avatarSrc(row.id, avatarKey) }));
 }
 
 /** Active members matching a name or email substring, for the editor's `@` picker. */
-export async function searchMembers(ctx: Ctx, workspaceId: string, query: string): Promise<{ id: string; name: string }[]> {
+export async function searchMembers(
+  ctx: Ctx,
+  workspaceId: string,
+  query: string,
+): Promise<{ id: string; name: string; avatarUrl: string | null }[]> {
   assertCan(ctx, "workspace:view", { workspaceId });
   const q = query.trim();
   // Matched in the query (not after a LIMIT), so a member beyond the first page is still found.
   const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const rows = await db
-    .select({ id: users.id, name: users.name })
+    .select({ id: users.id, name: users.name, avatarKey: users.avatarKey })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
@@ -122,7 +129,7 @@ export async function searchMembers(ctx: Ctx, workspaceId: string, query: string
     )
     .orderBy(users.name)
     .limit(10);
-  return rows;
+  return rows.map((row) => ({ id: row.id, name: row.name, avatarUrl: avatarSrc(row.id, row.avatarKey) }));
 }
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];

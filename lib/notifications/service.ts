@@ -8,6 +8,7 @@ import { pages, spaces } from "@/db/schema/wiki";
 import { workspaces } from "@/db/schema/workspaces";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertCan, type Ctx, isOwnerIn } from "@/lib/permissions/can";
+import { avatarSrc } from "@/lib/profile/avatar";
 import { now } from "@/lib/time";
 import { formatIssueKey } from "@/lib/utils";
 import {
@@ -28,6 +29,7 @@ type Row = {
   createdAt: Date;
   actorId: string | null;
   actorName: string | null;
+  actorAvatarKey: string | null;
   issueId: string | null;
   issueNumber: number | null;
   projectKey: string | null;
@@ -44,7 +46,7 @@ function toView(row: Row): NotificationView {
   const issueKey = row.issueId && row.projectKey && row.issueNumber !== null ? formatIssueKey(row.projectKey, row.issueNumber) : null;
   return {
     id: row.id,
-    actor: { id: row.actorId ?? "", name: row.actorName ?? "" },
+    actor: { id: row.actorId ?? "", name: row.actorName ?? "", src: avatarSrc(row.actorId ?? "", row.actorAvatarKey) },
     type: row.type,
     issueKey,
     issueTitle: row.issueTitle ?? payloadString(row.payload, "issueTitle"),
@@ -104,6 +106,7 @@ function query(ctx: Ctx, workspaceId: string, tab: NotificationTab = "all", limi
       createdAt: notifications.createdAt,
       actorId: notifications.actorId,
       actorName: users.name,
+      actorAvatarKey: users.avatarKey,
       issueId: notifications.issueId,
       issueNumber: issues.number,
       projectKey: projects.key,

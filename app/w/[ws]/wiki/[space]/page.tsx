@@ -40,6 +40,7 @@ export default async function SpaceOverviewPage({ params }: { params: Promise<{ 
     excerpt: node.excerpt ?? "",
     author: node.editor?.name || tc("unknown"),
     authorId: node.editor?.id ?? "",
+    authorAvatarUrl: node.editor?.avatarUrl ?? null,
     updated: formatDate(node.updatedAt, locale),
     updatedAt: node.updatedAt,
   }));

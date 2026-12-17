@@ -38,7 +38,7 @@ export async function updateWorkspaceSettingsAction(input: unknown): Promise<Act
   });
 }
 
-export async function searchMembersAction(input: unknown): Promise<ActionResult<{ id: string; name: string }[]>> {
+export async function searchMembersAction(input: unknown): Promise<ActionResult<{ id: string; name: string; avatarUrl: string | null }[]>> {
   return runAction(async () => {
     const data = searchMembersSchema.parse(input);
     const ctx = await requireCtx();

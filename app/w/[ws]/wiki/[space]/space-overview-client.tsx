@@ -20,6 +20,7 @@ export type OverviewPage = TreePage & {
   excerpt: string;
   author: string;
   authorId: string;
+  authorAvatarUrl?: string | null;
   updated: string;
   /** ISO timestamp, used for sorting — the formatted `updated` string does not sort. */
   updatedAt: string;
@@ -114,6 +115,7 @@ export function SpaceOverviewClient({
       excerpt={page.excerpt}
       author={page.author}
       authorId={page.authorId}
+      authorAvatarUrl={page.authorAvatarUrl}
       updatedAt={page.updated}
       onOpen={() => router.push(`${base}/${page.id}`)}
     />

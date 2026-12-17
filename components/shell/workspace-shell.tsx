@@ -63,7 +63,7 @@ export function WorkspaceShell({
   signedIn = Boolean(workspace.slug),
 }: {
   workspace: ShellWorkspace;
-  user: { id: string; name: string };
+  user: { id: string; name: string; avatarUrl?: string | null };
   children: React.ReactNode;
   /** Slug-less shells (admin, account) pass this explicitly; signed-out guests hide sign-out. */
   signedIn?: boolean;

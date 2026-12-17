@@ -95,7 +95,7 @@ describe("meetings", () => {
 
     expect(meeting.title).toBe("Sprint planning");
     expect(meeting.agenda).toMatchObject({ spaceKey: "DOCS", title: "Sprint planning", canEdit: true });
-    expect(meeting.attendees).toEqual([{ id: s.member.id, name: "Member" }]);
+    expect(meeting.attendees).toEqual([{ id: s.member.id, name: "Member", avatarUrl: null }]);
 
     const listed = await listAll(s.memberCtx, s.workspace.id);
     expect(listed).toHaveLength(1);
@@ -877,7 +877,7 @@ describe("meetings", () => {
     await addActionItem(s.ownerCtx, s.workspace.id, { meetingId: meeting.id, label: "Second" });
     const first = withItems.actionItems[0];
     if (!first) throw new Error("item missing");
-    expect(first.assignee).toEqual({ id: s.member.id, name: "Member" });
+    expect(first.assignee).toEqual({ id: s.member.id, name: "Member", avatarUrl: null });
     expect(first.dueDate).toBe("2026-12-20");
 
     const moved = await moveActionItem(s.ownerCtx, s.workspace.id, {
