@@ -166,7 +166,11 @@ export function PageEditor({
       id: "table",
       title: te("insertTable"),
       icon: Table2,
-      run: (current) => current.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run(),
+      run: (current) => {
+        // Tables do not nest: inside a cell this is a no-op.
+        if (current.isActive("table")) return;
+        current.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run();
+      },
     },
     ...(onPickIssue
       ? [
