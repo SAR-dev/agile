@@ -227,8 +227,10 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
         continue;
       }
       if (key === "colspan" || key === "rowspan") {
-        const span = typeof value === "number" ? value : Number(value);
-        if (!Number.isInteger(span) || span < 1 || span > 1000) return `${label} contains an invalid cell span`;
+        // Must be the number the schema stores: a string would concatenate in TableMap's width sum.
+        if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 1000) {
+          return `${label} contains an invalid cell span`;
+        }
         continue;
       }
       if (value === null || value === undefined) continue;
@@ -260,6 +262,28 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     return `${label} attribute "${key}" has an unsupported value`;
   }
   return null;
+}
+
+/** TableMap allocates width × height entries, so bound the worst case the rows can produce. */
+const MAX_TABLE_MAP_ENTRIES = 1_000_000;
+
+function checkTableSize(label: string, content: unknown): string | null {
+  if (!Array.isArray(content)) return null;
+  let totalCols = 0;
+  let rows = 0;
+  let maxRowspan = 1;
+  for (const row of content) {
+    if (!isPlainObject(row) || row.type !== "tableRow") continue;
+    rows += 1;
+    const cells = Array.isArray(row.content) ? row.content : [];
+    for (const cell of cells) {
+      const attrs = isPlainObject(cell) && isPlainObject(cell.attrs) ? cell.attrs : {};
+      totalCols += typeof attrs.colspan === "number" ? attrs.colspan : 1;
+      if (typeof attrs.rowspan === "number") maxRowspan = Math.max(maxRowspan, attrs.rowspan);
+    }
+  }
+  // Width never exceeds every column ever occupied, height every row plus the tallest span.
+  return totalCols * (rows + maxRowspan) > MAX_TABLE_MAP_ENTRIES ? `${label} contains a table that is too large` : null;
 }
 
 function checkMarks(label: string, marks: unknown): string | null {
@@ -313,6 +337,10 @@ function checkNode(
   if (value.attrs !== undefined) {
     if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;
     const problem = checkAttrs(label, type, value.attrs);
+    if (problem) return problem;
+  }
+  if (type === "table") {
+    const problem = checkTableSize(label, value.content);
     if (problem) return problem;
   }
   if (value.marks !== undefined) {

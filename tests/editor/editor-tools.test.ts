@@ -33,6 +33,14 @@ describe("table attrs", () => {
     expect(checkContentJson(parsed, { label: "Page" })).toBeNull();
   });
 
+  it("rejects a non-number span and an oversized grid", () => {
+    expect(
+      check([{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colspan: "500" } }] }] }]),
+    ).not.toBeNull();
+    const row = { type: "tableRow", content: [{ type: "tableCell", attrs: { colspan: 1000, rowspan: 1000 } }] };
+    expect(check([{ type: "table", content: Array.from({ length: 1300 }, () => row) }])).not.toBeNull();
+  });
+
   it("rejects a malformed column width", () => {
     expect(
       check([{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colwidth: ["x"] } }] }] }]),
