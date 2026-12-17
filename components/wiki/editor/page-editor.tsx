@@ -210,7 +210,9 @@ export function PageEditor({
   // (with current translations) through a ref.
   const commandsRef = React.useRef(insertCommands);
   commandsRef.current = insertCommands;
-  const slashExtension = React.useMemo(() => createSlashSuggestion(() => commandsRef.current), []);
+  const canUploadRef = React.useRef(Boolean(onUploadImage));
+  canUploadRef.current = Boolean(onUploadImage);
+  const slashExtension = React.useMemo(() => createSlashSuggestion(() => commandsRef.current, () => canUploadRef.current), []);
   const searchIssuesRef = React.useRef(onSearchIssues);
   searchIssuesRef.current = onSearchIssues;
   const issueExtension = React.useMemo(() => createIssueSuggestion((query) => searchIssuesRef.current?.(query) ?? Promise.resolve([])), []);

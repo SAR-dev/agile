@@ -138,7 +138,7 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
  * with the "+ Insert" dropdown and the `+` floating menu. Positioning uses the
  * suggestion plugin's managed Floating UI mount (no extra dependency).
  */
-export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
+export function createSlashSuggestion(getCommands: () => InsertCommand[], canUploadMedia: () => boolean = () => true) {
   return Extension.create({
     name: "slashSuggestion",
 
@@ -151,7 +151,8 @@ export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
           startOfLine: true,
           allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
           items: ({ query }) => {
-            const all = [...getCommands(), diagramInsertCommand, sketchInsertCommand];
+            // Diagram and sketch need an uploader; other surfaces (e.g. templates) have none.
+            const all = [...getCommands(), ...(canUploadMedia() ? [diagramInsertCommand, sketchInsertCommand] : [])];
             const q = query.trim().toLowerCase();
             return q ? all.filter((command) => command.title.toLowerCase().includes(q)) : all;
           },
