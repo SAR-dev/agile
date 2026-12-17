@@ -40,11 +40,19 @@ export function TableControls({ editor }: { editor: Editor }) {
     Boolean(firstRow) &&
     Array.from({ length: firstRow?.childCount ?? 0 }).every((_, index) => firstRow?.child(index).type.name === "tableHeader");
   // Grid dimensions, not cell counts: merged cells and spans make the first row misleading.
-  const tableMap = table ? TableMap.get(table) : null;
-  const selectionRect = table ? selectedRect(editor.state) : null;
+  // A malformed table must not crash the toolbar, so a failed lookup hides the controls.
+  let tableMap: ReturnType<typeof TableMap.get> | null = null;
+  let selectionRect: ReturnType<typeof selectedRect> | null = null;
+  try {
+    tableMap = table ? TableMap.get(table) : null;
+    selectionRect = table ? selectedRect(editor.state) : null;
+  } catch {
+    tableMap = null;
+    selectionRect = null;
+  }
+  if (!selectionRect) return null;
   const oneRow = selectionRect !== null && tableMap !== null && selectionRect.bottom - selectionRect.top >= tableMap.height;
-  const oneColumn =
-    selectionRect !== null && tableMap !== null && selectionRect.right - selectionRect.left >= tableMap.width;
+  const oneColumn = selectionRect !== null && tableMap !== null && selectionRect.right - selectionRect.left >= tableMap.width;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

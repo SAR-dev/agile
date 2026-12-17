@@ -42,6 +42,15 @@ describe("table attrs", () => {
     expect(check([{ type: "table", content: Array.from({ length: 1300 }, () => row) }])).not.toBeNull();
   });
 
+  it("rejects schema-invalid nesting inside a table", () => {
+    expect(
+      check([
+        { type: "table", content: [{ type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] }] },
+      ]),
+    ).not.toBeNull();
+    expect(check([{ type: "table", content: [{ type: "tableRow", content: [{ type: "paragraph" }] }] }])).not.toBeNull();
+  });
+
   it("rejects a malformed column width", () => {
     expect(
       check([{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colwidth: ["x"] } }] }] }]),

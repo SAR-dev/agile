@@ -340,8 +340,17 @@ function checkNode(
     if (problem) return problem;
   }
   if (type === "table") {
+    // The schema only allows rows in a table (and cells in a row); anything else breaks the table UI.
+    if (Array.isArray(value.content) && value.content.some((child) => !isPlainObject(child) || child.type !== "tableRow")) {
+      return `${label} contains an invalid table`;
+    }
     const problem = checkTableSize(label, value.content);
     if (problem) return problem;
+  }
+  if (type === "tableRow" && Array.isArray(value.content)) {
+    if (value.content.some((child) => !isPlainObject(child) || (child.type !== "tableCell" && child.type !== "tableHeader"))) {
+      return `${label} contains an invalid table row`;
+    }
   }
   if (value.marks !== undefined) {
     const problem = checkMarks(label, value.marks);
