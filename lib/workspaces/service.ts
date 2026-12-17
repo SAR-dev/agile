@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db/index";
 import { users } from "@/db/schema/identity";
 import { memberships, workspaces } from "@/db/schema/workspaces";
@@ -106,18 +106,23 @@ export async function listMembers(ctx: Ctx, slug: string): Promise<MemberRow[]> 
 /** Active members matching a name or email substring, for the editor's `@` picker. */
 export async function searchMembers(ctx: Ctx, workspaceId: string, query: string): Promise<{ id: string; name: string }[]> {
   assertCan(ctx, "workspace:view", { workspaceId });
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
+  // Matched in the query (not after a LIMIT), so a member beyond the first page is still found.
+  const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const rows = await db
-    .select({ id: users.id, name: users.name, email: users.email })
+    .select({ id: users.id, name: users.name })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
-    .where(and(eq(memberships.workspaceId, workspaceId), isNull(users.deactivatedAt)))
+    .where(
+      and(
+        eq(memberships.workspaceId, workspaceId),
+        isNull(users.deactivatedAt),
+        q ? or(ilike(users.name, pattern), ilike(users.email, pattern)) : undefined,
+      ),
+    )
     .orderBy(users.name)
-    .limit(50);
-  return rows
-    .filter((row) => !q || row.name.toLowerCase().includes(q) || row.email.toLowerCase().includes(q))
-    .slice(0, 10)
-    .map((row) => ({ id: row.id, name: row.name }));
+    .limit(10);
+  return rows;
 }
 
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
