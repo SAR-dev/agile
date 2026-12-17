@@ -65,7 +65,9 @@ export function isEmptyDescription(doc: unknown): boolean {
     doc.type === "sketch" ||
     doc.type === "video" ||
     doc.type === "audio" ||
-    doc.type === "mention"
+    doc.type === "mention" ||
+    doc.type === "issue" ||
+    doc.type === "linkEmbed"
   )
     return false;
   if (doc.type === "collapsible" && isPlainObject(doc.attrs) && typeof doc.attrs.title === "string" && doc.attrs.title.trim() !== "") {
