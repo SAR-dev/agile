@@ -58,7 +58,7 @@ const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function
       }}
       className="w-80 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
     >
-      <CommandList aria-label={te("issueSuggestions")}>
+      <CommandList label={te("issueSuggestions")}>
         {items.length === 0 ? (
           loading ? (
             <CommandEmpty>{tc("loading")}</CommandEmpty>

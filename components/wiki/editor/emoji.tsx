@@ -102,7 +102,7 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
       }}
       className="w-56 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
     >
-      <CommandList aria-label={te("emojiSuggestions")}>
+      <CommandList label={te("emojiSuggestions")}>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
         ) : (

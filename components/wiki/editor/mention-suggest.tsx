@@ -61,7 +61,7 @@ const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(fu
       }}
       className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
     >
-      <CommandList aria-label={te("memberSuggestions")}>
+      <CommandList label={te("memberSuggestions")}>
         {items.length === 0 ? (
           loading ? (
             <CommandEmpty>{tc("loading")}</CommandEmpty>
