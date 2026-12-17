@@ -35,7 +35,7 @@ test("meetings: create a meeting with an agenda page, add an action item and con
   await expect(page.getByText("Outcomes saved")).toBeVisible();
 
   // Title editing round-trips through the detail edit form.
-  await page.getByLabel("Title").fill(`${title} updated`);
+  await page.locator("#meeting-edit-title").fill(`${title} updated`);
   await page.getByRole("button", { name: "Save meeting" }).click();
   await expect(page.getByText("Meeting updated")).toBeVisible();
   await expect(page.getByText(`${title} updated`).first()).toBeVisible();
@@ -72,7 +72,7 @@ test("meetings: leaving a meeting with unsaved edits asks for confirmation", asy
   // The first test in this file leaves a meeting behind, so the list has at least one row.
   await page.locator('[data-slot="meeting-list"] a').first().click();
   await expect(page).toHaveURL(/\/meetings\/[0-9a-f-]{36}$/);
-  await page.getByLabel("Title").fill(`Unsaved ${Date.now()}`);
+  await page.locator("#meeting-edit-title").fill(`Unsaved ${Date.now()}`);
   let guarded = false;
   page.once("dialog", async (dialog) => {
     guarded = dialog.type() === "beforeunload";

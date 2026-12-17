@@ -33,6 +33,7 @@ test("calendar feed: create, subscribe-shaped fetch, rotate invalidates the old 
   expect(await first.text()).toContain("BEGIN:VCALENDAR");
 
   await page.getByRole("button", { name: "Rotate secret" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Rotate secret" }).click();
   const secondPath = await revealedFeedPath(page, firstPath);
   expect(secondPath).not.toBe(firstPath);
 

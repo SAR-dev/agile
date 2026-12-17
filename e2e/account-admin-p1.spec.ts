@@ -119,6 +119,7 @@ test("H7: sessions table marks the current device and revoking another session s
       .filter({ has: page.getByRole("button", { name: /^Revoke session on / }) })
       .first();
     await otherRow.getByRole("button", { name: /^Revoke session on / }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
     await expect(page.getByText("Session revoked")).toBeVisible();
     await expect(table.getByRole("button", { name: /^Revoke session on / })).toHaveCount(0);
 

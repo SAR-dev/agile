@@ -70,6 +70,10 @@ test("C4: revoking or resending invalidates the earlier link", async ({ page, ba
     const revokedToken = await insertInvite("demo", { email: revokedEmail });
     await ownerPage.goto("/w/demo/settings/invites");
     await ownerPage.getByRole("button", { name: `Revoke invitation for ${revokedEmail}` }).click();
+    await ownerPage
+      .getByRole("alertdialog")
+      .getByRole("button", { name: `Revoke invitation for ${revokedEmail}` })
+      .click();
     await expect(ownerPage.getByText("Invitation revoked")).toBeVisible();
     await page.goto(`/invite/${revokedToken}`);
     await page.reload();
@@ -155,6 +159,10 @@ test("D2: removing a member immediately signs out that browser", async ({ browse
       await ownerPage.getByLabel("Search members").fill(MEMBER);
       const row = ownerPage.locator('[data-slot="members-table"]').getByRole("row").filter({ hasText: MEMBER });
       await row.getByRole("button", { name: /^Remove / }).click();
+      await ownerPage
+        .getByRole("alertdialog")
+        .getByRole("button", { name: /^Remove / })
+        .click();
       await expect(ownerPage.getByText("Member removed")).toBeVisible();
     } finally {
       await ownerContext.close();
@@ -179,5 +187,9 @@ test("D3: the last owner cannot be demoted or removed", async ({ context, page, 
   await page.getByRole("option", { name: "Member" }).click();
   await expect(page.getByText("The last owner cannot be demoted.")).toBeVisible();
   await row.getByRole("button", { name: /^Remove / }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /^Remove / })
+    .click();
   await expect(page.getByText("The last owner cannot be removed.")).toBeVisible();
 });

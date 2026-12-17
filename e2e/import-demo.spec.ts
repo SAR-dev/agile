@@ -17,7 +17,12 @@ const slug = `import-demo-${Date.now()}`;
 
 function runImport(args: string[]): string {
   return execFileSync("pnpm", ["exec", "tsx", "lib/import/cli.ts", ...args], {
-    env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:55432/app" },
+    env: {
+      ...process.env,
+      DATABASE_URL: process.env.DATABASE_URL ?? "postgres://postgres:dev@localhost:55432/app",
+      // lib modules carry `import "server-only"`; give the child the same condition the e2e runner has.
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, "--conditions=react-server"].filter(Boolean).join(" "),
+    },
     encoding: "utf8",
   });
 }

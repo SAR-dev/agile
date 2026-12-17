@@ -89,6 +89,7 @@ test("deactivates and reactivates a user", async ({ page }) => {
   const row = page.locator(`[data-user-email="${email}"]`);
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: "Deactivate" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Deactivate" }).click();
   await expect(row.getByText("Deactivated")).toBeVisible();
   await row.getByRole("button", { name: "Reactivate" }).click();
   await expect(row.getByText("Deactivated")).toHaveCount(0);

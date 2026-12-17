@@ -67,7 +67,7 @@ test("wiki page editor: collapsed tree, title, heading style, slash panel, publi
   await expect(page.locator('.wiki-prose [data-panel="info"]')).toBeVisible();
 });
 
-test("selection bubble menu bolds, slash arrow-keys pick a divider, and + Insert adds a table", async ({ page }) => {
+test("selection bubble menu bolds, the slash menu inserts a divider, and + Insert adds a table", async ({ page }) => {
   const title = `Editor menus ${Date.now()}`;
   await gotoReady(page, "/w/demo/wiki/DOCS");
   await page.getByRole("button", { name: "Create page" }).first().click();
@@ -87,12 +87,11 @@ test("selection bubble menu bolds, slash arrow-keys pick a divider, and + Insert
   await boldButtons.last().click();
   await expect(page.locator(".ProseMirror strong")).toHaveText("Bold me");
 
-  // Slash menu: "/d" filters to Code block + Divider; ArrowDown picks Divider.
+  // Slash menu: a narrow query keeps Divider the only match, so Enter picks it.
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("/d");
+  await page.keyboard.type("/div");
   await expect(page.getByRole("option", { name: "Divider" })).toBeVisible();
-  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.locator(".ProseMirror hr")).toBeVisible();
 

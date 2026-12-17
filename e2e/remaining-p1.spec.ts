@@ -55,7 +55,8 @@ test("C8: inviting an existing member or a deactivated account explains the stat
     await page.goto(`/invite/${existing}`);
     await page.getByLabel("Your name").fill("Demo Member");
     await page.getByRole("button", { name: "Join workspace" }).click();
-    await expect(page.locator("#invite-name-error")).toContainText("Already a member of this workspace");
+    // Errors without a field mapping render in the form-level alert.
+    await expect(page.locator('form p[role="alert"]')).toContainText("Already a member of this workspace");
 
     const deactivatedEmail = `inactive-${Date.now()}@example.test`;
     await addMember(deactivatedEmail, "Inactive Person", "demo", "member");
@@ -65,7 +66,7 @@ test("C8: inviting an existing member or a deactivated account explains the stat
       await page.goto(`/invite/${token}`);
       await page.getByLabel("Your name").fill("Inactive Person");
       await page.getByRole("button", { name: "Join workspace" }).click();
-      await expect(page.locator("#invite-name-error")).toContainText("This account is deactivated");
+      await expect(page.locator('form p[role="alert"]')).toContainText("This account is deactivated");
     } finally {
       await setUserDeactivated(deactivatedEmail, false);
     }

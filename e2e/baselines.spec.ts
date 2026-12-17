@@ -46,6 +46,7 @@ test("D4: a baseline snapshot diffs entered and deleted issues, and can be delet
 
   const row = page.locator("div", { has: page.getByRole("link", { name: `Scope ${stamp}` }) }).last();
   await row.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText(new RegExp(`Baseline “Scope ${stamp}” deleted`))).toBeVisible();
   await expect(page.getByRole("link", { name: `Scope ${stamp}` })).toHaveCount(0);
 });

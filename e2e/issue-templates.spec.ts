@@ -146,6 +146,7 @@ test("B3/B4: a manually picked template prefills type and title; repeats can be 
   await row.getByRole("button", { name: "Resume" }).click();
   await expect(row).toContainText(/Next run/);
   await row.getByRole("button", { name: "Delete repeat" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete repeat" }).click();
   await expect(page.getByText("Repeat deleted")).toBeVisible();
   await expect(row.getByRole("button", { name: "Repeat…" })).toBeVisible();
 });
