@@ -54,7 +54,15 @@ type SlashMenuProps = Pick<SuggestionProps<InsertCommand, InsertCommand>, "items
 const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function SlashMenuList({ items, query, command }, ref) {
   const tc = useTranslations("common");
   const [selected, setSelected] = React.useState(0);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const [prevQuery, setPrevQuery] = React.useState(query);
+  // cmdk does not scroll on a controlled value change, so keep the highlighted item visible.
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      listRef.current?.querySelectorAll("[cmdk-item]")[selected]?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
   if (prevQuery !== query) {
     setPrevQuery(query);
     setSelected(0);
@@ -85,8 +93,16 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
   );
 
   return (
-    <Command shouldFilter={false} className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
-      <CommandList>
+    <Command
+      shouldFilter={false}
+      value={items[selected]?.id ?? ""}
+      onValueChange={(value) => {
+        const index = items.findIndex((item) => item.id === value);
+        if (index >= 0) setSelected(index);
+      }}
+      className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
+    >
+      <CommandList ref={listRef}>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
         ) : (
@@ -97,8 +113,6 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
                 <CommandItem
                   key={item.id}
                   value={item.id}
-                  data-selected={index === selected || undefined}
-                  className={index === selected ? "bg-accent" : undefined}
                   onMouseEnter={() => setSelected(index)}
                   onMouseDown={(event) => event.preventDefault()}
                   onSelect={() => command(item)}
