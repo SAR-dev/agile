@@ -16,6 +16,7 @@ import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
 import { MentionNodeBase } from "./mention-node-base";
 import { Panel } from "./panel";
+import { SafeTableCell, SafeTableHeader } from "./safe-table";
 import { SketchNode } from "./sketch-node";
 import { VideoNode } from "./video-node";
 
@@ -33,7 +34,9 @@ export const contentExtensions: Extensions = [
   CodeBlockNode,
   TaskList,
   TaskItem.configure({ nested: true }),
-  TableKit,
+  TableKit.configure({ tableCell: false, tableHeader: false }),
+  SafeTableCell,
+  SafeTableHeader,
   Image,
   SafeHighlight,
   TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),

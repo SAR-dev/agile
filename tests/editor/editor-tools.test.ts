@@ -21,6 +21,18 @@ describe("table attrs", () => {
     expect(checkContentJson(parsed, { label: "Page" })).toBeNull();
   });
 
+  it("clamps pasted cell spans and accepts them", () => {
+    const parsed = generateJSON(
+      '<table><tbody><tr><td colspan="999999999">x</td><td rowspan="0">y</td></tr></tbody></table>',
+      contentExtensions,
+    );
+    const json = JSON.stringify(parsed);
+    expect(json).not.toContain("999999999");
+    expect(json).toContain('"colspan":1000');
+    expect(json).toContain('"rowspan":1');
+    expect(checkContentJson(parsed, { label: "Page" })).toBeNull();
+  });
+
   it("rejects a malformed column width", () => {
     expect(
       check([{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colwidth: ["x"] } }] }] }]),

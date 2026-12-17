@@ -226,6 +226,11 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
         }
         continue;
       }
+      if (key === "colspan" || key === "rowspan") {
+        const span = typeof value === "number" ? value : Number(value);
+        if (!Number.isInteger(span) || span < 1 || span > 1000) return `${label} contains an invalid cell span`;
+        continue;
+      }
       if (value === null || value === undefined) continue;
       if (typeof value === "number" || typeof value === "boolean" || typeof value === "string") continue;
       return `${label} attribute "${key}" has an unsupported value`;

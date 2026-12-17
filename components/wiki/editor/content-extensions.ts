@@ -13,6 +13,7 @@ import { IssueNodeBase } from "./issue-node-base";
 import { LinkEmbedNodeBase } from "./link-embed-node-base";
 import { MentionNodeBase } from "./mention-node-base";
 import { Panel } from "./panel";
+import { SafeTableCell, SafeTableHeader } from "./safe-table";
 import { SketchNodeBase } from "./sketch-node-base";
 import { VideoNodeBase } from "./video-node-base";
 
@@ -27,7 +28,9 @@ export const contentExtensions: Extensions = [
   StarterKit,
   TaskList,
   TaskItem.configure({ nested: true }),
-  TableKit,
+  TableKit.configure({ tableCell: false, tableHeader: false }),
+  SafeTableCell,
+  SafeTableHeader,
   SafeHighlight,
   TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),
   Image,
