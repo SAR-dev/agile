@@ -104,7 +104,7 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 }
 
 function checkAttrs(label: string, type: string, attrs: Record<string, unknown>): string | null {
-  if ((type === "heading" || type === "paragraph") && attrs.textAlign !== undefined && !TEXT_ALIGNS.has(String(attrs.textAlign))) {
+  if ((type === "heading" || type === "paragraph") && attrs.textAlign != null && !TEXT_ALIGNS.has(String(attrs.textAlign))) {
     return `${label} contains an invalid text alignment`;
   }
   if (type === "heading") {
@@ -221,7 +221,8 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     return null;
   }
   for (const [key, value] of Object.entries(attrs)) {
-    if (value === null) continue;
+    // Unset optional attributes (TextAlign's undefined) carry no value.
+    if (value === null || value === undefined) continue;
     if (typeof value === "number" || typeof value === "boolean") continue;
     if (typeof value === "string") {
       if (value.length > MAX_ATTR_STRING) return `${label} attribute "${key}" is too long`;
