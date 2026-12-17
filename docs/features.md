@@ -237,7 +237,13 @@ history, see the GitHub releases.
   track only, and no container metadata (GPS, device and title tags are
   dropped). Files without a video track, such as audio recordings, are left
   as uploaded, and at most half the server's cores (1 to 4) encode at once;
-  further uploads wait their turn.
+  further uploads wait their turn. The maximum width and height are always
+  enforced: an original larger than the maximum is replaced by the resized
+  result even when that is bigger in bytes ("keep only if smaller" applies
+  only to files already within the maximum). A result larger than the
+  context's video upload limit is never stored; the original is kept instead.
+  Videos are streamed through a temporary file, never held in memory, so the
+  server's temp directory needs room for the source and the output at once.
 - **Two-plane model** — the system role alone grants no workspace access;
   tenant access always comes from real membership.
 

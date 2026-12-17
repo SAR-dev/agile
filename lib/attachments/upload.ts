@@ -13,7 +13,7 @@ import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchObject, fetchObjectStream, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
 import { getVideoPolicySafe, isVideoContext } from "@/lib/videos/policy";
-import { processVideo } from "@/lib/videos/process";
+import { compressStoredVideo } from "@/lib/videos/stored";
 import { extension, replaceExtension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
 import { assertQuotaFits, assertTargetFileCount, findOwned, formatMegabytes, resolveUploadTarget, toView, validateUpload } from "./shared";
@@ -188,25 +188,28 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
   // Per-context video resize/compression (admin-configured; defaults off).
   // The compressed result overwrites the uploaded object, so the original is
   // never kept; failures keep the original instead of blocking the upload.
+  // The video is streamed through a temp file, never held in memory.
   if (resolvedMime.startsWith("video/") && isVideoContext(context)) {
     try {
       const videoPolicy = await getVideoPolicySafe(context);
-      if (videoPolicy.runAt === "server") {
-        const source = sourceBytes ?? (await fetchObject(finalStorageKey));
-        const processed = await processVideo(source, resolvedMime, videoPolicy, { maxBytes });
-        if (processed.kind === "processed") {
-          await putObject(row.storageKey, processed.bytes, processed.mimeType);
-          finalStorageKey = row.storageKey;
-          finalMime = processed.mimeType;
-          finalSize = processed.bytes.length;
-          finalFilename = replaceExtension(row.filename, processed.extension);
-          sourceBytes = processed.bytes;
-        } else if (processed.reason === "dimension_limit_unmet") {
-          logger.warn(
-            { attachmentId: row.id },
-            "video exceeds the maximum size and the resized result exceeds the byte limit; storing original",
-          );
-        }
+      const processed = await compressStoredVideo({
+        sourceKey: finalStorageKey,
+        targetKey: row.storageKey,
+        mimeType: resolvedMime,
+        sizeBytes: originalSizeBytes,
+        policy: videoPolicy,
+        maxBytes,
+      });
+      if (processed.kind === "processed") {
+        finalStorageKey = processed.storageKey;
+        finalMime = processed.mimeType;
+        finalSize = processed.sizeBytes;
+        finalFilename = replaceExtension(row.filename, processed.extension);
+      } else if (processed.reason === "dimension_limit_unmet") {
+        logger.warn(
+          { attachmentId: row.id },
+          "video exceeds the maximum size and the resized result exceeds the byte limit; storing original",
+        );
       }
     } catch (error) {
       logger.warn({ err: error, attachmentId: row.id }, "video processing failed; storing original");

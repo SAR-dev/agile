@@ -1,4 +1,7 @@
+import { createReadStream, createWriteStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import "server-only";
 
 import {
@@ -131,6 +134,22 @@ export async function fetchObject(key: string): Promise<Buffer> {
   const result = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
   const bytes = await result.Body?.transformToByteArray();
   return bytes ? Buffer.from(bytes) : Buffer.alloc(0);
+}
+
+/** Streams an object to a file on disk; the object is never held in memory (video processing). */
+export async function downloadObjectToFile(key: string, path: string): Promise<void> {
+  const result = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+  const body = result.Body;
+  if (!(body instanceof Readable)) throw new Error("Object body is not a stream");
+  await pipeline(body, createWriteStream(path));
+}
+
+/** Uploads a file from disk as a stream, with its size signed as the content length (no buffering, no multipart). */
+export async function uploadObjectFromFile(key: string, path: string, contentType: string): Promise<void> {
+  const { size } = await stat(path);
+  await s3.send(
+    new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: createReadStream(path), ContentType: contentType, ContentLength: size }),
+  );
 }
 
 export async function deleteObject(key: string): Promise<void> {

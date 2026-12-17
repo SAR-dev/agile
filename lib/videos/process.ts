@@ -1,16 +1,16 @@
 import "server-only";
 
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { availableParallelism, tmpdir } from "node:os";
-import { join } from "node:path";
+import { stat } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { promisify } from "node:util";
 import ffmpegPath from "ffmpeg-static";
 import type { ContextVideoPolicy } from "./policy";
 
 /**
  * Server-side video re-encode for one upload context's effective policy.
- * Pure bytes-in/bytes-out (no storage, no DB) so it is testable on its own.
+ * File-in/file-out (no storage, no DB): the caller owns the temp files, and the
+ * video itself is never read into memory. Testable on its own.
  *
  * Resize and compression happen in one ffmpeg pass (H.264/AAC MP4). The result
  * says either "processed" or "kept_original" with the reason. The original is
@@ -31,7 +31,11 @@ import type { ContextVideoPolicy } from "./policy";
  * not survive the re-encode.
  */
 
-export type ProcessedVideo = { bytes: Buffer; mimeType: "video/mp4"; extension: "mp4" };
+/** An encoded MP4 on disk; the caller moves or uploads it and removes it. */
+export type ProcessedVideo = { path: string; sizeBytes: number; mimeType: "video/mp4"; extension: "mp4" };
+
+/** The file to encode. `sizeBytes` is its size on disk, used for the threshold and "smaller" checks. */
+export type VideoInput = { path: string; sizeBytes: number; mimeType: string };
 
 /** Why the original was kept. `dimension_limit_unmet` means the maximum size could not be enforced (see `processVideo`). */
 export type KeepReason =
@@ -64,6 +68,11 @@ const INPUT_EXTENSION: Record<string, string> = {
   "video/x-ms-wmv": "wmv",
   "video/mpeg": "mpg",
 };
+
+/** File extension for a downloaded input, so ffmpeg and a person looking in the temp dir can tell what it is. */
+export function videoInputExtension(mimeType: string): string {
+  return INPUT_EXTENSION[mimeType] ?? "video";
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -198,54 +207,72 @@ async function probeVideoSize(binary: string, input: string): Promise<VideoSize 
 }
 
 /**
- * @param maxBytes the upload limit for the video kind in this context; when set, a result larger than it is never returned.
+ * Why a file needs no encode at all, decided from the policy, type and size alone,
+ * so a caller can skip downloading it. Null means it should be processed.
  */
-export async function processVideo(
-  bytes: Buffer,
+export function skipReason(
+  policy: Pick<ContextVideoPolicy, "runAt" | "minSizeBytes">,
   mimeType: string,
+  sizeBytes: number,
+): KeepReason | null {
+  if (policy.runAt !== "server") return "disabled";
+  if (!mimeType.startsWith("video/")) return "not_video";
+  if (sizeBytes === 0 || sizeBytes < policy.minSizeBytes) return "below_threshold";
+  return null;
+}
+
+/**
+ * Encode `input` to `outputPath` (an `.mp4` path the caller chose) when the policy calls for it.
+ *
+ * @param options.maxBytes the upload limit for the video kind in this context; when set, a result larger than it is never returned.
+ */
+export async function processVideoFile(
+  input: VideoInput,
+  outputPath: string,
   policy: ContextVideoPolicy,
   options: { maxBytes?: number } = {},
 ): Promise<VideoOutcome> {
-  if (policy.runAt !== "server") return { kind: "kept_original", reason: "disabled" };
-  if (!mimeType.startsWith("video/")) return { kind: "kept_original", reason: "not_video" };
-  if (bytes.length === 0 || bytes.length < policy.minSizeBytes) return { kind: "kept_original", reason: "below_threshold" };
+  const skip = skipReason(policy, input.mimeType, input.sizeBytes);
+  if (skip) return { kind: "kept_original", reason: skip };
   if (!ffmpegPath) throw new Error("ffmpeg binary is missing");
   const binary = ffmpegPath;
 
   return limitEncodes(async (): Promise<VideoOutcome> => {
-    const dir = await mkdtemp(join(tmpdir(), "agile-video-"));
     try {
-      const input = join(dir, `in.${INPUT_EXTENSION[mimeType] ?? "video"}`);
-      const output = join(dir, "out.mp4");
-      await writeFile(input, bytes);
-      try {
-        await execFileAsync(binary, videoArgs(input, output, policy), {
-          timeout: ENCODE_TIMEOUT_MS,
-          killSignal: "SIGKILL",
-          // Only errors are logged (-loglevel error); the cap just keeps a noisy failure from growing without bound.
-          maxBuffer: 16 * 1024 * 1024,
-        });
-      } catch (error) {
-        if (hasNoVideoTrack(error)) return { kind: "kept_original", reason: "no_video_track" };
-        throw error;
-      }
-      const processed = await readFile(output);
-      if (processed.length === 0) return { kind: "kept_original", reason: "empty_result" };
-
-      const result: VideoOutcome = { kind: "processed", bytes: processed, mimeType: "video/mp4", extension: "mp4" };
-      const overByteLimit = options.maxBytes !== undefined && processed.length > options.maxBytes;
-      const notSmaller = processed.length >= bytes.length;
-      if (!overByteLimit && !(policy.keepIfSmaller && notSmaller)) return result;
-
-      // The original can only stand in if it already respects the maximum dimensions.
-      if (fitsDimensionLimits(await probeVideoSize(binary, input), policy)) {
-        return { kind: "kept_original", reason: overByteLimit ? "exceeds_byte_limit" : "not_smaller" };
-      }
-      // Over the maximum size: the resized result wins, unless it breaks the byte limit too.
-      // Both limits cannot be met then, and the byte limit wins; the caller should surface it.
-      return overByteLimit ? { kind: "kept_original", reason: "dimension_limit_unmet" } : result;
-    } finally {
-      await rm(dir, { recursive: true, force: true });
+      await execFileAsync(binary, videoArgs(input.path, outputPath, policy), {
+        timeout: ENCODE_TIMEOUT_MS,
+        killSignal: "SIGKILL",
+        // Only errors are logged (-loglevel error); the cap just keeps a noisy failure from growing without bound.
+        maxBuffer: 16 * 1024 * 1024,
+      });
+    } catch (error) {
+      if (hasNoVideoTrack(error)) return { kind: "kept_original", reason: "no_video_track" };
+      throw error;
     }
+    const sizeBytes = await outputSize(outputPath);
+    if (sizeBytes === 0) return { kind: "kept_original", reason: "empty_result" };
+
+    const result: VideoOutcome = { kind: "processed", path: outputPath, sizeBytes, mimeType: "video/mp4", extension: "mp4" };
+    const overByteLimit = options.maxBytes !== undefined && sizeBytes > options.maxBytes;
+    const notSmaller = sizeBytes >= input.sizeBytes;
+    if (!overByteLimit && !(policy.keepIfSmaller && notSmaller)) return result;
+
+    // The original can only stand in if it already respects the maximum dimensions.
+    if (fitsDimensionLimits(await probeVideoSize(binary, input.path), policy)) {
+      return { kind: "kept_original", reason: overByteLimit ? "exceeds_byte_limit" : "not_smaller" };
+    }
+    // Over the maximum size: the resized result wins, unless it breaks the byte limit too.
+    // Both limits cannot be met then, and the byte limit wins; the caller should surface it.
+    return overByteLimit ? { kind: "kept_original", reason: "dimension_limit_unmet" } : result;
   });
+}
+
+/** Size of the encoder's output, 0 when it wrote nothing. */
+async function outputSize(path: string): Promise<number> {
+  try {
+    return (await stat(path)).size;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") return 0;
+    throw error;
+  }
 }

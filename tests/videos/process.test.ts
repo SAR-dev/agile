@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ffmpegPath from "ffmpeg-static";
@@ -7,15 +7,41 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contextVideoPolicySchema } from "@/lib/videos/policy";
 import {
   createLimiter,
+  type VideoOutcome as FileOutcome,
   fitsDimensionLimits,
   parseVideoSize,
-  processVideo,
+  processVideoFile,
   scaleFilter,
-  type VideoOutcome,
+  skipReason,
   videoArgs,
 } from "@/lib/videos/process";
 
 const policy = (partial: Record<string, unknown> = {}) => contextVideoPolicySchema.parse({ runAt: "server", ...partial });
+
+type VideoOutcome = { kind: "processed"; bytes: Buffer } | { kind: "kept_original"; reason: string };
+
+let adapterDir = "";
+let adapterCounter = 0;
+
+/**
+ * Test adapter: writes `bytes` to disk, runs the file-based encoder, and reads the
+ * result back so assertions can look at the bytes. Production never reads video into memory.
+ */
+async function processVideo(
+  bytes: Buffer,
+  mimeType: string,
+  videoPolicy: ReturnType<typeof policy>,
+  options: { maxBytes?: number } = {},
+): Promise<VideoOutcome> {
+  const id = adapterCounter++;
+  const input = join(adapterDir, `adapter-in-${id}`);
+  const output = join(adapterDir, `adapter-out-${id}.mp4`);
+  await writeFile(input, bytes);
+  const outcome: FileOutcome = await processVideoFile({ path: input, sizeBytes: bytes.length, mimeType }, output, videoPolicy, options);
+  if (outcome.kind !== "processed") return outcome;
+  expect(outcome.sizeBytes).toBe((await stat(outcome.path)).size);
+  return { kind: "processed", bytes: await readFile(outcome.path) };
+}
 
 /** The processed bytes; fails the test when the original was kept. */
 function processedBytes(outcome: VideoOutcome): Buffer {
@@ -60,6 +86,7 @@ describe("video processing", () => {
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "agile-video-test-"));
+    adapterDir = dir;
   });
   afterAll(async () => {
     await rm(dir, { recursive: true, force: true });
@@ -103,6 +130,14 @@ describe("video processing", () => {
     expect(keptReason(await processVideo(bytes, "video/mp4", policy({ runAt: "off" })))).toBe("disabled");
     expect(keptReason(await processVideo(bytes, "image/png", policy()))).toBe("not_video");
     expect(keptReason(await processVideo(bytes, "video/mp4", policy({ minSizeBytes: 1024 })))).toBe("below_threshold");
+  });
+
+  it("decides from policy, type and size alone whether a file needs processing", () => {
+    expect(skipReason(policy({ runAt: "off" }), "video/mp4", 10)).toBe("disabled");
+    expect(skipReason(policy(), "image/png", 10)).toBe("not_video");
+    expect(skipReason(policy(), "video/mp4", 0)).toBe("below_threshold");
+    expect(skipReason(policy({ minSizeBytes: 1024 }), "video/mp4", 1023)).toBe("below_threshold");
+    expect(skipReason(policy({ minSizeBytes: 1024 }), "video/mp4", 1024)).toBeNull();
   });
 
   it("resizes and compresses a real video into a smaller MP4", async () => {
