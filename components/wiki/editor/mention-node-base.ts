@@ -30,7 +30,22 @@ export const MentionNodeBase = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: "span[data-mention]" }];
+    return [
+      {
+        tag: "span[data-mention]",
+        // A pasted span with no usable id or name stays plain text instead of an atom that fails validation on save.
+        getAttrs: (element) => {
+          const span = element as HTMLElement;
+          const userId = span.getAttribute("data-user-id") ?? "";
+          const name = (span.textContent ?? "")
+            .replace(/^@/, "")
+            .replace(/[\u0000-\u001f\u007f]/g, "")
+            .trim();
+          if (!/^[0-9a-fA-F-]{36}$/.test(userId) || !name) return false;
+          return { userId, name };
+        },
+      },
+    ];
   },
 
   renderText({ node }) {

@@ -24,6 +24,20 @@ describe("mention node", () => {
     ]) {
       expect(check([{ type: "paragraph", content: [{ type: "mention", attrs }] }])).not.toBeNull();
     }
+    // No attrs at all, content on the atom, and control characters in the name.
+    expect(check([{ type: "paragraph", content: [{ type: "mention" }] }])).not.toBeNull();
+    expect(
+      check([
+        { type: "paragraph", content: [{ type: "mention", attrs: { userId: USER, name: "Ana" }, content: [{ type: "text", text: "x" }] }] },
+      ]),
+    ).not.toBeNull();
+    expect(check([{ type: "paragraph", content: [{ type: "mention", attrs: { userId: USER, name: "An\u0007a" } }] }])).not.toBeNull();
+  });
+
+  it("keeps a malformed pasted mention as plain text instead of an unsavable atom", () => {
+    const parsed = generateJSON('<p><span data-mention data-user-id="nope">@Evil</span></p>', contentExtensions);
+    expect(JSON.stringify(parsed)).not.toContain('"mention"');
+    expect(JSON.stringify(parsed)).toContain("Evil");
   });
 
   it("renders @name inside a member span, and drops a non-member span", () => {

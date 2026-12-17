@@ -128,6 +128,8 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     if (typeof userId !== "string" || !/^[0-9a-fA-F-]{36}$/.test(userId)) return `${label} contains a mention that is not a member`;
     const name = attrs.name;
     if (typeof name !== "string" || name.trim() === "" || name.length > 120) return `${label} contains an invalid mention name`;
+    // Control and bidi characters have no place in a display name.
+    if (/[\u0000-\u001f\u007f]/.test(name)) return `${label} contains an invalid mention name`;
     return null;
   }
   if (type === "issue") {
@@ -278,6 +280,9 @@ function checkNode(
   if ((type === "diagram" || type === "sketch") && !isPlainObject(value.attrs))
     return `${label} contains a ${type} that is not an attachment`;
   if ((type === "video" || type === "audio") && !isPlainObject(value.attrs)) return `${label} contains a ${type} that is not an attachment`;
+  if (type === "mention" && (!isPlainObject(value.attrs) || value.content !== undefined || value.marks !== undefined)) {
+    return `${label} contains an invalid mention`;
+  }
   if (value.attrs !== undefined) {
     if (!isPlainObject(value.attrs)) return `${label} contains invalid attributes`;
     const problem = checkAttrs(label, type, value.attrs);
