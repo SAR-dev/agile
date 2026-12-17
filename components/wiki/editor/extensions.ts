@@ -1,4 +1,3 @@
-import { Highlight } from "@tiptap/extension-highlight";
 import { Image } from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
@@ -12,6 +11,7 @@ import { CodeBlockNode } from "./code-block-node";
 import { CollapsibleNode } from "./collapsible-node";
 import { DiagramNode } from "./diagram-node";
 import { createEmojiSuggestion } from "./emoji";
+import { SafeHighlight } from "./highlight";
 import { IssueNode } from "./issue-node";
 import { LinkEmbedNode } from "./link-embed-node";
 import { MentionNodeBase } from "./mention-node-base";
@@ -35,7 +35,7 @@ export const contentExtensions: Extensions = [
   TaskItem.configure({ nested: true }),
   TableKit,
   Image,
-  Highlight.configure({ multicolor: true }),
+  SafeHighlight,
   TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: undefined }),
   Panel,
   IssueNode,

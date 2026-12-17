@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { generateHTML, type JSONContent } from "@tiptap/core";
+import { generateHTML, generateJSON, type JSONContent } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
 import { EMOJIS } from "@/components/wiki/editor/emoji";
@@ -69,6 +69,14 @@ describe("highlight and alignment", () => {
       ]),
     ).not.toBeNull();
     expect(check([{ type: "paragraph", attrs: { textAlign: "middle" } }])).not.toBeNull();
+  });
+
+  it("drops non-hex colors from pasted HTML instead of failing validation on save", () => {
+    for (const html of ["<p><mark>hi</mark></p>", '<p><mark style="background-color: yellow">hi</mark></p>']) {
+      const parsed = generateJSON(html, contentExtensions);
+      expect(JSON.stringify(parsed)).not.toContain("yellow");
+      expect(checkContentJson(parsed, { label: "Page" })).toBeNull();
+    }
   });
 
   it("keeps only safe alignment styles and hex highlight colors", () => {

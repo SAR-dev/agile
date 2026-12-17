@@ -247,7 +247,8 @@ function checkMarks(label: string, marks: unknown): string | null {
           if (key !== "color") return `${label} contains invalid formatting`;
         }
         const color = mark.attrs.color;
-        if (color !== undefined && color !== null && (typeof color !== "string" || !/^#[0-9a-fA-F]{3,8}$/.test(color))) {
+        // "" is what a bare <mark> parses to; treat it as no color.
+        if (color !== undefined && color !== null && color !== "" && (typeof color !== "string" || !/^#[0-9a-fA-F]{3,8}$/.test(color))) {
           return `${label} contains an invalid highlight color`;
         }
         continue;
