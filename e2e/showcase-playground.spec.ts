@@ -49,7 +49,7 @@ test("foundations playgrounds are all on the page and Reset works on a toggle", 
     "Empty state playground",
     "Alert playground",
   ]) {
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
 
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Input playground" }) });
@@ -74,7 +74,7 @@ test("composite playgrounds are all on the page and their controls drive the pre
     "Popover playground",
     "Select playground",
   ]) {
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
 
   const stat = page.locator("section", { has: page.getByRole("heading", { name: "Stat tile playground" }) });
