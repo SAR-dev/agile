@@ -134,8 +134,13 @@ export function createEmojiSuggestion() {
           editor: this.editor,
           pluginKey: new PluginKey("emojiSuggestion"),
           char: ":",
-          allowedPrefixes: [" ", "\n"],
-          allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
+          allowedPrefixes: null,
+          allow: ({ editor, range }) => {
+            if (editor.isActive("codeBlock") || editor.isActive("code")) return false;
+            // Not inside a word, a URL, or a time such as 10:30; punctuation and CJK are fine.
+            const before = range.from > 0 ? editor.state.doc.textBetween(range.from - 1, range.from, " ", " ") : "";
+            return !/[0-9A-Za-z_]/.test(before);
+          },
           items: ({ query }) => {
             const q = query.trim().toLowerCase();
             if (!q) return EMOJIS.slice(0, 8);
