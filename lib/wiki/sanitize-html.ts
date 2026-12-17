@@ -78,7 +78,7 @@ function keepOnlyAttributes(element: Element, allowed: readonly string[]): void 
 }
 
 /** http(s), mailto, or same-site relative references only. */
-const SAFE_URL = /^(https?:|mailto:|\/|\.\/|\.\.\/|#|\?)/i;
+const SAFE_URL = /^(https?:|mailto:|tel:|\/|\.\/|\.\.\/|#|\?)/i;
 
 /** Protocol-relative `//host` matches the `/` branch above but leaves the site — reject it explicitly. */
 function isSafeUrl(value: string): boolean {
