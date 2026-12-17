@@ -211,6 +211,27 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     }
     return null;
   }
+  if (type === "tableCell" || type === "tableHeader") {
+    // Pasted tables carry column widths as an array of pixel numbers.
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === "colwidth") {
+        if (value === null || value === undefined) continue;
+        if (
+          !Array.isArray(value) ||
+          value.length === 0 ||
+          value.length > 100 ||
+          value.some((width) => typeof width !== "number" || !Number.isInteger(width) || width <= 0 || width > 100_000)
+        ) {
+          return `${label} contains an invalid column width`;
+        }
+        continue;
+      }
+      if (value === null || value === undefined) continue;
+      if (typeof value === "number" || typeof value === "boolean" || typeof value === "string") continue;
+      return `${label} attribute "${key}" has an unsupported value`;
+    }
+    return null;
+  }
   if (type === "image") {
     const src = attrs.src;
     if (typeof src !== "string" || !ATTACHMENT_SRC.test(src)) return `${label} contains an image that is not an attachment`;

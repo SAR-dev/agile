@@ -10,6 +10,23 @@ const USER = "123e4567-e89b-12d3-a456-426614174000";
 const check = (content: unknown[]) => checkContentJson({ type: "doc", content }, { label: "Page" });
 const render = (content: JSONContent[]) => sanitizeHtml(generateHTML({ type: "doc", content }, contentExtensions));
 
+describe("table attrs", () => {
+  it("accepts pasted column widths", () => {
+    const parsed = generateJSON(
+      '<table><tbody><tr><th colwidth="120"><p>a</p></th><td colwidth="80"><p>b</p></td></tr></tbody></table>',
+      contentExtensions,
+    );
+    expect(JSON.stringify(parsed)).toContain("colwidth");
+    expect(checkContentJson(parsed, { label: "Page" })).toBeNull();
+  });
+
+  it("rejects a malformed column width", () => {
+    expect(
+      check([{ type: "table", content: [{ type: "tableRow", content: [{ type: "tableCell", attrs: { colwidth: ["x"] } }] }] }]),
+    ).not.toBeNull();
+  });
+});
+
 describe("mention node", () => {
   it("accepts a member reference with a display name", () => {
     expect(check([{ type: "paragraph", content: [{ type: "mention", attrs: { userId: USER, name: "Ana Novak" } }] }])).toBeNull();
