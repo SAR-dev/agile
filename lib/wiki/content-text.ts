@@ -8,6 +8,10 @@ type JsonNode = { type?: string; attrs?: Record<string, unknown>; text?: string;
 function inlineText(node: JsonNode): string {
   if (typeof node.text === "string") return node.text;
   if (node.type === "hardBreak") return "\n";
+  if (node.type === "mention") {
+    const name = node.attrs?.name;
+    return typeof name === "string" ? `@${name}` : "";
+  }
   return (node.content ?? []).map(inlineText).join("");
 }
 
