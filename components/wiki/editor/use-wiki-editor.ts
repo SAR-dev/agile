@@ -6,7 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 import { attachmentIdFromDownloadUrl } from "@/lib/attachments/urls";
 import type { LinkEmbedData } from "@/lib/editor/link-embed";
-import { pruneEditorJson } from "@/lib/editor/plain-json";
+import { pruneEditorJson, stableStringify } from "@/lib/editor/plain-json";
 import type { EditorJson } from "@/lib/issues/description";
 import { isAudioFile, uploadAndInsertAudio } from "./audio-node";
 import { type DiagramStorage, DiagramStorageExtension } from "./diagram-node";
@@ -144,12 +144,12 @@ export function useWikiEditor({
   // editor's change) — but never while the user has unsaved text of their own.
   // Compared in the stored (pruned) form: extensions with optional attributes would otherwise
   // make an unchanged document look different and trigger a needless setContent.
-  const contentKey = typeof content === "string" ? content : JSON.stringify(pruneEditorJson(content ?? null));
+  const contentKey = typeof content === "string" ? content : stableStringify(pruneEditorJson(content ?? null));
   const contentRef = React.useRef(content);
   contentRef.current = content;
   React.useEffect(() => {
     if (!editor) return;
-    if (JSON.stringify(pruneEditorJson(editor.getJSON())) === contentKey) return;
+    if (stableStringify(pruneEditorJson(editor.getJSON())) === contentKey) return;
     editor.commands.setContent(contentRef.current ?? "", { emitUpdate: false });
   }, [editor, contentKey]);
 

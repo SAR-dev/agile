@@ -12,6 +12,19 @@ export function plainEditorJson(editor: { getJSON: () => unknown }): Record<stri
   return pruneEditorJson(JSON.parse(JSON.stringify(editor.getJSON()))) as Record<string, unknown>;
 }
 
+/** JSON with object keys sorted, so a jsonb round-trip compares equal to editor output. */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
 /** Drops unset attributes (and the empty `attrs` objects they leave) from an editor document. */
 export function pruneEditorJson(value: unknown): unknown {
   return pruneEmptyAttrs(value);
