@@ -102,6 +102,11 @@ describe("highlight and alignment", () => {
     expect(check([{ type: "paragraph", attrs: { textAlign: "middle" } }])).not.toBeNull();
   });
 
+  it("keeps a hex inline-style highlight on paste (the browser reports rgb)", () => {
+    const parsed = generateJSON('<p><mark style="background-color: #fef08a">hi</mark></p>', contentExtensions);
+    expect(JSON.stringify(parsed)).toContain("#fef08a");
+  });
+
   it("drops non-hex colors from pasted HTML instead of failing validation on save", () => {
     for (const html of ["<p><mark>hi</mark></p>", '<p><mark style="background-color: yellow">hi</mark></p>']) {
       const parsed = generateJSON(html, contentExtensions);
