@@ -85,6 +85,8 @@ export function createMentionSuggestion(search: SearchMembers) {
           pluginKey: new PluginKey("mentionSuggestion"),
           char: "@",
           allowedPrefixes: [" ", "\n"],
+          // One server query per pause, not per keystroke.
+          debounce: 200,
           allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
           items: async ({ query }) => search(query.trim()).catch(() => []),
           command: ({ editor, range, props: member }) => {
