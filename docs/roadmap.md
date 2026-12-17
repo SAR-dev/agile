@@ -25,6 +25,7 @@ Descriptions and wiki pages share one editor, so editor blocks work in both.
 | ✅ Video attachments | P2       | M      | Drag-and-drop upload and in-ticket player with seek and full screen; download link for unsupported formats.                  |
 | ✅ Collapsible sections | P2       | S      | Editable title, closed by default when reading; holds text, code and images.                                                 |
 | ✅ Video resize and compression | P2       | M      | Re-encode uploaded videos to a per-context max width/height and quality set by an admin in separate video-processing settings (its own section, not the image-processing page). Use an ffmpeg package (e.g. `ffmpeg-static` with a thin wrapper); the compressed file replaces the original, which is deleted. |
+| ✅ Video compression in the background | P2 | M | Uploads return at once with the original; a worker job compresses it and swaps the file. |
 | Figma embed           | P2 (last) | M      | Paste a frame link to preview it and open it in Figma; plain link card if it cannot load. Figma access rules apply.          |
 | ✅ Excalidraw         | P3       | L      | Shapes, arrows, freehand and text, saved in the ticket and editable later.                                                   |
 | ✅ Screen recording   | P3       | L      | Record a tab, window or screen with optional microphone (`MediaRecorder`); preview, then attach or discard.                  |

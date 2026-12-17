@@ -92,6 +92,7 @@ export default async function WikiPageView({ params }: { params: Promise<{ ws: s
           downloadUrl: file.downloadUrl,
           uploader: file.uploadedBy.name,
           uploaderId: file.uploadedBy.id,
+          processingStatus: file.processingStatus,
         }))}
         parents={tree.filter((node) => node.id !== page.id && !node.archived).map((node) => ({ id: node.id, title: node.title }))}
         comments={comments}

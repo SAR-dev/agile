@@ -147,7 +147,15 @@ export interface Comment {
   editedAt?: string | null;
   deletedAt?: string | null;
   reactions?: { emoji: string; count: number; reacted?: boolean }[];
-  attachments?: { id: string; name: string; size: number; kind: "image" | "file"; downloadUrl: string; previewUrl?: string }[];
+  attachments?: {
+    id: string;
+    name: string;
+    size: number;
+    kind: "image" | "file";
+    downloadUrl: string;
+    previewUrl?: string;
+    processingStatus?: "queued" | "processing" | "failed";
+  }[];
   replies: Comment[];
   replyCount?: number;
   repliesNextCursor?: string | null;

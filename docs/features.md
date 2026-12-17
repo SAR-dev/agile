@@ -244,6 +244,11 @@ history, see the GitHub releases.
   context's video upload limit is never stored; the original is kept instead.
   Videos are streamed through a temporary file, never held in memory, so the
   server's temp directory needs room for the source and the output at once.
+  Compression runs in the worker after the upload finishes: the original is
+  stored and playable at once, and the attachment lists show "Optimizing
+  video…" until it is replaced, or a note that the original was kept. Quota is
+  charged at the original size until then. Deployments without a worker
+  (`JOB_DISPATCH=sweep`) keep originals, including their container metadata.
 - **Two-plane model** — the system role alone grants no workspace access;
   tenant access always comes from real membership.
 

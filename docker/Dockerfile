@@ -27,6 +27,8 @@ RUN pnpm build
 # The importer shares TypeScript with the app but cli.js is plain CommonJS in the
 # image, so bundle it into one import.js that cli.js can require.
 RUN pnpm import:build
+# Same for the video job, which worker.js requires.
+RUN pnpm video:build
 
 FROM base AS runner
 ENV NODE_ENV=production PORT=4000
@@ -44,6 +46,7 @@ COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs migrate.js worker.js cli.js ./
 # import.js is a build artifact (gitignored), so it comes from the builder.
 COPY --from=builder --chown=nextjs:nodejs /app/import.js ./import.js
+COPY --from=builder --chown=nextjs:nodejs /app/video-job.js ./video-job.js
 COPY --chown=nextjs:nodejs db/migrations ./db/migrations
 # Deployment bundle: the Compose/Caddy/env files and operator scripts an
 # install needs, shipped inside the image so a server can run from the

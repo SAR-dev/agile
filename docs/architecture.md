@@ -22,7 +22,7 @@ Browser ──HTTPS/Caddy──> Next.js app (server components + actions + rout
 - **Caddy** is the only service with public interface ports. It terminates TLS, proxies the app to `app:4000`, and forwards the `files.` host to RustFS unchanged (presigned S3 signatures cover the exact path). Compose is in `../docker/docker-compose.yml`.
 - Compose also publishes the app on `127.0.0.1:4000` for local access and health checks; dev Mailpit ports are loopback-only. Compose's dev override publishes Postgres and RustFS to localhost.
 - **Next.js App Router** server components read data directly. Mutations go through typed server actions (`app/actions/*`) or route handlers (`app/api/*`).
-- **Worker** runs pg-boss jobs from the same image (email, expired-upload cleanup). Mailpit is development only; production can use SMTP via `SMTP_*`, but the current Vercel deployment has none configured.
+- **Worker** runs pg-boss jobs from the same image (email, expired-upload cleanup, video compression via the `video-job.js` bundle of `lib/videos/job.ts`; `attachments.processing_status` tracks it while the row stays `ready`). Mailpit is development only; production can use SMTP via `SMTP_*`, but the current Vercel deployment has none configured.
 
 ## Repository map
 

@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ProcessingStatus } from "@/components/uploads/processing-status";
+import type { AttachmentView } from "@/lib/attachments/types";
 import { formatBytes } from "@/lib/format/bytes";
 import { cn } from "@/lib/utils";
 import type { IssuePerson } from "./pickers/types";
@@ -20,6 +22,7 @@ export type Attachment = {
   previewUrl?: string;
   /** Full-original URL (lightbox/downloads); previewUrl may be a thumbnail. */
   downloadUrl?: string;
+  processingStatus?: AttachmentView["processingStatus"];
 };
 
 type DropzoneProps = {
@@ -158,6 +161,7 @@ function AttachmentRow({ attachment, onOpen, onDownload, onDelete, canDelete = t
       >
         {attachment.name}
       </button>
+      <ProcessingStatus status={attachment.processingStatus} />
       <span className="font-mono text-xs text-muted-foreground">{formatBytes(attachment.size)}</span>
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <UserAvatar

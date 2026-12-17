@@ -222,6 +222,7 @@ async function handleCleanup() {
 async function handleOrphanAttachments() {
   const client = await pool.connect();
   try {
+    await failStuckVideos(client);
     // Bounded per run, mirroring lib/jobs/cleanup.ts (500/500): the hourly
     // schedule retries whatever remains instead of one unbounded pass.
     const pending = await client.query(
@@ -528,6 +529,48 @@ async function handleSprintCycles(jobs) {
   await postJobRoute("/api/jobs/sprint-cycles", "sprint.cycles", "sprint cycle automation done", jobs);
 }
 
+/**
+ * Background video compression. The job is TypeScript shared with the app, so it
+ * is a build artifact (`pnpm video:build`). Loading it validates the app
+ * environment (lib/env.ts), so it happens at startup, not per job.
+ */
+function loadVideoJob() {
+  if (!fs.existsSync(`${__dirname}/video-job.js`)) {
+    logger.error("video-job.js is missing; run `pnpm video:build`. Video compression jobs will not be processed");
+    return null;
+  }
+  return require("./video-job.js");
+}
+
+async function startVideoWorkers() {
+  const video = loadVideoJob();
+  if (!video) return;
+  // `stately` must match lib/videos/queue.ts; whichever process runs first creates the queue.
+  await boss.createQueue("video.process", { name: "video.process", policy: "stately" });
+  // pg-boss 10 runs one batch per worker, so concurrency is the number of workers.
+  for (let slot = 0; slot < video.MAX_CONCURRENT_ENCODES; slot += 1) {
+    await boss.work("video.process", { batchSize: 1, includeMetadata: true }, video.handleVideoJobs);
+  }
+}
+
+/**
+ * A video whose job is gone (expired past its retries, or never queued because
+ * the app died) would show "optimizing" forever; mark it failed. Rows with a
+ * live job are left alone however long the queue is.
+ */
+async function failStuckVideos(client) {
+  const { rows } = await client.query("SELECT to_regclass('pgboss.job') AS name");
+  const liveJob = rows[0]?.name
+    ? `AND NOT EXISTS (SELECT 1 FROM pgboss.job j WHERE j.name = 'video.process'
+         AND j.state IN ('created', 'retry', 'active') AND j.data->>'attachmentId' = a.id::text)`
+    : "";
+  const failed = await client.query(
+    `UPDATE attachments a SET processing_status = 'failed'
+     WHERE a.processing_status IN ('queued', 'processing') AND a.created_at < now() - interval '1 hour' ${liveJob}`,
+  );
+  if (failed.rowCount) logger.warn({ rows: failed.rowCount }, "stuck video processing marked failed");
+}
+
 let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
@@ -581,6 +624,7 @@ async function main() {
   await boss.work("automation.schedule", handleAutomationSchedule);
   await boss.work("sprint.cycles", handleSprintCycles);
   await boss.work("meeting.reminders", handleMeetingReminders);
+  await startVideoWorkers();
   await boss.schedule("cleanup.expired", "17 3 * * *", {}, { tz: "UTC" });
   await boss.schedule("cleanup.attachments", "7 * * * *", {}, { tz: "UTC" });
   await boss.schedule("notification.digest", "0 * * * *", {}, { tz: "UTC" });

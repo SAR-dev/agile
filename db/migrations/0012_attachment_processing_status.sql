@@ -1,0 +1,2 @@
+ALTER TABLE "attachments" ADD COLUMN "processing_status" text;--> statement-breakpoint
+ALTER TABLE "attachments" ADD CONSTRAINT "attachments_processing_status_valid" CHECK ("attachments"."processing_status" is null or "attachments"."processing_status" in ('queued', 'processing', 'failed'));

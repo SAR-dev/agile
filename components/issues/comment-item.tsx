@@ -9,6 +9,7 @@ import { linkCommentAttachmentsAction } from "@/app/actions/attachments";
 import { deleteCommentAction, toggleReactionAction, updateCommentAction } from "@/app/actions/comments";
 import { Lightbox, toLightboxItem } from "@/components/issues/lightbox";
 import { UserAvatar } from "@/components/ui/avatar";
+import { ProcessingStatus } from "@/components/uploads/processing-status";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { commentDocFromText, hasCommentContent, inlineImageAttachmentIds, plainTextFromCommentJson } from "@/lib/comments/rich-text";
 import type { EditorJson } from "@/lib/editor/validate-content";
@@ -71,7 +72,15 @@ function CommentFiles({ files, className }: { files: CommentAttachment[]; classN
   return (
     <div data-slot="comment-attachments" className={cn("flex flex-wrap gap-1.5", className)}>
       {files.map((file) =>
-        file.kind === "image" ? (
+        file.processingStatus ? (
+          <span key={file.id} className="flex min-w-0 items-center gap-1.5">
+            <a href={file.downloadUrl} className={CHIP}>
+              <FileText className="size-3.5 shrink-0" />
+              <span className="truncate">{file.name}</span>
+            </a>
+            <ProcessingStatus status={file.processingStatus} />
+          </span>
+        ) : file.kind === "image" ? (
           <button
             key={file.id}
             type="button"

@@ -29,6 +29,8 @@ export const attachments = pgTable(
     uploadContext: text("upload_context"),
     storageKey: text("storage_key").notNull().unique(),
     status: attachmentStatus("status").notNull().default("pending"),
+    /** Background video compression; null when none is running or failed (and for rows predating it). */
+    processingStatus: text("processing_status", { enum: ["queued", "processing", "failed"] }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
@@ -40,6 +42,10 @@ export const attachments = pgTable(
     index("attachments_pending_created_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
     index("attachments_deleted_idx").on(t.deletedAt).where(sql`${t.deletedAt} is not null`),
     check("attachments_size_nonneg", sql`${t.sizeBytes} >= 0`),
+    check(
+      "attachments_processing_status_valid",
+      sql`${t.processingStatus} is null or ${t.processingStatus} in ('queued', 'processing', 'failed')`,
+    ),
     check(
       "attachments_upload_context_valid",
       sql`${t.uploadContext} is null or ${t.uploadContext} in ('issue', 'comment', 'wiki', 'project_icon')`,

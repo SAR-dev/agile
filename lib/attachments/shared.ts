@@ -26,6 +26,7 @@ export type AttachmentRow = {
   uploadContext: string | null;
   storageKey: string;
   status: "pending" | "ready";
+  processingStatus: AttachmentView["processingStatus"] | null;
   createdAt: Date;
 };
 
@@ -190,6 +191,7 @@ export function toView(row: {
   mimeType: string;
   sizeBytes: number;
   originalSizeBytes?: number | null;
+  processingStatus?: AttachmentView["processingStatus"] | null;
   uploaderId: string;
   createdAt: Date;
   uploaderName?: string;
@@ -201,6 +203,7 @@ export function toView(row: {
     mimeType: row.mimeType,
     kind: row.mimeType.startsWith("image/") ? "image" : "file",
     ...(row.originalSizeBytes != null && row.originalSizeBytes !== row.sizeBytes ? { processed: true } : {}),
+    ...(row.processingStatus ? { processingStatus: row.processingStatus } : {}),
     downloadUrl: `/api/attachments/${row.id}/download`,
     ...(row.mimeType.startsWith("image/") ? { previewUrl: `/api/attachments/${row.id}/download?thumb=1` } : {}),
     uploadedBy: { id: row.uploaderId, name: row.uploaderName ?? "" },

@@ -50,6 +50,7 @@ export function IssueAttachmentsSection({
     uploadedAt: formatDateTime(view.createdAt, locale),
     previewUrl: view.previewUrl ?? view.downloadUrl,
     downloadUrl: view.downloadUrl,
+    processingStatus: view.processingStatus,
   }));
   const lightboxItems: LightboxItem[] = attachmentList.filter((attachment) => attachment.kind === "image").map(toLightboxItem);
 

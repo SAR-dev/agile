@@ -22,8 +22,18 @@ async function startedBoss(): Promise<PgBoss> {
   }
 }
 
-/** Queues one job on the shared boss instance. */
-export async function sendJob(queue: string, data: object, options?: Parameters<PgBoss["send"]>[2]): Promise<string | null> {
+/**
+ * Queues one job on the shared boss instance. `policy` creates the queue first
+ * (a no-op when it exists), so a job sent before the worker ever started is not
+ * dropped and the queue gets that policy whichever process creates it.
+ */
+export async function sendJob(
+  queue: string,
+  data: object,
+  options?: Parameters<PgBoss["send"]>[2],
+  policy?: NonNullable<Parameters<PgBoss["createQueue"]>[1]>["policy"],
+): Promise<string | null> {
   const boss = await startedBoss();
+  if (policy) await boss.createQueue(queue, { name: queue, policy });
   return options ? boss.send(queue, data, options) : boss.send(queue, data);
 }

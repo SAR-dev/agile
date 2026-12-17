@@ -6,6 +6,8 @@ import * as React from "react";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ProcessingStatus } from "@/components/uploads/processing-status";
+import type { AttachmentView } from "@/lib/attachments/types";
 import { formatBytes } from "@/lib/format/bytes";
 
 export type PageAttachment = {
@@ -16,6 +18,7 @@ export type PageAttachment = {
   downloadUrl: string;
   uploader: string;
   uploaderId: string;
+  processingStatus?: AttachmentView["processingStatus"];
 };
 
 function AttachmentIcon({ kind }: { kind: PageAttachment["kind"] }) {
@@ -74,6 +77,7 @@ export function PageAttachments({
             <li key={file.id} className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
               <AttachmentIcon kind={file.kind} />
               <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
+              <ProcessingStatus status={file.processingStatus} />
               <span className="text-xs text-muted-foreground">{formatBytes(file.sizeBytes)}</span>
               <UserAvatar id={file.uploaderId} name={file.uploader} className="size-5" />
               <a

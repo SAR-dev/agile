@@ -52,11 +52,11 @@ export type VideoOutcome = ({ kind: "processed" } & ProcessedVideo) | { kind: "k
 
 export type VideoSize = { width: number; height: number };
 
-/** Hard cap on one encode, so a pathological file cannot hold the request forever. */
+/** Hard cap on one encode, so a pathological file cannot hold a worker slot forever. */
 const ENCODE_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** At most half the cores (1 to 4) encode at once; further uploads wait instead of starving the app server. */
-const MAX_CONCURRENT_ENCODES = Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2)));
+export const MAX_CONCURRENT_ENCODES = Math.min(4, Math.max(1, Math.floor(availableParallelism() / 2)));
 
 const INPUT_EXTENSION: Record<string, string> = {
   "video/mp4": "mp4",

@@ -5,6 +5,7 @@ import { db } from "@/db/index";
 import { attachments as A } from "@/db/schema/attachments";
 import { users as U } from "@/db/schema/identity";
 import { issueEvents as IE } from "@/db/schema/issues";
+import { env } from "@/lib/env";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { isUploadContext, maxBytesForMimeType, type UploadContext } from "@/lib/images/context";
 import { DEFAULT_IMAGE_POLICY, getImagePolicy, getUploadLimitsSafe, resolveContextPolicy } from "@/lib/images/policy";
@@ -13,7 +14,8 @@ import { logger } from "@/lib/logger";
 import type { Ctx } from "@/lib/permissions/can";
 import { deleteObject, fetchObject, fetchObjectStream, fetchPrefix, headObject, presignPut, putObject } from "@/lib/storage/s3";
 import { getVideoPolicySafe, isVideoContext } from "@/lib/videos/policy";
-import { compressStoredVideo } from "@/lib/videos/stored";
+import { skipReason } from "@/lib/videos/process";
+import { enqueueVideoJob } from "@/lib/videos/queue";
 import { extension, replaceExtension, sanitizeName } from "./filename";
 import { EXTENSION_MIME, SNIFFED_BLOCKED_EXTENSIONS } from "./limits";
 import { assertQuotaFits, assertTargetFileCount, findOwned, formatMegabytes, resolveUploadTarget, toView, validateUpload } from "./shared";
@@ -185,36 +187,14 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
     }
   }
 
-  // Per-context video resize/compression (admin-configured; defaults off).
-  // The compressed result overwrites the uploaded object, so the original is
-  // never kept; failures keep the original instead of blocking the upload.
-  // The video is streamed through a temp file, never held in memory.
-  if (resolvedMime.startsWith("video/") && isVideoContext(context)) {
-    try {
-      const videoPolicy = await getVideoPolicySafe(context);
-      const processed = await compressStoredVideo({
-        sourceKey: finalStorageKey,
-        targetKey: row.storageKey,
-        mimeType: resolvedMime,
-        sizeBytes: originalSizeBytes,
-        policy: videoPolicy,
-        maxBytes,
-      });
-      if (processed.kind === "processed") {
-        finalStorageKey = processed.storageKey;
-        finalMime = processed.mimeType;
-        finalSize = processed.sizeBytes;
-        finalFilename = replaceExtension(row.filename, processed.extension);
-      } else if (processed.reason === "dimension_limit_unmet") {
-        logger.warn(
-          { attachmentId: row.id },
-          "video exceeds the maximum size and the resized result exceeds the byte limit; storing original",
-        );
-      }
-    } catch (error) {
-      logger.warn({ err: error, attachmentId: row.id }, "video processing failed; storing original");
-    }
-  }
+  // Per-context video resize/compression (admin-configured; defaults off) runs
+  // in the worker, never in this request. Without a worker (`sweep`) the
+  // original is kept.
+  const queueVideo =
+    env.JOB_DISPATCH === "boss" &&
+    resolvedMime.startsWith("video/") &&
+    isVideoContext(context) &&
+    skipReason(await getVideoPolicySafe(context), resolvedMime, originalSizeBytes) === null;
 
   // Best-effort thumbnail variant for list rendering; failures fall back
   // to the original at download time, so they never block the upload.
@@ -252,6 +232,7 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
         mimeType: finalMime,
         filename: finalFilename,
         storageKey: finalStorageKey,
+        processingStatus: queueVideo ? "queued" : null,
       })
       .where(and(eq(A.id, row.id), eq(A.status, "pending")))
       .returning();
@@ -270,6 +251,19 @@ export async function confirmUpload(ctx: Ctx, attachmentId: string): Promise<Att
     await db
       .insert(IE)
       .values({ issueId: row.issueId, actorId: ctx.userId, type: "attachment_added", payload: { filename: row.filename } });
+  }
+  // Sent after the commit, so the worker cannot pick the job up before the row is ready.
+  if (queueVideo) {
+    try {
+      await enqueueVideoJob(row.id);
+    } catch (error) {
+      logger.warn({ err: error, attachmentId: row.id }, "could not queue video processing; keeping original");
+      await db
+        .update(A)
+        .set({ processingStatus: null })
+        .where(and(eq(A.id, row.id), eq(A.processingStatus, "queued")));
+      updated.processingStatus = null;
+    }
   }
   const [uploader] = await db.select({ name: U.name }).from(U).where(eq(U.id, row.uploaderId)).limit(1);
   return toView({ ...updated, uploaderName: uploader?.name });

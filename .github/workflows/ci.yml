@@ -176,6 +176,8 @@ jobs:
           grep -q "Usage:" <<< "$usage"
           # The importer is a TypeScript bundle loaded by the plain-JS CLI.
           docker run --rm -e AUTH_SECRET=ci-only-auth-secret-0123456789abcdef -e TOTP_ENC_KEY=ci-only-totp-encryption-key-0123456789 -e AI_ENC_KEY=ci-only-ai-encryption-key-0123456789abcdef -e RUSTFS_ACCESS_KEY=ci-rustfs-access-key -e RUSTFS_SECRET_KEY=ci-rustfs-secret-key-0123456789 "$IMAGE" node cli.js import --help | grep -q "node cli.js import"
+          # So is the video job: it must load in plain Node with the image's modules.
+          docker run --rm -e AUTH_SECRET=ci-only-auth-secret-0123456789abcdef -e TOTP_ENC_KEY=ci-only-totp-encryption-key-0123456789 -e AI_ENC_KEY=ci-only-ai-encryption-key-0123456789abcdef -e RUSTFS_ACCESS_KEY=ci-rustfs-access-key -e RUSTFS_SECRET_KEY=ci-rustfs-secret-key-0123456789 "$IMAGE" node -e 'if (typeof require("./video-job.js").handleVideoJobs !== "function") process.exit(1); process.exit(0)'
           # The deployment bundle ships inside the image so installs need no
           # checkout: present, executable where needed, and extractable to a
           # bind-mounted directory exactly as docs/docker.md Part B does it.

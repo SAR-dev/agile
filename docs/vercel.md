@@ -28,7 +28,7 @@ There is no server and no Docker here. Each Compose service maps to a managed eq
 
 **Three rules that prevent most confusion:**
 
-1. Set `JOB_DISPATCH=sweep` on Vercel. Without it the app queues pg-boss jobs (`email.send`, `webhook.deliver`) that nothing will ever consume — there is no worker. Rows stay pending in Postgres and the cron sweeps process them. The Docker deployment keeps the default `boss` mode with its worker.
+1. Set `JOB_DISPATCH=sweep` on Vercel. Without it the app queues pg-boss jobs (`email.send`, `webhook.deliver`) that nothing will ever consume — there is no worker. Rows stay pending in Postgres and the cron sweeps process them. The Docker deployment keeps the default `boss` mode with its worker. Video compression needs that worker, so in `sweep` mode uploaded videos are stored as they are.
 2. Environment changes only apply to **new deployments**. After editing any variable in the dashboard, redeploy (Deployments → ⋯ → Redeploy) or the running functions keep the old values.
 3. Migrations run **at build time** here, unlike Docker: `vercel-build` (`node migrate.js && next build`) applies them on every deploy, and a failed migration fails the deploy instead of drifting silently. Keep migrations additive so the previous deployment still runs during rollout.
 

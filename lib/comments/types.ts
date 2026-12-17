@@ -8,6 +8,7 @@ export type CommentAttachment = {
   size: number;
   kind: "image" | "file";
   processed?: boolean;
+  processingStatus?: "queued" | "processing" | "failed";
   downloadUrl: string /** Thumbnail for images. */;
   previewUrl?: string;
 };

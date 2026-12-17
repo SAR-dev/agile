@@ -3652,7 +3652,9 @@
     "tooLarge": "「{name}」は{limit} MBの上限を超えています",
     "blockedType": "「{name}」は許可されていないファイル形式です",
     "needIssueContext": "添付ファイルには課題のコンテキストが必要です",
-    "uploadFailed": "アップロードに失敗しました"
+    "uploadFailed": "アップロードに失敗しました",
+    "optimizing": "動画を最適化しています…",
+    "optimizeFailed": "最適化できなかったため、元のファイルを保持しています"
   },
   "sharedUi": {
     "secret": {

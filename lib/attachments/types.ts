@@ -7,6 +7,8 @@ export type AttachmentView = {
   kind: "image" | "file";
   /** True when server-side processing produced the stored file (the uploaded original may differ or no longer exist). */
   processed?: boolean;
+  /** Background video compression: waiting or running, or failed with the original kept. Absent otherwise. */
+  processingStatus?: "queued" | "processing" | "failed";
   downloadUrl: string;
   /** Thumbnail URL for images (falls back to the original when no thumbnail exists). */
   previewUrl?: string;
