@@ -59,3 +59,55 @@ test("foundations playgrounds are all on the page and Reset works on a toggle", 
   await section.getByRole("button", { name: "Reset" }).click();
   await expect(field).toBeEnabled();
 });
+
+test("composite playgrounds are all on the page and their controls drive the preview", async ({ page }) => {
+  await page.goto("/showcase");
+  await page.getByRole("heading", { name: "Button playground" }).waitFor();
+  for (const name of [
+    "Stat tile playground",
+    "Stepper playground",
+    "Pagination playground",
+    "Setup checklist playground",
+    "Issue card playground",
+    "Dialog playground",
+    "Sheet playground",
+    "Popover playground",
+    "Select playground",
+  ]) {
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  }
+
+  const stat = page.locator("section", { has: page.getByRole("heading", { name: "Stat tile playground" }) });
+  await stat.getByLabel("value").fill("99");
+  await expect(stat.getByRole("region", { name: "Preview" }).getByText("99")).toBeVisible();
+
+  const paging = page.locator("section", { has: page.getByRole("heading", { name: "Pagination playground" }) });
+  await expect(paging.getByText("Page 1 of 5")).toBeVisible();
+  await paging.getByRole("button", { name: "Next page" }).click();
+  await expect(paging.getByText("Page 2 of 5")).toBeVisible();
+});
+
+test("dialog playground: the open switch opens the dialog and closing it flips the switch back", async ({ page }) => {
+  await page.goto("/showcase");
+  const section = page.locator("section", { has: page.getByRole("heading", { name: "Dialog playground" }) });
+  await section.waitFor();
+  const open = section.getByRole("switch", { name: "open" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Archive project?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toHaveAttribute("aria-checked", "false");
+});
+
+test("popover playground: the open switch can close the popover it opened", async ({ page }) => {
+  await page.goto("/showcase");
+  const section = page.locator("section", { has: page.getByRole("heading", { name: "Popover playground" }) });
+  await section.waitFor();
+  const open = section.getByRole("switch", { name: "open" });
+  await open.click();
+  await expect(page.getByText("Pick a sprint to move this issue into.")).toBeVisible();
+  await open.click();
+  await expect(page.getByText("Pick a sprint to move this issue into.")).toBeHidden();
+  await expect(open).toHaveAttribute("aria-checked", "false");
+});

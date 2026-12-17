@@ -56,6 +56,18 @@ const FeedbackPlaygrounds = dynamic(() => import("./playground-demos").then((m) 
   ssr: false,
   loading: demoLoading,
 });
+const CompositePlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.CompositePlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
+const IssueCardPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.IssueCardPlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
+const OverlayPlaygrounds = dynamic(() => import("./playground-demos").then((m) => m.OverlayPlaygrounds), {
+  ssr: false,
+  loading: demoLoading,
+});
 const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
 const SettingsShowcase = dynamic(() => import("./settings-demos"), { ssr: false, loading: demoLoading });
 const SystemShowcase = dynamic(() => import("./system-demos"), { ssr: false, loading: demoLoading });
@@ -169,6 +181,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
+        <IssueCardPlaygrounds />
+
         <Section title={t("table")} group="foundations">
           <Table containerClassName="rounded-lg border border-border bg-card px-1">
             <TableHeader>
@@ -278,6 +292,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
           </div>
         </Section>
 
+        <OverlayPlaygrounds />
+
         <Section title={t("emptyAndLoading")} group="foundations">
           <EmptyState title={t("noIssuesMatch")} action={<Button variant="secondary">{t("clearFilters")}</Button>} />
           <div className="grid grid-cols-1 gap-2">
@@ -290,6 +306,7 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
         <FeedbackPlaygrounds />
 
         <GenericShowcase />
+        <CompositePlaygrounds />
         <IssuesShowcase />
         <BoardShowcase />
         <GanttShowcase />

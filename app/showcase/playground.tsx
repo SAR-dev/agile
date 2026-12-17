@@ -40,10 +40,14 @@ export type ControlFor<V> = [V] extends [boolean]
         : { type: "select"; options: readonly V[] }
       : never;
 
+/** Lets a preview write back to its own controls, e.g. a dialog that closes itself must also flip `open`. */
+export type SetPlaygroundProps<P extends PlaygroundProps> = (patch: Partial<P>) => void;
+
 export type PlaygroundDefinition<P extends PlaygroundProps> = {
   controls: { [K in keyof P]: ControlFor<P[K]> };
   defaults: P;
-  render: (props: P) => React.ReactNode;
+  /** Most previews only read `props`; overlays use `set` to keep their `open` control in sync. */
+  render: (props: P, set: SetPlaygroundProps<P>) => React.ReactNode;
 };
 
 /** Typed helper: `render` receives correctly typed props and an undeclared option fails to compile. */
@@ -69,6 +73,18 @@ export function controlVariants<P extends PlaygroundProps>(definition: Playgroun
     for (const option of control.options) variants.push({ ...definition.defaults, [key]: option });
   }
   return variants;
+}
+
+/** Marks the controls panel so an overlay can tell a click on a control from a click elsewhere. */
+const CONTROLS_SELECTOR = "[data-playground-controls]";
+
+/**
+ * `onInteractOutside` handler for non-modal overlays (Popover): a click or focus move into the controls panel
+ * must not dismiss the preview, otherwise flipping the `open` switch would fight the overlay's own dismissal.
+ */
+export function keepOpenForControls(event: Event) {
+  const target = event.target;
+  if (target instanceof Element && target.closest(CONTROLS_SELECTOR)) event.preventDefault();
 }
 
 /** Up to 4 options fit a toggle group; more would overflow a narrow panel, so they use a select. */
@@ -216,6 +232,7 @@ export function Playground<P extends PlaygroundProps>({
 }) {
   const t = useTranslations("showcase.playground");
   const [values, setValues] = React.useState<P>(definition.defaults);
+  const set = React.useCallback<SetPlaygroundProps<P>>((patch) => setValues((current) => ({ ...current, ...patch })), []);
   return (
     <Section title={title} nav={nav} group={group}>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
@@ -223,9 +240,9 @@ export function Playground<P extends PlaygroundProps>({
           aria-label={t("preview")}
           className="flex min-h-40 min-w-0 flex-wrap items-center justify-center gap-2 overflow-x-auto rounded-lg border border-border bg-card p-6"
         >
-          {definition.render(values)}
+          {definition.render(values, set)}
         </section>
-        <fieldset className="m-0 grid min-w-0 content-start gap-3 rounded-lg border border-border bg-card p-3">
+        <fieldset data-playground-controls="" className="m-0 grid min-w-0 content-start gap-3 rounded-lg border border-border bg-card p-3">
           <legend className="sr-only">{t("controls")}</legend>
           {entries(definition).map(([name, control]) => (
             <ControlField

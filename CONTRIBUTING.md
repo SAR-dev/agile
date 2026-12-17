@@ -32,9 +32,19 @@ server call). To add one for a component:
    `string` and `number` props become switch, text and number controls.
 2. Add `entry(title, definition)` to the function for the gallery it belongs to
    (`buttonPlaygrounds`, `fieldPlaygrounds`, `statusPlaygrounds`,
-   `feedbackPlaygrounds`). It is mounted under that gallery in
+   `feedbackPlaygrounds`, `compositePlaygrounds`, `issueCardPlaygrounds`,
+   `overlayPlaygrounds`). It is mounted under that gallery in
    `showcase-client.tsx`; add a new exported group and a `dynamic()` line there
-   only for a new gallery.
+   only for a new gallery. Pass `{ group }` to `entry` when the section does not
+   belong to Foundations.
+   Props that are arrays or objects are not editable: expose a count (`steps`),
+   a named preset (`title: "short" | "long"`) or a boolean that shows or hides
+   a part, built from demo data. An overlay (Dialog, Sheet, Popover, Select)
+   takes an `open` boolean and writes it back with the second argument of
+   `render`, `set({ open: next })`, so closing it from inside flips the switch;
+   pass `{ extraVariants: [{ open: true }] }` to `entry` so the contract test
+   renders its content, and use `keepOpenForControls` on a non-modal overlay's
+   `onInteractOutside` so the switch can close it.
 3. Put the title and any sample text under `showcase.playground` in both
    `messages/en.json` and `messages/ja.json`. Control labels and option values
    are prop identifiers and stay untranslated.

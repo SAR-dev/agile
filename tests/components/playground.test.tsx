@@ -1,20 +1,35 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createTranslator, NextIntlClientProvider } from "next-intl";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { controlVariants, defineControls, Playground } from "@/app/showcase/playground";
 import {
   allPlaygrounds,
   ButtonPlaygrounds,
   buttonPlayground,
+  CompositePlaygrounds,
   FeedbackPlaygrounds,
   FieldPlaygrounds,
+  IssueCardPlaygrounds,
+  OverlayPlaygrounds,
   StatusPlaygrounds,
 } from "@/app/showcase/playground-demos";
 import en from "@/messages/en.json";
 import ja from "@/messages/ja.json";
 
 afterEach(cleanup);
+
+// jsdom lacks the browser APIs Radix Popover and Select use to position themselves.
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.releasePointerCapture ??= () => undefined;
+  Element.prototype.scrollIntoView ??= () => undefined;
+});
 
 type DemoProps = { tone: "calm" | "loud"; kind: "a" | "b" | "c" | "d" | "e" | "f"; flag: boolean; label: string; count: number };
 
@@ -119,7 +134,7 @@ describe("playground contract", () => {
     const variants = controlVariants(button);
     expect(variants).toHaveLength(6 + 4);
     for (const props of variants) {
-      const { unmount } = render(button.render(props));
+      const { unmount } = render(button.render(props, () => undefined));
       expect(screen.getByRole("button", { name: "Create issue" })).toBeTruthy();
       unmount();
     }
@@ -138,8 +153,8 @@ describe("foundations playgrounds", () => {
   });
   const entries = allPlaygrounds((key) => t(key as Parameters<typeof t>[0]));
 
-  it("covers the Button pilot and every Phase 2 primitive, with unique titles", () => {
-    expect(entries).toHaveLength(15);
+  it("covers the Button pilot, every Phase 2 primitive and every Phase 3 component, with unique titles", () => {
+    expect(entries).toHaveLength(15 + 9);
     expect(new Set(entries.map((item) => item.title)).size).toBe(entries.length);
   });
 
@@ -156,13 +171,16 @@ describe("foundations playgrounds", () => {
     });
   }
 
-  it("mounts one playground section per entry through the four gallery exports", () => {
+  it("mounts one playground section per entry through the gallery exports", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <ButtonPlaygrounds />
         <FieldPlaygrounds />
         <StatusPlaygrounds />
         <FeedbackPlaygrounds />
+        <CompositePlaygrounds />
+        <IssueCardPlaygrounds />
+        <OverlayPlaygrounds />
       </NextIntlClientProvider>,
     );
     for (const item of entries) expect(screen.getByRole("heading", { name: item.title })).toBeTruthy();
@@ -235,5 +253,153 @@ describe("foundations playground behaviour", () => {
     expect(alert.querySelector("svg")).not.toBeNull();
     fireEvent.click(box.getByRole("switch", { name: "showIcon" }));
     expect(box.getByRole("status").querySelector("svg")).toBeNull();
+  });
+});
+
+describe("composite playground behaviour", () => {
+  function mount(Group: () => React.ReactNode) {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Group />
+      </NextIntlClientProvider>,
+    );
+  }
+  const section = (name: string) => within(screen.getByRole("heading", { name }).closest("section") as HTMLElement);
+
+  it("stat tile: text controls change the tile and an empty hint removes it", () => {
+    mount(CompositePlaygrounds);
+    const box = section("Stat tile playground");
+    expect(box.getByText("Open issues")).toBeTruthy();
+    fireEvent.change(box.getByLabelText("value"), { target: { value: "99" } });
+    expect(box.getByText("99")).toBeTruthy();
+    expect(box.getByText("6 added this week")).toBeTruthy();
+    fireEvent.change(box.getByLabelText("hint"), { target: { value: "" } });
+    expect(box.queryByText("6 added this week")).toBeNull();
+  });
+
+  it("stepper: steps and current drive the step list and the current marker", () => {
+    mount(CompositePlaygrounds);
+    const box = section("Stepper playground");
+    const items = () => box.getAllByRole("listitem");
+    expect(items()).toHaveLength(3);
+    expect(items()[1].getAttribute("aria-current")).toBe("step");
+    fireEvent.change(box.getByLabelText("steps"), { target: { value: "5" } });
+    expect(items()).toHaveLength(5);
+    fireEvent.change(box.getByLabelText("current"), { target: { value: "3" } });
+    expect(items()[3].getAttribute("aria-current")).toBe("step");
+  });
+
+  it("pagination: pages follow the total, and a list that fits one page explains why nothing renders", () => {
+    mount(CompositePlaygrounds);
+    const box = section("Pagination playground");
+    expect(box.getByText("Page 1 of 5")).toBeTruthy();
+    fireEvent.click(box.getByRole("button", { name: "Next page" }));
+    expect(box.getByText("Page 2 of 5")).toBeTruthy();
+    // Changing the list shape restarts on page 1.
+    fireEvent.change(box.getByLabelText("pageSize"), { target: { value: "60" } });
+    expect(box.getByText("Page 1 of 2")).toBeTruthy();
+    fireEvent.change(box.getByLabelText("total"), { target: { value: "10" } });
+    expect(box.queryByRole("navigation")).toBeNull();
+    expect(box.getByText("Everything fits on one page, so Pagination renders nothing.")).toBeTruthy();
+  });
+
+  it("setup checklist: done marks the first steps and a step action advances it", () => {
+    mount(CompositePlaygrounds);
+    const box = section("Setup checklist playground");
+    expect(box.getByText("1 of 4 done")).toBeTruthy();
+    fireEvent.click(box.getByRole("button", { name: "Invite a teammate" }));
+    expect(box.getByText("2 of 4 done")).toBeTruthy();
+    fireEvent.click(box.getByRole("switch", { name: "showActions" }));
+    expect(box.queryByRole("button", { name: "Plan a sprint" })).toBeNull();
+    fireEvent.change(box.getByLabelText("steps"), { target: { value: "0" } });
+    expect(box.getByText("All set. Nothing left to do here.")).toBeTruthy();
+  });
+
+  it("issue card: toggles show and hide the optional parts", () => {
+    mount(IssueCardPlaygrounds);
+    const box = section("Issue card playground");
+    expect(box.getByText("Fix login redirect")).toBeTruthy();
+    expect(box.queryByText("Blocked")).toBeNull();
+    fireEvent.click(box.getByRole("switch", { name: "blocked" }));
+    expect(box.getByText("Blocked")).toBeTruthy();
+    fireEvent.click(box.getByRole("radio", { name: "long" }));
+    expect(box.getByText(/Rate limit the login code endpoint/)).toBeTruthy();
+    fireEvent.click(box.getByRole("switch", { name: "due" }));
+    expect(box.getByRole("img", { name: "Due date: Dec 24" })).toBeTruthy();
+    fireEvent.click(box.getByRole("switch", { name: "selected" }));
+    expect(box.getByRole("button", { name: /Rate limit/ }).hasAttribute("data-selected")).toBe(true);
+  });
+});
+
+describe("overlay playground behaviour", () => {
+  function mount() {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <OverlayPlaygrounds />
+      </NextIntlClientProvider>,
+    );
+  }
+  const section = (name: string) => within(screen.getByRole("heading", { name }).closest("section") as HTMLElement);
+
+  it("dialog: the open switch opens it, and closing from inside flips the switch back", () => {
+    mount();
+    const box = section("Dialog playground");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(box.getByRole("switch", { name: "open" }));
+    expect(screen.getByRole("dialog", { name: "Archive project?" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(box.getByRole("switch", { name: "open" }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("dialog: clicking the trigger opens it and the open switch follows", () => {
+    mount();
+    const box = section("Dialog playground");
+    fireEvent.click(box.getByRole("button", { name: "Open dialog" }));
+    // A modal dialog hides the rest of the page from the accessibility tree while it is open.
+    expect(box.getByRole("switch", { name: "open", hidden: true }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(box.getByRole("switch", { name: "open" }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("dialog: showClose removes the close button", () => {
+    mount();
+    const box = section("Dialog playground");
+    fireEvent.click(box.getByRole("switch", { name: "open" }));
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" })).toBeTruthy();
+    fireEvent.click(box.getByRole("switch", { name: "showClose", hidden: true }));
+    expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("sheet: opens from the switch and closes with Escape", () => {
+    mount();
+    const box = section("Sheet playground");
+    fireEvent.click(box.getByRole("switch", { name: "open" }));
+    expect(screen.getByRole("dialog", { name: "Issue panel" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(box.getByRole("switch", { name: "open" }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("popover: opens from the switch and the text control changes its content", () => {
+    mount();
+    const box = section("Popover playground");
+    fireEvent.click(box.getByRole("switch", { name: "open" }));
+    expect(screen.getByText("Pick a sprint to move this issue into.")).toBeTruthy();
+    fireEvent.change(box.getByLabelText("content"), { target: { value: "Other text" } });
+    expect(screen.getByText("Other text")).toBeTruthy();
+  });
+
+  it("select: the open switch opens the list, and disabled disables the trigger", () => {
+    mount();
+    const box = section("Select playground");
+    fireEvent.click(box.getByRole("switch", { name: "open" }));
+    expect(screen.getByRole("option", { name: "In progress" })).toBeTruthy();
+    // The open list is modal too: Escape closes it and the switch follows.
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    expect(screen.queryByRole("option", { name: "In progress" })).toBeNull();
+    expect(box.getByRole("switch", { name: "open" }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(box.getByRole("switch", { name: "disabled" }));
+    expect((box.getByRole("combobox", { name: "Status" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
