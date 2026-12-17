@@ -107,6 +107,6 @@ The shell is rendered once by `app/w/[ws]/layout.tsx`, `app/account/layout.tsx` 
 
 1. Uses only token classes and existing components; no raw hex, no `dark:`.
 2. Heights, radius, and font sizes match the numbers above.
-3. Added or changed components appear on `/showcase`.
+3. Added or changed components appear on `/showcase`. A component with adjustable props also gets a playground (`defineControls` in `app/showcase/playground.tsx`, registered in `app/showcase/playground-demos.tsx`): demo data only, preview-only text controls, strings under `showcase.playground` in both languages, and an entry in the contract test.
 4. Run `pnpm biome check --write .`, `pnpm tsc --noEmit`, `pnpm build`; look at the page in a browser at 1280px and 390px when layout changed.
 5. Update this skill if you introduced a new pattern or token.

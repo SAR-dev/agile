@@ -3710,7 +3710,15 @@
     "ganttRescheduleBody": "Moving this bar shifts its dependents so dependencies stay intact:",
     "ganttShiftRow": "{label}: {from} → {to}",
     "ganttConfirmReschedule": "Reschedule",
-    "ganttBarAria": "{key} {label}: {from} – {to}"
+    "ganttBarAria": "{key} {label}: {from} – {to}",
+    "playground": {
+      "preview": "Preview",
+      "controls": "Controls",
+      "reset": "Reset",
+      "buttonTitle": "Button playground",
+      "buttonNav": "Button playground",
+      "buttonSample": "Create issue"
+    }
   },
   "emails": {
     "loginCode": {

@@ -19,6 +19,27 @@ pnpm dev
 The app runs at http://localhost:4000. The component review page is
 `/showcase`.
 
+## Adding a showcase playground
+
+`/showcase` is public, so a playground uses demo data only and its controls
+only change what the preview renders (never real workspace data, never a
+server call). To add one for a component:
+
+1. In `app/showcase/playground-demos.tsx`, describe the props with
+   `defineControls<Props>({ controls, defaults, render })` from
+   `app/showcase/playground.tsx`. Literal unions become `select` controls
+   (TypeScript rejects an option the component does not accept), `boolean`,
+   `string` and `number` props become switch, text and number controls.
+2. Render it with `<Playground title=... nav=... definition=... />` inside the
+   default export of that file.
+3. Put the title, nav label and any sample text under `showcase.playground` in
+   both `messages/en.json` and `messages/ja.json`. Control labels and option
+   values are prop identifiers and stay untranslated.
+4. Add the definition to the contract test in
+   `tests/components/playground.test.tsx` (`controlVariants` renders every
+   declared option) and run `pnpm biome check --write .`, `pnpm tsc --noEmit`
+   and the tests.
+
 ## Before you open a PR
 
 Run the same checks CI runs:

@@ -42,6 +42,7 @@ const BoardShowcase = dynamic(() => import("./board-demos"), { ssr: false, loadi
 const GanttShowcase = dynamic(() => import("./gantt-demos").then((m) => m.GanttShowcase), { ssr: false, loading: demoLoading });
 const GenericShowcase = dynamic(() => import("./generic-demos"), { ssr: false, loading: demoLoading });
 const IssuesShowcase = dynamic(() => import("./issues-demos"), { ssr: false, loading: demoLoading });
+const PlaygroundShowcase = dynamic(() => import("./playground-demos"), { ssr: false, loading: demoLoading });
 const NotificationsHomeShowcase = dynamic(() => import("./notifications-home-demos"), { ssr: false, loading: demoLoading });
 const SettingsShowcase = dynamic(() => import("./settings-demos"), { ssr: false, loading: demoLoading });
 const SystemShowcase = dynamic(() => import("./system-demos"), { ssr: false, loading: demoLoading });
@@ -79,6 +80,8 @@ export function Showcase({ signedIn }: { signedIn: boolean }) {
             <Button disabled>{t("disabled")}</Button>
           </div>
         </Section>
+
+        <PlaygroundShowcase />
 
         <Section title={t("fields")} group="foundations">
           <div className="grid max-w-md gap-3">

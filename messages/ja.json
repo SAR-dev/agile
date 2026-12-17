@@ -3710,7 +3710,15 @@
     "ganttRescheduleBody": "このバーを移動すると、依存関係を保つために後続もシフトします：",
     "ganttShiftRow": "{label}：{from} → {to}",
     "ganttConfirmReschedule": "日程変更する",
-    "ganttBarAria": "{key} {label}：{from}～{to}"
+    "ganttBarAria": "{key} {label}：{from}～{to}",
+    "playground": {
+      "preview": "プレビュー",
+      "controls": "コントロール",
+      "reset": "リセット",
+      "buttonTitle": "ボタンのプレイグラウンド",
+      "buttonNav": "ボタン試用",
+      "buttonSample": "課題を作成"
+    }
   },
   "emails": {
     "loginCode": {

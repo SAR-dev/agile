@@ -1,0 +1,246 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import * as React from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { ShowcaseGroupId } from "./groups";
+import { Section } from "./section";
+
+/**
+ * Showcase playground kit: a preview pane plus live prop controls for one component.
+ *
+ * Declare a playground with `defineControls<Props>({ controls, defaults, render })` and mount it with
+ * `<Playground definition={...} title=... />`. Controls are written by hand (no type introspection), but
+ * `ControlFor` makes TypeScript reject an option the component does not accept, and
+ * `controlVariants()` feeds the contract test that renders every declared option.
+ *
+ * Public page: controls only change what the preview renders. Values are never sent anywhere and never
+ * reach `dangerouslySetInnerHTML`, and playgrounds use demo data only.
+ */
+
+/** Prop values a control can edit. */
+export type PlaygroundValue = string | number | boolean;
+export type PlaygroundProps = Record<string, PlaygroundValue>;
+
+type NumberControl = { type: "number"; min?: number; max?: number };
+
+/** The control a prop of type `V` may declare: literal unions become `select`, `string` becomes `text`. */
+export type ControlFor<V> = [V] extends [boolean]
+  ? { type: "boolean" }
+  : [V] extends [number]
+    ? NumberControl
+    : [V] extends [string]
+      ? string extends V
+        ? { type: "text"; placeholder?: string }
+        : { type: "select"; options: readonly V[] }
+      : never;
+
+export type PlaygroundDefinition<P extends PlaygroundProps> = {
+  controls: { [K in keyof P]: ControlFor<P[K]> };
+  defaults: P;
+  render: (props: P) => React.ReactNode;
+};
+
+/** Typed helper: `render` receives correctly typed props and an undeclared option fails to compile. */
+export function defineControls<P extends PlaygroundProps>(definition: PlaygroundDefinition<P>): PlaygroundDefinition<P> {
+  return definition;
+}
+
+type AnyControl =
+  | { type: "select"; options: readonly string[] }
+  | { type: "boolean" }
+  | { type: "text"; placeholder?: string }
+  | NumberControl;
+
+function entries<P extends PlaygroundProps>(definition: PlaygroundDefinition<P>): [keyof P & string, AnyControl][] {
+  return Object.entries(definition.controls) as [keyof P & string, AnyControl][];
+}
+
+/** One props object per declared `select` option (defaults plus that single change); used by the contract test. */
+export function controlVariants<P extends PlaygroundProps>(definition: PlaygroundDefinition<P>): P[] {
+  const variants: P[] = [];
+  for (const [key, control] of entries(definition)) {
+    if (control.type !== "select") continue;
+    for (const option of control.options) variants.push({ ...definition.defaults, [key]: option });
+  }
+  return variants;
+}
+
+/** Up to 4 options fit a toggle group; more would overflow a narrow panel, so they use a select. */
+const TOGGLE_GROUP_MAX_OPTIONS = 4;
+
+function ControlRow({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <Label htmlFor={id} translate="no" className="font-mono">
+        {label}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+function NumberField({
+  id,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  id: string;
+  value: number;
+  min?: number;
+  max?: number;
+  onChange: (next: number) => void;
+}) {
+  // Keep the typed text locally so the field can be emptied; only valid numbers reach the preview.
+  const [draft, setDraft] = React.useState(String(value));
+  React.useEffect(() => setDraft(String(value)), [value]);
+  return (
+    <Input
+      id={id}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      value={draft}
+      onBlur={() => setDraft(String(value))}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        const next = event.target.valueAsNumber;
+        if (Number.isNaN(next)) return;
+        const lower = min === undefined ? next : Math.max(min, next);
+        onChange(max === undefined ? lower : Math.min(max, lower));
+      }}
+    />
+  );
+}
+
+function ControlField({
+  name,
+  control,
+  value,
+  onChange,
+}: {
+  name: string;
+  control: AnyControl;
+  value: PlaygroundValue;
+  onChange: (next: PlaygroundValue) => void;
+}) {
+  const id = React.useId();
+  switch (control.type) {
+    case "select": {
+      if (control.options.length > TOGGLE_GROUP_MAX_OPTIONS) {
+        return (
+          <ControlRow label={name} id={id}>
+            <Select value={String(value)} onValueChange={onChange}>
+              <SelectTrigger id={id} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {control.options.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ControlRow>
+        );
+      }
+      return (
+        <div className="grid min-w-0 gap-1.5">
+          <span id={id} translate="no" className="font-mono text-xs font-medium text-foreground">
+            {name}
+          </span>
+          <ToggleGroup
+            type="single"
+            aria-labelledby={id}
+            value={String(value)}
+            // Radix reports "" when the active item is clicked again; a prop must always keep a value.
+            onValueChange={(next) => next && onChange(next)}
+            className="flex-wrap"
+          >
+            {control.options.map((option) => (
+              <ToggleGroupItem key={option} value={option} translate="no" className="font-mono">
+                {option}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      );
+    }
+    case "boolean":
+      return (
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={id} translate="no" className="font-mono">
+            {name}
+          </Label>
+          <Switch id={id} checked={value === true} onCheckedChange={onChange} />
+        </div>
+      );
+    case "text":
+      return (
+        <ControlRow label={name} id={id}>
+          <Input id={id} value={String(value)} placeholder={control.placeholder} onChange={(event) => onChange(event.target.value)} />
+        </ControlRow>
+      );
+    case "number":
+      return (
+        <ControlRow label={name} id={id}>
+          <NumberField id={id} value={Number(value)} min={control.min} max={control.max} onChange={onChange} />
+        </ControlRow>
+      );
+  }
+}
+
+/**
+ * A showcase `Section` with a live preview pane and a controls panel. Preview sits above the controls on
+ * narrow screens and beside them from `lg`; Reset restores `definition.defaults`.
+ */
+export function Playground<P extends PlaygroundProps>({
+  title,
+  nav,
+  group = "foundations",
+  definition,
+}: {
+  title: string;
+  nav?: string;
+  group?: ShowcaseGroupId;
+  definition: PlaygroundDefinition<P>;
+}) {
+  const t = useTranslations("showcase.playground");
+  const [values, setValues] = React.useState<P>(definition.defaults);
+  return (
+    <Section title={title} nav={nav} group={group}>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+        <section
+          aria-label={t("preview")}
+          className="flex min-h-40 min-w-0 flex-wrap items-center justify-center gap-2 overflow-x-auto rounded-lg border border-border bg-card p-6"
+        >
+          {definition.render(values)}
+        </section>
+        <fieldset className="m-0 grid min-w-0 content-start gap-3 rounded-lg border border-border bg-card p-3">
+          <legend className="sr-only">{t("controls")}</legend>
+          {entries(definition).map(([name, control]) => (
+            <ControlField
+              key={name}
+              name={name}
+              control={control}
+              value={values[name] as PlaygroundValue}
+              onChange={(next) => setValues((current) => ({ ...current, [name]: next }))}
+            />
+          ))}
+          <Button variant="secondary" size="sm" className="justify-self-start" onClick={() => setValues(definition.defaults)}>
+            {t("reset")}
+          </Button>
+        </fieldset>
+      </div>
+    </Section>
+  );
+}
