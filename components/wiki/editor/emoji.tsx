@@ -68,6 +68,8 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        // A bare ":" is a normal colon: Enter must insert a newline, not the first emoji.
+        if (query.trim() === "") return false;
         if (event.key === "ArrowDown") {
           setSelected((current) => (items.length > 0 ? (current + 1) % items.length : 0));
           return true;
@@ -85,7 +87,7 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
         return false;
       },
     }),
-    [items, selected, command],
+    [items, selected, command, query],
   );
   return (
     <Command shouldFilter={false} className="w-56 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
