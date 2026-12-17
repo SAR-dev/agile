@@ -133,6 +133,25 @@ describe("highlight and alignment", () => {
   });
 });
 
+describe("task lists", () => {
+  it("keep their structure and checkbox state in published HTML", () => {
+    const html = render([
+      {
+        type: "taskList",
+        content: [
+          { type: "taskItem", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "done" }] }] },
+        ],
+      },
+    ]);
+    const out = sanitizeHtml(html);
+    expect(out).toContain('data-type="taskList"');
+    expect(out).toContain('data-type="taskItem"');
+    expect(out).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
+    expect(out).toMatch(/<input[^>]*disabled/);
+    expect(out).toContain("done");
+  });
+});
+
 describe("emoji picker data", () => {
   it("has unique names and a glyph for every entry", () => {
     expect(EMOJIS.length).toBeGreaterThan(0);

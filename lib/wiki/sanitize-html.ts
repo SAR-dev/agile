@@ -46,9 +46,10 @@ const ALLOWED_TAGS = new Set([
 const ALLOWED_ATTRS: Record<string, string[]> = {
   a: ["href", "title"],
   img: ["src", "alt", "title", "loading", "decoding"],
-  input: ["type", "disabled"],
+  input: ["type", "disabled", "checked"],
   ol: ["start"],
-  li: ["data-checked"],
+  ul: ["data-type"],
+  li: ["data-checked", "data-type"],
   th: ["colspan", "rowspan"],
   td: ["colspan", "rowspan"],
   div: ["data-panel", "class"],
@@ -279,6 +280,21 @@ function sanitizeElement(element: Element, document: Document): void {
     if (!ALLOWED_ATTRS[tag]?.includes(name) || (isUrl && !isSafeUrl(attr.value))) {
       element.removeAttribute(attr.name);
     }
+  }
+  if (tag === "ul" && element.getAttribute("data-type") !== "taskList") element.removeAttribute("data-type");
+  if (tag === "li") {
+    if (element.getAttribute("data-type") !== "taskItem") element.removeAttribute("data-type");
+    if (!["true", "false"].includes(element.getAttribute("data-checked") ?? "")) element.removeAttribute("data-checked");
+  }
+  if (tag === "input") {
+    // A task-list checkbox only: its state is rendered, never toggled by the reader.
+    if (element.getAttribute("type") !== "checkbox") {
+      element.remove();
+      return;
+    }
+    element.setAttribute("type", "checkbox");
+    element.setAttribute("disabled", "");
+    if (element.hasAttribute("checked")) element.setAttribute("checked", "");
   }
   if (tag === "a") {
     element.setAttribute("rel", "noreferrer noopener");
