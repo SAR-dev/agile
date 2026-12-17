@@ -33,6 +33,10 @@ export const MentionNodeBase = Node.create({
     return [{ tag: "span[data-mention]" }];
   },
 
+  renderText({ node }) {
+    return `@${String(node.attrs.name ?? "")}`;
+  },
+
   renderHTML({ node }) {
     const attrs = node.attrs as MentionData;
     return ["span", { class: "mention", "data-mention": "", "data-user-id": String(attrs.userId ?? "") }, `@${attrs.name}`];

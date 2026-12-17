@@ -33,6 +33,11 @@ function inlineText(children: JsonNode[]): string {
       text += n.text;
       continue;
     }
+    if (n.type === "mention") {
+      const name = (n.attrs as { name?: unknown } | undefined)?.name;
+      text += typeof name === "string" ? `@${name}` : "";
+      continue;
+    }
     text += Array.isArray(n.content) ? inlineText(n.content) : n.type === "hardBreak" ? "\n" : "";
   }
   return text;

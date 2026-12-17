@@ -14,6 +14,10 @@ export function plainText(value: unknown): string {
   if (Array.isArray(value)) return value.map(plainText).filter(Boolean).join(" ");
   if (value && typeof value === "object") {
     const record = value as Record<string, unknown>;
+    if (record.type === "mention") {
+      const name = (record.attrs as { name?: unknown } | undefined)?.name;
+      return typeof name === "string" && name ? `@${name}` : "";
+    }
     return [typeof record.text === "string" ? record.text : "", Array.isArray(record.content) ? plainText(record.content) : ""]
       .filter(Boolean)
       .join(" ");
