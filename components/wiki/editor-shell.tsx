@@ -34,6 +34,7 @@ import { insertDiagramBlock } from "@/components/wiki/editor/diagram-node";
 import { createMentionSuggestion, type SearchMembers } from "@/components/wiki/editor/mention-suggest";
 import { insertSketchBlock } from "@/components/wiki/editor/sketch-node";
 import { setDiagramInsertLabel, setSketchInsertLabel } from "@/components/wiki/editor/slash-menu";
+import { TableControls } from "@/components/wiki/editor/table-controls";
 import { ToolButton } from "@/components/wiki/editor/tool-button";
 import { useWikiEditor } from "@/components/wiki/editor/use-wiki-editor";
 import { VideoInsertButton } from "@/components/wiki/editor/video-node";
@@ -194,6 +195,7 @@ export function EditorShell({
           <ToolButton label={te("insertCollapsible")} onClick={() => insertCollapsible(editor)}>
             <ListCollapse className="size-4" />
           </ToolButton>
+          {editor.isActive("table") ? <TableControls editor={editor} /> : null}
           <ToolButton label={te("addLink")} active={editor.isActive("link")} onClick={() => setShowLink((open) => !open)}>
             <Link2 className="size-4" />
           </ToolButton>
