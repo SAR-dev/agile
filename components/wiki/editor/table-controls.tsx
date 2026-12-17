@@ -39,8 +39,18 @@ export function TableControls({ editor }: { editor: Editor }) {
   const firstRowIsHeader =
     Boolean(firstRow) &&
     Array.from({ length: firstRow?.childCount ?? 0 }).every((_, index) => firstRow?.child(index).type.name === "tableHeader");
-  const oneRow = (table?.childCount ?? 0) <= 1;
-  const oneColumn = (firstRow?.childCount ?? 0) <= 1;
+  // Grid dimensions, not cell counts: merged cells and spans make the first row misleading.
+  const tableMap = table ? TableMap.get(table) : null;
+  const tableStart = (() => {
+    const { $from } = editor.state.selection;
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      if ($from.node(depth).type.name === "table") return $from.before(depth);
+    }
+    return null;
+  })();
+  const selectionRect = tableStart === null ? null : selectedRect(editor.state, tableStart);
+  const oneRow = selectionRect !== null && tableMap !== null && selectionRect.height >= tableMap.height;
+  const oneColumn = selectionRect !== null && tableMap !== null && selectionRect.width >= tableMap.width;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
