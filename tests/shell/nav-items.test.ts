@@ -166,7 +166,7 @@ describe("sidebarFor", () => {
 
   it("does not repeat search, notifications or settings in the workspace sidebar", () => {
     const ids = sidebar("home").items.map((item) => item.id);
-    expect(ids).toEqual(["home", "dashboard", "projects"]);
+    expect(ids).toEqual(["home", "dashboard", "reports", "projects"]);
   });
 
   it("does not add a wiki search link that points at the global search page", () => {
