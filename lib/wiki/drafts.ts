@@ -160,13 +160,8 @@ async function mergeAndCommit(
   // The content actually committed (after any merge), for the mention notifications below,
   // and the version it replaces, so only newly mentioned people are notified.
   const committedContent: { value: EditorJson } = { value: input.contentJson };
-  const [previousVersion] = page.currentVersionId
-    ? await db
-        .select({ contentJson: pageVersions.contentJson })
-        .from(pageVersions)
-        .where(eq(pageVersions.id, page.currentVersionId))
-        .limit(1)
-    : [];
+  // Read under the page lock (below) so two concurrent publishes cannot both diff against the same version.
+  const previousContent: { value: unknown } = { value: null };
   const versionNumber = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${page.id}))`);
     const [fresh] = await tx
@@ -174,6 +169,14 @@ async function mergeAndCommit(
       .from(pages)
       .where(eq(pages.id, page.id))
       .limit(1);
+    if (fresh?.currentVersionId) {
+      const [previous] = await tx
+        .select({ contentJson: pageVersions.contentJson })
+        .from(pageVersions)
+        .where(eq(pageVersions.id, fresh.currentVersionId))
+        .limit(1);
+      previousContent.value = previous?.contentJson ?? null;
+    }
     let content = input.contentJson;
     if (fresh && !input.force) {
       const outcome = await mergeStalePublish(tx, page.id, fresh, input);
@@ -223,7 +226,7 @@ async function mergeAndCommit(
       workspaceId,
       page: { id: page.id, title: resolvedTitle, spaceId: page.spaceId, inheritSpaceAccess: page.inheritSpaceAccess },
       space,
-      oldContent: previousVersion?.contentJson ?? null,
+      oldContent: previousContent.value,
       newContent: committedContent.value,
     });
     await notifyPageWatchers({
