@@ -25,6 +25,21 @@ export function TableControls({ editor }: { editor: Editor }) {
   };
   /** Whether a command applies here (cursor position, merged cells, table size). */
   const can = () => editor.can().chain().focus();
+  // The table around the cursor, for states the selection alone does not tell.
+  const table = (() => {
+    const { $from } = editor.state.selection;
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      const node = $from.node(depth);
+      if (node.type.name === "table") return node;
+    }
+    return null;
+  })();
+  const firstRow = table?.firstChild;
+  const firstRowIsHeader =
+    Boolean(firstRow) &&
+    Array.from({ length: firstRow?.childCount ?? 0 }).every((_, index) => firstRow?.child(index).type.name === "tableHeader");
+  const oneRow = (table?.childCount ?? 0) <= 1;
+  const oneColumn = (firstRow?.childCount ?? 0) <= 1;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -41,7 +56,7 @@ export function TableControls({ editor }: { editor: Editor }) {
         <DropdownMenuItem disabled={!can().addRowAfter().run()} onSelect={run(() => editor.chain().focus().addRowAfter().run())}>
           <ArrowDown className="size-4" /> {te("tableAddRowAfter")}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={!can().deleteRow().run()} onSelect={run(() => editor.chain().focus().deleteRow().run())}>
+        <DropdownMenuItem disabled={oneRow || !can().deleteRow().run()} onSelect={run(() => editor.chain().focus().deleteRow().run())}>
           <Trash2 className="size-4" /> {te("tableDeleteRow")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -51,7 +66,10 @@ export function TableControls({ editor }: { editor: Editor }) {
         <DropdownMenuItem disabled={!can().addColumnAfter().run()} onSelect={run(() => editor.chain().focus().addColumnAfter().run())}>
           <ArrowRight className="size-4" /> {te("tableAddColumnAfter")}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={!can().deleteColumn().run()} onSelect={run(() => editor.chain().focus().deleteColumn().run())}>
+        <DropdownMenuItem
+          disabled={oneColumn || !can().deleteColumn().run()}
+          onSelect={run(() => editor.chain().focus().deleteColumn().run())}
+        >
           <Trash2 className="size-4" /> {te("tableDeleteColumn")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -61,10 +79,7 @@ export function TableControls({ editor }: { editor: Editor }) {
         <DropdownMenuItem disabled={!can().splitCell().run()} onSelect={run(() => editor.chain().focus().splitCell().run())}>
           {te("tableSplitCell")}
         </DropdownMenuItem>
-        <DropdownMenuCheckboxItem
-          checked={editor.isActive("tableHeader")}
-          onCheckedChange={() => editor.chain().focus().toggleHeaderRow().run()}
-        >
+        <DropdownMenuCheckboxItem checked={firstRowIsHeader} onCheckedChange={() => editor.chain().focus().toggleHeaderRow().run()}>
           {te("tableToggleHeader")}
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
