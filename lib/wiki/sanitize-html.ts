@@ -104,7 +104,7 @@ function sanitizeElement(element: Element, document: Document): void {
       element.removeAttribute("style");
     }
   }
-  if (element.hasAttribute("data-mention")) {
+  if (tag === "span" && element.hasAttribute("data-mention")) {
     // Mentions: keep the member reference (a UUID) and the visible @name text.
     if (!ATTACHMENT_ID.test(element.getAttribute("data-user-id") ?? "")) {
       sanitizeElementChildren(element, document);

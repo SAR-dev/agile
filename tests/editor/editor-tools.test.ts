@@ -34,6 +34,12 @@ describe("mention node", () => {
     const stripped = sanitizeHtml('<span data-mention data-user-id="not-a-uuid" onclick="x()">@Evil</span>');
     expect(stripped).not.toContain("data-mention");
     expect(stripped).not.toContain("onclick");
+    // Only the span the mention node renders; other tags with data-mention go through the allowlist.
+    const dangerous = sanitizeHtml(
+      `<style data-mention data-user-id="${USER}">body{color:red}</style><script data-mention data-user-id="${USER}">alert(1)</script>`,
+    );
+    expect(dangerous).not.toContain("<style");
+    expect(dangerous).not.toContain("<script");
   });
 });
 
