@@ -9,6 +9,7 @@ import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { insertDiagramBlock } from "./diagram-node";
 import { insertSketchBlock } from "./sketch-node";
+import { isComposingKey } from "./suggestion-keys";
 import type { InsertCommand } from "./toolbar";
 
 /**
@@ -73,6 +74,7 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        if (isComposingKey(event)) return false;
         // With no items the caret must keep moving normally.
         if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {

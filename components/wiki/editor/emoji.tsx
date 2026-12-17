@@ -6,6 +6,7 @@ import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { isComposingKey } from "./suggestion-keys";
 
 /** Name → glyph for the picker. Short names, matched as a substring. */
 export const EMOJIS: { name: string; char: string }[] = [
@@ -69,6 +70,7 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        if (isComposingKey(event)) return false;
         // A bare ":" is a normal colon: Enter must insert a newline, not the first emoji.
         if (query.trim() === "") return false;
         // With no items the caret must keep moving normally.

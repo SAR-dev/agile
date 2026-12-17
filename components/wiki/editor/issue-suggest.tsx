@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import type { IssueChipData } from "./issue-node";
+import { isComposingKey } from "./suggestion-keys";
 
 /** Searches issues by key or title for the `#` shortcut (the caller owns workspace scoping). */
 export type SearchIssues = (query: string) => Promise<IssueChipData[]>;
@@ -27,6 +28,7 @@ const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        if (isComposingKey(event)) return false;
         // With no items the caret must keep moving normally.
         if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {

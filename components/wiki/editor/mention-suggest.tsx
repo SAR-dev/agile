@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { type MentionData, normalizeMentionName } from "./mention-node-base";
+import { isComposingKey } from "./suggestion-keys";
 
 /** Searches workspace members for the `@` picker (the caller owns workspace scoping). */
 export type SearchMembers = (query: string) => Promise<MentionData[]>;
@@ -30,6 +31,7 @@ const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(fu
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        if (isComposingKey(event)) return false;
         // With no items the caret must keep moving normally.
         if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {
