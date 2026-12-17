@@ -46,7 +46,15 @@ const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function
     [items, selected, command],
   );
   return (
-    <Command shouldFilter={false} className="w-80 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+    <Command
+      shouldFilter={false}
+      value={items[selected] ? `${items[selected].projectKey}-${items[selected].number}` : ""}
+      onValueChange={(value) => {
+        const index = items.findIndex((item) => `${item.projectKey}-${item.number}` === value);
+        if (index >= 0) setSelected(index);
+      }}
+      className="w-80 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
+    >
       <CommandList>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
@@ -56,8 +64,6 @@ const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function
               <CommandItem
                 key={`${item.projectKey}-${item.number}`}
                 value={`${item.projectKey}-${item.number}`}
-                data-selected={index === selected || undefined}
-                className={index === selected ? "bg-accent" : undefined}
                 onMouseEnter={() => setSelected(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onSelect={() => command(item)}

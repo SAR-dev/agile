@@ -90,7 +90,15 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
     [items, selected, command, query],
   );
   return (
-    <Command shouldFilter={false} className="w-56 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+    <Command
+      shouldFilter={false}
+      value={items[selected]?.name ?? ""}
+      onValueChange={(value) => {
+        const index = items.findIndex((item) => item.name === value);
+        if (index >= 0) setSelected(index);
+      }}
+      className="w-56 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
+    >
       <CommandList>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
@@ -100,8 +108,6 @@ const EmojiMenuList = React.forwardRef<EmojiMenuHandle, EmojiMenuProps>(function
               <CommandItem
                 key={item.name}
                 value={item.name}
-                data-selected={index === selected || undefined}
-                className={index === selected ? "bg-accent" : undefined}
                 onMouseEnter={() => setSelected(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onSelect={() => command(item)}
