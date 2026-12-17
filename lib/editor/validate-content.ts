@@ -301,7 +301,8 @@ function checkNode(
   if ((type === "diagram" || type === "sketch") && !isPlainObject(value.attrs))
     return `${label} contains a ${type} that is not an attachment`;
   if ((type === "video" || type === "audio") && !isPlainObject(value.attrs)) return `${label} contains a ${type} that is not an attachment`;
-  if (type === "mention" && (!isPlainObject(value.attrs) || value.content !== undefined || value.marks !== undefined)) {
+  // Marks are allowed (bolding a mention is normal) and checked separately by checkMarks.
+  if (type === "mention" && (!isPlainObject(value.attrs) || value.content !== undefined)) {
     return `${label} contains an invalid mention`;
   }
   if (value.attrs !== undefined) {
