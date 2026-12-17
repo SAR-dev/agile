@@ -147,6 +147,7 @@ export function createSlashSuggestion(getCommands: () => InsertCommand[]) {
           pluginKey: new PluginKey("slashSuggestion"),
           char: "/",
           startOfLine: true,
+          allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
           items: ({ query }) => {
             const all = [...getCommands(), diagramInsertCommand, sketchInsertCommand];
             const q = query.trim().toLowerCase();
