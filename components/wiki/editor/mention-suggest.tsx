@@ -52,7 +52,15 @@ const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(fu
     [items, selected, command],
   );
   return (
-    <Command shouldFilter={false} className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+    <Command
+      shouldFilter={false}
+      value={items[selected]?.userId ?? ""}
+      onValueChange={(value) => {
+        const index = items.findIndex((item) => item.userId === value);
+        if (index >= 0) setSelected(index);
+      }}
+      className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
+    >
       <CommandList aria-label={te("memberSuggestions")}>
         {items.length === 0 ? (
           loading ? (
@@ -66,8 +74,6 @@ const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(fu
               <CommandItem
                 key={item.userId}
                 value={item.userId}
-                data-selected={index === selected || undefined}
-                className={index === selected ? "bg-accent" : undefined}
                 onMouseEnter={() => setSelected(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onSelect={() => command(item)}
