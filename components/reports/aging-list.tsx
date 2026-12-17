@@ -22,6 +22,7 @@ const SAMPLE: AgingGroup[] = [
         href: "#",
         assignee: { id: "u-ana", name: "Ana Novak" },
         ageDays: 21,
+        currentDays: 21,
         stale: true,
       },
       {
@@ -31,7 +32,8 @@ const SAMPLE: AgingGroup[] = [
         title: "Add retry backoff",
         href: "#",
         assignee: { id: "u-rafi", name: "Rafi Sayed" },
-        ageDays: 4,
+        ageDays: 12,
+        currentDays: 2,
         stale: false,
       },
     ],
@@ -41,7 +43,17 @@ const SAMPLE: AgingGroup[] = [
     statusName: "To do",
     category: "todo",
     items: [
-      { key: "ENG-7", projectKey: "ENG", number: 7, title: "Audit cookie flags", href: "#", assignee: null, ageDays: 30, stale: true },
+      {
+        key: "ENG-7",
+        projectKey: "ENG",
+        number: 7,
+        title: "Audit cookie flags",
+        href: "#",
+        assignee: null,
+        ageDays: 30,
+        currentDays: 30,
+        stale: true,
+      },
     ],
   },
 ];
@@ -72,12 +84,20 @@ function AgingList({ groups = SAMPLE, agingDays = 14 }: { groups?: AgingGroup[];
                     <UserAvatar id={item.assignee.id} name={item.assignee.name} src={item.assignee.avatarUrl} className="size-5" />
                   ) : null}
                   <span
+                    title={
+                      Math.round(item.currentDays) < Math.round(item.ageDays)
+                        ? t("currentRunLabel", { days: Math.round(item.currentDays) })
+                        : undefined
+                    }
                     className={cn(
-                      "w-20 shrink-0 text-right font-mono text-xs",
+                      "w-24 shrink-0 text-right font-mono text-xs",
                       item.stale ? "font-semibold text-priority-high" : "text-muted-foreground",
                     )}
                   >
                     {t("ageDays", { days: Math.round(item.ageDays) })}
+                    {Math.round(item.currentDays) < Math.round(item.ageDays) ? (
+                      <span className="font-normal text-muted-foreground"> · {t("ageDays", { days: Math.round(item.currentDays) })}</span>
+                    ) : null}
                   </span>
                 </li>
               );

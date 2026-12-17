@@ -104,6 +104,23 @@ export function firstEntryAt(segments: Segment[], category: StatusCategory): Dat
   return segment?.from ?? null;
 }
 
+/**
+ * Start of the trailing run of segments sharing the current segment's
+ * category: "how long has it been in this state". A reopened issue restarts
+ * here even though its first-ever entry is older.
+ */
+export function currentRunStart(segments: Segment[]): Date | null {
+  const last = segments.at(-1);
+  if (!last) return null;
+  let start = last.from;
+  for (let index = segments.length - 2; index >= 0; index -= 1) {
+    const segment = segments[index];
+    if (!segment || segment.category !== last.category) break;
+    start = segment.from;
+  }
+  return start;
+}
+
 const DAY_MS = 86_400_000;
 export function daysBetween(from: Date, to: Date): number {
   return Math.round(((to.getTime() - from.getTime()) / DAY_MS) * 100) / 100;

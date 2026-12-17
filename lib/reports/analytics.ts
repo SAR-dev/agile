@@ -13,6 +13,7 @@ import {
   buildTimeline,
   categoryAt,
   categoryForKey,
+  currentRunStart,
   daysBetween,
   daysInStatus,
   firstEntryAt,
@@ -47,12 +48,22 @@ export type AgingGroup = {
   statusKey: string;
   statusName: string;
   category: StatusCategory;
-  items: (IssueRef & { assignee: { id: string; name: string; avatarUrl?: string | null } | null; ageDays: number; stale: boolean })[];
+  items: (IssueRef & {
+    assignee: { id: string; name: string; avatarUrl?: string | null } | null;
+    /** Days since work first started (or creation) — the sort order. */
+    ageDays: number;
+    /** Days in the current status-category run; a reopen restarts it. */
+    currentDays: number;
+    /** Highlighted on `currentDays` past the threshold, not the historical age. */
+    stale: boolean;
+  })[];
 };
 
 export type CycleLeadStats = {
   count: number;
   doneWithoutDoing: number;
+  /** Finished issues with no done-entry event whose completion came from resolved_at/updated_at. */
+  partialHistory: number;
   cycleMedian: number | null;
   cycleP85: number | null;
   leadMedian: number | null;
@@ -161,6 +172,9 @@ type IssueRow = {
   estimate: string | null;
   dueDate: string | null;
   createdAt: Date;
+  updatedAt: Date;
+  /** Start of the current done stint; null when not done. Used only when history is missing. */
+  resolvedAt: Date | null;
 };
 
 /**
@@ -226,6 +240,8 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
       estimate: I.estimate,
       dueDate: I.dueDate,
       createdAt: I.createdAt,
+      updatedAt: I.updatedAt,
+      resolvedAt: I.resolvedAt,
     })
     .from(I)
     .where(and(...issueWhere))
@@ -269,9 +285,31 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
       }),
     );
   }
-  const firstDoneAt = (row: IssueRow) => firstEntryAt(timelines.get(row.id) ?? [], "done");
   const firstDoingAt = (row: IssueRow) => firstEntryAt(timelines.get(row.id) ?? [], "doing");
   const currentCategory = (row: IssueRow) => statusById.get(row.statusId)?.category ?? "todo";
+
+  /**
+   * First done instant per issue. When no done-entry event exists (created
+   * directly in Done, or an import that rewrote the status without an event),
+   * the synthesized timeline would say "created and done at once", so the
+   * best recorded completion time wins instead: `resolved_at` (start of the
+   * current done stint), else `updated_at`. `fromHistory` marks the ones
+   * backed by real events; the rest are reported as partial history.
+   */
+  const doneAtByIssue = new Map<string, { at: Date; fromHistory: boolean }>();
+  for (const row of issues) {
+    const segments = timelines.get(row.id) ?? [];
+    const hasDoneEvent = (eventsByIssue.get(row.id) ?? []).some((event) => event.toCategory === "done");
+    let at = firstEntryAt(segments, "done");
+    const fromHistory = hasDoneEvent;
+    // Only a currently-done issue has a completion time to fall back to;
+    // an open issue without a done segment simply has none.
+    if (!fromHistory && (at || currentCategory(row) === "done")) {
+      const fallback = row.resolvedAt ?? row.updatedAt;
+      if (fallback && (!at || fallback > at)) at = fallback;
+    }
+    if (at) doneAtByIssue.set(row.id, { at, fromHistory });
+  }
 
   // People (assignees + filter options) — workspace members only.
   const peopleRows = await db
@@ -295,6 +333,7 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
   for (const row of openIssues) {
     const startedAt = firstDoingAt(row) ?? row.createdAt;
     const ageDays = daysBetween(startedAt, now);
+    const currentDays = daysBetween(currentRunStart(timelines.get(row.id) ?? []) ?? row.createdAt, now);
     const status = statusById.get(row.statusId);
     const groupKey = status?.key ?? "todo";
     const group = agingGroups.get(groupKey) ?? {
@@ -303,7 +342,9 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
       category: status?.category ?? "todo",
       items: [],
     };
-    group.items.push({ ...refOf(row), assignee: personOf(row.assigneeId), ageDays, stale: ageDays > agingDays });
+    // Sort by historical age, but a reopened ticket is only stale if the
+    // CURRENT run is long: it just received attention.
+    group.items.push({ ...refOf(row), assignee: personOf(row.assigneeId), ageDays, currentDays, stale: currentDays > agingDays });
     agingGroups.set(groupKey, group);
   }
   const statusRank = new Map(statusRows.map((row, index) => [row.key, index]));
@@ -317,10 +358,13 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
   const scatter: CycleLeadStats["points"] = [];
   let doneInWindow = 0;
   let doneWithoutDoing = 0;
+  let partialHistory = 0;
   for (const row of issues) {
-    const doneAt = firstDoneAt(row);
+    const done = doneAtByIssue.get(row.id);
+    const doneAt = done?.at;
     if (!doneAt || doneAt < filters.from || doneAt >= filters.to) continue;
     doneInWindow += 1;
+    if (done && !done.fromHistory) partialHistory += 1;
     const leadDays = daysBetween(row.createdAt, doneAt);
     leadValues.push(leadDays);
     const doingAt = firstDoingAt(row);
@@ -335,6 +379,7 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
   const cycleLead: CycleLeadStats = {
     count: doneInWindow,
     doneWithoutDoing,
+    partialHistory,
     cycleMedian: median(cycleValues),
     cycleP85: percentile(cycleValues, 85),
     leadMedian: median(leadValues),
@@ -359,7 +404,7 @@ export async function getAnalytics(ctx: Ctx, workspaceId: string, filters: Analy
     const inWindow = (at: Date) => at >= filters.from && at < filters.to;
     const createdWeek = inWindow(row.createdAt) ? weekIndex.get(weekStartOf(row.createdAt)) : undefined;
     if (createdWeek !== undefined) createdResolved[createdWeek].created += 1;
-    const doneAt = firstDoneAt(row);
+    const doneAt = doneAtByIssue.get(row.id)?.at;
     if (doneAt && inWindow(doneAt)) {
       const doneWeek = weekIndex.get(weekStartOf(doneAt));
       if (doneWeek !== undefined) {

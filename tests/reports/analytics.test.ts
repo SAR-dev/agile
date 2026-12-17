@@ -188,6 +188,38 @@ describe("getAnalytics", () => {
     expect(todo?.items[0].stale).toBe(false);
   });
 
+  it("sorts aging by historical age but only flags a stale current run", async () => {
+    const env = await setup();
+    // Reopened: started 30d ago, finished 20d ago, back in progress 2d ago.
+    const reopened = await createIssue({ projectId: env.project.id, reporterId: env.owner.id, status: "in_progress" });
+    await backdateIssue(reopened.id, daysAgo(40));
+    await statusEvent(reopened.id, env.member.id, daysAgo(30), "todo", "in_progress", "todo", "doing");
+    await statusEvent(reopened.id, env.member.id, daysAgo(20), "in_progress", "done", "doing", "done");
+    await statusEvent(reopened.id, env.member.id, daysAgo(2), "done", "in_progress", "done", "doing");
+
+    const data = await getAnalytics(env.memberCtx, env.workspace.id, env.filters);
+    const doing = data.aging.find((group) => group.statusKey === "in_progress");
+    const item = doing?.items.find((candidate) => candidate.key === `ENG-${reopened.number}`);
+    expect(item?.ageDays).toBeGreaterThan(29);
+    expect(item?.currentDays).toBeLessThan(3);
+    expect(item?.stale).toBe(false);
+    // Never reopened: still stale.
+    const untouched = doing?.items.find((candidate) => candidate.key === `ENG-${env.b.number}`);
+    expect(untouched?.stale).toBe(true);
+  });
+
+  it("falls back to resolved_at for finished issues without status history", async () => {
+    const env = await setup();
+    const finished = await createIssue({ projectId: env.project.id, reporterId: env.owner.id, status: "done" });
+    await backdateIssue(finished.id, daysAgo(12), daysAgo(3)); // created 12d ago, done stint started 3d ago
+
+    const data = await getAnalytics(env.memberCtx, env.workspace.id, env.filters);
+    expect(data.cycleLead.partialHistory).toBe(1);
+    // A (16d) and D (14d) from events, the fallback issue at 9d → median 14.
+    expect(data.cycleLead.leadMedian).toBe(14);
+    expect(data.cycleLead.leadP85).toBeGreaterThanOrEqual(14);
+  });
+
   it("computes cycle/lead medians and percentiles from first entries", async () => {
     const env = await setup();
     const data = await getAnalytics(env.memberCtx, env.workspace.id, env.filters);

@@ -151,6 +151,9 @@ export default async function ReportsPage({
           {data.cycleLead.doneWithoutDoing > 0 ? (
             <p className="text-xs text-muted-foreground">{t("doneWithoutDoingNote", { count: data.cycleLead.doneWithoutDoing })}</p>
           ) : null}
+          {data.cycleLead.partialHistory > 0 ? (
+            <p className="text-xs text-muted-foreground">{t("partialHistoryNote", { count: data.cycleLead.partialHistory })}</p>
+          ) : null}
         </Section>
 
         <Section
@@ -220,6 +223,7 @@ export default async function ReportsPage({
             />
           }
         >
+          <p className="text-xs text-muted-foreground">{t("workloadAsOf")}</p>
           <div className="rounded-lg border border-border bg-card p-2">
             <WorkloadTable rows={data.workload} />
           </div>

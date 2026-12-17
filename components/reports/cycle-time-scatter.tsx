@@ -8,6 +8,7 @@ import type { CycleLeadStats } from "@/lib/reports/analytics";
 const SAMPLE: CycleLeadStats = {
   count: 5,
   doneWithoutDoing: 1,
+  partialHistory: 0,
   cycleMedian: 3.5,
   cycleP85: 9,
   leadMedian: 12,
