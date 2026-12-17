@@ -19,8 +19,12 @@ import {
 
 type Props = { workspaceId: string; project: ProjectIconData; canManage: boolean; maxBytes?: number };
 
+const formatLimit = (maxBytes: number) =>
+  maxBytes >= 1024 * 1024 ? `${Math.round((maxBytes / (1024 * 1024)) * 100) / 100} MB` : `${Math.round(maxBytes / 1024)} KB`;
+
 export function ProjectIconSection({ workspaceId, project, canManage, maxBytes = MAX_PROJECT_ICON_BYTES }: Props) {
   const t = useTranslations("projectSettings");
+  const limit = formatLimit(maxBytes);
   const [iconKey, setIconKey] = useState(project.iconKey);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -48,8 +52,6 @@ export function ProjectIconSection({ workspaceId, project, canManage, maxBytes =
     event.target.value = "";
     if (!file) return;
     if (!Object.hasOwn(PROJECT_ICON_TYPES, file.type) || file.size > maxBytes) {
-      const limit =
-        maxBytes >= 1024 * 1024 ? `${Math.round((maxBytes / (1024 * 1024)) * 100) / 100} MB` : `${Math.round(maxBytes / 1024)} KB`;
       toast.error(t("iconRules", { limit }));
       return;
     }
@@ -78,7 +80,7 @@ export function ProjectIconSection({ workspaceId, project, canManage, maxBytes =
       className="max-w-2xl gap-3 rounded-lg border border-border bg-card p-4"
       titleClassName="text-base font-semibold"
       title={t("icon")}
-      description={t("iconRules")}
+      description={t("iconRules", { limit })}
     >
       <div className="flex flex-wrap items-center gap-2">
         <ProjectIcon {...project} iconKey={iconKey} className="size-10" />
