@@ -182,6 +182,8 @@ export function WikiToolbar({
   ];
 
   const insertTable = () => editor.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run();
+  // An unset alignment renders left, so the menu marks it as such.
+  const currentAlign = editor.getAttributes("heading").textAlign ?? editor.getAttributes("paragraph").textAlign ?? "left";
 
   const uploadImages = (files: FileList | null) => {
     const selected = Array.from(files ?? []);
@@ -294,7 +296,7 @@ export function WikiToolbar({
           ).map(([align, Icon, label]) => (
             <DropdownMenuItem key={align} onSelect={() => editor.chain().focus().setTextAlign(align).run()}>
               <Icon className="size-4" /> {label}
-              {editor.isActive({ textAlign: align }) ? <Check className="size-4 ml-auto" /> : null}
+              {currentAlign === align ? <Check className="size-4 ml-auto" /> : null}
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
