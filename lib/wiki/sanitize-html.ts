@@ -60,6 +60,15 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
 const ATTACHMENT_DOWNLOAD_SRC = /^\/api\/attachments\/[0-9a-fA-F-]{36}\/download$/;
 const ATTACHMENT_ID = /^[0-9a-fA-F-]{36}$/;
 
+/** A CSS color as hex, for the hex and rgb() forms TipTap writes. */
+function cssColorToHex(value: string): string | null {
+  const trimmed = value.trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed)) return trimmed;
+  const match = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(trimmed);
+  if (!match) return null;
+  return `#${[match[1], match[2], match[3]].map((part) => Math.min(255, Number(part)).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** Removes every attribute except the listed ones. */
 function keepOnlyAttributes(element: Element, allowed: readonly string[]): void {
   for (const attr of Array.from(element.attributes)) {
@@ -82,6 +91,19 @@ function isSafeUrl(value: string): boolean {
 
 function sanitizeElement(element: Element, document: Document): void {
   const tag = element.tagName.toLowerCase();
+  if (tag === "mark") {
+    // Highlight: keep one color, from data-color or the style, re-emitted as hex.
+    // TipTap writes rgb() plus `color: inherit`, which must not be trusted verbatim.
+    const fromStyle = /background-color\s*:\s*([^;]+)/i.exec(element.getAttribute("style") ?? "")?.[1] ?? "";
+    const color = cssColorToHex(element.getAttribute("data-color") ?? "") ?? cssColorToHex(fromStyle);
+    if (color) {
+      element.setAttribute("data-color", color);
+      element.setAttribute("style", `background-color: ${color}`);
+    } else {
+      element.removeAttribute("data-color");
+      element.removeAttribute("style");
+    }
+  }
   if (element.hasAttribute("data-mention")) {
     // Mentions: keep the member reference (a UUID) and the visible @name text.
     if (!ATTACHMENT_ID.test(element.getAttribute("data-user-id") ?? "")) {
@@ -257,11 +279,6 @@ function sanitizeElement(element: Element, document: Document): void {
     if (!ALLOWED_ATTRS[tag]?.includes(name) || (isUrl && !isSafeUrl(attr.value))) {
       element.removeAttribute(attr.name);
     }
-  }
-  if (tag === "mark") {
-    // Highlight color only: a hex value, or the attribute is dropped.
-    const color = element.getAttribute("data-color") ?? "";
-    if (!/^#[0-9a-fA-F]{3,8}$/.test(color)) element.removeAttribute("data-color");
   }
   if (tag === "a") {
     element.setAttribute("rel", "noreferrer noopener");

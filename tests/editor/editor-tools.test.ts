@@ -73,6 +73,13 @@ describe("highlight and alignment", () => {
       'style="background-color: #fef08a"',
     );
     expect(sanitizeHtml('<mark data-color="red" style="background-color: red">hi</mark>')).not.toContain("data-color");
+    // Real TipTap output uses rgb() and adds color: inherit; it must keep its color.
+    const real = render([
+      { type: "paragraph", content: [{ type: "text", text: "hi", marks: [{ type: "highlight", attrs: { color: "#fef08a" } }] }] },
+    ]);
+    expect(real).toContain('data-color="#fef08a"');
+    expect(sanitizeHtml(real)).toContain('style="background-color: #fef08a"');
+    expect(sanitizeHtml('<mark style="background-color: rgb(187, 247, 208)">hi</mark>')).toContain('data-color="#bbf7d0"');
   });
 });
 
