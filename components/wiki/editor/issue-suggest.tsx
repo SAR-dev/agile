@@ -12,9 +12,9 @@ import type { IssueChipData } from "./issue-node";
 export type SearchIssues = (query: string) => Promise<IssueChipData[]>;
 
 type IssueMenuHandle = { onKeyDown: (props: { event: KeyboardEvent }) => boolean };
-type IssueMenuProps = Pick<SuggestionProps<IssueChipData, IssueChipData>, "items" | "query" | "command">;
+type IssueMenuProps = Pick<SuggestionProps<IssueChipData, IssueChipData>, "items" | "query" | "command" | "loading">;
 
-const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function IssueMenuList({ items, query, command }, ref) {
+const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function IssueMenuList({ items, query, command, loading }, ref) {
   const tc = useTranslations("common");
   const te = useTranslations("editor");
   const [selected, setSelected] = React.useState(0);
@@ -27,6 +27,8 @@ const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        // With no items the caret must keep moving normally.
+        if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {
           setSelected((current) => (items.length > 0 ? (current + 1) % items.length : 0));
           return true;
@@ -58,7 +60,11 @@ const IssueMenuList = React.forwardRef<IssueMenuHandle, IssueMenuProps>(function
     >
       <CommandList aria-label={te("issueSuggestions")}>
         {items.length === 0 ? (
-          <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
+          loading ? (
+            <CommandEmpty>{tc("loading")}</CommandEmpty>
+          ) : (
+            <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
+          )
         ) : (
           <CommandGroup>
             {items.map((item, index) => (

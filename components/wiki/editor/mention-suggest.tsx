@@ -12,9 +12,12 @@ import type { MentionData } from "./mention-node-base";
 export type SearchMembers = (query: string) => Promise<MentionData[]>;
 
 type MentionMenuHandle = { onKeyDown: (props: { event: KeyboardEvent }) => boolean };
-type MentionMenuProps = Pick<SuggestionProps<MentionData, MentionData>, "items" | "query" | "command">;
+type MentionMenuProps = Pick<SuggestionProps<MentionData, MentionData>, "items" | "query" | "command" | "loading">;
 
-const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(function MentionMenuList({ items, query, command }, ref) {
+const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(function MentionMenuList(
+  { items, query, command, loading },
+  ref,
+) {
   const tc = useTranslations("common");
   const te = useTranslations("editor");
   const [selected, setSelected] = React.useState(0);
@@ -27,6 +30,8 @@ const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(fu
     ref,
     () => ({
       onKeyDown: ({ event }) => {
+        // With no items the caret must keep moving normally.
+        if (items.length === 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) return false;
         if (event.key === "ArrowDown") {
           setSelected((current) => (items.length > 0 ? (current + 1) % items.length : 0));
           return true;
@@ -50,7 +55,11 @@ const MentionMenuList = React.forwardRef<MentionMenuHandle, MentionMenuProps>(fu
     <Command shouldFilter={false} className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
       <CommandList aria-label={te("memberSuggestions")}>
         {items.length === 0 ? (
-          <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
+          loading ? (
+            <CommandEmpty>{tc("loading")}</CommandEmpty>
+          ) : (
+            <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
+          )
         ) : (
           <CommandGroup>
             {items.map((item, index) => (
