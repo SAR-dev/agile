@@ -53,6 +53,7 @@ type SlashMenuProps = Pick<SuggestionProps<InsertCommand, InsertCommand>, "items
 
 const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function SlashMenuList({ items, query, command }, ref) {
   const tc = useTranslations("common");
+  const te = useTranslations("editor");
   const [selected, setSelected] = React.useState(0);
   const listRef = React.useRef<HTMLDivElement>(null);
   const [prevQuery, setPrevQuery] = React.useState(query);
@@ -104,7 +105,7 @@ const SlashMenuList = React.forwardRef<SlashMenuHandle, SlashMenuProps>(function
       }}
       className="w-64 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
     >
-      <CommandList ref={listRef}>
+      <CommandList ref={listRef} label={te("slashCommands")}>
         {items.length === 0 ? (
           <CommandEmpty>{tc("noResultsFound")}</CommandEmpty>
         ) : (
