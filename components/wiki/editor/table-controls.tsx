@@ -1,5 +1,6 @@
 "use client";
 
+import { selectedRect, TableMap } from "@tiptap/pm/tables";
 import type { Editor } from "@tiptap/react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Table2, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
