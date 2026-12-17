@@ -1,11 +1,12 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Table2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Table2, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -22,6 +23,8 @@ export function TableControls({ editor }: { editor: Editor }) {
   const run = (command: () => boolean) => () => {
     command();
   };
+  /** Whether a command applies here (cursor position, merged cells, table size). */
+  const can = () => editor.can().chain().focus();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -32,31 +35,38 @@ export function TableControls({ editor }: { editor: Editor }) {
       </DropdownMenuTrigger>
       {/* Keep the editor focused: Radix would otherwise return focus to the trigger after each action. */}
       <DropdownMenuContent align="start" className="w-56" onCloseAutoFocus={(event) => event.preventDefault()}>
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().addRowBefore().run())}>
+        <DropdownMenuItem disabled={!can().addRowBefore().run()} onSelect={run(() => editor.chain().focus().addRowBefore().run())}>
           <ArrowUp className="size-4" /> {te("tableAddRowBefore")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().addRowAfter().run())}>
+        <DropdownMenuItem disabled={!can().addRowAfter().run()} onSelect={run(() => editor.chain().focus().addRowAfter().run())}>
           <ArrowDown className="size-4" /> {te("tableAddRowAfter")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().deleteRow().run())}>
+        <DropdownMenuItem disabled={!can().deleteRow().run()} onSelect={run(() => editor.chain().focus().deleteRow().run())}>
           <Trash2 className="size-4" /> {te("tableDeleteRow")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().addColumnBefore().run())}>
+        <DropdownMenuItem disabled={!can().addColumnBefore().run()} onSelect={run(() => editor.chain().focus().addColumnBefore().run())}>
           <ArrowLeft className="size-4" /> {te("tableAddColumnBefore")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().addColumnAfter().run())}>
+        <DropdownMenuItem disabled={!can().addColumnAfter().run()} onSelect={run(() => editor.chain().focus().addColumnAfter().run())}>
           <ArrowRight className="size-4" /> {te("tableAddColumnAfter")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().deleteColumn().run())}>
+        <DropdownMenuItem disabled={!can().deleteColumn().run()} onSelect={run(() => editor.chain().focus().deleteColumn().run())}>
           <Trash2 className="size-4" /> {te("tableDeleteColumn")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().mergeCells().run())}>{te("tableMergeCells")}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().splitCell().run())}>{te("tableSplitCell")}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={run(() => editor.chain().focus().toggleHeaderRow().run())}>
-          <Check className="size-4" /> {te("tableToggleHeader")}
+        <DropdownMenuItem disabled={!can().mergeCells().run()} onSelect={run(() => editor.chain().focus().mergeCells().run())}>
+          {te("tableMergeCells")}
         </DropdownMenuItem>
+        <DropdownMenuItem disabled={!can().splitCell().run()} onSelect={run(() => editor.chain().focus().splitCell().run())}>
+          {te("tableSplitCell")}
+        </DropdownMenuItem>
+        <DropdownMenuCheckboxItem
+          checked={editor.isActive("tableHeader")}
+          onCheckedChange={() => editor.chain().focus().toggleHeaderRow().run()}
+        >
+          {te("tableToggleHeader")}
+        </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={run(() => editor.chain().focus().deleteTable().run())}>
           <Trash2 className="size-4" /> {te("tableDelete")}
