@@ -39,7 +39,7 @@ export const MentionNodeBase = Node.create({
           const userId = span.getAttribute("data-user-id") ?? "";
           const name = (span.textContent ?? "")
             .replace(/^@/, "")
-            .replace(/[\u0000-\u001f\u007f]/g, "")
+            .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "")
             .trim();
           if (!/^[0-9a-fA-F-]{36}$/.test(userId) || !name) return false;
           return { userId, name };

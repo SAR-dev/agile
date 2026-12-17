@@ -129,7 +129,7 @@ function checkAttrs(label: string, type: string, attrs: Record<string, unknown>)
     const name = attrs.name;
     if (typeof name !== "string" || name.trim() === "" || name.length > 120) return `${label} contains an invalid mention name`;
     // Control and bidi characters have no place in a display name.
-    if (/[\u0000-\u001f\u007f]/.test(name)) return `${label} contains an invalid mention name`;
+    if (/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)) return `${label} contains an invalid mention name`;
     return null;
   }
   if (type === "issue") {
