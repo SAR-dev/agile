@@ -244,7 +244,11 @@ export async function addPageComment(
     notified.add(written.parentAuthor);
     notices.push({ userId: written.parentAuthor, type: "replied" });
   }
-  if (page.createdBy !== ctx.userId && !notified.has(page.createdBy)) notices.push({ userId: page.createdBy, type: "page_commented" });
+  if (page.createdBy !== ctx.userId && !notified.has(page.createdBy)) {
+    // Marked first, or the watcher loop below queues the same notification again.
+    notified.add(page.createdBy);
+    notices.push({ userId: page.createdBy, type: "page_commented" });
+  }
   for (const userId of await pageWatcherIds(workspaceId, space, page)) {
     if (notified.has(userId)) continue;
     notified.add(userId);
