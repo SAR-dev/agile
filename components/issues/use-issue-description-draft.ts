@@ -8,7 +8,7 @@ import { updateIssueAction } from "@/app/actions/issues";
 import type { EditorJson } from "@/components/wiki/editor-shell";
 import { namedCopy, screenshotFileName, uploadIssueFile } from "@/lib/attachments/upload-client";
 import { draftParagraphs } from "@/lib/editor/draft";
-import { plainEditorJson, pruneEditorJson } from "@/lib/editor/plain-json";
+import { plainEditorJson, pruneEditorJson, stableStringify } from "@/lib/editor/plain-json";
 import { clearDescriptionDraft, readDescriptionDraft, saveDescriptionDraft } from "@/lib/issues/description";
 import type { IssueDetail } from "@/lib/issues/types";
 import { onEditRequest } from "@/lib/shortcuts";
@@ -148,7 +148,7 @@ export function useIssueDescriptionDraft({
     editorRef.current = editor;
     const draft = readDescriptionDraft(issue.id);
     // Compared in the stored (pruned) form: raw editor JSON carries empty attrs for optional extensions.
-    if (draft && JSON.stringify(pruneEditorJson(draft.doc)) !== JSON.stringify(pruneEditorJson(descriptionContent))) {
+    if (draft && stableStringify(pruneEditorJson(draft.doc)) !== stableStringify(pruneEditorJson(descriptionContent))) {
       editor.commands.setContent(draft.doc, { emitUpdate: false });
       setEditing(true);
       setDirty(true);
