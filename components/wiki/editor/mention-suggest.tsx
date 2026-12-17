@@ -103,7 +103,8 @@ export function createMentionSuggestion(search: SearchMembers) {
           // One server query per pause, not per keystroke.
           debounce: 200,
           allow: ({ editor }) => !editor.isActive("codeBlock") && !editor.isActive("code"),
-          items: async ({ query }) => search(query.trim()).catch(() => []),
+          // The search action rejects terms over 100 characters; cap instead of showing nothing.
+          items: async ({ query }) => search(query.trim().slice(0, 100)).catch(() => []),
           command: ({ editor, range, props: member }) => {
             editor
               .chain()
