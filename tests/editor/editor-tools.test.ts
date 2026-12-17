@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { generateHTML, generateJSON, type JSONContent } from "@tiptap/core";
+import { Editor, generateHTML, generateJSON, type JSONContent } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { contentExtensions } from "@/components/wiki/editor/content-extensions";
-import { EMOJIS } from "@/components/wiki/editor/emoji";
+import { createEmojiSuggestion, EMOJIS } from "@/components/wiki/editor/emoji";
 import { checkContentJson } from "@/lib/editor/validate-content";
 import { sanitizeHtml } from "@/lib/wiki/sanitize-html";
 
@@ -149,6 +150,15 @@ describe("task lists", () => {
     expect(out).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
     expect(out).toMatch(/<input[^>]*disabled/);
     expect(out).toContain("done");
+  });
+});
+
+describe("emoji picker", () => {
+  it("does not crash when inserted text ends in a colon", () => {
+    // The suggestion reads the post-transaction document; the old one is shorter than the match range.
+    const editor = new Editor({ extensions: [StarterKit, createEmojiSuggestion()], content: "<p></p>" });
+    expect(() => editor.commands.insertContent("ab:")).not.toThrow();
+    editor.destroy();
   });
 });
 

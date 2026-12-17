@@ -137,10 +137,11 @@ export function createEmojiSuggestion() {
           pluginKey: new PluginKey("emojiSuggestion"),
           char: ":",
           allowedPrefixes: null,
-          allow: ({ editor, range }) => {
+          // `state` is the document after the transaction: `editor.state` is still the old one during apply.
+          allow: ({ editor, state, range }) => {
             if (editor.isActive("codeBlock") || editor.isActive("code")) return false;
             // Not inside a word, a URL, or a time such as 10:30; punctuation and CJK are fine.
-            const before = range.from > 0 ? editor.state.doc.textBetween(range.from - 1, range.from, " ", " ") : "";
+            const before = range.from > 0 ? state.doc.textBetween(range.from - 1, range.from, " ", " ") : "";
             return !/[0-9A-Za-z_]/.test(before);
           },
           items: ({ query }) => {
